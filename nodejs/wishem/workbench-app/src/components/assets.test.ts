@@ -1,6 +1,6 @@
 import type { Asset, ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { assetImageHash, assetItems, assetLabel, assetUses } from './assets.js'
+import { assetImageHash, assetItems, assetLabel, assetText, assetUses } from './assets.js'
 
 const HASH_A = `sha256-${'a'.repeat(64)}`
 const HASH_B = `sha256-${'b'.repeat(64)}`
@@ -314,5 +314,51 @@ describe('assetUses of an image-list field', () => {
       model({ definitions: withImages, entities: [entity('e_1', [snap([])]), entity('e_2', [snap('a_one')])] }),
     )
     expect(uses.size).toBe(0)
+  })
+})
+
+describe('the label of an asset with a name or a file', () => {
+  const NAMED: ComponentTypeDefinition = {
+    id: 'ct_named',
+    label: 'Image',
+    fields: [{ id: 'fld_name', label: 'Name', type: 'string' }],
+  }
+  const PALETTE: ComponentTypeDefinition = { id: 'ct_palette', label: 'Palette', fields: [] }
+  const all = [...definitions, NAMED, PALETTE]
+  const of = (id: string, type: string, fields: Record<string, string> = {}) =>
+    asset(id, [{ id: 'c_0', type, enabled: true, fields }])
+
+  it('gives the stem of the first path', () => {
+    const value = of('a_1', IMAGE)
+    expect(assetLabel(value, all, ['assets/gold-ring.png', 'assets/other.png'])).toBe('gold-ring')
+  })
+
+  it('gives the name in place of the stem, and the stem again with no value', () => {
+    const paths = ['assets/ring.png']
+    expect(assetLabel(of('a_1', 'ct_named', { fld_name: 'Bright ring' }), all, paths)).toBe('Bright ring')
+    expect(assetLabel(of('a_1', 'ct_named'), all, paths)).toBe('ring')
+  })
+
+  it('gives the labels of the types with no path and with an empty stem', () => {
+    expect(assetLabel(of('a_1', 'ct_palette'), all)).toBe('Palette')
+    expect(assetLabel(of('a_1', 'ct_palette'), all, [])).toBe('Palette')
+    expect(assetLabel(of('a_1', 'ct_palette'), all, ['assets/'])).toBe('Palette')
+  })
+
+  it('gives the label, a dot, and the short ID as the text', () => {
+    const value = of('a_5f0e1d2c-aaaa', IMAGE)
+    expect(assetText(value, all, ['assets/iron-ring.png'])).toBe('iron-ring · a_5f0e1d2c')
+    expect(assetText(value, all)).toBe('Image · a_5f0e1d2c')
+  })
+
+  it('gives each item of assetItems the label of its own paths', () => {
+    const items = assetItems(model({ definitions: all, assets: [of('a_1', IMAGE), of('a_2', 'ct_palette')] }), {
+      a_1: ['assets/moon.png'],
+    })
+    expect(items.map((item) => item.label)).toEqual(['moon', 'Palette'])
+  })
+
+  it('gives no path of Object.prototype to an asset with such an ID', () => {
+    expect(assetItems(model({ assets: [asset('constructor')] }), {})[0]?.label).toBe('Asset')
   })
 })

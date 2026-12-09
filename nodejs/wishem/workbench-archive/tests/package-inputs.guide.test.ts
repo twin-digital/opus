@@ -42,7 +42,11 @@ const COUNT = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const PNPM_LINE = 'wishem: install the packages with pnpm 11.25.0'
 const INSTALLED_LINE = 'wishem: the packages are installed'
+const SCRIPTS_LINE = 'wishem: workbench scripts run in the process '
+const RESTARTED_LINE = 'wishem: the workbench scripts started again in the process '
 const PAGE_LINE = 'wishem: workbench at '
+const NOT_LOADED_LINE = 'wishem: the scripts cannot be loaded again: '
+const LOADED_LINE = 'wishem: the scripts are loaded again '
 const PLAY_PROCESS = 'product-construct-process.js'
 
 interface Port {
@@ -396,23 +400,74 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     assert.equal(await playProcess(), playPid)
   })
 
-  await t.test('step 4: add png to the workbench', { timeout: budget(INSTALL_MS, TICK_MS, TICK_MS) }, async () => {
-    await add('png', 'latest', 'workbench')
-    assert.deepEqual(part().installed.workbench, { png: '1.0.0' })
-    const version = updateVersion(bar)
-    const script = join(workbenchFolder, 'scripts', 'AppBar.ts')
-    const appBar = (await readFile(script, 'utf8')).replace('(renames ?? 0) + 1', '(renames ?? 0) + bonus')
-    assert.match(appBar, /bonus/)
-    await writeFile(script, `import { bonus } from 'png'\n${appBar}`)
-    await reloaded(bar, version)
-    const renamesOf = () => numberOf(bar, RENAMES_FIELD) || 0
-    const renames = renamesOf()
-    const title = await bar.submit(
-      storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE_FIELD, value: 'My game' }),
-    )
-    assert.equal(title.ok, true)
-    await until(bar, () => renamesOf() === renames + 1, 'the renames', TICK_MS)
-  })
+  await t.test(
+    'step 4: add png to the workbench',
+    { timeout: budget(INSTALL_MS, TICK_MS, TICK_MS, TICK_MS, STOP_MS) },
+    async () => {
+      const scriptsLine = workbench.lines.find((line) => line.startsWith(SCRIPTS_LINE))
+      const scriptsPid = Number(scriptsLine?.slice(SCRIPTS_LINE.length))
+      assert.ok(scriptsPid > 0, workbench.lines.join('\n'))
+      await add('png', 'latest', 'workbench')
+      assert.deepEqual(part().installed.workbench, { png: '1.0.0' })
+      const version = updateVersion(bar)
+      const script = join(workbenchFolder, 'scripts', 'AppBar.ts')
+      const appBar = (await readFile(script, 'utf8')).replace('(renames ?? 0) + 1', '(renames ?? 0) + bonus + 1')
+      assert.match(appBar, /bonus/)
+      await writeFile(script, `import { bonus } from 'png'\n${appBar}`)
+      const restarted = await waitForLine(workbench, RESTARTED_LINE, TICK_MS)
+      const [newPid, rest] = restarted.slice(RESTARTED_LINE.length).split(' to load ')
+      assert.equal(rest, 'png.', restarted)
+      assert.notEqual(Number(newPid), scriptsPid)
+      assert.equal(processGone(Number(newPid))(), undefined)
+      await waitFor('the end of the earlier script process', processGone(scriptsPid), STOP_MS)
+      await reloaded(bar, version)
+      const renamesOf = () => numberOf(bar, RENAMES_FIELD) || 0
+      const renames = renamesOf()
+      const title = await bar.submit(
+        storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE_FIELD, value: 'My game' }),
+      )
+      assert.equal(title.ok, true)
+      await until(bar, () => renamesOf() === renames + 2, 'the renames', TICK_MS)
+    },
+  )
+
+  await t.test(
+    'step 4b: a workbench script cannot read a package of the product by its path',
+    { timeout: budget(TICK_MS, TICK_MS, TICK_MS, TICK_MS) },
+    async () => {
+      const file = join(project, 'node_modules', '.pnpm', 'noise@1.0.0', 'node_modules', 'noise', 'package.json')
+      assert.ok(existsSync(file), file)
+      const script = join(workbenchFolder, 'scripts', 'AppBar.ts')
+      const appBar = await readFile(script, 'utf8')
+      const lines = workbench.lines.length
+      const read = `readFileSync(${JSON.stringify(file)})`
+      await writeFile(script, `import { readFileSync } from 'node:fs'\n${read}\n${appBar}`)
+      const printed = () => workbench.lines.slice(lines)
+      const line = await waitFor(
+        'the line of the refused read',
+        () => printed().find((entry) => entry.startsWith(NOT_LOADED_LINE)),
+        TICK_MS,
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}\n${printed().join('\n')}`, { cause: error })
+      })
+      assert.equal(
+        line,
+        `${NOT_LOADED_LINE}AppBar.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
+      )
+      const reloadError = () => (bar.read().update as { reloadError: unknown }).reloadError
+      await until(bar, () => reloadError() !== null, 'the error of the refused read', TICK_MS)
+
+      await writeFile(script, appBar)
+      // A restart of either save prints its line before this one.
+      await waitFor(
+        'the load of the restored script',
+        () => printed().find((entry) => entry.startsWith(LOADED_LINE)),
+        TICK_MS,
+      )
+      await until(bar, () => reloadError() === null, 'no error of the scripts', TICK_MS)
+      assert.ok(!printed().some((entry) => entry.startsWith(RESTARTED_LINE)), printed().join('\n'))
+    },
+  )
 
   await t.test('step 5: a product script cannot import png', { timeout: budget(CHECK_MS, STOP_MS) }, async () => {
     const scripts = join(product, 'scripts')

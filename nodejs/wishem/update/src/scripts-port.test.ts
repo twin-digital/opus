@@ -527,7 +527,7 @@ describe('attachScripts: the fault of a refused update/start', () => {
  * A hub that shows a part `update` with no start, and a port that answers each submit with `submit`.
  */
 const stubHub = (submit: () => Promise<SubmitResult>) => {
-  const state = { [UPDATE_ID]: { begun: false, fault: null } }
+  const state = { [UPDATE_ID]: { begun: false, fault: null, waiting: [] } }
   const port = { read: () => state, submit, subscribe: () => () => undefined, close: () => undefined }
   return { status: 'running', seq: 3, read: () => state, attach: () => port } as unknown as Hub
 }
@@ -576,7 +576,7 @@ describe('attachScripts: the message of a refused update/start', () => {
 describe('attachScripts: the pause of a fault', () => {
   it('sends no pause when the part time does not run', () => {
     const fault = { script: 'Thing', event: 'start', entity: '', component: '', message: 'm', seq: 1 }
-    const state = { [UPDATE_ID]: { begun: true, fault }, [TIME_ID]: { running: false } }
+    const state = { [UPDATE_ID]: { begun: true, fault, waiting: [] }, [TIME_ID]: { running: false } }
     const sent: string[] = []
     let listener: ((event: unknown) => void) | undefined
     const port = {
@@ -640,7 +640,7 @@ describe('attachScripts: the checks and the flags of the port', () => {
 
   it('gives the refusal of update/start as a fault with no entity and no component', async () => {
     const faults: ScriptFault[] = []
-    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null, waiting: [] } }, () =>
       Promise.resolve(refusal('invalid', [{ message: 'a' }])),
     )
     attachScripts(hub, { onFault: (fault) => faults.push(fault) })
@@ -651,7 +651,7 @@ describe('attachScripts: the checks and the flags of the port', () => {
   })
 
   it('calls the next listener when a listener throws', async () => {
-    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null, waiting: [] } }, () =>
       Promise.resolve(refusal('invalid', [{ message: 'a' }])),
     )
     const messages: string[] = []
@@ -666,7 +666,7 @@ describe('attachScripts: the checks and the flags of the port', () => {
   })
 
   it('sends no second update/start after a rewind while the first one has no applied input', async () => {
-    const { hub, sent, emit } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+    const { hub, sent, emit } = eventHub({ [UPDATE_ID]: { begun: false, fault: null, waiting: [] } }, () =>
       Promise.resolve({ ok: true } as unknown as SubmitResult),
     )
     attachScripts(hub)
@@ -677,7 +677,7 @@ describe('attachScripts: the checks and the flags of the port', () => {
 
   it('keeps the pause flag when a different source pauses the time', () => {
     const fault = { script: 'Thing', event: 'start', entity: '', component: '', message: 'm', seq: 1 }
-    const state = { [UPDATE_ID]: { begun: true, fault }, [TIME_ID]: { running: true } }
+    const state = { [UPDATE_ID]: { begun: true, fault, waiting: [] }, [TIME_ID]: { running: true } }
     const { hub, sent, emit } = eventHub(state, pending)
     attachScripts(hub)
     emit('other', 'x')
@@ -686,13 +686,13 @@ describe('attachScripts: the checks and the flags of the port', () => {
   })
 
   it('removes its listener and closes its port on close', () => {
-    const { hub, counts } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, pending)
+    const { hub, counts } = eventHub({ [UPDATE_ID]: { begun: false, fault: null, waiting: [] } }, pending)
     attachScripts(hub).close()
     expect(counts).toEqual({ unsubscribed: 1, closed: 1 })
   })
 
   it('names the missing library in the refusal of a reload', async () => {
-    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, pending)
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null, waiting: [] } }, pending)
     const port = attachScripts(hub)
     expect(await port.reload({ scripts: [], digests: {}, digest: 'd' })).toEqual({
       ok: false,

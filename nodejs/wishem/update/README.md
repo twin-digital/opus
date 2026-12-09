@@ -36,7 +36,7 @@ The handlers run after the input of the store, for each entity in the order of t
 
 ## The writes
 
-A handler is synchronous. A handler that returns a promise is a fault with the message `The handler gives a promise.`, and the update subsystem handles the rejection of a native promise. In a process with `handleScriptErrors`, a later rejection does not end the process. A process without it (a library user of `createUpdate`) can still end for a `Proxy` with a `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, or a promise with a null prototype. A handler returns the props that it changes, or no value. A value is a `set-field` and `undefined` is a `clear-field`. The update subsystem applies each write to its copy of the model with the store, so the next handler sees it and the store checks each value. It puts the list of writes in `writes` of the part `update`. Each item has `script`, the name of the script. The wrapped store applies the writes after the input of the store. For each other input, `writes` is an empty list, so the store never applies the writes of an earlier input again.
+A handler is synchronous. A handler that returns a promise is a fault with the message `The handler gives a promise.`, and the update subsystem handles the rejection of a native promise. In a process with `handleScriptErrors`, a later rejection does not end the process. A process without it (a library user of `createUpdate`) can still end for a `Proxy` with a `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, or a promise with a null prototype. A handler returns the props that it changes, or no value. A value is a `set-field` and `undefined` is a `clear-field`. The update subsystem applies each write to its copy of the model with the store, so the next handler sees it and the store checks each value. It puts the list of writes in `writes` of the part `update`. Each item has `script`, the name of the script. The wrapped store applies the writes after the input of the store. It applies the writes of its own store in the order of `writes`. It applies one `write-fields` input for each run of field writes. It applies each `add-asset` write as its own input at its place. For a store that does not declare `write-fields`, it applies one input for each write. For each other input, `writes` is an empty list, so the store never applies the writes of an earlier input again.
 
 The option `inScript(script, body)` of `UpdateOptions` runs the code of a script: the handler, the reads of its result, and the text of its error. The default calls `body` with no scope. A process that runs scripts passes `inLoadedScript` of `@thrashplay/wishem-scripts/script-errors`, so that an asynchronous error of the script gets the scope of the script (see the README of `scripts`). The option changes no fault, no write, and no record.
 
@@ -115,7 +115,8 @@ The wrapped store of the target declares the input types of the update subsystem
   "digest": "",
   "reloadError": null,
   "marks": [],
-  "taskResult": null
+  "taskResult": null,
+  "waiting": []
 }
 ```
 
@@ -125,6 +126,7 @@ The wrapped store of the target declares the input types of the update subsystem
 - `writes` holds the writes of the handlers of the last input.
 - `version` is the version of the code of the scripts. It is 1 at the start. `digest` is the digest of the set of that version. `reloadError` is the last failed reload (`{ message, seq }`), or `null`.
 - `marks` holds the marks of the task handlers of the last input (see "The tasks"). `taskResult` holds the outcome of the last `tasks/result` (`{ seq, component, error, cycle, made }`), or `null` for each other input. `cycle` is `null`, or the list of a refused cycle (see "Two paths and a cycle"). `made` is `null` unless the result succeeded (see "Made and out of date").
+- `waiting` holds the scripts that wait for a missing field (see "A waiting script").
 
 ## The library and the reload
 
@@ -138,6 +140,19 @@ Two inputs change the code:
 The update subsystem refuses `update/reload` when the library has no set of the version (`The version <n> of the scripts is not loaded in this process.`), or when the digest of that set differs from the digest of the input (`The version <n> of the scripts in this process is not the version of the record.`).
 
 Before each input, the update subsystem gets the set of `version` of the part from the library, and runs the handlers of that set. Thus a rewind and a replay in the same process run the code of each position. A replay in a process that has no such version, or has other code for it, fails with a `ReplayError` at the first input that applies with that version. A set with no digests has the digest `""`, so a replay cannot tell two such sets apart.
+
+### The library of a process that starts again
+
+`createRestartLibrary(earlier, set)` is the library of a process that starts again. `earlier` is a map from each version of the earlier process to its `ScriptDigests`: `digest` (the digest of the set) and `digests` (one digest for each name of a script). The library holds each of these versions only by its digests. `set` gets the earlier version with the same set digest (the highest one when more than one version has it), else the version after the last earlier version. `get(version)` gives a set only for the version of `set` and for each added version. `digestsOf(version)` gives the digests of an earlier version. `latest` is the highest version, and `add` gives the version after it. When `set` has a version below `latest`, `get(latest)` gives `undefined`.
+
+```ts
+const library = createRestartLibrary(new Map([[1, { digest: 'd1', digests: { Count: 'a' } }]]), setOf(2, 'd2'))
+library.latest // 2
+library.get(1) // undefined
+library.digestsOf?.(1) // { digest: 'd1', digests: { Count: 'a' } }
+```
+
+When the part `update` has a version that the library holds only by its digests, the update subsystem applies `update/reload` of a version that has a set. The changed scripts are the scripts whose digest differs between `digests` of the earlier version and the new set. A script that waits and does not change keeps its item in `waiting`. The subsystem refuses each other input, and a reload while the part holds a fault, with `The version <n> of the scripts is not loaded in this process.` It refuses the reload with `The version <n> of the scripts in this process is not the version of the record.` when the digest of the part differs from `digest` of the earlier version. A refused input does not change the part.
 
 ## update/start
 
@@ -164,6 +179,30 @@ While `fault` is not `null`:
 - `time/set-running` with `running` `false` keeps the fault.
 
 `update/resume`, or `time/set-running` with `running` `true`, clears `fault` and `missed`. In that input, the update subsystem sends the events that the fault held back, with the rule of the events: the components of `missed.live` are the components that were live before the input, and `missed.changed` gives the changed props. The handlers are those of the current version. A component of `missed.live` that is live after the clear, whose script is in `missed.reloaded`, and that gets no `start`, `enable`, or `disable`, gets `reload` and then its event of the rule (`changed` or none), before the next component. A component that gets a different type gets `start` and no `reload`. Each other component gets at most one event, in the model order. A component that was disabled and enabled again gets no event. When `begun` is `false`, the clear sends no event. The writes of these handlers apply in the input of the clear. A handler that faults at the clear gives a new fault, and `missed` stays, with `reloaded`. `corrected` is empty then.
+
+## A waiting script
+
+A script waits while the model defines its component type and the prop map names a field ID that the definition does not have. The update subsystem sets `waiting` of the part `update` after each applied input, from the model and the version of the scripts after the input. It holds one item for each waiting script, in the order of the script names. `missing` is in the order of the prop map. A part with the same items keeps the same `waiting` object. `waitingScripts(model, scripts)` gives the same items.
+
+```json
+[
+  {
+    "script": "Color",
+    "componentType": "ct_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05",
+    "missing": [{ "prop": "phase", "field": "fld_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05" }]
+  }
+]
+```
+
+A waiting script gets no event:
+
+- No handler of the script runs, and no task of the script gets a mark.
+- The update subsystem drops each event of the components of its type, also `start`, `reload`, a held event at the clear of a fault, and the custom name of `update/send`. It accepts `update/send` with no write.
+- A dropped event is not a fault. It is not held, and it does not come again when the wait ends.
+- A component that gets `start` while its script waits is in `started`.
+- The handlers of the other scripts run. The time does not pause.
+
+The wait ends when the definition has each field of the prop map again, or when `update/reload` gives a version whose prop map names no missing field. The return of a field sends no `reload`.
 
 ## update/send and update/resume
 
@@ -247,7 +286,7 @@ const port = attachScripts(hub)
 await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height: 2 })
 ```
 
-`execute` gets the `TaskRequest` (`component`, `mark`, and the joined `state` after the input of the mark), an `AbortSignal`, and `progress`. It resolves `{ result }` or `{ error }`.
+`execute` gets the `TaskRequest` (`component`, `mark`, and the joined `state` after the input of the mark), an `AbortSignal`, and `progress`. It resolves `{ result, images? }` or `{ error }`.
 
 - For each applied input that is not `hub/rewind`, the runner starts each `working` entry whose `seq` is the sequence number of that input. It sends `tasks/result` for the outcome, with the `path` of the entry.
 - The time limit of the mark starts a timer. At the end of the time, the runner aborts the signal and sends the result with `The task did not end in <n> seconds.` It drops the later outcome.
@@ -255,20 +294,39 @@ await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height
 - After `hub/rewind`, the runner sends `tasks/interrupt` for each `working` entry that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.
 - A rewind and a replay start no task.
 - `progress(message)` sends `tasks/progress` with `String(message)` cut to 200 characters. The first message goes at once. Then at most one goes in each `progressMs` (default 1000), and the last message wins. A message equal to the last sent message is not sent. No waiting message goes after the end of the task.
-- `onLine` gets `the task <event> of <component> started`, and then one line for the outcome that the hub applied for the result of the run: `... ended` when the entry becomes `idle`, or `... failed: <error>` with the `error` of the entry when it becomes `failed`. A write problem or a cycle gives `... failed: <error>`, and never `... ended`. When the hub refuses the `tasks/result`, the line is `... failed: <reason>`.
+- `onLine` gets `the task <event> of <component> started`, and then one line for the outcome that the hub applied for the result of the run: `... ended` when the entry becomes `idle`, or `... failed: <error>` with the `error` of the entry when it becomes `failed`. A write problem or a cycle gives `... failed: <error>`, and never `... ended`. When the hub refuses the `tasks/result`, the line is `... failed: <reason>`. For an outcome with `images`, the ended line is `the task <event> of <component> ended (eachImage: <run> run, <cached> from the cache)`. `images` is not in `tasks/result`, in the record, or in the part `tasks`.
 - `setTimer(ms, run)` starts a timer and gives the function that cancels it. The default is `setTimeout`. A test gives its own.
 - `addBytes(payload)` submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it. When the hub refuses it, it rejects with the text of the problems.
 - `close()` aborts each running task and closes the ports.
 
 `runTask(script, request, services, options?)` runs one task handler. The context holds `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state of the request, and `bytes`, `signal`, `progress`, and `secrets` of `services`. `context.newId('asset')` gives `a_` and a new random UUID, and `context.newId('component')` gives `c_` and a new random UUID, for the IDs of `newAssets`. A pure handler has no `newId`. `context.fetch(input, init?)` calls `services.fetch`, the raw `fetch` of the process, with the signal of the task, or with a signal that aborts when the signal of the task or `init.signal` aborts. After `runTask` has the outcome of the handler, `context.fetch` sends no request and rejects with `TASK_ENDED` (`The task ended, so it cannot use the network.`). `services.secrets` holds the values by name (default: none). `context.secrets` is a frozen object with one key for each name in `script.secrets`. A declared name with no value in `services.secrets` gives `{ error: SECRET_MISSING(name) }` (`The secret "<name>" is not in the secret store.`) and no call of the handler. It has no `random`, no `bytes(hash)` lookup, and no handle on the hub. The handler and the checks run with `options.inScript`. `options.targets` lists the IDs of the parts that hold the target models of a reference. A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy gives back unchanged gives `{ error: 'The task gives a value that is not JSON data.' }`. A JSON copy does not keep the value `undefined`, so a result with a field of `undefined` gives this error. A task cannot clear a field with `undefined`.
 
+#### eachImage and its cache
+
+The context of `runTask` also holds `eachImage`. The README of `@thrashplay/wishem-scripts` gives its results and its errors. A successful outcome of a run that called `eachImage` has `images: { run, cached }` (`ImageCounts`): the calls of the function and the hits of the cache, over all calls of the run.
+
+`services.images` is `{ cache, version }`: an `ImageCache` and the digest of the script. With no `services.images`, `eachImage` calls the function for each item that is not dropped, and keeps nothing.
+
+- The key is the JSON text of the script name, the digest, the event type, the index of the call in the run, the media type, the hash of the input image, and the pairs of a name and a value, sorted by name, of each prop of the mark whose field is not an `image-list` or a `component` field.
+- A hit calls no `bytes.get` and no function. A hit with a new image calls `bytes.put` with the cached bytes, so the byte index has the hash.
+- A miss stores the result after the item is done. An item that fails stores nothing.
+- A rewind and a replay run no task, so they do not read or fill a cache.
+
+`createImageCache(limits?)` makes an `ImageCache` (`get(key)` and `set(key, value)`) in memory. It keeps at most `limits.entries` values (default 4096) and `limits.bytes` bytes of images (default 64 MiB). A hit makes a value the most recent. Past a limit, the least recent values go. A value with more bytes than the byte limit is not kept.
+
+```ts
+const cache = createImageCache()
+const outcome = await runTask(script, request, { bytes, fetch, signal, progress, images: { cache, version: digest } })
+```
+
 ## The scripts port
 
-`attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it.
+`attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it. The option `onWait` is a listener that exists before `update/start`, so it gets a wait that starts with that input.
 
 - It sends `update/start` after the attach. It sends it again after an applied `update/resume` or `time/set-running` with `running` `true`, and after a rewind, when `begun` is `false` and no fault is held. A rewind to the sequence number 0 gives `begun` `false`. When a reload is also needed after that rewind, the port sends `update/reload` before `update/start`. A rewind to a held fault of the start sends no `update/start`. When the hub refuses or rejects `update/start`, and a rewind or a resume applied before the port saw that result, the port sends `update/start` again one time after the result, if `begun` is `false`, no fault is held, the port is open, and the hub runs. An input of a timer that the hub applied before that result gets no handler of the update subsystem.
 - After each applied input, when `fault` is not `null` and the joined state has a part `time` with `running` `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume. A construct with no part `time` gets no pause.
 - `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen, from the time of the call. A fault of `update/start` that the hub applies during `attachScripts` goes only to the option `onFault`. A rewind to a held fault gives no call. A refusal or a rejection of `update/start` gives a call with the event `update/start`. That fault has the script `update`, empty `entity` and `component`, and the text of the refusal or of the error as `message`. It returns a function that removes the listener.
+- `onWait(listener)` calls the listener with each new item of `waiting`, after an applied input or a rewind. An item is new when the part `update` before did not hold its script with the same `missing`. A wait that stays gives one call. A wait that the part held at the time of `attachScripts` gives no call. A listener that `onWait` of the port adds can miss a wait of `update/start`, because the hub can apply that input during `attachScripts`. The option `onWait` gets that wait. It returns a function that removes the listener.
 - The option `library` is the library of `createUpdate`. Without it, `reload` is refused.
 - `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. It gives `{ ok: true, version, changed }`, or the rejection of the hub. When no script of the set differs from the last version, it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
 - `reloadFailed(message)` sends `update/reload-failed`.

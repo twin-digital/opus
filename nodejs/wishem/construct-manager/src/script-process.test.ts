@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { packageReadPaths, scriptPackages } from '@thrashplay/wishem-scripts/node'
 import { afterEach, describe, expect, it } from 'vitest'
 import { scriptProcessOptions } from './script-process.js'
 import { NOISE, PNG, makeLayout } from './script-packages-support.js'
@@ -289,6 +290,62 @@ describe('scriptProcessOptions package read paths', () => {
         join(root, side, 'scripts'),
       ])
     }
+  })
+
+  const slotOf = (root: string, name: string) => join(root, 'node_modules', '.pnpm', `${name}@1.0.0`, 'node_modules')
+
+  const makeSlotProject = async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-slot-paths-')))
+    roots.push(root)
+    await makeLayout(root, [NOISE, { ...PNG, imports: ['zlib'] }, { name: 'zlib', code: '' }])
+    return root
+  }
+
+  const packagesOf = (folder: string) => {
+    const packages = scriptPackages(folder)
+    if (packages === undefined) {
+      throw new Error(`no project: ${folder}`)
+    }
+    return packages
+  }
+
+  const below = (root: string, execArgv: readonly string[]) =>
+    readPaths(execArgv)
+      .filter((path) => path.startsWith(root))
+      .sort()
+
+  it('adds the slot folders of the closure and no .pnpm with slots', async () => {
+    const root = await makeSlotProject()
+    const scripts = join(root, 'workbench', 'scripts')
+    const options = scriptProcessOptions(scripts, { link: false, slots: true })
+    expect(below(root, options.execArgv)).toEqual(
+      [scripts, join(root, 'workbench', 'node_modules'), slotOf(root, 'png'), slotOf(root, 'zlib')].sort(),
+    )
+    expect(options.readPaths).toEqual(packageReadPaths(packagesOf(scripts)))
+    expect(options.readPaths?.all).toBe(false)
+  })
+
+  it('gives the read paths of the option all with no slots', async () => {
+    const root = await makeSlotProject()
+    const scripts = join(root, 'product', 'scripts')
+    const options = scriptProcessOptions(scripts, { link: true })
+    expect(below(root, options.execArgv)).toEqual(
+      [scripts, join(root, 'product', 'node_modules'), join(root, 'node_modules', '.pnpm')].sort(),
+    )
+    expect(options.readPaths).toEqual(packageReadPaths(packagesOf(scripts), undefined, { all: true }))
+  })
+
+  it('adds .pnpm and gives a warning when the slot flags are longer than the limit', async () => {
+    const root = await makeSlotProject()
+    const scripts = join(root, 'workbench', 'scripts')
+    const options = scriptProcessOptions(scripts, { link: false, slots: true, readPathsLimit: 1 })
+    expect(below(root, options.execArgv)).toContain(join(root, 'node_modules', '.pnpm'))
+    expect(below(root, options.execArgv)).not.toContain(slotOf(root, 'png'))
+    expect(options.readPaths?.warning).toContain('the scripts of workbench/ use 2 packages')
+  })
+
+  it('gives no package read paths for a folder that is not in a project', () => {
+    expect(scriptProcessOptions(CHECKOUT_WORKBENCH_SCRIPTS, { link: false, slots: true }).readPaths).toBeUndefined()
   })
 
   it('changes no option for the scripts folder of the checkout', () => {

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId } from '@thrashplay/wishem-agent'
 import { startWorkbench, StartError } from '../scripts/start.js'
+import { watchServers } from './test/watch-servers.js'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 const baseModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
@@ -43,21 +44,6 @@ const refuses = (port: number) =>
     })
     socket.once('error', () => {
       resolve(true)
-    })
-  })
-
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const probe = createServer()
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address()
-      probe.close(() => {
-        if (address && typeof address === 'object') {
-          resolve(address.port)
-        } else {
-          reject(new Error('no port'))
-        }
-      })
     })
   })
 
@@ -253,8 +239,7 @@ describe('the tool server of the start script', () => {
   it('stops each part and fails when the tool server cannot listen', { timeout: 20000 }, async () => {
     const lines: string[] = []
     const toolPort = await blockedPort()
-    const hubPort = await freePort()
-    const pagePort = await freePort()
+    const servers = watchServers()
 
     await expect(
       step(
@@ -262,8 +247,8 @@ describe('the tool server of the start script', () => {
           model,
           views,
           viewTypes: false,
-          port: pagePort,
-          hubPort,
+          port: 0,
+          hubPort: 0,
           toolPort,
           log: (line) => lines.push(line),
         }),
@@ -276,14 +261,14 @@ describe('the tool server of the start script', () => {
       true,
     )
     expect(lines.some((line) => line.startsWith('wishem: workbench at'))).toBe(false)
-    expect(await refuses(hubPort)).toBe(true)
-    expect(await refuses(pagePort)).toBe(true)
+    expect(servers.listened()).toBeGreaterThan(0)
+    expect(servers.open()).toEqual([])
   })
 
   it('stops the tool server and fails when the port of the page is in use', { timeout: 20000 }, async () => {
     const lines: string[] = []
     const pagePort = await blockedPort()
-    const toolPort = await freePort()
+    const servers = watchServers()
 
     await expect(
       step(
@@ -293,7 +278,6 @@ describe('the tool server of the start script', () => {
           viewTypes: false,
           port: pagePort,
           hubPort: 0,
-          toolPort,
           log: (line) => lines.push(line),
         }),
         'the start of the workbench',
@@ -302,7 +286,8 @@ describe('the tool server of the start script', () => {
     ).rejects.toBeInstanceOf(StartError)
 
     expect(lines).toContain(`wishem: port ${String(pagePort)} is in use`)
-    expect(await refuses(toolPort)).toBe(true)
+    expect(servers.listened()).toBeGreaterThan(0)
+    expect(servers.open()).toEqual([])
   })
 
   it(

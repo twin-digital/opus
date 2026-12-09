@@ -1,6 +1,7 @@
-// Serves a folder over HTTP on 127.0.0.1. Usage: node static-server.ts <folder> <port>
+// Serves a folder over HTTP on 127.0.0.1. Usage: node static-server.ts <folder> <port>. Port 0 selects a free port.
 import { createReadStream, statSync } from 'node:fs'
 import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 
 const [folderArg, portArg] = process.argv.slice(2)
@@ -22,7 +23,7 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
 }
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   let pathname
   try {
     pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname)
@@ -38,4 +39,7 @@ createServer((request, response) => {
   }
   response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' })
   createReadStream(file).pipe(response)
-}).listen(Number(portArg), '127.0.0.1')
+})
+server.listen(Number(portArg), '127.0.0.1', () => {
+  console.log(`serving on port ${String((server.address() as AddressInfo).port)}`)
+})

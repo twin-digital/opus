@@ -57,6 +57,7 @@ import {
   PRODUCT_ID,
   repairCodeFolders,
   startConstruct,
+  type Construct,
   type AssetScan,
   type AssetWrite,
   type CodeFolders,
@@ -271,6 +272,10 @@ export interface Workbench {
    * The tool server of the agent.
    */
   tools: ToolServer
+  /**
+   * The hub of the workbench construct.
+   */
+  hub: Hub
   /**
    * Resolves with the stop line when an install made a link out of the project. Never resolves otherwise.
    */
@@ -1014,6 +1019,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         onLine: (text) => {
           log(`wishem: scripts: ${text}`)
         },
+        onWarning: log,
         holdStart: scriptHostHold(log),
       })
     } catch (error) {
@@ -1070,6 +1076,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       }
     )
 
+  const started: { packageStorage?: Construct['packageStorage'] } = {}
   let construct
   try {
     construct = await startConstruct({
@@ -1105,6 +1112,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
               onLine: log,
               ...(scripts === undefined ? {} : { codeDigest: digestOf(hub) }),
               ...(options.holdScriptsStart === undefined ? {} : { holdScriptsStart: options.holdScriptsStart }),
+              onRestart: () => {
+                void started.packageStorage?.loaded('workbench')
+              },
             })
           },
         }),
@@ -1126,6 +1136,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  started.packageStorage = construct.packageStorage
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
   // The task storage writes its last facts before the hub stops.
@@ -1161,6 +1172,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  const constructs = manager
   const callLimitMs = agentCallLimit()
   const approvalLimitMs = agentApprovalLimit()
   let tools: ToolServer
@@ -1177,6 +1189,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         {}
       : { packages: { root: projectPackages.root, view: projectPackages.view } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
+      ...(constructs === undefined ? {} : { game: { read: () => constructs.running.get('play')?.reader.read() } }),
       ...(launch === undefined ?
         {}
       : {
@@ -1329,6 +1342,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     pageUrl,
     linkUrl: construct.linkUrl,
     tools,
+    hub: construct.hub,
     fatal,
     close: async () => {
       try {

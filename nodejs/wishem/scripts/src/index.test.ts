@@ -19,6 +19,7 @@ describe('the root entry', () => {
         'createLookups',
         'codeMark',
         'createRandom',
+        'deniedPackage',
         'errorText',
         'eventValuesProblem',
         'isCustomEventName',

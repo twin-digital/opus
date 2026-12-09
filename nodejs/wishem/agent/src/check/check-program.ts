@@ -4,7 +4,7 @@ import { packagesStamp, scriptPackages, type ScriptPackages } from '@thrashplay/
 import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
 import { AMBIENT_VIEW } from './assets.js'
-import { checkScriptDefaultExport, scriptProbe } from './default-export.js'
+import { checkScriptDefaultExport, scriptHandlerNames, scriptProbe } from './default-export.js'
 import {
   AMBIENT_SCRIPT,
   compilerOptions,
@@ -28,7 +28,7 @@ import { moduleFolderOf } from './module-folders.js'
 import { findNodeLoads, type NodeLoads } from './node-load.js'
 import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
-import { checkRules, hiddenTypeProblems, javaScriptProblems, sitesOf, twinProblems } from './rules.js'
+import { checkRules, hiddenTypeProblems, helperLoadProblems, javaScriptProblems, sitesOf } from './rules.js'
 
 export interface RunningCheck {
   /**
@@ -315,8 +315,8 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
                 (specifier) => host.resolveOne(specifier, join(root, path))?.resolvedFileName,
               )
             : []
-          const twins = isView ? [] : twinProblems(lookup, path, shown, text)
-          return [...javaScript, ...twins, ...hiddenTypeProblems({ kind, lookup }, path, shown, text)]
+          const loadFaults = isView ? [] : helperLoadProblems(lookup, path, shown, text)
+          return [...javaScript, ...loadFaults, ...hiddenTypeProblems({ kind, lookup }, path, shown, text)]
         }
         const inProgram = new Set(checked.map((file) => file.fileName))
         // TypeScript reports no unknown name in a JavaScript file, so a second program with `checkJs` finds the globals.
@@ -423,6 +423,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           warnings: types.warnings,
           ...(types.props ? { props: types.props } : {}),
           ...(text !== undefined ? { types: text } : {}),
+          ...(isView ? {} : { handlers: scriptHandlerNames(program, codePath) }),
         }
       },
     }

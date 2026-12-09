@@ -146,6 +146,101 @@ if (!outcome.ok) {
 }
 ```
 
+## The input map
+
+An input map gives the values of an event from the keys that the player holds. It is the file `<Name>.input.json` of a product views folder. `<Name>` has only ASCII letters and digits, and starts with a letter.
+
+```json
+{
+  "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+  "event": "player-input",
+  "actions": {
+    "move": {
+      "direction": { "left": ["ArrowLeft"], "right": ["ArrowRight"], "up": ["ArrowUp"], "down": ["ArrowDown"] }
+    },
+    "sword": { "button": ["Space"] }
+  }
+}
+```
+
+- `componentType` is the ID of a component type. A component type has at most one input map.
+- `event` is a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`).
+- `actions` maps each action name to one action. Each slot of an action is a list of one key name or more.
+
+| Action                                               | Values                                               |
+| ---------------------------------------------------- | ---------------------------------------------------- |
+| `{ "button": keys }`                                 | `<action>`: `true` while a key is held, else `false` |
+| `{ "axis": { "negative", "positive" } }`             | `<action>`: `-1` or `1` for one side, else `0`       |
+| `{ "direction": { "left", "right", "up", "down" } }` | `<action>X` and `<action>Y`, each from `-1` to `1`   |
+
+The y axis of a direction points down. A diagonal gives `Math.SQRT1_2` in each of the two values, with its sign.
+
+The rules:
+
+- A key name is a `KeyboardEvent.code` of the set `KEY_NAMES`: a position of the keyboard, not a character. `Tab`, `Escape`, the function keys, and the `Meta` keys are not in the set.
+- A key is in one place of the map only.
+- A map has one action or more.
+- A value name is in one action only. For example, a button `moveX` and a direction `move` cannot be in one map.
+- A value name has only ASCII letters and digits, starts with a letter, and has at most 32 characters.
+- A map gives at most 16 values.
+- The map, an axis, a direction, and an action have no unknown key.
+
+The entry `@thrashplay/wishem-renderer-react/input-map` uses no React and no DOM, so Node.js code can import it. The root entry has the same exports.
+
+```ts
+import { actionValues, collectInputMaps } from '@thrashplay/wishem-renderer-react/input-map'
+
+const { maps, problems } = collectInputMaps({ 'views/Runner.input.json': text })
+const values = maps.map(({ map }) => actionValues(map, { keys: new Set(['ArrowRight']) }))
+// [{ moveX: 1, moveY: 0, sword: false }]
+```
+
+- `inputMapProblems(value)` gives the problems of the content of one map, each with a `message` and a `path`. It reads no model and no other map.
+- `valueNames(map)` gives the names of the values, in the order of the actions, with `X` before `Y`.
+- `actionValues(map, { keys })` gives all the values for the held keys. `releasedValues(map)` gives the values with no held key.
+- `collectInputMaps(files)` takes the JSON text or the parsed value of each file by its path. It ignores a file that does not end with `.input.json` (`INPUT_MAP_SUFFIX`). `maps` holds the correct maps in the order of their names. `problems` holds each problem of each other map, with its name. A second map of a component type has a problem, also when the first map is not correct. A file with a name that is not valid owns no component type.
+
+## The player input subsystem
+
+The player input subsystem is the input subsystem of a page. It reads the keys of the input maps and sends their values to the hub. The page gives it the element that takes the keys, the maps, a port that reads the part `store`, and an input port.
+
+```ts
+const stop = attachPlayerInput({ element, maps: maps.map(({ map }) => map), port, input })
+```
+
+A React page uses the hook `usePlayerInput(element, maps, port, input)`. It starts the subsystem when the element, the port, and the input exist and `maps` is not empty. A new element, list of maps, port, or input stops the subsystem and starts it again. Keep `maps` the same list while the maps do not change.
+
+```tsx
+const [element, setElement] = useState<HTMLElement | null>(null)
+usePlayerInput(element, maps, port, input)
+return <div ref={setElement} tabIndex={0} />
+```
+
+The values:
+
+- The subsystem reads the keys while the element, or an element in it, has the focus. It does not read the time.
+- When a key changes a value of a map, it sends one `update/send` with the event name and all the values of the map. A key that changes no value sends nothing. A keydown of a held key, such as a key repeat, sends nothing.
+- A key that the player held before the focus came counts from its next keydown.
+- The input goes to each enabled component of the component type in the part `store`, in the order of the entities and of their components. With no such component, the subsystem sends nothing, and it keeps the held keys.
+- The subsystem does not wait for the result of one send before the next.
+
+The loss of the focus:
+
+- The subsystem forgets the held keys when the focus moves out of the element, when the window loses the focus, when the page is hidden, and when the subsystem stops. The function that `attachPlayerInput` returns stops it.
+- If a value was not at its released value, the subsystem then sends the released values one time.
+
+The other keys:
+
+- For a key of a map, the subsystem calls `preventDefault` at `keydown` and at `keyup`, so the key does not scroll the page. It does not stop the propagation. It does not call `preventDefault` for an event that it ignores.
+- It leaves each other key alone, so `Tab` moves the focus.
+- It ignores a key event of an `input`, a `textarea`, a `select`, or an element that a person can edit.
+- It ignores a key event whose default action is already prevented. A view that calls `preventDefault` at the `keydown` of a key keeps that key.
+- It ignores a keydown with the Control or the Meta modifier, except a keydown of `ControlLeft` or `ControlRight`, so the browser keeps its shortcuts. While the player holds Control, the other keys of a map do not act.
+- A keyup of a held key always releases the key and sends the change, also when the subsystem ignores the event.
+- On macOS, the browser can send no `keyup` for a key that the player releases while Meta is down. The key stays held until its next keyup, or until the focus leaves.
+
+A refused send gives one `console.error` line `wishem: the player input was not sent: <reason>`. The reason is the `reason` of an `InputOutcome`. The subsystem keeps the held keys, and the next change sends all the values again.
+
 ## The generator
 
 `generateViewTypes` writes `<name>.view.gen.ts` next to each sidecar of the kind `react`. The members follow the prop map of the sidecar, in the order of the map. The comment of a member names the current label of its field, so a new label changes only the comment. The file exports the type `Values`, with the type that `setField` takes for each field, and the type `Props`, with the type of each prop and the member `wishem: ViewTools<Values>`. A field of the type `string`, `number`, or `boolean` has that type. A `reference` field has the type `string` in `Values` (the ID of an entity) and the type `ReactNode` in `Props` (the picture of the entity, see "Nested views"). A `reference-list` field has the type `readonly string[]` in `Values` and the type `readonly ReactNode[] | undefined` in `Props`. A `bytes` field has the type `string` in `Values` (the content hash) and the type `string | undefined` in `Props`. An `asset` field has the type `string` in `Values` (the ID of an asset) and the type `string | undefined` in `Props`. An `asset-list` field has the type `readonly string[]` in `Values` (the IDs of assets) and the type `readonly string[] | undefined` in `Props`. An `image-list` field has the type `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }[]` in `Values` and the same type with `| undefined` in `Props`. The renderer gives the hash, the ID, or the list as it is, and the file does not import `ReactNode` for it. The view reads each asset with `wishem.assetComponent`. A `component` field has the type `string` in `Values` (the ID of a component) and the type `string | undefined` in `Props`. The renderer gives the ID as it is, and holds no entity for it. A sidecar whose component type has no definition gets `Props` with only `wishem`, and `Values` with no member.

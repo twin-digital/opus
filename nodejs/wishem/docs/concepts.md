@@ -291,6 +291,8 @@ The control of an I/O subsystem is also state. That state is in a part of the jo
 
 What an output subsystem holds is derived from the live state and can be built again from it at any time.
 
+The **player input subsystem** is an input subsystem of a page. `renderer-react` provides it. It reads the keys while its element has the focus. When a key changes a value of an **input map**, it sends `update/send` with the values of the map to each enabled component of the component type. When the focus leaves, it sends the released values. The record holds these inputs and no key. See the [README of `renderer-react`](../renderer-react/README.md).
+
 ## Inputs and the record
 
 An **input** is data: a type and a payload. The type has the form `<subsystem>/<name>`. Examples: `store/set-field` and `time/advance`. (**Proposed**)
@@ -431,7 +433,7 @@ The accumulator keeps the time of the construct near the real time. When the tim
 
 - **Interpolation.** No renderer draws a frame between two ticks.
 - **A step length that changes.** The step length is set when the clock starts. A product cannot ask for a different rate while it runs.
-- **The cost of a tick.** Each tick is an input in the record and goes to each listener and through each link. The cost for each tick of each listener is not measured. The [report of 2026-12-08](milestones/smooth-motion-measurement.md) gives the time of a whole tick of the model of the full size, with one link client and with none. The record has a limit ([#533](https://github.com/twin-digital/opus/issues/533)).
+- **The cost of a tick.** Each tick is an input in the record and goes to each listener and through each link. The cost for each tick of each listener is not measured. The [report of 2026-12-08](milestones/smooth-motion-measurement.md) gives the time of a whole tick of the model of the full size, with one link client and with none. In that report, the 95th percentile of the tick time at the step of 16 ms with one link client is 1.58 ms. The record has a limit ([#533](https://github.com/twin-digital/opus/issues/533)).
 
 ### Decision: the update subsystem (**Agreed**)
 

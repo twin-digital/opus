@@ -150,7 +150,7 @@ The isolation of the agent has limits. The options `--restricted` and `--disable
 
 ## What you see
 
-The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.
+The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product, each with its name and a short ID. A new project has none. To name your entities and assets, give a component type a field of the type `string` with the label `Name`, and set its value. An entity with no name shows the labels of its components. The run area has the run controls. The stage shows the views of your product.
 
 ## Make a wish
 
@@ -210,7 +210,7 @@ An import needs a component type for PNG images. A new project has the type `Ima
 The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
 ```
 
-The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
@@ -227,7 +227,7 @@ Limits:
 - Wishem imports only PNG files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
-- The import needs the running workbench and a product. With the model `Workbench` selected in the panel, an import adds the asset to your product.
+- The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
 
 ## Where each part of your product goes
 
@@ -275,6 +275,20 @@ The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: <m
 Correct the file and save it. The line goes after the next reload.
 
 If a script fails at an event, the run bar shows the line of the fault and the status is `Paused`. Correct the script and save it. The line then ends with `The construct has the new code. Press Resume to continue.` Press `Resume`. The line goes, and the construct runs the new code. `Stop` and `Run` also work, but they start the construct again from the state of the model.
+
+A script waits when its prop map names a field that its component type does not have, for example after an undo that removes the field. A wait is not a fault: the time runs, and the other scripts run. The components of that type get no event. The product panel shows the badge `Script waits` on each entity with such a component, and the callout `Script waits` names the missing field. The terminal shows one line:
+
+```
+wishem: construct play: the script Color waits for the field <field> of the prop "phase"
+```
+
+The script runs again when the field comes back, or when you save a prop map that names no missing field.
+
+- A component can get no `start` while its script waits, also at `Run`.
+- `Stop` and `Run` do not help while the field is missing.
+- The return of the field sends no `reload`.
+
+If a script needs a value from `start`, set the value in `reload` too, or use a default.
 
 ## What a script can reach
 
@@ -490,7 +504,17 @@ To remove a package, press `Remove` on its row. The row shows a check with the s
 
 You can also change `workbench/package.json` or `product/package.json` with a text editor. The badge then shows `Needs install` and the panel shows `A package file changed on the disk.` Press `Install` to install the packages.
 
-When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Restart the workbench to load a new version in the workbench scripts.
+When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Save a workbench script to load a new version in the workbench scripts.
+
+After an install that adds a package to the workbench or changes a version, the next load of the workbench scripts starts them again in a new process. You do not restart the workbench, and the values stay. The terminal shows this line:
+
+```
+wishem: the workbench scripts started again in the process 4377 to load png.
+```
+
+Before this line, the terminal can show `wishem: the scripts cannot be loaded again: <file>: ... Restart the workbench to load <name>.` for the same save. When the line of the new process follows, you do nothing.
+
+The workbench does not start the scripts again while a task runs or while a workbench script has a fault. When a task ran at the install, save a workbench script after the task ends. When a script has a fault, correct it and save it, press `Resume`, and then save a workbench script again. When the correction imports the new package, `Resume` runs the earlier code, and the script can fail again. In that case, press Ctrl+C and start the workbench again. When the new process cannot load the scripts, the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.` Correct the script and save it.
 
 `Reinstall all` in the header installs each package again. It is disabled while an install runs.
 
@@ -578,7 +602,17 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 ### A link out of the project
 
-A script of a side reads the packages in `<side>/node_modules/` and in `node_modules/.pnpm/`. `node_modules/.pnpm/` holds the packages of both sides, so a script can read a file of a package of the other side by its path. The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
+A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read each package in `node_modules/.pnpm/` by its path, also a package of the workbench (until [#1616](https://github.com/twin-digital/opus/issues/1616)).
+
+A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages:
+
+```
+wishem: warning: the scripts of workbench/ use 180 packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.
+```
+
+The check of the product scripts prints no warning.
+
+The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
 
 ```
 wishem: warning: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. The scripts of product/ import no package.

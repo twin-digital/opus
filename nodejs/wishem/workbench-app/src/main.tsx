@@ -1,6 +1,6 @@
 import { collectViews, ViewCollectionError, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { createRoot } from 'react-dom/client'
-import { onAfterUpdate } from './hot.js'
+import { onAfterUpdate, startFastRefresh } from './hot.js'
 import { connectHub } from './hub-client.js'
 import { Page } from './Page.js'
 import { reloadOnRestore } from './reload-on-restore.js'
@@ -64,17 +64,19 @@ if (root) {
     }
   }
   draw()
-  void loadProductViews().then((loaded) => {
-    productViews = loaded
-    draw()
-  })
-  void loadProjectViews().then((project) => {
-    failed = project.failed
-    views = guardViews(mergeViews(builtIn, project.views), onFailure)
-    draw()
+  void startFastRefresh().then(() => {
+    void loadProductViews().then((loaded) => {
+      productViews = { ...loaded, views: guardViews(loaded.views, onFailure) }
+      draw()
+    })
+    void loadProjectViews().then((project) => {
+      failed = project.failed
+      views = guardViews(mergeViews(builtIn, project.views), onFailure)
+      draw()
+    })
   })
   onAfterUpdate((paths) => {
-    if (paths.some((path) => failed.has(withoutQuery(path)))) {
+    if (paths.map(withoutQuery).some((path) => failed.has(path))) {
       location.reload()
     }
   })

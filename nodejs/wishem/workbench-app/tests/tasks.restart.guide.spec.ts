@@ -27,7 +27,7 @@ test('steps 4 to 6: the facts of the last result come back with the workbench', 
   const first = await tasks.start()
   await open(page)
 
-  await inspect(page, 'Workbench', 'Generator')
+  await inspect(page, 'Workbench (tools)', 'Generator')
   await setField(page, 'Generator', 'service', url)
   await generate(page)
   await factWritten(tasks.folder)

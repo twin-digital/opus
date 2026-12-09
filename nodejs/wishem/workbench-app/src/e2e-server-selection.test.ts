@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
+import { listedProjects, projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
 
 const projects = [
   { name: 'style-guide', servers: [] },
@@ -23,8 +23,20 @@ describe('projectFilters', () => {
 })
 
 describe('serverNames', () => {
-  it('gives each server for a command with no --project', () => {
-    expect(serverNames(['test', '--shard=1/2'], {}, projects)).toBeUndefined()
+  it('gives each server for a command with no --project and no --shard', () => {
+    expect(serverNames(['test', '--grep-invert=x'], {}, projects, () => ['run'])).toBeUndefined()
+  })
+
+  it('gives the servers of the listed projects for a shard', () => {
+    expect(serverNames(['test', '--shard=1/2'], {}, projects, () => ['refs-play', 'product'])).toEqual([
+      'refs-write',
+      'product',
+    ])
+    expect(serverNames(['test', '--project=run', '--shard', '2/2'], {}, projects, () => [])).toEqual([])
+  })
+
+  it('gives each server for a shard with no list', () => {
+    expect(serverNames(['test', '--shard=1/2'], {}, projects, () => undefined)).toBeUndefined()
   })
 
   it('gives no server for the project of the style guide', () => {
@@ -53,5 +65,18 @@ describe('serverNames', () => {
 
   it('reads an empty WISHEM_E2E_SERVERS as no list', () => {
     expect(serverNames(['test', '--project=product'], { WISHEM_E2E_SERVERS: '' }, projects)).toEqual(['product'])
+  })
+})
+
+describe('listedProjects', () => {
+  it('gives each project of the list once', () => {
+    const output = [
+      'Listing tests:',
+      '  [run] › run.guide.spec.ts:3:1 › a [b] › c',
+      '  [run] › run.guide.spec.ts:9:1 › d',
+      '  [product] › product.spec.ts:3:1 › e',
+      'Total: 3 tests in 2 files',
+    ].join('\n')
+    expect(listedProjects(output)).toEqual(['run', 'product'])
   })
 })

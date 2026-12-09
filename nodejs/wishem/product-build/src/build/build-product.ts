@@ -11,6 +11,7 @@ import { createModelBytesReader, readByteFile, readVerified } from '@thrashplay/
 import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
 import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
+import { collectInputMaps } from '@thrashplay/wishem-renderer-react/input-map'
 import { list } from 'tar'
 import { build } from 'vite'
 import type { Rolldown } from 'vite'
@@ -20,8 +21,8 @@ import { notInstalledLines, outsideLinkLines } from './installed.js'
 import { checkLoad, loadCheckLine } from './load-check.js'
 import { findProjectModule, findWorkbenchModule, workbenchModuleLine } from './module-check.js'
 import { writeNotices } from './notices.js'
-import { pageConfig, reactViewNames } from './page-config.js'
-import { bundleErrorPackage, packageLine, reasonLine, stackPackage } from './package-line.js'
+import { inputMapFiles, pageConfig, reactViewNames } from './page-config.js'
+import { bundleErrorPackage, packageLine, printable, reasonLine, stackPackage } from './package-line.js'
 import { notProjectLine, productSources, refusalLine, viewRefusalLine } from './product-sources.js'
 import type { ImportRefusal, ProductSources } from './product-sources.js'
 import { runConfig } from './run-config.js'
@@ -489,6 +490,28 @@ const checkViews = async (folder: string, needsReact: boolean): Promise<void> =>
 }
 
 /**
+ * Refuses an input map of the views folder that is not correct, or whose component type the model does not have.
+ */
+const checkInputMaps = async (folder: string, model: Model): Promise<void> => {
+  const files: Record<string, string> = {}
+  for (const name of await inputMapFiles(folder)) {
+    files[name] = await readFile(join(folder, name), 'utf8')
+  }
+  const { maps, problems } = collectInputMaps(files)
+  const types = new Set<string>(model.definitions.map(({ id }) => id))
+  const found = [
+    ...problems.map(({ name, problem }) => ({ name, message: problem.message })),
+    ...maps
+      .filter(({ map }) => !types.has(map.componentType))
+      .map(({ name, map }) => ({ name, message: `The component type ${map.componentType} does not exist.` })),
+  ]
+  if (found.length > 0) {
+    const lines = found.map(({ name, message }) => `wishem: the input map ${name} is not correct: ${message}`)
+    throw new BuildError('views', ...lines.map(printable))
+  }
+}
+
+/**
  * The IDs of the modules that put code into a chunk.
  */
 const renderedModules = (chunk: Rolldown.OutputChunk): string[] =>
@@ -603,6 +626,9 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
     await checkScripts(options.productScripts)
   }
   if (options.productViews !== undefined) {
+    // A folder with only a wrong input map gives the line of the map.
+    await checkViews(options.productViews, false)
+    await checkInputMaps(options.productViews, model)
     await checkViews(options.productViews, true)
   }
   if (options.godotViews !== undefined) {

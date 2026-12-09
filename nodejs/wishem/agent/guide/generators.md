@@ -1,0 +1,455 @@
+# Generators
+
+A generator is a component of the workbench that asks an outside service for images and pushes them into the next step. This topic gives the pattern, the types, the tool calls, the scripts, and the view of a complete image generator and its select step.
+
+## The pattern
+
+A generator is one component of an asset or an entity of the workbench. It holds the prompt, the settings, and the results. For the API of the service, see the topic `pixellab`. For `newAssets`, `through`, and out of date, see the topic `tasks`.
+
+When an image is made:
+
+- Only the task `generate` calls the service. The script declares the secret `pixellab`.
+- A rewind and a replay never call it.
+- A change of the prompt or of a setting makes the generator out of date (`outOfDate` of the task). The product shows nothing of this.
+- The generator stores a seed when the service gives one.
+
+Batch:
+
+- One **Generate** makes a batch of images.
+- Each image of a batch is one request and one candidate.
+- Each candidate is a workbench asset with an image component and a Generation component. The task adds it with `newAssets`.
+- The `Generation` component holds the prompt, the settings, the service, the time, and the seed.
+
+Push:
+
+- The field `target` is a `component` field. It points at the component of the next step.
+- The generator pushes a list of items into `images` of `target` with `through`. An item holds the hash, the candidate, and the notes.
+- A select step takes one image of the list and pushes it into an asset of the product. It adds that asset with `product: true` when it has none.
+- The rule of the push of one image: The push writes the bytes and each other field of the image component of the result that the target component also has, with the same name and type.
+- An item of a list holds only the hash, so the push of a list and the push of a select step write only `bytes`.
+- The product does not refer to the generator.
+
+History:
+
+- Each candidate is kept.
+- The field `outputs` lists the candidates in the order of generation. The field `picked` names the last new candidate.
+- The field `images` holds one item for each candidate, in the order of generation.
+- The bytes have no provenance. The write of the hash into the image component of a candidate, next to its Generation component, is the provenance.
+
+## The batch and the list
+
+The field `batch` is the batch size. The field `list` is the list setting.
+
+- The batch size is an integer from 1 to 8. The default is 1.
+- The list setting is `this batch` or `all`. The default is `all`.
+- `all` gives an item for each candidate in `outputs`, in the order of generation.
+- `this batch` gives the items of the last **Generate**.
+
+The list setting selects the list that the generator pushes. The field `images` of the generator holds the list of `all` with each setting.
+
+This generator keeps its list in its own field `images`, and it writes that list. It does not read the list of the next step with `ref`.
+
+Before the first request, the task fails for a value that is not valid, with `The batch size is not an integer from 1 to 8.` or `The list setting is not "this batch" or "all".` One error of a request ends the task with no writes, also for the images that came before it.
+
+A list cannot go into the image of a product asset, so a select step is necessary. See "The select step".
+
+## The types
+
+| Type         | Model     | Fields                                                                                                                                                                                                                                                                     |
+| ------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Image`      | product   | `bytes` (`bytes`, accepts `image/*`)                                                                                                                                                                                                                                       |
+| `Image`      | workbench | `bytes` (`bytes`, accepts `image/png`)                                                                                                                                                                                                                                     |
+| `Generation` | workbench | `prompt`, `settings`, `service`, `time` (`string`); `seed` (`number`)                                                                                                                                                                                                      |
+| `Latest`     | workbench | `images` (`image-list`); `target` (`component`, requires `bytes` of the type `bytes` that accepts `image/*`)                                                                                                                                                               |
+| `Generator`  | workbench | `prompt`, `service`, `list` (`string`); `width`, `height`, `batch` (`number`); `transparent` (`boolean`); `target` (`component`, requires `images` of the type `image-list`); `outputs` (`asset-list`, requires `Generation`); `picked` (`asset`); `images` (`image-list`) |
+
+- `settings` is the JSON text of the request keys other than `description`, for example `{"image_size":{"width":64,"height":64},"no_background":true}`. It holds exactly what the service got.
+- `time` is the time of the result in the ISO 8601 form.
+- The default size is 64 by 64, and `transparent` is `true` by default. See the topic `pixellab`.
+
+## The calls
+
+These calls build the example generator and its select step. A text such as `<componentType of call 3>` is a value that you read from the result of a call, as in the topic `assets`. Replace each such text with the real value. Replace the three code texts with the blocks of the sections that they name.
+
+- Call `query` first. Skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*`. Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png`. Use the IDs of that type and of its field `bytes` in each place that names the skipped call.
+- The address in call 10 is the address of a fake image service for a test. For a real generator, replace it with the address of the service. The topic `pixellab` gives the address of PixelLab.
+
+```json
+[
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "product",
+      "label": "Image",
+      "fields": [{ "label": "bytes", "type": "bytes", "accept": ["image/*"] }]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Image",
+      "fields": [{ "label": "bytes", "type": "bytes", "accept": ["image/png"] }]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Generation",
+      "fields": [
+        { "label": "prompt", "type": "string" },
+        { "label": "settings", "type": "string" },
+        { "label": "service", "type": "string" },
+        { "label": "time", "type": "string" },
+        { "label": "seed", "type": "number" }
+      ]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Latest",
+      "fields": [
+        { "label": "images", "type": "image-list" },
+        {
+          "label": "target",
+          "type": "component",
+          "requires": [{ "name": "bytes", "type": "bytes", "accept": "image/*" }]
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Generator",
+      "fields": [
+        { "label": "prompt", "type": "string" },
+        { "label": "service", "type": "string" },
+        { "label": "width", "type": "number" },
+        { "label": "height", "type": "number" },
+        { "label": "transparent", "type": "boolean" },
+        { "label": "batch", "type": "number" },
+        { "label": "list", "type": "string" },
+        { "label": "target", "type": "component", "requires": [{ "name": "images", "type": "image-list" }] },
+        { "label": "outputs", "type": "asset-list", "requires": "<componentType of call 3>" },
+        { "label": "picked", "type": "asset" },
+        { "label": "images", "type": "image-list" }
+      ]
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Generator",
+      "code": "<the ts block of the section: The script>",
+      "sidecar": { "componentType": "<componentType of call 5>", "secrets": ["pixellab"] },
+      "wish": "The generator asks the image service for a batch of images of its prompt, keeps each image as a candidate, and pushes the list of its list setting into the next step."
+    }
+  },
+  {
+    "tool": "writeView",
+    "arguments": {
+      "target": "workbench",
+      "name": "Generator",
+      "code": "<the tsx block of the section: The view>",
+      "sidecar": { "componentType": "<componentType of call 5>" }
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Latest",
+      "code": "<the ts block of the section: The select step>",
+      "sidecar": { "componentType": "<componentType of call 4>" },
+      "wish": "The select step keeps the latest image of its list and pushes it into the image of the product."
+    }
+  },
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "workbench",
+      "components": [{ "type": "<componentType of call 4>", "fields": {} }]
+    }
+  },
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "workbench",
+      "components": [
+        {
+          "type": "<componentType of call 5>",
+          "fields": {
+            "<fields.0 of call 5>": "a small red fox",
+            "<fields.1 of call 5>": "http://127.0.0.1:5383/v2/create-image-pixen",
+            "<fields.2 of call 5>": 64,
+            "<fields.3 of call 5>": 64,
+            "<fields.4 of call 5>": true,
+            "<fields.5 of call 5>": 4,
+            "<fields.6 of call 5>": "all",
+            "<fields.7 of call 5>": "<components.0 of call 9>"
+          }
+        }
+      ]
+    }
+  }
+]
+```
+
+## The script
+
+Each constant has a comment that names the call that gives its ID. Use the IDs of your project.
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Script, TaskFetch } from '@thrashplay/wishem-scripts'
+
+const IMAGE = 'ct_00000000-0000-4000-8000-000000000002' // componentType of call 2
+const IMAGE_BYTES = 'fld_00000000-0000-4000-8000-000000000021' // fields.0 of call 2
+const GENERATION = 'ct_00000000-0000-4000-8000-000000000003' // componentType of call 3
+const PROMPT = 'fld_00000000-0000-4000-8000-000000000031' // fields.0 of call 3
+const SETTINGS = 'fld_00000000-0000-4000-8000-000000000032' // fields.1 of call 3
+const SERVICE = 'fld_00000000-0000-4000-8000-000000000033' // fields.2 of call 3
+const TIME = 'fld_00000000-0000-4000-8000-000000000034' // fields.3 of call 3
+const SEED = 'fld_00000000-0000-4000-8000-000000000035' // fields.4 of call 3
+
+interface Props {
+  readonly prompt: string | undefined
+  readonly service: string | undefined
+  readonly width: number | undefined
+  readonly height: number | undefined
+  readonly transparent: boolean | undefined
+  readonly batch: number | undefined
+  readonly list: string | undefined
+  readonly target: string | undefined
+  readonly outputs: readonly string[] | undefined
+  readonly picked: string | undefined
+  readonly images: readonly Item[] | undefined
+}
+
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface Refs {
+  readonly target: { readonly images: readonly Item[] | undefined }
+}
+
+const requestImage = async (fetch: TaskFetch, service: string, key: string, body: object) => {
+  const response = await fetch(service, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (response.status !== 200) {
+    throw new Error(`The service answered ${String(response.status)}.`)
+  }
+  return (await response.json()) as { image: { base64: string }; seed?: unknown }
+}
+
+export default {
+  generate: task(
+    async (
+      {
+        prompt = '',
+        service = '',
+        width = 64,
+        height = 64,
+        transparent,
+        batch = 1,
+        list = 'all',
+        target,
+        outputs,
+        images,
+      },
+      { fetch, secrets, bytes, progress, newId },
+    ) => {
+      if (!Number.isInteger(batch) || batch < 1 || batch > 8) {
+        throw new Error('The batch size is not an integer from 1 to 8.')
+      }
+      if (list !== 'this batch' && list !== 'all') {
+        throw new Error('The list setting is not "this batch" or "all".')
+      }
+      const settings = {
+        image_size: { width, height },
+        ...(transparent === false ? {} : { no_background: true }),
+      }
+
+      const newAssets = []
+      const items: Item[] = []
+      for (let k = 1; k <= batch; k += 1) {
+        progress(`Image ${String(k)} of ${String(batch)}`)
+        const { image, seed } = await requestImage(fetch, service, secrets.pixellab, {
+          description: prompt,
+          ...settings,
+        })
+        const binary = atob(image.base64.slice(image.base64.indexOf(',') + 1))
+        const data = new Uint8Array(binary.length)
+        for (let index = 0; index < binary.length; index += 1) {
+          data[index] = binary.charCodeAt(index)
+        }
+        const hash = await bytes.put(data, 'image/png')
+
+        const generation = {
+          [PROMPT]: prompt,
+          [SETTINGS]: JSON.stringify(settings),
+          [SERVICE]: service,
+          [TIME]: new Date().toISOString(),
+          ...(typeof seed === 'number' ? { [SEED]: seed } : {}),
+        }
+        const candidate = {
+          id: newId('asset'),
+          components: [
+            { id: newId('component'), type: IMAGE, fields: { [IMAGE_BYTES]: hash } },
+            { id: newId('component'), type: GENERATION, fields: generation },
+          ],
+        }
+        newAssets.push(candidate)
+        items.push({ image: hash, candidate: candidate.id, notes: {} })
+      }
+
+      const all = [...(images ?? []), ...items]
+      return {
+        newAssets,
+        outputs: [...(outputs ?? []), ...newAssets.map(({ id }) => id)],
+        picked: newAssets[newAssets.length - 1].id,
+        images: all,
+        ...(target === undefined ? {} : { through: { target: { images: list === 'all' ? all : items } } }),
+      }
+    },
+    { timeLimit: 600 },
+  ),
+} satisfies Script<Props, 'generate', Refs, 'pixellab'>
+```
+
+## The view
+
+The view is a view of the target `workbench`. It shows the prompt, the button `Generate`, the status of the task, the picked image, and the number of candidates.
+
+```tsx
+import { useCallback } from 'react'
+import { Button, TaskStatus, TextInput, Thumbnail } from '@thrashplay/wishem-ui'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+const IMAGE = 'ct_00000000-0000-4000-8000-000000000002' // componentType of call 2
+const IMAGE_BYTES = 'fld_00000000-0000-4000-8000-000000000021' // fields.0 of call 2
+
+interface Values {
+  prompt: string
+}
+
+interface Props {
+  prompt: string | undefined
+  outputs: readonly string[] | undefined
+  picked: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const Generator = ({ prompt, outputs, picked, wishem }: Props) => {
+  const hash = wishem.assetComponent(picked, IMAGE)?.fields[IMAGE_BYTES]
+  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
+  return (
+    <div>
+      <TextInput
+        key={prompt}
+        aria-label='Prompt'
+        defaultValue={prompt}
+        onBlur={(event) => {
+          void wishem.setField('prompt', event.currentTarget.value)
+        }}
+      />
+      <Button
+        onClick={() => {
+          void wishem.send('generate')
+        }}
+      >
+        Generate
+      </Button>
+      <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+      <Thumbnail hash={typeof hash === 'string' ? hash : undefined} bytesUrl={bytesUrl} />
+      <p>{outputs?.length ?? 0} candidates</p>
+    </div>
+  )
+}
+
+export default Generator
+```
+
+## The select step
+
+A select step takes one image of a list and pushes it into an asset of the product. When a wish asks for a generator and says nothing about a selection, add a select step `Latest`, and set `target` of the generator to it.
+
+The script of `Latest` is a task on `changed`. It runs when `images` or `target` changes:
+
+- It takes the last item of `images` with no note `dropped`.
+- With no `target`, it adds a product asset with an image component, sets `target`, and writes the image of the item through it.
+- With a `target`, it writes only the image of the item.
+
+With no item that has no note `dropped`, also for an empty list or no value, the task fails with `No image to select: the list has no image that is not dropped.` The product asset keeps its image.
+
+See the topic `image-filters` for the other forms of a step. The image types of this topic have the field `bytes`. For a select step that writes into these types, use the name `bytes` in the requirement of `target`. Use the same name in its `Refs` and in `through`. Do this also when the example in `image-filters` uses `image`.
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const PRODUCT_IMAGE = 'ct_00000000-0000-4000-8000-000000000001' // componentType of call 1
+
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface Props {
+  readonly images: readonly Item[] | undefined
+  readonly target: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly bytes: string | undefined }
+}
+
+export default {
+  changed: task(async ({ images, target }, { event, newId }) => {
+    if (!event.props.includes('images') && !event.props.includes('target')) {
+      return undefined
+    }
+    const item = [...(images ?? [])].reverse().find(({ notes }) => !('dropped' in notes))
+    if (item === undefined) {
+      throw new Error('No image to select: the list has no image that is not dropped.')
+    }
+    const through = { target: { bytes: item.image } }
+    if (target !== undefined) {
+      return { through }
+    }
+    const part = { id: newId('component'), type: PRODUCT_IMAGE, fields: {} }
+    return {
+      newAssets: [{ id: newId('asset'), product: true, components: [part] }],
+      target: part.id,
+      through,
+    }
+  }),
+} satisfies Script<Props, never, Refs>
+```
+
+## The wish argument
+
+In a wish from the wish box, give the argument `wish` of `writeScript` only when the script of the type `Generator` has no stored wish of the designer. The argument is the whole description of what the script does after the write, in the words of the designer. A wish from the panel of the type `Generator` gives no `wish`. See the topic `workbench-and-product`.
+
+The same rules apply to the script of the type `Latest`. A wish from the panel of the type `Latest` gives no `wish`.
+
+## A change of a generator
+
+- Call `readScript` and `readView` first. Keep each hand edit that the wish does not change.
+- For a new setting, add a field to the type `Generator` with `addField`. Add the field to the prop map (see the topic `sidecars`), and add the key of the request to `settings` in the script.
+- In the topic `sidecars`, "the generator" is the generator of the prop map, not a generator of images.
+- Keep the fields `outputs`, `picked`, and `images`, and keep each candidate.
+- Write the script and the view again. See "The wish argument".

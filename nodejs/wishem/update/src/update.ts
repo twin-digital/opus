@@ -33,6 +33,7 @@ import {
 import { sendEvent } from './send.js'
 import { ReferenceWriteError, TaskCycleError, createRef } from './through.js'
 import { createWritesStore } from './write-store.js'
+import { waitingScripts } from './waiting.js'
 import { componentOf, createWriteSession, madeOf, writeResult, type WriteSession } from './task-result.js'
 import type {
   MissedEvents,
@@ -44,6 +45,7 @@ import type {
   TaskOutcomeRecord,
   TasksPart,
   UpdatePart,
+  WaitingScript,
 } from './part.js'
 
 export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
@@ -269,6 +271,14 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
     return view
   }
+  const waits = new WeakMap<Model['definitions'], Map<number, readonly WaitingScript[]>>()
+  const waitingOf = (model: Model, view: View): readonly WaitingScript[] => {
+    const byVersion = waits.get(model.definitions) ?? new Map<number, readonly WaitingScript[]>()
+    waits.set(model.definitions, byVersion)
+    const items = byVersion.get(view.version) ?? waitingScripts(model, view.scripts.values())
+    byVersion.set(view.version, items)
+    return items
+  }
   const types = updateInputTypes(store.inputs)
   const storeTypes = new Set(store.inputs)
 
@@ -290,6 +300,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     chain?: { readonly session: WriteSession; readonly path: readonly Id[] },
   ): { model: Model; writes: StoreWrite[]; marks: TaskMark[]; fault?: Omit<ScriptFault, 'seq'> } => {
     const { scripts, propMapOf } = view
+    const waiting = new Set(waitingOf(start, view).map((item) => item.componentType))
     const marks: TaskMark[] = []
     const working = tasksOf(context)
     const byteEntries =
@@ -310,6 +321,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       if (session.writes.length !== counted) {
         counted = session.writes.length
         lookups = undefined
+      }
+      if (waiting.has(event.componentType)) {
+        continue
       }
       const script = scripts.get(event.componentType)
       const handler = script?.handlers[event.event]
@@ -420,12 +434,14 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     input: RecordedInput,
     context: ApplyContext,
     { propMapOf }: View,
+    keep: (after: Model) => void,
   ): UpdatePart => {
     if (!storeTypes.has(input.type)) {
       throw new InputRefusedError([{ message: holdMessage(fault) }])
     }
     const before = context.read()[store.id] as Model
     const after = store.apply(before, input, context)
+    keep(after)
     const missed = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
     const types = new Map(after.entities.flatMap((entity) => entity.components.map((c) => [c.id, c.type] as const)))
     const retyped = retypedComponents(before, after)
@@ -758,10 +774,34 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { ...part, reloadError: { message: payload.message, seq: input.seq }, writes: [] }
   }
 
-  const applyInput = (part: UpdatePart, input: RecordedInput, context: ApplyContext): UpdatePart => {
+  /**
+   * An input at a version that the library holds only by its digests: only `update/reload` with no held fault applies.
+   */
+  const fromDigests = (part: UpdatePart, input: RecordedInput, context: ApplyContext): UpdatePart => {
+    const earlier = library.digestsOf?.(part.version)
+    if (earlier === undefined || input.type !== UPDATE_RELOAD || part.fault !== null) {
+      throw refusal(notLoaded(part.version))
+    }
+    if (earlier.digest !== part.digest) {
+      throw refusal(otherCode(part.version))
+    }
+    // `changedScripts` reads only the names and the digests.
+    const scripts = Object.keys(earlier.digests).map((name) => ({ name }) as LoadedScript)
+    return reload(part, { ...earlier, scripts }, input, context)
+  }
+
+  /**
+   * `keep` gets the model after the input when the input is an input of the store.
+   */
+  const applyInput = (
+    part: UpdatePart,
+    input: RecordedInput,
+    context: ApplyContext,
+    keep: (after: Model) => void,
+  ): UpdatePart => {
     const current = library.get(part.version)
     if (current === undefined) {
-      throw refusal(notLoaded(part.version))
+      return fromDigests(part, input, context)
     }
     if (current.digest !== part.digest) {
       throw refusal(otherCode(part.version))
@@ -786,7 +826,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       if (input.type === UPDATE_RELOAD_FAILED) {
         return reloadFailed(part, input)
       }
-      return hold(part, held, input, context, view)
+      return hold(part, held, input, context, view, keep)
     }
     if (input.type === UPDATE_RELOAD) {
       return reload(part, current, input, context)
@@ -801,6 +841,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     const before = context.read()[store.id] as Model
     const isStoreInput = storeTypes.has(input.type)
     const after = isStoreInput ? store.apply(before, input, context) : before
+    keep(after)
     const begun = part.begun || input.type === UPDATE_START
     const retyped = retypedComponents(before, after)
     const live = liveComponents(before)
@@ -853,19 +894,31 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       missed: null,
       writes: [],
       version: 1,
-      digest: (library.get(1) as ScriptSet).digest,
+      digest: (library.get(1) ?? library.digestsOf?.(1))?.digest ?? '',
       reloadError: null,
       marks: NO_MARKS,
       taskResult: null,
+      waiting: [],
     },
     apply: (part, input, context) => {
-      const next = applyInput(part, input, context)
+      let after: Model | undefined
+      const next = applyInput(part, input, context, (model) => {
+        after = model
+      })
+      const view = viewOf(next.version, library.get(next.version) as ScriptSet)
+      const items = waitingOf(after ?? (context.read()[store.id] as Model), view)
+      const waiting = isEqual(items, part.waiting) ? part.waiting : items
       const staleMarks = next.marks === part.marks && part.marks.length > 0
       const staleResult = next.taskResult !== null && next.taskResult === part.taskResult
-      if (!staleMarks && !staleResult) {
+      if (!staleMarks && !staleResult && waiting === next.waiting) {
         return next
       }
-      return { ...next, marks: staleMarks ? NO_MARKS : next.marks, taskResult: staleResult ? null : next.taskResult }
+      return {
+        ...next,
+        waiting,
+        marks: staleMarks ? NO_MARKS : next.marks,
+        taskResult: staleResult ? null : next.taskResult,
+      }
     },
   }
 

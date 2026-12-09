@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { cpSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -26,12 +27,12 @@ type FieldType = ComponentTypeDefinition['fields'][number]['type']
 const fixtureOf = (letter: string, fields: readonly (readonly [name: string, type: FieldType])[]): Fixture => ({
   sidecar: {
     componentType: `ct_${ID(letter)}`,
-    props: Object.fromEntries(fields.map(([name], index) => [name, `fld_${ID(String(index + 1))}`])),
+    props: Object.fromEntries(fields.map(([name], index) => [name, `fld_${ID((index + 1).toString(16))}`])),
   },
   definition: {
     id: `ct_${ID(letter)}`,
     label: 'Example',
-    fields: fields.map(([name, type], index) => ({ id: `fld_${ID(String(index + 1))}`, label: name, type })),
+    fields: fields.map(([name, type], index) => ({ id: `fld_${ID((index + 1).toString(16))}`, label: name, type })),
   },
 })
 
@@ -83,6 +84,93 @@ const assetsFixture = (): Fixture => {
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
 
+const withRequirement = (base: Fixture, name: string, type: FieldType): Fixture => {
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name, type }] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } }
+}
+
+const filterFixture = (letter: string, option: string, type: FieldType): Fixture =>
+  withRequirement(
+    fixtureOf(letter, [
+      ['images', 'image-list'],
+      [option, type],
+      ['target', 'component'],
+    ]),
+    'images',
+    'image-list',
+  )
+
+const FILTERS: readonly (readonly [name: string, fixture: Fixture])[] = [
+  ['Snap', filterFixture('c', 'palette', 'string')],
+  ['Fill', filterFixture('d', 'minFill', 'number')],
+  [
+    'Best',
+    withRequirement(
+      fixtureOf('e', [
+        ['images', 'image-list'],
+        ['target', 'component'],
+      ]),
+      'image',
+      'bytes',
+    ),
+  ],
+]
+
+/**
+ * Copies the real `fast-png` and its dependencies into the pnpm layout of a project, for the side `workbench`.
+ */
+const installFastPng = (root: string): void => {
+  // The package exports no `package.json`, so the folder comes from the entry `lib/index.js`.
+  const real = dirname(dirname(createRequire(import.meta.url).resolve('fast-png')))
+  const modules = (name: string) => join(root, 'node_modules', '.pnpm', `${name}@1.0.0`, 'node_modules')
+  const link = (target: string, path: string) => {
+    mkdirSync(dirname(path), { recursive: true })
+    symlinkSync(target, path, 'dir')
+  }
+  for (const name of ['fast-png', 'fflate', 'iobuffer']) {
+    const folder = join(modules(name), name)
+    cpSync(realpathSync(join(dirname(real), name)), folder, { recursive: true })
+    link(folder, name === 'fast-png' ? join(root, 'workbench', 'node_modules', name) : join(modules('fast-png'), name))
+  }
+}
+
+const generatorFixture = (): Fixture => {
+  const base = fixtureOf('c', [
+    ['prompt', 'string'],
+    ['service', 'string'],
+    ['width', 'number'],
+    ['height', 'number'],
+    ['transparent', 'boolean'],
+    ['target', 'component'],
+    ['outputs', 'asset-list'],
+    ['picked', 'asset'],
+    ['batch', 'number'],
+    ['list', 'string'],
+    ['images', 'image-list'],
+  ])
+  const requires: Record<string, unknown> = {
+    target: [{ name: 'images', type: 'image-list' }],
+    outputs: `ct_${ID('d')}`,
+  }
+  const fields = base.definition.fields.map((field) =>
+    field.label in requires ? { ...field, requires: requires[field.label] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
+const latestFixture = (): Fixture => {
+  const base = fixtureOf('f', [
+    ['images', 'image-list'],
+    ['target', 'component'],
+  ])
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name: 'bytes', type: 'bytes', accept: 'image/*' }] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
 interface GuideCase {
   readonly file: string
   readonly kind: 'script' | 'view'
@@ -93,12 +181,40 @@ interface GuideCase {
    */
   readonly name?: string
   /**
+   * The heading of the section that holds the examples. Default: the whole topic.
+   */
+  readonly section?: string
+  /**
    * The check gets the map of the toolkit of a workbench view.
    */
   readonly toolkit?: boolean
 }
 
 const GUIDES: readonly GuideCase[] = [
+  {
+    file: 'generators.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Generator',
+    section: 'The script',
+    fixtures: [withSecrets(generatorFixture(), ['pixellab'])],
+  },
+  {
+    file: 'generators.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Latest',
+    section: 'The select step',
+    fixtures: [latestFixture()],
+  },
+  {
+    file: 'generators.md',
+    kind: 'view',
+    language: 'tsx',
+    name: 'Generator',
+    toolkit: true,
+    fixtures: [generatorFixture()],
+  },
   {
     file: 'script-api.md',
     kind: 'script',
@@ -150,6 +266,9 @@ const toolkitMap = { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}
 
 const guideText = (file: string): Promise<string> => readFile(new URL(`../guide/${file}`, import.meta.url), 'utf8')
 
+const sectionOf = (text: string, section: string | undefined): string =>
+  section === undefined ? text : (text.split(/^## /m).find((part) => part.startsWith(`${section}\n`)) ?? '')
+
 let base: string
 let checker: CodeChecker
 
@@ -166,12 +285,13 @@ afterAll(async () => {
 })
 
 describe.each(GUIDES)(
-  'the $language examples of guide/$file',
-  ({ file, kind, language, fixtures, toolkit, name = 'Example' }) => {
+  'the $language examples of guide/$file ($kind $name)',
+  ({ file, kind, language, fixtures, section, toolkit, name = 'Example' }) => {
     it(
       'give no problem in the real check process',
       async () => {
-        const examples = blocksOf(await guideText(file)).filter((block) => block.language === language)
+        const text = sectionOf(await guideText(file), section)
+        const examples = blocksOf(text).filter((block) => block.language === language)
         expect(examples).toHaveLength(fixtures.length)
         for (const [index, example] of examples.entries()) {
           const { sidecar, definition } = fixtures[index]
@@ -202,6 +322,45 @@ describe('the first ts example of guide/tasks.md', () => {
         folder: join(base, 'scripts'),
       })
       expect(JSON.stringify(result.problems)).toContain('pixellab')
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the ts example of guide/generators.md', () => {
+  it(
+    'gives a problem that names pixellab with a sidecar that declares no secret',
+    async () => {
+      const [example] = blocksOf(await guideText('generators.md')).filter((block) => block.language === 'ts')
+      const { sidecar, definition } = generatorFixture()
+      const result = await checker.checkCode(
+        'script',
+        'Generator',
+        example.text,
+        JSON.stringify(sidecar),
+        [definition],
+        {
+          folder: join(base, 'scripts'),
+        },
+      )
+      expect(JSON.stringify(result.problems)).toContain('pixellab')
+    },
+    TIMEOUT,
+  )
+})
+
+describe('a copy of the ts example of guide/generators.md', () => {
+  it(
+    'gives a problem when it pushes a string into images of the target',
+    async () => {
+      const [example] = blocksOf(await guideText('generators.md')).filter((block) => block.language === 'ts')
+      const code = example.text.replace(/target: \{ images[^}]*\}/, "target: { images: 'x' }")
+      expect(code).not.toBe(example.text)
+      const { sidecar, definition } = withSecrets(generatorFixture(), ['pixellab'])
+      const result = await checker.checkCode('script', 'Generator', code, JSON.stringify(sidecar), [definition], {
+        folder: join(base, 'scripts'),
+      })
+      expect(JSON.stringify(result.problems)).toContain('string')
     },
     TIMEOUT,
   )
@@ -249,6 +408,49 @@ describe('the ts examples of guide/packages.md', () => {
         'export default script',
       ].join('\n')
       expect((await checkOf(code)).problems.length).toBeGreaterThan(0)
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the ts examples of guide/image-filters.md', () => {
+  let root: string
+
+  beforeAll(() => {
+    root = makeProject({ workbench: { dependencies: ['fast-png'] } }, base)
+    installFastPng(root)
+  })
+
+  const checkOf = (name: string, code: string, { sidecar, definition }: Fixture) =>
+    checker.checkCode('script', name, code, JSON.stringify(sidecar), [definition], {
+      folder: join(root, 'workbench', 'scripts'),
+    })
+
+  const examplesOf = async () =>
+    blocksOf(await guideText('image-filters.md')).filter((block) => block.language === 'ts')
+
+  it(
+    'give no problem against the real fast-png',
+    async () => {
+      const examples = await examplesOf()
+      expect(examples).toHaveLength(FILTERS.length)
+      for (const [index, example] of examples.entries()) {
+        const [name, fixture] = FILTERS[index]
+        const { problems } = await checkOf(name, example.text, fixture)
+        expect({ name, line: example.line, problems }).toEqual({ name, line: example.line, problems: [] })
+      }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'fail for a copy of Snap that writes a string into images of the target',
+    async () => {
+      const [snap] = await examplesOf()
+      const code = snap.text.replace(/target: \{ images[^}]*\}/, "target: { images: 'a string' }")
+      expect(code).not.toBe(snap.text)
+      const [name, fixture] = FILTERS[0]
+      expect(JSON.stringify((await checkOf(name, code, fixture)).problems)).toContain('string')
     },
     TIMEOUT,
   )
@@ -307,7 +509,7 @@ describe('the text of the guide', () => {
   it('view-api and the system prompt tell the agent that a player input of a product view uses wishem.send and a handler', async () => {
     const text = await guideText('view-api.md')
     expect(text).toContain('## A player input')
-    expect(text).toContain('A view sends each player input with `wishem.send(name)`.')
+    expect(text).toContain('A view sends each click or pointer input with `wishem.send(name)`.')
     expect(text).toContain('Never use `wishem.setField` or `wishem.submit` for a player input.')
     expect(text).toContain('It refuses each other input with `not-permitted`')
     expect(text).not.toContain('gives the views of the product no input port')

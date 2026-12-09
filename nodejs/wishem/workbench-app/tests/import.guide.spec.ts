@@ -236,7 +236,7 @@ test.describe('the import of a file, with two pages', () => {
     try {
       const { page } = await openPage(context)
       await page.getByRole('combobox', { name: 'Model' }).click(WAIT)
-      await page.getByRole('option', { name: 'Workbench' }).click(WAIT)
+      await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click(WAIT)
       await page.getByRole('button', { name: /Generator/ }).click(WAIT)
       const target = page.getByRole('combobox', { name: 'target' })
       await expect(target).toBeVisible(WAIT)

@@ -1,0 +1,16 @@
+{
+  "id": "ct_9d0e1f2a-3b4c-4d5e-9f6a-7b8c9d0e1f2a",
+  "label": "Room",
+  "fields": [
+    {
+      "id": "fld_a0e1f2a3-b4c5-4d6e-8f7a-8b9c0d1e2f3a",
+      "label": "Name",
+      "type": "string"
+    },
+    {
+      "id": "fld_b1f2a3b4-c5d6-4e7f-9a8b-9c0d1e2f3a4b",
+      "label": "width",
+      "type": "number"
+    }
+  ]
+}

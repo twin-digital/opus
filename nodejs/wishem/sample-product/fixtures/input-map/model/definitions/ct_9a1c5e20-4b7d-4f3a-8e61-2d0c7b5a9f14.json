@@ -1,0 +1,11 @@
+{
+  "id": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+  "label": "Runner",
+  "fields": [
+    { "id": "fld_3ae88b11-fbcb-4cea-8af6-892060dd0ce2", "label": "moveX", "type": "number" },
+    { "id": "fld_db3e69cb-6080-4a15-ae70-3dd581f07ada", "label": "moveY", "type": "number" },
+    { "id": "fld_94485246-271f-4586-9b0c-f6952f768e70", "label": "x", "type": "number" },
+    { "id": "fld_c80528cc-281d-45cf-8854-a73977370b26", "label": "sword", "type": "boolean" },
+    { "id": "fld_6ae7a66e-eda0-4551-99f3-c32aecc420f0", "label": "swings", "type": "number" }
+  ]
+}

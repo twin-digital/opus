@@ -412,10 +412,9 @@ The package has unit tests and Playwright tests.
 
 The writer did each step and found no step that fails to give its result. The writer created no issue of the type `Bug`.
 
-Two observations are not faults:
+One observation is not a fault:
 
 - The style guide specimens of the select and the checkbox ignore a new value. The component holds no value, and the specimen gives it a fixed one.
-- The status of a product construct that ran and stopped shows `STOPPED`, and not `NOT RUNNING`. The status `NOT RUNNING` shows before the first run.
 
 ## What the milestone did not build
 

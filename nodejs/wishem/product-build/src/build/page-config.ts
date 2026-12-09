@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { INPUT_MAP_SUFFIX } from '@thrashplay/wishem-renderer-react/input-map'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions } from 'vite'
 import type { InlineConfig, Plugin } from 'vite'
@@ -7,6 +8,7 @@ import { viewImportsPlugin } from './product-sources.js'
 import type { ImportRefusal, ProductSources } from './product-sources.js'
 
 export const VIEWS_MODULE_ID = 'virtual:wishem-product-views'
+export const INPUT_MAPS_MODULE_ID = 'virtual:wishem-product-input-maps'
 
 const SIDECAR_SUFFIX = '.view.json'
 
@@ -68,6 +70,33 @@ const viewsPlugin = (views: string): Plugin => ({
 })
 
 /**
+ * The names of the input map files of a folder, in order.
+ */
+export const inputMapFiles = async (views: string): Promise<string[]> =>
+  (await readdir(views)).filter((name) => name.endsWith(INPUT_MAP_SUFFIX)).sort()
+
+/**
+ * The module `virtual:wishem-product-input-maps`: the table of the input maps of a folder.
+ */
+const inputMapsPlugin = (views: string): Plugin => ({
+  name: 'wishem-product-input-maps',
+  resolveId: (id) => (id === INPUT_MAPS_MODULE_ID ? `\0${INPUT_MAPS_MODULE_ID}` : undefined),
+  load: async (id) => {
+    if (id !== `\0${INPUT_MAPS_MODULE_ID}`) {
+      return undefined
+    }
+    const files = await inputMapFiles(views)
+    const imports = files.map((name, i) => `import map${String(i)} from ${JSON.stringify(join(views, name))}`)
+    const table = files.map((name, i) => `${JSON.stringify(name)}: map${String(i)}`)
+    return [
+      `import { collectInputMaps } from '@thrashplay/wishem-renderer-react'`,
+      ...imports,
+      `export default collectInputMaps({ ${table.join(', ')} })`,
+    ].join('\n')
+  },
+})
+
+/**
  * The guard of the page bundle: a view cannot import a module of a product package.
  */
 export interface PageGuard {
@@ -88,6 +117,7 @@ export const pageConfig = (views: string, outDir: string, guard?: PageGuard): In
     ...(guard === undefined ? [] : [viewImportsPlugin(guard.sources, guard.views, guard.refusals)]),
     react(),
     viewsPlugin(views),
+    inputMapsPlugin(views),
   ],
   resolve: {
     conditions: ['source', ...defaultClientConditions],
