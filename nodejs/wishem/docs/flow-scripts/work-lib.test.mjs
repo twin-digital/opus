@@ -128,6 +128,31 @@ test('work: the open issues of a milestone are in build order', async () => {
   assert.equal(work.milestones[0].issues[0].state, 'progress')
 })
 
+test('work: an issue with an open blocker is blocked, not in progress, and started issues sort first', async () => {
+  const { buildWork } = await import('./work-lib.mjs')
+  const m = { number: 9, title: 'M', description: 'Marker issue: #100', open_issues: 4, closed_issues: 0 }
+  const issue = (number, extra) => ({ number, title: `i${number}`, milestone: { number: 9, title: 'M' }, ...extra })
+  const work = buildWork({
+    milestones: [m],
+    openIssues: [issue(100), issue(5, { blockedBy: 1 }), issue(7), issue(8), issue(6, { blockedBy: 1 })],
+    worktrees: [
+      { name: '0005-x', branch: '0005-x', commitMs: 1, changes: [] },
+      { name: '0008-x', branch: '0008-x', commitMs: 1, changes: [] },
+    ],
+  })
+  const [milestone] = work.milestones
+  assert.deepEqual(
+    milestone.issues.map((item) => [item.number, item.state, item.started]),
+    [
+      [8, 'progress', true],
+      [7, 'todo', false],
+      [5, 'blocked', true],
+      [6, 'blocked', false],
+    ],
+  )
+  assert.equal(milestone.progress, 1)
+})
+
 test('work: the flags of an issue, and the snapshot lines', async () => {
   const { flagsFor, snapshotLines } = await import('./work-lib.mjs')
   const now = Date.parse('2026-12-09T12:00:00Z')
