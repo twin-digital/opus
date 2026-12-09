@@ -101,7 +101,7 @@ test('refuses less than 10 GB free in /tmp', () => {
   assert.match(result.output, /\/tmp/)
   assert.equal(run(base, { freeBytes: () => 10 * GB }).code, 0)
 })
-// The caps of the owner rule of 2026-12-08 about 20:00 UTC.
+// The caps of the owner rule of 2026-12-08 at 20:10 UTC.
 const IMPLEMENTERS = CAPS.implementers
 const TOTAL = CAPS.total
 test('refuses at the cap of implementers', () => {
