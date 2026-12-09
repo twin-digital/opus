@@ -19,9 +19,9 @@ export interface ClockOptions {
    */
   stepMs?: number
   /**
-   * An integer. Default 5.
+   * The most ticks that the clock is behind the real time. An integer. Default 5.
    */
-  maxTicksPerCall?: number
+  maxCatchUpTicks?: number
   /**
    * Default: `setInterval`.
    */
@@ -56,17 +56,18 @@ const isRunning = (part: unknown): boolean =>
 
 /**
  * Starts a clock on the port of an input subsystem. While the part `time` has `running` set to `true`,
- * the clock sends one tick of `stepMs` for each `stepMs` of real time.
+ * the clock sends one tick of `stepMs` for each `stepMs` of real time, at most one tick in each call of the timer.
+ * After a late call, it asks for the next call after half a step length until it has sent each due tick.
  *
  * Throws when the port is not the port of an input subsystem, when the joined state has no part `time`,
  * or when an option is not correct.
  */
 export const startClock = (port: Port, options: ClockOptions = {}): Clock => {
-  const { stepMs = 50, maxTicksPerCall = 5, timer = defaultTimer, now = () => performance.now() } = options
+  const { stepMs = 50, maxCatchUpTicks = 5, timer = defaultTimer, now = () => performance.now() } = options
   requirePositive('stepMs', stepMs)
-  requirePositive('maxTicksPerCall', maxTicksPerCall)
-  if (!Number.isInteger(maxTicksPerCall)) {
-    throw new Error('The option maxTicksPerCall must be an integer.')
+  requirePositive('maxCatchUpTicks', maxCatchUpTicks)
+  if (!Number.isInteger(maxCatchUpTicks)) {
+    throw new Error('The option maxCatchUpTicks must be an integer.')
   }
   if (port.subsystem.kind !== 'input') {
     throw new Error('The clock needs the port of an input subsystem.')
@@ -78,28 +79,43 @@ export const startClock = (port: Port, options: ClockOptions = {}): Clock => {
   let stopped = false
   const isStopped = (): boolean => stopped
   let last = now()
+  let generation = 0
+  let stopTimer: () => void = () => undefined
 
-  const onCall = () => {
-    if (isStopped()) {
-      return
-    }
+  const restart = (delayMs: number, callback: () => void): void => {
+    stopTimer()
+    generation += 1
+    const mine = generation
+    stopTimer = timer.start(() => {
+      if (mine === generation && !isStopped()) {
+        callback()
+      }
+    }, delayMs)
+  }
+
+  const onCall = (): void => {
     if (!isRunning(port.read()[TIME_ID])) {
       last = now()
+      restart(stepMs, onCall)
       return
     }
     const current = now()
-    const due = Math.floor((current - last) / stepMs)
-    const count = Math.min(due, maxTicksPerCall)
-    let sent = 0
-    while (sent < count && !isStopped() && isRunning(port.read()[TIME_ID])) {
-      port.submit(timeInputs.advance(stepMs)).catch(() => undefined)
-      sent += 1
+    let due = Math.floor((current - last) / stepMs)
+    if (due > maxCatchUpTicks) {
+      last = current - maxCatchUpTicks * stepMs
+      due = maxCatchUpTicks
     }
-    // A stop or a pause during the loop has already set the state of `last`.
-    if (sent < count) {
+    if (due < 1) {
+      restart(Math.max(1, last + stepMs - current), onCall)
       return
     }
-    last = due > maxTicksPerCall ? current : last + due * stepMs
+    port.submit(timeInputs.advance(stepMs)).catch(() => undefined)
+    // A stop or a pause during the submit has already set the state of the clock.
+    if (isStopped() || !isRunning(port.read()[TIME_ID])) {
+      return
+    }
+    last += stepMs
+    restart(Math.max(stepMs / 2, last + stepMs - current), onCall)
   }
 
   const removeListener = port.subscribe((event) => {
@@ -111,10 +127,13 @@ export const startClock = (port: Port, options: ClockOptions = {}): Clock => {
       event.input.type === REWIND_INPUT_TYPE
     ) {
       last = now()
+      if (!isStopped()) {
+        restart(stepMs, onCall)
+      }
     }
   })
 
-  const stopTimer = timer.start(onCall, stepMs)
+  restart(stepMs, onCall)
 
   const stop = (): void => {
     if (isStopped()) {

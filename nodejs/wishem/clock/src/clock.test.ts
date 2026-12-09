@@ -9,12 +9,18 @@ import { TIME_ID, createTime, timeInputs, type TimePart } from './time.js'
 const setup = (options: ClockOptions & { running?: boolean } = {}) => {
   let callback: (() => void) | undefined
   let interval: number | undefined
+  let startedAt = 0
   let stops = 0
   let time = 1_000_000
+  const callbacks: (() => void)[] = []
+  const delays: number[] = []
   const timer = {
     start: (cb: () => void, ms: number) => {
       callback = cb
       interval = ms
+      startedAt = time
+      callbacks.push(cb)
+      delays.push(ms)
       return () => {
         stops += 1
       }
@@ -23,9 +29,37 @@ const setup = (options: ClockOptions & { running?: boolean } = {}) => {
   const hub = createHub({ subsystems: [createTime({ running: options.running })] })
   const clockPort = hub.attach({ id: 'clock', kind: 'input' })
   const controls = hub.attach({ id: 'controls', kind: 'input' })
+  const recorder = hub.attach({ id: 'recorder', kind: 'output' })
+  const startTime = time
+  const tickTimes: number[] = []
+  recorder.subscribe((event) => {
+    if (event.type === 'applied' && event.input.type === 'time/advance') {
+      tickTimes.push(time - startTime)
+    }
+  })
   hub.start()
   const clock = startClock(clockPort, { ...options, timer, now: () => time })
   return {
+    tickTimes,
+    callbacks,
+    delays,
+    /**
+     * Calls the timer at each time that the clock asks for, plus the jitter of the call, up to `endMs` after the start.
+     */
+    driveTo: (endMs: number, jitter: () => number = () => 0) => {
+      for (let calls = 0; ; calls++) {
+        const at = startedAt + (interval ?? 0) + jitter()
+        if (at - startTime > endMs) {
+          return
+        }
+        if (at <= time || calls > 100_000) {
+          throw new Error('The timer does not move real time forward.')
+        }
+        time = at
+        callback?.()
+      }
+    },
+    elapsed: () => time - startTime,
     hub,
     clock,
     controls,
@@ -44,6 +78,7 @@ const setup = (options: ClockOptions & { running?: boolean } = {}) => {
       time += advanceMs
     },
     interval: () => interval,
+    starts: () => delays.length,
     stops: () => stops,
   }
 }
@@ -141,33 +176,92 @@ describe('startClock', () => {
     expect(part().ticks).toBe(0)
   })
 
-  it('sends three ticks after a short delay', () => {
-    const { fire, part } = setup()
+  it('sends one tick in a call after a short delay, and the other due ticks at the next calls', () => {
+    const { fire, part, driveTo, tickTimes } = setup()
     fire(150)
-    expect(part().ticks).toBe(3)
-  })
-
-  it('sends five ticks after a long delay and drops the rest', () => {
-    const { fire, part } = setup()
-    fire(10_000)
-    expect(part().ticks).toBe(5)
-    fire(50)
-    expect(part().ticks).toBe(6)
-  })
-
-  it('drops the remainder of the time above the limit', () => {
-    const { fire, part } = setup()
-    fire(10_025)
-    fire(25)
-    expect(part().ticks).toBe(5)
-  })
-
-  it('keeps the remainder when the due ticks equal the limit', () => {
-    const { fire, part } = setup({ maxTicksPerCall: 2 })
-    fire(125)
+    expect(part().ticks).toBe(1)
+    driveTo(175)
     expect(part().ticks).toBe(2)
-    fire(25)
+    driveTo(200)
     expect(part().ticks).toBe(3)
+    expect(tickTimes).toEqual([150, 175, 200])
+  })
+
+  it('sends one tick after a long delay, drops the time above the limit, and then follows the schedule', () => {
+    const { fire, part, driveTo } = setup()
+    fire(10_000)
+    expect(part().ticks).toBe(1)
+    driveTo(10_500)
+    expect(part()).toMatchObject({ ticks: 15, now: 750 })
+  })
+
+  it('sends the ticks of a late timer at 120, 145, 170, and 200 milliseconds', () => {
+    const { fire, part, driveTo, tickTimes, delays } = setup()
+    fire(120)
+    driveTo(200)
+    expect(tickTimes).toEqual([120, 145, 170, 200])
+    expect(delays.slice(1, 5)).toEqual([25, 25, 30, 50])
+    expect(part().ticks).toBe(4)
+  })
+
+  it('sends a full count of ticks after a timer that is often late', () => {
+    let seed = 12345
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const { driveTo, tickTimes, part, elapsed } = setup({ stepMs: 16 })
+    let calls = 0
+    driveTo(10_000, () => (++calls % 50 === 0 ? 40 : Math.floor(random() * 9)))
+    driveTo(11_000)
+    expect(tickTimes.length).toBeGreaterThan(600)
+    const gaps = tickTimes.slice(1).map((time, i) => time - (tickTimes[i] ?? 0))
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8)
+    expect(part().ticks).toBe(Math.floor(elapsed() / 16))
+  })
+
+  it('sends no tick at an early call and asks for the rest of the step length', () => {
+    const { fire, part, interval } = setup()
+    fire(30)
+    expect(part().ticks).toBe(0)
+    expect(interval()).toBe(20)
+    fire(20)
+    expect(part().ticks).toBe(1)
+  })
+
+  it('does nothing at a call of a timer that the clock started again', () => {
+    const { fire, wait, part, callbacks } = setup()
+    fire(50)
+    const old = callbacks[0]
+    wait(50)
+    old()
+    expect(part().ticks).toBe(1)
+  })
+
+  it('starts the timer again with the step length at set-running and at a rewind', async () => {
+    const { fire, controls, interval, starts } = setup()
+    fire(120)
+    expect(interval()).toBe(25)
+    await controls.submit(timeInputs.setRunning(false))
+    expect(interval()).toBe(50)
+    await controls.submit(timeInputs.setRunning(true))
+    fire(120)
+    expect(interval()).toBe(25)
+    const before = starts()
+    await controls.submit(hubInputs.rewind(0))
+    expect(starts()).toBe(before + 1)
+    expect(interval()).toBe(50)
+  })
+
+  it('starts the timer with the step length at each call while the time is paused', async () => {
+    const { fire, controls, interval, starts } = setup()
+    await controls.submit(timeInputs.setRunning(false))
+    const before = starts()
+    fire(500)
+    expect(starts()).toBe(before + 1)
+    expect(interval()).toBe(50)
   })
 
   it('sends no tick when the part time is not an object, or running is not true', () => {
@@ -207,17 +301,32 @@ describe('startClock', () => {
     clock.stop()
   })
 
-  it('uses the option maxTicksPerCall', () => {
-    const { fire, part } = setup({ maxTicksPerCall: 2 })
-    fire(1000)
+  it('uses the option maxCatchUpTicks', () => {
+    const { fire, part, driveTo, tickTimes } = setup({ maxCatchUpTicks: 2 })
+    fire(10_000)
+    expect(part().ticks).toBe(1)
+    driveTo(10_025)
     expect(part().ticks).toBe(2)
+    driveTo(10_050)
+    expect(part().ticks).toBe(3)
+    expect(tickTimes).toEqual([10_000, 10_025, 10_050])
+  })
+
+  it('keeps the time when the due ticks equal the limit', () => {
+    const { fire, part, driveTo } = setup({ maxCatchUpTicks: 2 })
+    fire(125)
+    driveTo(150)
+    expect(part().ticks).toBe(2)
+    driveTo(175)
+    expect(part().ticks).toBe(3)
   })
 
   it('stops when the hub stops', () => {
     const { hub, fire, part, stops } = setup()
     fire(50)
+    const before = stops()
     hub.stop()
-    expect(stops()).toBe(1)
+    expect(stops()).toBe(before + 1)
     fire(500)
     expect(part().ticks).toBe(1)
   })
@@ -259,6 +368,10 @@ describe('startClock', () => {
       }
     })
     fire(250)
+    expect(part().ticks).toBe(1)
+    fire(25)
+    expect(part().ticks).toBe(2)
+    fire(25)
     expect(part().ticks).toBe(2)
   })
 
@@ -314,7 +427,7 @@ describe('startClock', () => {
       callback?.()
       // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 10))
-      expect(submits).toBe(2)
+      expect(submits).toBe(1)
       expect(unhandled).toEqual([])
     } finally {
       process.off('unhandledRejection', record)
@@ -342,14 +455,24 @@ describe('startClock', () => {
     },
   )
 
-  it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
-    'throws for the option maxTicksPerCall %s',
-    (maxTicksPerCall) => {
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'throws the message of a number larger than 0 for the option maxCatchUpTicks %s',
+    (maxCatchUpTicks) => {
       const hub = createHub({ subsystems: [createTime()] })
       const clockPort = hub.attach({ id: 'clock', kind: 'input' })
-      expect(() => startClock(clockPort, { maxTicksPerCall })).toThrow(/maxTicksPerCall/)
+      expect(() => startClock(clockPort, { maxCatchUpTicks })).toThrow(
+        'The option maxCatchUpTicks must be a finite number larger than 0.',
+      )
     },
   )
+
+  it('throws the message of an integer for the option maxCatchUpTicks 2.5', () => {
+    const hub = createHub({ subsystems: [createTime()] })
+    const clockPort = hub.attach({ id: 'clock', kind: 'input' })
+    expect(() => startClock(clockPort, { maxCatchUpTicks: 2.5 })).toThrow(
+      'The option maxCatchUpTicks must be an integer.',
+    )
+  })
 
   it('does not call the timer when an option is not correct', () => {
     const hub = createHub({ subsystems: [createTime()] })
@@ -375,6 +498,8 @@ describe('startClock', () => {
       startClock(clockPort)
       real += 100
       vi.advanceTimersByTime(50)
+      expect(hub.read()[TIME_ID]).toMatchObject({ ticks: 1 })
+      vi.advanceTimersByTime(25)
       expect(hub.read()[TIME_ID]).toMatchObject({ ticks: 2 })
       hub.stop()
     })
@@ -419,16 +544,19 @@ describe('startClock and the start of the hub', () => {
   const setupBeforeStart = () => {
     let callback: (() => void) | undefined
     let time = 1_000_000
+    const delays: number[] = []
     const hub = createHub({ subsystems: [createTime()] })
     const clockPort = hub.attach({ id: 'clock', kind: 'input' })
     const timer = {
-      start: (cb: () => void) => {
+      start: (cb: () => void, ms: number) => {
         callback = cb
+        delays.push(ms)
         return () => undefined
       },
     }
     return {
       hub,
+      delays,
       startClock: () => startClock(clockPort, { stepMs: 100, timer, now: () => time }),
       wait: (ms: number) => {
         time += ms
@@ -450,6 +578,14 @@ describe('startClock and the start of the hub', () => {
     expect(ticks()).toBe(0)
     fire(80)
     expect(ticks()).toBe(1)
+  })
+
+  it('starts the timer again with the step length at the start of the hub', () => {
+    const { hub, startClock, delays } = setupBeforeStart()
+    startClock()
+    expect(delays).toEqual([100])
+    hub.start()
+    expect(delays).toEqual([100, 100])
   })
 
   it('measures from its own start when the clock starts after the hub', () => {
