@@ -462,15 +462,16 @@ describe('the test guide of a list of images', () => {
     expect(warning[0]).toContain('at the index 0')
     expect(Object.keys(fourth.bytesPart())).not.toContain(hash3)
     await eventually(() => fourth.writes() > 0, 'the first write job')
-    const writes = fourth.writes()
+    // The value differs from the stored one, so the setField changes the store and starts a write job.
+    expect(fieldsInFile(SNAP)?.[TARGET]).not.toBe(STILL_COMPONENT)
     const set = await fourth.call('setField', {
       target: 'workbench',
       component: SNAP,
       field: TARGET,
-      value: SELECT,
+      value: STILL_COMPONENT,
     })
     expect(set.isError).toBe(false)
-    await eventually(() => fourth.writes() > writes, 'the write job of the setField')
+    await eventually(() => fieldsInFile(SNAP)?.[TARGET] === STILL_COMPONENT, 'the target in state.json')
     const notWritten = `the hidden store has no bytes for ${hash3}, so its byte file is not written`
     expect(lines.filter((line) => line.includes(notWritten))).toHaveLength(1)
   })
