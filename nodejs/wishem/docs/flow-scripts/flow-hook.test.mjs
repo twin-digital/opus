@@ -1,6 +1,7 @@
 // Usage: node --test flow-hook.test.mjs
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -47,14 +48,14 @@ const BLOCK_ALL =
 
 test('it adds the rules of the role to the end of the prompt and keeps each other field', () => {
   const dir = state()
-  const call = { subagent_type: 'fixer', description: '#897 T3 fixer', prompt: 'Fix T3-I1.\n', run_in_background: true }
+  const call = { subagent_type: 'fixer', description: '#897 T3 fixer', prompt: 'Fix T3-M1.\n', run_in_background: true }
   const result = hook(dir, call)
   assert.equal(result.code, 0)
   assert.equal(result.event, 'PreToolUse')
   assert.equal(result.decision, 'allow')
   assert.deepEqual(result.input, {
     ...call,
-    prompt: `Fix T3-I1.\n\n${BLOCK_ALL}\n- R-002 the scope of a task: Do only the task.\n`,
+    prompt: `Fix T3-M1.\n\n${BLOCK_ALL}\n- R-002 the scope of a task: Do only the task.\n`,
   })
   assert.match(result.context, /^rules added for the role fixer: R-001 R-002 \(\d+ bytes\)$/)
   assert.ok(!existsSync(errors(dir)))
@@ -70,12 +71,12 @@ test('a role gets only its rules: the Role line gives the role of a general-purp
 })
 test('it does not add the rules two times, and it changes no prompt when the role has no rule', () => {
   const dir = state()
-  const first = hook(dir, { subagent_type: 'fixer', prompt: 'Fix T3-I1.' })
+  const first = hook(dir, { subagent_type: 'fixer', prompt: 'Fix T3-M1.' })
   assert.equal(hook(dir, first.input).input.prompt, first.input.prompt)
   const empty = fresh()
-  const result = hook(empty, { subagent_type: 'fixer', prompt: 'Fix T3-I1.' })
+  const result = hook(empty, { subagent_type: 'fixer', prompt: 'Fix T3-M1.' })
   assert.equal(result.decision, 'allow')
-  assert.equal(result.input.prompt, 'Fix T3-I1.')
+  assert.equal(result.input.prompt, 'Fix T3-M1.')
   assert.equal(result.context, 'rules added for the role fixer: none')
 })
 
@@ -187,7 +188,7 @@ test('on a crash it permits the call and writes one line to hook-errors.log', ()
   const cases = [
     'not JSON',
     JSON.stringify({ tool_name: 'Agent' }),
-    JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'fixer', prompt: 7 } }),
+    JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'implementer', prompt: 7 } }),
   ]
   for (const input of cases) {
     const result = run(dir, 'flow-hook.mjs', [], input)
@@ -207,4 +208,236 @@ test('a crash in the read of the rules permits the call', { skip: process.getuid
   } finally {
     chmodSync(join(dir, 'control/rules'), 0o755)
   }
+})
+
+// The gates G1, G2, and G4.
+const limit = (dir, path, value) =>
+  assert.equal(run(dir, 'control.mjs', ['limit', path, value, '--by', 'owner']).code, 0)
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+/** Makes a git repository with one commit in the state folder. Returns `{ worktree, head }`. */
+const repo = (dir) => {
+  const worktree = join(dir, 'worktree')
+  mkdirSync(worktree)
+  git(worktree, 'init', '-q')
+  git(worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one')
+  return { worktree, head: git(worktree, 'rev-parse', 'HEAD') }
+}
+const record = (dir, change, content) => {
+  mkdirSync(join(dir, 'reports', change), { recursive: true })
+  const text = typeof content === 'string' ? content : JSON.stringify(content)
+  writeFileSync(join(dir, 'reports', change, 'gate.json'), text)
+}
+const FINAL = { subagent_type: 'final-review', description: '#9 final review', prompt: 'Review the change 9-x.' }
+
+test('G1: a final-review dispatch needs a gate record "pass" for the head commit of the worktree', () => {
+  const dir = state()
+  const { worktree, head } = repo(dir)
+  const none = hook(dir, FINAL)
+  assert.equal(none.decision, 'deny')
+  assert.match(
+    none.reason,
+    /^flow-hook: dispatch refused: gate G1: #9 has no gate record \(.*reports\/9\/gate\.json\)\. Run review-gate\.mjs/,
+  )
+  record(dir, '9', { change: '9-x', commit: head, result: 'fail', failed: 2, worktree })
+  assert.match(hook(dir, FINAL).reason, /gate G1: the newest gate record of #9 is "fail" \(2 failed checks\)/)
+  record(dir, '9', { change: '9-x', commit: head, result: 'pass', failed: 0, worktree })
+  const pass = hook(dir, FINAL)
+  assert.equal(pass.decision, 'allow')
+  assert.match(pass.context, /^rules added for the role final-review/)
+  git(worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'two')
+  const moved = hook(dir, FINAL)
+  assert.equal(moved.decision, 'deny')
+  assert.match(
+    moved.reason,
+    new RegExp(
+      `gate G1: the gate record of #9 is for the commit ${head.slice(0, 8)}, and the head commit of .*worktree is `,
+    ),
+  )
+  assert.ok(!existsSync(errors(dir)))
+})
+test('G1: a general-purpose dispatch with the line Role: final-review cannot go around it', () => {
+  // role.mjs refuses it before the gate: the role has a custom agent.
+  const result = hook(state(), { model: 'opus', description: '#9 final', prompt: 'Role: final-review\nReview.' })
+  assert.equal(result.decision, 'deny')
+})
+test('G1 refuses when it cannot decide', () => {
+  const dir = state()
+  const { worktree, head } = repo(dir)
+  const good = { change: '9-x', commit: head, result: 'pass', failed: 0, worktree }
+  const noChange = hook(dir, { ...FINAL, description: 'final review' })
+  assert.match(noChange.reason, /gate G1 cannot decide: the description of the call names no change\. Give `#<change>`/)
+  assert.match(hook(dir, { ...FINAL, description: undefined }).reason, /gate G1 cannot decide/)
+  record(dir, '9', '{ not JSON')
+  assert.match(hook(dir, FINAL).reason, /gate G1 cannot decide: /)
+  record(dir, '9', { ...good, worktree: join(dir, 'gone') })
+  assert.match(hook(dir, FINAL).reason, /gate G1 cannot decide: git gives no head commit for /)
+  record(dir, '9', { ...good, worktree: undefined })
+  assert.match(hook(dir, FINAL).reason, /gate G1 cannot decide: /)
+  record(dir, '9', good)
+  assert.equal(hook(dir, FINAL).decision, 'allow')
+})
+test('G1: the switch gates.G1 turns it off, and the file hook-off turns off each gate', () => {
+  const dir = state()
+  limit(dir, 'gates.G1', 'false')
+  assert.equal(hook(dir, FINAL).decision, 'allow')
+  const off = state()
+  writeFileSync(join(off, 'control/hook-off'), 'owner\n')
+  assert.equal(hook(off, FINAL).out, '')
+  assert.equal(hook(off, { subagent_type: 'fixer', description: '#9 fixer', prompt: 'Fix T3-I1.' }).out, '')
+  const write = { tool_name: 'Write', tool_input: { file_path: join(off, 'control/hold'), content: '' } }
+  assert.equal(run(off, 'flow-hook.mjs', [], JSON.stringify(write)).out, '')
+})
+
+const FIXER = { subagent_type: 'fixer', description: '#9 T3 fixer', prompt: 'Fix T3-I1 and T3-M2.' }
+const rulings = (dir, name, text) => {
+  mkdirSync(join(dir, 'reports/9'), { recursive: true })
+  writeFileSync(join(dir, 'reports/9', name), text)
+}
+const skips = (dir) => readFileSync(join(dir, 'control/ruling-skips.csv'), 'utf8')
+
+test('G2: a fixer dispatch that names a Critical or Important finding needs a rulings file of the change', () => {
+  const dir = state()
+  const refused = hook(dir, FIXER)
+  assert.equal(refused.decision, 'deny')
+  assert.match(
+    refused.reason,
+    /^flow-hook: dispatch refused: gate G2: the brief names T3-I1, and #9 has no rulings file \(.*reports\/9\/9-<step>-rulings\.txt\)\. Ask for a ruling .*`No-ruling: <reason>`/,
+  )
+  rulings(dir, '9-final-rulings.txt', '')
+  rulings(dir, 'rulings.txt', 'Ruling R1: fix it\n')
+  rulings(dir, '10-final-rulings.txt', 'Ruling R1: fix it\n')
+  assert.equal(hook(dir, FIXER).decision, 'deny')
+  rulings(dir, '9-t3-rulings.txt', 'Ruling R1: fix it\nReason: x\nDo: y\n')
+  assert.equal(hook(dir, FIXER).decision, 'allow')
+  assert.ok(!existsSync(join(dir, 'control/ruling-skips.csv')))
+})
+test('G2: each form of a Critical or Important finding counts, and a Minor finding does not', () => {
+  const dir = state()
+  const named = (prompt) => hook(dir, { ...FIXER, prompt })
+  for (const [prompt, ids] of [
+    ['Fix T3-C1.', 'T3-C1'],
+    ['Fix I1 (test fix) and the 8 Minor findings.', 'I1'],
+    ['Fix the findings C-1, I-1, I-2 of the review.', 'C-1, I-1, I-2'],
+    ['Fix F-I12 and P-C3, and I3-I1.', 'F-I12, P-C3, I3-I1'],
+    ['Fix the one Critical finding of the review.', 'a Critical finding'],
+    ['Fix the Important findings.', 'an Important finding'],
+  ]) {
+    const result = named(prompt)
+    assert.equal(result.decision, 'deny', prompt)
+    assert.ok(result.reason.includes(`the brief names ${ids}, and`), result.reason)
+  }
+  for (const prompt of [
+    'Fix T3-M1 and M-2.',
+    'Fix the text. Important: run no UI test.',
+    'Use I2C, AI-1, R-001, and UTF-8.',
+  ]) {
+    assert.equal(named(prompt).decision, 'allow', prompt)
+  }
+  // A brief with no such finding needs no change in the description.
+  assert.equal(hook(dir, { subagent_type: 'fixer', prompt: 'Fix T3-M1.' }).decision, 'allow')
+})
+test('G2: the line No-ruling permits the dispatch and writes one row to ruling-skips.csv', () => {
+  const dir = state()
+  const prompt = 'Fix T3-I1 and T3-C2.\nNo-ruling: the review gives the correction, "exact" text\n'
+  assert.equal(hook(dir, { ...FIXER, prompt }).decision, 'allow')
+  assert.equal(hook(dir, { ...FIXER, prompt: 'Fix I1.\nNo-ruling: a text fix' }, { agent_id: 'a1' }).decision, 'allow')
+  const lines = skips(dir).trimEnd().split('\n')
+  assert.equal(lines[0], 'time,change,by,findings,reason')
+  assert.match(
+    lines[1],
+    /^\d{4}-\d\d-\d\dT[\d:]+Z,9,lead,T3-I1 T3-C2,"the review gives the correction, ""exact"" text"$/,
+  )
+  assert.match(lines[2], /Z,9,subagent,I1,a text fix$/)
+  assert.equal(lines.length, 3)
+  const empty = hook(dir, { ...FIXER, prompt: 'Fix T3-I1.\nNo-ruling:  \n' })
+  assert.equal(empty.decision, 'deny')
+  assert.equal(skips(dir).trimEnd().split('\n').length, 3)
+  // With a rulings file, the line writes no row.
+  rulings(dir, '9-t3-rulings.txt', 'Ruling R1: fix it\n')
+  assert.equal(hook(dir, { ...FIXER, prompt }).decision, 'allow')
+  assert.equal(skips(dir).trimEnd().split('\n').length, 3)
+})
+test('G2 reads each brief file of the state folder that the prompt names', () => {
+  const dir = state()
+  mkdirSync(join(dir, 'briefs'))
+  const file = join(dir, 'briefs/fixer-9.md')
+  const call = { ...FIXER, prompt: `Read and follow the brief ${file}.` }
+  writeFileSync(file, 'Fix the final review: I1 and the Minor findings.\n')
+  assert.match(hook(dir, call).reason, /gate G2: the brief names I1, and #9 has no rulings file/)
+  writeFileSync(file, 'Fix the final review: I1.\nNo-ruling: the review gives the exact text\n')
+  assert.equal(hook(dir, call).decision, 'allow')
+  assert.match(skips(dir), /,9,lead,I1,the review gives the exact text\n$/)
+  rmSync(file)
+  const gone = hook(dir, call)
+  assert.equal(gone.decision, 'deny')
+  assert.match(gone.reason, /gate G2 cannot decide: .*ENOENT/)
+})
+test('G2 refuses when it cannot decide, and the switch gates.G2 turns it off', () => {
+  const dir = state()
+  const noChange = hook(dir, { ...FIXER, description: 'T3 fixer' })
+  assert.match(noChange.reason, /gate G2 cannot decide: the description of the call names no change\. Give `#<change>`/)
+  const input = JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'fixer', prompt: 7 } })
+  const crash = JSON.parse(run(dir, 'flow-hook.mjs', [], input).out).hookSpecificOutput
+  assert.equal(crash.permissionDecision, 'deny')
+  assert.equal(
+    crash.permissionDecisionReason,
+    'flow-hook: dispatch refused: gate G2 cannot decide: the tool input has no prompt',
+  )
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: the tool input has no prompt\n$/)
+  limit(dir, 'gates.G2', 'false')
+  assert.equal(hook(dir, FIXER).decision, 'allow')
+  assert.equal(hook(dir, { ...FIXER, description: 'T3 fixer' }).decision, 'allow')
+  assert.equal(run(dir, 'flow-hook.mjs', [], input).out, '')
+})
+
+/** Runs the hook with one call of a write tool. Returns `{ out, decision, reason }`. */
+const write = (dir, tool, input, extra = {}) => {
+  const result = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: tool, tool_input: input, ...extra }))
+  const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
+  return { ...result, decision: output.permissionDecision, reason: output.permissionDecisionReason }
+}
+test('G4 refuses an Edit and a Write in the control folder, of the lead agent and of a subagent', () => {
+  const dir = state()
+  const file = join(dir, 'control/limits.json')
+  const refused = write(dir, 'Write', { file_path: file, content: '{}' })
+  assert.equal(refused.decision, 'deny')
+  assert.match(
+    refused.reason,
+    /^flow-hook: write refused: gate G4: .*control\/limits\.json is in the control folder\. The owner and the concierge write it\./,
+  )
+  assert.equal(
+    write(dir, 'Edit', { file_path: join(dir, 'control/rules/new.md'), old_string: 'a', new_string: 'b' }).decision,
+    'deny',
+  )
+  assert.equal(write(dir, 'Edit', { file_path: file }, { agent_id: 'a1' }).decision, 'deny')
+  assert.equal(write(dir, 'MultiEdit', { file_path: file }).decision, 'deny')
+  assert.equal(write(dir, 'NotebookEdit', { notebook_path: join(dir, 'control/a.ipynb') }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control') }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: 'control/x/../hold' }, { cwd: dir }).decision, 'deny')
+  symlinkSync(join(dir, 'control'), join(dir, 'link'))
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'link/due/new.md') }).decision, 'deny')
+  assert.ok(!existsSync(errors(dir)))
+})
+test('G4 permits a write in each other place, and the switch gates.G4 turns it off', () => {
+  const dir = state()
+  for (const path of [
+    join(dir, 'lead.md'),
+    join(dir, 'mail/to-lead/a.md'),
+    join(dir, 'control-2/a.md'),
+    '/x/control/a',
+  ]) {
+    assert.equal(write(dir, 'Write', { file_path: path }).out, '', path)
+  }
+  assert.equal(write(dir, 'Read', { file_path: join(dir, 'control/limits.json') }).out, '')
+  limit(dir, 'gates.G4', 'false')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/limits.json') }).out, '')
+})
+test('G4 refuses when it cannot decide', () => {
+  const dir = state()
+  const none = write(dir, 'Write', { content: 'x' })
+  assert.equal(none.decision, 'deny')
+  assert.equal(none.reason, 'flow-hook: write refused: gate G4 cannot decide: the tool input has no file path')
+  // A limits.json that does not parse leaves the gate on.
+  writeFileSync(join(dir, 'control/limits.json'), '{')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/limits.json') }).decision, 'deny')
 })

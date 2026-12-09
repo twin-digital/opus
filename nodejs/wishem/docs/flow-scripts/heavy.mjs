@@ -6,7 +6,8 @@
 // process group) gets SIGTERM, and after the same wait of 10 seconds SIGKILL. Such a process holds a port or the lock.
 // The run adds its ID to the list in the variable WISHEM_HEAVY_RUN, which a child process inherits. A nested run keeps
 // the IDs of the outer runs, so the sweep of an outer run also ends the leftovers of an inner run.
-// The number of slots is in /workspace/.agent/wishem/heavy-slots (default 2, at most 4).
+// The number of slots: `heavySlots` of /workspace/.agent/wishem/control/limits.json is the maximum, and the file
+// /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 4).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1 and at most 8, if it is not set.
 // A command with --maxWorkers or --no-file-parallelism gets no limit from this script.
@@ -19,10 +20,10 @@ import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
+import { heavySlotCount } from './limits.mjs'
 import { STATE_DIR as STATE } from './state-dir.mjs'
 
 const LOG = join(STATE, 'heavy-log.csv')
-const SLOT_FILE = join(STATE, 'heavy-slots')
 const TURBO_FILE = join(STATE, 'turbo-concurrency')
 const LOCK_DIR = process.env.WISHEM_LOCK_DIR || '/tmp'
 export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-heavy-3.lock', 'wishem-heavy-4.lock'].map(
@@ -38,10 +39,7 @@ if (command.length === 0) {
   process.exit(2)
 }
 
-const slotCount = () => {
-  const value = existsSync(SLOT_FILE) ? Number.parseInt(readFileSync(SLOT_FILE, 'utf8'), 10) : 2
-  return Number.isInteger(value) ? Math.min(Math.max(value, 1), ALL_SLOTS.length) : 2
-}
+const slotCount = () => heavySlotCount(STATE)
 
 const turboConcurrency = () => {
   const value = existsSync(TURBO_FILE) ? Number.parseInt(readFileSync(TURBO_FILE, 'utf8'), 10) : 4

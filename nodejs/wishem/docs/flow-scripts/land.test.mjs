@@ -25,6 +25,10 @@ const make = (over = {}) => {
     },
     writeLog: (pr, text) => log.push([pr, text]),
     logPath: (pr) => `/state/land/${pr}.log`,
+    gateOn: () => true,
+    milestone: () => '[WSH] R1 Sandbox',
+    closeRuling: () => false,
+    rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
     ...over,
   }
   return { deps, calls, log }
@@ -200,4 +204,65 @@ test('a merge that is not done, a failed watch, and a failed after-merge each en
     assert.equal(result.code, 1)
     assert.equal(result.output.split('\n').length, 1)
   }
+})
+
+// Gate G3.
+const STABILITY = '[WSH] CI Stability'
+test('G3 refuses an --issue of the milestone CI Stability that has no rulings file for the close, before the merge', async () => {
+  const { deps, calls, log } = make({ milestone: (issue) => (issue === '13' ? STABILITY : '') })
+  const result = await land(['7', '--issue', '12', '13', '--row', 'a1'], deps)
+  assert.deepEqual(result, {
+    output:
+      'LAND 7 NOT merged: gate G3: #13 is in the milestone [WSH] CI Stability and has no rulings file for the close (/state/reports/13/13-close-rulings.txt). Ask for the ruling (flow/rulings.md); log /state/land/7.log',
+    code: 1,
+  })
+  assert.deepEqual(calls, [])
+  assert.match(log[0][1], /gate G3: #13 is in the milestone/)
+})
+test('G3 permits the merge with the rulings file for the close, and for an issue of each other milestone', async () => {
+  const seen = []
+  const withRuling = make({
+    milestone: () => STABILITY,
+    closeRuling: (issue) => {
+      seen.push(issue)
+      return true
+    },
+  })
+  assert.equal((await land(['7', '--issue', '12', '13'], withRuling.deps)).code, 0)
+  assert.deepEqual(seen, ['12', '13'])
+  assert.deepEqual(withRuling.calls[0], ['merge', '7'])
+  const read = []
+  const other = make({
+    milestone: (issue) => {
+      read.push(issue)
+      return null
+    },
+  })
+  assert.equal((await land(ARGS, other.deps)).code, 0)
+  assert.deepEqual(read, ['12'])
+  assert.deepEqual(other.calls[0], ['merge', '7'])
+})
+test('G3 refuses when it cannot read the milestone', async () => {
+  const { deps, calls } = make({
+    milestone: () => {
+      throw new Error('HTTP 502\nbad gateway')
+    },
+  })
+  const result = await land(ARGS, deps)
+  assert.equal(result.code, 1)
+  assert.equal(
+    result.output,
+    'LAND 7 NOT merged: gate G3 cannot decide: the milestone of #12 is not readable (HTTP 502 bad gateway); log /state/land/7.log',
+  )
+  assert.deepEqual(calls, [])
+})
+test('G3: the switch gates.G3 turns it off, and --no-issue reads no milestone', async () => {
+  const off = make({ gateOn: () => false, milestone: () => STABILITY })
+  assert.equal((await land(ARGS, off.deps)).code, 0)
+  const none = make({
+    milestone: () => {
+      throw new Error('not read')
+    },
+  })
+  assert.equal((await land(['7', '--no-issue'], none.deps)).code, 0)
 })

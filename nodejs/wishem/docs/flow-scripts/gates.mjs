@@ -1,0 +1,83 @@
+// The gates of the flow: the list that `control.mjs gates` prints, and the files that the gates G1 to G4 read.
+// G1 and G2 are in flow-hook.mjs and review-gate.mjs, G3 is in land.mjs, and G4 is in flow-hook.mjs.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { heavySlotCount, limitsFile, loadLimits } from './limits.mjs'
+import { STATE_DIR } from './state-dir.mjs'
+
+const CONTROL = join(STATE_DIR, 'control')
+export const SKIPS_FILE = join(CONTROL, 'ruling-skips.csv')
+export const SKIPS_HEADER = 'time,change,by,findings,reason'
+export const STABILITY_MILESTONE = '[WSH] CI Stability'
+
+/** Returns the number of the first `#<number>` of a text, or `undefined`. */
+export const changeNumber = (text) => /#(\d+)\b/.exec(text ?? '')?.[1]
+
+/** Returns the report folder of a change: `reports/<number>` for the change `<number>` or `<number>-<name>`. */
+export const reportFolder = (change) => join(STATE_DIR, 'reports', /^\d+/.exec(String(change))?.[0] ?? String(change))
+
+/** Returns the path of the gate record of a change. */
+export const gateRecordFile = (change) => join(reportFolder(change), 'gate.json')
+
+/**
+ * Returns the names of the rulings files of a change: the files `<change>-<step>-rulings.txt` of its report folder
+ * that have a line that starts with `Ruling `. With `step`, only the file of that step counts.
+ */
+export const rulingsFiles = (change, step) => {
+  const folder = reportFolder(change)
+  if (!existsSync(folder)) return []
+  const number = /^\d+/.exec(String(change))?.[0] ?? String(change)
+  return readdirSync(folder).filter((name) => {
+    if (!name.startsWith(`${number}-`) || !name.endsWith('-rulings.txt')) return false
+    const named = name.slice(number.length + 1, -'-rulings.txt'.length)
+    if (named === '' || (step !== undefined && named !== step)) return false
+    return /^Ruling /m.test(readFileSync(join(folder, name), 'utf8'))
+  })
+}
+
+/** Returns the number of rows of `control/ruling-skips.csv`. */
+export const skipCount = () =>
+  existsSync(SKIPS_FILE) ?
+    readFileSync(SKIPS_FILE, 'utf8')
+      .split('\n')
+      .filter((line) => line !== '' && line !== SKIPS_HEADER).length
+  : 0
+
+const pairs = (values, keys) => keys.map((key) => `${key} ${values[key]}`).join(', ')
+const raw = (read) => {
+  try {
+    return read()
+  } catch {
+    return undefined
+  }
+}
+
+/** Returns the lines of `control.mjs gates`: one line for each gate, with its values and its switch. */
+export const gateLines = () => {
+  const { limits, faults } = loadLimits()
+  const { caps, stops, gates } = limits
+  const ownerSlots = raw(() => JSON.parse(readFileSync(limitsFile(), 'utf8')).heavySlots)
+  const fileSlots = raw(() => readFileSync(join(STATE_DIR, 'heavy-slots'), 'utf8').trim())
+  const file = (name) => (existsSync(join(CONTROL, name)) ? 'ON' : 'off')
+  const gate = (id) => `switch gates.${id}: ${gates[id] ? 'on' : 'OFF'}`
+  return [
+    ...faults.map((fault) => `FAULT limits.json: ${fault} (the default of the code applies)`),
+    `dispatch (dispatch-check.mjs): caps ${pairs(caps, ['implementers', 'total', 'fableSlots', 'milestoneSlot'])}; stops ${pairs(stops, ['anonPct', 'memoryPsi', 'minFreeGb', 'maxLogAgeMinutes'])}; switch: none`,
+    `heavy-slot (heavy.mjs): ${heavySlotCount()} slots (heavySlots of limits.json: ${ownerSlots ?? 'not set'}; file heavy-slots: ${fileSlots ?? 'none'}); switch: none`,
+    `ui-runs (no script; the brief gives the one run): uiRuns ${caps.uiRuns}; switch: none`,
+    'change-checks (check-change.mjs run, verify): the receipt is for the head commit; switch: none',
+    'review-gate (review-gate.mjs): tasks, changesets, receipt, test guide, clean worktree; switch: none',
+    'triage (triage-check.mjs): one disposition for each finding ID; switch: none',
+    'push (ship.mjs, finish-check.mjs): install, sync, README, format, no token; switch: none',
+    'finisher (finish-change.mjs): merge of main, archive, checks; switch: none',
+    'merge (land.mjs, merge-when-green.mjs): the required checks of GitHub; switch: none',
+    'main-state (main-health.mjs): the last 10 runs of main set the slot split of dispatch; switch: none',
+    'held-milestone (state.mjs): the label autonomous:ready; switch: the label, which only the owner sets',
+    `hold (flow-hook.mjs): refuses each dispatch; switch control/hold: ${file('hold')}`,
+    `hook (flow-hook.mjs): the role, the model, and the rules of a dispatch, and G1, G2, and G4; switch control/hook-off: ${file('hook-off')}`,
+    `G1 (review-gate.mjs, flow-hook.mjs): a final-review dispatch needs a gate record "pass" for the head commit; ${gate('G1')}`,
+    `G2 (flow-hook.mjs): a fixer dispatch with a Critical or Important finding needs a rulings file or a line No-ruling; skips ${skipCount()}; ${gate('G2')}`,
+    `G3 (land.mjs): an --issue of the milestone ${STABILITY_MILESTONE} needs a rulings file for the close; ${gate('G3')}`,
+    `G4 (flow-hook.mjs): refuses an Edit or a Write in the control folder; ${gate('G4')}`,
+  ]
+}

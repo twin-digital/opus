@@ -1,0 +1,47 @@
+// Usage: node --test gates.test.mjs
+import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { fresh } from './control-fixture.mjs'
+
+// gates.mjs reads the state folder at its import, so the test sets it first.
+const dir = fresh()
+process.env.WISHEM_STATE_DIR = dir
+const gates = await import('./gates.mjs')
+const report = (change, name, text) => {
+  mkdirSync(join(dir, 'reports', change), { recursive: true })
+  writeFileSync(join(dir, 'reports', change, name), text)
+}
+
+test('the change of a description is its first #<number>', () => {
+  assert.equal(gates.changeNumber('#1556 final review'), '1556')
+  assert.equal(gates.changeNumber('fixer of #897 T3, see #12'), '897')
+  assert.equal(gates.changeNumber('1556 final review'), undefined)
+  assert.equal(gates.changeNumber(undefined), undefined)
+})
+test('the report folder of a change has the number of the change as its name', () => {
+  assert.equal(gates.reportFolder('1556-draw-between-ticks'), join(dir, 'reports/1556'))
+  assert.equal(gates.reportFolder('1556'), join(dir, 'reports/1556'))
+  assert.equal(gates.reportFolder('flow-x'), join(dir, 'reports/flow-x'))
+  assert.equal(gates.gateRecordFile('9-x'), join(dir, 'reports/9/gate.json'))
+})
+test('a rulings file has the name <change>-<step>-rulings.txt and a line that starts with "Ruling "', () => {
+  assert.deepEqual(gates.rulingsFiles('40'), [])
+  report('40', '40-final-rulings.txt', 'Ruling R1: fix it\nReason: x\n')
+  report('40', '40-close-rulings.txt', 'Reason: x\nRuling R1: close\n')
+  report('40', '40-plan-rulings.txt', 'The Ruling R1 waits.\n')
+  report('40', '40--rulings.txt', 'Ruling R1: x\n')
+  report('40', '40-rulings.txt', 'Ruling R1: x\n')
+  report('40', 'rulings.txt', 'Ruling R1: x\n')
+  report('40', '41-final-rulings.txt', 'Ruling R1: x\n')
+  report('40', '40-final-rulings.txt.bak', 'Ruling R1: x\n')
+  assert.deepEqual(gates.rulingsFiles('40').sort(), ['40-close-rulings.txt', '40-final-rulings.txt'])
+  assert.deepEqual(gates.rulingsFiles('40-name', 'close'), ['40-close-rulings.txt'])
+  assert.deepEqual(gates.rulingsFiles('40', 'apply'), [])
+})
+test('the number of skips is the number of rows of ruling-skips.csv', () => {
+  assert.equal(gates.skipCount(), 0)
+  writeFileSync(gates.SKIPS_FILE, `${gates.SKIPS_HEADER}\na,1,lead,I1,x\n\nb,2,lead,I1,y\n`)
+  assert.equal(gates.skipCount(), 2)
+})
