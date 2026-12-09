@@ -114,15 +114,22 @@ describe('checkProductScripts', () => {
         'Thing.script.json': SIDECAR,
         'Thing.ts': 'console.log(`pid ${process.pid}`)\nawait new Promise(() => undefined)\nexport default {}\n',
       })
-      const lines: string[] = []
+      let pid = 0
       const began = Date.now()
-      const result = await within(checkProductScripts(folder, { onLine: (line) => lines.push(line) }))
+      const result = await within(
+        checkProductScripts(folder, {
+          onLine: (line) => {
+            if (line.startsWith('pid ')) {
+              pid = Number(line.slice(4))
+              pids.push(pid)
+            }
+          },
+        }),
+      )
       // The limit of the check is 5 s. The process start adds to it.
       expect(Date.now() - began).toBeLessThan(15000)
       expect(result).toMatchObject({ ok: false, reason: 'load' })
-      const pid = Number(lines.find((line) => line.startsWith('pid '))?.slice(4))
       expect(pid).toBeGreaterThan(0)
-      pids.push(pid)
       await untilGone(pid)
     },
   )
@@ -169,7 +176,7 @@ describe('checkProductScripts', () => {
           'Thing.script.json': SIDECAR,
           'Thing.ts': 'console.log(`pid ${process.pid}`)\nwhile (true) {}\n',
         })
-        const lines: string[] = []
+        let pid = 0
         const controller = new AbortController()
         let aborted = 0
         // Hold point: abort when the child prints its pid, so the child has loaded the script.
@@ -177,8 +184,9 @@ describe('checkProductScripts', () => {
           checkProductScripts(folder, {
             signal: controller.signal,
             onLine: (line) => {
-              lines.push(line)
               if (line.startsWith('pid ')) {
+                pid = Number(line.slice(4))
+                pids.push(pid)
                 aborted = Date.now()
                 controller.abort()
               }
@@ -188,9 +196,7 @@ describe('checkProductScripts', () => {
         expect(aborted).toBeGreaterThan(0)
         expect(Date.now() - aborted).toBeLessThan(2000)
         expect(result).toEqual(STOPPED)
-        const pid = Number(lines.find((line) => line.startsWith('pid '))?.slice(4))
         expect(pid).toBeGreaterThan(0)
-        pids.push(pid)
         await untilGone(pid)
       },
     )
