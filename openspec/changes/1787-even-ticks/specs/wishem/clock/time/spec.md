@@ -2,7 +2,7 @@
 
 ### Requirement: The clock sends even ticks after a late timer
 
-The clock SHALL send at most one tick in one call of its timer. When more ticks are due after a call, the clock SHALL send each of them at a later call. Two ticks of the clock SHALL be at least half a step length of real time apart. When the clock has sent each due tick, it SHALL send one tick for each step length again, at the times that it had with no late call. A late call SHALL NOT change the count of ticks for an elapsed real time.
+The clock SHALL send at most one tick in one call of its timer. When more ticks are due after a call, the clock SHALL send each of them at a later call. Two ticks of the clock SHALL be at least half a step length of real time apart. When the clock has sent each due tick, it SHALL send one tick for each step length again, at the times that it had with no late call, when it dropped no real time. A late call SHALL NOT change the count of ticks for an elapsed real time.
 
 #### Scenario: A late timer
 
@@ -11,7 +11,7 @@ The clock SHALL send at most one tick in one call of its timer. When more ticks 
 
 #### Scenario: A timer that is often late
 
-- **WHEN** the step length is 16 milliseconds, and for 10 seconds of real time each call of the timer comes from 0 to 8 milliseconds after the time that the clock asks for
+- **WHEN** the step length is 16 milliseconds, and for 10 seconds of real time each call of the timer comes from 0 to 8 milliseconds after the time that the clock asks for, and one call in 50 comes 40 milliseconds after that time
 - **THEN** no call sends more than one tick, each two ticks are at least 8 milliseconds apart, and after the clock catches up the count of ticks is the full step lengths of the elapsed real time
 
 ## MODIFIED Requirements

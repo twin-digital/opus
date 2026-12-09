@@ -22,7 +22,7 @@ The work starts after PR #1595 (change 1556) merges. The bench of the motion and
 
 **Non-Goals:**
 
-- No change to the renderer, the link, the bench, the bench method, or the limit.
+- No change to the bench, the bench method, or the limit. A change of the renderer or the link needs a decision of the lead agent after Task 2 reports (D5).
 - No change to the interface `ClockTimer`.
 
 ## Decisions
@@ -58,9 +58,9 @@ A stop or a pause in a listener during the submit of a tick keeps its effect: af
 
 After the tasks of the clock, the branch has the merged change 1556. The bench runs each of the 9 cases, and `bench:report` writes `nodejs/wishem/docs/milestones/smooth-motion-measurement.md`. The bench README rule applies: run a case two more times when a value is from 75 % to 125 % of its limit, also for the motion. The line of limit 3 must say `pass`.
 
-The result files of the bench do not hold the arrival times of the ticks. A one-off script in `.superpowers/` (not committed) starts a hub with `createTime()` and `startClock` at the step 16 ms for 10 s, records the time of each applied tick, and counts the gaps under `stepMs / 2` and over `1.5 × stepMs`. It runs while the bench of a frame case runs, so that the computer is busy. The report file of the task gives the counts. They show if the clock sends even ticks.
+The page keeps the arrival time of each tick in `window.__wishemBench.arrivals[].at` (`bench/src/frame-case.ts:190`), but the result files do not hold it. A one-off copy of `runFrameCase` in `.superpowers/` (not committed) runs one frame case at 16 ms, production, reads `arrivals` with `page.evaluate` before the page closes, and counts the gaps under `stepMs / 2` and over `1.5 × stepMs` of the 1000 measured ticks. The report file of the task gives these counts next to the counts of the diagnosis of change 1556 (380 gaps under 8 ms and 201 gaps over 24 ms, in #1786). The counts show if the ticks arrive even at the page. When they do not, the counts show if the link or the page makes the bunches.
 
-When limit 3 fails at a step, the implementer stops, does not change the renderer or the bench, and reports the motion p95 of each case and the counts of the gaps to the lead agent.
+When limit 3 fails at a step, the implementer stops, does not change the renderer or the bench, and reports the motion p95 of each case and the counts of the gaps at the page to the lead agent.
 
 ## Interfaces
 
@@ -106,21 +106,22 @@ export const startClock: (port: Port, options?: ClockOptions) => Clock
 | -------------------------------------- | -------------------- | ----- | ---------------------------------------------------------------------------- |
 | `@thrashplay/wishem-clock`             | private              | minor | Even ticks; the option `maxTicksPerCall` becomes `maxCatchUpTicks`           |
 | `@thrashplay/wishem-construct-manager` | private              | patch | Each product construct runs the clock, so its ticks are even. No code change |
+| `@thrashplay/wishem-update`            | private              | patch | The text of the pause at a fault after a late call. No code change           |
 
 ## The test guide
 
 1. Build the clock: `pnpm exec turbo run build --filter @thrashplay/wishem-clock`. Result: exit code 0.
-2. Run the tests of the clock: `pnpm --filter @thrashplay/wishem-clock test`. Result: each test passes, with the test of a late timer (scenario "A late timer") and the test of a timer that is often late.
+2. Run the tests of the clock: `pnpm --filter @thrashplay/wishem-clock test`. Result (after the change): each test passes, with the test of a late timer (scenario "A late timer") and the test of a timer that is often late.
 3. Build the bench: `pnpm exec turbo run build --filter @thrashplay/wishem-bench`. Result: exit code 0.
-4. Run each frame case, one for each command, for example `pnpm --filter @thrashplay/wishem-bench bench --kind frame --step 16 --mode production --out .results`. Result: the case line gives `lost 0` and samples of the motion.
-5. Run the tick cases: `pnpm --filter @thrashplay/wishem-bench bench --kind tick --out .results`. Result: 3 result files.
-6. Write the report: `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result: the line `Limit 3 (motion of 2 logical pixels or less): pass`, and each motion p95 in the frame table is 2.00 or less.
+4. Run each frame case, one for each command, for example `pnpm --filter @thrashplay/wishem-bench bench --kind frame --step 16 --mode production --out .results`. Result (after the change): the case line ends with `(lost: 0, drawn before the probe: <n>)` and gives samples of the motion.
+5. Run the tick cases: `pnpm --filter @thrashplay/wishem-bench bench --kind tick --out .results`. Result (after the change): 3 result files.
+6. Write the report: `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result (after the change): the line `Limit 3 (motion of 2 logical pixels or less): pass`, and each motion p95 in the frame table is 2.00 or less.
 
 Steps 1 and 2 are automated tests. Steps 3 to 6 need the browser server and Docker; the bench test `test:ui` of change 1556 covers a short frame case.
 
 ## Risks / Trade-offs
 
 - [The bunches also come from the link or from the main thread of the page] → D5 measures the gaps at the page. When limit 3 fails, the task stops and reports, and the lead agent decides.
-- [A busy process makes the calls late by more than half a step for a long time] → The backlog can grow up to the limit, and the clock then drops time, as on `main`.
+- [The calls are late on average by half a step length or more] → A backlog does not go down, and the clock drops time at the limit.
 - [A timer starts again in each call] → One `clearInterval` and one `setInterval` in each call, at most 2 in each step length. The cost is small next to a tick.
 - [The option rename breaks a caller] → No caller gives the option (Context). The package is private.

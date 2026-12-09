@@ -29,10 +29,12 @@ None.
 ### Modified Capabilities
 
 - `wishem/clock/time`: the clock sends at most one tick in one call and spreads the due ticks after a late call; the catch-up limit counts the ticks that the clock is behind.
+- `wishem/update/update-subsystem`: the scripts port pauses at a fault after a late call. The scenario "More ticks of the clock in one call" gets a new text: a fault at the first tick after a late call.
 
 ## Impact
 
 - Package `@thrashplay/wishem-clock`: `src/clock.ts`, its tests, `README.md`.
 - `nodejs/wishem/docs/concepts.md`: the rows of the catch-up.
 - `nodejs/wishem/docs/milestones/smooth-motion-measurement.md`: a new report of the bench.
+- Package `@thrashplay/wishem-update`: `src/scripts-port.test.ts`, `README.md`. The text of the pause at a fault changes. The code does not change.
 - `@thrashplay/wishem-construct-manager` runs the clock in each product construct. Its ticks become even. Its code does not change.
