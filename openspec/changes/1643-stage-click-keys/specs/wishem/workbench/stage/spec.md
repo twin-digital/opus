@@ -4,7 +4,7 @@
 
 ### Requirement: A click on the stage gives the keys to the game with no input map
 
-With no input map, a click on a place of the stage that is not a control of a view SHALL move the focus to an element of the picture that takes the focus: the element that had the focus last in the picture, or else the first one in the order of the document. A click on a control of a view SHALL keep its behavior. The stage SHALL add no key rule of its own in this mode. Run SHALL NOT move the focus.
+With no input map, a click on a free place of the stage (not a control of a view) SHALL move the focus to an element of the picture that takes the focus: the one that had the focus last, or else the first one in document order. A click on a control of a view SHALL keep its behavior. The stage SHALL add no key rule of its own in this mode. Run SHALL NOT move the focus. A press on a free place SHALL NOT start a text selection or a drag.
 
 #### Scenario: A click on a free place of product A
 
@@ -13,8 +13,8 @@ With no input map, a click on a place of the stage that is not a control of a vi
 
 #### Scenario: The element that had the focus last
 
-- **WHEN** the button of the view of product A had the focus, the person clicks the wish box, and then clicks a free place of the stage
-- **THEN** that button has the focus again
+- **WHEN** the button `Jump` of the view of product A had the focus, the person clicks the wish box, and then clicks a free place of the stage
+- **THEN** the button `Jump` has the focus again, and not the first button `Move`
 
 #### Scenario: A click on a control of a view
 
@@ -25,6 +25,11 @@ With no input map, a click on a place of the stage that is not a control of a vi
 
 - **WHEN** the button of the view of product A has the focus, its key handler prevents the default of the arrow keys, and the person presses ArrowDown
 - **THEN** the page and the stage do not scroll
+
+#### Scenario: Run does not move the focus
+
+- **WHEN** a person presses Run
+- **THEN** the element that had the focus before Run has the focus after Run
 
 #### Scenario: Tab with no input map
 
