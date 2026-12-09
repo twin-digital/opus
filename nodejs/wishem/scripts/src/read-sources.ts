@@ -61,23 +61,29 @@ const projectSide = (folder: string): { root: string; side: ScriptSide } | undef
   return { root: dirname(sideFolder), side }
 }
 
+const NEW_PACKAGE_TEXT: Record<ScriptSide, (name: string) => string> = {
+  product: (name) =>
+    `The package ${name} was installed after the start of play. ` +
+    `Play starts again to load ${name} when no task runs and no fault is held.`,
+  workbench: (name) =>
+    `The package ${name} was installed after the start of the workbench scripts. ` +
+    `Restart the workbench to load ${name}.`,
+}
+
 /**
- * The text for a refused read of a package folder of the workbench side, or `undefined`.
+ * The text for a refused read of a package folder of the side of the scripts folder, or `undefined`.
  */
 const newPackageText = (folder: string, error: unknown): string | undefined => {
   const project = projectSide(folder)
   const name = deniedPackage(error)
   const packageFolder = deniedFolder(error)
-  if (project?.side !== 'workbench' || name === undefined || packageFolder === undefined) {
+  if (project === undefined || name === undefined || packageFolder === undefined) {
     return undefined
   }
   if (!linkedPackageFolders(project.root, project.side).has(packageFolder)) {
     return undefined
   }
-  return (
-    `The package ${name} was installed after the start of the workbench scripts. ` +
-    `Restart the workbench to load ${name}.`
-  )
+  return NEW_PACKAGE_TEXT[project.side](name)
 }
 
 /**

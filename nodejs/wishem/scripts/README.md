@@ -295,20 +295,23 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
 - A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
-- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>` (for a new workbench package, see below). The `ScriptError` has `packageFolder`: the real folder of the first package that the side of the folder links in the frames of the stack (else in the message), or `undefined`. The loader takes the project root and the side from the path `<root>/<side>/scripts` and reads only `<side>/node_modules` and `node_modules/.pnpm`. A path of Wishem never gives a folder.
+- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>` (for a new package of a project, see below). The `ScriptError` has `packageFolder`: the real folder of the first package that the side of the folder links in the frames of the stack (else in the message), or `undefined`. The loader takes the project root and the side from the path `<root>/<side>/scripts` and reads only `<side>/node_modules` and `node_modules/.pnpm`. A path of Wishem never gives a folder.
 
-A workbench script process with the slot read paths cannot read a package that an install adds after its start. In place of `<errorText>`, the message then has this text:
+A process with the slot read paths cannot read a package that an install adds after its start. In place of `<errorText>`, the message then has the text of the side of the scripts folder:
 
-`The package <name> was installed after the start of the workbench scripts. Restart the workbench to load <name>.`
+| Scripts folder             | Text                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `<root>/product/scripts`   | `The package <name> was installed after the start of play. Play starts again to load <name> when no task runs and no fault is held.` |
+| `<root>/workbench/scripts` | `The package <name> was installed after the start of the workbench scripts. Restart the workbench to load <name>.`                   |
 
 The loader gives this text only when all of these conditions are true:
 
-- The scripts folder is `<root>/workbench/scripts`.
+- The scripts folder is `<root>/<side>/scripts`, and `<side>` is `product` or `workbench`.
 - `deniedPackage(error)` gives `<name>`.
 - The refused access is a read (`permission` is `FileSystemRead`). A refused write does not have this text.
-- The links of `workbench/node_modules`, and of each slot that the process reads, reach the refused package folder.
+- The links of `<side>/node_modules`, and of each slot that the process reads, reach the refused package folder.
 
-Else the message has `<errorText>`. Thus a read of a package of the product, also of another version of a workbench package, gives `ERR_ACCESS_DENIED: <message>`. To find the folders, the loader reads links only. It reads no file of a refused folder.
+Else the message has `<errorText>`. Thus a read of a package of the other side, also of another version of a package of this side, gives `ERR_ACCESS_DENIED: <message>`. To find the folders, the loader reads links only. It reads no file of a refused folder.
 
 ### The packages of a project
 

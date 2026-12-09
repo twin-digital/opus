@@ -24,8 +24,8 @@ Read: D2, "Context"; spec wishem/distribution/project-packages "A package that a
 Files: `nodejs/wishem/scripts/src/read-sources.ts`, its test of the denied package (the test file of #1199 for `readScriptSources` in a child process), `nodejs/wishem/scripts/README.md`
 Interfaces: consumes `deniedPackage` and `sidePackageFolders`; produces the product text of D2.
 
-- [ ] 1.1 Write a failing test in a child process with `--permission` and the slot grants of a layout: a product script that imports a product package whose slot is not granted gives `<file>: the code file cannot be loaded: The package noise was installed after the start of play. Play starts again to load noise when no task runs and no fault is held.`; a product script that reads a file of a workbench package when it loads gives `ERR_ACCESS_DENIED: ...` (`errorText`); the workbench text of #1199 stays. Implement D2. Verify the test passes.
-- [ ] 1.2 Update the section of the read paths in `scripts/README.md`. Verify `heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-scripts` passes.
+- [x] 1.1 Write a failing test in a child process with `--permission` and the slot grants of a layout: a product script that imports a product package whose slot is not granted gives `<file>: the code file cannot be loaded: The package noise was installed after the start of play. Play starts again to load noise when no task runs and no fault is held.`; a product script that reads a file of a workbench package when it loads gives `ERR_ACCESS_DENIED: ...` (`errorText`); the workbench text of #1199 stays. Implement D2. Verify the test passes.
+- [x] 1.2 Update the section of the read paths in `scripts/README.md`. Verify `heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-scripts` passes.
 
 ## Task 2: The slot read paths of play and of its task process
 
