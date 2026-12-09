@@ -92,6 +92,26 @@ export const writeViewSchema = checkViewSchema
 
 export type WriteViewArgs = z.infer<typeof writeViewSchema>
 
+export const readInputMapSchema = z.object({
+  target: targetSchema,
+  name: z.string().describe('The name of an input map, for example "Runner".'),
+})
+
+export type ReadInputMapArgs = z.infer<typeof readInputMapSchema>
+
+export const checkInputMapSchema = readInputMapSchema.extend({
+  // The check gives the problems of the content with their paths.
+  inputMap: z
+    .record(z.string(), z.unknown())
+    .describe('The content of the input map: componentType, event, and actions. See the guide topic "sidecars".'),
+})
+
+export type CheckInputMapArgs = z.infer<typeof checkInputMapSchema>
+
+export const writeInputMapSchema = checkInputMapSchema
+
+export type WriteInputMapArgs = z.infer<typeof writeInputMapSchema>
+
 const idSchema = (what: string) => z.string().describe(`The ID of ${what}.`)
 
 const imageItemSchema = z
@@ -132,6 +152,12 @@ const newFieldShape = {
     .array(z.string())
     .optional()
     .describe('Only for the type "bytes": the media types that the field accepts, for example ["image/*"].'),
+  smooth: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only for the type "number": true makes a renderer draw the value between two ticks, one tick late. Use it for a position or another value that moves at each tick. Leave it out for a value that jumps.',
+    ),
   requires: z
     .union([z.string(), z.array(requirementSchema)])
     .optional()
@@ -348,6 +374,55 @@ export const playTestSchema = z.object({
 })
 
 export type PlayTestArgs = z.infer<typeof playTestSchema>
+
+const keptNameSchema = z
+  .string()
+  .describe(
+    'The name of a kept play-test: 1 to 64 characters of a-z, 0-9, and single hyphens, for example "count-adds-three".',
+  )
+
+export const keepPlayTestSchema = z.object({
+  name: keptNameSchema,
+  rule: z.string().min(1).max(500).describe('The rule that the play-test checks, in one sentence.'),
+  steps: z
+    .array(stepSchema)
+    .min(1)
+    .max(200)
+    .describe('The steps, as in playTest. At most 200, with at most 10000 ticks.'),
+  expect: z
+    .array(
+      z.strictObject({
+        step: z.number().int().describe('The number (from 1) of an advance step.'),
+        component: idSchema('the component'),
+        field: idSchema('the field'),
+        value: valueSchema.describe('The value that the field has after the step.'),
+      }),
+    )
+    .min(1)
+    .max(50)
+    .describe('The expected values. 1 to 50 items.'),
+})
+
+export type KeepPlayTestArgs = z.infer<typeof keepPlayTestSchema>
+
+export const removePlayTestSchema = z.object({ name: keptNameSchema })
+export const readPlayTestSchema = z.object({ name: keptNameSchema })
+export const listPlayTestsSchema = z.object({})
+export const runPlayTestsSchema = z.object({
+  names: z.array(keptNameSchema).optional().describe('The names of the kept play-tests to run. Default: each one.'),
+})
+export type RunPlayTestsArgs = z.infer<typeof runPlayTestsSchema>
+
+export type PlayTestNameArgs = z.infer<typeof removePlayTestSchema>
+
+export const readGameSchema = z.object({
+  read: z
+    .array(idSchema('a component'))
+    .max(20)
+    .describe('The IDs of the components of entities whose values the result gives. At most 20.'),
+})
+
+export type ReadGameArgs = z.infer<typeof readGameSchema>
 
 export const replySchema = z.object({
   text: z

@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { checkState, mergeArguments, rerunTargets } from './check-runs.mjs'
 import { withMergeLock } from './merge-lock.mjs'
 import { describeRefusal, isRefused } from './rate-limit.mjs'
@@ -184,7 +184,7 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
   return false
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const pr = process.argv[2]
   if (!/^\d+$/.test(pr ?? '')) {
     console.error('usage: node merge-when-green.mjs <pull request number>')

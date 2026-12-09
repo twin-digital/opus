@@ -107,6 +107,18 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
     },
   },
   {
+    title: 'the prompt of an asset',
+    sidecar: { componentType: `ct_${ID('5')}`, props: { picked: `fld_${ID('a')}`, prompt: `fld_${ID('b')}` } },
+    definition: {
+      id: `ct_${ID('5')}`,
+      label: 'Picked',
+      fields: [
+        { id: `fld_${ID('a')}`, label: 'picked', type: 'asset' },
+        { id: `fld_${ID('b')}`, label: 'prompt', type: 'string' },
+      ],
+    },
+  },
+  {
     title: 'a total and a seed',
     sidecar: { componentType: `ct_${ID('2')}`, props: { total: `fld_${ID('2')}`, seed: `fld_${ID('3')}` } },
     definition: {
@@ -132,7 +144,10 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
   },
   {
     title: 'a push of an image into a list',
-    sidecar: { componentType: `ct_${ID('7')}`, props: { target: `fld_${ID('7')}`, image: `fld_${ID('8')}` } },
+    sidecar: {
+      componentType: `ct_${ID('7')}`,
+      props: { target: `fld_${ID('7')}`, image: `fld_${ID('8')}`, images: `fld_${ID('c')}` },
+    },
     definition: {
       id: `ct_${ID('7')}`,
       label: 'Push',
@@ -144,6 +159,7 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
           requires: [{ name: 'images', type: 'image-list' }],
         },
         { id: `fld_${ID('8')}`, label: 'image', type: 'string' },
+        { id: `fld_${ID('c')}`, label: 'images', type: 'image-list' },
       ],
     },
   },

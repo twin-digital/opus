@@ -23,7 +23,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, and `reply` in that order, and no other tool, and `playTest` has the annotation `readOnlyHint` `true`
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, and `readGame` have the annotation `readOnlyHint` `true`
 
 #### Scenario: A client of a 2025 revision
 
@@ -672,3 +672,22 @@ The tools `addField` and `addComponentType` SHALL take a field of the type `imag
 
 - **WHEN** a client calls `removeAsset` for an asset that the `candidate` of an item names
 - **THEN** the result is an error result with the problem of the store that names the entity, the field, and the index, and the record holds no new input
+
+### Requirement: The agent can make a smooth field
+
+The tools `addField` and `addComponentType` SHALL take the optional key `smooth` (`true` or `false`) for each new field, and SHALL put it in the definition of the field. The description of the key SHALL say that only a `number` field has it, and that a renderer draws a smooth value between two ticks. When the store refuses the key, the result SHALL be an error result with the problem of the store.
+
+#### Scenario: A smooth field
+
+- **WHEN** a client calls `addField` with the label `x`, the type `number`, and `smooth: true`
+- **THEN** the result gives a field ID with the prefix `fld_`, and the definition of the target holds `x` with `smooth: true`
+
+#### Scenario: A component type with a smooth field
+
+- **WHEN** a client calls `addComponentType` with the label `Ball` and the fields `x` of type `number` with `smooth: true` and `name` of type `string`
+- **THEN** the part of the target holds `x` with `smooth: true` and `name` with no key `smooth`
+
+#### Scenario: A smooth string field
+
+- **WHEN** a client calls `addField` with the type `string` and `smooth: true`
+- **THEN** the result is an error result that names `smooth` and the type `number`, and the part of the target does not change

@@ -88,7 +88,7 @@ While `play` is paused and its part `time` has a count of ticks larger than 0, t
 
 ### Requirement: The controls show the state of the product construct
 
-The controls SHALL show one status: `Not running` with no entry, `Starting` for the status `pending`, `Running` or `Paused` for the status `running` and its time state, `Stopped`, and `Failed` with the message of the entry. While the stage link has a part `time`, the controls SHALL show the tick and the time in seconds with two decimals.
+The controls SHALL show one status: `Stopped` with no entry or when `play` is stopped or wanted to stop, `Starting` for the status `pending`, `Running` or `Paused` for the status `running` and its time state, and `Failed` with the message of the entry. While the stage link has a part `time`, the controls SHALL show the tick and the time in seconds with two decimals.
 
 #### Scenario: The readout
 

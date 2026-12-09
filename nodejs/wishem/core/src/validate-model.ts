@@ -25,6 +25,17 @@ type Path = (string | number)[]
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
+const ID_PATTERNS = new Map<string, RegExp>()
+
+const idPattern = (prefix: string): RegExp => {
+  let pattern = ID_PATTERNS.get(prefix)
+  if (pattern === undefined) {
+    pattern = new RegExp(`^${prefix}_${UUID}$`)
+    ID_PATTERNS.set(prefix, pattern)
+  }
+  return pattern
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -72,7 +83,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
       error(path, `${thing} has an ID that is not a string`)
       return false
     }
-    if (new RegExp(`^${prefix}_${UUID}$`).test(value)) {
+    if (idPattern(prefix).test(value)) {
       return true
     }
     const otherPrefix = /^([a-z]+)_/.exec(value)?.[1]
@@ -320,6 +331,21 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
             }
           } else if (rawField.accept !== undefined) {
             error([...fieldPath, 'accept'], `${fieldThing} has \`accept\`, but only a field of the type "bytes" has it`)
+          }
+          if (rawField.smooth !== undefined) {
+            if (rawField.type !== 'number') {
+              error(
+                [...fieldPath, 'smooth'],
+                `${fieldThing} has \`smooth\`, but only a field of the type "number" has it`,
+              )
+            } else if (typeof rawField.smooth !== 'boolean') {
+              error(
+                [...fieldPath, 'smooth'],
+                `${fieldThing} has \`smooth\` ${describeValue(rawField.smooth)}, which is not true or false`,
+              )
+            } else if (rawField.smooth) {
+              definition.smooth = true
+            }
           }
           if (rawField.type === 'asset' || rawField.type === 'asset-list') {
             if (rawField.requires !== undefined) {

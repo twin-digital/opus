@@ -41,17 +41,27 @@ A change of the part `product` of the workbench SHALL show on the stage after th
 
 ### Requirement: The stage shows a state when it has no picture
 
-The stage SHALL show a zero state with the label `Stage` when it has no picture: `Not running. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and `The product has no React views.` when the page has no React views of the product. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
+The stage SHALL show a zero state with the label `Stage` when it has no picture: `Stopped. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and, when the page has no React views of the product, `The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.` When the product also has no component type, the zero state SHALL show `The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.` in its place. The folders in these messages are the folders of a project from `wishem new`. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
 
 #### Scenario: No product views
 
 - **WHEN** the workbench runs with a product and no `--product-views`, and `play` runs
-- **THEN** the stage shows `The product has no React views.`, and the controls show the tick
+- **THEN** the stage shows `The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.`, and the controls show the tick
+
+#### Scenario: No component type
+
+- **WHEN** the workbench runs with a product that has no component type and no view, and `play` runs
+- **THEN** the stage shows `The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.`
+
+#### Scenario: The first view
+
+- **WHEN** the stage shows that the product has no React views, and a person adds the first view and its sidecar to the folder of `--product-views`
+- **THEN** the stage shows the picture with no reload by hand
 
 #### Scenario: Before a run
 
 - **WHEN** `play` is not in the list
-- **THEN** the stage shows `Not running. Press Run to start the product.`
+- **THEN** the stage shows `Stopped. Press Run to start the product.`
 
 ### Requirement: The React views of the product follow their files
 
@@ -66,7 +76,7 @@ The page SHALL load the React views of the product that the workbench page serve
 
 When a view of the product throws while it draws, the stage SHALL show `ViewError` with the file of the view and the message in the place of that component. The page SHALL draw each other component, and each other part of the page SHALL stay usable. The requirements "A view that throws shows an error state", "The error state goes after a correction", and "The page announces a view that cannot be drawn" of `wishem/renderer-html/page` SHALL apply to a view of the product.
 
-When a file of a product view that threw changes, the page SHALL load again with no action of the person.
+After a person saves a repair of a module of a product view, the stage SHALL draw the view with no action of the person and with no reload of the page.
 
 #### Scenario: A view of the product throws
 
@@ -76,7 +86,12 @@ When a file of a product view that threw changes, the page SHALL load again with
 #### Scenario: A repair after a reload of the page
 
 - **WHEN** the stage shows the error state of `Count` after a reload of the page, and a person saves a `Count.tsx` that draws while `play` is paused
-- **THEN** the stage draws the view `Count`, and `play` keeps its state
+- **THEN** the stage draws the view `Count`, `play` keeps its state, and the page does not load again
+
+#### Scenario: A repair of a component module
+
+- **WHEN** `Count.tsx` imports the component module `Badge.tsx`, the stage shows the error state of `Count` after a reload of the page because `Badge` throws, and a person saves a `Badge.tsx` that draws
+- **THEN** the stage draws the view `Count`, and the page does not load again
 
 ### Requirement: A view on the stage sends a custom event to the product construct
 
@@ -148,7 +163,7 @@ When the stage refuses an input (each input that is not `update/send` or `tasks/
 
 ### Requirement: The stage keeps the full game reachable
 
-The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width / picture width, free height / picture height))`. The stage SHALL NOT scale a picture up. The layout and the scroll of the stage SHALL use the scaled size. The stage SHALL scroll in both directions when the scaled picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, and SHALL NOT grow past it. The stage SHALL keep a minimum height of 212 px, and SHALL end above the wish dock. When the scaled picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The wish dock SHALL keep its maximum height `--dock-max-height`, and its conversation SHALL scroll inside the dock. The stage SHALL NOT take a key from the picture: a key that a view of the product handles reaches that view and does not scroll the stage.
+The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width / picture width, free height / picture height))`. The stage SHALL NOT scale a picture up. The layout and the scroll of the stage SHALL use the scaled size. The stage SHALL scroll in both directions when the scaled picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, and SHALL NOT grow past it. The stage SHALL keep a minimum height of 212 px, and SHALL end above the wish dock. When the scaled picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The wish dock SHALL keep its maximum height `--dock-max-height`, and its conversation SHALL scroll inside the dock. The stage SHALL NOT take a key from the picture: a key that a view of the product handles reaches that view and does not scroll the stage. A key of an input map does not scroll the stage. Each other key (for example PageUp, PageDown, Home, End) scrolls it.
 
 #### Scenario: A game that is wider than the stage
 
@@ -179,6 +194,37 @@ The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width
 
 - **WHEN** a view on the stage has the focus and handles the key `ArrowDown`, and the stage is scrolled
 - **THEN** the view gets the key and the scroll position of the stage does not change
+
+#### Scenario: A key of an input map
+
+- **WHEN** the scaled picture overflows the stage, the input map holds the arrow keys, and the stage has the focus
+- **THEN** ArrowDown sends the value and does not scroll the stage, and PageDown scrolls it
+
+### Requirement: The stage is a closed area
+
+The picture SHALL be the containing block of each element of a view with `position: absolute` or `position: fixed`. The top left corner of the picture SHALL be the origin of these elements. All views SHALL share this coordinate space. The picture SHALL be at least 178 px high. The stage frame SHALL clip the content of the views. No `z-index` of a view SHALL put an element above an element of the workbench outside the picture, or above the note of the stage. An element that reaches past the right edge or the bottom edge of the picture SHALL count for the size of the picture in "The stage keeps the full game reachable". The stage SHALL NOT scroll to the part of an element that is left of or above the origin.
+
+These limits apply. The closed area does not include an element that a view puts outside its own tree (for example with `createPortal` to `document.body`). It does not include an element of the top layer of the browser: a modal `dialog`, a `popover`, or a full screen element. It does not include the global CSS of a view. The units `vw` and `vh` give the size of the window. A change of size that only a CSS animation makes does not change the factor.
+
+#### Scenario: Two positioned views
+
+- **WHEN** two views on the stage each draw an element with `position: absolute`, at 200, 120 and at 360, 150
+- **THEN** each element is in the stage at its position from the top left corner of the picture, and the entity list is not covered
+
+#### Scenario: A fixed element
+
+- **WHEN** a view draws an element with `position: fixed; top: 0; left: 0`
+- **THEN** the element is at the top left corner of the picture, in the stage
+
+#### Scenario: A high z-index
+
+- **WHEN** a view draws a fixed element with `z-index: 9999` that is larger than the window
+- **THEN** the app bar, the run controls, and the undo check of the wish dock stay on top
+
+#### Scenario: A far element
+
+- **WHEN** a view draws an element at 3000, 3000
+- **THEN** the page does not scroll, and the stage scrolls to the element
 
 ### Requirement: The page reaches the bytes through the workbench process
 
@@ -280,3 +326,83 @@ The input port of the stage SHALL send an `update/send` with values to `play` as
 
 - **WHEN** a product view on the stage sends `update/send` with the values `{ by: [5] }` through `wishem.submit`
 - **THEN** the outcome is a rejection with the reason `invalid` and the problem of the product construct, and the count does not change
+
+### Requirement: The stage takes the keys of the input maps while it has the focus
+
+The stage SHALL read the input maps from the files `views/<Name>.input.json` of the part `product-code`, and run the player input subsystem on the stage frame while it draws the product. The stage frame SHALL take the focus with a click and with the Tab key when the product has an input map. The subsystem SHALL send each `update/send` through the input port of the stage. A change of an input map SHALL apply with no reload of the page.
+
+#### Scenario: A held key on the stage
+
+- **WHEN** the fixture `input-map` runs on the stage, the time is paused, the stage has the focus, the right key is held, and 18 inputs `time/advance` of 50 ms come
+- **THEN** the field `x` grows by 63
+
+#### Scenario: The wish box
+
+- **WHEN** the designer types text that holds the keys of the input map into the wish box
+- **THEN** the stage sends no event
+
+#### Scenario: A new input map while the product runs
+
+- **WHEN** the agent writes a new input map while the stage shows the product
+- **THEN** the stage uses the new keys with no reload of the page
+
+### Requirement: The stage shows an input map that is not correct
+
+When an input map of the part `product-code` is not correct, the stage SHALL NOT use it, and SHALL show the note `The input map <Name> is not correct: <first problem>` below the picture. The other input maps SHALL work.
+
+#### Scenario: A wrong key name
+
+- **WHEN** a person edits `Runner.input.json` and puts the key `Tab` into it
+- **THEN** the stage shows the note, and the keys of `Runner` send nothing
+
+### Requirement: A product with no input map works as before
+
+With no input map, the stage SHALL NOT change the focus behavior of the stage frame, and a view that reads the keys itself SHALL work as before.
+
+#### Scenario: The sample product
+
+- **WHEN** the sample product, which has no input map, runs on the stage
+- **THEN** the stage frame has no `tabIndex` unless its picture overflows, and the stage sends no event for a key
+
+### Requirement: The stage connects again after a restart of play
+
+A restart of `play` after an install SHALL keep the link address and the `startSeq` of `play`, so the page SHALL keep its link of the stage. The stage SHALL connect again with no reload of the page. While the link is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
+
+#### Scenario: A restart of play
+
+- **WHEN** the stage draws `play` with the count 57, and `play` starts again to load `noise`
+- **THEN** the stage shows the count 57 or more, with no reload of the page, and the page opens no second link of the stage
+
+### Requirement: The stage draws a smooth value between two ticks
+
+The stage SHALL draw a smooth field of the product between two ticks, with the renderer and the frame source of the browser. The controls and the record of `play` SHALL show the values of the model, not the drawn values. A hand edit of the product folder that changes the key `smooth` SHALL change the drawing of `play` while it runs, with no reload of the page and no new start.
+
+#### Scenario: A moving ball
+
+- **WHEN** `play` runs a product whose script moves the smooth field `x` of a ball by 3 at each tick of 50 ms
+- **THEN** in one second the stage draws more different values of `x` than the number of ticks in that second, some of them are not a multiple of 3, and each value of `x` in the part `store` of `play` is a multiple of 3
+
+#### Scenario: Pause
+
+- **WHEN** the designer presses `Pause`
+- **THEN** within one second the stage draws the value of `x` of the part `store`, and the value does not change while `play` is paused
+
+#### Scenario: Step back
+
+- **WHEN** `play` is paused after 20 ticks or more, and the designer presses `Step back`
+- **THEN** the stage draws the value of `x` of the tick before, with no value between the two
+
+#### Scenario: A hand edit of the key smooth
+
+- **WHEN** `play` runs, and a person removes `"smooth": true` from the definition file of the ball in the product folder
+- **THEN** within 2 seconds the stage draws only multiples of 3, and the tick of the controls goes on from its value with no new start
+
+#### Scenario: A hand edit of a value while paused
+
+- **WHEN** `play` is paused, and a person sets `x` of the ball to `150` in the `state.json` of the product folder
+- **THEN** the stage draws `150` within 2 seconds, with no value between the old value and `150`
+
+#### Scenario: Stop and Run
+
+- **WHEN** `play` ran to a value of `x` greater than `30`, and the designer presses `Stop` and then `Run`
+- **THEN** the first picture of the new start draws `x` of the product model, with no value between the old value and that value

@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { fit, isError, sliceBytes } from './read-limit.mjs'
 
 const USAGE = 'usage: node read-many.mjs <file>[:<from>-<to>] ...'
@@ -114,7 +114,7 @@ export const readMany = (argv, { cwd = process.cwd(), allowed = ALLOWED } = {}) 
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = readMany(process.argv.slice(2))
   console.log(output)
   process.exit(code)

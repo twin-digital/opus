@@ -859,12 +859,22 @@ The status of the run bar SHALL use `success-text` for `Running`, `warning-text`
 
 ### Requirement: The stage frame
 
-The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size.
+The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size. With `takesKeys`, it SHALL have `tabIndex` `0` and a focus look. Notes form a list.
 
 #### Scenario: No picture
 
-- **WHEN** the stage frame gets the text `Not running. Press Run to start the product.` and no picture
+- **WHEN** the stage frame gets the text `Stopped. Press Run to start the product.` and no picture
 - **THEN** it shows the zero state with the label `Stage` and that text
+
+#### Scenario: Taking keys
+
+- **WHEN** a person clicks a stage frame that takes the keys
+- **THEN** the frame has `tabIndex` `0`, the border is `maker-text`, a second pixel in `maker-text` is inside the border (the focus look, for each focus), and the frame has the same size as before
+
+#### Scenario: Two notes
+
+- **WHEN** the stage frame gets a picture and two notes
+- **THEN** it shows the two lines in order, in one element below the picture
 
 ### Requirement: The run controls are in the style guide
 
@@ -873,7 +883,7 @@ The components section of the style guide SHALL show the button, the run bar, an
 #### Scenario: The specimens of the run controls
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, not running", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, not running", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", and "Stage, a picture larger than the stage"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", and "Stage, an input map that is not correct"
 
 ### Requirement: A button can have an accessible name
 
@@ -1070,7 +1080,7 @@ The field row of a `component` field SHALL show the mono label `COMPONENT` and a
 #### Scenario: The specimen of a valid reference
 
 - **WHEN** a person opens the specimen "Field row, component"
-- **THEN** it shows the label `target`, the mono label `COMPONENT`, a select whose selected option is `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`, and a button `Clear`
+- **THEN** it shows the label `target`, the mono label `COMPONENT`, a select whose selected option is `Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c`, and a button `Clear`
 
 #### Scenario: A row while a change waits
 
@@ -1093,7 +1103,7 @@ A row with a reference that is not valid SHALL give the select `aria-invalid="tr
 
 ### Requirement: The style guide shows the field row of a component field
 
-The style guide SHALL show the field row of a `component` field in each state: a valid reference, no value, a target that does not exist, a target that does not meet the requirement, a change that waits, a rejected change, and a row with no input port. The screenshot tests and the axe tests of the style guide SHALL cover each specimen in the light theme and in the dark theme. The style guide SHALL show the product panel with the select `Model` at `Workbench`.
+The style guide SHALL show the field row of a `component` field in each state: a valid reference, no value, a target that does not exist, a target that does not meet the requirement, a change that waits, a rejected change, and a row with no input port. The screenshot tests and the axe tests of the style guide SHALL cover each specimen in the light theme and in the dark theme. The style guide SHALL show the product panel with the select `Model` at `Workbench (tools)`.
 
 #### Scenario: The specimens
 
@@ -1135,7 +1145,7 @@ The field row of an `asset` field SHALL use the select of the field row of a `co
 
 ### Requirement: The asset list
 
-The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the labels of the components in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
+The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`) in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
 
 #### Scenario: Two assets
 
@@ -1144,7 +1154,7 @@ The asset list SHALL show the mono label `Assets` and the number of assets in `f
 
 #### Scenario: A long name
 
-- **WHEN** the labels of an asset are longer than the column
+- **WHEN** the label of an asset is longer than the column
 - **THEN** the text wraps, and the list needs no horizontal scroll
 
 #### Scenario: Twenty assets
@@ -1294,7 +1304,7 @@ The tabs component SHALL show a tab list with a name that the caller gives, one 
 #### Scenario: The states of the tabs
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Tabs", "Tabs, second selected", "Tabs, hover", "Tabs, focus", "Tabs, disabled tab", and "Tabs, narrow"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Tabs", "Tabs, second selected", "Tabs, hover", "Tabs, focus", "Tabs, disabled tab", "Tabs, narrow", and "Tabs, content after a label"
 
 #### Scenario: The roles of the tabs
 
@@ -1345,7 +1355,7 @@ The components section SHALL show the package list, the add package form, the re
 
 ### Requirement: The field row of a list of assets
 
-The list control of an `asset-list` field SHALL use the list control of a list of references, and each item SHALL also show the thumbnail of its asset before the text. The text of an item and of an option SHALL be the labels of the components of the asset, `·`, and the short ID. The mono label of the type SHALL be `ASSET-LIST`. The states SHALL be those of the list control: saving, not saved, empty list, no value, and no change function.
+The list control of an `asset-list` field SHALL use the list control of a list of references, and each item SHALL also show the thumbnail of its asset before the text. The text of an item and of an option SHALL be the text of the asset (`wishem/workbench/product-panel`): its label, `·`, and the short ID. The mono label of the type SHALL be `ASSET-LIST`. The states SHALL be those of the list control: saving, not saved, empty list, no value, and no change function.
 
 #### Scenario: The accessible names
 
@@ -1354,7 +1364,7 @@ The list control of an `asset-list` field SHALL use the list control of a list o
 
 #### Scenario: A narrow column
 
-- **WHEN** the row is shown in a container 320 pixels wide with an item whose labels are longer than the column
+- **WHEN** the row is shown in a container 320 pixels wide with an item whose label is longer than the column
 - **THEN** the text wraps beside the thumbnail, the button `Remove` stays in view, and no part needs a horizontal scroll
 
 ### Requirement: The style guide shows the field row of a list of assets
@@ -1419,7 +1429,7 @@ The control of an `image-list` field SHALL be an ordered list in the third colum
 
 ### Requirement: The text of an item of a list of images
 
-The candidate text SHALL be the labels of the components of the asset in `fg` and the short ID in the mono label style, or `no candidate` in `fg-muted`. The notes SHALL be a description list below the candidate text: each name in the mono label style and each value in `fg`, or `no notes` in `fg-muted`.
+The candidate text SHALL be the label of the asset (`wishem/workbench/product-panel`) in `fg` and the short ID in the mono label style, or `no candidate` in `fg-muted`. The notes SHALL be a description list below the candidate text: each name in the mono label style and each value in `fg`, or `no notes` in `fg-muted`.
 
 #### Scenario: An item with two notes
 
@@ -1514,12 +1524,12 @@ The general components of the catalog SHALL be in the package `@thrashplay/wishe
 #### Scenario: The entry of the package
 
 - **WHEN** a test reads the value exports of `@thrashplay/wishem-ui`
-- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `TaskStatus`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
+- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `TaskStatus`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
 
 #### Scenario: The style guide after the move
 
 - **WHEN** the style guide tests run in the pinned browser image
-- **THEN** each screenshot that `main` has matches its baseline with no update, and the axe check of each group finds no violation
+- **THEN** each screenshot that `main` has, other than the groups `tabs` and `wish-box`, matches its baseline with no update, and the axe check of each group finds no violation
 
 #### Scenario: The task status from the package
 
@@ -1728,3 +1738,67 @@ The style guide SHALL show the specimens "Inspector, script waits" and "Entity l
 
 - **WHEN** a person opens the components section of the style guide
 - **THEN** it shows the inspector with the callout `Script waits` in the group of one component, and the entity list with the badge `Script waits` on one item, and the axe check of the section finds no violation in light or dark
+
+### Requirement: The tabs with content after a label
+
+An item of the tabs SHALL be able to show content after its label, inside the tab. The text of that content SHALL be a part of the accessible name of the tab.
+
+#### Scenario: Counts after a label
+
+- **WHEN** a screen reader reads the specimen "Tabs, content after a label", whose second tab has the label `Problems` and the badges `2 errors` and `1 warning`
+- **THEN** the name of the second tab holds `Problems`, `2 errors`, and `1 warning`
+
+### Requirement: The tabs with kept panels
+
+With one panel for each item, the tabs component SHALL keep each panel mounted, SHALL hide each panel of a tab that is not selected, and each tab SHALL name its own panel with `aria-controls`.
+
+#### Scenario: Kept panels
+
+- **WHEN** a person types in a text field of the first panel of tabs with a panel for each item, selects the second tab, and selects the first tab again
+- **THEN** the text field holds the text, each `tab` has `aria-controls` that names its own `tabpanel`, and only the `tabpanel` of the selected tab is not hidden
+
+### Requirement: The table
+
+The table component SHALL show a `table` with a name that the caller gives, one header cell for each column, and one row for each item, in the order that the caller gives. A header cell SHALL be `text-label` in `font-mono`, upper case, in `fg-muted`. A cell SHALL be `text-ui` in `fg`, with a bottom line in `line`. A long text SHALL wrap in its cell. The table SHALL use the tokens of the catalog and no raw colour.
+
+#### Scenario: No item
+
+- **WHEN** the caller gives no item and the empty text `No problems.`
+- **THEN** the component shows `No problems.` and no `table`
+
+#### Scenario: The states of the table
+
+- **WHEN** a person opens the components section
+- **THEN** it shows, in light mode and in dark mode, the specimens "Table", "Table, empty", "Table, long text", and "Table, narrow"
+
+### Requirement: The table with a keyboard and a screen reader
+
+The table SHALL be in a region with the name of the table that scrolls across when the table is wider than its container. The region SHALL take the focus, so that a person can scroll it with the keys. A screen reader SHALL find a `table` with its name, the column headers, and the rows.
+
+#### Scenario: A narrow table
+
+- **WHEN** the specimen "Table, narrow" is 320 pixels wide, and a person moves the focus to its region and presses Right
+- **THEN** the region scrolls to the right, and the axe check finds no violation
+
+### Requirement: The problems panel
+
+The problems panel SHALL show the problems of the product as rows of the table (see `wishem/workbench/problems-panel`). The severity SHALL be a badge: `Error` in the danger role, `Warning` in the warning role, and `Message` in the info role. The file and the line SHALL be in `font-mono`. The panel and the count badges of its tab SHALL use the tokens and the components of the catalog, and SHALL add no token.
+
+#### Scenario: The states of the problems panel
+
+- **WHEN** a person opens the components section
+- **THEN** it shows, in light mode and in dark mode, the specimens "Problems, none", "Problems, each severity", "Problems, long message", "Problems, no line and no thing", "Problems, more than the limit", "Dock, problems tab", and "Dock, narrow"
+
+### Requirement: The style guide shows the table and the problems panel
+
+The style guide SHALL have the groups `tables` and `problems`. Each group SHALL have a screenshot test in light mode and in dark mode, and an axe check with no violation.
+
+#### Scenario: The states of the table
+
+- **WHEN** a person opens the components section
+- **THEN** it shows, in light mode and in dark mode, the specimens "Table", "Table, empty", "Table, long text", and "Table, narrow"
+
+#### Scenario: The screenshots of the new groups
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** the screenshots `components-tables-light.png`, `components-tables-dark.png`, `components-problems-light.png`, and `components-problems-dark.png` match the baselines, and the axe check of each group finds no violation

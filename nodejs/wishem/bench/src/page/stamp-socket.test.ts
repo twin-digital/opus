@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { fullSizeIds, fullSizeModel } from '../full-size.ts'
 import { moverPath, stampSocket, type TickStamp } from './stamp-socket.ts'
 
-const { x, y } = fullSizeIds.fields.mover
-const path = moverPath(fullSizeModel(), fullSizeIds.movers[0], x)
+const { x, y, frame } = fullSizeIds.fields.mover
+const path = moverPath(fullSizeModel(), fullSizeIds.movers[0], frame)
 
 const storePatch = (entity: number, fields: Record<string, number>) => ({
   p: { entities: { p: { [entity]: { p: { components: { p: { '0': { p: { fields: { s: fields } } } } } } } } } },
@@ -45,29 +45,35 @@ const stampsOf = (messages: readonly unknown[]) => {
 }
 
 describe('the socket with stamps', () => {
-  it('finds the first mover at the entity 19 of the model', () => {
-    expect(path).toEqual({ entity: 19, component: 0, field: x })
+  it('gives frame 0 as a value, not as no value', () => {
+    const message = applied(2, 'time/advance', { store: storePatch(19, { [frame]: 0 }) })
+
+    expect(stampsOf([message])).toEqual([{ seq: 2, at: 10, frame: 0 }])
   })
 
-  it('gives the stamp and the x of the first mover for the sequence number of a tick', () => {
+  it('finds the first mover at the entity 19 of the model', () => {
+    expect(path).toEqual({ entity: 19, component: 0, field: frame })
+  })
+
+  it('gives the stamp and the frame of the first mover for the sequence number of a tick', () => {
     const message = applied(7, 'time/advance', {
       time: { s: { now: 50 } },
-      store: storePatch(19, { [x]: 104.5, [y]: 36.5 }),
+      store: storePatch(19, { [x]: 104.5, [y]: 36.5, [frame]: 3 }),
     })
 
-    expect(stampsOf([message])).toEqual([{ seq: 7, at: 10, x: 104.5 }])
+    expect(stampsOf([message])).toEqual([{ seq: 7, at: 10, frame: 3 }])
   })
 
-  it('reads x when x is not the first field of the patch', () => {
-    const message = applied(2, 'time/advance', { store: storePatch(19, { [y]: 1, [x]: 8 }) })
+  it('reads frame when frame is not the first field of the patch', () => {
+    const message = applied(2, 'time/advance', { store: storePatch(19, { [y]: 1, [frame]: 2, [x]: 8 }) })
 
-    expect(stampsOf([message])).toEqual([{ seq: 2, at: 10, x: 8 }])
+    expect(stampsOf([message])).toEqual([{ seq: 2, at: 10, frame: 2 }])
   })
 
-  it('gives no x when only a different mover changed', () => {
-    const message = applied(2, 'time/advance', { store: storePatch(20, { [x]: 8 }) })
+  it('gives no frame when only a different mover changed', () => {
+    const message = applied(2, 'time/advance', { store: storePatch(20, { [frame]: 1 }) })
 
-    expect(stampsOf([message])).toEqual([{ seq: 2, at: 10, x: undefined }])
+    expect(stampsOf([message])).toEqual([{ seq: 2, at: 10, frame: undefined }])
   })
 
   it.each([

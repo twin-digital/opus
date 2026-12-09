@@ -59,6 +59,17 @@ describe('e2e-server workbench views folders', () => {
     }
   })
 
+  it('has a mode for the input map with its own folders, and a product with no input map', () => {
+    expect(modes.find((mode) => mode.flag === 'withInputMap')?.name).toBe('input-map')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-input-map-${name}-'))`)
+      expect(ignored).toContain(`.e2e-input-map-${name}-*/`)
+    }
+    expect(source).toContain("!source.endsWith('.input.json')")
+    expect(playwrightConfig).toContain("server('input-map'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('input-map'),")
+  })
+
   it('has a mode for the component type panel with its folders, and the routes of the wish box', () => {
     expect(modes.find((mode) => mode.flag === 'withTypePanel')?.name).toBe('type-panel')
     for (const name of ['model', 'product', 'scripts', 'views']) {
@@ -375,7 +386,10 @@ describe('e2e-server --tasks-fixture', () => {
   })
 
   it.each([
-    [['--tasks', '--tasks-fixture', 'other'], 'e2e-server: --tasks-fixture must be tasks-status or tasks-milestone'],
+    [
+      ['--tasks', '--tasks-fixture', 'other'],
+      'e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, or motion',
+    ],
     [['--tasks-fixture', 'tasks-milestone'], 'e2e-server: --tasks-fixture needs --tasks'],
   ])(
     'exits with 2 and makes no folder for %j',
@@ -449,18 +463,6 @@ describe('e2e-server --task-wish', () => {
     return { child, exit, ready, output: () => output }
   }
 
-  const freePort = () =>
-    new Promise<number>((done, fail) => {
-      const probe = createServer()
-      probe.once('error', fail)
-      probe.listen(0, '127.0.0.1', () => {
-        const { port } = probe.address() as { port: number }
-        probe.close(() => {
-          done(port)
-        })
-      })
-    })
-
   /**
    * Sends the wish through the link, and gives the link when the wish is done.
    */
@@ -489,42 +491,50 @@ describe('e2e-server --task-wish', () => {
     return output
   }
 
-  it(
-    'serves on --port, puts --service into the calls, and removes its folders at the stop',
-    { timeout: 120_000 },
-    async () => {
-      const port = await freePort()
+  it('puts --service into the calls, and removes its folders at the stop', { timeout: 120_000 }, async () => {
+    const server = run(['--task-wish', '--service', SERVICE, '--port', '0'])
+    const url = await within(server.ready, 'start', START_MS)
+    const response = await fetch(new URL('__wish-requests', url), { signal: AbortSignal.timeout(LINK_MS) })
+    const { folders } = (await response.json()) as { folders: Record<string, string> }
+    expect(Object.keys(folders).sort()).toEqual(['model', 'product', 'scripts', 'views'])
+    for (const [name, folder] of Object.entries(folders)) {
+      expect(folder).toContain(`.e2e-task-wish-${name}-`)
+      expect(existsSync(folder)).toBe(true)
+    }
+    const told = server
+      .output()
+      .split('\n')
+      .filter((line) => line.startsWith(FOLDER_LINE))
+      .map((line) => line.slice(FOLDER_LINE.length))
+    expect(told).toEqual(expect.arrayContaining(Object.values(folders)))
+    expect(told.filter((folder) => /\.e2e-task-wish-(secrets|vite-cache)-/.test(folder))).toHaveLength(2)
+
+    const output = await within(wishThrough(url), 'end of the wish', WISH_MS)
+    const values = (output.read().store as Model).entities
+      .flatMap((entity) => entity.components)
+      .flatMap((component) => Object.values(component.fields))
+    expect(values).toEqual(['a slime', `${SERVICE}/v2/create-image-pixen`])
+    expect(existsSync(resolve(folders.scripts, 'Picture.ts'))).toBe(true)
+    expect(existsSync(resolve(folders.views, 'Picture.tsx'))).toBe(true)
+
+    process.kill(-(server.child.pid as number), 'SIGTERM')
+    expect(await within(server.exit, 'close', CLOSE_MS)).toBe(0)
+    expect(Object.values(folders).filter((folder) => existsSync(folder))).toEqual([])
+  })
+
+  it('fails and names the port of --port when the port is in use', { timeout: 50_000 }, async () => {
+    // The test holds the port, so the failed start names it.
+    const holder = createServer()
+    await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done))
+    const { port } = holder.address() as { port: number }
+    try {
       const server = run(['--task-wish', '--service', SERVICE, '--port', String(port)])
-      const url = await within(server.ready, 'start', START_MS)
-      expect(new URL(url).port).toBe(String(port))
-      const response = await fetch(new URL('__wish-requests', url), { signal: AbortSignal.timeout(LINK_MS) })
-      const { folders } = (await response.json()) as { folders: Record<string, string> }
-      expect(Object.keys(folders).sort()).toEqual(['model', 'product', 'scripts', 'views'])
-      for (const [name, folder] of Object.entries(folders)) {
-        expect(folder).toContain(`.e2e-task-wish-${name}-`)
-        expect(existsSync(folder)).toBe(true)
-      }
-      const told = server
-        .output()
-        .split('\n')
-        .filter((line) => line.startsWith(FOLDER_LINE))
-        .map((line) => line.slice(FOLDER_LINE.length))
-      expect(told).toEqual(expect.arrayContaining(Object.values(folders)))
-      expect(told.filter((folder) => /\.e2e-task-wish-(secrets|vite-cache)-/.test(folder))).toHaveLength(2)
-
-      const output = await within(wishThrough(url), 'end of the wish', WISH_MS)
-      const values = (output.read().store as Model).entities
-        .flatMap((entity) => entity.components)
-        .flatMap((component) => Object.values(component.fields))
-      expect(values).toEqual(['a slime', `${SERVICE}/v2/create-image-pixen`])
-      expect(existsSync(resolve(folders.scripts, 'Picture.ts'))).toBe(true)
-      expect(existsSync(resolve(folders.views, 'Picture.tsx'))).toBe(true)
-
-      process.kill(-(server.child.pid as number), 'SIGTERM')
-      expect(await within(server.exit, 'close', CLOSE_MS)).toBe(0)
-      expect(Object.values(folders).filter((folder) => existsSync(folder))).toEqual([])
-    },
-  )
+      expect(await within(server.exit, 'exit', START_MS)).toBe(1)
+      expect(server.output().split('\n')).toContain(`wishem: port ${String(port)} is in use`)
+    } finally {
+      holder.close()
+    }
+  })
 
   it('exits with 2 and makes no folder with no --service', async () => {
     const server = run(['--task-wish', '--port', '0'])

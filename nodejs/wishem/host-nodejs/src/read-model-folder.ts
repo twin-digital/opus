@@ -1,5 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { findNodeAtLocation, parse, parseTree } from 'jsonc-parser'
+import type { ParseError } from 'jsonc-parser'
 import type { Problem } from '@thrashplay/wishem-core'
 
 export interface ModelFolderResult {
@@ -37,6 +39,25 @@ const describeParseError = (error: unknown): string => {
   return line ? `the text is not valid JSON (line ${line[1]})` : 'the text is not valid JSON'
 }
 
+/**
+ * The line and the column, from 1, of an offset of a text.
+ */
+const positionOf = (text: string, offset: number): { line: number; column: number } => {
+  const before = text.slice(0, offset)
+  const line = before.split('\n').length
+  return { line, column: offset - (before.lastIndexOf('\n') + 1) + 1 }
+}
+
+/**
+ * The position of the first fault that `jsonc-parser` finds. Absent when it finds none.
+ */
+const parseFailureAt = (text: string): { line: number; column: number } | undefined => {
+  const errors: ParseError[] = []
+  parse(text, errors, { disallowComments: true, allowTrailingComma: false })
+  const first = errors.at(0)
+  return first === undefined ? undefined : positionOf(text, first.offset)
+}
+
 type Parsed = { ok: true; value: unknown; text: string } | { ok: false; problem: Problem }
 
 const readJson = async (folder: string, source: string): Promise<Parsed> => {
@@ -53,7 +74,7 @@ const readJson = async (folder: string, source: string): Promise<Parsed> => {
   try {
     return { ok: true, value: JSON.parse(text) as unknown, text }
   } catch (error) {
-    return { ok: false, problem: fileProblem(source, describeParseError(error)) }
+    return { ok: false, problem: { ...fileProblem(source, describeParseError(error)), ...parseFailureAt(text) } }
   }
 }
 
@@ -133,3 +154,54 @@ export const toAbsoluteSources = (problems: Problem[], folder: string): Problem[
     : problem.source === folder ? { ...problem, source: path.resolve(folder) }
     : { ...problem, source: path.resolve(folder, problem.source) },
   )
+
+/**
+ * Gives the line and the column of each problem whose path names a value of a file that the read parsed, or the
+ * nearest value that holds it. Another problem stays as it is.
+ */
+export const locateProblems = (
+  problems: Problem[],
+  result: Pick<ModelFolderResult, 'texts' | 'definitionFiles'>,
+): Problem[] => {
+  const trees = new Map<string, ReturnType<typeof parseTree>>()
+  const treeOf = (file: string, text: string) => {
+    if (!trees.has(file)) {
+      trees.set(file, parseTree(text))
+    }
+    return trees.get(file)
+  }
+  return problems.map((problem) => {
+    const [section, index] = problem.path
+    const file =
+      section === 'entities' || section === 'assets' ? STATE_FILE
+      : section === 'definitions' && typeof index === 'number' ? result.definitionFiles[index]
+      : undefined
+    const text = file === undefined ? undefined : result.texts.get(file)
+    if (file === undefined || text === undefined) {
+      return problem
+    }
+    const tree = treeOf(file, text)
+    const inFile = section === 'definitions' ? problem.path.slice(2) : problem.path
+    for (let length = inFile.length; length >= 0; length -= 1) {
+      const node = tree === undefined ? undefined : findNodeAtLocation(tree, inFile.slice(0, length))
+      if (node !== undefined) {
+        return { ...problem, ...positionOf(text, node.offset) }
+      }
+    }
+    return problem
+  })
+}
+
+/**
+ * The text of a problem of a read for a row: no path, only the error code of a file that cannot be read.
+ */
+export const modelRowMessage = (problem: Problem): string => {
+  if (/^the model folder .* does not exist$/.test(problem.message)) {
+    return 'the model folder does not exist'
+  }
+  if (problem.message.startsWith('the file cannot be read (')) {
+    const code = /\((?:\w*Error: )?(E[A-Z0-9]+):/.exec(problem.message)?.[1]
+    return code === undefined ? 'the file cannot be read' : `the file cannot be read (${code})`
+  }
+  return problem.message.replace(/ \(line \d+\)$/, '')
+}

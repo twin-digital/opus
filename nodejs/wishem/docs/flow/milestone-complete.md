@@ -26,6 +26,7 @@ The milestone is not complete until each issue of the type `Bug` of the mileston
    - If the milestone published a build that a person can install, and where it is.
 5. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted)). Put the link of the release in the review issue.
 6. Continue with the next released milestone (see [When a milestone is ready](../autonomous-flow.md#when-a-milestone-is-ready)). Do not wait for the review.
+7. When the owner closes the review issue, the milestone closes. The hourly run of `board-sync.mjs` closes each open milestone that has no open issue and whose review issue "Review: the milestone <name>" is closed. It closes the old marker issue of the milestone first, if that issue is open. The lead agent sends the notice to the concierge (see the due item `board-sync`).
 
 ## The test guide of a milestone
 
@@ -38,6 +39,6 @@ The owner asked for this document on 2026-11-27. It is the test plan of the mile
 - A subagent that did not build the milestone writes the guide, and it does each step on the `main` branch before it writes the step. A step that does not give its result is a fault: record it as an issue of the type `Bug`, and say so in the guide.
 - The guide ends with a list of what the milestone did not build, so that the person does not look for it.
 
-## What the owner checks before the label
+## What the owner checks before the release
 
 - The milestone has its issues, each with its scope. Each open question is decided or is in a `Question` issue. During the work, the lead agent can still ask in `Question` issues.

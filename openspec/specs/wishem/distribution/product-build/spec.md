@@ -511,3 +511,40 @@ For each hash of `bytes.json` that no asset file of `model/assets/` holds, the b
 
 - **WHEN** an entity of the product has a `bytes` value with `H2`, `bytes/<H2>.png` holds other bytes, and the product folder has no `.wishem/`
 - **THEN** the command prints the problem that names `H2`, writes no build, and ends with exit code 1
+
+### Requirement: The product build holds the input maps of the product
+
+With `--product-views`, the builder SHALL put each `<Name>.input.json` of the views folder into the bundle of the page. The page of the build SHALL read no input map from the disk.
+
+#### Scenario: A build with an input map
+
+- **WHEN** the designer builds the fixture `input-map` with `--product-views`, and a person then removes `Runner.input.json` from the views folder
+- **THEN** the page of the build still takes the keys of `Runner`
+
+#### Scenario: A build with no input map
+
+- **WHEN** the designer builds the sample product, which has no input map
+- **THEN** the build is the same as before, and the page takes no key
+
+### Requirement: The builder refuses an input map that is not correct
+
+The builder SHALL check each input map of the views folder with the rules of an input map and with the model of the product, before it writes a file. A problem SHALL stop the build with exit code 1 and the line `wishem: the input map <Name> is not correct: <problem>`.
+
+#### Scenario: A wrong key
+
+- **WHEN** `Runner.input.json` has the key `Tab`
+- **THEN** the command prints `wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.`, writes no file, and ends with exit code 1
+
+#### Scenario: A wrong file name
+
+- **WHEN** the views folder holds only `player-input.input.json` with the content of the fixture map
+- **THEN** the command prints `wishem: the input map player-input is not correct: The name "player-input" is not a valid name.`, writes no file, and ends with exit code 1
+
+### Requirement: The product build holds no kept play-test
+
+A product build SHALL NOT hold a kept play-test, and no file of the folder `product/tests` of the project.
+
+#### Scenario: A project with a kept play-test
+
+- **WHEN** the designer builds a project whose `product/tests/` holds `count-adds-three.playtest.json`
+- **THEN** no file of the build has the name `count-adds-three.playtest.json` or holds the text of its `rule`

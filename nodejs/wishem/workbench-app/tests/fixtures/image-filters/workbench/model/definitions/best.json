@@ -1,0 +1,23 @@
+{
+  "id": "ct_97540000-0000-4000-8000-000000000000",
+  "label": "Best",
+  "fields": [
+    {
+      "id": "fld_97540000-0000-4000-8000-000000000001",
+      "label": "images",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_97540000-0000-4000-8000-000000000002",
+      "label": "target",
+      "type": "component",
+      "requires": [
+        {
+          "name": "bytes",
+          "type": "bytes",
+          "accept": "image/*"
+        }
+      ]
+    }
+  ]
+}

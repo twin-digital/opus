@@ -229,6 +229,7 @@ describe('the storage subsystem and the asset files', () => {
     const firstBytes: ModelBytes = {
       entries,
       files: new Map(withAsset ? [[PATH1, RING_HASH]] : []),
+      existing: new Set(),
       byteFiles: new Map(),
       map: withAsset ? [mapEntry(A1)] : [],
       edits: [],

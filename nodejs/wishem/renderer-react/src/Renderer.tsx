@@ -5,12 +5,12 @@ import {
   type Entity,
   type FieldValue,
   type Id,
-  type Model,
 } from '@thrashplay/wishem-core'
 import type { Port } from '@thrashplay/wishem-hub'
 import {
   createElement,
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -22,7 +22,9 @@ import {
 import type { ViewProps, ViewTable } from './collect-views.js'
 import { bytesUrlOf } from './bytes-url.js'
 import { RESERVED_PROP_NAMES } from './field-names.js'
+import { browserFrames, type FrameSource } from './frames.js'
 import { findHolds } from './hold.js'
+import { createMotionStore, valueAt, type Blend, type MotionStore } from './motion.js'
 import type { PropMap } from './sidecar.js'
 import { createViewTools, type InputPort, type ViewTools } from './view-tools.js'
 import { describeWarning, holdWarnings, viewWarnings } from './view-warnings.js'
@@ -40,6 +42,10 @@ export interface RendererProps {
    * With no value, each input of a view has the outcome `not-permitted`.
    */
   input?: InputPort
+  /**
+   * The source of the time and of the frames. With no value, `browserFrames`.
+   */
+  frames?: FrameSource
 }
 
 interface ViewHostProps {
@@ -61,29 +67,89 @@ interface ViewHostProps {
    * The part `tasks`.
    */
   tasks: unknown
+  /**
+   * The blend of each prop whose field moves, by the name of the prop.
+   */
+  blends: Readonly<Record<string, Blend>>
+  motion: MotionStore
 }
+
+const noFrames = (): (() => void) => () => undefined
+const noTime = (): number => 0
+
+const sameEntries = (a: Readonly<Record<string, unknown>>, b: Readonly<Record<string, unknown>>): boolean => {
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((key) => key in b && Object.is(a[key], b[key]))
+}
+
+const sameHost = (a: ViewHostProps, b: ViewHostProps): boolean =>
+  a.view === b.view &&
+  a.component === b.component &&
+  a.definition === b.definition &&
+  a.propMap === b.propMap &&
+  a.input === b.input &&
+  a.assets === b.assets &&
+  a.bytesUrl === b.bytesUrl &&
+  a.tasks === b.tasks &&
+  a.motion === b.motion &&
+  sameEntries(a.blends, b.blends) &&
+  sameEntries(a.fields, b.fields)
 
 /**
  * Gives a view its fields and its tools.
  * The tools stay the same until the input port, the component, the definition,
  * the prop map, the list of assets, the function `bytesUrl`, or the part `tasks` changes.
+ * A view with a blend gets the blended value at the frame time.
  */
-const ViewHost = ({
-  view: View,
-  component,
-  definition,
-  propMap,
-  fields,
-  input,
-  assets,
-  bytesUrl,
-  tasks,
-}: ViewHostProps) => {
-  const wishem = useMemo(
-    () => createViewTools({ input, component, definition, props: propMap, assets, bytesUrl, tasks }),
-    [input, component, definition, propMap, assets, bytesUrl, tasks],
-  )
-  return createElement(View, Object.assign({}, fields, { wishem }))
+const ViewHost = memo(
+  ({
+    view: View,
+    component,
+    definition,
+    propMap,
+    fields,
+    input,
+    assets,
+    bytesUrl,
+    tasks,
+    blends,
+    motion,
+  }: ViewHostProps) => {
+    const moving = Object.keys(blends).length > 0
+    const frameTime = useSyncExternalStore(
+      moving ? motion.subscribeFrame : noFrames,
+      moving ? motion.readFrame : noTime,
+    )
+    const wishem = useMemo(
+      () => createViewTools({ input, component, definition, props: propMap, assets, bytesUrl, tasks }),
+      [input, component, definition, propMap, assets, bytesUrl, tasks],
+    )
+    const drawn = moving ? { ...fields } : fields
+    for (const [name, blend] of Object.entries(blends)) {
+      ;(drawn as Record<string, unknown>)[name] = valueAt(blend, frameTime)
+    }
+    return createElement(View, Object.assign({}, drawn, { wishem }))
+  },
+  sameHost,
+)
+
+const noBlends: Readonly<Record<string, Blend>> = {}
+
+/**
+ * The blends of the props of one component, by the name of the prop.
+ */
+const blendsOf = (props: PropMap, component: Id, all: ReadonlyMap<string, Blend>): Readonly<Record<string, Blend>> => {
+  if (all.size === 0) {
+    return noBlends
+  }
+  const found: Record<string, Blend> = {}
+  for (const [name, fieldId] of Object.entries(props)) {
+    const blend = all.get(`${component} ${fieldId}`)
+    if (blend !== undefined) {
+      found[name] = blend
+    }
+  }
+  return found
 }
 
 /**
@@ -93,12 +159,16 @@ const ViewHost = ({
  * A held entity is drawn only in the picture of its holder, as the prop of a `reference` field.
  * A disabled entity, a disabled component, and a disabled held entity are drawn nowhere. A holder holds its entities whether or not it is enabled.
  * The renderer sends an input only when a view calls its tools, and only through `input`.
+ * A smooth number value moves between two ticks: a view gets the blended value at each frame of `frames`.
  * It attaches no subsystem and closes no port.
  */
-export const Renderer = ({ port, views, input }: RendererProps) => {
+export const Renderer = ({ port, views, input, frames = browserFrames }: RendererProps) => {
   const subscribe = useCallback((listener: () => void) => port.subscribe(listener), [port])
-  const getStore = useCallback(() => port.read().store as Model | undefined, [port])
-  const model = useSyncExternalStore(subscribe, getStore)
+  // A new `views` starts a new motion store.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const motion = useMemo(() => createMotionStore(port, frames), [port, views, frames])
+  const motionState = useSyncExternalStore(motion.subscribe, motion.read)
+  const { model, blends } = motionState
   const getTasks = useCallback(() => port.read().tasks, [port])
   const tasks = useSyncExternalStore(subscribe, getTasks)
   const bytesUrl = useMemo(() => bytesUrlOf(port), [port])
@@ -186,6 +256,8 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
             assets={model.assets}
             bytesUrl={bytesUrl}
             tasks={tasks}
+            blends={blendsOf(entry.props, component.id, blends)}
+            motion={motion}
           />
         </div>,
       ]

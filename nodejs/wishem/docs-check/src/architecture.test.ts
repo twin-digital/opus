@@ -204,7 +204,12 @@ describe('the container diagram', () => {
     for (const name of ['Agent process', 'Agent reaper']) {
       expect(svg).toContain(`>${name}</text>`)
     }
-    expect(svg).toContain('Wishem has thirty-six containers.')
+    expect(svg).toContain('Wishem has thirty-seven containers.')
+  })
+
+  it('shows the product tests folder and the arrow of the workbench process', () => {
+    expect(svg).toContain('>Product tests folder</text>')
+    expect(svg).toContain('kept play-tests')
   })
 
   it('shows the secret store and its two relationships', () => {
@@ -244,6 +249,7 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
+      'Package: host-nodejs',
       'Package: host-nodejs',
       'Package: host-nodejs',
       'Package: pixi-page',
@@ -312,6 +318,12 @@ describe('the component diagram of the workbench process', () => {
     const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
     expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(2)
     expect(svg).toContain('The script host and the launcher read the secrets of a task from the secret store.')
+  })
+
+  it('shows that the tool server reads the state of play', () => {
+    const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
+    expect(svg).toMatch(/>Reads<\/text>\s*<text[^>]*>the state<\/text>\s*<text[^>]*>of play<\/text>/)
+    expect(svg).toContain('The tool server reads the state of play through the construct manager.')
   })
 })
 

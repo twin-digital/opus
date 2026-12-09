@@ -2,10 +2,11 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_IMAGE_PATH, FAKE_PNG, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
+import type { Model } from '@thrashplay/wishem-core'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { runTask } from '@thrashplay/wishem-update/run-task'
-import type { TaskOutcome } from '@thrashplay/wishem-update'
+import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
 import { processesOf, untilNone } from './script-host/host-test-support.js'
 import { COMPONENT, ENTITY, copyTaskScripts, product, requestOf, workbench } from './task-process-support.js'
@@ -14,6 +15,110 @@ import type { TaskProcess } from './task-process.js'
 
 const KEY = 'fake-key-5f2c'
 const major = Number(process.versions.node.split('.')[0])
+
+const SNAP = 'ct_88888888-8888-4888-8888-888888888888'
+const ITEMS = 'fld_88888888-8888-4888-8888-888888888888'
+const SIZE = 'fld_99999999-9999-4999-8999-999999999999'
+const SNAP_PROPS = { items: ITEMS, size: SIZE }
+const H1 = 'sha256-in-1'
+const H2 = 'sha256-in-2'
+const H3 = 'sha256-in-3'
+/**
+ * The limit of one run of `Snap`: more than 3 times its expected time of less than 3 seconds.
+ */
+const SNAP_WAIT_MS = 10_000
+/**
+ * Above the sum of the limits of each test of `Snap`: at most 5 runs of 10 s.
+ */
+const SNAP_TEST_MS = 60_000
+const CHILD_MODULE = new URL('../dist/task-process-child.js', import.meta.url).href
+
+const SNAP_HANDLER = `async ({ items }, { eachImage }) => ({
+    items: await eachImage(items, (data) => ({ image: new Uint8Array([...data, 9]) })),
+  })`
+
+const SNAP_SCRIPT = `export default {
+  snap: ${SNAP_HANDLER},
+  die: () => {
+    process.kill(process.pid, 'SIGKILL')
+  },
+}
+`
+
+/**
+ * An entry whose set has no digests, as the set of a build.
+ */
+const NO_DIGESTS_ENTRY = `import { serveTasks } from '${CHILD_MODULE}'
+
+const script = {
+  name: 'Snap',
+  componentType: '${SNAP}',
+  props: ${JSON.stringify(SNAP_PROPS)},
+  handlers: { snap: ${SNAP_HANDLER} },
+}
+serveTasks(() => Promise.resolve({ scripts: [script], digests: {}, digest: '' }))
+`
+
+/**
+ * An entry that sends the props of the mark as members of a success outcome.
+ */
+const ECHO_ENTRY = `process.on('message', (message) => {
+  if (message.t === 'run') {
+    process.send({ t: 'done', task: message.task, outcome: { result: { ok: true }, ...message.request.mark.props } })
+  }
+})
+process.on('disconnect', () => process.exit(0))
+`
+
+/**
+ * A byte service that records the hash of each get.
+ */
+const countingBytes =
+  (gets: string[]): (() => Promise<TaskBytes>) =>
+  () =>
+    Promise.resolve({
+      put: (data) => Promise.resolve(`sha256-out-${Buffer.from(data).toString('hex')}`),
+      get: (hash) => {
+        gets.push(hash)
+        return Promise.resolve(new TextEncoder().encode(hash))
+      },
+    })
+
+/**
+ * The hash that `countingBytes` gives for the image that `Snap` makes of `hash`.
+ */
+const snapped = (hash: string): string => `sha256-out-${Buffer.from([...Buffer.from(hash), 9]).toString('hex')}`
+
+/**
+ * The success outcome of `Snap` for the input images `hashes`.
+ */
+const snapOutcome = (hashes: string[], run: number, cached: number) => ({
+  result: { items: hashes.map((hash) => ({ image: snapped(hash), notes: {} })) },
+  images: { run, cached },
+})
+
+/**
+ * The request for the event `type` of `Snap` on the input images `hashes`.
+ */
+const snapRequest = async (folder: string, hashes: string[], type = 'snap'): Promise<TaskRequest> => {
+  const base = await requestOf(folder, type, {}, 1, 'Snap')
+  const items = hashes.map((image) => ({ image, notes: {} }))
+  const model: Model = {
+    assets: [],
+    definitions: [
+      {
+        id: SNAP,
+        label: 'Snap',
+        fields: [
+          { id: ITEMS, label: 'items', type: 'image-list' },
+          { id: SIZE, label: 'size', type: 'number' },
+        ],
+      },
+    ],
+    entities: [{ id: ENTITY, enabled: true, components: [{ id: COMPONENT, type: SNAP, enabled: true, fields: {} }] }],
+  }
+  return { ...base, mark: { ...base.mark, props: { items, size: 4 } }, state: { store: model } }
+}
 
 /**
  * The limit of a test: at least 3 times its expected time of less than 5 seconds.
@@ -115,6 +220,129 @@ describe('a task process', () => {
     }
   }, TEST_MS)
 
+  const snapFolder = (): string => {
+    const folder = folderOf()
+    writeFileSync(join(folder, 'Snap.ts'), SNAP_SCRIPT)
+    writeFileSync(join(folder, 'Snap.script.json'), JSON.stringify({ componentType: SNAP, props: SNAP_PROPS }))
+    return folder
+  }
+
+  const execute = (task: TaskProcess, request: TaskRequest): Promise<TaskOutcome> =>
+    within(
+      task.execute(request, new AbortController().signal, () => undefined),
+      SNAP_WAIT_MS,
+    )
+
+  it(
+    'keeps the results of eachImage from one run to the next',
+    async () => {
+      const folder = snapFolder()
+      const gets: string[] = []
+      const task = start(folder, { bytes: countingBytes(gets) })
+      expect(await execute(task, await snapRequest(folder, [H1, H2]))).toEqual(snapOutcome([H1, H2], 2, 0))
+      expect(gets.splice(0)).toEqual([H1, H2])
+      expect(await execute(task, await snapRequest(folder, [H1, H2, H3]))).toEqual(snapOutcome([H1, H2, H3], 1, 2))
+      expect(gets).toEqual([H3])
+    },
+    SNAP_TEST_MS,
+  )
+
+  it(
+    'starts a new process with an empty cache',
+    async () => {
+      const folder = snapFolder()
+      const gets: string[] = []
+      const task = start(folder, { bytes: countingBytes(gets) })
+      expect(await execute(task, await snapRequest(folder, [H1, H2]))).toEqual(snapOutcome([H1, H2], 2, 0))
+      expect(await execute(task, await snapRequest(folder, [], 'die'))).toEqual({
+        error: 'The task process ended (SIGKILL).',
+      })
+      gets.length = 0
+      expect(await execute(task, await snapRequest(folder, [H1, H2, H3]))).toEqual(snapOutcome([H1, H2, H3], 3, 0))
+      expect(gets).toEqual([H1, H2, H3])
+    },
+    SNAP_TEST_MS,
+  )
+
+  it(
+    'uses the digest of the script of the mark as the version of the cache',
+    async () => {
+      const folder = snapFolder()
+      const task = start(folder, { bytes: countingBytes([]) })
+      const first = await snapRequest(folder, [H1])
+      expect(await execute(task, first)).toEqual(snapOutcome([H1], 1, 0))
+
+      // An edit of another script changes the digest of the set only.
+      const widget = join(folder, 'Widget.ts')
+      writeFileSync(widget, readFileSync(widget, 'utf8').replace('version: 1', 'version: 2'))
+      const second = await snapRequest(folder, [H1])
+      expect(second.mark.digest).not.toBe(first.mark.digest)
+      expect(await execute(task, second)).toEqual(snapOutcome([H1], 0, 1))
+
+      writeFileSync(join(folder, 'Snap.ts'), `${SNAP_SCRIPT}// edited\n`)
+      expect(await execute(task, await snapRequest(folder, [H1]))).toEqual(snapOutcome([H1], 1, 0))
+    },
+    SNAP_TEST_MS,
+  )
+
+  it(
+    'keeps no cache for a set with no digests',
+    async () => {
+      const folder = snapFolder()
+      const requests = [await snapRequest(folder, [H1, H2]), await snapRequest(folder, [H1, H2, H3])]
+      const entry = join(folder, 'no-digests-entry.mjs')
+      writeFileSync(entry, NO_DIGESTS_ENTRY)
+      const gets: string[] = []
+      const task = start(folder, { bytes: countingBytes(gets), entry, execArgv: [] })
+      const outcomes: TaskOutcome[] = []
+      for (const request of requests) {
+        outcomes.push(await execute(task, { ...request, mark: { ...request.mark, digest: '' } }))
+      }
+      expect(outcomes).toEqual([snapOutcome([H1, H2], 2, 0), snapOutcome([H1, H2, H3], 3, 0)])
+      expect(gets).toEqual([H1, H2, H1, H2, H3])
+    },
+    SNAP_TEST_MS,
+  )
+
+  it(
+    'keeps images of a done only with two integers of 0 or more',
+    async () => {
+      const folder = folderOf()
+      const base = await requestOf(folder, 'echo')
+      const entry = join(folder, 'echo-entry.mjs')
+      writeFileSync(entry, ECHO_ENTRY)
+      const task = start(folder, { entry, execArgv: [] })
+      const outcomeFor = (images: unknown): Promise<TaskOutcome> =>
+        execute(task, { ...base, mark: { ...base.mark, props: { images } as TaskRequest['mark']['props'] } })
+
+      expect(await outcomeFor({ run: 0, cached: 2, other: 'x' })).toStrictEqual({
+        result: { ok: true },
+        images: { run: 0, cached: 2 },
+      })
+      for (const images of [{ run: -1, cached: 'x' }, { run: 1.5, cached: 0 }, { run: 1, cached: -1 }, null]) {
+        expect(await outcomeFor(images)).toStrictEqual({ result: { ok: true } })
+      }
+    },
+    SNAP_TEST_MS,
+  )
+
+  it(
+    'drops images of a done that hold the value of a secret',
+    async () => {
+      const folder = folderOf()
+      const base = await requestOf(folder, 'echo')
+      const entry = join(folder, 'echo-entry.mjs')
+      writeFileSync(entry, ECHO_ENTRY)
+      const task = start(folder, { entry, execArgv: [], readSecrets: () => Promise.resolve({ key: '493817265012' }) })
+      const props = { images: { run: 493817265012, cached: 0 } } as unknown as TaskRequest['mark']['props']
+
+      expect(await execute(task, { ...base, mark: { ...base.mark, secrets: ['key'], props } })).toStrictEqual({
+        result: { ok: true },
+      })
+    },
+    SNAP_TEST_MS,
+  )
+
   it(
     'fetches from the service and puts the PNG through bytes',
     async (context) => {
@@ -176,6 +404,82 @@ describe('a task process', () => {
       const outcome = await run(task, folder, 'pid')
       expect(outcome).toEqual({ result: { pid: expect.any(Number) as number } })
       expect(processesOf(folder)).toContain((outcome as { result: { pid: number } }).result.pid)
+    },
+    TEST_MS,
+  )
+
+  /**
+   * A task process whose byte service holds each request until `release`. `held` resolves at the first request.
+   */
+  const startHeld = (folder: string) => {
+    let arrive: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve
+    })
+    let release: () => void = () => undefined
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const bytes = fakeBytes()
+    const task = start(folder, {
+      bytes: async () => {
+        arrive()
+        await released
+        return bytes()
+      },
+    })
+    return { task, held, release }
+  }
+
+  const executeType = async (task: TaskProcess, folder: string, type: string): Promise<TaskOutcome> =>
+    task.execute(await requestOf(folder, type), new AbortController().signal, () => undefined)
+
+  it(
+    'counts the tasks that run now',
+    async () => {
+      const folder = folderOf()
+      const { task, held, release } = startHeld(folder)
+      expect(task.running).toBe(0)
+      const outcome = executeType(task, folder, 'put-get')
+      await within(held)
+      expect(task.running).toBe(1)
+      release()
+      expect(await within(outcome)).toMatchObject({ result: { hash: 'sha256-fake-1' } })
+      expect(task.running).toBe(0)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'closes at once on closeWhenIdle with no task',
+    async () => {
+      const folder = folderOf()
+      const task = start(folder)
+      await run(task, folder, 'pid')
+      await within(task.closeWhenIdle())
+      expect(await untilNone(folder, 9000)).toEqual([])
+      expect(await executeType(task, folder, 'pid')).toEqual({ error: 'The task process is closed.' })
+    },
+    TEST_MS,
+  )
+
+  it(
+    'closes on closeWhenIdle after the last task ends',
+    async () => {
+      const folder = folderOf()
+      const { task, held, release } = startHeld(folder)
+      const outcome = executeType(task, folder, 'put-get')
+      await within(held)
+      let closed = false
+      const idle = task.closeWhenIdle().then(() => {
+        closed = true
+      })
+      await run(task, folder, 'pid')
+      expect(closed).toBe(false)
+      release()
+      expect(await within(outcome)).toMatchObject({ result: { hash: 'sha256-fake-1' } })
+      await within(idle)
+      expect(await untilNone(folder, 9000)).toEqual([])
     },
     TEST_MS,
   )

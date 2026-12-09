@@ -208,3 +208,49 @@ A reload, a second page, and a page that opens later SHALL draw the state of the
 
 - **WHEN** a view on the page of a product build calls `wishem.send('move', { x: 1, y: 0 })`
 - **THEN** the page sends one `update/send` with the component of the view, the name `move`, and the values `{ x: 1, y: 0 }` through its link
+
+### Requirement: The page of a build takes the keys of the input maps after Start
+
+The page of a product build SHALL run the player input subsystem on the element of the views with the input maps of its bundle, and send each `update/send` through the input port of its link. The element of the views SHALL get the focus after `Start`, so the keys work with no click. While the cover shows, the page SHALL take no key of an input map.
+
+#### Scenario: The keys after Start
+
+- **WHEN** the end user presses Enter on `Start` of the fixture `input-map`, and then holds the right key
+- **THEN** the record of the construct holds an `update/send` with `moveX` `1`, and the field `x` grows
+
+#### Scenario: A pause
+
+- **WHEN** the end user holds the right key, and the time pauses
+- **THEN** the cover shows, the `Start` button gets the focus, and the record gets one `update/send` with the released values
+
+### Requirement: The page of a build gives the same fields as the stage
+
+For the same steps of keys and ticks, the page of a build and the stage SHALL give the same fields. The field `x` depends on the real time of the page and is not compared.
+
+#### Scenario: The same steps
+
+- **WHEN** the steps "press the sword key, release it, press it, release it, hold the up key and the right key, release the up key" run on the stage and on the page of a build of the fixture `input-map`
+- **THEN** `swings` is `2`, `sword` is `false`, `moveX` is `1`, and `moveY` is `0` on each of the two
+
+### Requirement: A view of a product build that throws shows an error state
+
+When a view of the product throws while it draws, the page of a product build SHALL show an error box in the place of that component, with the title `The view <file> cannot be drawn.` and the first line of the message, at most 300 characters. The page SHALL draw each other component, and each other part of the page SHALL stay usable. The page SHALL write one `wishem:` error line to the browser console for each view file and message. The page SHALL draw the view again when a field of its component changes.
+
+#### Scenario: A view throws
+
+- **WHEN** `Count.tsx` throws `The count is broken.` for one of two components
+- **THEN** the place of that component shows `The view Count.tsx cannot be drawn.` and `The count is broken.`, and the page draws the other component
+
+### Requirement: The page of a build draws a smooth value between two ticks
+
+The page of a product build SHALL draw a smooth field of the product between two ticks, with the renderer and the frame source of the browser. After a loss of the link and a new link, the page SHALL draw the first value of the new link at once.
+
+#### Scenario: A moving ball in a build
+
+- **WHEN** the end user opens the page of a running build of a product whose script moves the smooth field `x` of a ball by 3 at each tick of 50 ms, and the end user pressed Start
+- **THEN** in one second the page draws more different values of `x` than the number of ticks in that second, and some of them are not a multiple of 3
+
+#### Scenario: The product process starts again
+
+- **WHEN** the product process stops and starts again on the same port, and the page opens the link again
+- **THEN** the page draws `x` of the new start at once, with no value between the old value and that value

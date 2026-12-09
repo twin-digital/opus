@@ -80,6 +80,10 @@ export interface ConstructPackages {
 }
 
 export interface PackageStorage {
+  /**
+   * Removes the entries of `side` from `restart` of the install status, with a new `packages/report`.
+   */
+  loaded(side: PackageSide): Promise<void>
   watch(): void
   close(): Promise<void>
 }
@@ -176,8 +180,6 @@ export const attachPackageStorage = (options: PackageStorageOptions): PackageSto
   let queued: { force: boolean } | undefined
   let drain: Promise<void> | undefined
   let dirty = false
-  // `true` from the start of a job until its last report.
-  let busy = false
   const isClosed = () => closed
   let seenPart = part()
   // The hashes of the texts that the storage sent as hand edits, by file.
@@ -351,7 +353,6 @@ export const attachPackageStorage = (options: PackageStorageOptions): PackageSto
   }
 
   const finish = (outcome: { force: boolean; installed: boolean; lockSent: boolean }) => {
-    busy = false
     options.onJob?.(outcome)
   }
 
@@ -361,7 +362,6 @@ export const attachPackageStorage = (options: PackageStorageOptions): PackageSto
   const job = async (first: boolean) => {
     let force = first
     for (;;) {
-      busy = true
       const outcome = { force, installed: false, lockSent: false }
       try {
         writeFiles()
@@ -477,17 +477,21 @@ export const attachPackageStorage = (options: PackageStorageOptions): PackageSto
       }
       if (filesDiffer() || current.install.status === 'pending') {
         request(false)
-      } else if (
-        rewind &&
-        !busy &&
-        !isDeepStrictEqual({ install: current.install, installed: current.installed }, lastReport)
-      ) {
+      } else if (rewind && !isDeepStrictEqual({ install: current.install, installed: current.installed }, lastReport)) {
         void report(lastReport.install, lastReport.installed)
       }
     }
   })
 
   return {
+    loaded: async (side) => {
+      const { install, installed } = part()
+      if (install.status !== 'installed' || install.restart?.some((ref) => ref.side === side) !== true) {
+        return
+      }
+      const restart = install.restart.filter((ref) => ref.side !== side)
+      await report({ status: 'installed', ...(restart.length > 0 ? { restart } : {}) }, installed)
+    },
     watch: () => {
       watchFolder(root, 'pnpm-lock.yaml')
       watchFolder(path.join(root, 'workbench'), 'package.json')

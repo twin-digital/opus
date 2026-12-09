@@ -63,7 +63,7 @@ The owner did not confirm this order.
 
 The owner agreed to the items of this section that name Sneak Quest and its repository in the review [#1409](https://github.com/twin-digital/opus/issues/1409).
 
-These GitHub milestones hold the first platform work that the game needs. They are not rows of the roadmap. The number in a row is the marker issue of the milestone.
+These GitHub milestones hold the first platform work that the game needs. They are not rows of the roadmap.
 
 | GitHub milestone                                                                    | Result                                                                             |
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

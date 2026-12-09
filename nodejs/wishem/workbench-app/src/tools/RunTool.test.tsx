@@ -1,5 +1,5 @@
 import type { Model } from '@thrashplay/wishem-core'
-import { createStore } from '@thrashplay/wishem-core'
+import { createCode, createStore } from '@thrashplay/wishem-core'
 import {
   CONSTRUCT_MANAGER_ID,
   constructInputs,
@@ -71,8 +71,12 @@ const ColorView: ComponentType<{ color?: string }> = ({ color }) => <p>Color {co
 const views: ViewTable = new Map([
   [TYPE, { sidecar: 'Color.view.json', componentType: TYPE, props: { color: FIELD }, view: ColorView as never }],
 ])
-const withViews: ProductViews = { views, urls: new Map() }
-const noViews: ProductViews = { views: new Map(), urls: new Map() }
+const withViews: ProductViews = { views }
+const noViews: ProductViews = { views: new Map() }
+const NO_VIEWS =
+  'The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.'
+const NO_TYPE =
+  'The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.'
 
 const time = (ticks: number, running: boolean, stepMs?: number) => ({
   now: ticks * 50,
@@ -116,7 +120,9 @@ describe('RunTool', () => {
     container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    hub = createHub({ subsystems: [createStore(), createConstructList()] })
+    hub = createHub({
+      subsystems: [createStore(), createConstructList(), createCode({ id: 'product-code', files: {} })],
+    })
     hub.start()
     output = hub.attach({ id: 'screen', kind: 'output' })
     input = hub.attach({ id: 'screen-input', kind: 'input' })
@@ -198,7 +204,7 @@ describe('RunTool', () => {
     expect(container.querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe('Product controls')
     expect(button('Run').getAttribute('aria-disabled')).toBeNull()
     expect(button('Pause').getAttribute('aria-disabled')).toBe('true')
-    expect(container.querySelector('[role="status"]')?.textContent).toBe('Not running')
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Stopped')
   })
 
   it('sends constructs/start through the input port when Run is pressed', async () => {
@@ -349,15 +355,50 @@ describe('RunTool', () => {
 
   it('shows the stage zero states', async () => {
     draw()
-    expect(stage()?.textContent).toContain('Not running. Press Run to start the product.')
+    expect(stage()?.textContent).toContain('Stopped. Press Run to start the product.')
     await running()
     expect(stage()?.textContent).toContain('Connecting to the product.')
     await welcome(time(0, false))
     expect(stage()?.textContent).toContain('Color #1d4ed8')
     draw(input, noViews)
-    expect(stage()?.textContent).toContain('The product has no React views.')
-    draw(input, { views, urls: new Map(), error: 'The views of the product are not correct.' })
+    expect(stage()?.textContent).toContain(NO_VIEWS)
+    draw(input, { views, error: 'The views of the product are not correct.' })
     expect(stage()?.textContent).toContain('The views of the product are not correct.')
+  })
+
+  /**
+   * Replaces the hub with a hub that has the part `product`.
+   */
+  const useProduct = (productModel?: Model) => {
+    hub.stop()
+    hub = createHub({
+      subsystems: [createStore(), createStore({ id: 'product', model: productModel }), createConstructList()],
+    })
+    hub.start()
+    output = hub.attach({ id: 'screen', kind: 'output' })
+    input = hub.attach({ id: 'screen-input', kind: 'input' })
+    manager = hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+  }
+
+  it('shows the no-type line for a product with no component type', async () => {
+    useProduct()
+    draw(input, noViews)
+    await running()
+    await welcome(time(0, false))
+    expect(stage()?.textContent).toContain(NO_TYPE)
+  })
+
+  it('shows the no-views line for a product with a component type and no view', async () => {
+    useProduct({
+      assets: [],
+      definitions: [{ id: 'ct_00000000-0000-4000-8000-000000000001', label: 'Color', fields: [] }],
+      entities: [],
+    })
+    draw(input, noViews)
+    await running()
+    await welcome(time(0, false))
+    expect(stage()?.textContent).toContain(NO_VIEWS)
+    expect(stage()?.textContent).not.toContain(NO_TYPE)
   })
 
   it('shows connecting, not the no-views line, while the product views are not loaded', async () => {
@@ -378,7 +419,7 @@ describe('RunTool', () => {
     await report({ status: 'running' })
     await settle()
     expect(stage()?.textContent).toContain('Connecting to the product.')
-    expect(stage()?.textContent).not.toContain('Not running.')
+    expect(stage()?.textContent).not.toContain('Stopped.')
   })
 
   it('keeps the picture and shows a note when the stage link is down', async () => {
@@ -424,7 +465,7 @@ describe('RunTool', () => {
       draw()
       await running('paused')
       const stagePort = fakeStagePort({ store: model, time: time(3, false) })
-      draw(input, { views: capturing, urls: new Map() }, connected(stagePort))
+      draw(input, { views: capturing }, connected(stagePort))
       return stagePort
     }
 
@@ -565,6 +606,141 @@ describe('RunTool', () => {
       await report({ status: 'stopped' })
       await settle()
       expect(notice()?.textContent).toBe('')
+    })
+  })
+
+  describe('the keys of the input maps', () => {
+    const mapText = (key: string, componentType = TYPE) =>
+      JSON.stringify({ componentType, event: 'player-input', actions: { sword: { button: [key] } } })
+    const write = async (files: Record<string, string | null>) => {
+      await act(async () => {
+        await manager.submit({ type: 'product-code/set-files', payload: { files } })
+      })
+    }
+    const keyDown = (code: string) => {
+      const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true })
+      act(() => {
+        stage()?.dispatchEvent(event)
+      })
+      return event
+    }
+    const keyUp = (code: string) => {
+      act(() => {
+        stage()?.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true, cancelable: true }))
+      })
+    }
+    const sent = () =>
+      lastInputs()
+        .filter(({ type }) => type === 'constructs/send')
+        .map((item) => (item.payload as { input: Input }).input)
+    const sword = (value: boolean) => ({
+      type: 'update/send',
+      payload: { name: 'player-input', values: { sword: value } },
+    })
+    const shown = async (files: Record<string, string> = {}) => {
+      await write(files)
+      draw()
+      await running('paused')
+      const stagePort = fakeStagePort({ store: model, time: time(3, false) })
+      draw(input, withViews, connected(stagePort))
+      await settle()
+      return stagePort
+    }
+    const notes = () =>
+      Array.from(stage()?.firstElementChild?.nextElementSibling?.children ?? [], (line) => line.textContent)
+
+    it('takes the keys of a map of the part product-code, and sends through the stage input', async () => {
+      await shown({ 'views/Color.input.json': mapText('Space') })
+      expect(stage()?.getAttribute('tabindex')).toBe('0')
+      expect(keyDown('Space').defaultPrevented).toBe(true)
+      await settle()
+      keyUp('Space')
+      await settle()
+      expect(sent()).toMatchObject([sword(true), sword(false)])
+    })
+
+    it('does not release a held key when the stage draws again', async () => {
+      const stagePort = await shown({ 'views/Color.input.json': mapText('Space') })
+      keyDown('Space')
+      await settle()
+      act(() => {
+        stagePort.set({ store: model, time: time(4, false) })
+      })
+      await settle()
+      draw(input, withViews, connected(stagePort))
+      await settle()
+      expect(sent()).toHaveLength(1)
+      expect(sent()).toMatchObject([sword(true)])
+    })
+
+    it('uses a new map and a changed map with no new mount', async () => {
+      await shown()
+      const frame = stage()
+      expect(frame?.hasAttribute('tabindex')).toBe(false)
+      await write({ 'views/Color.input.json': mapText('Space') })
+      expect(stage()).toBe(frame)
+      expect(frame?.getAttribute('tabindex')).toBe('0')
+      keyDown('Space')
+      await settle()
+      expect(sent()).toMatchObject([sword(true)])
+      await write({ 'views/Color.input.json': mapText('KeyJ') })
+      await settle()
+      expect(keyDown('Space').defaultPrevented).toBe(false)
+      keyDown('KeyJ')
+      await settle()
+      expect(sent()).toMatchObject([sword(true), sword(false), sword(true)])
+    })
+
+    it('shows the first problem of a wrong map as a note, and does not use the map', async () => {
+      await shown({ 'views/Runner.input.json': mapText('Tab') })
+      expect(notes()).toEqual(['The input map Runner is not correct: The key "Tab" is not a valid key name.'])
+      expect(stage()?.hasAttribute('tabindex')).toBe(false)
+      keyDown('Tab')
+      await settle()
+      expect(sent()).toEqual([])
+      await write({ 'views/Runner.input.json': mapText('KeyJ') })
+      expect(notes()).toEqual([])
+    })
+
+    it('keeps the other maps, and puts the line of a link that is down first', async () => {
+      const stagePort = await shown({
+        'views/Color.input.json': mapText('Space'),
+        'views/Bad.input.json': 'no',
+        'views/Worse.input.json': mapText('Tab', 'ct_other'),
+      })
+      draw(input, withViews, { state: 'down', port: stagePort })
+      expect(notes()).toEqual([
+        'The product is not reachable. The page tries again.',
+        'The input map Bad is not correct: The file is not JSON.',
+        'The input map Worse is not correct: The key "Tab" is not a valid key name.',
+      ])
+      keyDown('Space')
+      await settle()
+      expect(sent()).toMatchObject([sword(true)])
+    })
+
+    it('changes nothing with no map: no tabindex, no key send, and the key keeps its default', async () => {
+      await shown({ 'scripts/Color.input.json': mapText('Space') })
+      expect(stage()?.hasAttribute('tabindex')).toBe(false)
+      expect(keyDown('Space').defaultPrevented).toBe(false)
+      await settle()
+      expect(sent()).toEqual([])
+      expect(notes()).toEqual([])
+    })
+
+    it('takes no map from an entry of tests/', async () => {
+      await shown({ 'tests/color.playtest.json': mapText('Space') })
+      expect(stage()?.hasAttribute('tabindex')).toBe(false)
+      expect(keyDown('Space').defaultPrevented).toBe(false)
+      await settle()
+      expect(sent()).toEqual([])
+      expect(notes()).toEqual([])
+    })
+
+    it('has no tabindex while the frame draws no picture', async () => {
+      await write({ 'views/Color.input.json': mapText('Space') })
+      draw()
+      expect(stage()?.hasAttribute('tabindex')).toBe(false)
     })
   })
 

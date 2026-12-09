@@ -9,9 +9,9 @@ import Mover from './Mover.tsx'
 
 const { types, fields } = fullSizeIds
 
-const draw = (x: number | undefined, y: number | undefined) => {
+const draw = (x: number | undefined, y: number | undefined, frame?: number) => {
   const container = document.createElement('div')
-  container.innerHTML = renderToStaticMarkup(createElement(Mover, { x, y, wishem: stubViewTools().tools }))
+  container.innerHTML = renderToStaticMarkup(createElement(Mover, { x, y, frame, wishem: stubViewTools().tools }))
   return container
 }
 
@@ -22,18 +22,24 @@ describe('the Mover view', () => {
     expect(parseSidecar(sidecar)).toEqual({
       kind: REACT_KIND,
       componentType: types.mover,
-      props: { x: fields.mover.x, y: fields.mover.y },
+      props: { x: fields.mover.x, y: fields.mover.y, frame: fields.mover.frame },
     })
   })
 
   it('draws one element of 16 by 16 pixels at its position', () => {
-    const container = draw(104.5, 36)
+    const container = draw(104.5, 36, 2)
     const mover = container.firstElementChild as HTMLElement
 
     expect(container.querySelectorAll('[data-mover]')).toHaveLength(1)
     expect(mover.getAttribute('data-x')).toBe('104.5')
+    expect(mover.getAttribute('data-y')).toBe('36')
+    expect(mover.getAttribute('data-frame')).toBe('2')
     expect(mover.style.transform).toBe('translate(104.5px, 36px)')
     expect([mover.style.width, mover.style.height]).toEqual(['16px', '16px'])
+  })
+
+  it('writes no data-frame with no frame', () => {
+    expect(draw(1, 2).firstElementChild?.hasAttribute('data-frame')).toBe(false)
   })
 
   it('draws nothing with no position', () => {

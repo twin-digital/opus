@@ -4,9 +4,10 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { storeInputs } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 import { modelFolder } from '@thrashplay/wishem-workbench'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const SECOND_ENTITY = 'e_5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -58,7 +59,7 @@ const theme = ['light', 'dark'] as const
  * Opens a link whose input port records each input that the hub applies.
  */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
+  const link = await openTestLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']
@@ -222,7 +223,7 @@ test('two pages each show the app bar and each follow a change of state.json', a
 })
 
 test('an input through the link shows on the page and in state.json', async ({ page }) => {
-  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
+  const link = await openTestLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
     { id: 'e2e-input', kind: 'input' },
   ])
   try {
@@ -287,6 +288,17 @@ test('the region Wishes is at most 360 pixels high, and the page keeps its zero 
   expect(box?.height ?? Infinity).toBeLessThanOrEqual(360)
   await expect(page.getByText('Nothing to show yet.')).toBeInViewport()
   await expect(dock.getByRole('textbox', { name: 'Wish' })).toBeInViewport()
+})
+
+test('a workbench with no product shows No problems. in the tab Problems', async ({ page }) => {
+  await page.goto('/')
+  const tab = page.getByRole('tab', { name: /^Problems/ })
+  await expect(tab).toContainText('0 errors')
+  await expect(tab).toContainText('0 warnings')
+  await tab.click()
+  const panel = page.getByRole('tabpanel', { name: /^Problems/ })
+  await expect(panel.getByText('No problems.')).toBeVisible()
+  await expect(panel.getByRole('table')).toHaveCount(0)
 })
 
 test('the mark does not change the layout', async ({ page }) => {

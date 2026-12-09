@@ -13,6 +13,8 @@ const groups = [
   'long-lists',
   'run',
   'tabs',
+  'tables',
+  'problems',
   'type-panel',
   'packages',
   'secrets',
@@ -537,19 +539,28 @@ test.describe('components section', only(IN_TEST), () => {
       expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
     })
 
+    test(`${id}: the specimen of a valid component reference shows its owner as the asset text`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      const target = specimen(page, id, 'Field row, component').getByRole('combobox', { name: 'target' })
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c')
+    })
+
     test(`${id}: the specimen of the workbench model shows the select Model and the groups of the field`, async ({
       page,
     }) => {
       await open(page, `components-product-${theme}`)
       const panel = specimen(page, id, 'Product panel, workbench')
       const model = panel.getByRole('combobox', { name: 'Model' })
-      await expect(model).toHaveText('Workbench')
+      await expect(model).toHaveText('Workbench (tools)')
+      const callout = panel.getByText('These are the entities of the workbench itself.')
+      await expect(callout).toBeVisible()
+      expect((await callout.boundingBox())?.y ?? 0).toBeLessThan((await model.boundingBox())?.y ?? 0)
       const list = panel.getByRole('navigation', { name: 'Entities' })
       expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
       const target = panel.getByRole('combobox', { name: 'target' })
       await expect(target.locator('optgroup')).toHaveCount(1)
       await expect(target.locator('optgroup')).toHaveAttribute('label', 'Product')
-      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c')
     })
 
     test(`${id}: the product panel has the assets section, 288 pixels wide, below the list`, async ({ page }) => {
@@ -652,6 +663,22 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(select('Field row, asset').locator('option')).toHaveCount(2)
       await expect(select('Field row, asset').locator('option:checked')).toHaveText('Image · a_5f0e1d2c')
       await expect(select('Field row, asset').locator('optgroup')).toHaveCount(0)
+      const longText = 'Portrait of the old king of the northern ring · a_5f0e1d2c'
+      const long = select('Field row, asset, long name')
+      await expect(long).toHaveCSS('text-overflow', 'ellipsis')
+      await expect(long.locator('option:checked')).toHaveText(longText)
+      const wrapper = await specimen(page, id, 'Field row, asset, long name').locator('div.w-48').boundingBox()
+      const box = await long.boundingBox()
+      expect(box?.width).toBeLessThanOrEqual(wrapper?.width ?? 0)
+      const cut = await long.evaluate((element: HTMLSelectElement) => {
+        const context = document.createElement('canvas').getContext('2d')
+        if (!context) {
+          return false
+        }
+        context.font = getComputedStyle(element).font
+        return context.measureText(element.selectedOptions[0].text).width > element.clientWidth
+      })
+      expect(cut).toBe(true)
       await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
       await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
       const stray = select('Field row, asset, not an option').locator('option:checked')
@@ -1531,6 +1558,108 @@ test.describe('panel and content components', only('components-panels'), () => {
   }
 })
 
+test.describe('problems specimens', only('components-problems'), () => {
+  const names = [
+    'Problems, none',
+    'Problems, each severity',
+    'Problems, long message',
+    'Problems, no line and no thing',
+    'Problems, more than the limit',
+    'Dock, problems tab',
+    'Dock, narrow',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the seven specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: none shows No problems. and no table`, async ({ page }) => {
+      const box = specimen(page, 'Problems, none')
+      await expect(box.getByText('No problems.')).toBeVisible()
+      await expect(box.getByRole('table')).toHaveCount(0)
+    })
+
+    test(`${theme}: each severity shows its badge, and the file and the line in mono`, async ({ page }) => {
+      const table = specimen(page, 'Problems, each severity').getByRole('table', { name: 'Problems' })
+      await expect(table.getByRole('row')).toHaveCount(5)
+      const first = table.getByRole('row').nth(1)
+      await expect(first.getByRole('cell').nth(0)).toHaveText('Error')
+      await expect(first.getByRole('cell').nth(2)).toHaveText('state.json')
+      await expect(first.getByRole('cell').nth(3)).toHaveText('14:5')
+      for (const index of [2, 3]) {
+        const family = await first
+          .getByRole('cell')
+          .nth(index)
+          .locator('span')
+          .evaluate((e) => getComputedStyle(e).fontFamily)
+        expect(family).toMatch(/mono/i)
+      }
+      await expect(table.getByRole('cell', { name: 'Warning', exact: true })).toHaveCount(1)
+      await expect(table.getByRole('cell', { name: 'Message', exact: true })).toHaveCount(1)
+    })
+
+    test(`${theme}: a long message wraps in its cell`, async ({ page }) => {
+      const cell = specimen(page, 'Problems, long message').getByRole('cell').nth(1)
+      const lineHeight = await cell.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await cell.boundingBox())?.height).toBeGreaterThan(lineHeight * 2)
+    })
+
+    test(`${theme}: the line cell of a long message stays inside its column`, async ({ page }) => {
+      const cell = specimen(page, 'Problems, long message').getByRole('cell').nth(3)
+      await expect(cell).toHaveText('1024:512')
+      const inside = await cell.evaluate((e) => {
+        const text = e.querySelector('span')?.getBoundingClientRect()
+        const box = e.getBoundingClientRect()
+        return text !== undefined && text.right <= box.right - parseFloat(getComputedStyle(e).paddingRight)
+      })
+      expect(inside).toBe(true)
+    })
+
+    test(`${theme}: a row with no line and no thing has empty cells`, async ({ page }) => {
+      const row = specimen(page, 'Problems, no line and no thing').getByRole('row').nth(1)
+      await expect(row.getByRole('cell').nth(3)).toHaveText('')
+      await expect(row.getByRole('cell').nth(4)).toHaveText('')
+    })
+
+    test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {
+      const box = specimen(page, 'Problems, more than the limit')
+      await expect(box.getByText('100 of 130 problems shown.')).toBeVisible()
+      await expect(box.getByRole('row')).toHaveCount(101)
+    })
+
+    test(`${theme}: the dock has the counts in the tab, and the dock is at most the maximum height`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      const box = specimen(page, 'Dock, problems tab')
+      await expect(box.getByRole('tablist', { name: 'Dock' })).toBeVisible()
+      await expect(box.getByRole('tab', { name: /Problems.*2 errors.*1 warning/ })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      await expect(box.getByRole('tab', { name: 'Wishes' })).toHaveAttribute('aria-selected', 'false')
+      const height =
+        (await box
+          .getByRole('tablist', { name: 'Dock' })
+          .evaluate((e) => e.closest('.border-t')?.getBoundingClientRect().height)) ?? 0
+      expect(height).toBeGreaterThan(0)
+      expect(height).toBeLessThanOrEqual(360)
+    })
+
+    test(`${theme}: the narrow dock is 320 pixels wide, and its table scrolls across`, async ({ page }) => {
+      expect((await scope(page).getByTestId('dock-narrow').boundingBox())?.width).toBe(320)
+      const region = specimen(page, 'Dock, narrow').getByRole('region', { name: 'Problems' })
+      expect(await region.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true)
+    })
+  }
+})
+
 test.describe('wish dock specimens', only('components-wish-box'), () => {
   const docks = [
     ['Wish dock, empty', false],
@@ -1563,7 +1692,8 @@ test.describe('wish dock specimens', only('components-wish-box'), () => {
         const frame = await dock.boundingBox()
         expect(frame?.height ?? 0).toBeLessThanOrEqual(MAX)
         if (narrow) {
-          expect(frame?.width).toBe(320)
+          // The Dock frame is 320 px and has px-4; the region Wishes is the 288 px inside it.
+          expect(frame?.width).toBe(288)
         }
         const inside = async (locator: Locator, name: string) => {
           const box = await locator.boundingBox()
@@ -1691,13 +1821,14 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     'Tabs, focus',
     'Tabs, disabled tab',
     'Tabs, narrow',
+    'Tabs, content after a label',
   ] as const
 
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the six specimens show`, async ({ page }) => {
+    test(`${theme}: the seven specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1775,6 +1906,68 @@ test.describe('tabs specimens', only('components-tabs'), () => {
       await expect(tabs.nth(0)).toHaveAttribute('tabindex', '-1')
       await expect(tabs.nth(1)).toHaveAttribute('tabindex', '0')
       expect((await scope(page).getByTestId('tabs-narrow').boundingBox())?.width).toBe(320)
+    })
+
+    test(`${theme}: the counts are in the name of the tab, and the panels stay mounted`, async ({ page }) => {
+      const box = specimen(page, 'Tabs, content after a label')
+      const tabs = box.getByRole('tab')
+      await expect(tabs.nth(1)).toHaveAccessibleName(/Problems.*2 errors.*1 warning/)
+      const field = box.getByRole('textbox', { name: 'Wish text' })
+      await field.fill('kept text')
+      await tabs.nth(1).click()
+      await expect(field).toBeHidden()
+      await tabs.nth(0).click()
+      await expect(field).toHaveValue('kept text')
+      await expect(box.getByRole('tabpanel')).toHaveCount(1)
+      await expect(box.getByRole('tabpanel', { includeHidden: true })).toHaveCount(2)
+      await expect(tabs.nth(0)).toHaveAttribute('aria-controls', /.+/)
+      await expect(tabs.nth(1)).toHaveAttribute('aria-controls', /.+/)
+    })
+  }
+})
+
+test.describe('tables specimens', only('components-tables'), () => {
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the four specimens show, and the empty one has no table`, async ({ page }) => {
+      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow']) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+      await expect(specimen(page, 'Table').getByRole('table', { name: 'Sample table' })).toBeVisible()
+      await expect(specimen(page, 'Table').getByRole('row')).toHaveCount(4)
+      await expect(specimen(page, 'Table, empty').getByRole('table')).toHaveCount(0)
+      await expect(specimen(page, 'Table, empty').getByText('No problems.')).toBeVisible()
+    })
+
+    test(`${theme}: Right in the region of the narrow table scrolls it`, async ({ page }) => {
+      const box = specimen(page, 'Table, narrow')
+      expect((await scope(page).getByTestId('table-narrow').boundingBox())?.width).toBe(320)
+      const region = box.getByRole('region', { name: 'Sample table, narrow' })
+      await expect(region).toHaveAttribute('tabindex', '0')
+      await region.focus()
+      await expect(region).toBeFocused()
+      expect(await region.evaluate((e) => e.scrollLeft)).toBe(0)
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(async () => region.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0)
+    })
+
+    test(`${theme}: the line cell of a long text stays inside its column`, async ({ page }) => {
+      const cell = specimen(page, 'Table, long text').getByRole('cell').nth(3)
+      await expect(cell).toHaveText('1024:512')
+      const inside = await cell.evaluate((e) => {
+        const text = e.querySelector('span')?.getBoundingClientRect()
+        const box = e.getBoundingClientRect()
+        return text !== undefined && text.right <= box.right - parseFloat(getComputedStyle(e).paddingRight)
+      })
+      expect(inside).toBe(true)
+    })
+
+    test(`${theme}: a long text wraps in its cell`, async ({ page }) => {
+      const cell = specimen(page, 'Table, long text').getByRole('cell').nth(1)
+      const lineHeight = await cell.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await cell.boundingBox())?.height).toBeGreaterThan(lineHeight * 2)
     })
   }
 })

@@ -12,7 +12,7 @@ import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
 import { closePlayTest, createPlayTestRunner } from './tools/play-test.js'
 import type { WishSession } from './sessions.js'
-import type { ByteWriter, PackageView, PlayTestOptions, Target, TargetFolders } from './tools/types.js'
+import type { ByteWriter, GameReader, PackageView, PlayTestOptions, Target, TargetFolders } from './tools/types.js'
 
 export { WishSessionError } from './sessions.js'
 export type { WishSession } from './sessions.js'
@@ -52,6 +52,10 @@ export interface ToolServerOptions {
    * The launcher of the play-tests. Default: none, and `playTest` gives an error.
    */
   playTest?: PlayTestOptions
+  /**
+   * The reader of `play`. Default: none, and `readGame` gives an error.
+   */
+  game?: GameReader
   /**
    * For tests only: the limit of one install, in ms from `packages/add`. Default 360000.
    */
@@ -124,6 +128,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         ...(options.packages === undefined ? {} : { packages: options.packages }),
         packagesPart: PACKAGES_ID,
         ...(playTests === undefined ? {} : { playTest: playTests }),
+        ...(options.game === undefined ? {} : { game: options.game }),
         checker,
         whenClosed: session.whenClosed,
         session: session.state,

@@ -1,13 +1,19 @@
 import {
   isBytesHash,
   type Asset,
+  type AssetFilesPart,
   type ComponentTypeDefinition,
   type FieldDefinition,
   type Id,
   type ImageItem,
   type Model,
 } from '@thrashplay/wishem-core'
-import { shortId } from './entity-name.js'
+import { fileStem, nameOf, shortId, typeLabels } from './entity-name.js'
+
+/**
+ * The part of the asset files of each store, by the store ID.
+ */
+export type AssetFilesByStore = Readonly<Partial<Record<string, AssetFilesPart>>>
 
 export interface AssetItem {
   id: Id
@@ -22,21 +28,36 @@ export interface AssetItem {
 }
 
 /**
- * The labels of the components of the asset in their order, or `Asset`.
+ * The name of the asset, else the stem of its first path, else the labels of its component types, else `Asset`.
  */
-export const assetLabel = (asset: Asset, definitions: readonly ComponentTypeDefinition[]): string => {
-  const labels = asset.components.flatMap((component) => {
-    const definition = definitions.find(({ id }) => id === component.type)
-    return definition ? [definition.label] : []
-  })
-  return labels.length === 0 ? 'Asset' : labels.join(', ')
+export const assetLabel = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+  paths?: readonly string[],
+): string => {
+  const path = paths?.[0]
+  return (
+    nameOf(asset, definitions) ??
+    (path === undefined ? undefined : fileStem(path)) ??
+    typeLabels(asset, definitions) ??
+    'Asset'
+  )
 }
 
 /**
- * The label of the asset and its short ID, for example `Image, Sound · a_5f0e1d2c`.
+ * The label of the asset and its short ID, for example `iron-ring · a_5f0e1d2c`.
  */
-export const assetText = (asset: Asset, definitions: readonly ComponentTypeDefinition[]): string =>
-  `${assetLabel(asset, definitions)} · ${shortId(asset.id)}`
+export const assetText = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+  paths?: readonly string[],
+): string => `${assetLabel(asset, definitions, paths)} · ${shortId(asset.id)}`
+
+/**
+ * The paths of the asset files of one asset.
+ */
+export const pathsOf = (files: AssetFilesPart | undefined, id: Id): readonly string[] | undefined =>
+  files && Object.hasOwn(files, id) ? files[id] : undefined
 
 /**
  * True when the field has no `requires`, or the asset has a component of the required type.
@@ -92,13 +113,13 @@ export const assetImageHash = (asset: Asset, definitions: readonly ComponentType
 /**
  * One item for each asset of the model, in the order of the model.
  */
-export const assetItems = (model: Model): AssetItem[] => {
+export const assetItems = (model: Model, files?: AssetFilesPart): AssetItem[] => {
   const uses = assetUses(model)
   return model.assets.map((asset) => {
     const hash = assetImageHash(asset, model.definitions)
     return {
       id: asset.id,
-      label: assetLabel(asset, model.definitions),
+      label: assetLabel(asset, model.definitions, pathsOf(files, asset.id)),
       shortId: shortId(asset.id),
       enabled: asset.enabled,
       uses: uses.get(asset.id) ?? 0,

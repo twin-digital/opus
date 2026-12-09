@@ -73,7 +73,7 @@ const inputs = productChanges(before, after, 'product')
 
 ## The construct manager
 
-`attachConstructManager({ hub, launch, log })` is in the entry `node`. It reads the construct list of the workbench hub `hub` and starts or stops one product construct for each entry that wants `running`. The hub must have the parts `product` and `constructs`.
+`attachConstructManager({ hub, launch, log, onRestart, onLoaded })` is in the entry `node`. It reads the construct list of the workbench hub `hub` and starts or stops one product construct for each entry that wants `running`. The hub must have the parts `product` and `constructs`.
 
 The option `launch` is a `ProductConstructLauncher`. It starts one product construct and gives a `LaunchedConstruct`. The default is `childProcessLauncher()`: each product construct runs in a product construct process. The manager uses only the ports of the `LaunchedConstruct`. `running` holds the `LaunchedConstruct` of each live product construct, by ID.
 
@@ -148,9 +148,19 @@ Only the source `construct-manager` can rewind the hub of a product construct. T
 
 The link of a product construct refuses `tasks/restore` for each client with `not-permitted`. A product construct has no task storage: its part `tasks` starts empty.
 
+### The restart of a construct
+
+At `onRestartWanted` of a launch, the construct manager calls `restart()` of the construct between two handled inputs. It sends no input to the construct during the restart.
+
+- After a restart, `running` holds the new construct. The entry keeps `link`, `startSeq`, and the status `running`. The manager then calls `onRestart(id)`.
+- After a failed restart, the earlier process runs. When the earlier process ended before or during the restart, the result has `ended: true` and the construct becomes `failed`.
+- The manager calls `onLoaded(id)` for each `onLoaded` of the launch.
+
 ### Step back
 
 The input `constructs/rewind` has the payload `{ construct, ticks }`. The construct manager keeps a history of the ticks of each live product construct. It rewinds the product construct to the state before the tick that is `ticks` ticks back. When the history is shorter, it rewinds to the state before the first tick. An empty history gives the result `invalid` with the problem `The construct has no tick to step back.` at `payload.ticks`. The result is the `lastSend` of the entry, under the sequence number of the `constructs/rewind`.
+
+The history starts again at a restart of the construct, so a step back goes back at most to the restart.
 
 A step back keeps the `running` value that the product construct had before it. It keeps the changes of the product model that the construct manager sent after the target. The construct manager sends the rewind and these inputs in one turn, so no tick comes between them. A rewind or a replay of the workbench does not step the construct back again.
 
@@ -173,6 +183,9 @@ The construct manager writes these log lines:
 - `wishem: construct <id>: <line>` for each line that the construct writes to the standard output or the standard error
 - `wishem: construct <id> stopped`
 - `wishem: construct <id> failed: <message>`
+- `wishem: construct <id> started again in the process <pid> to load <names>.`
+- `wishem: construct <id> did not start again: <message>. The earlier process runs.`
+- `wishem: construct <id> did not start again: <message>. The earlier process ended.` (the earlier process ended before or during the restart)
 - `wishem: construct <id>: the change of the product was refused: <message>`
 
 ## The product construct process
@@ -181,7 +194,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The message holds `id`, `model`, `running`, and, when `ProductConstructStart` has them, `bytes`, `stepMs`, and `productScripts`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
+1. The launcher forks the process and sends `start`. The message holds `id`, `model`, `running`, and, when `ProductConstructStart` has them, `bytes`, `stepMs`, and `productScripts`. The child sends `starting` when its modules are loaded. Then it loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 
@@ -192,6 +205,69 @@ The launcher gives each line of the standard output and the standard error of th
 `close()` sends `stop`. The child sends `stopping` on each WebSocket link, frees its port, and ends. The launcher sends `SIGKILL` after `stopMs` (default 2000). Each call gives the same promise.
 
 The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. The launcher also starts a reaper for each product construct process and each check. The reaper is a small detached Node.js process with no permission model. It checks the parent and the child each 500 ms, kills the child with `SIGKILL` when the parent is gone, and ends when the child is gone. So a child with a blocked event loop also ends within about 1 s after a `SIGKILL` of the parent. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
+
+### The restart of a product construct
+
+An install can add or change a package of the product. Only a new process can load it. `childProcessLauncher` tells its caller when a restart can load the package, and does the restart.
+
+```ts
+const launch = childProcessLauncher({ productScripts })
+let construct = await launch(start, {
+  onRestartWanted: async (names) => {
+    const result = await construct.restart?.()
+    if (result?.ok) {
+      construct = result.construct
+    }
+  },
+})
+```
+
+At each `scanned` of the process, the launcher reads the packages that need a new process (`packagesForNewProcess`). It compares with the versions that it recorded at the fork (`linkedVersions`). A link out of the project (`outsideLinks`) gives no restart. The names of the last result wait for a restart. An empty result removes the names.
+
+The launcher calls `onRestartWanted(names)` when names wait and each condition is true:
+
+- No task runs in the task process, and no entry of the part `tasks` is `working`.
+- The part `update` holds no fault.
+
+The launcher checks at each `scanned`, at the end of each task, and at each change of the part `tasks` or `update`. It calls the hook at most one time until `restart()` ends. An install alone makes no call: the call needs a load of the scripts.
+
+The launcher calls `onLoaded()` after a `scanned` of a load that succeeded, when no name needs a new process and each condition is true. For a `scanned` before the launch or the restart resolves, the call comes after that, and only for the last `scanned`. A play-test launch makes no call.
+
+`restart()` forks a new process (N), moves the state of the earlier process (O) to it, and closes O. It never rejects.
+
+| Result                                | Cause                                                                                      | Effect                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ ok: true, construct, subscribe }`  | N serves.                                                                                  | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends. `subscribe` adds a listener to `construct.reader` that first gets each earlier event of N. |
+| `{ ok: false, waiting: true }`        | A task runs or a fault is held.                                                            | O goes on. The names wait, and the launcher checks the conditions again.                                                                                                         |
+| `{ ok: false, message }`              | N fails, or `close()` of the construct is called.                                          | N ends. The names are removed, except names of a `scanned` after the restart start. A running O goes on.                                                                         |
+| `{ ok: false, message, ended: true }` | O ended before or during the restart, also after a kill of O at the start limit of `thaw`. | N ends. The names are removed, except names of a `scanned` after the restart start. O is gone, so the manager prints that the earlier process ended.                             |
+
+- The limit `processStartMs` applies to N until `starting`. The limit `startMs` then applies until `serving`, also to the answer of O to `freeze`.
+- No tick runs and no client of the link is connected from `freeze` until a process serves.
+- After a failure that follows `freeze`, the launcher sends `thaw` to O. O serves the same port again. The launcher kills an O that does not answer `serving` in `startMs`, and `ended` of O gives the message. The result has `ended: true`.
+- N gets new package read paths. The restart calls `onLine`, `onRestartWanted`, and `onLoaded` of the launch, not `onProcess`.
+- A play-test launch has no `restart`.
+
+The options `holdFreeze`, `holdRestart`, and `holdServing` are for tests.
+
+### The messages of a state move
+
+The parent of a product construct process can move its state to a second process with these IPC messages. The first process is O, and the second process is N.
+
+| Message to the process                     | Answer                            | Behavior                                                                                                                 |
+| ------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `start` with `restart: true`               | `loaded { digest }`               | N sends `starting`, and loads the scripts. It makes no hub.                                                              |
+| `freeze`                                   | `frozen { seq, state, versions }` | O stops its clock and its watch, ends each WebSocket link with `stopping`, and releases the port. The hub runs on.       |
+| `freeze`, with a task or a fault           | `busy`                            | A task is `working`, or a fault is held. O starts its clock and its watch again, and keeps its links.                    |
+| `thaw`                                     | `serving { linkUrl }`             | O waits for the end of `freeze`. Then O serves the same port again, and starts its clock and its watch.                  |
+| `resume { from: { seq, state }, earlier }` | `ready`                           | N makes its hub with the state and the sequence number. It sends no `update/start`. `earlier` is `versions` of `frozen`. |
+| `serve { port }`                           | `serving { linkUrl }`             | N serves on the port, and starts its clock and its watch.                                                                |
+
+- `versions` holds each version of the scripts with its digests.
+- When the scripts of N differ from the version of the part `update`, N sends `update/reload` at the next version before `ready`, and prints `the scripts are loaded again (version <n>): <names>`. Else N sends no reload, and prints `the scripts are loaded again (version <n>)`.
+- The process sends `scanned { loaded }` after each scan of its watch that loaded the folder. `loaded` is `false` when the load failed. The first scan after `thaw` or `busy` sends no `scanned`.
+- A failure of a step gives `failed { message }`, and the process ends.
+- `start` with `holdFreeze: true` is for tests. `freeze` answers `freeze-held` after the clock and the watch stop, and waits for `freeze-release` before the check. `thaw` also ends this wait.
 
 ### The bytes of a product construct
 
@@ -233,7 +309,7 @@ The read paths are computed at each call:
 - The real folder of `@thrashplay/wishem-construct-manager`, and the real folder of each package of the closure of its `dependencies`. The walk follows `dependencies` only.
 - The folder of the product scripts.
 - For a package in the closure that is in a `node_modules` folder and has no `dependencies` field in its `package.json`, the nearest enclosing `node_modules` folder. In the installed workbench, this is the `node_modules` folder of the installed workbench, which holds only the code of the workbench. In the checkout, this is the folder `node_modules/.pnpm/<package>/node_modules` of a third-party package with no dependencies (for example `ws`).
-- For a scripts folder `<root>/<side>/scripts` of a project (`scriptPackages` of `@thrashplay/wishem-scripts/node`), `packageReadPaths`: the real paths of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm`, when they exist. A script imports only the packages of its side. A link out of the project (`outsideLinks`) removes both paths of its side, or of both sides when the link is in `.pnpm`. `<side>/node_modules` or `node_modules/.pnpm` that is itself a link counts as a link out of the project, at any target. `projectLinks(folder)` makes the walk once for a start. The option `links` of `scriptProcessOptions`, `childProcessLauncher`, `checkProductScripts`, and `startScriptHost` reuses it. A path that leads to the root, to `product/model`, or to `workbench/` is never a read path. A scripts folder of the checkout adds none.
+- For a scripts folder `<root>/<side>/scripts` of a project (`scriptPackages` of `@thrashplay/wishem-scripts/node`), the paths of `packageReadPaths`, which the result also gives as `readPaths`. A script imports only the packages of its side. With `slots: true` (each product construct process of `childProcessLauncher`, its task process, each check, the workbench script process, and its task process), the paths are the real path of `<root>/<side>/node_modules` and the slot folder `node_modules/.pnpm/<slot>/node_modules` of each package of the closure of the side. Such a process cannot read other packages by their paths, or a package that an install adds after its start. When the flags of the slot folders have more than 24000 characters, `node_modules/.pnpm` replaces them. Then `startScriptHost` gives a warning to `onWarning` at its start, and `childProcessLauncher` gives it to `onLine` at each start of a construct. With no `slots`, the paths are the real paths of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm`. A link out of the project (`outsideLinks`) removes all package read paths of its side (`<side>/node_modules` and `node_modules/.pnpm`, or each slot folder), or of both sides when the link is in `.pnpm`. `<side>/node_modules` or `node_modules/.pnpm` that is itself a link counts as a link out of the project, at any target. `projectLinks(folder)` makes the walk once for a start. The option `links` of `scriptProcessOptions`, `childProcessLauncher`, `checkProductScripts`, and `startScriptHost` reuses it. A path that leads to the root, to `product/model`, or to `workbench/` is never a read path. A scripts folder of the checkout adds none.
 
 The model folder, the home folder, and the root of the repository are no read paths. A script cannot write a file, start a process, or start a worker thread. Each attempt gives `ERR_ACCESS_DENIED: <message>`.
 
@@ -253,13 +329,14 @@ The reaper has no permission model, and it runs no script code. `startReaper` (`
 
 Each fault gives `ended` a message, and the manager reports `failed`. The launcher does not start the construct again.
 
-| Fault                                                                                  | Result                                                                                                |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The process ends                                                                       | `The process of the construct ended with the exit code <code>.` or `... with the signal <signal>.`    |
-| No `serving` in `startMs` (default 10000)                                              | The launch rejects with `The construct did not start in <n> seconds.` The launcher kills the process. |
-| No `pong` in `answerMs` (default 5000) after a ping, sent each `pingMs` (default 1000) | `ended` resolves with `The construct did not answer in <n> seconds.` The launcher kills the process.  |
-| No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                |
-| The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                         |
+| Fault                                                                                  | Result                                                                                                               |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| The process ends                                                                       | `The process of the construct ended with the exit code <code>.` or `... with the signal <signal>.`                   |
+| No `starting` in `processStartMs` (default 20000)                                      | The launch rejects with `The process of the construct did not start in <n> seconds.` The launcher kills the process. |
+| No `serving` in `startMs` (default 10000) after `starting`                             | The launch rejects with `The construct did not start in <n> seconds.` The launcher kills the process.                |
+| No `pong` in `answerMs` (default 5000) after a ping, sent each `pingMs` (default 1000) | `ended` resolves with `The construct did not answer in <n> seconds.` The launcher kills the process.                 |
+| No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                               |
+| The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                                        |
 
 A new process loads the current product scripts. A running process loads them again when a file changes (see "The reload of the product scripts"). The process writes the fault line and the wait line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>` and `wishem: construct <id>: the script <name> waits for the field <field> of the prop "<prop>"`. A script that cannot be loaded rejects the launch with a message that names its file.
 
@@ -278,9 +355,59 @@ The process, the permission model, `update/start`, the byte index, the bytes, th
 
 For a play-test launch, these differences replace the statements above on the input ID, the clock, the watch, and the tasks. The ID `construct-manager` is free: a link client can attach it, and that client can send `hub/rewind`.
 
+### The run of a play-test
+
+`runPlayTest(options)` is in the entry `node`. It starts one play-test construct with `options.launch`, runs the steps, and closes the construct. The type `PlayTestStep` is in the root entry.
+
+```ts
+const run = await runPlayTest({
+  launch: inProcessLauncher({ productScripts }),
+  start: { id: 'play-test-1', model, input: 'wish-1' },
+  steps: [{ advance: { ticks: 3 } }],
+  read: [counterComponent],
+})
+if (run.ok) {
+  console.log(run.result.steps)
+}
+```
+
+- `launch` is a `PlayTestLauncher`. `ProductConstructLauncher` meets it.
+- `start` has the construct ID, the model, the ID of the input port, and optional `bytes`.
+- `steps` are `{ set }`, `{ send }`, and `{ advance }` steps. `read` lists the component IDs whose values the result gives.
+- `limitMs` (default 60000) limits the run from the end of the launch. `stepWaitMs` (default 5000) limits the wait for one input.
+- `onLine` gets each output line of the construct.
+- The result is `{ ok: true, result }` with a `PlayTestResult`, or `{ ok: false, text }` for a launch error. A refused step, 20 faults, the limit, and the end of the construct give a `result` with `stopped`.
+- An abort of `signal` rejects the run with the reason of the signal. The construct is closed in each case.
+
+`valuesOf(model, read)` gives the `PlayTestValue` items of the listed components.
+
+### The form and the check of a kept play-test
+
+The subpath export `./kept-play-test` holds the form of a kept play-test (`KeptPlayTest`) and its check. It uses no Node.js API. The root entry does not export it: `zod` would enter the bundle of the workbench page.
+
+```ts
+import {
+  checkExpectations,
+  describeFailure,
+  parseKeptPlayTest,
+} from '@thrashplay/wishem-construct-manager/kept-play-test'
+
+const parsed = parseKeptPlayTest('count-adds-three', text, model)
+if (parsed.ok) {
+  const failures = checkExpectations(parsed.test, run.result, model)
+  failures.forEach((failure) => console.log(describeFailure(failure)))
+}
+```
+
+- `KEPT_PLAY_TEST_NAME` is the rule of a name. `keptPlayTestPath(name)` gives `tests/<name>.playtest.json`.
+- `parseKeptPlayTest(name, text, model)` checks the file with `zod` and checks each component and field against the model. It gives the test, or a list of `KeptPlayTestProblem` items with a `path` (for example `expect[0].component`) and a `text`. The path of a problem of the whole file is empty.
+- `formatKeptPlayTest(test)` writes the keys `rule`, `steps`, and `expect` with `JSON.stringify(value, null, 2)` and a line end.
+- `checkExpectations(test, result, model)` gives one failure for each fault, one for a stop, and one for each expected value that is not equal to the value after its step. A component that the step does not give has the value `undefined`.
+- `describeFailure(failure)` gives one line, for example `step 1: Counter (c_…) field count (fld_…): expected 3, got 6`.
+
 ## The script host
 
-`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
 The parts:
 
@@ -292,7 +419,7 @@ The option `targets` lists the IDs of the other stores that a script can name (`
 
 The option `readSecrets` (`SecretReader`) reads the values of the declared secrets of a workbench task. The host gives it to its task process (see "The secrets of a task and the secret guard"). With no option, a task that declares a secret fails as missing.
 
-The lines that the scripts write and the lines of the watch go to `onLine` (default: `console.log`).
+The lines that the scripts write and the lines of the watch go to `onLine` (default: `console.log`). A warning of the host goes to `onWarning` (default: `console.log`). It is a complete line of the terminal, so print it with no prefix.
 
 ```ts
 import { startScriptHost } from '@thrashplay/wishem-construct-manager/node'
@@ -305,12 +432,18 @@ await host.close()
 
 ### The scripts port
 
-`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart })` (entry `node`) connects the host to a running hub. It attaches the task runner and then `attachScripts(hub, { onFault, onWait })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
+`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart, onRestart, onLoaded })` (entry `node`) connects the host to a running hub. It attaches the task runner and then `attachScripts(hub, { onFault, onWait })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
 
 Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => [host.update, createWritesStore(store)]` and `subsystems: [createTasks({ inputs: host.update.inputs })]`. The link then serves after `update/start`.
 
-- Each `scan` message of the script process becomes `port.reloaded(version, digest, changed)` or `port.reloadFailed(message)`. `attachScriptHost` answers it with `host.scanned`. `onScan` of the options gets the scan, with the promise `submitted` of its input, before the input is applied. A scan that arrives while the start is held is submitted after `update/start`.
+- Each `scan` message of the script process becomes `port.reloaded(version, digest, changed)` or `port.reloadFailed(message)`. A scan with no `version` and no `error` (a save that changed no script) sends no input and prints no line. `attachScriptHost` answers each scan with `host.scanned`. `onScan` of the options gets the scan, with the promise `submitted` of its input, before the input is applied. A scan that arrives while the start is held is submitted after `update/start`.
 - A rewind sends `update/reload` for the last load, because the port of the workbench has no library.
+- At each scan, `attachScriptHost` restarts the script process when `missingPackages()` gives a name, no task runs, and the part `update` holds no fault (see "The restart of the script process"). It submits the reload of the new process in place of the input of the scan, and prints `the workbench scripts started again in the process <pid> to load <names>.` and `the scripts are loaded again (version <n>): <names>`. Then it calls the option `onRestart`. A scan that arrives during a restart waits for its end.
+- At a scan with no task, no fault, and no name from `missingPackages()`, `attachScriptHost` calls the option `onLoaded` after the hub applies the input of the scan.
+- After a restart while the install status is `running` or `pending`, `attachScriptHost` calls `onLoaded` at the `installed` report of that install, when `missingPackages()` gives no name.
+- After a restart with no switch, the scripts port keeps the last load of the earlier process.
+- When the restart fails, `attachScriptHost` prints `the workbench scripts did not start again: <message>. The earlier process runs.` and submits the input of the scan. The next scan tries again.
+- When an applied input leaves the part `update` at a version that the process holds only by digests, `attachScriptHost` submits `update/reload` of the set of the process (`reloadFromDigests`).
 - The option `codeDigest` of `attachScriptHost` goes to `attachScripts`. It gives the digest of the scripts of the part `code`, for example `() => codeDigests(hub.read().code).digest`. With it, a rewind runs no `reload` handler of the undone code, and a scan of undone code gets success with no input (see `attachScripts` in `update`).
 - Each line has the prefix `wishem: `. The lines are the fault of a script (one line for each fault), the wait of a script (one line for each new wait: `the script <name> waits for the field <field> of the prop "<prop>"`), the write of a handler (`the script <name> set <label> of <component ID> (input <seq>, <type>)`, and `cleared` in place of `set` for a cleared field; no line after `hub/rewind`), the new asset of a task result (`the script <name> added the asset <asset ID> (input <seq>, <type>)`, with ` in the product` after the asset ID for an asset of the product; no line after `hub/rewind`), the lines of the watch, and the failure of the host (`the workbench scripts stopped: <message>. Restart the workbench to run scripts again.`).
 - When the host goes down, the port closes, so no input, no fault line, and no wait line follows the failure.
@@ -337,9 +470,37 @@ A forged answer of a script process can also write into the product. The permiss
 - `close()` sends `close` to the script process, then `SIGKILL` after 5 seconds, and ends the worker thread. Each call gives the same promise. A reaper kills a script process that stays when the process of the host ends.
 - The workbench runs the scripts again only after a restart of the workbench.
 
+### The restart of the script process
+
+A running process does not read a package that an install adds after its start. It also keeps the version of a package that it imported, because Node.js keeps the real path of the package link. A restart gives a new script process and a new task process with new read paths. The hub, its record, and the subsystem `update` stay. `attachScriptHost` does the restart at a load of the scripts. The calls below are the contract of the host.
+
+`missingPackages()` gives the names of the packages of the side that need a new process: each package whose slot folder the current process does not read, and each package whose installed version changed after the start of the process. A process that reads `node_modules/.pnpm` reads each slot. The result is `[]` for a folder that is not in a project and for a project with a link out of the project.
+
+```ts
+const reload = await host.restart(part.version)
+const result = await port.reloaded(reload.version, reload.digest, reload.changed)
+if (result.ok) {
+  reload.commit()
+} else {
+  reload.abort()
+}
+```
+
+- `restart(from)` takes the version of the part `update`. `changed` holds the scripts that differ from that version.
+- `restart(from)` forks a process that loads the folder and holds each earlier version by its digests. A set with the digest of an earlier version gets that version. Else it gets the next version.
+- `restart(from)` rejects when the folder cannot be loaded, the new process ends or does not start in `startTimeoutMs`, or a different restart runs. The earlier process then continues.
+- `restart(from)` also rejects when the host is down or closed. The earlier process then does not continue.
+- The update proxy sends the next new `update/reload` to the new process. When that process gives a part, each later input goes to it. Else the reload is refused, and the earlier process continues.
+- `commit()` and `abort()` end the restart. Each keeps the process that the proxy calls, and closes the other process. After a switch, the new process then watches the folder.
+- After the switch, a replayed input from before the reload gets its kept answer. An input with no kept answer is refused with `The workbench script process started again. The input <seq> has no kept answer.`
+- A new task runs in a new task process. The earlier task process closes after its last task. `tasks.running` counts the tasks of each task process.
+- Each start prints the warning of the read paths, when there is one.
+
+`reloadFromDigests(version)` gives `{ version, digest, changed }` of the current set when the current process holds `version` only by its digests, and else `undefined`. A rewind can leave the part `update` at such a version. The process applies only `update/reload` at that version.
+
 ### The trust model of the script process
 
-`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, also when the host runs tasks, so the script process has no network. On Node.js 26, a script that opens a TCP connection gets `ERR_ACCESS_DENIED`. `host-permissions.test.ts` tests each of these with real processes.
+`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false, slots: true })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, also when the host runs tasks, so the script process has no network. On Node.js 26, a script that opens a TCP connection gets `ERR_ACCESS_DENIED`. `host-permissions.test.ts` tests each of these with real processes.
 
 The same limits as for the product construct process apply:
 
@@ -356,7 +517,7 @@ A workbench task (`task(...)` of `@thrashplay/wishem-scripts`) runs in the task 
 - `attachScriptHost` attaches `attachTaskRunner(hub, { execute: host.tasks.execute })` before `attachScripts`, so the runner sees the applied `update/start` and runs each task on `start` one time. `close()` of the attached host closes the runner.
 - `host.tasks` starts at the first task, with the folder, `links`, and `targets` of the host. The script process keeps its own flags. It gets no `--allow-net`.
 - The option `taskBytes` gives the byte services of the workbench construct (`construct.bytes.store`, and with a product `construct.bytes.product`). It is a function that returns a promise, so it can resolve when `startConstruct` returns. A put of a task on `start` waits for it, and the start does not wait for the task. With no `taskBytes`, a put or a get of a task rejects with `The workbench gives no byte services to a task.`
-- The runner prints `wishem: the task <event> of <component> started`, and then `... ended` or `... failed: <error>` through the `onLine` of `attachScriptHost`. The second line shows the outcome that the hub applied for the result of the task, so a cycle or a write problem gives `failed`. The lines of the task process (its standard output and error) go to the `onLine` of `startScriptHost`.
+- The runner prints `wishem: the task <event> of <component> started`, and then `... ended` or `... failed: <error>` through the `onLine` of `attachScriptHost`. For a run that called `eachImage`, the line is `... ended (eachImage: <run> run, <cached> from the cache)`. The second line shows the outcome that the hub applied for the result of the task, so a cycle or a write problem gives `failed`. The lines of the task process (its standard output and error) go to the `onLine` of `startScriptHost`.
 - At the start and at each load of the scripts, the script process writes one line for each script that has a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`. The line goes to the `onLine` of `startScriptHost`.
 - When the task process ends during a task, the entry of the task is `failed` with `The task process ended (<exit code or signal>).`, and `fault` of the part `update` stays `null`. A `store/set-field` with a handler of `changed` applies in its call limit while a task waits.
 - `close()` of the host closes the script process and the task process.
@@ -398,14 +559,16 @@ const outcome = await tasks.execute(request, signal, (message) => console.log(me
 await tasks.close()
 ```
 
-- `execute` is a `TaskExecutor` of `@thrashplay/wishem-update`. It starts the process at its first call and never rejects. The outcome is `{ result }` or `{ error }`.
-- The process runs `dist/task-process-entry.js` with `scriptProcessOptions(folder, { link: false, net: true })`: the permission model, the read paths of the scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request and a byte channel to its parent. The options `entry`, `args`, and `execArgv` replace the entry, its arguments, and its flags.
+- `execute` is a `TaskExecutor` of `@thrashplay/wishem-update`. It starts the process at its first call and never rejects. The outcome is `{ result }` or `{ error }`. A `{ result }` of a run that called `eachImage` also holds `images: { run, cached }`. The parent keeps `images` only when `run` and `cached` are integers of 0 or more.
+- The process runs `dist/task-process-entry.js` with `scriptProcessOptions(folder, { link: false, net: true })` (the task processes of the script host and of `childProcessLauncher` add `slots: true`): the permission model, the read paths of the scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request and a byte channel to its parent. The options `entry`, `args`, and `execArgv` replace the entry, its arguments, and its flags.
 - The option `targets` lists the IDs of the target stores of the construct. The parent sends them to the process in the message `init` before the first task, and `serveTasks` gives them to `runTask`, so `context.ref` gives the same result as in the construct.
 - The messages on the IPC channel are `ToTaskProcess` (`init`, `run`, `stop`, `bytes-answer`) and `FromTaskProcess` (`progress`, `bytes-put`, `bytes-get`, `done`). The parent does each `bytes-put` and `bytes-get` with the services of the option `bytes`. A put of more than 32 MiB gives the error `The bytes are larger than 32 MiB.` The child side is `serveTasks(load)`.
 - `serveTasks` keeps each loaded `ScriptSet` by its digest. For a digest that it does not hold, it calls `load`. When the set has another digest, the task fails with `The code of the script <name> changed before the task ran.`
 - A task uses the network with `context.fetch`. `serveTasks` gives `runTask` the `fetch` of the process.
+- A task process keeps the cache of `eachImage` in its memory (4096 values, 64 MiB). `serveTasks` gives `runTask` the cache and the digest of the script. A new process starts with an empty cache. The task process of a build has no cache, because its script set has no digests.
 - A `stop` aborts the signal of the task, and with it each request of `context.fetch`. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`.
 - When the process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new process. `close` kills the process and resolves when it has ended.
+- `running` is the number of tasks that run now. `closeWhenIdle` closes the process when no task runs.
 - The parent drops the `ExperimentalWarning` line of `--allow-net` and the line after it from the standard error of the process, and passes each other line to `onLine`.
 
 ### The secrets of a task and the secret guard
@@ -434,7 +597,7 @@ await tasks.close()
 
 ## The check of the product scripts
 
-`checkProductScripts(folder, { onLine, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader, with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, or the check did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
+`checkProductScripts(folder, { onLine, startMs, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader, with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
 
 `inProcessLauncher({ scripts })` gives the scripts to the construct. The fault lines and the wait lines of a construct go to `onLine` of the hooks of the launch.
 
@@ -442,9 +605,9 @@ await tasks.close()
 
 ## The reload of the product scripts
 
-`watchProductScripts(folder, port, current, options)` (entry `node`) joins `watchScripts` of `scripts` with the scripts port of `update`. `current` is the set that the process loaded at its start. A product construct process starts it after `attachScripts`, and `startProductConstruct` starts it through the option `startWatch`. A scan runs for the first time when the watch starts, and after each burst of changes of the folder. A scan does these steps:
+`watchProductScripts(folder, port, current, options)` (entry `node`) joins `watchScripts` of `scripts` with the scripts port of `update`. `current` is the set that the process loaded at its start, and the option `firstVersion` is its version (default 1). A product construct process starts it after `attachScripts`, and `startProductConstruct` starts it through the option `startWatch`. A scan runs for the first time when the watch starts, and after each burst of changes of the folder. A scan does these steps:
 
-1. It reads and hashes the files with `readScriptDigests`. It imports nothing. When the digest of the set equals the digest of the current set and the last load succeeded, the scan ends. It sends nothing and prints no line.
+1. It reads and hashes the files with `readScriptDigests`. It imports nothing. When the digest of the set equals the digest of the current set and the last load succeeded, the scan ends. It sends nothing and prints no line. With the option `reportUnchanged`, such a scan after a change of the folder calls `unchanged()` of the port and waits for it. The workbench script process sets this option.
 2. Otherwise it loads the folder with `loadScriptSet`. When the load succeeds, it calls `port.reload(set)` and prints `the scripts are loaded again (version <n>): <names>`. A set with no changed script gives the line with no names, and sends `update/reload` with the current version. This clears the last `reloadError`. A script whose files are removed (its code file or its sidecar) is a removed script: the set without it is a new version, the line names it, and its components get no more events.
 3. When the load fails, it calls `port.reloadFailed(message)` and prints `the scripts cannot be loaded again: <message>`. The earlier code runs. When the watch of the folder fails (for example, the folder is removed), the watch calls `port.reloadFailed` with `The watch of the folder <folder> failed: <message>`, and prints a line. The next scan loads again, also when the digest of the files equals the digest of the failed load.
 

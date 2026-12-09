@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
+import { listedProjects, listOutput, projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
 
 const projects = [
   { name: 'style-guide', servers: [] },
@@ -23,8 +23,52 @@ describe('projectFilters', () => {
 })
 
 describe('serverNames', () => {
-  it('gives each server for a command with no --project', () => {
-    expect(serverNames(['test', '--shard=1/2'], {}, projects)).toBeUndefined()
+  it('gives each server for a command with no selection of tests', () => {
+    expect(serverNames(['test'], {}, projects, () => ['run'])).toBeUndefined()
+    expect(serverNames(['test', '--grep-invert=x'], {}, projects, () => ['run'])).toBeUndefined()
+  })
+
+  it.each([
+    ['tests/product.spec.ts'],
+    ['product'],
+    ['-g', 'x'],
+    ['--grep', 'x'],
+    ['--grep=x'],
+    ['--last-failed'],
+    ['--only-changed'],
+  ])('gives the servers of the listed projects for %s', (...args) => {
+    expect(serverNames(['node', 'cli.js', 'test', ...args], {}, projects, () => ['product'])).toEqual(['product'])
+  })
+
+  it('makes no list for UI mode', () => {
+    expect(serverNames(['test', '--ui', 'tests/product.spec.ts'], {}, projects, () => ['product'])).toBeUndefined()
+  })
+
+  it('makes no list for a process that is not a test command', () => {
+    expect(serverNames(['node', 'worker.js'], {}, projects, () => ['product'])).toBeUndefined()
+  })
+
+  it('gives the servers of the listed projects for a shard', () => {
+    expect(serverNames(['test', '--shard=1/2'], {}, projects, () => ['refs-play', 'product'])).toEqual([
+      'refs-write',
+      'product',
+    ])
+  })
+
+  it('reads an empty list as no list', () => {
+    expect(serverNames(['test', 'tests/product.spec.ts'], {}, projects, () => [])).toBeUndefined()
+    expect(serverNames(['test', '--project=run', '--shard', '2/2'], {}, projects, () => [])).toEqual([
+      'run',
+      'workbench',
+    ])
+  })
+
+  it('gives no server for an empty list of a command with --list', () => {
+    expect(serverNames(['test', '--list', 'tests/product.spec.ts'], {}, projects, () => [])).toEqual([])
+  })
+
+  it('gives each server for a shard with no list', () => {
+    expect(serverNames(['test', '--shard=1/2'], {}, projects, () => undefined)).toBeUndefined()
   })
 
   it('gives no server for the project of the style guide', () => {
@@ -54,4 +98,34 @@ describe('serverNames', () => {
   it('reads an empty WISHEM_E2E_SERVERS as no list', () => {
     expect(serverNames(['test', '--project=product'], { WISHEM_E2E_SERVERS: '' }, projects)).toEqual(['product'])
   })
+})
+
+describe('listedProjects', () => {
+  it('gives each project of the list once', () => {
+    const output = [
+      'Listing tests:',
+      '  [run] › run.guide.spec.ts:3:1 › a [b] › c',
+      '  [run] › run.guide.spec.ts:9:1 › d',
+      '  [product] › product.spec.ts:3:1 › e',
+      'Total: 3 tests in 2 files',
+    ].join('\n')
+    expect(listedProjects(output)).toEqual(['run', 'product'])
+  })
+})
+
+describe('listOutput', () => {
+  const run = (code: string, timeoutMs = 20_000) => listOutput(['-e', code], process.env, timeoutMs)
+
+  it('gives the output of the list process', () => {
+    expect(run('console.log("listed")')).toBe('listed\n')
+  }, 30_000)
+
+  it('gives no output for a list process that fails', () => {
+    expect(run('process.exit(1)')).toBeUndefined()
+  }, 30_000)
+
+  it('throws when the list process passes the time limit', () => {
+    const hang = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'
+    expect(() => run(hang, 1000)).toThrow('the list of the tests did not end in 1000 ms')
+  }, 30_000)
 })

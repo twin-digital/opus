@@ -63,6 +63,7 @@ describe('The tick case', () => {
       expect(linked.clientTicks).toBe(APPLIED)
       expect(result).toMatchObject({ kind: 'tick', mode: 'node', stepMs: 50, notValid: 0 })
       expect(resultFileName(result)).toBe('tick-node-50.json')
+      expect(result.motion).toEqual([])
       // The load average is from before the first construct.
       expect(result.loadAverage).toEqual([1.5, 2.5, 3.5])
       expect(vi.mocked(loadavg).mock.invocationCallOrder[0]).toBeLessThan(

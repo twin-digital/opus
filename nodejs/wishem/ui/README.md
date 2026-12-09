@@ -16,7 +16,17 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+
+## Table
+
+`Table` shows a `table` in a region that has the name `label` and the focus order 0. The region scrolls across when the table is wider than its container, so that the arrow keys scroll it. `columns` give the header and an optional CSS `width` for each column. A column with no width takes the rest. `rows` give a `key` and the `cells` by column ID, in the order to show. With no row, `Table` shows `empty` and no table.
+
+## Tabs
+
+`TabItem.after` shows content after the label, inside the tab. Its text is a part of the name of the tab.
+
+With `panels` (one node for each item ID), `Tabs` keeps each panel mounted. It hides each panel of a tab that is not selected, and each tab has `aria-controls` of its own panel. With no `panels`, `Tabs` shows `children` as the panel of the selected tab.
 
 ## TaskStatus
 

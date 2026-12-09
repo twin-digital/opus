@@ -20,7 +20,7 @@ export interface RunStateArgs {
 
 const statusOf = (entry: ConstructEntry | undefined): RunState['status'] => {
   if (!entry) {
-    return 'Not running'
+    return 'Stopped'
   }
   if (entry.status === 'failed') {
     return 'Failed'
@@ -41,7 +41,7 @@ export const runState = ({ entry, time, canSend, fault = false }: RunStateArgs):
   const status = statusOf(entry)
   const enabled = new Set<RunControl>()
   if (canSend) {
-    if (status === 'Not running' || status === 'Stopped' || status === 'Failed') {
+    if (status === 'Stopped' || status === 'Failed') {
       enabled.add('run')
     } else {
       enabled.add('stop')

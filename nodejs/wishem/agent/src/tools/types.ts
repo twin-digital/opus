@@ -1,7 +1,15 @@
-import type { ByteEntry, ByteIndexPart, FieldValue, Model } from '@thrashplay/wishem-core'
-import type { InputProblem, Port, RecordedInput } from '@thrashplay/wishem-hub'
+import type { ByteEntry } from '@thrashplay/wishem-core'
+import type { InputProblem, JoinedState, Port, RecordedInput } from '@thrashplay/wishem-hub'
+import type { PlayTestLauncher, PlayTestValue } from '@thrashplay/wishem-construct-manager/node'
 import type { CodeChecker } from '../check/checker.js'
 import type { WishAnswer } from '../wishes/answer.js'
+
+export type {
+  PlayTestConstruct,
+  PlayTestLauncher,
+  PlayTestResult,
+  PlayTestValue,
+} from '@thrashplay/wishem-construct-manager/node'
 
 export type Target = 'workbench' | 'product'
 
@@ -14,6 +22,10 @@ export interface TargetFolders {
    * The absolute path of the folder of the scripts and their sidecars.
    */
   scripts?: string
+  /**
+   * The absolute path of the folder of the kept play-tests. Only the product has it.
+   */
+  tests?: string
   /**
    * The absolute path of a folder around `views` whose files a view can import. Default: `views`.
    */
@@ -131,26 +143,6 @@ export interface SessionState {
 }
 
 /**
- * The part of a launched construct that a play-test uses. `LaunchedConstruct` of `construct-manager` meets it.
- */
-export interface PlayTestConstruct {
-  readonly input: Port
-  /**
-   * Resolves with a message when the construct ended with no call of `close()`.
-   */
-  readonly ended: Promise<string>
-  close(): Promise<void>
-}
-
-/**
- * Starts the construct of one play-test. `ProductConstructLauncher` of `construct-manager` meets it.
- */
-export type PlayTestLauncher = (
-  start: { id: string; model: Model; running: false; bytes?: ByteIndexPart; playTest: { input: string } },
-  hooks?: { onLine?: (line: string) => void },
-) => Promise<PlayTestConstruct>
-
-/**
  * The options of the tool `playTest`.
  */
 export interface PlayTestOptions {
@@ -183,30 +175,44 @@ export interface PlayTestRunner {
 }
 
 /**
- * A component of the construct of a play-test, in the form of a component of `query`.
+ * The reader of the product construct `play`.
  */
-export interface PlayTestValue {
-  id: string
-  entity: string
-  type: string
-  typeLabel: string
-  enabled: boolean
-  fields: { id: string; label: string; value: FieldValue }[]
+export interface GameReader {
+  /**
+   * The state of the construct `play`, or `undefined` when it is not live.
+   */
+  read(): JoinedState | undefined
 }
 
 /**
- * The result of the tool `playTest`. The step `0` is the start of the construct.
+ * The held fault of `play`.
  */
-export interface PlayTestResult {
-  construct: string
-  start: PlayTestValue[]
-  steps: (
-    | { step: number; kind: 'set' | 'send'; ok: true }
-    | { step: number; kind: 'advance'; ok: true; time: { ticks: number; now: number }; values: PlayTestValue[] }
-  )[]
-  faults: { step: number; script: string; event: string; entity: string; component: string; message: string }[]
-  tasks: { step: number; component: string; script: string; event: string }[]
-  stopped?: { step: number; reason: 'refused' | 'faults' | 'limit' | 'ended'; text: string; problems?: InputProblem[] }
+export interface ReadGameFault {
+  script: string
+  event: string
+  entity: string
+  component: string
+  message: string
+}
+
+/**
+ * A script of `play` that waits for a field.
+ */
+export interface ReadGameWaiting {
+  script: string
+  componentType: string
+  missing: { prop: string; field: string }[]
+}
+
+/**
+ * The result of the tool `readGame`.
+ */
+export interface ReadGameResult {
+  construct: 'play'
+  time: { ticks: number; now: number; running: boolean }
+  values: PlayTestValue[]
+  fault: ReadGameFault | null
+  waiting: ReadGameWaiting[]
 }
 
 export type ToolResult =
@@ -273,6 +279,10 @@ export interface ToolContext {
    * The play-tests of the tool server. Not set when the tool server has no launcher.
    */
   readonly playTest?: PlayTestRunner
+  /**
+   * The reader of `play`. Not set when the workbench cannot read the game.
+   */
+  readonly game?: GameReader
 }
 
 export type Tool<A> = (context: ToolContext, args: A) => Promise<ToolResult>

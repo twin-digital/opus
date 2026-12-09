@@ -33,7 +33,7 @@ This is the path of a first game. Each step has its own section.
 1. Make a project: `wishem new my-game` (see "Make a project").
 2. Start the workbench: `cd my-game && wishem workbench`. Open the address after `workbench at` in a web browser (see "Start the workbench").
 3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
-4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage shows `The product has no React views.`
+4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage says so and tells how to make one.
 5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
 6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
 7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
@@ -94,6 +94,7 @@ my-game/
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
+  product/tests/              the kept play-tests of your product (empty)
 ```
 
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
@@ -117,6 +118,7 @@ wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
+wishem: product tests /home/ana/games/my-game/product/tests
 wishem: workbench scripts run in the process 4242
 wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
@@ -150,11 +152,11 @@ The isolation of the agent has limits. The options `--restricted` and `--disable
 
 ## What you see
 
-The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.
+The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product, each with its name and a short ID. A new project has none. To name your entities and assets, give a component type a field of the type `string` with the label `Name`, and set its value. An entity with no name shows the labels of its components. The run area has the run controls. The stage shows the views of your product.
 
 ## Make a wish
 
-The region `Wishes` is the dock at the bottom of the page. It has the header with `Undo last wish`, the conversation, and the prompt box.
+The tab `Wishes` is the first tab of the dock at the bottom of the page. Its panel has the header with `Undo last wish`, the conversation, and the prompt box.
 
 Type a wish in the prompt box. Press Enter to send it. Press Shift+Enter to make a new line. A wish can ask for a change to your game or to the workbench.
 
@@ -171,6 +173,14 @@ When the wish made a change and the agent did not tag it, the turn shows the lin
 Each wish carries the last 6 wishes of the conversation with their replies. It also carries the entity that you select in the product panel. The agent uses them to know what you mean. The conversation lasts for the run. When you stop the workbench, the conversation goes.
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
+
+## A problem in a model file
+
+A problem in a model file shows in two places while the workbench runs. The terminal shows one line for each problem, for example `wishem: problem in /home/ana/games/my-game/product/model/state.json: the text is not valid JSON (line 18)`. The tab `Problems` of the dock shows the same problems as a table. The page keeps the last correct picture.
+
+The tab `Problems` shows the number of errors and the number of warnings after its label, also while another tab is selected. Select the tab, or press Right when the tab `Wishes` has the focus. The table has the columns `Severity`, `Message`, `File`, `Line`, and `Thing`. The file is the path in the model folder, for example `state.json` or `definitions/coin.json`. The line is `<line>:<column>`. The thing names the entity, the component type, or the field of the problem, for example `Entity e_1a2b3c4d · Health · Max`. The rows are in this order: errors, warnings, then messages. The row `Message` `The last correct model stays.` shows while a file is not correct. The panel shows at most 100 rows. With more problems, it shows `100 of <count> problems shown.` above the table. With no problem, it shows `No problems.`
+
+When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. The problems of the workbench model files show in the terminal only.
 
 ## The component type panel
 
@@ -210,7 +220,7 @@ An import needs a component type for PNG images. A new project has the type `Ima
 The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
 ```
 
-The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
@@ -227,7 +237,7 @@ Limits:
 - Wishem imports only PNG files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
-- The import needs the running workbench and a product. With the model `Workbench` selected in the panel, an import adds the asset to your product.
+- The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
 
 ## Where each part of your product goes
 
@@ -504,7 +514,29 @@ To remove a package, press `Remove` on its row. The row shows a check with the s
 
 You can also change `workbench/package.json` or `product/package.json` with a text editor. The badge then shows `Needs install` and the panel shows `A package file changed on the disk.` Press `Install` to install the packages.
 
-When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Restart the workbench to load a new version in the workbench scripts.
+When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Save a workbench script to load a new version in the workbench scripts.
+
+After an install that adds a package to the workbench or changes a version, the next load of the workbench scripts starts them again in a new process. You do not restart the workbench, and the values stay. The terminal shows this line:
+
+```
+wishem: the workbench scripts started again in the process 4377 to load png.
+```
+
+Before this line, the terminal can show `wishem: the scripts cannot be loaded again: <file>: ... Restart the workbench to load <name>.` for the same save. When the line of the new process follows, you do nothing.
+
+The workbench does not start the scripts again while a task runs or while a workbench script has a fault. When a task ran at the install, save a workbench script after the task ends. When a script has a fault, correct it and save it, press `Resume`, and then save a workbench script again. When the correction imports the new package, `Resume` runs the earlier code, and the script can fail again. In that case, press Ctrl+C and start the workbench again. When the new process cannot load the scripts, the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.` Correct the script and save it.
+
+After an install that adds a package to the product or changes a version, the next load of the product scripts starts `play` again in a new process. You do not press `Stop` and `Run`. The page stays open, the link address does not change, and the values stay: the count, the tick, and a paused or running time. The terminal shows these lines:
+
+```
+wishem: construct play: the scripts cannot be loaded again: Count.ts: the code file cannot be loaded: The package noise was installed after the start of play. Play starts again to load noise when no task runs and no fault is held.
+wishem: construct play: the scripts are loaded again (version 3): Count
+wishem: construct play started again in the process 5388 to load noise.
+```
+
+`play` does not start again while a task runs or while a script has a fault. When the last task ends, or when you press `Resume` after a correction, `play` starts again with no save. When the new process cannot load the scripts, the terminal shows `wishem: construct play did not start again: <message>. The earlier process runs.` Correct the script and save it. When the earlier process ended before or during the restart, the line ends with `The earlier process ended.`, and `play` stops. Press `Run` to start `play` again.
+
+`Step back` goes back at most to the restart. At the restart, the page shows `The construct has no tick to step back.`
 
 `Reinstall all` in the header installs each package again. It is disabled while an install runs.
 
@@ -592,7 +624,17 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 ### A link out of the project
 
-A script of a side reads the packages in `<side>/node_modules/` and in `node_modules/.pnpm/`. `node_modules/.pnpm/` holds the packages of both sides, so a script can read a file of a package of the other side by its path. The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
+A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read only the packages of the product and the packages that those use. It cannot read a package of the workbench, or `node_modules/.pnpm/lock.yaml`, by its path.
+
+A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, the product scripts in `play`, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages. For `play`, the terminal shows the same warning with the prefix `wishem: construct play: ` and the side `product/`. After a later install that only adds a package, `play` reads the new package and does not start again. After a later install that changes the version of a package of the product, `play` starts again. The warning of the workbench scripts is:
+
+```
+wishem: warning: the scripts of workbench/ use 180 packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.
+```
+
+The check of the product scripts prints no warning.
+
+The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
 
 ```
 wishem: warning: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. The scripts of product/ import no package.
@@ -665,6 +707,54 @@ wishem: the load check of construct.mjs ended with exit code 1
 ```
 
 To run a build, use `node run.mjs`. `node construct.mjs --check` is a diagnostic. A package can read `--check` in `process.argv` and act in a different way, so the check does not prove that a package is safe. The permission model of `run.mjs` is the boundary.
+
+## Keep a play-test
+
+A **kept play-test** is a check that stays in your project. It holds steps (advance the time, send an event, set a field) and the values that the product must have after a step. The agent runs a play-test with the tool `playTest`. The agent keeps one with the tool `keepPlayTest`, only after the run passes.
+
+A kept play-test is a file `product/tests/<name>.playtest.json`. The name has lowercase letters, digits, and single hyphens. The file looks like this:
+
+```json
+{
+  "rule": "3 ticks add 3 to count",
+  "steps": [{ "advance": { "ticks": 3 } }],
+  "expect": [{ "step": 1, "component": "c_3b9f…", "field": "fld_ef08…", "value": 3 }]
+}
+```
+
+An expected value names its component and its field by ID, so a rename of a field does not break the file. The file has 1 to 200 steps and 1 to 50 expected values. A kept play-test changes no file of the project when it runs.
+
+### A wish that keeps a play-test
+
+Send a wish like this: `Keep a play-test: 3 ticks add 3 to count.` The agent runs the steps, checks the values, and keeps the file. The change of the wish lists the file `tests/count-adds-three.playtest.json`. One undo of the wish removes the file. You can also write or edit a file in a text editor. The workbench reads it like a script.
+
+The agent can also list, read, remove, and run the kept play-tests of the product. A run that fails gives one line for each failure and keeps nothing.
+
+### Run the kept play-tests
+
+Run this command in the project, or give the folder:
+
+```bash
+wishem test
+wishem test my-game
+```
+
+```
+wishem: 2 kept play-tests in /home/ana/games/my-game/product/tests
+pass count-adds-three
+FAIL hero-defeats-slime: step 3: Body (c_5d1e…) field Defeated (fld_77a0…): expected true, got false
+wishem: 1 passed, 1 failed
+```
+
+The command runs each file in the order of the names, in a new product construct with no clock. It writes no file and starts no workbench. Each play-test has one line: `pass <name>` or `FAIL <name>: <problem>`. The problem names the step, the component, the field, the expected value, and the value of the run. A script that fails, or a step that the product refuses, gives its message. A file that is not correct (for example, not JSON) gives `FAIL <file>: <problem>`, and the other play-tests run.
+
+| Exit code | Meaning                                                                          |
+| --------- | -------------------------------------------------------------------------------- |
+| `0`       | Each play-test passes, or the project has no kept play-test.                     |
+| `1`       | A play-test fails, a file is not correct, or the folder is not a Wishem project. |
+| `2`       | The command has a wrong option.                                                  |
+
+With no kept play-test, or with no folder `product/tests`, the command prints `wishem: no kept play-test in <path>` and ends with exit code 0. In a folder that is not a project, it prints the line of "Start the workbench" and ends with exit code 1.
 
 ## Build your product
 

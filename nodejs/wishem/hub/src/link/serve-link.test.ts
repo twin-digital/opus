@@ -915,3 +915,73 @@ describe('the end of a connection', () => {
     expect(() => hub.attach(page)).not.toThrow()
   })
 })
+
+describe('the option end', () => {
+  const connectWith = (hub: Hub, end: AbortController, id: string) => {
+    const [client, server] = createChannelPair()
+    serveLink(hub, server, { end: end.signal })
+    const messages: Record<string, unknown>[] = []
+    let closed = false
+    client.onMessage((text) => messages.push(JSON.parse(text) as Record<string, unknown>))
+    client.onClose(() => {
+      closed = true
+    })
+    return {
+      send: (message: unknown) => {
+        client.send(JSON.stringify(message))
+      },
+      join: () => {
+        client.send(JSON.stringify(hello({ id, kind: 'output' })))
+      },
+      messages,
+      isClosed: () => closed,
+    }
+  }
+
+  it('sends stopping to each client, closes each link, and keeps the hub running', async () => {
+    const hub = makeHub()
+    const end = new AbortController()
+    const links = ['one', 'two'].map((id) => connectWith(hub, end, id))
+    links.forEach((link) => {
+      link.join()
+    })
+    await settle()
+
+    end.abort()
+    await settle()
+
+    for (const link of links) {
+      expect(link.messages.map((message) => message.t)).toEqual(['welcome', 'event'])
+      expect(link.messages[1]).toEqual({ t: 'event', event: 'stopping' })
+      expect(link.isClosed()).toBe(true)
+    }
+    expect(hub.status).toBe('running')
+    // The link detached its subsystems.
+    expect(() => hub.attach({ id: 'one', kind: 'output' })).not.toThrow()
+  })
+
+  it('closes a link that has no welcome, with no message', async () => {
+    const hub = makeHub()
+    const end = new AbortController()
+    const link = connectWith(hub, end, 'one')
+
+    end.abort()
+    await settle()
+
+    expect(link.messages).toEqual([])
+    expect(link.isClosed()).toBe(true)
+  })
+
+  it('closes at once a link that starts after the abort', async () => {
+    const hub = makeHub()
+    const end = new AbortController()
+    end.abort()
+    const link = connectWith(hub, end, 'one')
+    link.join()
+    await settle()
+
+    expect(link.messages).toEqual([])
+    expect(link.isClosed()).toBe(true)
+    expect(() => hub.attach({ id: 'one', kind: 'output' })).not.toThrow()
+  })
+})

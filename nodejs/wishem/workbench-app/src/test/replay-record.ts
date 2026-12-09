@@ -7,8 +7,8 @@ import { readFile } from 'node:fs/promises'
 import { createWishList } from '@thrashplay/wishem-agent'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
-import { createByteIndex, createCode, createStore } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
+import { createAssetFilesPart, createByteIndex, createCode, createProblems, createStore } from '@thrashplay/wishem-core'
+import type { AssetFilesPart, ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import { createHub, type HubRecord } from '@thrashplay/wishem-hub'
 import { createTasks, createUpdateSubsystem, createWritesStore } from '@thrashplay/wishem-update'
 
@@ -22,16 +22,22 @@ const update = createUpdateSubsystem({
   library,
   targets: [createStore({ id: 'product', byteIndex: 'product-bytes' })],
 })
+// A record from a hub with no part of the asset files has no such key.
+const assetFiles = (id: string) =>
+  id in state ? [createAssetFilesPart({ id, paths: state[id] as AssetFilesPart })] : []
 const hub = createHub({
   subsystems: [
     createByteIndex({ id: 'bytes', entries: state.bytes as ByteIndexPart }),
     update,
     createWritesStore(store),
+    ...assetFiles('asset-files'),
     createByteIndex({ id: 'product-bytes', entries: state['product-bytes'] as ByteIndexPart }),
     createWritesStore(product, { owner: 'store', inputs: update.inputs }),
+    ...assetFiles('product-asset-files'),
     createCode({ id: 'code', files: state.code as CodePart }),
     // A workbench with no product script and no product view has no such part.
     ...('product-code' in state ? [createCode({ id: 'product-code', files: state['product-code'] as CodePart })] : []),
+    ...('problems' in state ? [createProblems()] : []),
     createConstructList(),
     createWishList(),
     createTasks({ inputs: update.inputs }),

@@ -4,7 +4,7 @@ import { createHub, hubInputs, type Hub, type ModelSubsystem, type RecordedInput
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
-import { TASKS_ID, TASKS_STOP } from './names.js'
+import { TASKS_ID, TASKS_RESULT, TASKS_STOP } from './names.js'
 import { attachTaskRunner, type TaskExecutor, type TaskRequest } from './task-runner.js'
 import type { TaskOutcome } from './run-task.js'
 import { createTasks, type TasksPart } from './tasks.js'
@@ -490,6 +490,47 @@ const stageModel = (): Model => {
     ],
   }
 }
+
+describe('the line of a run with eachImage', () => {
+  const ran = async (outcome: TaskOutcome) => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    const done = applied(o.hub, TASKS_RESULT)
+    await o.calls[0].end(outcome)
+    await done
+    return o
+  }
+
+  it('gives the counts, and sends no images in tasks/result', async () => {
+    const o = await ran({ result: { prompt: 'dog' }, images: { run: 2, cached: 1 } })
+    expect(o.lines[1]).toBe(`the task generate of ${C1} ended (eachImage: 2 run, 1 from the cache)`)
+    const result = o.hub.record().find((input) => input.type === TASKS_RESULT)
+    expect(result?.payload).toStrictEqual({
+      component: C1,
+      seq: expect.any(Number) as number,
+      path: [C1],
+      result: { prompt: 'dog' },
+    })
+    expect(JSON.stringify(o.hub.read()[TASKS_ID])).not.toContain('images')
+  })
+
+  it('gives no counts for a run with no eachImage', async () => {
+    const o = await ran({ result: undefined })
+    expect(o.lines[1]).toBe(`the task generate of ${C1} ended`)
+  })
+
+  it('gives no counts for a run that failed', async () => {
+    const o = await ran({ error: 'bad PNG' })
+    expect(o.lines[1]).toBe(`the task generate of ${C1} failed: bad PNG`)
+  })
+
+  it('gives no counts for a result that the hub fails', async () => {
+    const o = await ran({ result: { image: H3 }, images: { run: 1, cached: 0 } })
+    expect(o.lines[1]).toContain(`the task generate of ${C1} failed: `)
+    expect(o.lines[1]).not.toContain('eachImage')
+  })
+})
 
 describe('the path of a task result', () => {
   it('holds the path of the entry in each result of a chain of three', async () => {

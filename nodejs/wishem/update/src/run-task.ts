@@ -13,17 +13,22 @@ import {
   type TaskFetch,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
+import { createEachImage, type ImageCache, type ImageCounts } from './each-image.js'
 import { frozenValues } from './event-values.js'
 import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
+
+export { createImageCache } from './each-image.js'
+export type { ImageCache, ImageCacheValue, ImageCounts } from './each-image.js'
 
 declare const AbortSignal: { any: (signals: TaskSignal[]) => TaskSignal }
 declare const crypto: { randomUUID: () => string }
 
 /**
- * What a task gives: the result (no value for a task with no writes), or the text of an error.
+ * What a task gives: the result (no value for a task with no writes), or the text of an error. `images` is in the result
+ * of a run that called `eachImage`.
  */
-export type TaskOutcome = { result: Record<string, unknown> | undefined } | { error: string }
+export type TaskOutcome = { result: Record<string, unknown> | undefined; images?: ImageCounts } | { error: string }
 
 /**
  * One task to run: the component, its mark, and the joined state after the input of the mark.
@@ -52,6 +57,10 @@ export interface TaskServices {
    * The values of the declared secrets, by name. Default: none.
    */
   secrets?: Readonly<Record<string, string>>
+  /**
+   * The cache of `eachImage`, and the digest of the script. Default: no cache.
+   */
+  images?: { cache: ImageCache; version: string }
 }
 
 /**
@@ -121,9 +130,31 @@ const checkResult = (value: unknown): TaskOutcome => {
 }
 
 /**
+ * Makes the function that gives the cache key of one item. The key holds each prop of the mark but a list of images
+ * and a reference.
+ */
+const imageKeyOf = (
+  script: LoadedScript,
+  definition: ComponentTypeDefinition,
+  props: TaskEntry['props'],
+  event: string,
+  version: string,
+): ((parts: readonly unknown[]) => string) => {
+  const options = Object.keys(props)
+    .sort()
+    .filter((name) => {
+      const type = definition.fields.find((field) => field.id === script.props[name])?.type
+      return type !== 'image-list' && type !== 'component'
+    })
+    .map((name) => [name, props[name]])
+  return (parts) => JSON.stringify([script.name, version, event, ...parts, options])
+}
+
+/**
  * Runs the handler of one task. The context reads the joined state of the request, takes `bytes`, `signal`, and
  * `progress` from the services, and makes random IDs with `newId`. The context has no `random`, no handle on the hub,
- * and no lookup `bytes(hash)`.
+ * and no lookup `bytes(hash)`. `eachImage` uses the cache of `services.images`. The outcome of a successful run that
+ * called it has the counts in `images`.
  *
  * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
  * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
@@ -188,16 +219,28 @@ export const runTask = async (
     const signal = own === undefined || own === null ? services.signal : AbortSignal.any([services.signal, own])
     return services.fetch(input, { ...init, signal })
   }
+  const { images } = services
+  const { eachImage, counts } = createEachImage({
+    bytes: services.bytes,
+    signal: services.signal,
+    ...(images === undefined ?
+      {}
+    : {
+        cached: { cache: images.cache, keyOf: imageKeyOf(script, definition, mark.props, event.type, images.version) },
+      }),
+  })
   const context: TaskContext<ScriptEvent | CustomEvent, ScriptRefs, string> = Object.freeze({
     entity: (id: Id) => lookups.entity(id),
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
     entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
+    assetComponent: (asset: Id, componentType: Id) => lookups.assetComponent(asset, componentType),
     // A process boundary loses the null prototype and the freeze of the values.
     event: 'values' in event ? Object.freeze({ type: event.type, values: frozenValues(event.values) }) : event,
     self,
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,
+    eachImage,
     secrets: Object.freeze(secrets),
     fetch,
     signal: services.signal,
@@ -214,5 +257,7 @@ export const runTask = async (
     return { error: inScript(script, () => errorText(error)) }
   }
   ended = true
-  return inScript(script, () => checkResult(value))
+  const outcome = inScript(script, () => checkResult(value))
+  const counted = counts()
+  return 'error' in outcome || counted === undefined ? outcome : { ...outcome, images: counted }
 }

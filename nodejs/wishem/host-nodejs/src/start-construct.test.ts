@@ -577,12 +577,20 @@ describe('startConstruct with more model subsystems', () => {
 
   it('puts the parts store and extra in this order', async () => {
     const started = await start({ subsystems: [extra] })
-    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'asset-files', 'extra'])
   })
 
   it('puts the parts store, product, and extra in this order', async () => {
     const started = await start({ subsystems: [extra], product: productFolder })
-    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual([
+      'bytes',
+      'store',
+      'asset-files',
+      'product-bytes',
+      'product',
+      'product-asset-files',
+      'extra',
+    ])
   })
 
   it('applies an input of a type that the subsystem declares', async () => {
@@ -607,7 +615,7 @@ describe('startConstruct with more model subsystems', () => {
   it('puts the parts of two subsystems in the order of the list', async () => {
     const second: ModelSubsystem<{ n: number }> = { ...extra, id: 'second', inputs: ['second/add'] }
     const started = await start({ subsystems: [extra, second] })
-    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra', 'second'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'asset-files', 'extra', 'second'])
   })
 
   it('applies the inputs of each subsystem of the list', async () => {
@@ -622,7 +630,7 @@ describe('startConstruct with more model subsystems', () => {
 
   it('gives the same joined state as before with no option', async () => {
     const started = await start()
-    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'asset-files'])
   })
 })
 
@@ -1141,7 +1149,14 @@ describe('startConstruct with a product', () => {
     it('gives the hub the wrapped store in place of the store product, after the store and its byte index', async () => {
       const { seen, wrap } = counting()
       const started = await start({ wrapProduct: wrap })
-      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product'])
+      expect(Object.keys(started.hub.read())).toEqual([
+        'bytes',
+        'store',
+        'asset-files',
+        'product-bytes',
+        'product',
+        'product-asset-files',
+      ])
       expect((await setCount(client(started), '7')).ok).toBe(true)
       expect(seen).toEqual(['product/set-field'])
       expect(count(started)).toBe('7')
@@ -1158,7 +1173,7 @@ describe('startConstruct with a product', () => {
       const wrap = vi.fn((store: ModelSubsystem<Model>) => store)
       const started = await start({ product: undefined, wrapProduct: wrap })
       expect(wrap).not.toHaveBeenCalled()
-      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'asset-files'])
     })
 
     it('rejects a result with the ID store, and opens no server', async () => {
@@ -1605,7 +1620,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
   describe('wrapStore', () => {
     it('gives the hub the subsystems of the list in place of the store', async () => {
       const started = await start({ wrapStore: (store) => [marker, store], subsystems: [extra] })
-      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'marker', 'store', 'extra'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'marker', 'store', 'asset-files', 'extra'])
     })
 
     it('writes the part store with the storage subsystem', async () => {
@@ -1626,7 +1641,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
         return actual.serveHub(hub, serveOptions)
       })
       const started = await start({ subsystems: [extra] })
-      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'asset-files', 'extra'])
       expect(statusAtServe).toBe('created')
     })
   })

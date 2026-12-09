@@ -47,7 +47,7 @@ const RestartCallout = ({ restart }: { restart: readonly PackageRef[] }) => {
         <p className='break-words'>{`${restart.map((ref) => `${ref.name} (${ref.side})`).join(', ')} changed.`}</p>
         {product.length > 0 && <p>{`Press Stop and Run to load ${pronoun(product)} in the product.`}</p>}
         {workbench.length > 0 && (
-          <p>{`Restart the workbench to load ${pronoun(workbench)} in the workbench scripts.`}</p>
+          <p>{`Save a workbench script to load ${pronoun(workbench)} in the workbench scripts.`}</p>
         )}
       </div>
     </Callout>

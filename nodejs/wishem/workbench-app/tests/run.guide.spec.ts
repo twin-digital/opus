@@ -1,17 +1,20 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
+import { writeOnce } from './write-script.js'
+import { openTestLink } from './test-link.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-run-product')
 const statePath = join(productFolder, 'state.json')
 const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
 const countViewPath = join(import.meta.dirname, '..', '.e2e-run-views', 'Count.tsx')
+const badgeViewPath = join(countViewPath, '..', 'Badge.tsx')
 const LINK = e2eLink('run')
 const NO_PRODUCT_PAGE = `${e2eUrl('workbench')}/`
 const CONTROLS = ['Run', 'Stop', 'Pause', 'Resume', 'Step', 'Step back']
@@ -29,7 +32,7 @@ const poll = async (check: () => boolean, ms = 10_000) => {
  * A link client of the workbench, with an input port.
  */
 const workbenchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   return { link, port, entry }
@@ -103,8 +106,8 @@ test.afterEach(async () => {
 test('step 2: the page before a run shows the run bar and the zero state of the stage', async ({ page }) => {
   await page.goto('/')
   const { status, stage, area } = parts(page)
-  await expect(status).toHaveText('Not running')
-  await expect(stage).toContainText('Not running. Press Run to start the product.')
+  await expect(status).toHaveText('Stopped')
+  await expect(stage).toContainText('Stopped. Press Run to start the product.')
   await expect(area).not.toContainText('Tick')
   await expectEnabled(page, ['Run'])
   await expect(page.getByRole('navigation', { name: 'Entities' })).toBeVisible()
@@ -191,7 +194,7 @@ test('step 6: a clear of the color while play is paused keeps the count and send
   const pausedCount = await count(stage)
 
   const { link, entry } = await workbenchLink()
-  const play = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+  const play = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
     { id: 'guide-play', kind: 'input' },
   ])
   const applied: RecordedInput[] = []
@@ -261,7 +264,7 @@ test('steps 2, 3, 5, 6, 7: an edit of the entities while paused keeps the count 
       workbenchApplied.push(event.input)
     }
   })
-  const play = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+  const play = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
     { id: 'guide-play', kind: 'input' },
   ])
   const applied: RecordedInput[] = []
@@ -408,6 +411,10 @@ test('step 12: a viewport 390 pixels wide in dark mode has the run area above th
   await expect(page).toHaveScreenshot('run-narrow-dark.png')
 })
 
+// A mark that a reload of the page removes.
+const markPage = (page: Page) => page.evaluate(() => Reflect.set(window, 'wishemMark', true))
+const isMarked = (page: Page) => page.evaluate(() => Reflect.get(window, 'wishemMark') === true)
+
 // Last: each test from here edits a view file of the copy in `.e2e-run-views/`, and the dev server may keep the edit until it stops.
 test('step 12: an edit of a view of the product keeps the run state', async ({ page }) => {
   await startPaused()
@@ -438,26 +445,60 @@ test('a view of the product that throws shows the error box until the file is re
   expect(broken).not.toBe(original)
   const failure = stage.getByRole('group', { name: 'The view Count.tsx cannot be drawn.' })
   try {
-    await writeFile(countViewPath, broken)
+    await writeOnce(countViewPath, broken)
     await expect(failure).toBeVisible()
     await expect(picture).toBeVisible()
 
     await page.reload()
     await expect(failure).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Entities' })).toBeVisible()
+    await markPage(page)
     await control('Step').click()
     await expect.poll(tick).toBe(1)
     await expect(failure).toBeVisible()
 
-    await writeFile(countViewPath, original)
+    await writeOnce(countViewPath, original)
     await expect(stage).toContainText('Count 1')
     await expect(failure).toHaveCount(0)
+    expect(await isMarked(page)).toBe(true)
 
-    await writeFile(countViewPath, broken)
-    await expect(failure).toBeVisible()
+    // The watcher drops a change that follows another change of the file within 50 ms.
+    await expect(async () => {
+      await writeOnce(countViewPath, broken)
+      await expect(failure).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
     await control('Stop').click()
     await expect(status).toHaveText('Stopped')
   } finally {
-    await writeFile(countViewPath, original)
+    await writeOnce(countViewPath, original)
+  }
+})
+
+test('a component module of a product view that throws draws again after its repair', async ({ page }) => {
+  await startPaused()
+  await page.goto('/')
+  const { stage } = parts(page)
+  await expect(stage).toContainText('Count 0')
+  const original = await readFile(countViewPath, 'utf8')
+  const importing = `import Badge from './Badge.js'\n${original.replace('<p>Count {count}</p>', '<Badge count={count} />')}`
+  expect(importing).toContain('<Badge count={count} />')
+  const badge = (text: string) =>
+    `const Badge = ({ count }: { count: number }) => <p>${text}</p>\nexport default Badge\n`
+  const failure = stage.getByRole('group', { name: 'The view Count.tsx cannot be drawn.' })
+  try {
+    await writeOnce(badgeViewPath, badge('Badge {(undefined as any).value}'))
+    await writeOnce(countViewPath, importing)
+    await expect(failure).toBeVisible()
+    await page.reload()
+    await expect(failure).toBeVisible()
+    await markPage(page)
+
+    await writeOnce(badgeViewPath, badge('Badge {count}'))
+    await expect(stage).toContainText('Badge 0')
+    await expect(failure).toHaveCount(0)
+    expect(await isMarked(page)).toBe(true)
+  } finally {
+    await writeOnce(countViewPath, original)
+    await rm(badgeViewPath, { force: true })
   }
 })

@@ -1,18 +1,24 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { FOLDER_LINE } from '../tests/server-cleanup.ts'
 
 const scripts = join(import.meta.dirname, '..', 'scripts')
 const HELD_LINE = 'wishem: the start is held'
 const LINE_LIMIT_MS = 20000
 const EXIT_LIMIT_MS = 20000
 
-// No other test file starts `--stage-fit`, so each new folder is from this run.
-const stageFitFolders = () =>
-  readdirSync(join(scripts, '..')).filter((name) => /^\.e2e-stage-fit-(?:[a-z-]+-)?[A-Za-z0-9]{6}$/.test(name))
+/**
+ * The new folders that a server names in its output.
+ */
+const newFolders = (output: string) =>
+  output
+    .split('\n')
+    .filter((line) => line.startsWith(FOLDER_LINE))
+    .map((line) => line.slice(FOLDER_LINE.length))
 
 /**
  * Rejects when the promise does not settle within the limit.
@@ -123,13 +129,16 @@ describe('a terminate signal that arrives during the start of a script', () => {
       script === 'start.ts' ?
         ['--port', '0', '--hub-port', '0', '--no-view-types']
       : ['--stage-fit', '--port', '0', '--model-copy', join(state.copy, signal)]
-    const before = stageFitFolders()
     const started = run(script, args)
     await within(started.held, LINE_LIMIT_MS, () => `the hold line:\n${started.output()}`)
 
     started.child.kill(signal)
 
     expect(await within(started.exit, EXIT_LIMIT_MS, () => `the exit:\n${started.output()}`)).toBe(0)
-    expect(stageFitFolders()).toEqual(before)
+    const folders = newFolders(started.output())
+    if (script === 'e2e-server.ts') {
+      expect(folders).toContainEqual(expect.stringContaining('.e2e-stage-fit-model-'))
+    }
+    expect(folders.filter((folder) => existsSync(folder))).toEqual([])
   })
 })

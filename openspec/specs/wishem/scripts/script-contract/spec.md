@@ -1238,3 +1238,61 @@ The result of a task SHALL be able to hold `newAssets` beside its props and `thr
 
 - **WHEN** a task returns a new asset with no `components`, or with `product: 'yes'`
 - **THEN** the type check fails
+
+### Requirement: The types of eachImage
+
+`@thrashplay/wishem-scripts` SHALL export the types `ImageListItem`, `ImageResult`, `EachImageOptions`, and `EachImage` of the design. `TaskContext` SHALL have the member `eachImage` of the type `EachImage`. `ImageListItem` SHALL be the item type of the generated `Props` of an `image-list` field, so a prop of that type is a valid first argument, and the result is a valid value of an `image-list` field in a write through a reference. The context of a pure handler SHALL have no `eachImage`.
+
+#### Scenario: A task that pushes a list
+
+- **WHEN** a script has `changed: task(async ({ images }, { eachImage }) => ({ through: { target: { images: await eachImage(images, () => ({ notes: { seen: true } })) } } }))` with `Script<Props, never, Refs>`, where `images` and `target.images` have the list type of the items
+- **THEN** the type check passes
+
+#### Scenario: A result with a hash for an image
+
+- **WHEN** the function of `eachImage` returns `{ image: 'H1' }`
+- **THEN** the type check fails
+
+#### Scenario: A pure handler
+
+- **WHEN** a handler that is not a task reads `eachImage` of its context
+- **THEN** the type check fails
+
+### Requirement: The context gives a component of an asset
+
+The context of a handler and of a task SHALL give the lookup `assetComponent(asset, componentType)`. It SHALL give the first enabled component of that type in the enabled asset with that ID, from the assets of the model of the store of the script, with the writes of the earlier handlers of the same input. The result SHALL be frozen and SHALL hold `id`, `asset`, `componentType`, and `fields`: the value of each field by its label, with the first field of each label.
+
+#### Scenario: The image of a candidate
+
+- **WHEN** the workbench has the asset `A` with an `Image` component `C` whose field `bytes` holds `H1` and whose field `prompt` holds `a small red fox`, and a task of the workbench calls `assetComponent(A, <Image>)`
+- **THEN** the result is `{ id: C, asset: A, componentType: <Image>, fields: { bytes: H1, prompt: 'a small red fox' } }`, and the result and its `fields` are frozen
+
+#### Scenario: A pure handler reads a component of an asset
+
+- **WHEN** a `changed` handler calls `assetComponent` with the ID of an asset of its model that has an enabled component of the type
+- **THEN** the handler gets the frozen result
+
+#### Scenario: A field with no value
+
+- **WHEN** the `Image` type has the field `prompt`, and the component of the asset has no value for it
+- **THEN** `fields` has no key `prompt`
+
+#### Scenario: No value
+
+- **WHEN** a handler calls `assetComponent` with the ID of no asset, of a disabled asset, or of an asset with no enabled component of the type
+- **THEN** the result is `undefined`, and the lookup throws no error
+
+#### Scenario: Two fields with one label
+
+- **WHEN** the type has two fields with the label `prompt`
+- **THEN** `fields.prompt` is the value of the first of them
+
+#### Scenario: An asset of a different model
+
+- **WHEN** a task of the workbench calls `assetComponent` with the ID of an asset of the product
+- **THEN** the result is `undefined`
+
+#### Scenario: A candidate of an earlier task result
+
+- **WHEN** a task result adds the asset `A`, and a later task of the workbench calls `assetComponent(A, <Image>)`
+- **THEN** the result gives the component of `A`

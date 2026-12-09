@@ -5,8 +5,9 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isCodeFileName } from '@thrashplay/wishem-core'
 import { readCodeFile } from './code-file.js'
+import { deniedFolder, deniedPackage } from './denied-package.js'
 import { errorText } from './error-text.js'
-import { packageFolderOf, sidePackageFolders } from './packages.js'
+import { linkedPackageFolders, packageFolderOf, sidePackageFolders, type ScriptSide } from './packages.js'
 import { inScript } from './script-errors.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
 import { ScriptError, type ScriptScope, type ScriptSource } from './types.js'
@@ -49,18 +50,53 @@ const realPathOrUndefined = (path: string): string | undefined => {
 }
 
 /**
+ * The project root and the side of a folder `<root>/<side>/scripts`, or `undefined`.
+ */
+const projectSide = (folder: string): { root: string; side: ScriptSide } | undefined => {
+  const sideFolder = dirname(resolve(folder))
+  const side = basename(sideFolder)
+  if (basename(resolve(folder)) !== 'scripts' || (side !== 'product' && side !== 'workbench')) {
+    return undefined
+  }
+  return { root: dirname(sideFolder), side }
+}
+
+const NEW_PACKAGE_TEXT: Record<ScriptSide, (name: string) => string> = {
+  product: (name) =>
+    `The package ${name} was installed after the start of play. ` +
+    `Play starts again to load ${name} when no task runs and no fault is held.`,
+  workbench: (name) =>
+    `The package ${name} was installed after the start of the workbench scripts. ` +
+    `Restart the workbench to load ${name}.`,
+}
+
+/**
+ * The text for a refused read of a package folder of the side of the scripts folder, or `undefined`.
+ */
+const newPackageText = (folder: string, error: unknown): string | undefined => {
+  const project = projectSide(folder)
+  const name = deniedPackage(error)
+  const packageFolder = deniedFolder(error)
+  if (project === undefined || name === undefined || packageFolder === undefined) {
+    return undefined
+  }
+  if (!linkedPackageFolders(project.root, project.side).has(packageFolder)) {
+    return undefined
+  }
+  return NEW_PACKAGE_TEXT[project.side](name)
+}
+
+/**
  * The real folder of the first package in the stack frames of the error (else in its message) that the side of the
  * scripts folder links. Gives `undefined` for a path of another place, and for a value that throws when it is read.
  */
 const failedPackage = (folder: string, error: unknown): string | undefined => {
   try {
-    const sideFolder = dirname(resolve(folder))
-    const side = basename(sideFolder)
-    if (basename(resolve(folder)) !== 'scripts' || (side !== 'product' && side !== 'workbench')) {
+    const project = projectSide(folder)
+    if (project === undefined) {
       return undefined
     }
-    const projectRoot = dirname(sideFolder)
-    const allowed = sidePackageFolders(projectRoot, side)
+    const allowed = sidePackageFolders(project.root, project.side)
     if (allowed.size === 0) {
       return undefined
     }
@@ -139,7 +175,7 @@ export const readScriptSources = async (
       const url = `${pathToFileURL(join(folder, codeFile)).href}?load=${token}`
       code = await inScript(scope, () => import(/* @vite-ignore */ url) as Promise<unknown>)
     } catch (error) {
-      const text = inScript(scope, () => errorText(error))
+      const text = inScript(scope, () => newPackageText(folder, error) ?? errorText(error))
       const packageFolder = inScript(scope, () => failedPackage(folder, error))
       throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${text}`, { packageFolder })
     } finally {
