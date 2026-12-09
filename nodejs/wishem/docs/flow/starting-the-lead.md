@@ -44,23 +44,33 @@ To continue the same session after a stop of the terminal, run the same command 
 
 The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook refuses a general-purpose dispatch with the role of a custom agent. See [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook).
 
-1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged. The commands extract the new copy to a temporary folder next to `flow-main`, and then swap it in with renames. A hook that runs during the refresh finds a full copy: the folder `flow-main` is never empty and never half written. The new copy has only the files of `main`, so a file that `main` no longer has does not stay.
+1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged. `<state>/flow-main` is a symlink to a versioned folder `flow-main-<UTC time>`. The commands extract the new copy to a new versioned folder, check it, and then switch the symlink with one atomic rename. A hook that runs during the refresh reads the old copy or the new copy, never a missing or half written one. The new copy has only the files of `main`, so a file that `main` no longer has does not stay. `<state>` is `/workspace/.agent/wishem`.
 
    ```bash
    STATE=/workspace/.agent/wishem
-   rm -rf "$STATE/flow-main.new" "$STATE/flow-main.old"
-   mkdir -p "$STATE/flow-main.new"
+   NEW="flow-main-$(date -u +%Y%m%dT%H%M%SZ)"
+   mkdir -p "$STATE/$NEW"
    git -C /workspace/opus fetch -q origin main
    git -C /workspace/opus archive origin/main nodejs/wishem/docs/flow-scripts nodejs/wishem/docs/flow/agents \
-     | tar -x -C "$STATE/flow-main.new"
-   node "$STATE/flow-main.new/nodejs/wishem/docs/flow-scripts/agents.mjs" > /dev/null || exit 1
-   if [ -d "$STATE/flow-main" ]; then mv "$STATE/flow-main" "$STATE/flow-main.old"; fi
-   mv "$STATE/flow-main.new" "$STATE/flow-main"
-   rm -rf "$STATE/flow-main.old"
+     | tar -x -C "$STATE/$NEW"
+   node "$STATE/$NEW/nodejs/wishem/docs/flow-scripts/agents.mjs" > /dev/null || exit 1
+   ln -sfn "$NEW" "$STATE/flow-main.tmp" && mv -T "$STATE/flow-main.tmp" "$STATE/flow-main"
+   for d in "$STATE"/flow-main-*; do [ "$(basename "$d")" = "$NEW" ] || rm -rf "$d"; done
    node "$STATE/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs" > /dev/null && echo "agents ok"
    ```
 
-   If the extraction or the check of `flow-main.new` fails, the commands stop and `flow-main` stays as it was. The two `mv` commands are the only change to `flow-main`. Run these commands while the lead session does not run, when it is possible.
+   If the extraction or the check of the new folder fails, the commands stop and `flow-main` stays as it was. The `mv -T` command is the one change to `flow-main`. It is one rename, so the name `flow-main` always points to a full copy.
+
+   **One-time conversion.** If `<state>/flow-main` is a real folder (not a symlink), run these commands once, before the commands above. They rename the folder to a versioned name and make the symlink. A hook that runs between the two commands finds no `flow-main`, so run them while the lead session does not run.
+
+   ```bash
+   STATE=/workspace/.agent/wishem
+   if [ -d "$STATE/flow-main" ] && [ ! -L "$STATE/flow-main" ]; then
+     OLD="flow-main-$(date -u +%Y%m%dT%H%M%SZ)-old"
+     mv -T "$STATE/flow-main" "$STATE/$OLD"
+     ln -sfn "$OLD" "$STATE/flow-main.tmp" && mv -T "$STATE/flow-main.tmp" "$STATE/flow-main"
+   fi
+   ```
 
 2. **Put the entries of the hook in the settings file.** The owner or the concierge adds these entries to the object `hooks` of `/workspace/.agent/wishem/lead-settings.json`. The lead agent does not change a settings file.
 
