@@ -1,5 +1,7 @@
 export { Renderer } from './Renderer.js'
 export type { PortReader, RendererProps } from './Renderer.js'
+export { browserFrames } from './frames.js'
+export type { FrameSource } from './frames.js'
 export { collectViews, ViewCollectionError } from './collect-views.js'
 export type { CollectedView, ViewProps, ViewTable } from './collect-views.js'
 export { guardViews, isGuardedError, reportUnguarded } from './view-guard.js'

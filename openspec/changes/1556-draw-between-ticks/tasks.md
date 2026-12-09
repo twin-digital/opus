@@ -37,9 +37,9 @@ Read: design.md D3, D4, "Interfaces", "Data Model", "The flow of one tick", "Tes
 Files: `renderer-react/src/frames.ts`, `renderer-react/src/frames.test.ts`, `renderer-react/src/motion.ts`, `renderer-react/src/motion.test.ts`, `renderer-react/src/index.ts`, `renderer-react/src/index.test.ts`
 Interfaces: consumes `FieldDefinition.smooth`. Produces `FrameSource`, `browserFrames`, `timePointOf`, `nextMotion`, `valueAt`, and `createMotionStore` (Task 4 uses them).
 
-- [ ] 3.1 Write `motion.test.ts` first, with fixed times, for each scenario of the requirements of the blend and of the jump (half of a tick, the end, a late tick, a field that jumps, a step back with a restored value that differs from the drawn value and from the value before, a write while paused, a write of a different component, a stop and a start, no part `time`, a component that is new, a value that was not a number, a time `t` before `start` that gives `from`). Write the tests of `createMotionStore` with a fake port and a fake frame source: one request while a blend runs, no request with no blend, a cancel at `close`. Show the failing run.
-- [ ] 3.2 Write `frames.ts` (`browserFrames`) and `motion.ts` (D3, D4). `motion.ts` reads the part `time` as data and imports no `@thrashplay/wishem-clock`.
-- [ ] 3.3 Export `FrameSource` and `browserFrames` from `src/index.ts`, and update `index.test.ts`. Run typecheck, lint, and test of `@thrashplay/wishem-renderer-react`.
+- [x] 3.1 Write `motion.test.ts` first, with fixed times, for each scenario of the requirements of the blend and of the jump (half of a tick, the end, a late tick, a field that jumps, a step back with a restored value that differs from the drawn value and from the value before, a write while paused, a write of a different component, a stop and a start, no part `time`, a component that is new, a value that was not a number, a time `t` before `start` that gives `from`). Write the tests of `createMotionStore` with a fake port and a fake frame source: one request while a blend runs, no request with no blend, a cancel at `close`. Show the failing run.
+- [x] 3.2 Write `frames.ts` (`browserFrames`) and `motion.ts` (D3, D4). `motion.ts` reads the part `time` as data and imports no `@thrashplay/wishem-clock`.
+- [x] 3.3 Export `FrameSource` and `browserFrames` from `src/index.ts`, and update `index.test.ts`. Run typecheck, lint, and test of `@thrashplay/wishem-renderer-react`.
 
 ## Task 4: The renderer draws between two ticks
 
