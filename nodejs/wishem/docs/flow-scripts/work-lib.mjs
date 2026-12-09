@@ -291,7 +291,7 @@ const ghLines = async (path, jq, paginate) => {
 const ISSUE =
   '{number, title, state_reason, closed_at, type: .type.name, milestone: (if .milestone then {number: .milestone.number, title: .milestone.title} else null end)}'
 
-/** Reads GitHub with REST only: about 8 calls in all. */
+/** Reads GitHub with REST only: 5 calls. A call with `--paginate` makes one request for each page. */
 export const githubWork = async () => {
   if (process.env.WISHEM_NO_GITHUB) return { milestones: [], openIssues: [], closedIssues: [], pulls: [], ready: [] }
   const [milestones, openIssues, closedIssues, pulls, ready] = await Promise.all([
@@ -398,8 +398,12 @@ export const buildSnapshot = async ({
 /** Reads the snapshot, or null. */
 export const readSnapshot = (dir = WORK_DIR) => readJson(join(dir, 'state.json'))
 
-/** Starts a build in the background when the snapshot is older than `maxAgeMs`. It does not wait. */
+/**
+ * Starts a build in the background when the snapshot is older than `maxAgeMs`. It does not wait.
+ * It starts nothing when `WISHEM_NO_WORK_BUILD` is set (tests).
+ */
 export const refreshInBackground = (dir = WORK_DIR, maxAgeMs = SNAPSHOT_EVERY) => {
+  if (process.env.WISHEM_NO_WORK_BUILD) return false
   const snapshot = readSnapshot(dir)
   if (snapshot && Date.now() - snapshot.at < maxAgeMs) return false
   const child = spawn(process.execPath, [join(import.meta.dirname, 'work-state.mjs'), 'build'], {

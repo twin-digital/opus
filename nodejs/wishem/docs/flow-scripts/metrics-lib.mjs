@@ -386,7 +386,7 @@ export const githubSeries = async (now = Date.now()) => {
 }
 
 /** Keeps the metrics fresh in the background: transcripts and files each 2 min, GitHub each 10 min. */
-export const makeMetrics = (stateDir) => {
+export const makeMetrics = (stateDir, { fetchGithub = githubSeries, root } = {}) => {
   let local = null,
     github = { closed: [], opened: [], merged: [] },
     githubAt = 0,
@@ -395,7 +395,12 @@ export const makeMetrics = (stateDir) => {
   const refreshLocal = () => {
     const now = Date.now()
     try {
-      local = { ...transcriptSeries(scan({ stateDir, now }), now), ...fileSeries(stateDir, now), at: now, error: null }
+      local = {
+        ...transcriptSeries(scan({ stateDir, root, now }), now),
+        ...fileSeries(stateDir, now),
+        at: now,
+        error: null,
+      }
     } catch (error) {
       local = { ...local, error: error.message }
     }
@@ -404,7 +409,7 @@ export const makeMetrics = (stateDir) => {
     if (busy) return
     busy = true
     try {
-      github = await githubSeries()
+      github = await fetchGithub()
       githubAt = Date.now()
       githubError = null
     } catch (error) {

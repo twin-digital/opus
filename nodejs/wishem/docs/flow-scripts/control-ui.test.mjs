@@ -1,8 +1,14 @@
 // Usage: node --test control-ui.test.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { ENV, fresh } from './control-fixture.mjs'
+
+// The metrics scan reads transcripts under HOME: a test gives it an empty home.
+process.env.HOME = mkdtempSync(join(tmpdir(), 'ui-home-'))
 
 test('the page reads with no token, and it writes only with the token and the right host', async () => {
   Object.assign(process.env, ENV, { WISHEM_STATE_DIR: fresh() })
@@ -41,5 +47,29 @@ test('the page reads with no token, and it writes only with the token and the ri
     assert.equal(other.statusCode, 403)
   } finally {
     server.close()
+  }
+})
+
+test('the page gives the work snapshot at /api/work and the metrics at /api/metrics', async () => {
+  const state = process.env.WISHEM_STATE_DIR
+  mkdirSync(join(state, 'work'), { recursive: true })
+  writeFileSync(join(state, 'work/state.json'), JSON.stringify({ at: 5, current: [{ number: 77 }], leftovers: [] }))
+  const { makeServer } = await import('./control-ui.mjs')
+  const server = makeServer('secret', 0)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  server.close()
+  const live = makeServer('secret', port)
+  await new Promise((resolve) => live.listen(port, '127.0.0.1', resolve))
+  try {
+    const work = await (await fetch(`http://127.0.0.1:${port}/api/work`)).json()
+    assert.deepEqual([work.current[0].number, work.loading, work.localAt], [77, false, 5])
+    const metrics = await (await fetch(`http://127.0.0.1:${port}/api/metrics`)).json()
+    assert.equal(metrics.days, 14)
+    assert.ok(Array.isArray(metrics.github.closed))
+    assert.equal(metrics.error, null)
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/work`, { method: 'POST' })).status, 404)
+  } finally {
+    live.close()
   }
 })

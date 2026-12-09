@@ -1,9 +1,9 @@
 // Usage: node --test work-lib.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
 test('work: tasks.md gives the state of each task and the current task', async () => {
@@ -132,10 +132,14 @@ test('work: the flags of an issue, and the snapshot lines', async () => {
   assert.equal(snapshotLines(null)[0].startsWith('WORK: no snapshot'), true)
 })
 
-test('work: a build writes the snapshot, uses the GitHub cache, and lists leftover worktrees', async () => {
+test('work: a build writes the snapshot, uses the GitHub cache, and lists leftover worktrees', async (t) => {
   const { buildSnapshot, readSnapshot } = await import('./work-lib.mjs')
   const dir = mkdtempSync(join(tmpdir(), 'work-'))
   const repoDir = mkdtempSync(join(tmpdir(), 'repo-'))
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(repoDir, { recursive: true, force: true })
+  })
   spawnSync('git', ['init', '-q', repoDir])
   spawnSync('git', [
     '-C',
@@ -177,4 +181,96 @@ test('work: a build writes the snapshot, uses the GitHub cache, and lists leftov
   )
   await buildSnapshot({ dir, repoDir, fetchGithub, githubMaxAgeMs: 0, now: Date.now() + 1 })
   assert.equal(calls, 2)
+})
+
+test('work: DONE-NOT-LANDED does not depend on a pull request', async () => {
+  const { flagsFor } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const done = [{ n: '1', title: 'A', done: 1, total: 1, state: 'done' }]
+  const issue = { number: 9, tasks: done, summary: { done: 1, current: null }, lastMs: now - 7 * 3_600_000 }
+  assert.deepEqual(flagsFor({ ...issue, pulls: [] }, now), ['DONE-NOT-LANDED'])
+  assert.deepEqual(flagsFor({ ...issue, pulls: [{ number: 9 }] }, now), ['DONE-NOT-LANDED'])
+})
+
+test('work: the lines show at most `max` flagged issues and count the rest', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const flagged = (number) => ({
+    number,
+    title: 'T',
+    flags: ['STALE'],
+    tasks: [],
+    summary: null,
+    lastMs: now,
+    pulls: [{ number: 5 }, { number: 6 }],
+  })
+  const snapshot = { at: now, current: [1, 2, 3, 4].map(flagged), leftovers: [] }
+  const lines = snapshotLines(snapshot, { now, max: 2 })
+  assert.equal(lines.length, 4)
+  assert.match(lines[1], /^- STALE #1 T \(no tasks\.md, last commit 0 h, PR #5 #6\)$/)
+  assert.equal(lines[3], '- 2 more flagged: node work-state.mjs lines --max 100')
+  assert.equal(snapshotLines(snapshot, { now, max: 4 }).length, 5)
+  assert.equal(
+    snapshotLines(snapshot, { now, max: 4 }).some((line) => /more flagged/.test(line)),
+    false,
+  )
+})
+
+test('work: the GitHub data is cached for 10 minutes', async () => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'work-'))
+  const repoDir = mkdtempSync(join(tmpdir(), 'repo-'))
+  try {
+    let calls = 0
+    const fetchGithub = async () => {
+      calls++
+      return {}
+    }
+    const start = Date.parse('2026-12-09T00:00:00Z')
+    const minutes = (count) => start + count * 60_000
+    await buildSnapshot({ dir, repoDir, fetchGithub, now: start })
+    await buildSnapshot({ dir, repoDir, fetchGithub, now: minutes(9) })
+    assert.equal(calls, 1)
+    await buildSnapshot({ dir, repoDir, fetchGithub, now: minutes(11) })
+    assert.equal(calls, 2)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(repoDir, { recursive: true, force: true })
+  }
+})
+
+test('work: GitHub is read with REST only', async () => {
+  const { githubWork } = await import('./work-lib.mjs')
+  mkdirSync('.superpowers', { recursive: true })
+  const dir = resolve(mkdtempSync(join('.superpowers', 'fake-gh-')))
+  const log = join(dir, 'calls.log')
+  writeFileSync(
+    join(dir, 'gh'),
+    `#!/usr/bin/env node\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n')\n`,
+  )
+  chmodSync(join(dir, 'gh'), 0o755)
+  const saved = { PATH: process.env.PATH, WISHEM_NO_GITHUB: process.env.WISHEM_NO_GITHUB }
+  delete process.env.WISHEM_NO_GITHUB
+  process.env.PATH = `${dir}:${saved.PATH}`
+  try {
+    await githubWork()
+  } finally {
+    process.env.PATH = saved.PATH
+    if (saved.WISHEM_NO_GITHUB !== undefined) process.env.WISHEM_NO_GITHUB = saved.WISHEM_NO_GITHUB
+  }
+  const calls = readFileSync(log, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  rmSync(dir, { recursive: true, force: true })
+  assert.equal(calls.length, 5)
+  for (const args of calls) {
+    assert.equal(args[0], 'api')
+    assert.ok(args.includes('-X') && args[args.indexOf('-X') + 1] === 'GET', args.join(' '))
+    assert.match(args[args.indexOf('GET') + 1], /^repos\/twin-digital\/opus\//)
+    assert.equal(
+      args.some((arg) => /graphql/i.test(arg)),
+      false,
+    )
+  }
 })

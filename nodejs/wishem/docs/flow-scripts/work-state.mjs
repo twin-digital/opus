@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // The snapshot of the work: the issues in work, their tasks, the flags. Usage: node work-state.mjs <command>
 //   build                 build work/state.json now (GitHub from the cache when it is younger than 10 minutes)
-//   lines [--max <n>]     the summary line and one line for each flagged issue (default: at most 10)
+//   lines [--max <n>]     the summary line and one line for each flagged issue (default: 8, so at most 10 lines)
 //   json                  print the snapshot
-// The snapshot comes from the worktrees and the open pull requests. GitHub: REST only.
+// The snapshot comes from the worktrees, and from GitHub: the milestones, the open and closed issues, the open
+// pull requests, and the label autonomous:ready. GitHub: REST only.
 import { buildSnapshot, readSnapshot, snapshotLines } from './work-lib.mjs'
 
 const [command, ...rest] = process.argv.slice(2)
 const at = rest.indexOf('--max')
-const max = at >= 0 ? Number(rest[at + 1]) : 10
+const max = at >= 0 ? Number(rest[at + 1]) : 8
 
 if (command === 'build') {
   const snapshot = await buildSnapshot()
@@ -19,7 +20,7 @@ if (command === 'build') {
     if (snapshot.githubError || snapshot.localError) process.exitCode = 1
   }
 } else if (command === 'lines') {
-  console.log(snapshotLines(readSnapshot(), { max: Number.isFinite(max) ? max : 10 }).join('\n'))
+  console.log(snapshotLines(readSnapshot(), { max: Number.isFinite(max) ? max : 8 }).join('\n'))
 } else if (command === 'json') {
   console.log(JSON.stringify(readSnapshot(), null, 2))
 } else {
