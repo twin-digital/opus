@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import type { InputProblem, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
-import { missingPackages, outsideLinks, scriptPackages } from '@thrashplay/wishem-scripts/node'
+import { installedVersions, missingPackages, outsideLinks, scriptPackages } from '@thrashplay/wishem-scripts/node'
 import type { PackageLink, SideReadPaths } from '@thrashplay/wishem-scripts/node'
 import type { ReloadResult, ScriptDigests, UpdatePart } from '@thrashplay/wishem-update'
 import { projectLinks, scriptProcessOptions } from '../script-process.js'
@@ -126,7 +126,8 @@ export interface ScriptHost {
    */
   readonly tasks: TaskProcess
   /**
-   * The names of the packages of the side whose slot the current process does not read.
+   * The names of the packages of the side that need a new process: the current process does not read the slot,
+   * or the installed version changed after the start of the process.
    */
   missingPackages(): string[]
   /**
@@ -181,11 +182,23 @@ const kill = (pid: number): void => {
 type StartReply = Extract<HostReply, { type: 'ready' | 'start-failed' }>
 
 /**
+ * The installed version of each package of the side of a scripts folder.
+ */
+const sideVersions = (folder: string): Readonly<Record<string, string>> => {
+  const packages = scriptPackages(folder)
+  return packages === undefined ? {} : installedVersions(packages.root)[packages.side]
+}
+
+/**
  * One script process that the host forked.
  */
 interface ScriptChild {
   bridge: Bridge<HostRequest, HostReply>
   readPaths: SideReadPaths | undefined
+  /**
+   * The result of `sideVersions` at the fork.
+   */
+  versions: Readonly<Record<string, string>>
   ready: Promise<StartReply>
   /**
    * Resolves `ready` with `start-failed`. Has no effect after the answer of the process.
@@ -220,6 +233,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   let current: {
     bridge: Bridge<HostRequest, HostReply>
     readPaths: SideReadPaths | undefined
+    versions: Readonly<Record<string, string>>
     pid: number
     /**
      * The version of the loaded set.
@@ -272,6 +286,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       ...(links === undefined ? {} : { links }),
       ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
     })
+    const versions = sideVersions(options.folder)
     const bridge = startBridge<HostRequest, HostReply>({ modulePath: PROCESS_FILE, execArgv, env })
     bridges.add(bridge)
     if (readPaths?.warning !== undefined) {
@@ -291,6 +306,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     return {
       bridge,
       readPaths,
+      versions,
       ready,
       fail: (message) => {
         answer({ type: 'start-failed', message })
@@ -334,7 +350,14 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   }
 
   const initialChild = launch(options.links)
-  current = { bridge: initialChild.bridge, readPaths: initialChild.readPaths, pid: 0, version: 1, byDigests: new Set() }
+  current = {
+    bridge: initialChild.bridge,
+    readPaths: initialChild.readPaths,
+    versions: initialChild.versions,
+    pid: 0,
+    version: 1,
+    byDigests: new Set(),
+  }
   post(initialChild)
   let first: StartReply
   try {
@@ -458,6 +481,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
           current = {
             bridge: next.bridge,
             readPaths: next.readPaths,
+            versions: next.versions,
             pid: reply.pid,
             version: reply.version,
             byDigests: new Set(earlier.map(([version]) => version).filter((version) => version !== reply.version)),
@@ -506,7 +530,11 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       if (packages === undefined || current.readPaths === undefined || outsideLinks(packages.root).length > 0) {
         return []
       }
-      return missingPackages(packages, current.readPaths)
+      // Node.js keeps the real path of a package link, so only a new process loads a changed version.
+      const changed = Object.entries(installedVersions(packages.root)[packages.side])
+        .filter(([name, version]) => Object.hasOwn(current.versions, name) && current.versions[name] !== version)
+        .map(([name]) => name)
+      return [...new Set([...missingPackages(packages, current.readPaths), ...changed])].sort()
     },
     isCurrentScan,
     restart,

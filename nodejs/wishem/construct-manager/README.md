@@ -342,9 +342,9 @@ A forged answer of a script process can also write into the product. The permiss
 
 ### The restart of the script process
 
-A running process does not read a package that an install adds after its start. A restart gives a new script process and a new task process with new read paths. The hub, its record, and the subsystem `update` stay. `attachScriptHost` does the restart at a load of the scripts. The calls below are the contract of the host.
+A running process does not read a package that an install adds after its start. It also keeps the version of a package that it imported, because Node.js keeps the real path of the package link. A restart gives a new script process and a new task process with new read paths. The hub, its record, and the subsystem `update` stay. `attachScriptHost` does the restart at a load of the scripts. The calls below are the contract of the host.
 
-`missingPackages()` gives the names of the packages of the side whose slot folder the current process does not read. A changed version of a package is a new slot. The result is `[]` for a folder that is not in a project, for a process that reads `node_modules/.pnpm`, and for a project with a link out of the project.
+`missingPackages()` gives the names of the packages of the side that need a new process: each package whose slot folder the current process does not read, and each package whose installed version changed after the start of the process. A process that reads `node_modules/.pnpm` reads each slot. The result is `[]` for a folder that is not in a project and for a project with a link out of the project.
 
 ```ts
 const reload = await host.restart(part.version)

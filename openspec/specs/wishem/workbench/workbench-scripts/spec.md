@@ -591,7 +591,7 @@ A task of a workbench script SHALL be able to add a candidate asset to the workb
 
 ### Requirement: The workbench script process starts again after an install
 
-At a load of the scripts, the workbench SHALL start a new workbench script process and a new task process when its side has a package whose slot folder the read paths of the process do not hold, no task of the task process runs, and the part `update` holds no fault. The hub, its record, and its parts SHALL stay. The workbench SHALL print `wishem: the workbench scripts started again in the process <pid> to load <names>.`
+At a load of the scripts, the workbench SHALL start a new workbench script process and a new task process when its side has a package whose slot folder the read paths of the process do not hold, or a package whose installed version changed after the start of the process, no task of the task process runs, and the part `update` holds no fault. The hub, its record, and its parts SHALL stay. The workbench SHALL print `wishem: the workbench scripts started again in the process <pid> to load <names>.`
 
 #### Scenario: A package added to the workbench
 
@@ -607,6 +607,11 @@ At a load of the scripts, the workbench SHALL start a new workbench script proce
 
 - **WHEN** the workbench script process loaded `png` 1.0.0 at its start, an install changes `png` to 2.0.0, and a person then saves `AppBar.ts`
 - **THEN** the workbench script process has a new process id, the terminal shows the line with `png`, and the scripts import `png` 2.0.0
+
+#### Scenario: A changed version in a slot that the process reads
+
+- **WHEN** the read paths of the process hold the slot of `png` 2.0.0 or `node_modules/.pnpm`, the process loaded `png` 1.0.0, an install changes `png` to 2.0.0, and a person then saves `AppBar.ts`
+- **THEN** the workbench script process has a new process id, and the scripts import `png` 2.0.0
 
 #### Scenario: A task runs at the load
 
