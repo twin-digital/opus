@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateModel } from '@thrashplay/wishem-core'
 import type { Problem } from '@thrashplay/wishem-core'
-import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
+import { locateProblems, modelRowMessage, readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 import { comp } from './test/components.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
@@ -284,5 +284,182 @@ describe('toAbsoluteSources', () => {
   it('keeps a problem with no source', () => {
     const problems = [problem()]
     expect(toAbsoluteSources(problems, '/models/one')).toStrictEqual(problems)
+  })
+})
+
+describe('the position of a parse failure', () => {
+  let folder: string
+
+  beforeEach(async () => {
+    folder = await mkdtemp(path.join(tmpdir(), 'wishem-folder-'))
+  })
+
+  afterEach(async () => {
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  const failureOf = async (text: string) => {
+    await writeFile(path.join(folder, 'state.json'), text)
+    const result = await readModelFolder(folder)
+    return result.problems[0]
+  }
+
+  it('gives the line and the column of a missing comma', async () => {
+    const problem = await failureOf('{\n  "entities": [\n    { "id": "a" }\n    { "id": "b" }\n  ]\n}\n')
+    expect(problem).toMatchObject({ source: 'state.json', line: 4, column: 5 })
+  })
+
+  it('gives the line and the column of an unclosed string', async () => {
+    const problem = await failureOf('{\n  "entities": "abc')
+    expect(problem).toMatchObject({ source: 'state.json', line: 2, column: 15 })
+  })
+
+  it('gives the line 1 and the column 1 of an empty file', async () => {
+    const problem = await failureOf('')
+    expect(problem).toMatchObject({ source: 'state.json', line: 1, column: 1 })
+  })
+
+  it('gives the position of a definition file that is not valid', async () => {
+    await writeFile(path.join(folder, 'state.json'), '{ "entities": [] }')
+    await mkdir(path.join(folder, 'definitions'))
+    await writeFile(path.join(folder, 'definitions', 'a.json'), '{\n  "id": 1,\n  "label": }\n')
+    const result = await readModelFolder(folder)
+    expect(result.problems[0]).toMatchObject({ source: path.join('definitions', 'a.json'), line: 3, column: 12 })
+  })
+
+  it('refuses a comment and a trailing comma with a position', async () => {
+    expect(await failureOf('{ "entities": [] // x\n}')).toMatchObject({ line: 1 })
+    expect(await failureOf('{ "entities": [],\n}')).toMatchObject({ line: 2 })
+  })
+
+  it('keeps the text of the message', async () => {
+    const problem = await failureOf('{')
+    expect(problem.message).toContain('the text is not valid JSON')
+  })
+})
+
+describe('the row text of a file that cannot be read', () => {
+  let folder: string
+
+  beforeEach(async () => {
+    folder = await mkdtemp(path.join(tmpdir(), 'wishem-folder-'))
+  })
+
+  afterEach(async () => {
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  it('gives no path for a file that cannot be read', async () => {
+    await mkdir(path.join(folder, 'state.json'))
+    const result = await readModelFolder(folder)
+    expect(modelRowMessage(result.problems[0])).toBe('the file cannot be read (EISDIR)')
+  })
+
+  it('gives no path for a model folder that does not exist', async () => {
+    const result = await readModelFolder(path.join(folder, 'nope'))
+    expect(modelRowMessage(result.problems[0])).toBe('the model folder does not exist')
+  })
+
+  it('gives no line in the text of a parse failure', () => {
+    const problem: Problem = {
+      severity: 'error',
+      message: 'the text is not valid JSON (line 4)',
+      path: [],
+      source: 'state.json',
+    }
+    expect(modelRowMessage(problem)).toBe('the text is not valid JSON')
+  })
+
+  it('keeps each other message', () => {
+    const problem: Problem = { severity: 'error', message: 'the file does not exist', path: [], source: 'state.json' }
+    expect(modelRowMessage(problem)).toBe('the file does not exist')
+  })
+})
+
+describe('locateProblems', () => {
+  const FILE = path.join('definitions', 'a.json')
+  const stateText = [
+    '{',
+    '  "entities": [',
+    '    {',
+    `      "id": "${E}",`,
+    '      "components": [',
+    '        {',
+    '          "id": "c1",',
+    `          "type": "${CT}",`,
+    '          "fields": {',
+    `            "${FLD}": "ten"`,
+    '          }',
+    '        }',
+    '      ]',
+    '    }',
+    '  ],',
+    '  "assets": [',
+    '    { "id": "as_1", "components": [] }',
+    '  ]',
+    '}',
+    '',
+  ].join('\n')
+  const definitionText = [
+    '{',
+    `  "id": "${CT}",`,
+    '  "label": "AppBar",',
+    '  "fields": [',
+    `    { "id": "${FLD}", "type": "money" }`,
+    '  ]',
+    '}',
+    '',
+  ].join('\n')
+  const result = {
+    texts: new Map([
+      ['state.json', stateText],
+      [FILE, definitionText],
+    ]),
+    definitionFiles: [FILE],
+  }
+  const problem = (path: (string | number)[]): Problem => ({ severity: 'error', message: 'm', path })
+
+  it('gives the line and the column of the value of a path of state.json', () => {
+    const [located] = locateProblems([problem(['entities', 0, 'components', 0, 'fields', FLD])], result)
+    expect(located).toMatchObject({ line: 10, column: 57 })
+  })
+
+  it('gives the position of an entity and of an asset', () => {
+    const located = locateProblems([problem(['entities', 0]), problem(['assets', 0])], result)
+    expect(located.map(({ line, column }) => [line, column])).toEqual([
+      [3, 5],
+      [17, 5],
+    ])
+  })
+
+  it('gives the position of the value of a definition file', () => {
+    const [located] = locateProblems([problem(['definitions', 0, 'fields', 0, 'type'])], result)
+    expect(located).toMatchObject({ line: 5, column: 65 })
+  })
+
+  it('gives the position of the nearest value for a missing key', () => {
+    const [located] = locateProblems([problem(['entities', 0, 'components', 0, 'fields', 'fld_missing'])], result)
+    expect(located).toMatchObject({ line: 9, column: 21 })
+    const [definition] = locateProblems([problem(['definitions', 0, 'fields', 0, 'default'])], result)
+    expect(definition).toMatchObject({ line: 5, column: 5 })
+  })
+
+  it('gives the position of the first value for a path that names no value at all', () => {
+    const [located] = locateProblems([problem(['entities', 5, 'id'])], result)
+    expect(located).toMatchObject({ line: 2, column: 15 })
+  })
+
+  it('keeps a problem with no text, no file, or another section', () => {
+    const problems = [problem(['definitions', 3, 'label']), problem(['other']), problem([])]
+    expect(locateProblems(problems, result)).toStrictEqual(problems)
+    expect(locateProblems([problem(['entities', 0])], { texts: new Map(), definitionFiles: [] })).toStrictEqual([
+      problem(['entities', 0]),
+    ])
+  })
+
+  it('does not change the problems that it gets', () => {
+    const input = [problem(['entities', 0])]
+    locateProblems(input, result)
+    expect(input).toStrictEqual([problem(['entities', 0])])
   })
 })
