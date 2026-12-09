@@ -688,6 +688,22 @@ describe('attachPackageStorage', { timeout: 60_000 }, () => {
       expect(types().slice(3)).toEqual(['hub/rewind', 'packages/report'])
       expect(calls).toHaveLength(1)
     })
+
+    it('reports the running install again after a rewind to an earlier status during the install', async () => {
+      start()
+      await person.submit(packagesInputs.install())
+      ;(await callAt(0)).finish()
+      await settled(1)
+      const earlier = hub.record().length
+      await person.submit(packagesInputs.install())
+      await callAt(1)
+      expect(part().install.status).toBe('running')
+      await rewind(earlier)
+      await until(() => part().install.status === 'running', 'the running status again')
+      expect(calls).toHaveLength(2)
+      ;(await callAt(1)).finish()
+      await settled(2)
+    })
   })
 
   describe('loaded', () => {

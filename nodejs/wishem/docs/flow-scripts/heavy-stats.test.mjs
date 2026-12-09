@@ -102,3 +102,39 @@ test('a period with light rows only prints the light line', () => {
   assert.match(result.stdout, /no heavy calls in the period/)
   assert.match(line(result, 'light:'), /^light: 1 runs/)
 })
+
+test('refused rows and light rows have their own lines and change no slot number', () => {
+  const mixState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const heavyRows = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n')
+  writeFileSync(
+    join(mixState, 'heavy-log.csv'),
+    [
+      ...heavyRows,
+      '2026-12-07T10:00:30.000Z,light,0,10000,0,3,"vitest run a.test.ts"',
+      '2026-12-07T10:00:35.000Z,refused,0,0,2,0,"pnpm run test:ui"',
+      '2026-12-07T10:00:36.000Z,refused,0,0,2,0,"pnpm run test:ui:update"',
+      '2026-12-07T10:59:59.000Z,refused,0,0,2,0,"playwright test"',
+      '',
+    ].join('\n'),
+  )
+  const period = ['2026-12-07T10:00:00Z', '--until', '2026-12-07T11:00:00Z']
+  const mixed = spawnSync(process.execPath, [script, ...period], {
+    encoding: 'utf8',
+    env: { ...process.env, WISHEM_STATE_DIR: mixState },
+  })
+  const plain = run(...period)
+  for (const start of [
+    'period:',
+    'calls:',
+    'slots now:',
+    'wait of all calls',
+    'run time',
+    'exit 124',
+    'slot ',
+    'wait before',
+  ])
+    assert.equal(line(mixed, start), line(plain, start), start)
+  assert.doesNotMatch(mixed.stdout, /slot (refused|light)/)
+  assert.equal(line(mixed, 'refused'), 'refused (exit 2): 3')
+  assert.match(line(mixed, 'light:'), /^light: 1 runs/)
+})

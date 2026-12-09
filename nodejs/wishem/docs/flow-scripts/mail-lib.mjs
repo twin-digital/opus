@@ -1,6 +1,18 @@
 // The file mailbox between the lead, the concierge, and the owner.
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { format, parse } from './frontmatter.mjs'
 import { now, readLimits, STATE_DIR, writeAtomic } from './control-lib.mjs'
@@ -13,15 +25,46 @@ export const PRIORITIES = ['now', 'next', 'info']
 const MAX_LINES = 15
 const box = (reader) => join(MAIL, `to-${reader}`)
 
-/** Returns the mail of one reader that has no ack, the `now` messages first, then the oldest first. */
-export const waiting = (reader) =>
-  existsSync(box(reader)) ?
-    readdirSync(box(reader))
-      .filter((name) => name.endsWith('.md'))
-      .sort()
-      .map((name) => ({ file: join(box(reader), name), ...parse(readFileSync(join(box(reader), name), 'utf8')) }))
-      .sort((a, b) => (b.meta.priority === 'now') - (a.meta.priority === 'now'))
-  : []
+/** Returns the mail of one reader that has no ack and the count of the files that do not parse. */
+const scan = (reader) => {
+  let skipped = 0
+  const items =
+    existsSync(box(reader)) ?
+      readdirSync(box(reader))
+        .filter((name) => name.endsWith('.md'))
+        .sort()
+        .flatMap((name) => {
+          const file = join(box(reader), name)
+          try {
+            return [{ file, ...parse(readFileSync(file, 'utf8')) }]
+          } catch (error) {
+            skipped += 1
+            console.error(`mail: skipped ${file}: ${error.message}`)
+            return []
+          }
+        })
+        .sort((a, b) => (b.meta.priority === 'now') - (a.meta.priority === 'now'))
+    : []
+  return { items, skipped }
+}
+
+/** Returns the mail of one reader that has no ack, the `now` messages first, then the oldest first. A file that does not parse is skipped, with one line on stderr. */
+export const waiting = (reader) => scan(reader).items
+
+/** Writes a file through a temporary file and a hard link. Returns false, and writes nothing, when the file exists. */
+const createExclusive = (path, text) => {
+  const temp = `${path}.tmp-${process.pid}`
+  writeFileSync(temp, text)
+  try {
+    linkSync(temp, path)
+    return true
+  } catch (error) {
+    if (error.code === 'EEXIST') return false
+    throw error
+  } finally {
+    unlinkSync(temp)
+  }
+}
 
 /** Returns the age of a message in minutes. */
 export const ageMinutes = (mail, at = Date.now()) => Math.round((at - Date.parse(mail.meta.sent)) / 60_000)
@@ -55,18 +98,59 @@ const notify = (count, priority) => {
   const interval = Number(notifyLimits.minIntervalMinutes) || 0
   const urgent = priority === 'now' && notifyLimits.urgentBypass === true
   if (!urgent && interval > 0 && Date.now() - lastNotice() < interval * 60_000) return
-  writeAtomic(NOTIFY_STATE(), JSON.stringify({ last: new Date().toISOString() }))
   const text = `${count} ${count === 1 ? 'item waits' : 'items wait'} in the concierge`
   if (process.env.WISHEM_NOTIFY_LOG) {
     appendFileSync(process.env.WISHEM_NOTIFY_LOG, `${text}\n`)
-    return
+  } else {
+    const child = spawn(process.execPath, [join(STATE_DIR, 'notify.mjs'), text, 'Wishem: mail for the owner'], {
+      detached: true,
+      stdio: 'ignore',
+    })
+    child.on('error', () => {})
+    child.unref()
+    if (child.pid === undefined) return
   }
-  spawn(process.execPath, [join(STATE_DIR, 'notify.mjs'), text, 'Wishem: mail for the owner'], {
-    detached: true,
-    stdio: 'ignore',
-  })
-    .on('error', () => {})
-    .unref()
+  writeAtomic(NOTIFY_STATE(), JSON.stringify({ last: new Date().toISOString() }))
+}
+
+const LOCK_STALE_MS = 60_000
+const LOCK_WAIT_MS = 2000
+
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+/**
+ * Takes the lock of the notice. Waits up to 2 seconds for another send to release it, then returns false. A lock that
+ * is older than 60 seconds is removed. A lock that disappears while the send looks at it counts as no lock.
+ */
+const takeLock = (lock) => {
+  const deadline = Date.now() + LOCK_WAIT_MS
+  for (;;) {
+    try {
+      mkdirSync(lock)
+      return true
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+    }
+    const stat = statSync(lock, { throwIfNoEntry: false })
+    if (!stat) continue
+    if (Date.now() - stat.mtimeMs >= LOCK_STALE_MS) {
+      rmSync(lock, { recursive: true, force: true })
+      continue
+    }
+    if (Date.now() >= deadline) return false
+    sleep(10)
+  }
+}
+
+/** Runs `notify` under the lock, so the interval test of one send sees the notice of the send before it. */
+const notifyOnce = (count, priority) => {
+  const lock = join(MAIL, 'notify.lock')
+  if (!takeLock(lock)) return
+  try {
+    notify(count, priority)
+  } finally {
+    rmSync(lock, { recursive: true, force: true })
+  }
 }
 
 /**
@@ -85,21 +169,26 @@ export const send = ({ from, to, kind, priority = 'next', ref = '', ownerSaid = 
     throw new Error(`the message has more than ${MAX_LINES} lines; put the detail in a file and give its path`)
   mkdirSync(box(to), { recursive: true })
   const sent = now()
-  const count = existsSync(join(MAIL, 'log.csv')) ? readFileSync(join(MAIL, 'log.csv'), 'utf8').split('\n').length : 1
-  const id = `${sent.replaceAll(':', '-')}-${from[0]}${String(count).padStart(3, '0')}`
-  const meta = {
-    id,
-    from,
-    to,
-    kind,
-    priority,
-    sent,
-    ...(ref && { ref }),
-    ...(ownerSaid && { 'owner-said': ownerSaid }),
+  let count = existsSync(join(MAIL, 'log.csv')) ? readFileSync(join(MAIL, 'log.csv'), 'utf8').split('\n').length : 1
+  let id
+  for (;;) {
+    id = `${sent.replaceAll(':', '-')}-${from[0]}${String(count).padStart(3, '0')}`
+    const meta = {
+      id,
+      from,
+      to,
+      kind,
+      priority,
+      sent,
+      ...(ref && { ref }),
+      ...(ownerSaid && { 'owner-said': ownerSaid }),
+    }
+    if (!existsSync(join(MAIL, 'done', `${id}.md`)) && createExclusive(join(box(to), `${id}.md`), format(meta, text)))
+      break
+    count += 1
   }
-  writeAtomic(join(box(to), `${id}.md`), format(meta, text))
   appendFileSync(join(MAIL, 'log.csv'), `${sent},sent,${id},${from},${to},${kind},${priority}\n`)
-  if (to === 'concierge') notify(waiting('concierge').length, priority)
+  if (to === 'concierge') notifyOnce(waiting('concierge').length, priority)
   return id
 }
 
@@ -143,10 +232,11 @@ export const ack = (id, reader, note = '') => {
   return mail
 }
 
-/** Returns one line for a hook, or an empty text when no mail waits. */
+/** Returns one line for a hook, or an empty text when no mail waits and no file is skipped. */
 export const mailLine = (reader) => {
-  const mail = waiting(reader)
-  if (mail.length === 0) return ''
+  const { items: mail, skipped } = scan(reader)
+  if (mail.length === 0 && skipped === 0) return ''
   const urgent = mail.filter((item) => item.meta.priority === 'now').length
-  return `MAIL ${mail.length} for the ${reader}${urgent > 0 ? `, ${urgent} now` : ''} (oldest ${Math.max(...mail.map((item) => ageMinutes(item)))} min): run node ${join(import.meta.dirname, 'mail.mjs')} read --as ${reader}; apply each message, then ack it`
+  const oldest = mail.length > 0 ? ` (oldest ${Math.max(...mail.map((item) => ageMinutes(item)))} min)` : ''
+  return `MAIL ${mail.length} for the ${reader}${urgent > 0 ? `, ${urgent} now` : ''}${skipped > 0 ? `, ${skipped} not parsed` : ''}${oldest}: run node ${join(import.meta.dirname, 'mail.mjs')} read --as ${reader}; apply each message, then ack it`
 }

@@ -1,6 +1,6 @@
 // Usage: node heavy-stats.mjs [<since, ISO time>] [--until <ISO time>]
 // Summarizes /workspace/.agent/wishem/heavy-log.csv: calls, busy share, waits, time-limit failures, and the use of each slot.
-// The light lane (`light` and `light-busy` rows) has one line of its own and is not in the slot numbers.
+// The light lane (`light` and `light-busy` rows) and the refusals (`refused` rows) have a line of their own and are not in the slot numbers.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
@@ -43,10 +43,12 @@ const all = readFileSync(LOG, 'utf8')
   })
   .filter((row) => row.at >= since && row.at < until)
 
-// The light lane has its own line. The slot numbers do not count its rows.
+// The light lane and the refusals (exit 2) have a line of their own. The slot numbers do not count their rows.
 const isLight = (row) => row.slot === 'light' || row.slot === 'light-busy'
-const rows = all.filter((row) => !isLight(row))
+const isRefused = (row) => row.slot === 'refused'
+const rows = all.filter((row) => !isLight(row) && !isRefused(row))
 const lightRows = all.filter(isLight)
+const refusedRows = all.filter(isRefused)
 
 if (all.length === 0) {
   console.log('no heavy calls in the period')
@@ -150,3 +152,4 @@ if (lightRows.length > 0) {
     ).toFixed(1)}, exit 124: ${limited(lightRan)}, most at one time: ${peak(lightRan)}`,
   )
 }
+if (refusedRows.length > 0) console.log(`refused (exit 2): ${refusedRows.length}`)
