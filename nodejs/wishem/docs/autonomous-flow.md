@@ -6,19 +6,19 @@ The **lead agent** is the agent that directs the work. The lead agent reads this
 
 ## The facts of the machine
 
-The flow files name no path outside the repository, because the repository is public. The control folder holds each such path: the section `machine` of `control/limits.json` holds the values, and the rule "the folders of the machine" gives them to the lead agent at each session start. The flow files use the names of this table. Replace a name with its value before you run a command. The flow scripts find the state folder themselves.
+The flow files name no path outside the repository, because the repository is public. The control folder holds each such path, and each path has one place: the rule "the folders of the machine" holds the values and gives them to the lead agent at each session start, and the rule R-001 holds the value of `<node-bin>`. The flow files use the names of this table. Replace a name with its value before you run a command. The flow scripts find the state folder themselves.
 
-| Name              | Value of `limits.json`     | What it is                                                                    |
-| ----------------- | -------------------------- | ----------------------------------------------------------------------------- |
-| `<state>`         | `machine.stateDir`         | The state folder. The control folder is `<state>/control`.                    |
-| `<repo>`          | `machine.repoDir`          | The main checkout of the repository.                                          |
-| `<node-bin>`      | `machine.nodeBin`          | The folder of the Node.js 26 of the flow. The rule R-001 gives it to a brief. |
-| `<creds-status>`  | `machine.credsStatusDir`   | The folder of the status files of the vended credentials.                     |
-| `<creds>`         | `machine.credsDir`         | The folder of the vended credentials.                                         |
-| `<notice-keys>`   | `machine.noticeKeysFile`   | The file of the keys of the notice service.                                   |
-| `<secrets>`       | `machine.secretsFile`      | The file of the secrets of the flow.                                          |
-| `<user-settings>` | `machine.userSettingsFile` | The settings file of Claude Code of the user.                                 |
-| `<owner-rules>`   | `machine.ownerRulesDir`    | The folder of the rule files of the owner for each project.                   |
+| Name              | Rule                         | What it is                                                  |
+| ----------------- | ---------------------------- | ----------------------------------------------------------- |
+| `<state>`         | "the folders of the machine" | The state folder. The control folder is `<state>/control`.  |
+| `<repo>`          | "the folders of the machine" | The main checkout of the repository.                        |
+| `<node-bin>`      | R-001                        | The folder of the Node.js 26 of the flow.                   |
+| `<creds-status>`  | "the folders of the machine" | The folder of the status files of the vended credentials.   |
+| `<creds>`         | "the folders of the machine" | The folder of the vended credentials.                       |
+| `<notice-keys>`   | "the folders of the machine" | The file of the keys of the notice service.                 |
+| `<secrets>`       | "the folders of the machine" | The file of the secrets of the flow.                        |
+| `<user-settings>` | "the folders of the machine" | The settings file of Claude Code of the user.               |
+| `<owner-rules>`   | "the folders of the machine" | The folder of the rule files of the owner for each project. |
 
 The names `/tmp` and `/dev/null` are standard names of the operating system. They are not facts of the machine, and the flow files keep them.
 
@@ -242,7 +242,7 @@ Owner decision of 2026-12-07 15:21 UTC. The state of `main` sets how many of the
 - Work that is in the final review or later continues in each state: the gate runner, the final review, the fixers and the re-reviews of the final fix wave, a fixer after a gate that failed, the finisher, and the merge. The roles `gate-runner`, `final-review`, and `finisher` are exempt from the split. For each other agent of such a change, give `--near-merge` to `dispatch-check.mjs`. Use it only when the change has a `GATE` output or a final review report. A sublead that runs finishes its tasks.
 - A run that was run again counts by its first attempt: a rerun that passes does not remove the failure from the count.
 - **The script counts.** `node nodejs/wishem/docs/flow-scripts/main-health.mjs` prints the state and the split, for example `MAIN unstable: 4 of the last 10 runs failed; CI Stability slots: at least 2; feature slots: the rest`. For "the same test", it reads the logs of the failed check jobs of the newest 3 runs when the 3 failed.
-- **The dispatch check applies it.** For an agent that takes an implementation slot, and for a planner, give `dispatch-check.mjs` one of these: `--stability` (the work is a fix of the milestone), or `--stability-running <n>` (the CI Stability agents that run now) and `--stability-ready <n>` (the open CI Stability issues that can start now and have no agent). The script reads the state of `main` and answers `DISPATCH no: main is <state> ...` when the new agent would take a reserved slot. The lead agent does not count the runs by hand.
+- **The dispatch check applies it.** For an agent that takes an implementation slot, and for a planner, give `dispatch-check.mjs` one of these: `--stability` (the work is a fix of the milestone), or `--stability-running <n>` (the CI Stability agents that run now) and `--stability-ready <n>` (the open CI Stability issues that can start now and have no agent). The script reads the state of `main` and answers `DISPATCH no: main is <main-state> ...` when the new agent would take a reserved slot. The lead agent does not count the runs by hand.
 
 ## When to stop
 
@@ -259,7 +259,7 @@ After each stop, do a retrospective. A subagent that stops because of a usage li
 
 ## How a session continues the work
 
-The state of the work is not kept in a summary. Each kind of state has one place, and a script reads the places. The state folder `<state>` is on a mount that survives a rebuild of the devcontainer. The home folder does not.
+The state of the work is not kept in a summary. Each kind of state has one place, and a script reads the places. The state folder `<state>` is on a mount that survives a rebuild of the devcontainer. The home folder does not. The files `<notice-keys>` and `<user-settings>` and the folder `<owner-rules>` are in the home folder, so they survive a rebuild only if the owner restores the home folder.
 
 The places:
 

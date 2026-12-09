@@ -1,11 +1,11 @@
 # How the owner starts the lead session
 
-This file is for the owner. A name in angle brackets, such as `<state>`, is a fact of the machine: replace it with its value (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)). The owner page (`control-ui.mjs`) shows the start command with the values. This file gives the command that starts the lead session (a sonnet lead; see [rulings](rulings.md)) and the steps that turn on the dispatch hook and the custom agents.
+This file is for the owner. A name of the table [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine), such as `<state>`, is a fact of the machine: replace it with its value. This file gives the command that starts the lead session (a sonnet lead; see [rulings](rulings.md)) and the steps that turn on the dispatch hook and the custom agents.
 
 ## The start
 
 1. Make sure that no other lead session runs: `pgrep -af 'claude .*lead-settings.json'` prints nothing.
-2. Make sure that Node.js 26 is at the path of the command below: `<node-bin>/node --version` prints `v26.13.1`. The Dockerfile installs it there. Node.js 24 is not installed in the container. Before the rebuild of the container, the path is the value `machine.nodeBinBeforeRebuild` of `limits.json`.
+2. Make sure that Node.js 26 is at the path of the command below: `<node-bin>/node --version` prints `v26.13.1`. The Dockerfile installs it there. Node.js 24 is not installed in the container.
 3. Make the copy of the flow scripts and of the agent files (see [The dispatch hook and the custom agents](#the-dispatch-hook-and-the-custom-agents), step 1).
 4. Run these commands in a terminal of the devcontainer.
 
