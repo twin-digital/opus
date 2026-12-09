@@ -1,0 +1,54 @@
+# Tasks
+
+Write each test first and show the failing run. A task with a browser follows "Rules of the tests" of the design, and its report has the result line of each of the 5 runs. Run heavy commands as `node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>` (exit 75: try again, at most 40 times; 124: stop). A server that you start yourself uses no port of `docs/flow/ports.md` and no port from 4771 to 4773. Report each finding outside the task and do not correct it.
+
+## Task 1: The scope module and the scope of the workbench CSS
+
+Read: design.md D1, D2, D3, D4, D7, "Interfaces", "Examples", "Rules of the tests", "Step 1: the text path"; spec `wishem/workbench/stage` "The styles of a view apply only to the picture", "The global at-rules of a view stay global"
+
+Files: `workbench-app`: `src/components/stage-scope.ts` (new: the constants, `GLOBAL_AT_RULES`, `isGlobalAtRule`, `scopeCssText`), `src/components/stage-scope.test.ts` (new), `vite.config.d/55-stage-scope.js` (new), `src/components/StageFrame.tsx` (the attribute `data-stage-picture` on the picture), `src/components/StageFrame.test.tsx`, `src/style-guide/sections/components/RunControls.tsx` (inline styles in the picture); `.changeset/1660-01-workbench-scope.md`
+Interfaces: produces `PICTURE_ATTRIBUTE`, `WORKBENCH_SCOPE`, `VIEW_SCOPE`, `GLOBAL_AT_RULES`, `isGlobalAtRule`, `scopeCssText` (Tasks 2 and 3 consume them).
+
+- [ ] 1.1 Write `stage-scope.test.ts` first: the input and the output of "Examples"; the `@layer` block case; each global at-rule of the spec stays in place; `@layer a, b;` stays; braces and `}` in a string, in a comment, and after a `\` escape do not end a block; a run of only comments gets no block; the output of a second call is the same as the first (idempotent); an empty input gives an empty output. Show the failing run, then write the module.
+- [ ] 1.2 Write the StageFrame test first: the picture element has `data-stage-picture`. Then add the attribute.
+- [ ] 1.3 Add the plugin `wishem-stage-scope` (D4). Run `vite build --mode style-guide` with `heavy.mjs` and check the CSS in `dist-style-guide`: each style rule is in the workbench scope, and `@font-face`, `@keyframes`, and `@property` are outside. If the minifier drops or changes `@scope`, stop and report it.
+- [ ] 1.4 Change the picture content of the specimens of the run controls to inline styles (D7). Verify that `git diff` changes no screenshot baseline file; the UI agent runs the style guide project in Task 4.
+- [ ] 1.5 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+
+## Task 2: The style elements of a view
+
+Read: design.md D1, D2, D5, "Interfaces", "Rules of the tests"; spec `wishem/workbench/stage` "The styles of a view apply only to the picture", "The global at-rules of a view stay global", "The stage names the styles that are not scoped"
+
+Files: `workbench-app`: `src/components/stage-scope.ts` (`RuleList`, `scopeSheet`, `scopeViewStyles`), `src/components/stage-scope.test.ts`, `src/components/StageFrame.tsx` (call `scopeViewStyles` in the layout effect), `src/components/StageFrame.test.tsx`; `.changeset/1660-02-view-styles.md`
+Interfaces: consumes `VIEW_SCOPE`, `isGlobalAtRule` (Task 1); produces `scopeSheet`, `scopeViewStyles`.
+
+- [ ] 2.1 Write tests of `scopeSheet` first with a fake `RuleList`: a style rule gets `@scope ([data-stage-picture] > *) { … }` at its index; a global at-rule stays; an `@layer` block gets the walk inside; the order of the rules stays; a throwing `insertRule` removes that rule and gives one `console.warn` line. Show the failing run, then write `scopeSheet`.
+- [ ] 2.2 Write tests of `scopeViewStyles` first, with a spy on the sheet of each `style` element (jsdom): a `style` element present at the start, an added `style` element, an added subtree that holds a `style` element, a changed text (a new sheet object), and a sheet that is done is not walked again (`WeakSet`). The stop function disconnects the observer. Show the failing run, then write `scopeViewStyles` and call it in `StageFrame`.
+- [ ] 2.3 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+
+## Task 3: The CSS files of the product views
+
+Read: design.md D1, D3, D6, "Interfaces"; spec `wishem/workbench/stage` "The styles of a view apply only to the picture"
+
+Files: `workbench-app`: `scripts/start.ts` (`viewScopePlugin` in the plugin list), `src/start.view-scope.test.ts` (new); `.changeset/1660-03-view-css-files.md`
+Interfaces: consumes `scopeCssText`, `VIEW_SCOPE` (Task 1); produces `viewScopePlugin`.
+
+- [ ] 3.1 Write `start.view-scope.test.ts` first: the transform of the plugin scopes a `.css` module of the product views folder (by the path and by the real path through a symbolic link), and returns `undefined` for a `.css` module outside the folder, for the project views folder, for a `.tsx` module, and for no folder. Show the failing run, then write the plugin and add it to the server of `start.ts`.
+- [ ] 3.2 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+
+## Task 4: The browser tests and the test guide
+
+Read: design.md D1, D5, D6, D7, "Rules of the tests", "Step 2: the views of the issue in the browser", "Step 3: the same steps as a program", "Risks / Trade-offs"; spec `wishem/workbench/stage`
+
+Files: `workbench-app`: `tests/stage-styles.guide.spec.ts` (new), `tests/__screenshots__/` (the new baseline, and each baseline that shows a product view and changes), `playwright.config.ts` (`testMatch` of `stage-fit`); `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`; `.changeset/1660-04-stage-styles-tests.md`
+Interfaces: consumes Tasks 1, 2, and 3.
+
+- [ ] 4.1 Write `stage-styles.guide.spec.ts` with each scenario of the requirement "The styles of a view apply only to the picture" and of "The global at-rules of a view stay global": the computed style of a workbench button, of the page scroll, of an element with `text-fg`, and of the elements of the view; the font through `document.fonts.check`; the images through `naturalWidth` and the computed `background-image`; the animation through `getAnimations()`. Add the screenshot of "Rules of the tests". Show a failing run with the scope of Task 2 turned off.
+- [ ] 4.2 Run `test:ui` of `workbench-app` for the projects `stage-fit`, `style-guide`, `run`, `product`, and `workbench`. For each changed baseline, look at the image, update it, and give the reason in the report. Run `stage-fit` 5 times (3 plain, 2 with `under-load.mjs`) and give the result lines.
+- [ ] 4.3 Add the section "The styles of a view" to the guide of the milestone. In "The limits of the closed area", replace the line about the global CSS of a view with the limits of "The stage names the styles that are not scoped". Change the count of step 6. Do each step on the branch and write the real result after each step.
+- [ ] 4.4 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run lint and test of `@thrashplay/wishem-workbench-app` and test of `@thrashplay/wishem-docs-check` with `heavy.mjs`.
+
+## Workflow follow-up
+
+- The final review runs build, typecheck, and test with the filter `...@thrashplay/wishem-workbench-app`, `test:ui` of `workbench-app` (the projects `stage-fit`, `style-guide`, `run`, `product`, `workbench`, and `project-views`), and the steps of the test guide.
+- Archive the change, then finish the branch with `superpowers:finishing-a-development-branch`.
