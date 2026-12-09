@@ -204,12 +204,6 @@ export const dispatch = (argv, overrides = {}) => {
   const ready = count('--stability-ready')
   if (split && (running === undefined || ready === undefined)) bad = true
   if (bad) return { output: USAGE, code: 2 }
-  // A hand-off file of an earlier dispatch of the same issue and role does not reach this dispatch.
-  if (issueNumber !== undefined) {
-    try {
-      deps.clearHandOff({ issue: Number(issueNumber), role })
-    } catch {}
-  }
   const fault = (agent === undefined ? null : roleFault({ agent, brief })) ?? modelFault(role, model, ownerRule)
   if (fault !== null) return { output: `DISPATCH no: ${fault}`, code: 1 }
   if (faults.length > 0)
@@ -249,6 +243,12 @@ export const dispatch = (argv, overrides = {}) => {
     )
   }
   if (reasons.length > 0) return { output: `DISPATCH no: ${reasons.join('; ')}`, code: 1 }
+  // A hand-off file of an earlier dispatch of the same issue and role does not reach this dispatch.
+  if (issueNumber !== undefined) {
+    try {
+      deps.clearHandOff({ issue: Number(issueNumber), role })
+    } catch {}
+  }
   if (issue !== undefined) {
     const note = ` [${role} ${model}${ownerRule === undefined ? '' : `, owner rule ${ownerRule}`}]`
     const end = /\s*\|\s*$/.exec(row)?.index ?? row.length

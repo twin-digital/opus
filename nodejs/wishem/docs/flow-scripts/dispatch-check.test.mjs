@@ -28,6 +28,7 @@ const make = (over = {}) => {
     freeBytes: () => 50 * GB,
     addRow: (row) => calls.push(['row', row]),
     handOff: (fields) => calls.push(['handOff', fields]),
+    clearHandOff: () => {},
     mainHealth: () => MAIN('stable'),
     labels: () => [],
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
@@ -242,6 +243,15 @@ test('a fault of the hand-off write does not change the answer', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
   const result = run(args, {
     handOff: () => {
+      throw new Error('disk full')
+    },
+  })
+  assert.deepEqual([result.code, result.output], [0, 'DISPATCH yes'])
+})
+test('a fault of the hand-off clear does not change the answer', () => {
+  const args = [...base, '--issue', '51', '--row', 'a1 | run']
+  const result = run(args, {
+    clearHandOff: () => {
       throw new Error('disk full')
     },
   })
@@ -836,7 +846,7 @@ test('the default wiring adds the sheet row and writes the hand-off file in the 
   }
 })
 
-test('a dispatch of the same issue and role removes the hand-off file of an earlier dispatch', () => {
+test('a dispatch that gives yes removes the hand-off file of the same issue and role, and a refused dispatch keeps it', () => {
   const state = stateWithLog()
   try {
     writeHandOff(state, { issue: 51, role: 'final-review', next: 'old row' })
@@ -848,7 +858,7 @@ test('a dispatch of the same issue and role removes the hand-off file of an earl
     writeFileSync(join(state, 'resources.csv'), csv(line(new Date().toISOString(), 99, 1)))
     const refused = spawnCheck(state)
     assert.equal(refused.status, 1)
-    assert.deepEqual(readdirSync(join(state, 'work/next')), ['52-final-review.json'])
+    assert.deepEqual(readdirSync(join(state, 'work/next')), ['51-final-review.json', '52-final-review.json'])
   } finally {
     rmSync(state, { recursive: true, force: true })
   }
