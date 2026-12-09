@@ -15,7 +15,7 @@
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
-// no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for a `ui` part.
+// no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for each part.
 // Any other call exits 2 with no run and no slot, and logs the slot `refused`.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
 import { spawn } from 'node:child_process'
