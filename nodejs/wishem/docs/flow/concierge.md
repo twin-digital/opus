@@ -154,12 +154,14 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 1. Read the message.
 2. Apply it: do the step that the body gives.
 3. Then run `mail.mjs ack <id> --as <reader>`. Add `--note <text>` when the result is not the plain step.
+4. When the work of the message is not done, add one item to the `Open promises` line of `lead.md` first (R-026), and name the item in the note by its mail id or its issue number. `mail.mjs ack` refuses a note that has the word `queued`, `applying`, `will`, `later`, or `waits` and names no item of that line.
 
 - Do not ack a message before you apply it.
 - The ack moves the file to `mail/done/` and adds one row to `mail/log.csv`.
 - A message with no ack stays in its folder, and the hook prints it again.
 - The ID makes a second delivery safe. Before you apply a message a second time, examine if its step is already done.
 - Only the reader of a message can ack it.
+- The `Open promises` line is one line of `lead.md`: `| ## Open promises (R-026): <item> | <item> | ... |`. Each item starts with its mail id or its issue number.
 
 ### A message for the owner
 
