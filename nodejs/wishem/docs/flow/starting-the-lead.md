@@ -84,5 +84,5 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 3. Do the open steps of the block "Lead now" of the lead sheet.
 4. At each session start (new session, resume, and compact), create the two crons (R-022). A cron of a session ends with the session.
    - A pace-check cron each 4 hours. It runs `token-log.mjs`.
-   - A heartbeat cron each hour. It reads the mail and runs `due.mjs lines`. It does each item in the words of its file, except an item whose file says `For the concierge only`. It then runs `due.mjs done <id>` for each item that it did (R-024).
+   - A heartbeat cron each hour. It reads the mail and runs `due.mjs lines`. It does each item in the words of its file, except an item whose file says `For the concierge only`. It then runs `due.mjs done <id>` for each item that it did (R-024). Then it corrects each row of the lead sheet that is not true. Then it counts the running agents with `ListAgents`, and dispatches into each free slot under the caps and the pace, with `dispatch-check.mjs` first.
 5. End a turn only when a cron, a `ScheduleWakeup`, or a running background job will wake the lead (R-023).
