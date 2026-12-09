@@ -14,8 +14,9 @@
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
-// A `test:ui` command with no spec file and no --grep (-g) is a full UI run. It runs only at the gate: check-change.mjs
-// sets WISHEM_UI_GATE=1. Any other call exits 2 with no run.
+// A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
+// no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for a `ui` part.
+// Any other call exits 2 with no run and no slot, and logs the slot `refused`.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -41,19 +42,6 @@ if (command.length === 0) {
   process.exit(2)
 }
 
-const SELECTOR = /^(--grep(=|$)|-g$|.*\.spec\.[cm]?[jt]sx?$)/
-const isFullUiRun = () => {
-  if (!command.some((arg) => /(^|[\s:])test:ui$/.test(arg))) return false
-  const rest = command.slice(command.indexOf('--') + 1)
-  return command.indexOf('--') === -1 || !rest.some((arg) => SELECTOR.test(arg))
-}
-if (process.env.WISHEM_UI_GATE !== '1' && isFullUiRun()) {
-  console.error(
-    'heavy: a full test:ui run is only for the gate. Run one spec file or --grep: `-- <spec file>` or `-- --grep <name>`.',
-  )
-  process.exit(2)
-}
-
 const slotCount = () => heavySlotCount(STATE)
 
 const turboConcurrency = () => {
@@ -72,6 +60,29 @@ const log = (slot, waitMs, runMs, exit, slots) => {
   } catch {
     // The log must never stop a command.
   }
+}
+
+// A narrow run: a spec or test file (also `file:12`), `--grep`/`-g`, or `--project=<name>`.
+const SELECTOR = /^(--grep(=|$)|-g$|--project=.+|.*\.(spec|test)\.[cm]?[jt]sx?(:\d+)*$)/
+const UI_TASK = /(^|[\s:#])test:ui(:update)?$/
+const SHELLS = ['sh', 'bash', 'zsh', 'dash']
+const isFullUiRun = () => {
+  const shell = SHELLS.includes(command[0]?.split('/').pop() ?? '') && command.includes('-c')
+  // A shell string has no narrow form.
+  if (shell)
+    return command.some((arg) => /\s/.test(arg) && /(^|[\s:#])test:ui(:update)?(\s|$)|\bplaywright test\b/.test(arg))
+  const direct = command.findIndex((arg, at) => arg === 'playwright' && command[at + 1] === 'test')
+  const ui = command.some((arg) => UI_TASK.test(arg))
+  if (!ui && direct === -1) return false
+  const rest = ui ? command.slice(command.indexOf('--') + 1) : command.slice(direct + 2)
+  return (ui && command.indexOf('--') === -1) || !rest.some((arg) => SELECTOR.test(arg))
+}
+if (process.env.WISHEM_UI_GATE !== '1' && isFullUiRun()) {
+  console.error(
+    'heavy: a full UI run (test:ui or playwright test) is only for the gate. Run one spec file or --grep (a test file for a node --test package): `-- <file>` or `-- --grep <name>`.',
+  )
+  log('refused', 0, 0, 2, 0)
+  process.exit(2)
 }
 
 const TIMEOUT_MS = Number.parseInt(process.env.WISHEM_HEAVY_TIMEOUT_MS ?? '', 10) || 140_000
