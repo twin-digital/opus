@@ -544,6 +544,18 @@ describe('laterChanges of the package inputs', () => {
     ])
   })
 
+  it('names the path of a kept play-test as a path of the product code', () => {
+    const live = [
+      at(5, 'product-code/set-files', { files: { 'tests/count-adds-one.playtest.json': '{}' } }),
+      at(6, 'code/set-files', { files: { 'scripts/AppBar.ts': 'x' } }),
+    ]
+    expect(laterChanges(live, 'w1', 1)).toEqual({
+      items: ['product: tests/count-adds-one.playtest.json', 'workbench: scripts/AppBar.ts'],
+      seqs: [5, 6],
+    })
+    expect(laterChanges(live, 'w1', 5).items).toEqual(['workbench: scripts/AppBar.ts'])
+  })
+
   it('does not count lock, report, install, or an input of the wish', () => {
     const live = [
       at(5, 'packages/lock', { lockfile: 'a', basis: {} }),

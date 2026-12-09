@@ -18,13 +18,14 @@
 // Work events (work-events.mjs): after an allowed or refused dispatch it writes `dispatched` or `dispatch-refused`.
 // A `PostToolUse` input for `Agent` writes `dispatched` again, with the agent id. The issue is the line `Issue: #<n>` of the brief,
 // else the first `#<number>` of the description. A brief with no `Issue:` line gets a warning in `additionalContext`.
+// An allowed PreToolUse dispatch takes the file `work/next/<issue>-<role>.json` of dispatch-check once (not older than 15 minutes) as `next`.
 // A fault of an event write goes to `control/hook-errors.log` and does not change the answer.
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
 // permits the call, with one exception: a gate that did not decide refuses the call.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { appendEvent, briefIssue } from './work-events.mjs'
+import { appendEvent, briefIssue, takeHandOff } from './work-events.mjs'
 
 const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
 const CONTROL = join(STATE, 'control')
@@ -249,13 +250,23 @@ const noteDispatch = async (input, result) => {
     if (post && agent === undefined) throw new Error('the PostToolUse input has no agent id')
     if (issue !== undefined) {
       const { dispatchRole } = await import('./role.mjs')
+      const role = dispatchRole({ agent: call.subagent_type, brief: call.prompt })
+      let next
+      if (!post && decision === 'allow') {
+        try {
+          next = takeHandOff(STATE, issue, role)
+        } catch (error) {
+          logFault(error)
+        }
+      }
       appendEvent(STATE, {
         ev: decision === 'deny' ? 'dispatch-refused' : 'dispatched',
         issue,
         agent,
         tool_use_id: typeof input.tool_use_id === 'string' && input.tool_use_id !== '' ? input.tool_use_id : undefined,
-        role: dispatchRole({ agent: call.subagent_type, brief: call.prompt }),
+        role,
         model: call.model === undefined ? undefined : String(call.model),
+        next,
         why: decision === 'deny' ? result.hookSpecificOutput.permissionDecisionReason : undefined,
         by: 'flow-hook',
       })

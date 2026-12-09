@@ -513,6 +513,31 @@ describe('a product construct process that starts again', () => {
     })
   })
 
+  it(
+    'clears the reloadError when the script is reverted to the version after the freeze',
+    { timeout: TEST_MS },
+    async () => {
+      await makeFolder()
+      const old = await start()
+      await prepare(old)
+      const reverted = await digestOf()
+      await reload(old, ENV_CODE)
+      await until(() => {
+        expect(updateOf(old.manager.read()).reloadError?.message).toContain('not here')
+      })
+      const frozen = await freeze(old)
+      await save('Count.ts', countCode(1, '// 3'))
+      expect(await digestOf()).toBe(reverted)
+
+      const second = await startSecond()
+      const manager = await resume(second, frozen)
+
+      expect(updateOf(manager.read())).toMatchObject({ version: 3, digest: reverted, reloadError: null })
+      expect(countOf(manager.read())).toBe(57)
+      expect(second.lines).toContain('the scripts are loaded again (version 3)')
+    },
+  )
+
   it.each([
     ['loads', countCode(10)],
     ['fails', "throw new Error('late')\n"],

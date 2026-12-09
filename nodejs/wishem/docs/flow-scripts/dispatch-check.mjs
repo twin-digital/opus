@@ -31,6 +31,7 @@ import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
+import { writeHandOff } from './work-events.mjs'
 
 export { OWNER_MODEL_RULES, ROLE_MODELS }
 
@@ -83,6 +84,7 @@ const defaults = () => ({
     })
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
+  handOff: (fields) => writeHandOff(STATE_DIR, fields),
   mainHealth: readMainHealth,
   limits: loadLimits,
   labels: (issue) =>
@@ -238,12 +240,17 @@ export const dispatch = (argv, overrides = {}) => {
   if (issue !== undefined) {
     const note = ` [${role} ${model}${ownerRule === undefined ? '' : `, owner rule ${ownerRule}`}]`
     const end = /\s*\|\s*$/.exec(row)?.index ?? row.length
+    const text = `${row.slice(0, end)}${note}${row.slice(end)}`
     try {
-      deps.addRow(`${row.slice(0, end)}${note}${row.slice(end)}`)
+      deps.addRow(text)
     } catch (error) {
       const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
       return { output: `DISPATCH error: sheet row not added: ${why}`, code: 1 }
     }
+    // The hand-off file gives the row text as `next` to the hook line. A fault of the write does not change the answer.
+    try {
+      deps.handOff({ issue: Number(issueNumber), role, next: text })
+    } catch {}
   }
   return { output: 'DISPATCH yes', code: 0 }
 }

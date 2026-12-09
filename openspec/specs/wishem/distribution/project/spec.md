@@ -8,7 +8,7 @@ Defines the project of a designer on disk: the command `wishem new` that makes a
 
 ### Requirement: One command makes a new project
 
-The command `wishem new <folder>` SHALL make the folder of a new project and print its absolute path. The folder SHALL hold `README.txt`, `.gitignore`, `workbench/model/` (a copy of the model folder of the base workbench), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, `product/scripts/`, and the workspace files of `wishem/distribution/project-packages`. The command SHALL run no package manager. The command SHALL end with exit code 0.
+The command `wishem new <folder>` SHALL make the folder of a new project and print its absolute path. The folder SHALL hold `README.txt`, `.gitignore`, `workbench/model/` (a copy of the model folder of the base workbench), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, `product/scripts/`, `product/tests/`, and the workspace files of `wishem/distribution/project-packages`. The command SHALL run no package manager. The command SHALL end with exit code 0.
 
 #### Scenario: A new project
 
@@ -18,7 +18,7 @@ The command `wishem new <folder>` SHALL make the folder of a new project and pri
 #### Scenario: The README of the project
 
 - **WHEN** the designer reads `README.txt` of a new project
-- **THEN** it gives the commands `wishem workbench` and `wishem build` with the paths of the project, and the `wishem build` command names `--product-scripts product/scripts`
+- **THEN** it gives the commands `wishem workbench`, `wishem test`, and `wishem build` with the paths of the project, and the `wishem build` command names `--product-scripts product/scripts`
 
 #### Scenario: A new project has no installed package
 
@@ -166,3 +166,21 @@ The product of a new project SHALL have one component type and no entity. `produ
 
 - **WHEN** the designer or the agent changes or removes the type `Image` of a new project
 - **THEN** the change is an ordinary change of a definition file, and `wishem workbench` does not write the type again at the next start
+
+### Requirement: wishem workbench gives the kept play-tests to the workbench
+
+`wishem workbench` SHALL give `product/tests` to the workbench as the tests folder of the product. When the folder does not exist, it SHALL make it before the start.
+
+#### Scenario: A project of an earlier version
+
+- **WHEN** the designer runs `wishem workbench` in a project that has no `product/tests/`
+- **THEN** the folder `product/tests/` exists, and the workbench starts
+
+### Requirement: wishem test runs the kept play-tests of a project
+
+The command `wishem test [<folder>]` SHALL run each kept play-test of the project in `<folder>`, or in the current folder with no `<folder>`, as the specification `wishem/host-nodejs/cli` gives, with `product/model`, `product/scripts`, and `product/tests` of the project. A folder that is not a project SHALL give the error of the other subcommands and exit code 1.
+
+#### Scenario: A project with one kept play-test
+
+- **WHEN** the designer runs `wishem test` in a project with one kept play-test that passes
+- **THEN** the terminal shows a `pass` line and the count line, and the exit code is 0

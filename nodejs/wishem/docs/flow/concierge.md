@@ -25,6 +25,7 @@ The two folders are local. They are not in the repository. The scripts for them 
 - Send mail to the lead agent, and ack its own mail.
 - Post a note on Process notes (#521) with `control.mjs note`.
 - Record a usage report of the owner with `usage-report.mjs add <percent>`.
+- Write the work event of a decision of the owner with `sheet.mjs pause|resume|block|wait|abandon <issue> ... --by concierge`. These verbs change no sheet.
 - Answer a question of the lead agent when one rule answers it with one reading. The answer names the rule.
 - Move a rule whose `until` time passed to `rules/expired/`.
 

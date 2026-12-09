@@ -35,7 +35,13 @@ describe('projectPaths', () => {
       productModel: join(root, 'product', 'model'),
       productViews: join(root, 'product', 'views', 'react'),
       productScripts: join(root, 'product', 'scripts'),
+      productTests: join(root, 'product', 'tests'),
     })
+  })
+
+  it('gives productTests, also when product/tests does not exist', async () => {
+    const root = await project()
+    expect(projectPaths(root).productTests).toBe(join(root, 'product', 'tests'))
   })
 
   it('gives productScripts when product/scripts exists', async () => {

@@ -1,6 +1,6 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
-//   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
+//   [--product-views <folder>] [--product-tests <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
@@ -175,6 +175,10 @@ export interface WorkbenchOptions {
    * The folder of the React views and sidecars of the product. Needs `product`. Default: no views.
    */
   productViews?: string
+  /**
+   * The folder of the kept play-tests of the product. Needs `product`. Default: no tests folder.
+   */
+  productTests?: string
   /**
    * Default 5173. Use 0 to let the system select a port.
    */
@@ -886,6 +890,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     product,
     productScripts,
     productViews,
+    productTests,
     noScripts = false,
     port = DEFAULT_PAGE_PORT,
     hubPort = DEFAULT_HUB_PORT,
@@ -931,6 +936,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw new StartError('--product-views needs --product')
   }
 
+  if (productTests !== undefined && product === undefined) {
+    log('wishem: --product-tests needs --product')
+    throw new StartError('--product-tests needs --product')
+  }
+
   const scripts = noScripts ? undefined : (options.scripts ?? (options.model === undefined ? scriptsFolder : undefined))
 
   const storeCode: CodeFolders = {
@@ -939,11 +949,15 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     ...(writeViews ? {} : { readOnly: ['views'] as const }),
   }
   const productCode: CodeFolders | undefined =
-    product === undefined || (productScripts === undefined && productViews === undefined) ?
+    (
+      product === undefined ||
+      (productScripts === undefined && productViews === undefined && productTests === undefined)
+    ) ?
       undefined
     : {
         ...(productScripts === undefined ? {} : { scripts: resolve(productScripts) }),
         ...(productViews === undefined ? {} : { views: resolve(productViews) }),
+        ...(productTests === undefined ? {} : { tests: resolve(productTests) }),
       }
   const productLog = (line: string) => {
     log(line.replace(/^wishem: /, 'wishem: product: '))
@@ -984,6 +998,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       throw new StartError('the product views folder does not exist')
     }
     log(`wishem: product views ${productViews}`)
+  }
+  if (productTests !== undefined) {
+    if (!existsSync(productTests) || !statSync(productTests).isDirectory()) {
+      log(`wishem: the product tests folder ${productTests} does not exist`)
+      throw new StartError('the product tests folder does not exist')
+    }
+    log(`wishem: product tests ${productTests}`)
   }
 
   // A script with no code file stops the start, so the repair comes before the check and the script process.
@@ -1224,6 +1245,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             product: {
               ...(productViews === undefined ? {} : { views: productViews }),
               ...(productScripts === undefined ? {} : { scripts: productScripts }),
+              ...(productTests === undefined ? {} : { tests: productTests }),
             },
           }),
       },
@@ -1470,6 +1492,7 @@ export const OPTION_SPEC = {
   product: { type: 'string' },
   'product-scripts': { type: 'string' },
   'product-views': { type: 'string' },
+  'product-tests': { type: 'string' },
   port: { type: 'string' },
   'hub-port': { type: 'string' },
   views: { type: 'string' },
@@ -1484,17 +1507,21 @@ type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
  * Turns parsed command-line values into options. Throws an `Error` for a value that is not correct.
  */
 export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
-  const text = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views' | 'scripts') => {
+  const text = (
+    name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'views' | 'scripts',
+  ) => {
     const value = values[name]
     return typeof value === 'string' ? value : undefined
   }
-  for (const name of ['product', 'product-views', 'product-scripts', 'scripts'] as const) {
+  for (const name of ['product', 'product-views', 'product-scripts', 'product-tests', 'scripts'] as const) {
     if (text(name) === '') {
       throw new Error(`--${name} must be a folder`)
     }
   }
   const base = process.env.INIT_CWD ?? process.cwd()
-  const path = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views' | 'scripts') => {
+  const path = (
+    name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'views' | 'scripts',
+  ) => {
     const value = text(name)
     // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
     return value === undefined ? undefined : resolve(base, value)
@@ -1508,6 +1535,7 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
     product: path('product'),
     productScripts: path('product-scripts'),
     productViews: path('product-views'),
+    productTests: path('product-tests'),
     port: parsePort('--port', portText('port'), DEFAULT_PAGE_PORT),
     hubPort: parsePort('--hub-port', portText('hub-port'), DEFAULT_HUB_PORT),
     views: path('views'),

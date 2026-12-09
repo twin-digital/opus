@@ -2,7 +2,7 @@
 // File: `<state folder>/work/events-<UTC date>.jsonl`. Each event is one complete JSON line of at most 1 KB.
 // One `appendFileSync` writes one line (the file opens with `O_APPEND`), so writers at one time do not mix lines.
 // The date in the file name starts a new file each UTC day. There is no rotation by rename.
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const MAX_LINE_BYTES = 1000
@@ -66,4 +66,31 @@ export const appendEvent = (state, fields, now = new Date()) => {
   mkdirSync(join(state, 'work'), { recursive: true })
   appendFileSync(file, `${JSON.stringify(line)}\n`)
   return line
+}
+
+export const HAND_OFF_MAX_AGE_MS = 15 * 60 * 1000
+const handOffFile = (state, issue, role) => join(state, 'work', 'next', `${issue}-${role}.json`)
+
+/** Writes the hand-off file `work/next/<issue>-<role>.json` (`{ t, next }`) for the `dispatched` line of the hook. */
+export const writeHandOff = (state, { issue, role, next }, now = new Date()) => {
+  mkdirSync(join(state, 'work', 'next'), { recursive: true })
+  writeFileSync(handOffFile(state, issue, role), `${JSON.stringify({ t: now.toISOString(), next })}\n`)
+}
+
+/**
+ * Reads the hand-off file of the issue and the role one time, and deletes it. Returns the `next` text,
+ * or `undefined` when there is no file, or when the file is older than 15 minutes, or is not valid.
+ */
+export const takeHandOff = (state, issue, role, now = new Date()) => {
+  const file = handOffFile(state, issue, role)
+  let text
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return undefined
+  }
+  rmSync(file, { force: true })
+  const { t, next } = JSON.parse(text)
+  const age = now.getTime() - Date.parse(t)
+  return typeof next === 'string' && next !== '' && age >= 0 && age <= HAND_OFF_MAX_AGE_MS ? next : undefined
 }
