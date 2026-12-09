@@ -1,0 +1,6 @@
+Task 9 report.
+Changed: designer-guide.md (layout line product/tests/, new section "Keep a play-test": file, wish, wishem test, output, exit codes), glossary.md (new "Kept play-test"; "Play-test" no longer Proposed), milestones/play-test.md (section "Kept play-tests", steps 12-16; line removed from "did not build"), .changeset/1570-09-docs.md (empty), tasks.md 9.1 and 9.2 ticked.
+Commands run in mkdtemp folder .superpowers/kept-fuKNfb (after turbo build via heavy.mjs): no folder/empty -> "no kept play-test", exit 0; pass -> exit 0; Count +2 -> FAIL ... expected 3, got 6, exit 1; not JSON file -> FAIL broken.playtest.json: The file is not JSON: ..., exit 1; folder removed -> exit 0; no --product -> usage, exit 2. All as written.
+docs-check: 4 files, 69 tests passed.
+Not run: installed `wishem test` in a project from an archive (direct dist cli used).
+Gaps: no other blueprint text names a kept play-test; the only settled Proposed item changed is the glossary "Play-test".

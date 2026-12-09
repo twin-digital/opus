@@ -93,8 +93,8 @@ Read: design.md D2, D7, D8, "Examples", "The test guide"; spec `wishem/host-node
 
 Files: `nodejs/wishem/docs/designer-guide.md`, `nodejs/wishem/docs/glossary.md` ("Kept play-test"), `nodejs/wishem/docs/milestones/play-test.md`, each blueprint text that names a kept play-test (`grep -rn "kept play-test\|keeps a play-test" nodejs/wishem/docs`); `.changeset/1570-09-docs.md` (empty)
 
-- [ ] 9.1 Add a section on the kept play-test and `wishem test` to the designer guide: what a kept play-test is, a wish that keeps one, the command, its output, and its exit codes. Add the term to the glossary. Mark each settled **Proposed** item of the blueprint as settled text.
-- [ ] 9.2 Add the section "Kept play-tests" to `docs/milestones/play-test.md` (design.md "The test guide"). Run each command of the section in a `mkdtemp` folder and verify that each result is as written. Remove the line of the kept play-test from "What the milestone did not build" of `docs/milestones/play-test.md`. Verify with `heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-docs-check`.
+- [x] 9.1 Add a section on the kept play-test and `wishem test` to the designer guide: what a kept play-test is, a wish that keeps one, the command, its output, and its exit codes. Add the term to the glossary. Mark each settled **Proposed** item of the blueprint as settled text.
+- [x] 9.2 Add the section "Kept play-tests" to `docs/milestones/play-test.md` (design.md "The test guide"). Run each command of the section in a `mkdtemp` folder and verify that each result is as written. Remove the line of the kept play-test from "What the milestone did not build" of `docs/milestones/play-test.md`. Verify with `heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-docs-check`.
 
 ## Workflow follow-up
 

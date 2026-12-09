@@ -328,7 +328,9 @@ Terms in each group are in alphabetical order.
 
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
 
-**Play-test** (**Proposed**): A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
+**Kept play-test**: A play-test that the project keeps as the file `product/tests/<name>.playtest.json`. It holds a rule, steps, and the values that a component must have after a step. The tool `keepPlayTest` of the agent writes it, one undo of the wish removes it, and the command `wishem test` runs each one.
+
+**Play-test**: A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
 
 **Read of the game** (**Proposed**): A call of the tool `readGame` of the agent. It gives the time, the values of the listed components, the held fault, and the waiting scripts of the product construct `play`, from one state. It sends no input.
 
