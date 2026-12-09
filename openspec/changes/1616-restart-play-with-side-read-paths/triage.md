@@ -20,3 +20,11 @@ T6-I1 | I | The test reads the picture and the note at one instant | fixed | who
 T6-M1 | M | The test server has no product node_modules folder | fixed | ensurePackageFolders added, D2 line asserted
 T6-M2 | M | Some waits of the new test have no own limit | fixed | limits added, re-reviewed
 T6-M3 | M | The architecture row says an added package always restarts | fixed | text corrected, re-reviewed
+T7-M1 | M | The designer guide lists too few processes for the read path fallback | fixed | text corrected, re-reviewed
+T7-M2 | M | Step 3b restore is skipped by a failed assertion | fixed | finally added, re-reviewed
+T7-M3 | M | The step 3 budget does not match its waits | fixed | budget corrected, re-reviewed
+T7-M4 | M | Step 3 checks no tick and no late restart | rejected | Tasks 3 to 6 test the paused time, the tick, and the late restart
+T7-M5 | M | Step 10 restore is skipped by a failed assertion | fixed | finally added, re-reviewed
+T7-M6 | M | Step 8 resume is skipped by a failed assertion | fixed | finally added, re-reviewed
+T7-M7 | M | Step 8 pause is before the try | deferred | follow-up #1762
+T7-M8 | M | The budget of step 10 lacks one install limit | deferred | follow-up #1762
