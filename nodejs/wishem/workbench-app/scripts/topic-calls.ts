@@ -4,7 +4,7 @@ import { toolCallOf } from './tool-call.ts'
 
 const FAKE_SERVICE = 'http://127.0.0.1:5383/v2/create-image-pixen'
 const VALUE_PLACEHOLDER = /^<([\w.]+) of call (\d+)>$/
-const CODE_PLACEHOLDER = /^<the (\w+) block of this topic>$/
+const CODE_PLACEHOLDER = /^<the (ts|tsx) block of the section: (.+)>$/
 const QUOTED_ID = /(['"`])(?:ct|fld)_[0-9a-f-]{36}\1/g
 const SOURCE_COMMENT = /\/\/ ([\w.]+) of call (\d+)\s*$/
 
@@ -16,14 +16,15 @@ export class TopicCallsError extends Error {}
 const blockOf = (text: string, language: string): string | undefined =>
   new RegExp(`^\`\`\`${language}[ \\t]*\\r?\\n([\\s\\S]*?)^\`\`\`[ \\t]*$`, 'm').exec(text)?.[1]
 
-const callsSection = (text: string): string => {
-  const heading = /^## The calls[ \t]*$/m.exec(text)
-  if (heading === null) {
-    throw new TopicCallsError('has no section "The calls"')
-  }
-  const rest = text.slice(heading.index + heading[0].length)
-  const end = rest.search(/^## /m)
-  return end === -1 ? rest : rest.slice(0, end)
+/**
+ * The text between the heading `## <heading>` and the next `## ` heading.
+ */
+const sectionOf = (text: string, heading: string): string | undefined => {
+  const part = text
+    .split(/^## /m)
+    .slice(1)
+    .find((section) => section.split('\n', 1)[0].trimEnd() === heading)
+  return part?.slice(part.split('\n', 1)[0].length)
 }
 
 const listedCalls = (block: string): ToolCall[] => {
@@ -56,21 +57,25 @@ const referenceLine = (line: string): string => {
   return line.replace(QUOTED_ID, (_id, quote: string) => `${quote}{{$${call}.${path}}}${quote}`)
 }
 
-const codeOf = (text: string, language: string): string => {
-  const block = blockOf(text, language)
+const codeOf = (text: string, language: string, heading: string): string => {
+  const block = blockOf(sectionOf(text, heading) ?? '', language)
   if (block === undefined) {
-    throw new TopicCallsError(`has no ${language} block`)
+    throw new TopicCallsError(`has no ${language} block in the section "${heading}"`)
   }
   return block.split('\n').map(referenceLine).join('\n')
 }
 
 /**
  * The calls of the section "The calls" of a topic, in the form of a calls file: a value of an earlier result is a
- * reference, the code blocks of the topic replace their placeholders, and `service` replaces the address of the fake
+ * reference, the code block of a named section replaces its placeholder, and `service` replaces the address of the fake
  * image service. Throws `TopicCallsError`.
  */
 export const topicCalls = (text: string, service: string): ToolCall[] => {
-  const block = blockOf(callsSection(text), 'json')
+  const section = sectionOf(text, 'The calls')
+  if (section === undefined) {
+    throw new TopicCallsError('has no section "The calls"')
+  }
+  const block = blockOf(section, 'json')
   if (block === undefined) {
     throw new TopicCallsError('has no json block in the section "The calls"')
   }
@@ -80,7 +85,7 @@ export const topicCalls = (text: string, service: string): ToolCall[] => {
       return `$${reference[2]}.${reference[1]}`
     }
     const code = CODE_PLACEHOLDER.exec(value)
-    return code === null ? value.replaceAll(FAKE_SERVICE, () => service) : codeOf(text, code[1])
+    return code === null ? value.replaceAll(FAKE_SERVICE, () => service) : codeOf(text, code[1], code[2])
   }
   const walk = (value: unknown): unknown => {
     if (typeof value === 'string') {

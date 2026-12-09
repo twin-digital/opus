@@ -27,12 +27,12 @@ type FieldType = ComponentTypeDefinition['fields'][number]['type']
 const fixtureOf = (letter: string, fields: readonly (readonly [name: string, type: FieldType])[]): Fixture => ({
   sidecar: {
     componentType: `ct_${ID(letter)}`,
-    props: Object.fromEntries(fields.map(([name], index) => [name, `fld_${ID(String(index + 1))}`])),
+    props: Object.fromEntries(fields.map(([name], index) => [name, `fld_${ID((index + 1).toString(16))}`])),
   },
   definition: {
     id: `ct_${ID(letter)}`,
     label: 'Example',
-    fields: fields.map(([name, type], index) => ({ id: `fld_${ID(String(index + 1))}`, label: name, type })),
+    fields: fields.map(([name, type], index) => ({ id: `fld_${ID((index + 1).toString(16))}`, label: name, type })),
   },
 })
 
@@ -146,13 +146,27 @@ const generatorFixture = (): Fixture => {
     ['target', 'component'],
     ['outputs', 'asset-list'],
     ['picked', 'asset'],
+    ['batch', 'number'],
+    ['list', 'string'],
+    ['images', 'image-list'],
   ])
   const requires: Record<string, unknown> = {
-    target: [{ name: 'bytes', type: 'bytes', accept: 'image/*' }],
+    target: [{ name: 'images', type: 'image-list' }],
     outputs: `ct_${ID('d')}`,
   }
   const fields = base.definition.fields.map((field) =>
     field.label in requires ? { ...field, requires: requires[field.label] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
+const latestFixture = (): Fixture => {
+  const base = fixtureOf('f', [
+    ['images', 'image-list'],
+    ['target', 'component'],
+  ])
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name: 'bytes', type: 'bytes', accept: 'image/*' }] } : field,
   )
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
@@ -167,6 +181,10 @@ interface GuideCase {
    */
   readonly name?: string
   /**
+   * The heading of the section that holds the examples. Default: the whole topic.
+   */
+  readonly section?: string
+  /**
    * The check gets the map of the toolkit of a workbench view.
    */
   readonly toolkit?: boolean
@@ -178,7 +196,16 @@ const GUIDES: readonly GuideCase[] = [
     kind: 'script',
     language: 'ts',
     name: 'Generator',
+    section: 'The script',
     fixtures: [withSecrets(generatorFixture(), ['pixellab'])],
+  },
+  {
+    file: 'generators.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Latest',
+    section: 'The select step',
+    fixtures: [latestFixture()],
   },
   {
     file: 'generators.md',
@@ -239,6 +266,9 @@ const toolkitMap = { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}
 
 const guideText = (file: string): Promise<string> => readFile(new URL(`../guide/${file}`, import.meta.url), 'utf8')
 
+const sectionOf = (text: string, section: string | undefined): string =>
+  section === undefined ? text : (text.split(/^## /m).find((part) => part.startsWith(`${section}\n`)) ?? '')
+
 let base: string
 let checker: CodeChecker
 
@@ -255,12 +285,13 @@ afterAll(async () => {
 })
 
 describe.each(GUIDES)(
-  'the $language examples of guide/$file',
-  ({ file, kind, language, fixtures, toolkit, name = 'Example' }) => {
+  'the $language examples of guide/$file ($kind $name)',
+  ({ file, kind, language, fixtures, section, toolkit, name = 'Example' }) => {
     it(
       'give no problem in the real check process',
       async () => {
-        const examples = blocksOf(await guideText(file)).filter((block) => block.language === language)
+        const text = sectionOf(await guideText(file), section)
+        const examples = blocksOf(text).filter((block) => block.language === language)
         expect(examples).toHaveLength(fixtures.length)
         for (const [index, example] of examples.entries()) {
           const { sidecar, definition } = fixtures[index]
@@ -313,6 +344,23 @@ describe('the ts example of guide/generators.md', () => {
         },
       )
       expect(JSON.stringify(result.problems)).toContain('pixellab')
+    },
+    TIMEOUT,
+  )
+})
+
+describe('a copy of the ts example of guide/generators.md', () => {
+  it(
+    'gives a problem when it pushes a string into images of the target',
+    async () => {
+      const [example] = blocksOf(await guideText('generators.md')).filter((block) => block.language === 'ts')
+      const code = example.text.replace(/target: \{ images[^}]*\}/, "target: { images: 'x' }")
+      expect(code).not.toBe(example.text)
+      const { sidecar, definition } = withSecrets(generatorFixture(), ['pixellab'])
+      const result = await checker.checkCode('script', 'Generator', code, JSON.stringify(sidecar), [definition], {
+        folder: join(base, 'scripts'),
+      })
+      expect(JSON.stringify(result.problems)).toContain('string')
     },
     TIMEOUT,
   )

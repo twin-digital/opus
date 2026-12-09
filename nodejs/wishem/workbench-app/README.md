@@ -341,10 +341,10 @@ The test `src/call-tools.guide.test.ts` runs this script as a child process with
 `--topic <name>` with `--service <url>` replaces `--calls`. The script reads the guide topic of `@thrashplay/wishem-agent` and sends the calls of its section `The calls` (`topicCalls` in `scripts/topic-calls.ts`):
 
 - Each placeholder `<path of call n>` becomes the reference `$n.path`.
-- The `ts` and `tsx` blocks of the topic replace the code placeholders. Each ID in a block becomes a reference to the call that its comment names.
+- A placeholder `<the ts block of the section: <heading>>` becomes the first `ts` block between `## <heading>` and the next `## ` heading. A `tsx` placeholder takes a `tsx` block. Each ID in the block becomes a reference to the call that its comment names.
 - `--service` replaces the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service.
 
-The topic `generators` has such a section. Its calls build an image generator in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
+The topic `generators` has such a section. Its calls build an image generator and its select step in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
 
 ```sh
 W=$(mktemp -d)
@@ -361,7 +361,8 @@ The script prints one line that names the problem, starts no workbench, and ends
 - `--topic` is given together with `--calls`, or with no `--service`;
 - `--service` is given with no `--topic`;
 - no topic has the name;
-- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`.
+- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`;
+- a placeholder names a section that the topic does not have, or a section with no block of that language: `wishem: the topic <name> has no <lang> block in the section "<heading>"`.
 
 ### Change the picture by hand
 
@@ -694,9 +695,16 @@ pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-f
 
 ## Test the generator example
 
-The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The calls of the guide topic `generators` build the example generator in them (see "Send the calls of a guide topic").
+The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 10 calls of the guide topic `generators` build the example generator and its select step `Latest` in them (see "Send the calls of a guide topic"). One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product.
 
-The automated test `src/start.generators.guide.test.ts` does steps 4 to 9 of the test guide of the change `1258-guide-generators`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. It sends the calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks and of `link-rewind.ts`. It checks two generations, out of date, a rewind, and a replay of the record in a new hub. At the end, it checks that no file of the project folders and no terminal line holds the key.
+The automated test `src/start.generators.guide.test.ts` does steps 4 to 15 of the test guide of the change `974-generator-batch-and-list`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. The test sends the 10 calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks, of the dropped items, and of `link-rewind.ts`. It checks these items:
+
+- the generations with each list setting
+- out of date, and a batch size that is not valid
+- the dropped items
+- a rewind, and a replay of the record in a new hub
+- a stop and a start of the workbench
+- that no file of the project folders and no terminal line holds the key
 
 ```sh
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts
