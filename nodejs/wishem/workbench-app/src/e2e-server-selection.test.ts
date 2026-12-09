@@ -23,8 +23,29 @@ describe('projectFilters', () => {
 })
 
 describe('serverNames', () => {
-  it('gives each server for a command with no --project and no --shard', () => {
+  it('gives each server for a command with no selection of tests', () => {
+    expect(serverNames(['test'], {}, projects, () => ['run'])).toBeUndefined()
     expect(serverNames(['test', '--grep-invert=x'], {}, projects, () => ['run'])).toBeUndefined()
+  })
+
+  it.each([
+    ['tests/product.spec.ts'],
+    ['product'],
+    ['-g', 'x'],
+    ['--grep', 'x'],
+    ['--grep=x'],
+    ['--last-failed'],
+    ['--only-changed'],
+  ])('gives the servers of the listed projects for %s', (...args) => {
+    expect(serverNames(['node', 'cli.js', 'test', ...args], {}, projects, () => ['product'])).toEqual(['product'])
+  })
+
+  it('makes no list for UI mode', () => {
+    expect(serverNames(['test', '--ui', 'tests/product.spec.ts'], {}, projects, () => ['product'])).toBeUndefined()
+  })
+
+  it('makes no list for a process that is not a test command', () => {
+    expect(serverNames(['node', 'worker.js'], {}, projects, () => ['product'])).toBeUndefined()
   })
 
   it('gives the servers of the listed projects for a shard', () => {
@@ -32,7 +53,18 @@ describe('serverNames', () => {
       'refs-write',
       'product',
     ])
-    expect(serverNames(['test', '--project=run', '--shard', '2/2'], {}, projects, () => [])).toEqual([])
+  })
+
+  it('reads an empty list as no list', () => {
+    expect(serverNames(['test', 'tests/product.spec.ts'], {}, projects, () => [])).toBeUndefined()
+    expect(serverNames(['test', '--project=run', '--shard', '2/2'], {}, projects, () => [])).toEqual([
+      'run',
+      'workbench',
+    ])
+  })
+
+  it('gives no server for an empty list of a command with --list', () => {
+    expect(serverNames(['test', '--list', 'tests/product.spec.ts'], {}, projects, () => [])).toEqual([])
   })
 
   it('gives each server for a shard with no list', () => {
