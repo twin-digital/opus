@@ -20,7 +20,7 @@ See proposal.md, "Why". The current state on `main`:
 
 **Non-Goals:**
 
-- No change of the result of a pure handler. A `null` there stays refused as it is now.
+- No change of the result of a pure handler. A `null` of a pure handler stays refused, as on main: `not a prop value` for an own prop, and the refusal of the store for a name of `through`.
 - No change of `undefined` at other places of a task result (`newAssets`, a list item, a note). These stay `not JSON data`.
 - No change of the public types of `wishem-scripts`.
 
@@ -45,7 +45,7 @@ So only `undefined` clears, as for a pure handler, and the update subsystem can 
 
 ### D3. `writeResult` reads `null` as a clear for a task result
 
-`WriteResultOptions` gets `clearNull?: boolean`. With `true`, `writeResult` makes a copy of `result` in which `null` at the two places of D1 is `undefined`, and goes on with the copy. The task path in `update.ts` passes `{ newAssets: true, clearNull: true }`. The pure handler path passes nothing, so a `null` there stays `not a prop value`. `madeOf` keeps its code: it reads only the keys of `result`, and a cleared prop keeps its key.
+`WriteResultOptions` gets `clearNull?: boolean`. With `true`, `writeResult` makes a copy of `result` in which `null` at the two places of D1 is `undefined`, and goes on with the copy. The task path in `update.ts` passes `{ newAssets: true, clearNull: true }`. The pure handler path passes nothing. A `null` of a pure handler stays refused, as on main: `not a prop value` for an own prop, and the refusal of the store for a name of `through`. `madeOf` keeps its code: it reads only the keys of `result`, and a cleared prop keeps its key.
 
 ### D4. `Latest` pushes `undefined` for each name of `PUSHED` that it does not write
 
@@ -146,13 +146,15 @@ The results are the results after the change. Use Node.js 26 and the root of the
 7. Stop the workbench with Ctrl+C, and start it again with the same folders. The replay gives the state of step 6. `$W/service.log` has no new line.
 8. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts`. It gives `1 passed`. A run on Node.js 24 is `not run: not installed`.
 
-Automated test: `start.generators.guide.test.ts`, changed. Steps 7 and 8 of the test check the results of steps 3 and 4 above: `productImage(P)` gives `[H1, undefined]` and `[H2, undefined]`, and the count of `latestLines('cleared')` for the product image grows by 1 at step 7 and by 0 at step 8. The test keeps its rewind check, and adds no wait. The limits of the table of #1615 do not change, so the test timeout stays 360 s. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start. The rewinds of the test use states in which `prompt` differs from the current value (a value against no value).
+Automated test: `start.generators.guide.test.ts`, changed. Steps 7, 8, and 9 of the test change. Steps 7 and 8 check the results of steps 3 and 4 above: `productImage(P)` gives `[H1, undefined]` and `[H2, undefined]`, and the count of `latestLines('cleared')` for the product image grows by 1 at step 7 and by 0 at step 8. Step 9 expects `[H2, undefined]`. Change the comments at lines 479 and 491. The test keeps its rewind check, and adds no wait. The limits of the table of #1615 do not change, so the test timeout stays 360 s. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start. The rewind of the guide test restores `a small blue fox` over `a small green fox`. The rewind of a clear (a value against no value) is the test of Task 1.1 in `tasks.replay.test.ts`, which is the automated test of step 6 of the test guide.
 
 ## Other work and open bugs
 
 - #954 (marker issue of `[WSH] Image generation`): the push of one image now clears stale fields. No other change.
 - #1615 (closed): its test guide steps 7 and 8 change their results, as this change says.
 - Open `Bug` issues of `app:wishem` on 2026-12-09: none touches `run-task.ts`, `task-result.ts`, `through.ts`, `generators.md`, or `start.generators.guide.test.ts`. #1843 and #1842 touch the generator view, not the select step.
+- #1058: the pure handler path. D3 copies the result only with `clearNull`, which is the task path. A task result has already passed `isJsonData` in `runTask`. No change.
+- #1864 (a write that a cycle refused; `update.ts`): not touched.
 
 ## Risks / Trade-offs
 

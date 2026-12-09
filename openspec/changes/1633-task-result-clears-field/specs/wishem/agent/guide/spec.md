@@ -68,6 +68,9 @@ With a workbench, the fake image service, and the key of `pixellab` in the secre
 
 #### Scenario: A stop and a start
 
+- **WHEN** after the failed `generate` of the batch size 9, the test stops the workbench and starts it again with the same folders
+- **THEN** no task starts, `images` of `Latest`, `outputs`, and the product image are the same as before the stop, and the product state file holds the hash of the eighth PNG
+
 ### Requirement: The topic generators gives the select step latest
 
 The topic `generators` SHALL give the select step `Latest`: a task on `changed` that takes the last item of its `images` with no note `dropped`, adds one product asset when it has no `target`, and writes through `target` the image of that item and each other field of the image component of its candidate that the target also has, with the same name and a type of `string`, `number`, `boolean`, or `bytes` whose `accept` covers the field of the candidate, when that component holds the same image. It SHALL give the rule that when a wish asks for a generator and says nothing about a selection, the agent adds a select step `Latest` and sets the `target` of the generator to it.
