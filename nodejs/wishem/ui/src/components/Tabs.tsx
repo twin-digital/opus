@@ -41,7 +41,7 @@ const tabClass = [
 
 /**
  * A tab list and the panel of the selected tab. With no `panels`, only the panel of the selected tab renders. With
-`panels`, each panel renders, and each tab has `aria-controls` of its own panel.
+ * `panels`, each panel renders, and each tab has `aria-controls` of its own panel.
  *
  * Left and Right move the focus to the previous and the next enabled tab and select it. They wrap at the ends. Home and
  * End move to the first and the last enabled tab. Only the selected tab is in the focus order.
