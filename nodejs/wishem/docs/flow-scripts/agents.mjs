@@ -5,7 +5,7 @@
 // One file `<role>.md` is one agent. Its frontmatter holds `name`, `description`, `model`, `tools` (a list), and
 // optionally `shared` (a list of the files `shared/<name>.md`, whose text goes at the end of the role text).
 // The body is the role text.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { list, parse } from './frontmatter.mjs'
@@ -54,7 +54,7 @@ export const readAgents = (folder = AGENTS_DIR) => {
   return { agents, faults }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const { agents, faults } = readAgents(process.argv[2])
   if (faults.length > 0) {
     console.error(faults.map((fault) => `agents.mjs: ${fault}`).join('\n'))
