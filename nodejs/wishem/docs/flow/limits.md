@@ -31,7 +31,7 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 
 ## The slots
 
-- Lint, type check, test, and build commands run in slots. One lock for each slot makes sure that each slot runs one command at a time. The file `/workspace/.agent/wishem/heavy-slots` holds the number of slots (default 2, at most 4). The owner set two slots on 2026-11-28 (#686), and asked for a target of four, reached one step at a time. The owner set three slots on 2026-12-07 and four at 22:11 UTC. The lead agent removed two on 2026-12-08 at 19:58 UTC for the 24 GB host. Each agent, and this includes the lead agent, runs each such command from the root of its worktree in this form:
+- Lint, type check, test, and build commands run in slots. One lock for each slot makes sure that each slot runs one command at a time. The value `heavySlots` of `control/limits.json` (see [concierge](concierge.md#the-control-folder)) is the maximum number of slots, from 1 to 4. The file `/workspace/.agent/wishem/heavy-slots` can give a lower number, and the lead agent changes only this file. With no `heavySlots`, the file applies (default 2, at most 4). `control.mjs gates` prints the number that applies. The owner set two slots on 2026-11-28 (#686), and asked for a target of four, reached one step at a time. The owner set three slots on 2026-12-07 and four at 22:11 UTC. The lead agent removed two on 2026-12-08 at 19:58 UTC for the 24 GB host. Each agent, and this includes the lead agent, runs each such command from the root of its worktree in this form:
 
   ```bash
   node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>

@@ -8,11 +8,18 @@
 // Each give-up path ends with exit code 1 and this one line. The full output is in /workspace/.agent/wishem/land/<pr>.log.
 // The folder /workspace/.agent/wishem/land/ci/<run>/ holds the log of each failed job of the run of `main`.
 // --no-issue: the pull request has no issue with a board item. Only the merge runs.
+// Gate G3: before the merge, it reads the milestone of each issue of --issue. For an issue of the milestone `[WSH] CI Stability`,
+// it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
+// With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
+// `gates.G3` of `control/limits.json` turns the gate off with the value `false`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterMerge } from './after-merge.mjs'
+import { reportFolder, rulingsFiles, STABILITY_MILESTONE } from './gates.mjs'
+import { gateOn } from './limits.mjs'
 import { mergeWhenGreen } from './merge-when-green.mjs'
+import { execGh } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { watchRun } from './watch-run.mjs'
 
@@ -26,6 +33,15 @@ const defaults = () => ({
   merge: mergeWhenGreen,
   after: afterMerge,
   watch: watchRun,
+  gateOn: () => gateOn('G3'),
+  milestone: (issue) =>
+    execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '.milestone.title // ""'], {
+      env: { ...process.env, GH_ORG: 'twin-digital' },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim(),
+  closeRuling: (issue) => rulingsFiles(issue, 'close').length > 0,
+  rulingPath: (issue) => join(reportFolder(issue), `${issue}-close-rulings.txt`),
   logPath: (pr) => join(STATE_DIR, 'land', `${pr}.log`),
   writeLog: (pr, text) => {
     mkdirSync(join(STATE_DIR, 'land'), { recursive: true })
@@ -49,6 +65,23 @@ const watchMain = async (run, deps, log) => {
   const where = result.dir === undefined ? '' : `; ci log ${result.dir}`
   const state = result.state === 'failed' ? 'FAILED' : result.state
   return { text: `; run ${run} ${state}${jobs.length > 0 ? `: ${jobs.join(', ')}` : ''}${where}`, ok: false }
+}
+
+/** Gate G3. Returns the reason that the merge is refused, or `undefined`. */
+const closeGate = (issues, deps) => {
+  if (!deps.gateOn()) return undefined
+  for (const issue of issues) {
+    let milestone
+    try {
+      milestone = deps.milestone(issue)
+    } catch (error) {
+      const why = oneLine(String(error?.stderr || error?.message || error))
+      return `gate G3 cannot decide: the milestone of #${issue} is not readable (${why})`
+    }
+    if (milestone === STABILITY_MILESTONE && !deps.closeRuling(issue))
+      return `gate G3: #${issue} is in the milestone ${STABILITY_MILESTONE} and has no rulings file for the close (${deps.rulingPath(issue)}). Ask for the ruling (flow/rulings.md)`
+  }
+  return undefined
 }
 
 /**
@@ -76,6 +109,14 @@ const landSteps = async (argv, overrides) => {
   const finish = (text, code) => {
     deps.writeLog(pr, `${log.join('\n')}\n`)
     return { output: `LAND ${pr} ${text}; log ${deps.logPath(pr)}`, code }
+  }
+  const issues = []
+  for (let at = rest.indexOf('--issue') + 1; !noIssue && at < rest.length && /^\d+$/.test(rest[at]); at += 1)
+    issues.push(rest[at])
+  const refused = closeGate(issues, deps)
+  if (refused !== undefined) {
+    log.push(refused)
+    return finish(`NOT merged: ${refused}`, 1)
   }
   let merged = false
   try {

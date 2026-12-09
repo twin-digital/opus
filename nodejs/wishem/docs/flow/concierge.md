@@ -65,15 +65,23 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 | `rules/`           | One Markdown file for each standing rule of the owner. `rules/expired/` holds the rules that ended. |
 | `due/`             | One Markdown file for each due item. The body says what to do.                                      |
 | `due-log.jsonl`    | The stamps of the due items. Only `due.mjs` writes it.                                              |
-| `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, and the pace.              |
+| `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, the pace, and the gates.   |
 | `experiments.md`   | The state of each experiment.                                                                       |
 | `changes.log`      | One line for each change of the folder.                                                             |
 | `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                   |
 | `hold`, `hook-off` | Switch files. `control.mjs switch` sets and removes them.                                           |
+| `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.      |
 
 - **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
 - **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`.
-- **The numbers that apply.** `dispatch-check.mjs` and the file `heavy-slots` hold the caps, the stops, and the slots that apply. `limits.json` is the record of the owner. The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass` from it, and the page of the owner reads `ui.port`.
+- **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
+  - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
+  - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 4). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
+  - The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass`, and the page of the owner reads `ui.port`. No script reads `caps.uiRuns`, `testWorkers`, or `pace`.
+  - The values of `limits.mjs` are the defaults. A default applies to each value that the file does not give. `control.mjs limit` can set such a value.
+  - A cap, a stop, a number of heavy slots, or a gate switch that is not valid is a fault of `control.mjs check`, and `dispatch-check.mjs` then refuses each dispatch. Its line tells the lead agent: `Send a request mail to the concierge.`
+  - `control.mjs check` prints one line `DIFFERS <path>: limits.json gives <n>, autonomous-flow.md gives <m>` for each number that differs from the flow file. Such a line is not a fault. The flow pull request of step 6 of [How a message of the owner becomes a rule](#how-a-message-of-the-owner-becomes-a-rule) removes it.
+- **The gates.** `control.mjs gates` prints each gate of the flow with its current values and its switch. The ruling gates G1 to G4 each have one switch in `limits.json`: `gates.G1` to `gates.G4` (see [The ruling gates](rulings.md#the-ruling-gates)). The value `false` turns a gate off, for example `control.mjs limit gates.G2 false --by owner`. A gate is on when the file does not give its switch. The line of G2 gives the number of rows of `ruling-skips.csv`: the total, the rows of the lead agent, and the rows of the subagents. Give these numbers in the status when the owner asks about the rulings.
 - **The switches.** The dispatch hook (`flow-hook.mjs`) refuses each dispatch while the file `hold` exists, and does nothing while the file `hook-off` exists (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)). The status of the concierge and the page of the owner show the two files. The lead agent also stops its dispatches when it reads a `hold` mail (see "The mail").
 - **Each change is recorded.** `control.mjs` adds one line to `changes.log` and posts one note on Process notes for each change that it makes. After an edit by hand, run `control.mjs check`, then `control.mjs commit --by <who> "<what changed>"`.
 - **A note is public.** `control.mjs note` refuses a text that holds a local path, an IP address, a host name, or a text that looks like a key. When GitHub does not answer, the note waits in `pending-notes/`. `control.mjs notes-flush` posts the notes that wait.
@@ -85,7 +93,7 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 3. The concierge writes the rule, the due item, or the limit, with the exact words of the owner and the time.
 4. `control.mjs` checks the format, adds the line to `changes.log`, and posts the note on Process notes. The lead agent adds no second note for this rule.
 5. The concierge sends one `rule` mail to the lead agent.
-6. For a cap or a limit that [`autonomous-flow.md`](../autonomous-flow.md) or a script must show, the concierge sends a `request` mail. The lead agent starts the flow pull request, with the opus review.
+6. For a cap or a limit that [`autonomous-flow.md`](../autonomous-flow.md) must show, the concierge sends a `request` mail. The lead agent starts the flow pull request, with the opus review. The number applies from `limits.json` before that pull request.
 
 ## The mail
 

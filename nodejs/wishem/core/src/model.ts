@@ -82,6 +82,10 @@ export interface FieldDefinition {
    * On an `asset` field and an `asset-list` field: the ID of a component type. On a `component` field: the fields that the target must have.
    */
   requires?: Id | FieldRequirement[]
+  /**
+   * Only on a `number` field: `true` lets a renderer draw the value between two ticks.
+   */
+  smooth?: boolean
 }
 
 export interface ComponentTypeDefinition {

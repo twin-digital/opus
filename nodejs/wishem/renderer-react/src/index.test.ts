@@ -13,6 +13,7 @@ describe('the root entry', () => {
       'ViewCollectionError',
       'actionValues',
       'attachPlayerInput',
+      'browserFrames',
       'collectInputMaps',
       'collectViews',
       'describeWarning',

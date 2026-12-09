@@ -409,15 +409,15 @@ A bookmark inside one play session is simple. A bookmark that is kept for a long
 
 A game loop has these jobs: a fixed step, an accumulator, a catch-up with a limit, a source of real time, an update of the rules, and a render. This section says which part of Wishem has each job. The facts come from `clock/src/clock.ts` and `clock/src/time.ts`.
 
-| Job                   | Part of Wishem                                                                                                                                                                                         | State                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Fixed step            | The clock. Each tick is `time/advance { ms: stepMs }`, with the same `ms` each time (50 ms by default). The reason is rule R3.                                                                         | Built                                                           |
-| Accumulator           | The clock. At each call of its timer it sends `floor((real time - last) / stepMs)` ticks and moves `last` by that number of steps.                                                                     | Built                                                           |
-| Catch-up with a limit | The clock. One call sends at most `maxTicksPerCall` ticks (5 by default) and drops the time above the limit.                                                                                           | Built                                                           |
-| Source of real time   | The option `now` of the clock. The default is `performance.now()`, a monotonic clock.                                                                                                                  | Built                                                           |
-| Pause, step, rewind   | The part `time` (`running` and `stepMs`) and the inputs `time/set-running` and `hub/rewind`. After `time/set-running` and `hub/rewind`, and when the clock starts, the clock measures real time again. | Built                                                           |
-| Update of the rules   | One model subsystem, the update subsystem. Each rule of a product that reacts to a tick is a handler in a script that this subsystem runs.                                                             | Built ([#617](https://github.com/twin-digital/opus/issues/617)) |
-| Render                | A renderer. It draws when the part that it reads changes, so it draws at the tick rate and after the delay of the link.                                                                                | Built, with no interpolation                                    |
+| Job                   | Part of Wishem                                                                                                                                                                                                       | State                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Fixed step            | The clock. Each tick is `time/advance { ms: stepMs }`, with the same `ms` each time (50 ms by default). The reason is rule R3.                                                                                       | Built                                                                                    |
+| Accumulator           | The clock. At each call of its timer it sends `floor((real time - last) / stepMs)` ticks and moves `last` by that number of steps.                                                                                   | Built                                                                                    |
+| Catch-up with a limit | The clock. One call sends at most `maxTicksPerCall` ticks (5 by default) and drops the time above the limit.                                                                                                         | Built                                                                                    |
+| Source of real time   | The option `now` of the clock. The default is `performance.now()`, a monotonic clock.                                                                                                                                | Built                                                                                    |
+| Pause, step, rewind   | The part `time` (`running` and `stepMs`) and the inputs `time/set-running` and `hub/rewind`. After `time/set-running` and `hub/rewind`, and when the clock starts, the clock measures real time again.               | Built                                                                                    |
+| Update of the rules   | One model subsystem, the update subsystem. Each rule of a product that reacts to a tick is a handler in a script that this subsystem runs.                                                                           | Built ([#617](https://github.com/twin-digital/opus/issues/617))                          |
+| Render                | A renderer. It draws when the part that it reads changes, so it draws at the tick rate and after the delay of the link. The React renderer also draws a smooth value at each frame between two ticks, one tick late. | Built for the React renderer ([#1556](https://github.com/twin-digital/opus/issues/1556)) |
 
 ### Fixed step
 
@@ -431,7 +431,7 @@ The accumulator keeps the time of the construct near the real time. When the tim
 
 ### Not built
 
-- **Interpolation.** No renderer draws a frame between two ticks.
+- **Interpolation in other renderers.** The PixiJS renderer and the Godot renderer draw no frame between two ticks.
 - **A step length that changes.** The step length is set when the clock starts. A product cannot ask for a different rate while it runs.
 - **The cost of a tick.** Each tick is an input in the record and goes to each listener and through each link. The cost for each tick of each listener is not measured. The [report of 2026-12-08](milestones/smooth-motion-measurement.md) gives the time of a whole tick of the model of the full size, with one link client and with none. In that report, the 95th percentile of the tick time at the step of 16 ms with one link client is 1.58 ms. The record has a limit ([#533](https://github.com/twin-digital/opus/issues/533)).
 
@@ -473,9 +473,7 @@ When the target already has a working task, the mark of a chain waits in `pendin
 
 The direction is interpolation in a renderer. A renderer keeps the state of the last two ticks. At each frame of its own, it draws a value between them from its own real time. A user sees smooth motion at each frame rate, one tick late.
 
-The model says which fields a renderer draws between two values (for example a position) and which fields jump (for example a text or a color name). This fact belongs in the design of the field types.
-
-A renderer is not built this way until a product with motion needs it (rule R7). Until then, a renderer draws each state as it comes. The planning of the first product with motion creates the task of interpolation.
+The model says which fields a renderer draws between two values (for example a position) and which fields jump (for example a text or a color name). The key `smooth` of a `number` field is this fact of the model. The React renderer draws a smooth value between two ticks. The PixiJS renderer and the Godot renderer draw each state as it comes.
 
 ## Storage
 

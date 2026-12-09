@@ -177,6 +177,7 @@ export const runTickCase = async ({
       stepMs,
       counts: linked.counts,
       samples: { main: linked.samples, second: alone.samples },
+      motion: [],
       notValid: 0,
       environment: environment(),
       loadAverage,
