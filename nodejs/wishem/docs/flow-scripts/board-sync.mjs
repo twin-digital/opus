@@ -2,7 +2,7 @@
 // One run of the board sync. The lead agent runs it at each hourly heartbeat. No step of the flow depends on it.
 // The board is an output of the snapshot `work/state.json`. A dispatch and a merge make no board write,
 // except `break-test-issue.mjs` (the last step of `after-merge.mjs`), which reads and sets the board with GraphQL.
-// An issue in work gets `progress`, and a closed issue gets `done`. The run changes only the items that differ
+// An issue in work gets `progress`, and an issue closed as completed gets `done`. The run changes only the items that differ
 // from the last synced status (the file `work/board-synced.json`), with REST calls (no GraphQL points).
 // The run is skipped when fewer than 500 GraphQL points are left.
 // A failed GitHub call gives one line `board-sync: skipped: <error>`, exit code 1, and no change of the synced file.

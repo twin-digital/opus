@@ -16,7 +16,7 @@ A ruling is a decision that needs judgement and that the rules of the flow do no
 
 These are not rulings. The lead agent does them:
 
-- A dispatch, the order of the work by the rules of [subagents](subagents.md), a merge, the board, the lead sheet, a notice.
+- A dispatch, the order of the work by the rules of [subagents](subagents.md), a merge, the board (`board-sync.mjs` sets `In Progress` and `Done`), the lead sheet, a notice.
 - A rule that has one reading. A correction that the review gives in exact text and that changes no design, specification, or scope.
 - The answer of a script (`dispatch-check.mjs`, `review-gate.mjs`, `main-health.mjs`).
 
