@@ -40,20 +40,29 @@ const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise
   }
 }
 
+/**
+ * The limit of one wait on a socket, a request, or a server.
+ */
+const LIMIT_MS = 5000
+
 const portOf = (server: HubServer) => Number(new URL(server.url).port)
 
 const canListen = (port: number) =>
-  new Promise<boolean>((resolve) => {
-    const probe = createServer()
-    probe.once('error', () => {
-      resolve(false)
-    })
-    probe.listen(port, '127.0.0.1', () => {
-      probe.close(() => {
-        resolve(true)
+  within(
+    new Promise<boolean>((resolve) => {
+      const probe = createServer()
+      probe.once('error', () => {
+        resolve(false)
       })
-    })
-  })
+      probe.listen(port, '127.0.0.1', () => {
+        probe.close(() => {
+          resolve(true)
+        })
+      })
+    }),
+    LIMIT_MS,
+    'the probe of the port',
+  )
 
 describe('serveHub', () => {
   let servers: HubServer[]
@@ -62,15 +71,17 @@ describe('serveHub', () => {
   let blockers: ReturnType<typeof createServer>[]
 
   const serve = async (hub: Hub, port = 0, handleRequest?: ServeHubOptions['handleRequest']) => {
-    const server = await serveHub(hub, { port, ...(handleRequest === undefined ? {} : { handleRequest }) })
+    const listening = serveHub(hub, { port, ...(handleRequest === undefined ? {} : { handleRequest }) })
+    const server = await within(listening, LIMIT_MS, 'the start of the server')
     servers.push(server)
     return server
   }
 
-  const open = async (server: HubServer) => {
+  const open = async (server: HubServer, id = 'viewer') => {
     const socket = new WebSocket(server.linkUrl)
     sockets.push(socket)
-    const link = await openLink(await webSocketChannel(socket), [{ id: 'viewer', kind: 'output' }])
+    const opened = webSocketChannel(socket).then((channel) => openLink(channel, [{ id, kind: 'output' }]))
+    const link = await within(opened, LIMIT_MS, 'the open of a link')
     links.push(link)
     return link
   }
@@ -81,14 +92,14 @@ describe('serveHub', () => {
   const welcomeOf = async (server: HubServer) => {
     const socket = new WebSocket(server.linkUrl)
     sockets.push(socket)
-    const channel = await webSocketChannel(socket)
+    const channel = await within(webSocketChannel(socket), LIMIT_MS, 'the open of a socket')
     const text = new Promise<string>((resolve) => {
       channel.onMessage(resolve)
     })
     channel.send(
       JSON.stringify({ t: 'hello', protocol: LINK_PROTOCOL_VERSION, subsystems: [{ id: 'probe', kind: 'output' }] }),
     )
-    return JSON.parse(await text) as { t: string; status: string }
+    return JSON.parse(await within(text, LIMIT_MS, 'the welcome')) as { t: string; status: string }
   }
 
   afterEach(async () => {
@@ -98,8 +109,9 @@ describe('serveHub', () => {
     sockets.forEach((socket) => {
       socket.close()
     })
-    await Promise.all(servers.map((server) => server.close()))
-    await Promise.all(
+    const closed = Promise.all(servers.map((server) => server.close()))
+    await within(closed, LIMIT_MS, 'the close of each server')
+    const released = Promise.all(
       blockers.map(
         (blocker) =>
           new Promise<void>((resolve) =>
@@ -109,6 +121,7 @@ describe('serveHub', () => {
           ),
       ),
     )
+    await within(released, LIMIT_MS, 'the close of each blocker')
   })
 
   const setup = () => {
@@ -128,10 +141,7 @@ describe('serveHub', () => {
       const events: HubEvent['type'][][] = []
       const opened: RemoteLink[] = []
       for (let index = 0; index < 2; index++) {
-        const socket = new WebSocket(server.linkUrl)
-        sockets.push(socket)
-        const link = await openLink(await webSocketChannel(socket), [{ id: `viewer-${String(index)}`, kind: 'output' }])
-        links.push(link)
+        const link = await open(server, `viewer-${String(index)}`)
         opened.push(link)
         const seen: HubEvent['type'][] = []
         events.push(seen)
@@ -198,21 +208,22 @@ describe('serveHub', () => {
       hub.start()
       const { WebSocket: NodeSocket } = await import('ws')
       const socket = new NodeSocket(server.linkUrl, { headers: { Origin: 'https://example.com' } })
-      const status = await new Promise<number>((resolve) => {
+      const refused = new Promise<number>((resolve) => {
         socket.on('unexpected-response', (_request, response) => {
           resolve(response.statusCode ?? 0)
         })
         socket.on('error', () => undefined)
       })
+      const status = await within(refused, LIMIT_MS, 'the answer to the upgrade')
       expect(status).toBe(403)
     })
 
     it('answers a plain request with 404 and a JSON error', async () => {
       setup()
       const server = await serve(makeHub())
-      const response = await fetch(`${server.url}/x`)
+      const response = await within(fetch(`${server.url}/x`), LIMIT_MS, 'the response')
       expect(response.status).toBe(404)
-      expect(typeof ((await response.json()) as { error: unknown }).error).toBe('string')
+      expect(typeof ((await within(response.json(), LIMIT_MS, 'the body')) as { error: unknown }).error).toBe('string')
     })
   })
 
@@ -225,9 +236,9 @@ describe('serveHub', () => {
         response.end('ok')
       })
       hub.start()
-      const response = await fetch(`${server.url}/`)
+      const response = await within(fetch(`${server.url}/`), LIMIT_MS, 'the response')
       expect(response.status).toBe(200)
-      expect(await response.text()).toBe('ok')
+      expect(await within(response.text(), LIMIT_MS, 'the body')).toBe('ok')
       expect(Object.keys((await open(server)).ports.viewer.read()).sort()).toEqual(['store', 'time'])
     })
 
@@ -242,12 +253,13 @@ describe('serveHub', () => {
       hub.start()
       const { WebSocket: NodeSocket } = await import('ws')
       const socket = new NodeSocket(`ws://127.0.0.1:${portOf(server)}/links`)
-      const status = await new Promise<number>((resolve) => {
+      const refused = new Promise<number>((resolve) => {
         socket.on('unexpected-response', (_request, response) => {
           resolve(response.statusCode ?? 0)
         })
         socket.on('error', () => undefined)
       })
+      const status = await within(refused, LIMIT_MS, 'the answer to the upgrade')
       expect(status).toBe(404)
       expect(requests).toEqual([])
       expect(hub.status).toBe('running')
@@ -269,10 +281,10 @@ describe('serveHub', () => {
       const hub = makeHub()
       const server = await serve(hub, 0, handler)
       hub.start()
-      const response = await fetch(`${server.url}/`)
+      const response = await within(fetch(`${server.url}/`), LIMIT_MS, 'the response')
       expect(response.status).toBe(500)
       expect(response.headers.get('content-type')).toBe('application/json')
-      expect(typeof ((await response.json()) as { error: unknown }).error).toBe('string')
+      expect(typeof ((await within(response.json(), LIMIT_MS, 'the body')) as { error: unknown }).error).toBe('string')
       expect((await welcomeOf(server)).status).toBe('running')
       expect(hub.status).toBe('running')
     })
@@ -286,7 +298,8 @@ describe('serveHub', () => {
         throw new Error('boom')
       })
       hub.start()
-      await expect(fetch(`${server.url}/`).then((response) => response.text())).rejects.toThrow()
+      const body = fetch(`${server.url}/`).then((response) => response.text())
+      await expect(within(body, LIMIT_MS, 'the body')).rejects.toThrow(/^(?!the body did not end)/)
       expect((await welcomeOf(server)).status).toBe('running')
     })
   })
@@ -296,10 +309,13 @@ describe('serveHub', () => {
       setup()
       const blocker = createServer()
       blockers.push(blocker)
-      await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+      const listening = new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+      await within(listening, LIMIT_MS, 'the listen of the blocker')
       const { port } = blocker.address() as AddressInfo
       const hub = makeHub()
-      await expect(serveHub(hub, { port })).rejects.toMatchObject({ code: 'EADDRINUSE' })
+      await expect(within(serveHub(hub, { port }), LIMIT_MS, 'the start of the server')).rejects.toMatchObject({
+        code: 'EADDRINUSE',
+      })
       expect(hub.status).toBe('created')
       const server = await serve(hub)
       expect(portOf(server)).not.toBe(port)
@@ -320,9 +336,9 @@ describe('serveHub', () => {
         events.push(event)
       })
       const port = portOf(server)
-      await server.close()
+      await within(server.close(), LIMIT_MS, 'the close')
       expect(events.map(({ type }) => type)).toContain('stopping')
-      await link.closed
+      await within(link.closed, LIMIT_MS, 'the close of the link')
       expect(hub.status).toBe('stopped')
       expect(await canListen(port)).toBe(true)
     })
@@ -341,7 +357,7 @@ describe('serveHub', () => {
       const pending = fetch(`${server.url}/`).catch(() => undefined)
       await within(requested, 10_000, 'the request')
       await within(server.close(), 10_000, 'the close')
-      await pending
+      await within(pending, LIMIT_MS, 'the end of the request')
     }, 20_000)
 
     it('gives the same promise on two calls', async () => {
@@ -351,7 +367,7 @@ describe('serveHub', () => {
       hub.start()
       const first = server.close()
       expect(server.close()).toBe(first)
-      await expect(first).resolves.toBeUndefined()
+      await within(expect(first).resolves.toBeUndefined(), LIMIT_MS, 'the close')
     })
 
     it('works when the hub never started, and releases the port', async () => {
@@ -359,7 +375,7 @@ describe('serveHub', () => {
       const hub = makeHub()
       const server = await serve(hub)
       const port = portOf(server)
-      await expect(server.close()).resolves.toBeUndefined()
+      await within(expect(server.close()).resolves.toBeUndefined(), LIMIT_MS, 'the close')
       expect(hub.status).toBe('created')
       expect(await canListen(port)).toBe(true)
     })
@@ -370,7 +386,7 @@ describe('serveHub', () => {
       const server = await serve(hub)
       hub.start()
       hub.stop()
-      await expect(server.close()).resolves.toBeUndefined()
+      await within(expect(server.close()).resolves.toBeUndefined(), LIMIT_MS, 'the close')
     })
 
     it('works from inside a listener during an applied event', async () => {
@@ -386,9 +402,9 @@ describe('serveHub', () => {
           closing = server.close()
         }
       })
-      await input.submit({ type: 'time/advance', payload: { ms: 10 } })
+      await within(input.submit({ type: 'time/advance', payload: { ms: 10 } }), LIMIT_MS, 'the input')
       expect(closing).toBeDefined()
-      await expect(closing).resolves.toBeUndefined()
+      await within(expect(closing).resolves.toBeUndefined(), LIMIT_MS, 'the close')
       expect(hub.status).toBe('stopped')
     })
 
@@ -414,8 +430,8 @@ describe('serveHub', () => {
       })
       hub.stop()
       expect(closing).toBeDefined()
-      await expect(closing).resolves.toBeUndefined()
-      await link.closed
+      await within(expect(closing).resolves.toBeUndefined(), LIMIT_MS, 'the close')
+      await within(link.closed, LIMIT_MS, 'the close of the link')
       expect(hub.status).toBe('stopped')
       expect(stoppings).toEqual(['stopping'])
       expect(await canListen(port)).toBe(true)
@@ -436,9 +452,9 @@ describe('serveHub', () => {
           closing = server.close()
         }
       })
-      await input.submit({ type: 'time/advance', payload: { ms: 10 } })
+      await within(input.submit({ type: 'time/advance', payload: { ms: 10 } }), LIMIT_MS, 'the input')
       expect(closing).toBeDefined()
-      await expect(closing).resolves.toBeUndefined()
+      await within(expect(closing).resolves.toBeUndefined(), LIMIT_MS, 'the close')
       expect(hub.status).toBe('stopped')
       expect(await canListen(port)).toBe(true)
     })
@@ -463,9 +479,9 @@ describe('serveHub', () => {
           closing = server.close()
         }
       })
-      await input.submit({ type: 'time/advance', payload: { ms: 10 } })
+      await within(input.submit({ type: 'time/advance', payload: { ms: 10 } }), LIMIT_MS, 'the input')
       expect(closing).toBeDefined()
-      await expect(closing).resolves.toBeUndefined()
+      await within(expect(closing).resolves.toBeUndefined(), LIMIT_MS, 'the close')
       expect(hub.status).toBe('stopped')
       expect(await canListen(port)).toBe(true)
     })
@@ -473,17 +489,26 @@ describe('serveHub', () => {
 
   it('refuses a named input type on a real link, and accepts each other type', async () => {
     const hub = makeHub()
-    const server = await serveHub(hub, { port: 0, refusedInputs: ['time/advance'] })
+    const server = await within(
+      serveHub(hub, { port: 0, refusedInputs: ['time/advance'] }),
+      LIMIT_MS,
+      'the start of the server',
+    )
     servers.push(server)
     hub.start()
     const socket = new WebSocket(server.linkUrl)
     sockets.push(socket)
-    const link = await openLink(await webSocketChannel(socket), [{ id: 'viewer-input', kind: 'input' }])
+    const opened = webSocketChannel(socket).then((channel) =>
+      openLink(channel, [{ id: 'viewer-input', kind: 'input' }]),
+    )
+    const link = await within(opened, LIMIT_MS, 'the open of a link')
     links.push(link)
-    const refused = await link.ports['viewer-input'].submit({ type: 'time/advance', payload: { ms: 10 } })
+    const advance = link.ports['viewer-input'].submit({ type: 'time/advance', payload: { ms: 10 } })
+    const refused = await within(advance, LIMIT_MS, 'the input')
     expect(refused).toMatchObject({ ok: false, reason: 'not-permitted' })
     expect(hub.record()).toHaveLength(0)
-    const accepted = await link.ports['viewer-input'].submit({ type: 'time/set-running', payload: { running: true } })
+    const run = link.ports['viewer-input'].submit({ type: 'time/set-running', payload: { running: true } })
+    const accepted = await within(run, LIMIT_MS, 'the input')
     expect(accepted.ok).toBe(true)
   })
 
@@ -493,12 +518,13 @@ describe('serveHub', () => {
 
     const connect = async (options: Partial<ServeHubOptions>, id: string) => {
       const hub = createHub({ subsystems: [createTime(), createStore({ model }), tasks] })
-      const server = await serveHub(hub, { port: 0, ...options })
+      const server = await within(serveHub(hub, { port: 0, ...options }), LIMIT_MS, 'the start of the server')
       servers.push(server)
       hub.start()
       const socket = new WebSocket(server.linkUrl)
       sockets.push(socket)
-      const link = await openLink(await webSocketChannel(socket), [{ id, kind: 'input' }])
+      const opened = webSocketChannel(socket).then((channel) => openLink(channel, [{ id, kind: 'input' }]))
+      const link = await within(opened, LIMIT_MS, 'the open of a link')
       links.push(link)
       return { hub, port: link.ports[id] }
     }
@@ -508,7 +534,9 @@ describe('serveHub', () => {
       async (id) => {
         const { hub, port } = await connect({}, id)
         for (const type of ['tasks/result', 'tasks/progress', 'tasks/interrupt']) {
-          expect(await port.submit({ type, payload: { component: 'c', seq: 1 } })).toEqual({
+          expect(
+            await within(port.submit({ type, payload: { component: 'c', seq: 1 } }), LIMIT_MS, 'the input'),
+          ).toEqual({
             ok: false,
             reason: 'not-permitted',
             problems: [{ message: `The link does not permit the input ${type}.` }],
@@ -520,16 +548,22 @@ describe('serveHub', () => {
 
     it('accepts tasks/stop', async () => {
       const { hub, port } = await connect({}, 'viewer-input')
-      expect((await port.submit({ type: 'tasks/stop', payload: { component: 'c' } })).ok).toBe(true)
+      expect(
+        (await within(port.submit({ type: 'tasks/stop', payload: { component: 'c' } }), LIMIT_MS, 'the input')).ok,
+      ).toBe(true)
       expect(hub.record().map((input) => input.type)).toEqual(['tasks/stop'])
     })
 
     it('adds the option refusedInputs to the task inputs', async () => {
       const { hub, port } = await connect({ refusedInputs: ['time/advance'] }, 'viewer-input')
-      expect(await port.submit({ type: 'time/advance', payload: { ms: 10 } })).toMatchObject({
+      expect(
+        await within(port.submit({ type: 'time/advance', payload: { ms: 10 } }), LIMIT_MS, 'the input'),
+      ).toMatchObject({
         reason: 'not-permitted',
       })
-      expect(await port.submit({ type: 'tasks/result', payload: { component: 'c', seq: 1 } })).toMatchObject({
+      expect(
+        await within(port.submit({ type: 'tasks/result', payload: { component: 'c', seq: 1 } }), LIMIT_MS, 'the input'),
+      ).toMatchObject({
         reason: 'not-permitted',
       })
       expect(hub.record()).toHaveLength(0)
@@ -544,9 +578,9 @@ describe('serveHub', () => {
       const server = await fromPackage(hub, { port: 0 })
       hub.start()
       const result = server.linkUrl
-      await server.close()
+      await within(server.close(), LIMIT_MS, 'the close')
       return result
     }
-    expect(await example()).toMatch(/^ws:\/\/127\.0\.0\.1:\d+\/link$/)
+    expect(await within(example(), LIMIT_MS, 'the example')).toMatch(/^ws:\/\/127\.0\.0\.1:\d+\/link$/)
   })
 })

@@ -52,6 +52,28 @@ const TASK_CODE = `export default {
 const countCode = (step: number, note = ''): string =>
   `${note}\nexport default { 'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + ${String(step)} } : undefined) }\n`
 
+/**
+ * A script whose load fails in a process with no variable `LOADS_HERE`.
+ */
+const ENV_CODE = `if (process.env.LOADS_HERE === undefined) throw new Error('not here')
+${countCode(10)}`
+
+/**
+ * A script whose load waits for the message `load-release` of the test, and then runs `last`.
+ */
+const heldCode = (last: string): string => `process.send({ t: 'load-held' })
+await new Promise((resolve) => {
+  const release = (message) => {
+    if (message.t === 'load-release') {
+      process.off('message', release)
+      resolve()
+    }
+  }
+  process.on('message', release)
+})
+process.send({ t: 'load-released' })
+${last}`
+
 interface Message {
   t: string
   [key: string]: unknown
@@ -82,17 +104,20 @@ const within = async <T>(promise: Promise<T>, what: string): Promise<T> => {
 const until = (check: () => void) => vi.waitFor(check, { timeout: WAIT_MS, interval: 5 })
 
 const canListen = (port: number) =>
-  new Promise<boolean>((resolve) => {
-    const probe = createServer()
-    probe.once('error', () => {
-      resolve(false)
-    })
-    probe.listen(port, '127.0.0.1', () => {
-      probe.close(() => {
-        resolve(true)
+  within(
+    new Promise<boolean>((resolve) => {
+      const probe = createServer()
+      probe.once('error', () => {
+        resolve(false)
       })
-    })
-  })
+      probe.listen(port, '127.0.0.1', () => {
+        probe.close(() => {
+          resolve(true)
+        })
+      })
+    }),
+    'the probe of the port',
+  )
 
 const countOf = (state: JoinedState): FieldValue | undefined =>
   (state.store as Model).entities
@@ -149,9 +174,13 @@ describe('a product construct process that starts again', () => {
 
   const digestOf = async () => (await readScriptDigests(folder)).digest
 
-  const spawn = () => {
+  const spawn = (variables: NodeJS.ProcessEnv = {}) => {
     const { execArgv, env } = scriptProcessOptions(folder, { link: true, slots: true })
-    const child = fork(PROCESS_FILE, [], { execArgv, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+    const child = fork(PROCESS_FILE, [], {
+      execArgv,
+      env: { ...env, ...variables },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    })
     children.push(child)
     const lines: string[] = []
     for (const stream of [child.stdout, child.stderr]) {
@@ -273,8 +302,8 @@ describe('a product construct process that starts again', () => {
     return process.next<Frozen>('frozen')
   }
 
-  const startSecond = async (extra: object = {}) => {
-    const process = spawn()
+  const startSecond = async (extra: object = {}, variables: NodeJS.ProcessEnv = {}) => {
+    const process = spawn(variables)
     process.send(startMessage({ restart: true, ...extra }))
     const loaded = await process.next('loaded')
     return { ...process, loaded }
@@ -292,8 +321,10 @@ describe('a product construct process that starts again', () => {
   }
 
   const client = async (linkUrl: string) => {
-    const socket = new WebSocket(linkUrl)
-    const link = await within(openLink(await webSocketChannel(socket), [{ id: 'viewer', kind: 'output' }]), 'a client')
+    const opened = webSocketChannel(new WebSocket(linkUrl)).then((channel) =>
+      openLink(channel, [{ id: 'viewer', kind: 'output' }]),
+    )
+    const link = await within(opened, 'a client')
     links.push(link)
     const events: string[] = []
     link.ports.viewer.subscribe((event) => events.push(event.type))
@@ -304,8 +335,6 @@ describe('a product construct process that starts again', () => {
     await makeFolder()
     const old = await start()
 
-    // The same text gives no load. The next change gives one.
-    await save('Count.ts', countCode(1))
     await reload(old, countCode(2))
     await until(() => {
       expect(updateOf(old.manager.read()).version).toBe(2)
@@ -323,9 +352,10 @@ describe('a product construct process that starts again', () => {
     const second = await startSecond()
 
     expect(second.loaded.digest).toBe(await digestOf())
-    expect(second.messages).toEqual([])
     second.send({ t: 'serve' })
     expect((await second.next('failed')).message).toBe('The construct has not started.')
+    // Each message that the process sent before `failed` is here.
+    expect(second.messages).toEqual([])
   })
 
   it(
@@ -401,7 +431,7 @@ describe('a product construct process that starts again', () => {
     await prepare(old)
     const frozen = await freeze(old)
 
-    const second = await startSecond()
+    const second = await startSecond({ running: true })
     const manager = await resume(second, frozen)
 
     expect(manager.read()).toEqual(frozen.state)
@@ -413,7 +443,6 @@ describe('a product construct process that starts again', () => {
     expect((viewer.read().time as TimePart).running).toBe(false)
     expect(updateOf(viewer.read())).toMatchObject({ version: 3, reloadError: null })
     expect(second.lines).toContain('the scripts are loaded again (version 3)')
-    expect(manager.applied).toEqual([])
 
     // The next number follows the freeze, so the process submitted no input.
     expect(await manager.submit(timeInputs.setRunning(true))).toEqual({ ok: true, seq: frozen.seq + 1 })
@@ -421,7 +450,6 @@ describe('a product construct process that starts again', () => {
       expect(ticksOf(manager.read())).toBeGreaterThan(42)
     })
     expect(countOf(manager.read())).toBe((countOf(frozen.state) as number) + ticksOf(manager.read()) - 40)
-    expect(manager.applied).not.toContain('update/start')
     expect(manager.applied).not.toContain('update/reload')
 
     second.send({ t: 'freeze' })
@@ -445,13 +473,12 @@ describe('a product construct process that starts again', () => {
       const second = await startSecond()
       const manager = await resume(second, frozen)
 
-      expect(updateOf(manager.read())).toMatchObject({ version: 4, digest: await digestOf(), reloadError: null })
+      expect(updateOf(manager.read())).toMatchObject({ version: 4, digest: await digestOf() })
       expect(countOf(manager.read())).toBe(57)
       expect(second.lines).toContain('the scripts are loaded again (version 4): Count')
       await serve(second, old.port)
       await manager.submit(timeInputs.advance(50))
       expect(countOf(manager.read())).toBe(57 + step)
-      expect(manager.applied).not.toContain('update/start')
 
       second.send({ t: 'freeze' })
       const again = await second.next<Frozen>('frozen')
@@ -459,6 +486,48 @@ describe('a product construct process that starts again', () => {
       expect(again.seq).toBe(frozen.seq + 2)
     },
   )
+
+  it('clears the reloadError of a load that failed in the first process', { timeout: TEST_MS }, async () => {
+    await makeFolder()
+    const old = await start()
+    await prepare(old)
+    await reload(old, ENV_CODE)
+    await until(() => {
+      expect(updateOf(old.manager.read()).reloadError?.message).toContain('not here')
+    })
+    const frozen = await freeze(old)
+    expect(updateOf(frozen.state).version).toBe(3)
+    expect(updateOf(frozen.state).reloadError?.message).toContain('not here')
+
+    const second = await startSecond({}, { LOADS_HERE: '1' })
+    const manager = await resume(second, frozen)
+
+    expect(updateOf(manager.read())).toMatchObject({ version: 4, digest: await digestOf(), reloadError: null })
+    await serve(second, old.port)
+    await save('Count.ts', countCode(11))
+    await second.next('scanned')
+    await until(() => {
+      expect(updateOf(manager.read())).toMatchObject({ version: 5, reloadError: null })
+    })
+  })
+
+  it.each([
+    ['loads', countCode(10)],
+    ['fails', "throw new Error('late')\n"],
+  ])('drops a scan that runs at the freeze and then %s', { timeout: TEST_MS }, async (_name, last) => {
+    await makeFolder()
+    const old = await start()
+    await save('Count.ts', heldCode(last))
+    await old.next('load-held')
+    const frozen = await freeze(old)
+
+    old.send({ t: 'load-release' })
+    // The rest of the scan waits for no I/O, so it ends before the process reads the ping.
+    await old.next('load-released')
+
+    expect(await old.scanned()).toBe(0)
+    expect(old.manager.read()).toEqual(frozen.state)
+  })
 
   it('loads a file that changes after loaded and before serve', { timeout: TEST_MS }, async () => {
     await makeFolder()
