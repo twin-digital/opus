@@ -13,16 +13,23 @@ for (const mode of ['production', 'development'] as const) {
     assert.ok(endpoint, 'WISHEM_BROWSER_WS_ENDPOINT is set. Run the test with "test:ui".')
 
     const options = { mode, stepMs: 50, ticks: 30, discard: 5, endpoint }
-    const { result, drawn, dev, lost, drawnBeforeProbe } = await runFrameCase(options)
+    const { result, drawn, dev, lost, drawnBeforeProbe, drawnX } = await runFrameCase(options)
 
     assert.equal(result.notValid, 0)
     assert.deepEqual({ lost, drawnBeforeProbe }, { lost: 0, drawnBeforeProbe: 0 })
     assert.equal(result.samples.main.length, 30)
-    assert.deepEqual(result.samples.second, [])
+    assert.notEqual(result.samples.second.length, 0, 'the frame commits')
+    assert.notEqual(result.motion.length, 0, 'the motion samples')
+    assert.ok(drawnX > 30, `the drawn x took ${String(drawnX)} values for 30 ticks`)
     assert.equal(
       result.samples.main.every((sample) => sample > 0),
       true,
       'each sample is a time',
+    )
+    assert.equal(
+      result.samples.second.every((sample) => sample >= 0),
+      true,
+      'each frame commit is a time',
     )
     assert.deepEqual(drawn, { tiles: 800, movers: 9 })
     assert.equal(dev, mode === 'development', 'the page is the build of the mode')

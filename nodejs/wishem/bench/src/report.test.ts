@@ -35,6 +35,7 @@ const result = (
   stepMs,
   counts: { entities: 95, tiles: 6570, moved: 9 },
   samples: { main, second: kind === 'tick' ? samples(1.5) : [] },
+  motion: [],
   notValid: 0,
   environment: {
     cpu: 'Test CPU 9000',

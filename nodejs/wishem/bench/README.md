@@ -19,11 +19,11 @@ const subsystems = [createTime(), ...createUpdate({ store, scripts: [moverScript
 | 9          | `Mover` | `name`, `x`, `y`, `speed`, `active`, `frame`, `phaseX`, and `phaseY` |
 | 67         | `Thing` | `name`, `text`, `x`, `y`                                             |
 
-The rooms hold 6,570 tiles. The first room has 40 × 20 tiles and is the only room with `shown` `true`. The first mover is the hero, and the other 8 are creatures.
+The rooms hold 6,570 tiles. The first room has 40 × 20 tiles and is the only room with `shown` `true`. The first mover is the hero, and the other 8 are creatures. The fields `x` and `y` of `Mover` have `smooth: true`, so a renderer draws them between two ticks. No other field has the key `smooth`.
 
 `oneMoverModel()` gives the same model with only the first mover active.
 
-`moverScript()` gives the loaded script `Mover`. At each `time/advance`, it sets `x` and `y` of each active mover. The position is a function of `now`, `speed`, `phaseX`, and `phaseY`, in a room of 640 × 320 logical pixels. With `moverScript({ frame: true })`, it also sets `frame` (from 0 to 3). The handler `ping` writes no prop.
+`moverScript()` gives the loaded script `Mover`. At each `time/advance`, it sets `x` and `y` of each active mover. The position is a function of `now`, `speed`, `phaseX`, and `phaseY`, in a room of 640 × 320 logical pixels. With `moverScript({ frame: true })`, it also sets `frame` (from 0 to 3). The field `frame` jumps at each tick. The handler `ping` writes no prop.
 
 `fullSizeIds` holds the IDs of the component types (`types`), of the fields (`fields`), and of the 9 mover components (`movers`).
 
@@ -59,7 +59,13 @@ For each construct, the script prints the median, the 95th percentile, and the m
 pnpm --filter @thrashplay/wishem-bench bench --kind frame --step 50 --mode production
 ```
 
-The frame time is the time from the dispatch of the `message` event of a tick to the end of the React commit that draws that tick. It does not hold the style, the layout, and the paint of the browser after the commit.
+The frame case measures three things. It does not hold the style, the layout, and the paint of the browser after a commit.
+
+- The tick commit: the time from the dispatch of the `message` event of a tick to the end of the React commit that draws that tick.
+- The frame commit: the time from the start of a frame callback of the renderer to the end of the React commit that it causes.
+- The motion: the distance in logical pixels between the drawn positions (`data-x` and `data-y`) of the first mover at two frames of the page in a sequence.
+
+The frame case starts the construct with `moverScript({ frame: true })`. Each of the three measures keeps the entries from the arrival of the first measured tick to the arrival of the last measured tick.
 
 The case (`runFrameCase`, `src/frame-case.ts`) runs the construct and the page server in the process of the bench, and draws the page in the pinned browser of `@thrashplay/wishem-browser-server`. The browser runs on the Docker host, which can be a different computer, and has no GPU. The page (`index.html`, `src/page/`) draws the 800 tiles of the shown room and the 9 movers with the views in `src/views/`. The clock of the construct starts after the page draws them.
 
@@ -68,9 +74,9 @@ The case (`runFrameCase`, `src/frame-case.ts`) runs the construct and the page s
 | `production`  | A build of Vite, served with `preview`       |
 | `development` | The development server of Vite, as the stage |
 
-The page checks that each commit draws its tick: the commit changes `data-x` of the first mover to the `x` of that tick. A tick with no commit of its own, or with a commit that fails the check, is not valid and has no sample. A tick of the construct that does not reach the page, between the first and the last measured tick, is also not valid.
+The page checks that each commit draws its tick: the commit changes `data-frame` of the first mover to the `frame` of that tick. A tick with no commit of its own, or with a commit that fails the check, is not valid and has no sample. A tick of the construct that does not reach the page, between the first and the last measured tick, is also not valid.
 
-The line of a frame case gives two causes: `lost` (the ticks that did not reach the page) and `drawn before the probe` (the changes of `data-x` in a commit that the probe did not see, in the whole run).
+The line of a frame case gives the median, the 95th percentile, and the maximum of the tick commit, of the frame commit, and of the motion. It also gives two causes: `lost` (the ticks that did not reach the page) and `drawn before the probe` (the changes of `data-frame` in a commit that the probe did not see, in the whole run).
 
 The start of a case (the construct, the page server, the browser, and the page) has a limit of 60 seconds. Each later wait and each close has its own limit. A close that fails does not stop the other closes.
 
@@ -80,14 +86,15 @@ Without `WISHEM_BROWSER_WS_ENDPOINT`, the script `bench` starts the browser serv
 pnpm --filter @thrashplay/wishem-bench test:ui
 ```
 
-The script `test:ui` runs a short frame case in each mode. Build the package first.
+The script `test:ui` runs a short frame case in each mode. It checks that the frame commits and the motion have samples, and that the first mover took more distinct `x` values than the number of measured ticks. Build the package first.
 
 ### The result file
 
 The name is `<kind>-<mode>-<step>.json`, for example `tick-node-50.json`. The type is `ResultFile` (`src/results.ts`). The file holds:
 
 - `counts`: the entities, the tiles, and the moved components
-- `samples`: the milliseconds of each measured tick. For a tick case, `main` is the construct with one link client, and `second` is the construct with no client. For a frame case, `main` holds each valid tick, and `second` is empty.
+- `samples`: the milliseconds. For a tick case, `main` is the tick time of the construct with one link client, and `second` is the tick time of the construct with no client. For a frame case, `main` holds the tick commit of each valid tick, and `second` holds the frame commits.
+- `motion`: the logical pixels between two frames. It is empty for a tick case.
 - `notValid`: the number of measured ticks that are not valid. It is 0 for a tick case.
 - `environment`: the processor, the number of cores that the bench can use, and the version of Node.js, each of the computer that runs the bench. A frame case also gives the version of the browser.
 - `loadAverage`: `os.loadavg()` at the start of the case

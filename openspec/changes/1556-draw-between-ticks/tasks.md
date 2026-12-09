@@ -61,10 +61,10 @@ Read: design.md "Context", D6, "Interfaces", "Tests and fixtures"; spec `wishem/
 Files: `bench/src/full-size.ts`, `bench/src/full-size.test.ts`, `bench/src/construct.ts`, `bench/src/views/Mover.tsx`, `bench/src/views/Mover.view.json`, `bench/src/views/Mover.test.tsx`, `bench/src/page/stamp-socket.ts` and its test, `bench/src/page/check-commit.ts` and its test, `bench/src/page/BenchPage.tsx`, `bench/src/page/main.tsx`, `bench/src/frame-case.ts`, `bench/src/frame-case.test.ts`, `bench/src/results.ts`, `bench/scripts/bench.ts` (the line of a frame case), `bench/tests/frame-case.ui.test.ts`, `bench/README.md` (the model, the frame case, and the result file)
 Interfaces: consumes the prop `frames` and `browserFrames` of Task 4. Produces `samples.second` and `motion` of a frame result (Task 6 uses them).
 
-- [ ] 5.1 Write the unit tests first: the definitions of the movers, the check of a commit with `frame`, the stamp with `frame`, `frameCommitSamples` and `motionSamples` with a window (an entry before the first tick, in the window, and after the last tick), and a result file of a tick case with `motion: []`. Show the failing run.
-- [ ] 5.2 Write the code of D6. The line of a frame case gives the median, the 95th percentile, and the maximum of the tick commit, of the frame commit, and of the motion.
-- [ ] 5.3 Extend `frame-case.ui.test.ts` (D6). Build the package, and run the five runs of the UI test. Break check: give `Renderer` a frame source that never calls back (the motion test fails). Report the failing line and restore the code.
-- [ ] 5.4 Update the README. Run build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-bench`. No changeset in this task: Task 6 adds the changesets of the bench.
+- [x] 5.1 Write the unit tests first: the definitions of the movers, the check of a commit with `frame`, the stamp with `frame`, `frameCommitSamples` and `motionSamples` with a window (an entry before the first tick, in the window, and after the last tick), and a result file of a tick case with `motion: []`. Show the failing run.
+- [x] 5.2 Write the code of D6. The line of a frame case gives the median, the 95th percentile, and the maximum of the tick commit, of the frame commit, and of the motion.
+- [x] 5.3 Extend `frame-case.ui.test.ts` (D6). Build the package, and run the five runs of the UI test. Break check: give `Renderer` a frame source that never calls back (the motion test fails). Report the failing line and restore the code.
+- [x] 5.4 Update the README. Run build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-bench`. No changeset in this task: Task 6 adds the changesets of the bench.
 
 ## Task 6: The report of the bench
 

@@ -64,24 +64,36 @@ const definition = <Name extends string>(
   label: string,
   ids: Record<Name, Id>,
   fieldTypes: Record<Name, FieldType>,
+  smooth: readonly NoInfer<Name>[] = [],
 ): ComponentTypeDefinition => ({
   id,
   label,
-  fields: (Object.keys(ids) as Name[]).map((name) => ({ id: ids[name], label: name, type: fieldTypes[name] })),
+  fields: (Object.keys(ids) as Name[]).map((name) => ({
+    id: ids[name],
+    label: name,
+    type: fieldTypes[name],
+    ...(smooth.includes(name) ? { smooth: true } : {}),
+  })),
 })
 
 const definitions = (): ComponentTypeDefinition[] => [
   definition(types.room, 'Room', fields.room, { name: 'string', tiles: 'string', shown: 'boolean' }),
-  definition(types.mover, 'Mover', fields.mover, {
-    name: 'string',
-    x: 'number',
-    y: 'number',
-    speed: 'number',
-    active: 'boolean',
-    frame: 'number',
-    phaseX: 'number',
-    phaseY: 'number',
-  }),
+  definition(
+    types.mover,
+    'Mover',
+    fields.mover,
+    {
+      name: 'string',
+      x: 'number',
+      y: 'number',
+      speed: 'number',
+      active: 'boolean',
+      frame: 'number',
+      phaseX: 'number',
+      phaseY: 'number',
+    },
+    ['x', 'y'],
+  ),
   definition(types.thing, 'Thing', fields.thing, { name: 'string', text: 'string', x: 'number', y: 'number' }),
 ]
 
