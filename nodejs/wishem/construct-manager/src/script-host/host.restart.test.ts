@@ -198,6 +198,47 @@ describe('the restart of the script host', () => {
     TEST_MS,
   )
 
+  const PNG_2 = { ...PNG, version: '2.0.0', code: 'export const bonus = () => 20\n' }
+
+  it.each([
+    { reads: 'each package of the store', options: { readPathsLimit: 1 }, extra: [] },
+    {
+      reads: 'the slot of the new version',
+      options: {},
+      extra: [
+        { ...PNG_2, side: undefined },
+        { name: 'user', side: 'workbench' as const, code: 'export default 1\n', imports: ['png'] },
+      ],
+    },
+  ])(
+    'names a changed version as missing when the process reads $reads, and a new process loads it',
+    async ({ options, extra }) => {
+      const { root, folder, write } = await layout(pngCode(0))
+      for (const entry of extra) {
+        await addPackage(root, entry, [PNG_2])
+      }
+      await addPackage(root, PNG)
+      const run = await open(folder, options)
+      const { host } = run
+      expect(run.go()).toBe(7)
+      await rm(join(root, 'workbench', 'node_modules', 'png'))
+      await addPackage(root, PNG_2)
+
+      // A load in the same process keeps the earlier version.
+      await write(pngCode(1))
+      await run.take(2)
+      expect(run.go()).toBe(8)
+      expect(host.missingPackages()).toEqual(['png'])
+
+      const next = await run.restart()
+      run.reload(next)
+      next.commit()
+      expect(run.go()).toBe(21)
+      expect(host.missingPackages()).toEqual([])
+    },
+    TEST_MS,
+  )
+
   it(
     'names no missing package for a folder that is not in a project',
     async () => {

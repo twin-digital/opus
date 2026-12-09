@@ -31,6 +31,10 @@ export interface AttachScriptHostOptions {
    * Called after each restart of the workbench script process.
    */
   onRestart?: () => void
+  /**
+   * Called after a load with no restart, in a process that has the installed version of each package of the side.
+   */
+  onLoaded?: () => void
 }
 
 export interface AttachedScriptHost {
@@ -177,10 +181,9 @@ export const attachScriptHost = async (
   }
 
   /**
-   * The names of the packages that need a restart now.
+   * True when the script process can restart now.
    */
-  const packagesToLoad = (): readonly string[] =>
-    host.state === 'running' && host.tasks.running === 0 && updatePart().fault === null ? host.missingPackages() : []
+  const canRestart = (): boolean => host.state === 'running' && host.tasks.running === 0 && updatePart().fault === null
 
   const printFailedRestart = (message: string): void => {
     print(`the workbench scripts did not start again: ${message.replace(/\.$/, '')}. The earlier process runs.`)
@@ -241,9 +244,16 @@ export const attachScriptHost = async (
     if (!host.isCurrentScan(scan.scan)) {
       return { ok: true, version: updatePart().version, changed: [] }
     }
-    const names = packagesToLoad()
-    if (names.length === 0) {
+    if (!canRestart()) {
       return submitScan(port, scan)
+    }
+    const names = host.missingPackages()
+    if (names.length === 0) {
+      const result = await submitScan(port, scan)
+      if (result.ok) {
+        options.onLoaded?.()
+      }
+      return result
     }
     const restart = restartFor(port, scan, names)
     restarting = restart
