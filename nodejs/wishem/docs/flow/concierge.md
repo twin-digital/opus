@@ -77,7 +77,7 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
   - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 4). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
-  - The mail script reads `notify.mailToOwner`, and the page of the owner reads `ui.port`. No script reads `caps.uiRuns`, `testWorkers`, or `pace`.
+  - The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass`, and the page of the owner reads `ui.port`. No script reads `caps.uiRuns`, `testWorkers`, or `pace`.
   - The values of `limits.mjs` are the defaults. A default applies to each value that the file does not give. `control.mjs limit` can set such a value.
   - A cap, a stop, a number of heavy slots, or a gate switch that is not valid is a fault of `control.mjs check`, and `dispatch-check.mjs` then refuses each dispatch. Its line tells the lead agent: `Send a request mail to the concierge.`
   - `control.mjs check` prints one line `DIFFERS <path>: limits.json gives <n>, autonomous-flow.md gives <m>` for each number that differs from the flow file. Such a line is not a fault. The flow pull request of step 6 of [How a message of the owner becomes a rule](#how-a-message-of-the-owner-becomes-a-rule) removes it.
@@ -162,7 +162,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 
 ### A message for the owner
 
-- Each mail to the concierge sends one notice to the phone of the owner: `mail.mjs` runs `notify.mjs` of the state folder. Do not send a second notice for the same message. The value `notify.mailToOwner` of `limits.json` turns this notice off.
+- A mail to the concierge can send one notice to the phone of the owner: `mail.mjs` runs `notify.mjs` of the state folder. Do not send a second notice for the same message. The value `notify.mailToOwner` of `limits.json` turns this notice off. The mail script sends at most one notice for each `notify.minIntervalMinutes` of `limits.json`. A mail with the priority `now` does not wait for the interval when `notify.urgentBypass` is `true`. Each notice that goes out starts a new interval. A notice that the interval stops is not sent later. The next notice gives the count of the mail that waits for the concierge. The time of the last notice is in `mail/notify-state.json` of the state folder.
 - The concierge is idle between the requests of the owner. It reads its mail in the status block at the next request of the owner.
 - The concierge tells the owner what the message asks. After the owner answers, the concierge sends an `answer` mail with the ID of the question in `--ref`, then acks the question.
 - Which question goes by mail, and which question gets an issue, is in [discovery-and-notices](discovery-and-notices.md#the-channel-of-a-question).
