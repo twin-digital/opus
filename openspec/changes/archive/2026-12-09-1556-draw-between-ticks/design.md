@@ -62,7 +62,7 @@ At each event of the port, when the part `store` or the part `time` is a differe
 
 A new port, a new prop `views`, or a new frame source starts with no last state, so its first picture draws each value at once. A component of an asset never moves: the renderer does not draw assets.
 
-The key of a blend is the component ID and the field ID. A held entity uses the same key, so the picture of a holder draws the blended value of each held view.
+A length and a start are in milliseconds of the frame source. A jump has `ticks` smaller (rewind, step back), the same (a write that is not a tick), or 2 or more above the last `ticks`. The key of a blend is the component ID and the field ID. A held entity uses the same key, so the picture of a holder draws the blended value of each held view.
 
 The renderer reads the part `time` as data (`now` and `ticks` are numbers). It does not import `@thrashplay/wishem-clock`, so the package dependency view does not change.
 

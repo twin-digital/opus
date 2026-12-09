@@ -33,7 +33,7 @@ After each event of the port, the renderer SHALL read the part `store`, the part
 
 ### Requirement: The renderer draws a smooth value between two ticks
 
-When the new state is the next tick, and a smooth field of a component (the same component ID and type in the two states) changes from one number to a different number, the renderer SHALL queue a blend: from the end value of the running blend (or the last value, with no running blend), to the new value, in a length of the new `now` minus the last `now`, in milliseconds of the frame source. The blend SHALL start at the arrival of the event, or at the end of the running blend when that is later. A chain of blends SHALL hold at most 3 blends, and a new blend beyond that SHALL drop the oldest one. The view SHALL get the new value of the model when the blend ends.
+When the new state is the next tick and a smooth field changes to a different number, the renderer SHALL queue a blend from the end value of the running blend (or the last value) to the new value, of the length of the new `now` minus the last `now`. The blend SHALL start at the arrival, or at the end of the running blend when that is later. A chain SHALL hold at most 3 blends, and a new blend beyond that SHALL drop the oldest. The view SHALL get the new value at the end.
 
 #### Scenario: The end of a tick
 
@@ -71,7 +71,7 @@ At the frame time `t`, the value SHALL be `from + (to - from) × min(1, max(0, (
 
 ### Requirement: A smooth value jumps when the new state is not the next tick
 
-When the new state is not the next tick, the renderer SHALL draw each changed smooth value at once, with no blend. These cases SHALL each give a jump: a rewind and a step back (`ticks` is smaller), a state whose `ticks` is the last `ticks` plus 2 or more, a write that is not a tick (`ticks` is the same), a new port, a joined state with no part `time`, a component that the last state does not have, and a field that had no number value.
+When the new state is not the next tick, the renderer SHALL draw each changed smooth value at once, with no blend. These cases SHALL each give a jump: a rewind or a step back, a state whose `ticks` is the last `ticks` plus 2 or more, a write that is not a tick, a new port, a joined state with no part `time`, a component that the last state does not have, and a field that had no number value.
 
 #### Scenario: A step back
 
