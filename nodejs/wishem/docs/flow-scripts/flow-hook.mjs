@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+// The hook of the lead session: a `PreToolUse` hook with the matchers `Agent` and `Edit|Write|MultiEdit|NotebookEdit`. It reads the hook input from stdin.
+// It refuses a dispatch (permissionDecision `deny`) when:
+//   - the file `control/hold` exists;
+//   - the agent and the first line of the brief (`Role: <name>`) are not permitted together (role.mjs);
+//   - the call gives no `model` and the agent is not a custom agent of a role;
+//   - the role does not permit the model. A line `Owner-rule: <YYYY-MM-DD>` of the brief names an owner rule that permits it;
+//   - gate G1: the role is `final-review`, and the gate record of the change (`reports/<change>/gate.json`, which
+//     review-gate.mjs writes) is not `pass` for the head commit of its worktree;
+//   - gate G2: the role is `fixer`, the brief names a Critical or Important finding, and the change has no rulings file.
+//     A line `No-ruling: <reason>` of the brief permits the dispatch and writes one row to `control/ruling-skips.csv`.
+// The change of G1 and G2 is the first `#<number>` of the description of the call. The brief of G2 is the prompt and each
+// file of the folder `briefs/` of the state folder that the prompt names.
+// Else it permits the dispatch. It adds the rules of the role (`control/rules/`) to the end of the prompt with `updatedInput`,
+// and returns `additionalContext`: the IDs of the rules, and, for the lead agent, the due lines and the mail line.
+// Gate G4: it refuses a call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.
+// `gates.G1`, `gates.G2`, and `gates.G4` of `control/limits.json` turn one gate off with the value `false`.
+// The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
+// permits the call, with one exception: a gate that did not decide refuses the call.
+import { spawnSync } from 'node:child_process'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+
+const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
+const CONTROL = join(STATE, 'control')
+const TOOLS = ['Agent', 'Task']
+const WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']
+const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2' }
+
+const answer = (fields) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...fields } })
+const deny = (reason, what = 'dispatch') =>
+  answer({ permissionDecision: 'deny', permissionDecisionReason: `flow-hook: ${what} refused: ${reason}` })
+const oneLine = (error) => (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
+
+/** Returns the real path of a path that does not have to exist: the real path of its deepest folder that exists, and the rest. */
+const realPath = (path) => {
+  let head = path
+  const rest = []
+  while (!existsSync(head) && dirname(head) !== head) {
+    rest.unshift(basename(head))
+    head = dirname(head)
+  }
+  return join(realpathSync(head), ...rest)
+}
+
+/** Gate G4. Returns the answer for a call of a write tool, or `null` when the file is not in the control folder. */
+const guardWrite = async (input) => {
+  const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path
+  if (typeof path !== 'string' || path === '') throw new Error('the tool input has no file path')
+  const target = resolve(typeof input.cwd === 'string' ? input.cwd : process.cwd(), path)
+  const inside = [
+    [CONTROL, target],
+    [realPath(CONTROL), realPath(target)],
+  ].some(([folder, file]) => {
+    const rest = relative(folder, file)
+    return rest === '' || (rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest))
+  })
+  if (!inside || !(await import('./limits.mjs')).gateOn('G4')) return null
+  return deny(
+    `gate G4: ${target} is in the control folder. The owner and the concierge write it. Send a \`request\` mail to the concierge. Use mail.mjs for mail and due.mjs for a due item.`,
+    'write',
+  )
+}
+
+const NO_CHANGE =
+  'the description of the call names no change. Give `#<change>` in the description, for example `#1556 final review`.'
+
+/** Gate G1. Returns the reason that a final-review dispatch is refused, or `null`. */
+const finalReviewFault = (call, gates) => {
+  const change = gates.changeNumber(call.description)
+  if (change === undefined) return `gate G1 cannot decide: ${NO_CHANGE}`
+  const file = gates.gateRecordFile(change)
+  if (!existsSync(file))
+    return `gate G1: #${change} has no gate record (${file}). Run review-gate.mjs in the worktree of the change, or start the gate runner.`
+  const record = JSON.parse(readFileSync(file, 'utf8'))
+  if (record.result !== 'pass')
+    return `gate G1: the newest gate record of #${change} is "${record.result}" (${record.failed} failed checks). Correct the failed checks, and run review-gate.mjs again.`
+  if (typeof record.worktree !== 'string' || typeof record.commit !== 'string')
+    throw new Error(`the gate record ${file} has no worktree or no commit`)
+  const git = spawnSync('git', ['-C', record.worktree, 'rev-parse', 'HEAD'], { encoding: 'utf8' })
+  const head = git.status === 0 ? git.stdout.trim() : ''
+  if (!/^[0-9a-f]{40,}$/.test(head)) throw new Error(`git gives no head commit for ${record.worktree}`)
+  return head === record.commit ?
+      null
+    : `gate G1: the gate record of #${change} is for the commit ${record.commit.slice(0, 8)}, and the head commit of ${record.worktree} is ${head.slice(0, 8)}. Run review-gate.mjs again.`
+}
+
+// `C4 model`, `C4 diagram`, and `C4 level` name the C4 model of docs/diagrams.md, not a finding.
+const FINDING_ID = /\b(?:[A-Z]{1,3}\d*-)?[CI]-?\d+\b(?![ -](?:model|diagram|level))/g
+const FINDING_WORDS = [
+  [/\bCritical findings?\b/, 'a Critical finding'],
+  [/\bImportant findings?\b/, 'an Important finding'],
+]
+const escape = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const cell = (text) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
+
+/** Gate G2. Returns the reason that a fixer dispatch is refused, or `null`. */
+const fixerFault = (call, input, gates) => {
+  const named = new RegExp(`${escape(join(STATE, 'briefs'))}/[\\w.-]+`, 'g')
+  const files = [...new Set((call.prompt.match(named) ?? []).map((file) => file.replace(/\.+$/, '')))]
+  const brief = [call.prompt, ...files.map((file) => readFileSync(file, 'utf8'))].join('\n')
+  const findings = [
+    ...new Set(brief.match(FINDING_ID) ?? []),
+    ...FINDING_WORDS.filter(([pattern]) => pattern.test(brief)).map(([, name]) => name),
+  ]
+  if (findings.length === 0) return null
+  const change = gates.changeNumber(call.description)
+  if (change === undefined) return `gate G2 cannot decide: ${NO_CHANGE}`
+  if (gates.rulingsFiles(change).length > 0) return null
+  const reason = /^No-ruling:[ \t]*(\S.*?)[ \t]*$/m.exec(brief)?.[1]
+  if (reason === undefined)
+    return `gate G2: the brief names ${findings.join(', ')}, and #${change} has no rulings file (${join(gates.reportFolder(change), `${change}-<step>-rulings.txt`)}). Ask for a ruling (flow/rulings.md). When no finding needs a ruling, add the line \`No-ruling: <reason>\` to the brief.`
+  mkdirSync(CONTROL, { recursive: true })
+  const ids = findings.filter((name) => !name.includes(' '))
+  const row = [
+    new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+    change,
+    input.agent_id === undefined ? 'lead' : 'subagent',
+    (ids.length > 0 ? ids : findings).join(' '),
+    reason,
+  ]
+  const header = existsSync(gates.SKIPS_FILE) ? '' : `${gates.SKIPS_HEADER}\n`
+  appendFileSync(gates.SKIPS_FILE, `${header}${row.map(cell).join(',')}\n`)
+  return null
+}
+
+// The gate that must decide the current call. A crash while it is set refuses the call.
+let pending = null
+/** Returns the gate of a call before the hook knows the role: G4 for a write tool, and G1 or G2 by the agent or the `Role:` line. */
+const gateOf = (input) => {
+  if (WRITE_TOOLS.includes(input?.tool_name)) return 'G4'
+  if (!TOOLS.includes(input?.tool_name)) return null
+  const call = input.tool_input ?? {}
+  const role =
+    Object.hasOwn(GATE_ROLES, call.subagent_type ?? '') ?
+      call.subagent_type
+    : /^\s*Role:[ \t]*(final-review|fixer)\b/.exec(typeof call.prompt === 'string' ? call.prompt : '')?.[1]
+  return role === undefined ? null : GATE_ROLES[role]
+}
+
+/** Returns the answer of the hook for one hook input, or `null` when the hook does nothing. */
+const decide = async (input) => {
+  if (existsSync(join(CONTROL, 'hook-off'))) return null
+  pending = gateOf(input)
+  if (WRITE_TOOLS.includes(input.tool_name)) {
+    const result = await guardWrite(input)
+    pending = null
+    return result
+  }
+  if (!TOOLS.includes(input.tool_name)) return null
+  const lib = await import('./control-lib.mjs')
+  if (lib.switchOn('hold'))
+    return deny('the file control/hold exists. Start no agent until the owner or the concierge removes the hold.')
+  const { AGENT_ROLES, ROLE_MODELS, briefOwnerRule, dispatchRole, modelFault, roleFault } = await import('./role.mjs')
+  const call = input.tool_input
+  if (typeof call?.prompt !== 'string') throw new Error('the tool input has no prompt')
+  const who = { agent: call.subagent_type, brief: call.prompt }
+  const fault = roleFault(who)
+  if (fault !== null) return deny(fault)
+  const role = dispatchRole(who)
+  if (call.model === undefined) {
+    if (!AGENT_ROLES.includes(call.subagent_type))
+      return deny(
+        `the call gives no model. Give \`model\` on the Agent call (role ${role}: ${ROLE_MODELS[role].join(', ')}).`,
+      )
+  } else {
+    const wrong = modelFault(role, String(call.model), briefOwnerRule(call.prompt))
+    if (wrong !== null) return deny(wrong)
+  }
+  pending = GATE_ROLES[role] ?? null
+  if (pending !== null && (await import('./limits.mjs')).gateOn(pending)) {
+    const gates = await import('./gates.mjs')
+    const refused = pending === 'G1' ? finalReviewFault(call, gates) : fixerFault(call, input, gates)
+    if (refused !== null) return deny(refused)
+  }
+  pending = null
+  const block = lib.briefBlock(role)
+  const ids = lib.rulesFor('brief', role).map((rule) => rule.meta.id)
+  const prompt = block === '' || call.prompt.includes(block) ? call.prompt : `${call.prompt.trimEnd()}\n\n${block}\n`
+  const lines = [
+    ids.length === 0 ?
+      `rules added for the role ${role}: none`
+    : `rules added for the role ${role}: ${ids.join(' ')} (${Buffer.byteLength(block)} bytes)`,
+  ]
+  // The due lines and the mail are for the lead agent, not for a subagent that starts an agent.
+  if (input.agent_id === undefined) {
+    lines.push(...(await import('./due.mjs')).dueLines(true))
+    const mail = (await import('./mail-lib.mjs')).mailLine('lead')
+    if (mail !== '') lines.push(mail)
+  }
+  return answer({
+    permissionDecision: 'allow',
+    updatedInput: { ...call, prompt },
+    additionalContext: lines.join('\n'),
+  })
+}
+
+try {
+  const result = await decide(JSON.parse(readFileSync(0, 'utf8')))
+  if (result !== null) console.log(JSON.stringify(result))
+} catch (error) {
+  try {
+    mkdirSync(CONTROL, { recursive: true })
+    appendFileSync(join(CONTROL, 'hook-errors.log'), `${new Date().toISOString()} flow-hook: ${oneLine(error)}\n`)
+  } catch {}
+  if (pending !== null) {
+    let on = true
+    try {
+      on = (await import('./limits.mjs')).gateOn(pending)
+    } catch {}
+    const what = pending === 'G4' ? 'write' : 'dispatch'
+    if (on) console.log(JSON.stringify(deny(`gate ${pending} cannot decide: ${oneLine(error)}`, what)))
+  }
+}

@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+// The control folder of the two-agent model. Usage: node control.mjs <command>
+//   rules [--role <role> | --lead]     one line for each rule, or the block that a role or the lead gets
+//   rule <id>                          one rule in full
+//   rule-add --title <t> --to <brief|lead|both> [--roles <list>] [--until <time>] --source <s> --by <who> <text>
+//   rule-expire <id> --by <who>
+//   limits                             the limits
+//   limit <path> <value> --by <who>    set one value, for example: limit caps.total 8 --by owner
+//   switch <hold|hook-off> <on|off> --by <who>
+//   gates                              each gate with its current values and its switch
+//   check                              the faults of the folder (exit 1 when one exists), and one line `DIFFERS ...`
+//                                      for each number of limits.json that differs from autonomous-flow.md
+//   commit --by <who> <what>           record a change that was made by hand: the log line and the #521 note
+//   note <text>                        post one note on #521 (it waits in pending-notes/ when GitHub does not answer)
+//   notes-flush                        post the notes that wait
+import { parseArgs } from 'node:util'
+import { list } from './frontmatter.mjs'
+import * as lib from './control-lib.mjs'
+import { gateLines } from './gates.mjs'
+import { flowDifferences, loadLimits, readFlowFile } from './limits.mjs'
+import { dispatchRole } from './role.mjs'
+
+const { values: flag, positionals } = parseArgs({
+  allowPositionals: true,
+  options: Object.fromEntries(
+    ['role', 'title', 'to', 'roles', 'until', 'source', 'by']
+      .map((name) => [name, { type: 'string' }])
+      .concat([['lead', { type: 'boolean' }]]),
+  ),
+})
+const [command, ...rest] = positionals
+const fail = (text) => {
+  console.error(`control.mjs: ${text}`)
+  process.exit(1)
+}
+const by = () => flag.by ?? fail('give --by <owner|concierge|lead>')
+
+const commands = {
+  rules: () => {
+    if (flag.role) {
+      const role = dispatchRole({ agent: flag.role, brief: `Role: ${flag.role}` })
+      return console.log(lib.briefBlock(role) || `no rule for the role ${role}`)
+    }
+    if (flag.lead)
+      return console.log(
+        lib
+          .rulesFor('lead')
+          .map((rule) => `- ${rule.meta.id} ${rule.meta.title}: ${rule.body.replace(/\s*\n\s*/g, ' ')}`)
+          .join('\n') || 'no rule for the lead',
+      )
+    for (const rule of lib.readRules()) {
+      console.log(
+        rule.error ?
+          `FAULT ${rule.file}: ${rule.error}`
+        : `${rule.meta.id} [${rule.meta.to}; ${rule.meta.to === 'lead' ? 'lead' : list(rule.meta.roles).join(',')}; until ${rule.meta.until}] ${rule.meta.title}`,
+      )
+    }
+  },
+  rule: () => {
+    const rule = lib.readRules().find((item) => item.meta?.id === rest[0]) ?? fail(`no rule ${rest[0]}`)
+    console.log(
+      `${rule.file}\n${Object.entries(rule.meta)
+        .map(([key, value]) => `${key}: ${value}`)
+        .join('\n')}\n\n${rule.body}`,
+    )
+  },
+  'rule-add': () => {
+    const who = by()
+    const meta = {
+      id: lib.nextRuleId(),
+      title: flag.title,
+      to: flag.to,
+      roles: flag.roles ?? 'all',
+      since: lib.now(),
+      source: flag.source,
+      until: flag.until ?? 'none',
+    }
+    const file = lib.saveRule(meta, rest.join(' '))
+    console.log(
+      `${meta.id} written: ${file}; note ${lib.commit(who, `rule ${meta.id} added: ${meta.title}`, rest.join(' '))}`,
+    )
+  },
+  'rule-expire': () => {
+    const who = by()
+    const rule = lib.expireRule(rest[0])
+    console.log(
+      `${rest[0]} moved to rules/expired/; note ${lib.commit(who, `rule ${rest[0]} removed: ${rule.meta.title}`)}`,
+    )
+  },
+  limits: () => console.log(JSON.stringify(lib.readLimits(), null, 2)),
+  limit: () => {
+    const who = by()
+    const { old, next } = lib.setLimit(rest[0], rest[1])
+    console.log(`${rest[0]}: ${old} -> ${next}; note ${lib.commit(who, `limit ${rest[0]}: ${old} -> ${next}`)}`)
+  },
+  switch: () => {
+    if (!['on', 'off'].includes(rest[1])) fail('usage: switch <hold|hook-off> <on|off> --by <who>')
+    const who = by()
+    lib.setSwitch(rest[0], rest[1] === 'on', who)
+    console.log(`${rest[0]} ${rest[1]}; note ${lib.commit(who, `switch ${rest[0]} ${rest[1]}`)}`)
+  },
+  gates: () => console.log(gateLines().join('\n')),
+  check: () => {
+    const faults = lib.checkControl()
+    console.log(faults.length === 0 ? 'CONTROL ok' : faults.join('\n'))
+    for (const line of flowDifferences(loadLimits().limits, readFlowFile())) console.log(line)
+    process.exitCode = faults.length === 0 ? 0 : 1
+  },
+  commit: () => console.log(`note ${lib.commit(by(), rest.join(' ') || fail('give the text of the change'))}`),
+  note: () => {
+    const result = lib.note(rest.join(' ') || fail('give the text of the note'))
+    console.log(`note ${result}`)
+    process.exitCode = result.startsWith('refused') ? 1 : 0
+  },
+  'notes-flush': () => {
+    const { posted, left } = lib.flushNotes()
+    console.log(`notes posted ${posted}, left ${left}`)
+  },
+}
+if (!(command in commands))
+  fail(
+    'usage: node control.mjs <rules|rule|rule-add|rule-expire|limits|limit|switch|gates|check|commit|note|notes-flush>',
+  )
+try {
+  commands[command]()
+} catch (error) {
+  fail(error.message)
+}

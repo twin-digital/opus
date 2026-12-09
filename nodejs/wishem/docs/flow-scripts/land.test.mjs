@@ -1,7 +1,14 @@
 // Usage: node --test land.test.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { land } from './land.mjs'
+import { fresh } from './control-fixture.mjs'
+
+// land.mjs reads the state folder at its import, so the test sets it first.
+const STATE = fresh()
+process.env.WISHEM_STATE_DIR = STATE
+const { land } = await import('./land.mjs')
 
 const make = (over = {}) => {
   const calls = []
@@ -19,8 +26,16 @@ const make = (over = {}) => {
         code: 0,
       }
     },
+    watch: async (run) => {
+      calls.push(['watch', run])
+      return { state: 'green', jobs: [], lines: [] }
+    },
     writeLog: (pr, text) => log.push([pr, text]),
     logPath: (pr) => `/state/land/${pr}.log`,
+    gateOn: () => true,
+    milestone: () => '[WSH] R1 Sandbox',
+    closeRuling: () => false,
+    rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
     ...over,
   }
   return { deps, calls, log }
@@ -30,10 +45,11 @@ const ARGS = ['7', '--issue', '12', '--worktree', '/w/x', '--row', 'a1']
 test('merges, runs the steps after the merge with the same arguments, and prints one line', async () => {
   const { deps, calls, log } = make()
   const result = await land(ARGS, deps)
-  assert.deepEqual(result, { output: 'LAND 7 merged; after-merge ok; run 555; log /state/land/7.log', code: 0 })
+  assert.deepEqual(result, { output: 'LAND 7 merged; after-merge ok; run 555 green; log /state/land/7.log', code: 0 })
   assert.deepEqual(calls, [
     ['merge', '7'],
     ['after', ...ARGS],
+    ['watch', '555'],
   ])
   assert.match(log[0][1], /auto-merge on\n[\s\S]*#12 done/)
 })
@@ -63,7 +79,7 @@ test('names the first line of a step after the merge that failed', async () => {
   assert.equal(result.code, 1)
   assert.equal(
     result.output,
-    'LAND 7 merged; after-merge FAILED: no board item for #12 | worktree kept: it is locked; run 555; log /state/land/7.log',
+    'LAND 7 merged; after-merge FAILED: no board item for #12 | worktree kept: it is locked; run 555 green; log /state/land/7.log',
   )
 })
 
@@ -99,7 +115,7 @@ test('the line names a rerun of a failed check', async () => {
   const result = await land(ARGS, deps)
   assert.equal(
     result.output,
-    'LAND 7 merged; rerun 1: ui-tests, lint-build-test; after-merge ok; run 555; log /state/land/7.log',
+    'LAND 7 merged; rerun 1: ui-tests, lint-build-test; after-merge ok; run 555 green; log /state/land/7.log',
   )
   const failed = make({
     merge: async (pr, { log }) => {
@@ -109,4 +125,167 @@ test('the line names a rerun of a failed check', async () => {
     },
   })
   assert.match((await land(ARGS, failed.deps)).output, /^LAND 7 NOT merged; rerun 1: ui-tests: /)
+})
+
+test('a failed run of main gives exit code 1 and the folder of the logs', async () => {
+  const { deps, log } = make({
+    watch: async () => ({
+      state: 'failed',
+      jobs: ['ui-tests', 'lint-build-test'],
+      dir: '/state/land/ci/555',
+      lines: ['--- ui-tests (/state/land/ci/555/ui-tests.log)', 'FAIL a.test.ts > one'],
+    }),
+  })
+  const result = await land(ARGS, deps)
+  assert.deepEqual(result, {
+    output:
+      'LAND 7 merged; after-merge ok; run 555 FAILED: ui-tests, lint-build-test; ci log /state/land/ci/555; log /state/land/7.log',
+    code: 1,
+  })
+  assert.match(log[0][1], /FAIL a\.test\.ts > one/)
+})
+
+test('a run of main that does not end, or a watch that throws, gives exit code 1', async () => {
+  const late = make({ watch: async () => ({ state: 'not finished', jobs: [], lines: [] }) })
+  assert.deepEqual(await land(ARGS, late.deps), {
+    output: 'LAND 7 merged; after-merge ok; run 555 not finished; log /state/land/7.log',
+    code: 1,
+  })
+  const broken = make({
+    watch: async () => {
+      throw new Error('gh broke\nmore')
+    },
+  })
+  assert.deepEqual(await land(ARGS, broken.deps), {
+    output: 'LAND 7 merged; after-merge ok; run 555 watch failed: gh broke more; log /state/land/7.log',
+    code: 1,
+  })
+})
+
+test('does not watch when the steps after the merge give no run, or with --no-issue', async () => {
+  const { deps, calls } = make({
+    after: async () => ({ output: 'pull request 7 merged abc\nno run of main within 60 s', code: 1 }),
+  })
+  const result = await land(ARGS, deps)
+  assert.equal(result.output, 'LAND 7 merged; after-merge FAILED: no run of main within 60 s; log /state/land/7.log')
+  assert.deepEqual(calls, [['merge', '7']])
+  const none = make()
+  await land(['7', '--no-issue'], none.deps)
+  assert.deepEqual(none.calls, [['merge', '7']])
+})
+
+test('a cancelled run of main gives exit code 0', async () => {
+  const { deps } = make({ watch: async () => ({ state: 'cancelled', jobs: [], lines: [] }) })
+  assert.deepEqual(await land(ARGS, deps), {
+    output: 'LAND 7 merged; after-merge ok; run 555 cancelled; log /state/land/7.log',
+    code: 0,
+  })
+})
+
+test('an unexpected error ends with exit code 1 and one line', async () => {
+  const { deps } = make({
+    writeLog: () => {
+      throw new Error('disk full')
+    },
+  })
+  const result = await land(ARGS, deps)
+  assert.deepEqual(result, { output: 'LAND 7 FAILED: disk full', code: 1 })
+})
+
+test('a watch result with an unknown state and no jobs ends with exit code 1 and one line', async () => {
+  const { deps } = make({ watch: async () => ({ state: 'timeout', lines: [] }) })
+  const result = await land(ARGS, deps)
+  assert.equal(result.code, 1)
+  assert.equal(result.output.split('\n').length, 1)
+  assert.match(result.output, /run 555 timeout; log /)
+})
+
+test('a merge that is not done, a failed watch, and a failed after-merge each end with exit code 1', async () => {
+  for (const over of [
+    { merge: async () => false },
+    { merge: async () => Promise.reject(new Error('refused')) },
+    { watch: async () => Promise.reject(new Error('net')) },
+    { after: async () => ({ output: 'after-merge failed', code: 1 }) },
+  ]) {
+    const result = await land(ARGS, make(over).deps)
+    assert.equal(result.code, 1)
+    assert.equal(result.output.split('\n').length, 1)
+  }
+})
+
+// Gate G3.
+const STABILITY = '[WSH] CI Stability'
+test('G3 refuses an --issue of the milestone CI Stability that has no rulings file for the close, before the merge', async () => {
+  const { deps, calls, log } = make({ milestone: (issue) => (issue === '13' ? STABILITY : '') })
+  const result = await land(['7', '--issue', '12', '13', '--row', 'a1'], deps)
+  assert.deepEqual(result, {
+    output:
+      'LAND 7 NOT merged: gate G3: #13 is in the milestone [WSH] CI Stability and has no rulings file for the close (/state/reports/13/13-close-rulings.txt). Ask for the ruling (flow/rulings.md); log /state/land/7.log',
+    code: 1,
+  })
+  assert.deepEqual(calls, [])
+  assert.match(log[0][1], /gate G3: #13 is in the milestone/)
+})
+test('G3 permits the merge with the rulings file for the close, and for an issue of each other milestone', async () => {
+  const seen = []
+  const withRuling = make({
+    milestone: () => STABILITY,
+    closeRuling: (issue) => {
+      seen.push(issue)
+      return true
+    },
+  })
+  assert.equal((await land(['7', '--issue', '12', '13'], withRuling.deps)).code, 0)
+  assert.deepEqual(seen, ['12', '13'])
+  assert.deepEqual(withRuling.calls[0], ['merge', '7'])
+  const read = []
+  const other = make({
+    milestone: (issue) => {
+      read.push(issue)
+      return null
+    },
+  })
+  assert.equal((await land(ARGS, other.deps)).code, 0)
+  assert.deepEqual(read, ['12'])
+  assert.deepEqual(other.calls[0], ['merge', '7'])
+})
+test('G3: only the rulings file of the step close counts, in the report folder of the issue', async () => {
+  const { closeRuling: _c, rulingPath: _p, ...deps } = make({ milestone: () => STABILITY }).deps
+  const folder = join(STATE, 'reports/13')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, '13-plan-rulings.txt'), 'Ruling R1: x\n')
+  const refused = await land(['7', '--issue', '13'], deps)
+  assert.equal(refused.code, 1)
+  assert.ok(
+    refused.output.startsWith(
+      `LAND 7 NOT merged: gate G3: #13 is in the milestone [WSH] CI Stability and has no rulings file for the close (${join(folder, '13-close-rulings.txt')}).`,
+    ),
+    refused.output,
+  )
+  writeFileSync(join(folder, '13-close-rulings.txt'), 'Ruling R1: close\n')
+  assert.equal((await land(['7', '--issue', '13'], deps)).code, 0)
+})
+test('G3 refuses when it cannot read the milestone', async () => {
+  const { deps, calls } = make({
+    milestone: () => {
+      throw new Error('HTTP 502\nbad gateway')
+    },
+  })
+  const result = await land(ARGS, deps)
+  assert.equal(result.code, 1)
+  assert.equal(
+    result.output,
+    'LAND 7 NOT merged: gate G3 cannot decide: the milestone of #12 is not readable (HTTP 502 bad gateway); log /state/land/7.log',
+  )
+  assert.deepEqual(calls, [])
+})
+test('G3: the switch gates.G3 turns it off, and --no-issue reads no milestone', async () => {
+  const off = make({ gateOn: () => false, milestone: () => STABILITY })
+  assert.equal((await land(ARGS, off.deps)).code, 0)
+  const none = make({
+    milestone: () => {
+      throw new Error('not read')
+    },
+  })
+  assert.equal((await land(['7', '--no-issue'], none.deps)).code, 0)
 })

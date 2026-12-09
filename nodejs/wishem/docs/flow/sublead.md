@@ -6,7 +6,7 @@ A **sublead** is a sonnet subagent. It runs the tasks of one change in the workt
 
 ## The split of the work
 
-1. The lead agent plans the change and reviews the plan. It enters the worktree of the change with `EnterWorktree`. It starts one sonnet sublead.
+1. The lead agent plans the change and reviews the plan. It enters the worktree of the change with `EnterWorktree`. It starts one sublead: the custom agent `sublead` (sonnet), which is the only agent with the tool `Agent`.
    - Run `dispatch-check.mjs --role sublead --model sonnet --issue-number <issue> ...` before the start. It refuses another model, and it refuses a sublead that would take a slot that the state of `main` reserves for CI Stability work (see [The slots and the state of `main`](../autonomous-flow.md#the-slots-and-the-state-of-main)). A sublead on another model needs an owner rule (`--owner-rule <YYYY-MM-DD>`). Reason: five subleads ran on opus from 2026-12-05 to 2026-12-07 with no owner rule, for 44 weighted units.
    - Start the sublead only when each change that the plan depends on is merged, and no open pull request of other work changes a file that the plan changes (`gh api --paginate 'repos/twin-digital/opus/pulls/<number>/files?per_page=100' --jq '.[].filename'` for each open Wishem pull request). Else the planned change waits, and the lead sheet records the pull request that it waits for. Merge `main` into the branch of the change before the sublead starts. Reason: on 2026-12-07 the first sublead of #1272 stopped, because its plan needed #1347, an open pull request that changed the same files.
 2. The lead agent keeps these steps: the owner messages, the rulings (see [rulings](rulings.md)), the opus escalation, the break-tests, the gate runner and the final review, the merge, and the board of other work.
@@ -27,7 +27,8 @@ Rules for the children:
 
 - The sublead ends its turn while a child works. The notification of the child wakes the sublead. The sublead does not poll and does not use a wait loop. The lead agent tested this on 2026-11-30.
 - The sublead starts a new agent for each fix. It gives the new agent the report file of the earlier one. It never sends a message to an agent that stopped.
-- The sublead sets the model on each Agent call. It puts `#<change>` and the task number in each description, for example `#897 T3 implementer`. `token-log.mjs` reads the change from the description.
+- The sublead starts each child as the custom agent of its role (`implementer`, `task-review`, `fixer`, `re-review`), with the name as `subagent_type`. The agent holds the model. The dispatch hook adds the rules of the owner to the brief of each child (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)). The sublead puts `#<change>` and the task number in each description, for example `#897 T3 implementer`. `token-log.mjs` and the gate G2 read the change from the description.
+- A fixer brief that names a Critical or Important finding needs a rulings file of the change or the line `No-ruling: <reason>` (gate G2, see [The ruling gates](rulings.md#the-ruling-gates)). When the review gives the correction and the fix changes no design, specification, or scope, the sublead writes `No-ruling: the review gives the correction`. In each other case the sublead stops and reports the finding to the lead agent.
 - The children start no agents. The sublead is the only exception to the rule that a subagent starts no subagent.
 - Each child follows the rules of `nodejs/wishem/CLAUDE.md`. The sublead writes the rules of the task in the brief of the child.
 

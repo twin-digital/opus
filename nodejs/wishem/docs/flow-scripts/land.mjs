@@ -1,15 +1,27 @@
 // Usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]
 // Run it in the background, one time for each pull request that is ready. It does `merge-when-green.mjs <pr>`,
 // then `after-merge.mjs` with the same arguments (board, run of `main`, sheet row, worktree, break-test issues).
-// It prints one line: `LAND <pr> merged[; rerun <n>: <checks>]; after-merge ok; run <id>; log <path>` (exit 0), or a line with
-// `NOT merged` or `after-merge FAILED` (exit 1). The full output is in /workspace/.agent/wishem/land/<pr>.log.
+// Then it waits until the run of `main` ends.
+// It prints one line: `LAND <pr> merged[; rerun <n>: <checks>]; after-merge ok; run <id> <green|cancelled>; log <path>` (exit 0), or a line
+// with `NOT merged`, `after-merge FAILED`, `run <id> FAILED: <jobs>; ci log <folder>`, `run <id> not finished`, or
+// `run <id> watch failed: <error>`, or `FAILED: <error>` for an unexpected error (exit 1).
+// Each give-up path ends with exit code 1 and this one line. The full output is in /workspace/.agent/wishem/land/<pr>.log.
+// The folder /workspace/.agent/wishem/land/ci/<run>/ holds the log of each failed job of the run of `main`.
 // --no-issue: the pull request has no issue with a board item. Only the merge runs.
+// Gate G3: before the merge, it reads the milestone of each issue of --issue. For an issue of the milestone `[WSH] CI Stability`,
+// it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
+// With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
+// `gates.G3` of `control/limits.json` turns the gate off with the value `false`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterMerge } from './after-merge.mjs'
+import { reportFolder, rulingsFiles, STABILITY_MILESTONE } from './gates.mjs'
+import { gateOn } from './limits.mjs'
 import { mergeWhenGreen } from './merge-when-green.mjs'
+import { execGh } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
+import { watchRun } from './watch-run.mjs'
 
 const USAGE =
   'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]'
@@ -20,6 +32,16 @@ const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim()
 const defaults = () => ({
   merge: mergeWhenGreen,
   after: afterMerge,
+  watch: watchRun,
+  gateOn: () => gateOn('G3'),
+  milestone: (issue) =>
+    execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '.milestone.title // ""'], {
+      env: { ...process.env, GH_ORG: 'twin-digital' },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim(),
+  closeRuling: (issue) => rulingsFiles(issue, 'close').length > 0,
+  rulingPath: (issue) => join(reportFolder(issue), `${issue}-close-rulings.txt`),
   logPath: (pr) => join(STATE_DIR, 'land', `${pr}.log`),
   writeLog: (pr, text) => {
     mkdirSync(join(STATE_DIR, 'land'), { recursive: true })
@@ -27,8 +49,55 @@ const defaults = () => ({
   },
 })
 
-/** Returns `{ output, code }` with one output line. The overrides replace the merge, the steps after it, and the log. */
+// Returns `{ text, ok }` for the run of `main`: the part of the output line, and false when the run is a failure.
+const watchMain = async (run, deps, log) => {
+  let result
+  try {
+    result = await deps.watch(run)
+  } catch (error) {
+    result = { state: 'watch failed', jobs: [oneLine(String(error?.stderr ?? error?.message ?? error))], lines: [] }
+  }
+  log.push(`run ${run} ${result.state}`, ...(Array.isArray(result.lines) ? result.lines : []))
+  if (result.state === 'green' || result.state === 'cancelled')
+    return { text: `; run ${run} ${result.state}`, ok: true }
+  if (result.state === 'not finished') return { text: `; run ${run} not finished`, ok: false }
+  const jobs = Array.isArray(result.jobs) ? result.jobs : []
+  const where = result.dir === undefined ? '' : `; ci log ${result.dir}`
+  const state = result.state === 'failed' ? 'FAILED' : result.state
+  return { text: `; run ${run} ${state}${jobs.length > 0 ? `: ${jobs.join(', ')}` : ''}${where}`, ok: false }
+}
+
+/** Gate G3. Returns the reason that the merge is refused, or `undefined`. */
+const closeGate = (issues, deps) => {
+  if (!deps.gateOn()) return undefined
+  for (const issue of issues) {
+    let milestone
+    try {
+      milestone = deps.milestone(issue)
+    } catch (error) {
+      const why = oneLine(String(error?.stderr || error?.message || error))
+      return `gate G3 cannot decide: the milestone of #${issue} is not readable (${why})`
+    }
+    if (milestone === STABILITY_MILESTONE && !deps.closeRuling(issue))
+      return `gate G3: #${issue} is in the milestone ${STABILITY_MILESTONE} and has no rulings file for the close (${deps.rulingPath(issue)}). Ask for the ruling (flow/rulings.md)`
+  }
+  return undefined
+}
+
+/**
+ * Returns `{ output, code }` with one output line.
+ * The overrides replace the merge, the steps after it, the watch of the run of `main`, and the log.
+ */
 export const land = async (argv, overrides = {}) => {
+  try {
+    return await landSteps(argv, overrides)
+  } catch (error) {
+    const pr = argv[0] ?? '?'
+    return { output: `LAND ${pr} FAILED: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`, code: 1 }
+  }
+}
+
+const landSteps = async (argv, overrides) => {
   const deps = { ...defaults(), ...overrides }
   const [pr, ...rest] = argv
   const noIssue = rest.length === 1 && rest[0] === '--no-issue'
@@ -41,11 +110,19 @@ export const land = async (argv, overrides = {}) => {
     deps.writeLog(pr, `${log.join('\n')}\n`)
     return { output: `LAND ${pr} ${text}; log ${deps.logPath(pr)}`, code }
   }
+  const issues = []
+  for (let at = rest.indexOf('--issue') + 1; !noIssue && at < rest.length && /^\d+$/.test(rest[at]); at += 1)
+    issues.push(rest[at])
+  const refused = closeGate(issues, deps)
+  if (refused !== undefined) {
+    log.push(refused)
+    return finish(`NOT merged: ${refused}`, 1)
+  }
   let merged = false
   try {
     merged = await deps.merge(pr, { log: (line) => log.push(line) })
   } catch (error) {
-    log.push(`merge-when-green failed: ${oneLine(String(error.stderr ?? error.message))}`)
+    log.push(`merge-when-green failed: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`)
   }
   log.push(`${pr} merged=${merged}`)
   const reruns = log.filter((line) => line.startsWith('rerun of the failed jobs of run '))
@@ -57,13 +134,14 @@ export const land = async (argv, overrides = {}) => {
   try {
     after = await deps.after(argv)
   } catch (error) {
-    after = { output: `after-merge: ${oneLine(String(error.stderr ?? error.message))}`, code: 1 }
+    after = { output: `after-merge: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`, code: 1 }
   }
   const lines = after.output.split('\n').filter((line) => line !== '')
   log.push(...lines)
-  const run = lines.find((line) => /^run \d+$/.test(line))
-  const tail = run === undefined ? '' : `; ${run}`
-  if (after.code === 0) return finish(`merged${rerun}; after-merge ok${tail}`, 0)
+  const run = lines.find((line) => /^run \d+$/.test(line))?.slice(4)
+  const main = run === undefined ? { text: '', ok: true } : await watchMain(run, deps, log)
+  const tail = main.text
+  if (after.code === 0) return finish(`merged${rerun}; after-merge ok${tail}`, main.ok ? 0 : 1)
   const failed = lines.filter((line) => FAILED_STEP.test(line)).map((line) => line.replace(/^after-merge: /, ''))
   const why = failed.length > 0 ? failed.join(' | ') : `exit code ${after.code}`
   return finish(`merged${rerun}; after-merge FAILED: ${why}${tail}`, 1)
