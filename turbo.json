@@ -187,7 +187,7 @@
       "inputs": [
         "src/**",
         "scripts/**",
-        "tests/fixtures/**",
+        "tests/**",
         "index.html",
         "package.json",
         "vite.config.ts",
