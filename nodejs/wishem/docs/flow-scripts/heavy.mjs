@@ -14,6 +14,8 @@
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
+// A `test:ui` command with no spec file and no --grep (-g) is a full UI run. It runs only at the gate: check-change.mjs
+// sets WISHEM_UI_GATE=1. Any other call exits 2 with no run.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -36,6 +38,19 @@ const POLL_MS = 500
 const command = process.argv.slice(2)
 if (command.length === 0) {
   console.error('usage: node heavy.mjs <command> [<argument>...]')
+  process.exit(2)
+}
+
+const SELECTOR = /^(--grep(=|$)|-g$|.*\.spec\.[cm]?[jt]sx?$)/
+const isFullUiRun = () => {
+  if (!command.some((arg) => /(^|[\s:])test:ui$/.test(arg))) return false
+  const rest = command.slice(command.indexOf('--') + 1)
+  return command.indexOf('--') === -1 || !rest.some((arg) => SELECTOR.test(arg))
+}
+if (process.env.WISHEM_UI_GATE !== '1' && isFullUiRun()) {
+  console.error(
+    'heavy: a full test:ui run is only for the gate. Run one spec file or --grep: `-- <spec file>` or `-- --grep <name>`.',
+  )
   process.exit(2)
 }
 

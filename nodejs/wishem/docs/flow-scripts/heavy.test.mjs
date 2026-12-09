@@ -171,6 +171,38 @@ test('the exit code of the command is the exit code of heavy.mjs', async () => {
   assert.equal(result.code, 7)
 })
 
+const UI = ['echo', 'pnpm', 'exec', 'turbo', 'run', 'test:ui', '--filter', 'a']
+
+test('a full test:ui run outside the gate is refused with exit code 2 and no run', async () => {
+  const result = await runHeavy(UI)
+  assert.equal(result.code, 2)
+  assert.match(result.output, /test:ui/)
+  assert.match(result.output, /spec file or --grep/)
+  assert.doesNotMatch(result.output, /^pnpm exec turbo/m)
+})
+
+test('a test:ui run with a spec file or --grep runs', async () => {
+  for (const selector of [
+    ['--', 'e2e/a.spec.ts'],
+    ['--', '--grep', 'name'],
+    ['--', '-g', 'name'],
+    ['--', '--grep=name'],
+  ]) {
+    const result = await runHeavy([...UI, ...selector])
+    assert.equal(result.code, 0, selector.join(' '))
+  }
+})
+
+test('a full test:ui run in the gate (WISHEM_UI_GATE=1) runs', async () => {
+  const result = await runHeavy(UI, { WISHEM_UI_GATE: '1' })
+  assert.equal(result.code, 0)
+})
+
+test('a command with no test:ui argument needs no selector', async () => {
+  const result = await runHeavy(['echo', 'pnpm', 'exec', 'turbo', 'run', 'test'])
+  assert.equal(result.code, 0)
+})
+
 /** Writes a command script that tracks its pid, runs `body`, and writes `ready`. */
 const writeCommand = (name, body) => {
   const file = join(base, name)
