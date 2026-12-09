@@ -84,6 +84,7 @@ describe('tools/list', () => {
         'listPlayTests',
         'readPlayTest',
         'removePlayTest',
+        'runPlayTests',
         'readGame',
         'reply',
       ]
@@ -92,9 +93,16 @@ describe('tools/list', () => {
       for (const tool of tools) {
         const reads =
           names.indexOf(tool.name) < 6 ||
-          ['readInputMap', 'checkInputMap', 'playTest', 'listPlayTests', 'readPlayTest', 'readGame', 'reply'].includes(
-            tool.name,
-          )
+          [
+            'readInputMap',
+            'checkInputMap',
+            'playTest',
+            'listPlayTests',
+            'readPlayTest',
+            'runPlayTests',
+            'readGame',
+            'reply',
+          ].includes(tool.name)
         const removes = tool.name.startsWith('remove')
         const writes = ['writeScript', 'writeView', 'writeInputMap']
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)

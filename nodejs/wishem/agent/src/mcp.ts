@@ -30,6 +30,7 @@ import {
   playTestSchema,
   readPlayTestSchema,
   removePlayTestSchema,
+  runPlayTestsSchema,
   putImageSchema,
   querySchema,
   readGameSchema,
@@ -53,7 +54,7 @@ import { checkScript, checkView } from './tools/check-code.js'
 import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
-import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest } from './tools/kept-play-tests.js'
+import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests } from './tools/kept-play-tests.js'
 import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
@@ -313,6 +314,14 @@ const TOOLS = [
     schema: removePlayTestSchema,
     run: removePlayTest,
     destructive: true,
+  }),
+  defineTool({
+    name: 'runPlayTests',
+    description:
+      'Runs the kept play-tests of the product, one after the other, in the order of the names, each in a new construct with no clock, and changes nothing in the project. Give names to run only some. Gives one result for each: name, pass, and failures. A name that is not kept, and a file that is not correct, give pass false.',
+    schema: runPlayTestsSchema,
+    run: runPlayTests,
+    readOnly: true,
   }),
   defineTool({
     name: 'readGame',

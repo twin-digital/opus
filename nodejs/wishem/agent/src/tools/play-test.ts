@@ -9,7 +9,7 @@ import type { PlayTestArgs } from './schemas.js'
 import type { PlayTestOptions, PlayTestResult, PlayTestRunner, Tool, ToolContext } from './types.js'
 
 export const CANNOT_RUN = 'This workbench cannot run a play-test.'
-const BUSY = 'A play-test runs. Call playTest again after it ends.'
+export const BUSY = 'A play-test runs. Call playTest again after it ends.'
 const NOT_WRITTEN = 'The script files of the product are not written yet. Call playTest again.'
 const DEFAULT_FILES_LIMIT_MS = 5000
 const FILES_POLL_MS = 50

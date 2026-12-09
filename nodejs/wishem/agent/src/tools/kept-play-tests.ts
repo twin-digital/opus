@@ -11,8 +11,8 @@ import { codeInputs } from '@thrashplay/wishem-core'
 import type { CodePart, Model } from '@thrashplay/wishem-core'
 import { SESSION_CLOSED, submit } from './change.js'
 import { codeTexts } from './code-state.js'
-import type { KeepPlayTestArgs, PlayTestNameArgs } from './schemas.js'
-import { CANNOT_RUN, startRun } from './play-test.js'
+import type { KeepPlayTestArgs, PlayTestArgs, PlayTestNameArgs, RunPlayTestsArgs } from './schemas.js'
+import { BUSY, CANNOT_RUN, startRun } from './play-test.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
 import type { Tool, ToolContext, ToolResult } from './types.js'
 
@@ -167,4 +167,65 @@ export const readPlayTest: Tool<PlayTestNameArgs> = (context, { name }) => {
   }
   const { rule, steps, expect } = parsed.test
   return Promise.resolve({ ok: true, value: { name, rule, steps, expect } })
+}
+
+const NOT_KEPT_FAILURE = 'No kept play-test has this name.'
+
+interface PlayTestItem {
+  name: string
+  pass: boolean
+  failures: string[]
+}
+
+/**
+ * Runs each kept play-test, or each named one, one after the other in the order of the names. A name that is not kept
+ * and a file that is not correct give an item with `pass` `false`.
+ */
+export const runPlayTests: Tool<RunPlayTestsArgs> = async (context, { names }) => {
+  const product = productOf(context)
+  if ('ok' in product) {
+    return product
+  }
+  const runner = context.playTest
+  if (runner === undefined) {
+    return refusal(CANNOT_RUN)
+  }
+  const kept = new Map(
+    Object.entries(codeTexts(product.part, 'tests'))
+      .filter(([file]) => file.endsWith(SUFFIX))
+      .map(([file, text]) => [file.slice(0, -SUFFIX.length), text]),
+  )
+  const wanted = [...new Set(names ?? kept.keys())].sort((a, b) =>
+    a < b ? -1
+    : a > b ? 1
+    : 0,
+  )
+  const results: PlayTestItem[] = []
+  for (const name of wanted) {
+    const text = kept.get(name)
+    if (text === undefined) {
+      results.push({ name, pass: false, failures: [NOT_KEPT_FAILURE] })
+      continue
+    }
+    const parsed = parseKeptPlayTest(name, text, product.model)
+    if (!parsed.ok) {
+      results.push({ name, pass: false, failures: problemLines(parsed.problems) })
+      continue
+    }
+    const read = [...new Set(parsed.test.expect.map((item) => item.component))]
+    const run = await startRun(context, runner, product.model, {
+      steps: parsed.test.steps as PlayTestArgs['steps'],
+      read,
+    })
+    if (!run.ok) {
+      if (run.text === BUSY || run.text === SESSION_CLOSED) {
+        return run
+      }
+      results.push({ name, pass: false, failures: [run.text] })
+      continue
+    }
+    const failures = checkExpectations(parsed.test, run.result, product.model).map(describeFailure)
+    results.push({ name, pass: failures.length === 0, failures })
+  }
+  return { ok: true, value: { results } }
 }

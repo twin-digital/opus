@@ -586,6 +586,7 @@ A kept play-test is the file `tests/<name>.playtest.json` of the code part of th
 - `removePlayTest { name }` sends one input with the value `null` and gives `{ name, removed: true }`. A name that is not kept gives an error that names it.
 - `listPlayTests {}` gives `{ tests: [{ name, rule }] }` in the order of the names. A file that is not correct gives `{ name, problem }`. It has `readOnlyHint: true`.
 - `readPlayTest { name }` gives `{ name, rule, steps, expect }`, or an error with the problems of the file. It has `readOnlyHint: true`.
+- `runPlayTests { names? }` runs each kept play-test, or each named one, one after the other in the order of the names, with the runner of `playTest` (the same busy error). It gives `{ results: [{ name, pass, failures }] }`. A name that is not kept gives `pass` `false` and the failure `No kept play-test has this name.` A file that is not correct gives `pass` `false` and its problems, and the others run. It has `readOnlyHint: true`.
 
 One undo of the wish restores the files of `tests/` that the wish changed.
 

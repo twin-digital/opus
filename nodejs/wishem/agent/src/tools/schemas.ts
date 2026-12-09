@@ -402,6 +402,10 @@ export type KeepPlayTestArgs = z.infer<typeof keepPlayTestSchema>
 export const removePlayTestSchema = z.object({ name: keptNameSchema })
 export const readPlayTestSchema = z.object({ name: keptNameSchema })
 export const listPlayTestsSchema = z.object({})
+export const runPlayTestsSchema = z.object({
+  names: z.array(keptNameSchema).optional().describe('The names of the kept play-tests to run. Default: each one.'),
+})
+export type RunPlayTestsArgs = z.infer<typeof runPlayTestsSchema>
 
 export type PlayTestNameArgs = z.infer<typeof removePlayTestSchema>
 
