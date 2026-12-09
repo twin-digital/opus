@@ -44,16 +44,23 @@ To continue the same session after a stop of the terminal, run the same command 
 
 The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook refuses a general-purpose dispatch with the role of a custom agent. See [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook).
 
-1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged, while the lead session does not run. The `rm` command removes the old copy, so that a file that `main` no longer has does not stay.
+1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged. The commands extract the new copy to a temporary folder next to `flow-main`, and then swap it in with renames. A hook that runs during the refresh finds a full copy: the folder `flow-main` is never empty and never half written. The new copy has only the files of `main`, so a file that `main` no longer has does not stay.
 
    ```bash
-   mkdir -p /workspace/.agent/wishem/flow-main
-   rm -rf /workspace/.agent/wishem/flow-main/nodejs
+   STATE=/workspace/.agent/wishem
+   rm -rf "$STATE/flow-main.new" "$STATE/flow-main.old"
+   mkdir -p "$STATE/flow-main.new"
    git -C /workspace/opus fetch -q origin main
    git -C /workspace/opus archive origin/main nodejs/wishem/docs/flow-scripts nodejs/wishem/docs/flow/agents \
-     | tar -x -C /workspace/.agent/wishem/flow-main
-   node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs > /dev/null && echo "agents ok"
+     | tar -x -C "$STATE/flow-main.new"
+   node "$STATE/flow-main.new/nodejs/wishem/docs/flow-scripts/agents.mjs" > /dev/null || exit 1
+   if [ -d "$STATE/flow-main" ]; then mv "$STATE/flow-main" "$STATE/flow-main.old"; fi
+   mv "$STATE/flow-main.new" "$STATE/flow-main"
+   rm -rf "$STATE/flow-main.old"
+   node "$STATE/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs" > /dev/null && echo "agents ok"
    ```
+
+   If the extraction or the check of `flow-main.new` fails, the commands stop and `flow-main` stays as it was. The two `mv` commands are the only change to `flow-main`. Run these commands while the lead session does not run, when it is possible.
 
 2. **Put the entries of the hook in the settings file.** The owner or the concierge adds these entries to the object `hooks` of `/workspace/.agent/wishem/lead-settings.json`. The lead agent does not change a settings file.
 
