@@ -115,12 +115,62 @@ describe('nextMotion', () => {
     expect(valueAt(state.blends.get(KEY_X)!, 1050)).toBe(3)
   })
 
-  it('starts a new blend from the drawn value when the tick is late', () => {
+  it('queues the new blend after the running blend when the tick arrives during it', () => {
     const one = nextMotion(first(model(0)), model(3), tp(1, 50), 1000)
     const two = nextMotion(one, model(6), tp(2, 100), 1030)
-    expect(two.blends.get(KEY_X)).toMatchObject({ to: 6, start: 1030, length: 50 })
-    expect(two.blends.get(KEY_X)?.from).toBeCloseTo(1.8)
-    expect(valueAt(two.blends.get(KEY_X)!, 1055)).toBeCloseTo(3.9)
+    const blend = two.blends.get(KEY_X)!
+    expect(blend).toMatchObject({ from: 0, to: 3, start: 1000, length: 50 })
+    expect(blend.next).toEqual({ from: 3, to: 6, start: 1050, length: 50 })
+    expect(valueAt(blend, 1025)).toBeCloseTo(1.5)
+    expect(valueAt(blend, 1055)).toBeCloseTo(3.3)
+    expect(valueAt(blend, 1100)).toBe(6)
+  })
+
+  it('plays two ticks that arrive together one after the other at the same speed', () => {
+    const one = nextMotion(first(model(0)), model(3), tp(1, 16), 1000)
+    const two = nextMotion(one, model(6), tp(2, 32), 1001)
+    const blend = two.blends.get(KEY_X)!
+    const speeds = [1000, 1008, 1016, 1024, 1032].map((time, index, all) =>
+      index === 0 ? 0 : valueAt(blend, time) - valueAt(blend, all[index - 1]),
+    )
+    expect(speeds.slice(1).map((speed) => Number(speed.toFixed(6)))).toEqual([1.5, 1.5, 1.5, 1.5])
+  })
+
+  it('starts the queued blend at the arrival when the running blend ended', () => {
+    const one = nextMotion(first(model(0)), model(3), tp(1, 16), 1000)
+    const two = nextMotion(one, model(6), tp(2, 32), 1020)
+    expect(two.blends.get(KEY_X)).toEqual({ from: 3, to: 6, start: 1020, length: 16 })
+  })
+
+  it('drops the segments that ended when a new blend starts', () => {
+    let state = nextMotion(first(model(0)), model(1), tp(1, 16), 1000)
+    state = nextMotion(state, model(2), tp(2, 32), 1001)
+    state = nextMotion(state, model(3), tp(3, 48), 1020)
+    const blend = state.blends.get(KEY_X)!
+    expect(blend).toMatchObject({ from: 1, to: 2, start: 1016 })
+    expect(blend.next).toEqual({ from: 2, to: 3, start: 1032, length: 16 })
+  })
+
+  it('keeps at most 3 segments and drops the oldest one first', () => {
+    let state = nextMotion(first(model(0)), model(1), tp(1, 16), 1000)
+    for (const value of [2, 3, 4, 5]) {
+      state = nextMotion(state, model(value), tp(value, value * 16), 1000)
+    }
+    const blend = state.blends.get(KEY_X)!
+    const segments = [blend, blend.next, blend.next?.next]
+    expect(segments.map((segment) => segment?.to)).toEqual([3, 4, 5])
+    expect(blend.next?.next?.next).toBeUndefined()
+    expect(blend).toMatchObject({ from: 2, start: 1000 })
+    expect(blend.next).toMatchObject({ from: 3, start: 1016 })
+    expect(blend.next?.next).toMatchObject({ from: 4, start: 1032 })
+    expect(valueAt(blend, 1048)).toBe(5)
+  })
+
+  it('keeps the queued blends at a tick that does not change the value', () => {
+    const one = nextMotion(first(model(0)), model(3), tp(1, 16), 1000)
+    const two = nextMotion(one, model(6), tp(2, 32), 1001)
+    const three = nextMotion(two, model(6), tp(3, 48), 1002)
+    expect(three.blends.get(KEY_X)).toBe(two.blends.get(KEY_X))
   })
 
   it('starts the new blend from the old value when the old blend ended', () => {

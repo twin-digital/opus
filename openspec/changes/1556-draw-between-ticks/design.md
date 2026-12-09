@@ -48,7 +48,7 @@ The topic `model-contract` gets a paragraph after the paragraph of `accept`. The
 
 ### D3: When the renderer starts a blend
 
-The renderer keeps the last state that it read: the model, the time point (`now` and `ticks` of the part `time`), and one blend for each smooth value that moves. A blend is `{ from, to, start, length }`. The value at the time `t` is `from + (to - from) × min(1, max(0, (t - start) / length))`.
+The renderer keeps the last state that it read: the model, the time point (`now` and `ticks` of the part `time`), and one blend for each smooth value that moves. A blend is a chain of segments `{ from, to, start, length }`. The value at the time `t` is `from + (to - from) × min(1, max(0, (t - start) / length))` of the segment that runs at `t`. A segment starts when the segment before it ends.
 
 At each event of the port, when the part `store` or the part `time` is a different object, the renderer reads the arrival time `at = frames.now()` and makes the next state:
 
@@ -56,9 +56,9 @@ At each event of the port, when the part `store` or the part `time` is a differe
 2. For each component of each entity of the new model, and each field of its definition with `smooth: true` and a number value `v`:
    - The last model has the same component ID, with the same type and a number value `w`.
    - If `v === w`: keep the blend of the value, if it has one.
-   - If `v !== w` and the new state is the next tick: start a blend from `drawn(w, at)` to `v`, with `start = at` and `length = new now - last now`. `drawn` is the value of the running blend at `at`, or `w`.
+   - If `v !== w` and the new state is the next tick: queue a segment from `w` to `v`, with `length = new now - last now`. It starts at the larger of `at` and the end of the running chain. With no running chain, `start = at`. A chain holds at most 3 segments. A new segment beyond that drops the oldest segment, and the rest start at `at`, one after the other.
    - Else: no blend. The view gets `v` at once.
-3. A blend that ended (`at >= start + length`) is removed. A blend whose field is no longer smooth, or whose component is gone, is removed.
+3. A chain that ended (`at >=` the end of its last segment) is removed. The leading segments of a chain that ended are removed. A blend whose field is no longer smooth, or whose component is gone, is removed.
 
 A new port, a new prop `views`, or a new frame source starts with no last state, so its first picture draws each value at once. A component of an asset never moves: the renderer does not draw assets.
 
@@ -410,13 +410,13 @@ The steps 2 to 7 are `workbench-app/tests/tasks.motion.guide.spec.ts`. The steps
 ## Decisions that the owner can change
 
 - D1: the key is `smooth: true` on a `number` field, not a new field type.
-- D3: a blend starts from the drawn value, takes the length of one tick, and draws a far jump in one tick as a fast motion. A product puts a far jump (a teleport) in a field that is not smooth.
+- D3: a blend is queued after the running blend, takes the length of one tick, and draws a far jump in one tick as a fast motion. A product puts a far jump (a teleport) in a field that is not smooth.
 - D7: the limit 2 adds the two 95th percentiles. The limit 3 uses the distance on the two axes.
 
 ## Risks / Trade-offs
 
 - **The headless browser has no GPU.** Its frame rate can be lower than 60 frames each second. At 30 frames, a mover moves 3.3 logical pixels on the two axes between two frames, and the limit 3 fails. Mitigation: the report gives the motion of each step. When the limit 3 fails at all steps with a frame commit below 2 ms, the cause is the frame rate of the browser; Task 9 reports it, and the lead agent asks the owner.
-- **A late tick makes a short slow part.** A blend from the drawn value catches up in the length of one tick.
+- **A late tick makes a short hold.** The picture waits at the end value of the chain, and the next segment starts at the arrival. Two ticks that arrive together play one after the other at the speed of one tick.
 - **A blend of a teleport.** See "Decisions that the owner can change".
 - **A memo hides a view that reads a value outside its props.** A view is a function of its props by the React contract. The tests of the views of the sample product and of the workbench run.
 - **One more prop on the test page of the bench.** `frames` is optional, so no other page changes.

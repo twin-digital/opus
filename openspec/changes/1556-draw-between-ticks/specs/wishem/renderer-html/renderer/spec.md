@@ -33,7 +33,7 @@ After each event of the port, the renderer SHALL read the part `store`, the part
 
 ### Requirement: The renderer draws a smooth value between two ticks
 
-When the new state is the next tick, and a smooth field of a component (the same component ID and type in the two states) changes from one number to a different number, the renderer SHALL start a blend: from the value that it draws at the arrival of the event, to the new value, in a length of the new `now` minus the last `now`, in milliseconds of the frame source. The view SHALL get the new value of the model when the blend ends.
+When the new state is the next tick, and a smooth field of a component (the same component ID and type in the two states) changes from one number to a different number, the renderer SHALL queue a blend: from the end value of the running blend (or the last value, with no running blend), to the new value, in a length of the new `now` minus the last `now`, in milliseconds of the frame source. The blend SHALL start at the arrival of the event, or at the end of the running blend when that is later. A chain of blends SHALL hold at most 3 blends, and a new blend beyond that SHALL drop the oldest one. The view SHALL get the new value of the model when the blend ends.
 
 #### Scenario: The end of a tick
 
@@ -47,17 +47,22 @@ When the new state is the next tick, and a smooth field of a component (the same
 
 ### Requirement: A blend moves the value in the time of its length
 
-At the frame time `t`, the value SHALL be `from + (to - from) × min(1, max(0, (t - start) / length))`, where `start` is the time of the frame source at the arrival. The renderer SHALL send no input for a blend, and the joined state SHALL NOT change.
+At the frame time `t`, the value SHALL be `from + (to - from) × min(1, max(0, (t - start) / length))`, where `start` is the time of the frame source at the arrival, or the end of the blend before it. The renderer SHALL send no input for a blend, and the joined state SHALL NOT change.
 
 #### Scenario: Half of a tick
 
 - **WHEN** the smooth field `x` holds `0`, the hub applies one `time/advance` of 50 ms after which `x` holds `3`, and the frame source gives a frame 25 ms after the arrival
 - **THEN** the view gets `x` `1.5` at that frame, and the part `store` of the hub still holds `3`
 
-#### Scenario: A tick that comes late
+#### Scenario: A tick that arrives during a blend
 
-- **WHEN** the next tick, with `x` `6`, arrives 30 ms after the start of a blend from `0` to `3`
-- **THEN** the new blend starts at `1.8`, and the view gets `3.9` 25 ms after the arrival
+- **WHEN** the next tick, with `x` `6`, arrives 30 ms after the start of a blend from `0` to `3` of 50 ms
+- **THEN** the new blend starts 50 ms after the start of the first one, at `3`, and the view gets `3.3` 25 ms after the arrival
+
+#### Scenario: Two ticks that arrive together
+
+- **WHEN** two next ticks arrive less than 1 ms apart
+- **THEN** the view draws the two blends one after the other, each at the speed of one tick
 
 #### Scenario: Two values of the model in a sequence
 

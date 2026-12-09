@@ -9,7 +9,7 @@ This report holds the measurements of `@thrashplay/wishem-bench` for the model o
 - Node.js: v26.14.0
 - Browser: Chromium 159.0.8154.6
 - Date: 2026-12-09
-- Commit: 9cdefe286
+- Commit: 63ee11740, 9cdefe286
 
 The browser runs in a Docker container. The Docker host can be a different computer. The processor, the number of cores, and the load average describe the computer of the bench process. The report does not name the processor or the load of the computer that drew the frames when that is a different computer. The browser has no window and no GPU. A frame time in the browser of a player can be lower. The numbers depend on the computers and their load.
 
@@ -37,21 +37,21 @@ The tick commit is the time from the arrival of a tick to the end of the React c
 
 | Step  | Page        | Tick commit: median | p95  | Max  | Frame commit: median | p95  | Max  | Motion: median | p95  | Max  | Samples | Not valid | Load average     | Runs |
 | ----- | ----------- | ------------------- | ---- | ---- | -------------------- | ---- | ---- | -------------- | ---- | ---- | ------- | --------- | ---------------- | ---- |
-| 50 ms | production  | 0.50                | 0.70 | 2.90 | 0.10                 | 0.20 | 1.40 | 1.65           | 2.95 | 6.57 | 1000    | 0         | 2.57, 2.91, 3.11 | 1    |
-| 50 ms | development | 1.60                | 1.80 | 2.30 | 0.40                 | 0.60 | 1.70 | 1.65           | 3.20 | 6.59 | 1000    | 0         | 3.55, 3.14, 3.17 | 1    |
-| 33 ms | production  | 0.60                | 0.70 | 0.90 | 0.10                 | 0.20 | 1.20 | 1.66           | 3.16 | 6.07 | 1000    | 0         | 5.09, 3.24, 3.22 | 1    |
-| 33 ms | development | 1.50                | 1.90 | 2.70 | 0.40                 | 0.60 | 2.30 | 1.66           | 3.16 | 4.85 | 1000    | 0         | 3.61, 3.10, 3.17 | 1    |
-| 16 ms | production  | 0.60                | 0.80 | 2.50 | 0.10                 | 0.30 | 0.60 | 1.45           | 3.54 | 4.75 | 1000    | 0         | 4.03, 2.75, 3.07 | 1    |
-| 16 ms | development | 1.60                | 2.20 | 3.00 | 0.50                 | 1.50 | 2.10 | 1.36           | 3.65 | 5.10 | 1000    | 0         | 4.65, 3.00, 3.14 | 1    |
+| 50 ms | production  | 0.60                | 0.70 | 1.10 | 0.10                 | 0.20 | 1.30 | 1.65           | 2.24 | 2.36 | 1000    | 0         | 4.18, 2.89, 2.97 | 1    |
+| 50 ms | development | 1.60                | 1.80 | 2.50 | 0.40                 | 0.60 | 1.90 | 1.65           | 2.25 | 2.43 | 1000    | 0         | 3.04, 3.05, 3.03 | 1    |
+| 33 ms | production  | 0.50                | 0.70 | 0.90 | 0.10                 | 0.20 | 1.20 | 1.65           | 2.15 | 3.30 | 1000    | 0         | 4.09, 3.17, 3.07 | 1    |
+| 33 ms | development | 1.50                | 1.90 | 2.70 | 0.40                 | 0.60 | 2.10 | 1.65           | 2.47 | 3.33 | 1000    | 0         | 2.27, 2.84, 2.96 | 1    |
+| 16 ms | production  | 0.50                | 0.70 | 1.00 | 0.10                 | 0.20 | 0.60 | 1.62           | 2.80 | 3.56 | 1000    | 0         | 3.10, 3.05, 3.04 | 1    |
+| 16 ms | development | 1.60                | 1.80 | 2.60 | 0.40                 | 0.60 | 1.40 | 1.58           | 2.94 | 3.57 | 1000    | 0         | 1.43, 2.54, 2.86 | 1    |
 
 ## Limits
 
 The limit 1 uses the construct with one link client. The limit 2 is the sum of the 95th percentile of the tick commit and of the frame commit of the production page. The limit 3 is the larger 95th percentile of the motion of the production page and of the development page.
 
 - Limit 1 (tick below 4 ms): pass (1.12 ms at 16 ms)
-- Limit 2 (frame below 8 ms): pass (1.10 ms at 16 ms: tick commit 0.80 ms, frame commit 0.30 ms)
-  - The development page (the stage): 3.70 ms at 16 ms (tick commit 2.20 ms, frame commit 1.50 ms). It decides no limit.
-- Limit 3 (motion of 2 logical pixels or less): fail (3.65 logical pixels at 16 ms)
+- Limit 2 (frame below 8 ms): pass (0.90 ms at 16 ms: tick commit 0.70 ms, frame commit 0.20 ms)
+  - The development page (the stage): 2.50 ms at 33 ms (tick commit 1.90 ms, frame commit 0.60 ms). It decides no limit.
+- Limit 3 (motion of 2 logical pixels or less): fail (2.94 logical pixels at 16 ms)
 
 ## Held work
 

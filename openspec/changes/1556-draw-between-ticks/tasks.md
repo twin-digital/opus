@@ -108,3 +108,14 @@ Interfaces: consumes Task 5 and Task 6.
 - [x] 9.1 Build the bench. Delete the folder `.results`. Run the 9 cases, one command for each case (the steps 10 and 11 of the test guide). Apply the rule of three runs from 75 % to 125 % of a limit, also for the motion.
 - [x] 9.2 Run `bench:report` and write the report. Check that it holds no host name and no path of a computer.
 - [x] 9.3 Report the three limit lines. When a limit 2 or 3 fails, do not change the code: report the numbers and the frame rate of the browser (the count of motion samples for each second) to the lead agent. When the limit 3 fails only on the development page, report it. The lead agent then asks the owner in a Question issue.
+
+## Task 10: Steady blends
+
+Read: design.md D3, D7, `.superpowers/diagnosis-1556-limit3.txt`, Question issue #1786; spec `wishem/renderer-html/renderer` "The renderer draws a smooth value between two ticks"
+
+Files: `renderer-react/src/motion.ts`, `renderer-react/src/motion.test.ts`, `renderer-react/src/Renderer.motion.test.tsx`, `docs/milestones/smooth-motion-measurement.md`, `.changeset/1556-09-queued-blends.md`
+Interfaces: consumes Task 1 and Task 9.
+
+- [x] 10.1 Confirm the cause: log the arrival gaps next to the motion samples in one frame case at 16 ms. Record the result in the ledger. Remove the log.
+- [x] 10.2 Write the tests of the queued blends first and show the failing run. Queue the blends in `motion.ts` (D3). Update design.md D3 and the spec.
+- [x] 10.3 Run the six frame cases and `bench:report`. Update the measurement report. Limit 3 still fails: report to the lead agent. Do not change the bench method (the owner decides).

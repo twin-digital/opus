@@ -221,13 +221,13 @@ describe('Renderer motion', () => {
     expect(frames.pending()).toBe(0)
   })
 
-  it('starts a late blend at the drawn value', async () => {
+  it('queues a blend that arrives during a blend after it', async () => {
     const { input, frames } = start()
     await advance(input, { ms: 50, x: 3 })
     frames.frameAt(30)
     await advance(input, { ms: 50, x: 6 })
     frames.frameAt(55)
-    expect(ball()).toBe('3.9|0')
+    expect(ball()).toBe('3.3|0')
   })
 
   it('draws the value of a step back at once, with no frame', async () => {
