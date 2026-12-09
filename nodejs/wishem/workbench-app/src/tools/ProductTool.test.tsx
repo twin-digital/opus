@@ -1,5 +1,12 @@
 import type { Model } from '@thrashplay/wishem-core'
-import { createStore, storeInputs } from '@thrashplay/wishem-core'
+import {
+  ASSET_FILES_ID,
+  assetFilesInputs,
+  createAssetFilesPart,
+  createStore,
+  PRODUCT_ASSET_FILES_ID,
+  storeInputs,
+} from '@thrashplay/wishem-core'
 import { createHub, hubInputs, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
@@ -555,13 +562,12 @@ describe('ProductTool', () => {
         return { hub, output }
       }
 
-      it('refuses it, keeps the value, and shows the short ID of the removed asset in a disabled option', async () => {
+      it('refuses it, keeps the value, and shows the stored asset', async () => {
         const { output } = setupRemoval(A3)
         await choose(pictureSelect(), A2)
         expect(alertText()).toMatch(/^The value is not saved\. /)
         expect(pictureOf(output)).toBe(A3)
-        expect(pictureSelect().selectedOptions[0].textContent).toBe('a_77aa12bc')
-        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+        expect(pictureSelect().value).toBe(A3)
       })
 
       it('sends one input for a choice of the first asset', async () => {
@@ -578,13 +584,12 @@ describe('ProductTool', () => {
         expect(pictureOf(output)).toBe(A1)
       })
 
-      it('shows the removed draft with no stored value', async () => {
+      it('shows No value after a refusal with no stored value', async () => {
         const { output } = setupRemoval(undefined)
         await choose(pictureSelect(), A2)
         expect(alertText()).toMatch(/^The value is not saved\. /)
         expect(pictureOf(output)).toBeUndefined()
-        expect(pictureSelect().selectedOptions[0].textContent).toBe('a_77aa12bc')
-        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+        expect(pictureSelect().selectedOptions[0].textContent).toBe('No value')
         expect(container.textContent).toContain('no value')
       })
     })
@@ -627,7 +632,7 @@ describe('ProductTool', () => {
       )
       pressElement(
         Array.from(document.querySelectorAll('[role="option"]')).find(
-          (option) => option.textContent === 'Workbench',
+          (option) => option.textContent === 'Workbench (tools)',
         ) as Element,
       )
       select(0)
@@ -771,7 +776,7 @@ describe('ProductTool', () => {
     expect(document.activeElement).toBe(items()[0])
   })
 
-  it('reads no part other than product and store', () => {
+  it('reads no part other than product, store, and the parts of the asset files', () => {
     const { output, input } = setup()
     const accessed: string[] = []
     const proxy = new Proxy(output.read(), {
@@ -783,7 +788,8 @@ describe('ProductTool', () => {
     draw({ read: () => proxy, subscribe: (listener) => output.subscribe(listener) }, input)
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
-    expect([...new Set(accessed)].filter((key) => key !== 'product' && key !== 'store')).toEqual([])
+    const allowed = ['product', 'store', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
+    expect([...new Set(accessed)].filter((key) => !allowed.includes(key))).toEqual([])
     expect(accessed).toContain('product')
   })
 
@@ -992,7 +998,7 @@ describe('ProductTool', () => {
       (output.read().product as Model).definitions.find((definition) => definition.id === SPRITE_TYPE)?.fields[0]?.label
     const openWorkbench = (output: Port, input: InputPort | undefined) => {
       draw(output, input)
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       select(0)
     }
     const alertText = () => container.querySelector('[role="alert"]')?.textContent
@@ -1011,7 +1017,7 @@ describe('ProductTool', () => {
           />,
         )
       })
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       select(0)
       const button = Array.from(container.querySelectorAll<HTMLButtonElement>('legend button')).find(
         (b) => b.textContent === 'Generator',
@@ -1027,7 +1033,7 @@ describe('ProductTool', () => {
     it('shows the select Model at Product and the entities of the part product', () => {
       const { output, input } = setupWorkbench()
       draw(output, input)
-      expect(modelTrigger().textContent).toBe('Product')
+      expect(modelTrigger().textContent).toBe('Game')
       expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Countere_5f0c1d2e'])
     })
 
@@ -1035,8 +1041,8 @@ describe('ProductTool', () => {
       const { output, input } = setupWorkbench()
       draw(output, input)
       select(0)
-      chooseModel('Workbench')
-      expect(modelTrigger().textContent).toBe('Workbench')
+      chooseModel('Workbench (tools)')
+      expect(modelTrigger().textContent).toBe('Workbench (tools)')
       expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b', 'Generatore_6a7b8c9d'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
       expect(container.textContent).toContain('Select an entity to change it.')
@@ -1068,7 +1074,7 @@ describe('ProductTool', () => {
         const { onSelection, last } = calls()
         draw(output, input, STAGE_OFF, onSelection)
         select(1)
-        chooseModel('Workbench')
+        chooseModel('Workbench (tools)')
         expect(last()).toEqual([])
         select(0)
         expect(last()).toEqual([`workbench:${GENERATOR_ENTITY}`])
@@ -1102,9 +1108,9 @@ describe('ProductTool', () => {
     it('shows the entities of the part product again and no selection after Product', () => {
       const { output, input } = setupWorkbench()
       draw(output, input)
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       select(0)
-      chooseModel('Product')
+      chooseModel('Game')
       expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Countere_5f0c1d2e'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
       expect(container.textContent).toContain('Select an entity to change it.')
@@ -1115,7 +1121,7 @@ describe('ProductTool', () => {
       const fault = colorFault({ entity: SAMPLE_ENTITY, component: cid(SAMPLE_ENTITY, COLOR_TYPE) })
       draw(output, input, connected(fakeStagePort({ update: updatePart(fault) })))
       expect(items()[0]?.textContent).toContain('Script error')
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       expect(container.textContent).not.toContain('Script error')
     })
 
@@ -1124,7 +1130,7 @@ describe('ProductTool', () => {
       const waiting = [{ script: 'Color', componentType: COLOR_TYPE, missing: [{ prop: 'phase', field: 'fld_2' }] }]
       draw(output, input, connected(fakeStagePort({ update: updatePart(null, { waiting }) })))
       expect(items()[0]?.textContent).toContain('Script waits')
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       expect(container.textContent).not.toContain('Script waits')
     })
 
@@ -1132,7 +1138,10 @@ describe('ProductTool', () => {
       const { output, input } = setupWorkbench()
       openWorkbench(output, input)
       const options = Array.from(targetSelect().querySelectorAll('option')).map((option) => option.textContent)
-      expect(options).toEqual(['Sprite · c_9d8c7b6a in asset a_5f0e1d2c', 'Icon · c_7e6d5c4b in asset a_5f0e1d2c'])
+      expect(options).toEqual([
+        'Sprite · c_9d8c7b6a in asset Sprite, Icon · a_5f0e1d2c',
+        'Icon · c_7e6d5c4b in asset Sprite, Icon · a_5f0e1d2c',
+      ])
       expect(targetSelect().value).toBe(C1)
       expect(container.textContent).not.toContain('The reference is not valid')
     })
@@ -1337,6 +1346,64 @@ describe('ProductTool', () => {
       expect(targetSelect().value).toBe(C1)
       expect(targetOf(output)).toBe(C1)
       expect(spriteLabel(output)).toBe('image')
+    })
+  })
+
+  describe('the names of the assets', () => {
+    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const IMAGE = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
+    const imageModel: Model = {
+      definitions: [{ id: IMAGE, label: 'Image', fields: [] }],
+      assets: [{ id: ASSET, enabled: true, components: [comp(ASSET, IMAGE)] }],
+      entities: [],
+    }
+    const withParts = () => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: imageModel }),
+          createAssetFilesPart({ id: ASSET_FILES_ID }),
+          createStore({ id: 'product', model: imageModel }),
+          createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID }),
+        ],
+      })
+      hub.start()
+      const output = hub.attach({ id: 'screen', kind: 'output' })
+      const other = hub.attach({ id: 'other', kind: 'input' })
+      return { output, other }
+    }
+    const label = () => container.querySelector('[data-asset-label]')?.textContent
+    const send = async (port: Port, input: Parameters<Port['submit']>[0]) => {
+      await act(async () => {
+        expect(await port.submit(input)).toMatchObject({ ok: true })
+      })
+    }
+    const chooseModel = (name: string) => {
+      pressElement(textbox('Model'))
+      const options = Array.from(document.querySelectorAll('[role="option"]'))
+      pressElement(options.find((option) => option.textContent === name) as Element)
+    }
+
+    it('follows a change of each part of the asset files', async () => {
+      const { output, other } = withParts()
+      draw(output, undefined)
+      expect(label()).toBe('Image')
+      await send(other, assetFilesInputs(PRODUCT_ASSET_FILES_ID).set({ [ASSET]: ['assets/gold-ring.png'] }))
+      expect(label()).toBe('gold-ring')
+      await send(other, assetFilesInputs(ASSET_FILES_ID).set({ [ASSET]: ['assets/moon.png'] }))
+      expect(label()).toBe('gold-ring')
+      chooseModel('Workbench (tools)')
+      expect(label()).toBe('moon')
+      await send(other, assetFilesInputs(ASSET_FILES_ID).set({}))
+      expect(label()).toBe('Image')
+      chooseModel('Game')
+      expect(label()).toBe('gold-ring')
+    })
+
+    it('shows the labels of the types for a part that is not valid', () => {
+      const { output } = withParts()
+      const state = { ...output.read(), [PRODUCT_ASSET_FILES_ID]: { [ASSET]: ['../state.json'] } }
+      draw({ read: () => state, subscribe: () => () => undefined }, undefined)
+      expect(label()).toBe('Image')
     })
   })
 

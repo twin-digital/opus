@@ -131,7 +131,7 @@ Keep the workbench running for the sections 2 to 5. Press Ctrl+C in terminal 1 t
 
 ### The product panel (not done by the writer)
 
-1. Open `http://127.0.0.1:5173/` and select the entity `Generator` in the product panel, model `Workbench`.
+1. Open `http://127.0.0.1:5173/` and select the entity `Generator` in the product panel, model `Workbench (tools)`.
 2. Open the select of the row `target`.
 
 Expected: the select lists only components that meet the requirement: the two `Picture` components of the product, and not `Plain`. A reference that is not valid shows the row in an error state. The writer did not do these steps, because the writer has no web browser.

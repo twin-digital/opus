@@ -220,7 +220,7 @@ The option `--product-scripts <folder>` of `wishem start` SHALL name the folder 
 
 ### Requirement: The command does not start with product scripts that cannot be used
 
-When the product scripts cannot be used, the command SHALL print the reason, SHALL start no server, and SHALL stop with a non-zero exit code. The check SHALL run in a child process, and it SHALL fail when it gives no answer in 5 seconds. The command SHALL print each line that the child process of the check writes, after the text `wishem: check: `.
+When the product scripts cannot be used, the command SHALL print the reason, SHALL start no server, and SHALL stop with a non-zero exit code. The check SHALL run in a child process. It SHALL fail when the child process does not start to load the scripts in 20 seconds, or gives no answer in 5 seconds after it starts to load them. The command SHALL print each line that the child process of the check writes, after the text `wishem: check: `.
 
 #### Scenario: No product folder
 
@@ -245,7 +245,7 @@ When the product scripts cannot be used, the command SHALL print the reason, SHA
 #### Scenario: A script that does not end at the check
 
 - **WHEN** a script of `--product-scripts` does not end when it loads
-- **THEN** at most 7 seconds later the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, starts no server, stops with exit code 1, and no child process stays
+- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, starts no server, stops with exit code 1, and no child process stays
 
 ### Requirement: wishem start loads a changed script again
 

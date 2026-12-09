@@ -92,6 +92,26 @@ export const writeViewSchema = checkViewSchema
 
 export type WriteViewArgs = z.infer<typeof writeViewSchema>
 
+export const readInputMapSchema = z.object({
+  target: targetSchema,
+  name: z.string().describe('The name of an input map, for example "Runner".'),
+})
+
+export type ReadInputMapArgs = z.infer<typeof readInputMapSchema>
+
+export const checkInputMapSchema = readInputMapSchema.extend({
+  // The check gives the problems of the content with their paths.
+  inputMap: z
+    .record(z.string(), z.unknown())
+    .describe('The content of the input map: componentType, event, and actions. See the guide topic "sidecars".'),
+})
+
+export type CheckInputMapArgs = z.infer<typeof checkInputMapSchema>
+
+export const writeInputMapSchema = checkInputMapSchema
+
+export type WriteInputMapArgs = z.infer<typeof writeInputMapSchema>
+
 const idSchema = (what: string) => z.string().describe(`The ID of ${what}.`)
 
 const imageItemSchema = z
@@ -348,6 +368,15 @@ export const playTestSchema = z.object({
 })
 
 export type PlayTestArgs = z.infer<typeof playTestSchema>
+
+export const readGameSchema = z.object({
+  read: z
+    .array(idSchema('a component'))
+    .max(20)
+    .describe('The IDs of the components of entities whose values the result gives. At most 20.'),
+})
+
+export type ReadGameArgs = z.infer<typeof readGameSchema>
 
 export const replySchema = z.object({
   text: z

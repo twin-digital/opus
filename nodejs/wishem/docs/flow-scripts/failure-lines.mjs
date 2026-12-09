@@ -1,4 +1,4 @@
-// Filter for the failure lines of a build, test, or CI log. Imported by ci-log.mjs and quiet.mjs.
+// Filter for the failure lines of a build, test, or CI log. Imported by ci-log.mjs, watch-run.mjs, and quiet.mjs.
 const ANSI = /\u001B\[[0-9;?]*[A-Za-z]/g
 const FAILURE = [/\bFAIL\b/, /×/, /AssertionError/, /Test timed out/, /✖/, /##\[error\]/, /exited \(\d+\)/, /\bERROR\b/]
 

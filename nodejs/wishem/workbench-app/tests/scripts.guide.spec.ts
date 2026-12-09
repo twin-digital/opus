@@ -3,12 +3,13 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { TIME_ID, type TimePart } from '@thrashplay/wishem-clock'
-import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import type { Model } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { copyOnce, writeOnce } from './write-script.js'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const scriptsFolder = join(import.meta.dirname, '..', '.e2e-run-scripts')
 const colorPath = join(scriptsFolder, 'Color.ts')
@@ -53,7 +54,7 @@ const poll = async (name: string, check: () => boolean, ms = 15_000) => {
  * A link client of the workbench, with an input port.
  */
 const workbenchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   return { link, port, entry }
@@ -84,7 +85,7 @@ const reset = async () => {
 const openStage = async () => {
   const { link, entry } = await workbenchLink()
   try {
-    const stage = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+    const stage = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
       { id: 'guide-stage', kind: 'output' },
     ])
     const read = () => stage.ports['guide-stage'].read()

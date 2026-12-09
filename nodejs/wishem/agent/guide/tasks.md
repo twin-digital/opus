@@ -19,7 +19,7 @@ import { task } from '@thrashplay/wishem-scripts'
 
 The context of a task has these members:
 
-- `event`, `self`, and the lookups `entity`, `component`, `components`, and `entitiesWith`. They read the model after the input of the mark. For a task from a pending mark, see "Pending marks".
+- `event`, `self`, and the lookups `entity`, `component`, `components`, `entitiesWith`, and `assetComponent`. They read the model after the input of the mark. For a task from a pending mark, see "Pending marks".
 - `ref(name)`: the props of the target of the `component` prop `name`. See the topic `script-api`.
 - `bytes.put`: `bytes.put(data, mediaType)` stores the bytes, and gives the content hash. The hash is valid in a `bytes` field when the promise resolves.
 - `bytes.get`: `bytes.get(hash)` gives the bytes of a hash, or no value.
@@ -28,6 +28,7 @@ The context of a task has these members:
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
 - `secrets`: a frozen object with exactly the secret names that the script declares, and their values. See "The secrets of a task".
 - `newId`: `newId('asset')` or `newId('component')` gives a new ID for an asset or a component of `newAssets`. A pure handler has no `newId`. See "New assets".
+- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.
 
 The context has no `random`, and no handle on the hub. A task can read the clock and use `Math.random`, because the record holds its result and a replay does not run it again.
 

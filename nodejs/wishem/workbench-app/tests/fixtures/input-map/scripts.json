@@ -1,0 +1,44 @@
+{
+  "add the keys of the runner": {
+    "calls": [
+      {
+        "tool": "writeInputMap",
+        "arguments": {
+          "target": "product",
+          "name": "Runner",
+          "inputMap": {
+            "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+            "event": "player-input",
+            "actions": {
+              "move": {
+                "direction": {
+                  "left": ["ArrowLeft"],
+                  "right": ["ArrowRight"],
+                  "up": ["ArrowUp"],
+                  "down": ["ArrowDown"]
+                }
+              },
+              "sword": {
+                "button": ["Space"]
+              }
+            }
+          }
+        }
+      },
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "The runner takes the arrow keys and Space.",
+          "changes": [
+            {
+              "target": "product",
+              "text": "The input map Runner gives the keys of the runner."
+            }
+          ],
+          "assumptions": []
+        }
+      }
+    ],
+    "reply": "The runner takes the arrow keys and Space."
+  }
+}

@@ -101,17 +101,20 @@ test('refuses less than 10 GB free in /tmp', () => {
   assert.match(result.output, /\/tmp/)
   assert.equal(run(base, { freeBytes: () => 10 * GB }).code, 0)
 })
+// The caps of the owner rule of 2026-12-08 at 20:10 UTC.
+const IMPLEMENTERS = CAPS.implementers
+const TOTAL = CAPS.total
 test('refuses at the cap of implementers', () => {
-  assert.equal(CAPS.implementers, 6)
-  const result = run(['--implementers', '6', '--total', '3'])
-  assert.match(result.output, /implementers 6 \(cap 6\)/)
-  assert.equal(run(['--implementers', '5', '--total', '3']).code, 0)
+  assert.equal(IMPLEMENTERS, 3)
+  const result = run(['--implementers', '3', '--total', '3'])
+  assert.match(result.output, /implementers 3 \(cap 3\)/)
+  assert.equal(run(['--implementers', '2', '--total', '3']).code, 0)
 })
 test('refuses at the cap in total', () => {
-  assert.equal(CAPS.total, 18)
-  const result = run(['--implementers', '0', '--total', '18'])
-  assert.match(result.output, /total 18 \(cap 18\)/)
-  assert.equal(run(['--implementers', '0', '--total', '17']).code, 0)
+  assert.equal(TOTAL, 9)
+  const result = run(['--implementers', '0', '--total', '9'])
+  assert.match(result.output, /total 9 \(cap 9\)/)
+  assert.equal(run(['--implementers', '0', '--total', '8']).code, 0)
 })
 test('the slot of the milestone has the cap 1', () => {
   assert.equal(CAPS.milestoneSlot, 1)
@@ -284,25 +287,25 @@ const feature = (state, implementers, running, ready, role = 'sublead') =>
     },
   )
 test('stable: feature work leaves 1 slot for CI Stability work that is ready', () => {
-  assert.equal(feature('stable', 4, 0, 1).code, 0)
-  const result = feature('stable', 5, 0, 1)
+  assert.equal(feature('stable', IMPLEMENTERS - 2, 0, 1).code, 0)
+  const result = feature('stable', IMPLEMENTERS - 1, 0, 1)
   assert.equal(result.code, 1)
   assert.equal(
     result.output,
     'DISPATCH no: main is stable (1 of the last 10 runs failed): 1 slot is reserved for CI Stability work that is ready',
   )
-  assert.equal(feature('stable', 5, 1, 1).code, 0)
+  assert.equal(feature('stable', IMPLEMENTERS - 1, 1, 1).code, 0)
 })
 test('unstable: feature work leaves 2 slots for CI Stability work that is ready', () => {
-  assert.equal(feature('unstable', 3, 0, 2).code, 0)
+  assert.equal(feature('unstable', IMPLEMENTERS - 3, 0, 2).code, 0)
   assert.match(
-    feature('unstable', 4, 0, 2).output,
+    feature('unstable', IMPLEMENTERS - 2, 0, 2).output,
     /main is unstable \(4 of the last 10 runs failed\): 2 slots are reserved/,
   )
-  assert.equal(feature('unstable', 4, 1, 1).code, 0)
-  assert.equal(feature('unstable', 5, 1, 1).code, 1)
-  assert.equal(feature('unstable', 5, 2, 3).code, 0)
-  assert.equal(feature('unstable', 4, 2, 0).code, 0)
+  assert.equal(feature('unstable', IMPLEMENTERS - 2, 1, 1).code, 0)
+  assert.equal(feature('unstable', IMPLEMENTERS - 1, 1, 1).code, 1)
+  assert.equal(feature('unstable', IMPLEMENTERS - 1, 2, 3).code, 0)
+  assert.equal(feature('unstable', IMPLEMENTERS - 2, 2, 0).code, 0)
 })
 test('broken: no new feature work while CI Stability work is ready', () => {
   assert.equal(
@@ -313,13 +316,13 @@ test('broken: no new feature work while CI Stability work is ready', () => {
 })
 test('in each state the reserved slots go to features when no CI Stability issue is ready', () => {
   for (const state of ['stable', 'unstable', 'broken']) {
-    assert.equal(feature(state, 5, 0, 0).code, 0, state)
-    assert.equal(feature(state, 5, 2, 0).code, 0, state)
+    assert.equal(feature(state, IMPLEMENTERS - 1, 0, 0).code, 0, state)
+    assert.equal(feature(state, IMPLEMENTERS - 1, 2, 0).code, 0, state)
   }
 })
 test('work that is in the final review or later starts in each state', () => {
   for (const role of ['gate-runner', 'final-review', 'finisher'])
-    assert.equal(feature('broken', 5, 0, 4, role).code, 0, role)
+    assert.equal(feature('broken', IMPLEMENTERS - 1, 0, 4, role).code, 0, role)
 })
 test('--stability starts CI Stability work in each state, and needs no counts', () => {
   const args = [...base, '--role', 'sublead', '--model', 'sonnet', '--stability']
@@ -381,7 +384,7 @@ test('fails closed when the state of main is not readable', () => {
 })
 
 test('--near-merge starts the work of a final fix wave in the state broken', () => {
-  const args = ['--total', '3', '--implementers', '3', '--role', 'fixer', '--model', 'sonnet']
+  const args = ['--total', '3', '--implementers', String(IMPLEMENTERS - 1), '--role', 'fixer', '--model', 'sonnet']
   const broken = { mainHealth: () => MAIN('broken', 7) }
   assert.equal(run([...args, '--stability-running', '3', '--stability-ready', '1'], broken).code, 1)
   assert.equal(run([...args, '--near-merge'], broken).code, 0)
@@ -389,7 +392,17 @@ test('--near-merge starts the work of a final fix wave in the state broken', () 
     throw new Error('read')
   }
   assert.equal(run([...args, '--near-merge'], { mainHealth: never }).code, 0)
-  const full = ['--total', '3', '--implementers', '6', '--role', 'fixer', '--model', 'sonnet', '--near-merge']
+  const full = [
+    '--total',
+    '3',
+    '--implementers',
+    String(IMPLEMENTERS),
+    '--role',
+    'fixer',
+    '--model',
+    'sonnet',
+    '--near-merge',
+  ]
   assert.equal(run(full, broken).code, 1)
 })
 
@@ -582,7 +595,17 @@ test('the gate runner and the reviews of a Fable ticket take a place of the tota
     ['plan-review', 'opus'],
     ['re-review', 'sonnet'],
   ]) {
-    const args = ['--delegation', '--total', '17', '--implementers', '6', '--role', role, '--model', model]
+    const args = [
+      '--delegation',
+      '--total',
+      String(TOTAL - 1),
+      '--implementers',
+      String(IMPLEMENTERS),
+      '--role',
+      role,
+      '--model',
+      model,
+    ]
     assert.equal(run([...args, '--issue-number', '50'], labels).code, 0, role)
   }
 })
@@ -605,4 +628,32 @@ test('a role that runs no heavy command keeps the total cap', () => {
 test('a role that can run a heavy command keeps the resource stop', () => {
   const args = ['--delegation', '--total', '3', '--role', 'plan-review', '--model', 'opus']
   assert.match(run(args, { freeBytes: () => 0 }).output, /less than 10 GB free/)
+})
+
+// The role of a dispatch from the agent and the role (role.mjs).
+const agentArgs = (...head) => [...head, '--model', 'sonnet', '--delegation', '--total', '3']
+// The helper `run` adds a role, so these tests call `dispatch` with the exact arguments.
+const exact = (args) => dispatch(args, make().deps)
+test('--agent gives the role when the agent is a role, and --role is then optional', () => {
+  assert.equal(exact(agentArgs('--agent', 'task-review')).output, 'DISPATCH yes')
+  assert.equal(exact(agentArgs('--agent', 'task-review', '--role', 'task-review')).output, 'DISPATCH yes')
+  const opus = exact(agentArgs('--agent', 'final-review'))
+  assert.equal(opus.output, 'DISPATCH no: model sonnet is not permitted for the role final-review (permitted: opus)')
+})
+test('--agent and --role that are not permitted together refuse the dispatch', () => {
+  assert.equal(
+    exact(agentArgs('--agent', 'task-review', '--role', 're-review')).output,
+    'DISPATCH no: the agent task-review and the line "Role: re-review" disagree',
+  )
+  assert.match(
+    exact(agentArgs('--agent', 'general-purpose', '--role', 'task-review')).output,
+    /^DISPATCH no: the role task-review has a custom agent: start the agent task-review/,
+  )
+  assert.equal(exact(agentArgs('--agent', 'general-purpose', '--role', 'diagnosis')).output, 'DISPATCH yes')
+  assert.equal(exact(agentArgs('--agent', 'general-purpose')).output, 'DISPATCH yes')
+  assert.equal(exact(agentArgs('--role', 'task-review')).output, 'DISPATCH yes')
+})
+test('--agent with a role that is not a role prints the usage', () => {
+  assert.equal(exact(agentArgs('--agent', 'general-purpose', '--role', 'bogus')).code, 2)
+  assert.equal(exact(['--agent', '--model', 'sonnet', '--delegation', '--total', '3']).code, 2)
 })

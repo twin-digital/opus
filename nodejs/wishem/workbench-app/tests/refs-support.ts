@@ -5,9 +5,10 @@ import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { isEqual, type Model } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 // The helpers of the three files `refs-*.guide.spec.ts` on the server `--refs-write`.
 const root = join(import.meta.dirname, '..')
@@ -123,7 +124,9 @@ export interface LinkClient {
  * Opens a link client, and keeps each applied input with the part `update` of that moment.
  */
 export const connect = async (): Promise<LinkClient> => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'e2e-refs-write', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [
+    { id: 'e2e-refs-write', kind: 'input' },
+  ])
   const port = link.ports['e2e-refs-write']
   const applied: Applied[] = []
   port.subscribe((event) => {
@@ -183,11 +186,11 @@ export const restore = async (client: LinkClient) => {
 }
 
 /**
- * Selects the model of the page (`Workbench` or `Product`).
+ * Selects the model of the page (`Workbench (tools)` or `Game`).
  */
-export const selectModel = async (page: Page, name: 'Workbench' | 'Product') => {
+export const selectModel = async (page: Page, name: 'Workbench (tools)' | 'Game') => {
   await page.getByRole('combobox', { name: 'Model' }).click({ timeout: ACTION })
-  await page.getByRole('option', { name }).click({ timeout: ACTION })
+  await page.getByRole('option', { name, exact: true }).click({ timeout: ACTION })
 }
 
 export const targetSelect = (page: Page) => page.getByRole('combobox', { name: 'target' })

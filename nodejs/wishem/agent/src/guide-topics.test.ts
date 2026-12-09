@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES, validateModel } from '@thrashplay/wishem-core'
+import { inputMapProblems, KEY_NAMES } from '@thrashplay/wishem-renderer-react/input-map'
 import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
@@ -12,6 +13,8 @@ import { readSystemPrompt } from './system-prompt.js'
 
 const TOPICS = [
   'assets',
+  'generators',
+  'image-filters',
   'model-contract',
   'packages',
   'pixellab',
@@ -551,6 +554,8 @@ describe('image-list in the guide', () => {
   it('script-api says that a written list replaces the list and that a list cannot go into a bytes field', () => {
     const body = text('script-api')
     expect(body).toMatch(/replaces the whole list of the target/)
+    expect(body).toContain('It does not read the list of the target with `ref`.')
+    expect(body).not.toContain("ref('target')?.images")
     expect(body).toMatch(/select step/)
     expect(body).toMatch(/`bytes` field/)
     const blocks = blocksOf(body).filter((block) => block.language === 'ts')
@@ -982,5 +987,321 @@ describe('script-api: the reserved key newAssets', () => {
     expect(item).toContain('`newAssets`')
     expect(item).toContain('The key "newAssets" is only for the result of a task.')
     expect(item).toContain('the topic `tasks`')
+  })
+})
+
+describe('sidecars: the input map', () => {
+  const section = () => sectionOf(text('sidecars'), 'The input map')
+  const example = () =>
+    JSON.parse(blocksOf(section()).find((block) => block.text.includes('"actions"'))?.text ?? 'null') as {
+      actions: Record<string, object>
+    } | null
+
+  it('has an example with a direction and a button that passes the rules of an input map', () => {
+    const actions = Object.values(example()?.actions ?? {})
+    expect(actions.some((action) => 'direction' in action)).toBe(true)
+    expect(actions.some((action) => 'button' in action)).toBe(true)
+    expect(inputMapProblems(example())).toEqual([])
+  })
+
+  it('gives the file name, the keys of the object, the kinds with their values, and the tools', () => {
+    for (const word of [
+      '`views/<Name>.input.json`',
+      '`componentType`',
+      '`event`',
+      '`actions`',
+      '`button`',
+      '`axis`',
+      '`negative`',
+      '`positive`',
+      '`direction`',
+      '`<action>X`',
+      '`<action>Y`',
+      '`Math.SQRT1_2`',
+      '`readInputMap`',
+      '`checkInputMap`',
+      '`writeInputMap`',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+  })
+
+  it('names each valid key name, with ranges for the letters and the digits', () => {
+    for (const [first, last] of [
+      ['KeyA', 'KeyZ'],
+      ['Digit0', 'Digit9'],
+      ['Numpad0', 'Numpad9'],
+    ]) {
+      expect(section(), first).toContain([first, last].map((key) => '`' + key + '`').join(' to '))
+    }
+    for (const key of [...KEY_NAMES].filter((name) => !/^(Key[A-Z]|Digit\d|Numpad\d)$/.test(name))) {
+      expect(section(), key).toContain('`' + key + '`')
+    }
+    expect(section()).toContain('`KeyW` is the key W on a US keyboard')
+  })
+
+  it('gives the keys that are not valid and the limits', () => {
+    const { keys, keyLength } = EVENT_VALUE_LIMITS
+    expect(section()).toContain('`Tab`')
+    expect(section()).toContain('`Escape`')
+    expect(section()).toContain('at most ' + String(keys) + ' values')
+    expect(section()).toContain('at most ' + String(keyLength) + ' characters')
+  })
+
+  it('gives one map for each component type, each enabled component, and what to do for a second map', () => {
+    expect(section()).toContain('A component type has at most one input map.')
+    expect(section()).toContain('each enabled component of the component type')
+    expect(section()).toContain('`already has the input map`')
+    expect(section()).toContain('ask the designer to remove the other file')
+  })
+
+  it('says that the default export of the script is an object literal', () => {
+    expect(section()).toContain('Write the default export of the script as an object literal.')
+  })
+
+  it('says that each event has each value, and gives the send step of playTest', () => {
+    expect(section()).toContain('The keyboard sends each value of the map in each event.')
+    expect(section()).toContain(
+      '{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 1, "moveY": 0, "sword": false } } }',
+    )
+  })
+})
+
+describe('view-api: the keys of the player', () => {
+  it('puts the keys into an input map of the topic sidecars', () => {
+    const section = sectionOf(text('view-api'), 'A player input')
+    expect(section).toContain('input map')
+    expect(section).toContain('`sidecars`')
+    expect(section).toContain('A view does not read keys for a player input.')
+  })
+
+  it('has no example that reads a key', () => {
+    for (const block of blocksOf(text('view-api'))) {
+      expect(block.text, String(block.line)).not.toMatch(/onKey|KeyboardEvent|'key(down|up)'/)
+    }
+  })
+
+  it('has an example with buttons that sends at each pointer event', () => {
+    const example = blocksOf(text('view-api')).find((block) => block.text.includes("wishem.send('move', { x, y })"))
+    for (const word of ['<button', 'onPointerDown', 'onPointerUp', 'onPointerLeave']) {
+      expect(example?.text, word).toContain(word)
+    }
+  })
+})
+
+const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
+
+describe('image-filters', () => {
+  it('has the title and the sections in their order', () => {
+    expect(text('image-filters').startsWith('# Image filters\n')).toBe(true)
+    expect([...text('image-filters').matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
+      'A step',
+      'The items',
+      'The push chain',
+      'eachImage',
+      'PNG files',
+      'A repair step',
+      'A measure step',
+      'A select step',
+    ])
+  })
+
+  it('names the parts of a chain', () => {
+    for (const name of ['eachImage', 'dropped', 'candidate', 'changed', 'target', 'fast-png', 'addPackage']) {
+      expect(text('image-filters'), name).toContain(name)
+    }
+    expect(text('image-filters')).toContain('topic `tasks`')
+    expect(text('image-filters')).toContain('See the topic `generators`.')
+  })
+
+  it('gives a step and its items', () => {
+    const step = sectionOf(text('image-filters'), 'A step')
+    for (const word of ['workbench', 'task on `changed`', '`image-list`', '`component`', 'requirement']) {
+      expect(step, word).toContain(word)
+    }
+    for (const form of ['**repair**', '**measure**', '**select**']) {
+      expect(step, form).toContain(form)
+    }
+    const items = sectionOf(text('image-filters'), 'The items')
+    expect(items).toContain('{ image, candidate?, notes }')
+    expect(items).toContain('`dropped`')
+    expect(items).toContain('keeps `candidate`')
+  })
+
+  it('gives the push chain, its runs, and a cycle', () => {
+    const chain = sectionOf(text('image-filters'), 'The push chain')
+    for (const word of ['generator', '`target`', '`bytes`', '`changed`', 'option field', 'equal', 'warning']) {
+      expect(chain, word).toContain(word)
+    }
+    expect(chain).toContain('A list cannot go into a field of one image.')
+    expect(chain).toContain('The write through the reference "target" enters a cycle: <cycle>.')
+  })
+
+  it.each([
+    'eachImage(items, fn, options?)',
+    'The function of eachImage gave a value that is not an object.',
+    'The image of a result of eachImage is not a Uint8Array.',
+    'The drop of a result of eachImage is not a text.',
+    'A result of eachImage gives image or drop, not both.',
+    'The note "dropped" is reserved. Give drop to drop an image.',
+    'The note "<name>" of a result of eachImage is not a string, a number, or a boolean.',
+    'The bytes of the image <hash> are not in the store.',
+    'The task was stopped.',
+    'ended (eachImage: <run> run, <cached> from the cache)',
+    'task process',
+    'replay',
+    'restart',
+    '`fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`.',
+    'A task can read the clock and use `Math.random`, because the record holds its result.',
+  ])('gives in the section eachImage: %s', (words) => {
+    expect(sectionOf(text('image-filters'), 'eachImage')).toContain(words)
+  })
+
+  it('gives the package of the PNG files', () => {
+    const png = sectionOf(text('image-filters'), 'PNG files')
+    for (const word of ['addPackage', 'fast-png', '^8.0.0', 'workbench', 'decode', 'encode', 'channels', 'depth']) {
+      expect(png, word).toContain(word)
+    }
+    expect(png).toContain('no `Buffer`')
+    expect(png).toContain('no image API')
+  })
+
+  it('has three examples, each with one task on changed', () => {
+    const blocks = blocksOf(text('image-filters')).filter((block) => block.language === 'ts')
+    expect(blocks).toHaveLength(3)
+    for (const block of blocks) {
+      expect(block.text.startsWith('// fixture package\n'), String(block.line)).toBe(true)
+      expect(block.text).toMatch(/^import \{ task \} from '@thrashplay\/wishem-scripts'$/m)
+      expect(block.text).toMatch(/^import type \{ ImageListItem, Script \} from '@thrashplay\/wishem-scripts'$/m)
+      expect(block.text).toContain('Script<Props, never, Refs>')
+      expect(block.text.match(/\btask\(/g)).toHaveLength(1)
+      expect(block.text).toMatch(/\bchanged: task\(/)
+    }
+    const [snap, fill, best] = blocks.map((block) => block.text)
+    expect(snap).toContain("import { decode, encode } from 'fast-png'")
+    expect(fill).toContain("import { decode } from 'fast-png'")
+    expect(snap).toContain('eachImage(')
+    expect(fill).toContain('eachImage(')
+    expect(best).toContain(NO_IMAGE)
+  })
+
+  it('gives the rule of an empty list', () => {
+    const select = sectionOf(text('image-filters'), 'A select step')
+    expect(select).toContain(NO_IMAGE)
+    expect(select).toContain('The target keeps its last image.')
+    expect(select).toContain('`failed`')
+  })
+
+  it.each([
+    ['a step', 'A step', 'A step is a component type of the workbench with a task on `changed`.'],
+    ['the images field', 'A step', '- `images` (`image-list`): the input of the step.'],
+    ['the option fields', 'A step', '- The option fields: the settings of the step, for example a number or a string.'],
+    [
+      'the target field',
+      'A step',
+      '- `target` (`component`): the component that gets the output of the step. It has a requirement',
+    ],
+    ['repair', 'A step', '- A **repair** step changes images.'],
+    ['measure', 'A step', '- A **measure** step gives notes to each image, and can drop an image.'],
+    ['select', 'A step', '- A **select** step takes one image of the list.'],
+    [
+      'the requirement of a select step',
+      'The push chain',
+      'The requirement of its `target` is `bytes` of the type `bytes` that accepts `image/*`.',
+    ],
+    [
+      'the list of the generator',
+      'The push chain',
+      'To add images, the generator keeps its list in its own field `images`, adds the new items to it, and writes that list.',
+    ],
+    [
+      'the target of Best',
+      'A select step',
+      '- `target` (`component`): it requires `bytes` of the type `bytes` that accepts `image/*`.',
+    ],
+    ['the item form', 'The items', 'An item of an `image-list` value is `{ image, candidate?, notes }`:'],
+    ['the reserved note', 'The items', 'The note `dropped` is reserved.'],
+    ['candidate', 'The items', 'A step keeps `candidate` of each item.'],
+    ['the generator pushes', 'The push chain', 'pushes its images into `images` of the first step.'],
+    [
+      'each step pushes',
+      'The push chain',
+      'Each repair step and measure step pushes its list through `target` into `images` of the next step.',
+    ],
+    ['a select step pushes', 'The push chain', 'A select step pushes one image into a `bytes` field.'],
+    [
+      'a write sends changed',
+      'The push chain',
+      'A write through a reference in a task result sends `changed` to its target',
+    ],
+    [
+      'an option change',
+      'The push chain',
+      'The step runs again on its images, and each step after it that gets a new list also runs.',
+    ],
+    ['no call of the generator', 'The push chain', 'The generator is not called.'],
+    ['an equal list', 'The push chain', 'An equal list gives no write.'],
+    ['the warning of a cycle', 'The push chain', 'A cycle of targets gives a warning of the validation.'],
+    ['the result image', 'eachImage', '- `image`: the bytes of a new image, a `Uint8Array`.'],
+    ['the result notes', 'eachImage', '- `notes`: notes to add.'],
+    ['the result drop', 'eachImage', '- `drop`: the reason to drop the item.'],
+    ['the order', 'eachImage', 'The result is a new list in the order of `items`.'],
+    [
+      'a dropped item passes',
+      'eachImage',
+      'An input item with the note `dropped` goes into the result with no change and no call of `fn`.',
+    ],
+    [
+      'key: the script',
+      'eachImage',
+      '- The name of the script, and the digest of its file, its sidecar, and the helper files of its folder.',
+    ],
+    ['key: the event', 'eachImage', '- The event of the task.'],
+    ['key: the call', 'eachImage', '- The position of the `eachImage` call in the run.'],
+    ['key: the media type', 'eachImage', '- The media type.'],
+    ['key: the image', 'eachImage', '- The hash of the input image.'],
+    [
+      'key: the option fields',
+      'eachImage',
+      '- The name and the value of each prop that is not an `image-list` field or a `component` field.',
+    ],
+    [
+      'a hit',
+      'eachImage',
+      'For an item in the cache, `eachImage` does not get the image, does not call `fn`, and does not decode the image.',
+    ],
+    ['the life of the cache', 'eachImage', 'The cache lives only as long as its task process.'],
+    ['a replay', 'eachImage', 'A replay uses the recorded task results and not the cache.'],
+    ['what fn depends on', 'eachImage', 'The result of `fn` must depend only on the image and the option fields.'],
+    ['fn cannot', 'eachImage', '`fn` cannot, because a hit gives the stored result again.'],
+    ['the check of the pixels', 'PNG files', 'Check `channels === 4 && depth === 8` before you read pixels.'],
+    [
+      'not RGBA',
+      'A repair step',
+      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
+    ],
+    [
+      'not RGBA',
+      'A measure step',
+      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
+    ],
+    ['a dropped item stays', 'The items', 'A dropped item stays in the list'],
+    ['select skips dropped', 'A select step', 'A select step looks only at the items with no note `dropped`.'],
+    ['no push', 'A select step', 'The step pushes nothing'],
+    ['the empty list', 'A select step', 'it throws `No image to select: the list has no image that is not dropped.`'],
+    [
+      'the status in a view',
+      'A select step',
+      'Show the status of the task in a view of the step: give `wishem.task` to `TaskStatus`.',
+    ],
+    ['the pointer to tasks', 'A select step', 'See the topic `tasks`, "The status in a view".'],
+  ])('%s: the section %s holds %s', (_clause, section, sentence) => {
+    expect(sectionOf(text('image-filters'), section)).toContain(sentence)
+  })
+
+  it('has a pointer in the context list of the topic tasks', () => {
+    expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
+      '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.',
+    )
   })
 })

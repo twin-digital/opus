@@ -35,7 +35,8 @@ await server.close() // stops the hub, closes each link, releases the port
 - `startConstruct` adds `tasks/restore` to this list, so only the task storage in the process of the hub sends it, also when a client selects the subsystem ID `task-storage`.
 - `serveHub` does not start the hub. Start it after `serveHub` resolves.
 - If the listen fails (for example, `EADDRINUSE`), `serveHub` rejects with the error and holds no socket.
-- `close()` stops the hub when it runs. It gives the same promise on each call.
+- `close()` stops the hub when it runs. It gives the same promise on each call, so the options of the first call apply.
+- `close({ keepHub: true })` sends `stopping` to each client, closes each link, and releases the port. It does not stop the hub, so a new `serveHub` can serve the hub again.
 
 ## The model folder
 
@@ -63,7 +64,7 @@ A stop between two writes leaves a folder that starts. A read of the watch betwe
 
 ## More model subsystems
 
-The option `subsystems` of `startConstruct` is a list of more model subsystems. The hub gets them after the stores, so the parts of the joined state are `bytes`, `store`, then `product-bytes` and `product` (when the construct mounts a product), then the parts of the list, in the order of the list. With no list, the joined state has no more parts. `startConstruct` rejects when a subsystem has the ID of a store, because the hub does not accept two subsystems with the same ID.
+The option `subsystems` of `startConstruct` is a list of more model subsystems. The hub gets them after the stores, so the parts of the joined state are `bytes`, `store`, `asset-files`, then `product-bytes`, `product`, and `product-asset-files` (when the construct mounts a product), then the parts of the list, in the order of the list. With no list, the joined state has no more parts. `startConstruct` rejects when a subsystem has the ID of a store, because the hub does not accept two subsystems with the same ID.
 
 ```ts
 const counter: ModelSubsystem<number> = {
@@ -79,9 +80,9 @@ const construct = await startConstruct({ folder, subsystems: [counter] })
 
 `startConstruct` takes three hooks. A caller that adds subsystems around the store uses them.
 
-- `wrapStore(store)` gets the store `store` and gives the list of model subsystems that the hub gets in its place. The last subsystem of the list has the ID `store`. The storage subsystem writes the part `store`.
+- `wrapStore(store)` gets the store `store` and gives the list of model subsystems that the hub gets in its place. The last subsystem of the list has the ID `store`. The hub gets the part `asset-files` directly after it. The storage subsystem writes the part `store`.
 - `onStart(hub)` runs in the task of `hub.start()`. It can return a promise.
-- `wrapProduct(store)` gets the store `product` and gives the model subsystem that the hub gets in its place. The result has the ID `product`, or `startConstruct` rejects and opens no server. The order of the hub does not change: `store`, `product-bytes`, `product`. The storage subsystem writes the part `product`. `startConstruct` does not call it when no product is mounted.
+- `wrapProduct(store)` gets the store `product` and gives the model subsystem that the hub gets in its place. The result has the ID `product`, or `startConstruct` rejects and opens no server. The order of the hub does not change: `product-bytes`, `product`, `product-asset-files`. The storage subsystem writes the part `product`. `startConstruct` does not call it when no product is mounted.
 
 `onStorageIdle(store)` is an option for tests. It runs when the queue of reads and writes of the storage subsystem of `store` or `product` is empty. It is the known event that a write of a `state.json` ended.
 
@@ -127,13 +128,14 @@ The option `packages` of `startConstruct` is a `ConstructPackages`. It makes the
 - **Report.** When the `package.json` texts equal the texts of the job, the storage sends `packages/lock` when the lockfile differs, and sends `packages/report` with `installed` or `failed`. Otherwise it sends nothing of that install and starts the job again with the files of the part. A `package.json` hand edit during the install goes as `packages/set-files` after the report.
 - **Rewind.** A rewind during an install waits for the install. A rewind that changes no file starts no job. The storage reports its last state again when the part holds a different one.
 - `close()` aborts the signal of a running install. The job ends with no report.
+- `loaded(side)` removes the entries of `side` from `restart` of the install status with a new `packages/report`. It sends nothing when the status is not `installed` or `restart` has no entry of `side`. `Construct.packageStorage` gives `loaded` of a construct with the option `packages`.
 - The link refuses `packages/set-files`, `packages/lock`, and `packages/report` for each client (`refusedInputs`). A client can send `packages/add`, `packages/remove`, and `packages/install`.
 - The options `holdInstall`, `onJob`, and `onSync` are for tests.
 - The package exports `attachPackageStorage`, `readPackageFiles`, and the types `ConstructPackages`, `PackageInstall`, `InstallOutcome`, `PnpmRun`, and `PackageStorage`.
 
 ## The product folder
 
-The product folder has the same form as the model folder. The construct mounts it as a second store with the ID `product`. The joined state has the parts `bytes`, `store`, `product-bytes`, and `product`. The input types of the product start with `product/`, for example `product/set-field`.
+The product folder has the same form as the model folder. The construct mounts it as a second store with the ID `product`. The joined state has the parts `bytes`, `store`, `asset-files`, `product-bytes`, `product`, and `product-asset-files`. The input types of the product start with `product/`, for example `product/set-field`.
 
 - The product model refers to nothing of the model of the workbench. The store `product` validates the product model alone, and the storage of the product gets no `targets`. A `component` value of the product that names a component of the workbench gives a warning that names the product file.
 - The validation of the model folder of the workbench gets the product model in `targets`, so a `component` value that names a component of the product gives no warning when the target meets the requirement. At the start, `startConstruct` reads and validates the product folder first, and then validates the workbench folder with the product model. At each later read of the workbench folder, the storage of the workbench uses the part `product` of that time. A change of the product prints no warning for the workbench.
@@ -264,6 +266,17 @@ A write job handles a failure in this way:
 
 A rewind is an input, so a rewind writes the bytes of the restored hash to the file.
 
+### The parts of the asset files
+
+`startConstruct` gives the hub the part `asset-files` for the store `store`, and the part `product-asset-files` for the store `product`. A part maps the ID of each asset that has an asset file to the list of its paths, for example `{ "a_5f0e1d2c-…": ["assets/iron-ring.png"] }`. The paths are in the order of the components and the fields of the asset, and each path is in a list one time. The part holds no hash. The part leaves out a path that it refuses (a file name with `\`). [`@thrashplay/wishem-core`](../core/README.md) holds the model subsystem of a part.
+
+- The first part holds the paths that the start found for the first model.
+- A storage subsystem with the option `assetFilesPart` (the ID of the part) keeps the part. The option has no effect with no `byteIndex`.
+- At the end of each write job, the storage subsystem compares the paths of the map with the part. When they differ, it sends `<part>/set` with the whole map through its input subsystem (`files` or `product-files`), after `state.json`. A rewind restores the part, and the write job of the rewind compares in the same way.
+- A write job that stops at a failed write sends no `<part>/set`. The next write job compares again.
+- A refused `<part>/set` prints `wishem: the paths of the asset files are not published: <problems>`. The job continues.
+- The link refuses `asset-files/set` and `product-asset-files/set` for each client (`refusedInputs`).
+
 The option `onAssetWrite(write)` is for tests. The storage subsystem calls it at the end of each run of the write job, also when the job wrote nothing. `write` has `written` and `removed` (the asset file paths), `bytesWritten` and `bytesRemoved` (the byte file paths, relative to the model folder), and `held` (`true` when a failed write of a definition file stopped the job).
 
 ### The watch of the asset files
@@ -325,4 +338,4 @@ const construct = await startConstruct({ folder: './model', product: './product'
 console.log(construct.hub.read().store, construct.hub.read().product)
 ```
 
-`startConstruct` rejects with a `ModelError` when a model is not correct at the start. A problem of the product names the absolute path of its file. It rejects with an `Error` when `product` is the same folder as `folder`. `construct.hub` is the hub of the construct. Its model subsystem `store` holds the model. With `product`, its model subsystem `product` holds the product model. `construct.bytes` is the bytes API of each store. The package exports the constants `PRODUCT_ID`, `PRODUCT_FILES_ID`, `PRODUCT_FILES_WRITER_ID`, `BYTES_ID` (`bytes`), and `PRODUCT_BYTES_ID` (`product-bytes`). `attachModelFolderStorage` accepts the option `targets`: a function that gives the models that a `component` value can name besides the model of the folder. Each read of the folder calls it. `readModelFolder` reads a folder into the data for a model. `withSource` sets the file on each problem.
+`startConstruct` rejects with a `ModelError` when a model is not correct at the start. A problem of the product names the absolute path of its file. It rejects with an `Error` when `product` is the same folder as `folder`. `construct.hub` is the hub of the construct. Its model subsystem `store` holds the model. With `product`, its model subsystem `product` holds the product model. `construct.bytes` is the bytes API of each store. The package exports the constants `PRODUCT_ID`, `PRODUCT_FILES_ID`, `PRODUCT_FILES_WRITER_ID`, `BYTES_ID` (`bytes`), `PRODUCT_BYTES_ID` (`product-bytes`), `ASSET_FILES_ID` (`asset-files`), and `PRODUCT_ASSET_FILES_ID` (`product-asset-files`). `attachModelFolderStorage` accepts the option `targets`: a function that gives the models that a `component` value can name besides the model of the folder. Each read of the folder calls it. `readModelFolder` reads a folder into the data for a model. `withSource` sets the file on each problem.

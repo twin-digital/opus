@@ -12,6 +12,9 @@
         "tests/**",
         "scripts/**"
       ]
+    },
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/nodejs/wishem/agent/guide/renderers.md"]
     }
   }
 }

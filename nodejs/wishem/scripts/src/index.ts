@@ -1,5 +1,6 @@
 export { SCRIPT_EVENTS, ScriptError } from './types.js'
 export type {
+  AssetComponentInfo,
   ComponentInfo,
   CustomEvent,
   EntityInfo,
@@ -35,6 +36,10 @@ export { createLookups } from './lookups.js'
 export { createRandom } from './random.js'
 export { TASK_MARK, isTask, task, taskNames, taskOptions, taskWarnings } from './task.js'
 export type {
+  EachImage,
+  EachImageOptions,
+  ImageListItem,
+  ImageResult,
   Task,
   TaskBytes,
   TaskContext,
@@ -56,3 +61,4 @@ export {
 } from './custom-event.js'
 export { packageImports } from './imports.js'
 export { packageNameOf } from './package-name.js'
+export { deniedPackage } from './denied-package.js'

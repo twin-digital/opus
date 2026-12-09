@@ -8,7 +8,7 @@ if (!wsEndpoint) {
 export default defineConfig({
   testDir: './tests',
   // Only the page test uses the browser. The other files of tests/ run with node --test.
-  testMatch: ['page.ui.test.ts', 'images.page.ui.test.ts', 'start.page.ui.test.ts'],
+  testMatch: ['page.ui.test.ts', 'images.page.ui.test.ts', 'start.page.ui.test.ts', 'input-map.page.ui.test.ts'],
   // One worker and no retry: the test starts the product process on its own port.
   workers: 1,
   retries: 0,

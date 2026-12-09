@@ -51,7 +51,7 @@ test('does the steps 1, 2, and 4 to 7: a write through a reference, its undo, an
 
   // Step 1: the row target shows the Portrait, and the row prompt shows no value.
   await page.goto('/')
-  await selectModel(page, 'Workbench')
+  await selectModel(page, 'Workbench (tools)')
   await page.getByRole('button', { name: /^Generator/ }).click()
   await settled(async () => {
     expect(await shownOption(page)).toBe(SPRITE_OPTION)
@@ -71,12 +71,12 @@ test('does the steps 1, 2, and 4 to 7: a write through a reference, its undo, an
   })
 
   // Step 2, the panel of the product: the row image of the Portrait group shows H1.
-  await selectModel(page, 'Product')
+  await selectModel(page, 'Game')
   await page.getByRole('button', { name: /Portrait, Painter/ }).click()
   await settled(async () => {
     await expect(page.getByRole('textbox', { name: 'image' })).toHaveValue(H1, NOW)
   })
-  await selectModel(page, 'Workbench')
+  await selectModel(page, 'Workbench (tools)')
   await page.getByRole('button', { name: /^Generator/ }).click()
 
   // The write of b gives the value that step 4 undoes.

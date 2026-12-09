@@ -2,11 +2,18 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync
 import type { FSWatcher } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { byteIndexInputs, isEqual, modelHashes, storeInputs, validateModel } from '@thrashplay/wishem-core'
+import {
+  assetFilesInputs,
+  byteIndexInputs,
+  isEqual,
+  modelHashes,
+  storeInputs,
+  validateModel,
+} from '@thrashplay/wishem-core'
 import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
-import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
+import { ASSETS_FOLDER, assetValues, createFileTable, groupPaths, OCTET_STREAM } from './asset-files.js'
 import {
   BYTE_FILES_FOLDER,
   byteFileHash,
@@ -37,7 +44,6 @@ const STATE_FILE = 'state.json'
 const ASSET_MAP_FILE = 'asset-files.json'
 const DEFINITIONS_FOLDER = 'definitions'
 const SETTLE_MS = 50
-const OCTET_STREAM = 'application/octet-stream'
 const HIDDEN_FOLDER = '.wishem'
 // The prefix of the files that the probe for hard links makes.
 const HIDDEN_PROBE = `${HIDDEN_FOLDER}.`
@@ -100,6 +106,11 @@ export interface ModelFolderStorageOptions {
    * The result of the read of the asset files for `first`. Necessary with `byteIndex`.
    */
   firstBytes?: ModelBytes
+  /**
+   * The ID of the part of the asset files of the store. After each write job, the part gets the paths of the map.
+   * It has no effect with no `byteIndex`.
+   */
+  assetFilesPart?: string
   /**
    * For tests: called when each run of the write job ends.
    */
@@ -877,6 +888,25 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   /**
+   * Sends the paths of the map to the part of the asset files, when they differ.
+   */
+  const publishPaths = async (plan: AssetPlan) => {
+    const { assetFilesPart } = options
+    if (assetFilesPart === undefined) {
+      return
+    }
+    const paths = groupPaths(plan.entries)
+    if (isEqual(hub.read()[assetFilesPart], paths)) {
+      return
+    }
+    const outcome = await files.submit(assetFilesInputs(assetFilesPart).set(paths))
+    if (!outcome.ok && outcome.reason !== 'not-running') {
+      const problems = outcome.problems.map((problem) => problem.message).join('; ')
+      log(`wishem: the paths of the asset files are not published: ${problems}`)
+    }
+  }
+
+  /**
    * Steps 2 to 4 of the write job (D7). Prints a line and gives `false` when a write fails.
    */
   const writeAssets = async (plan: AssetPlan, written: string[], skipped: string[]): Promise<boolean> => {
@@ -1093,8 +1123,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const assetWork =
       byteWork ||
       (plan !== undefined && (plan.writes.length > 0 || plan.removes.length > 0 || (await mapDiffers(plan))))
-    if (checked?.store === store && checked.disk === disk && !assetWork) {
+    // For an end where the asset files and the map agree with the plan.
+    const published = async () => {
+      if (plan !== undefined) {
+        await publishPaths(plan)
+      }
       return outcome()
+    }
+    if (checked?.store === store && checked.disk === disk && !assetWork) {
+      return published()
     }
     const { definitions, entities, assets } = store
     const entitiesSame = entities === synced.entities || sameEntities(entities, synced.entities)
@@ -1123,7 +1160,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
     if (early.length === 0 && late.length === 0 && stateStep.length === 0 && !assetWork) {
       checked = { store, disk }
-      return outcome()
+      return published()
     }
 
     const target: Snapshot = { definitions, entities, assets }
@@ -1197,7 +1234,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         held = false
       }
       checked = { store, disk }
-      return outcome()
+      return await published()
     } finally {
       activeJob = undefined
       jobVersion += 1

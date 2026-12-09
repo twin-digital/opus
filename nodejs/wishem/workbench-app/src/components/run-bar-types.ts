@@ -1,7 +1,7 @@
 export type RunControl = 'run' | 'stop' | 'pause' | 'resume' | 'step' | 'back'
 
 export interface RunState {
-  status: 'Not running' | 'Starting' | 'Running' | 'Paused' | 'Stopped' | 'Failed'
+  status: 'Starting' | 'Running' | 'Paused' | 'Stopped' | 'Failed'
   message?: string
   /**
    * The controls that are enabled.

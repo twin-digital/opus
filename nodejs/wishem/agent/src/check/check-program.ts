@@ -4,7 +4,7 @@ import { packagesStamp, scriptPackages, type ScriptPackages } from '@thrashplay/
 import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
 import { AMBIENT_VIEW } from './assets.js'
-import { checkScriptDefaultExport, scriptProbe } from './default-export.js'
+import { checkScriptDefaultExport, scriptHandlerNames, scriptProbe } from './default-export.js'
 import {
   AMBIENT_SCRIPT,
   compilerOptions,
@@ -423,6 +423,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           warnings: types.warnings,
           ...(types.props ? { props: types.props } : {}),
           ...(text !== undefined ? { types: text } : {}),
+          ...(isView ? {} : { handlers: scriptHandlerNames(program, codePath) }),
         }
       },
     }

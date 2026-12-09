@@ -37,6 +37,19 @@ export interface EntityInfo {
   readonly components: readonly ComponentInfo[]
 }
 
+/**
+ * A component of an asset.
+ */
+export interface AssetComponentInfo {
+  readonly id: Id
+  readonly asset: Id
+  readonly componentType: Id
+  /**
+   * The value of each field by its label. A field with no value has no key.
+   */
+  readonly fields: Readonly<Record<string, PropValue>>
+}
+
 export interface Lookups {
   entity(id: Id): EntityInfo | undefined
   component(id: Id): ComponentInfo | undefined
@@ -52,6 +65,10 @@ export interface Lookups {
    * The entry of a content hash, or no value when the byte index has no entry or the construct has no byte index.
    */
   bytes(hash: string): ByteEntry | undefined
+  /**
+   * The first enabled component of the type in the enabled asset, or no value.
+   */
+  assetComponent(asset: Id, componentType: Id): AssetComponentInfo | undefined
 }
 
 export type EventValue = string | number | boolean

@@ -1,5 +1,6 @@
 // Usage: node nodejs/wishem/docs/flow-scripts/state.mjs [--sheet]
 // With --sheet, it also prints the lead sheet. Without it, it prints one line with the path of the sheet.
+// It prints `RETROSPECTIVE DUE` when the last retrospective period on Process notes (#521) ended 8 hours ago or more.
 // Prints the state of the autonomous Wishem work from its sources. Nothing in this output is kept by hand.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -41,6 +42,35 @@ const readList = (what, path) => {
 }
 const section = (title) => console.log(`\n## ${title}\n`)
 const REPO = 'twin-digital/opus'
+const HOUR_MS = 3_600_000
+const RETRO_EVERY_HOURS = 8
+const RETRO_LOOKBACK_DAYS = 14
+const PERIOD_END = /^\*\*Period end:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)/m
+
+// The `**Period end:**` line of the newest retrospective comment on Process notes is the one record of that time.
+section('Retrospective')
+const since = new Date(Date.now() - RETRO_LOOKBACK_DAYS * 24 * HOUR_MS).toISOString()
+const notes = jsonList(`repos/${REPO}/issues/521/comments?since=${since}&per_page=100`)
+if (notes.error) unknown('read of Process notes', notes.error)
+else {
+  const ends = notes.items
+    .map((comment) => Date.parse(PERIOD_END.exec(comment.body ?? '')?.[1] ?? ''))
+    .filter(Number.isFinite)
+  if (ends.length === 0) {
+    console.log(
+      `- RETROSPECTIVE DUE: no comment on #521 in ${RETRO_LOOKBACK_DAYS} days has a "**Period end:**" line. Do one now (flow/retrospective.md).`,
+    )
+  } else {
+    const end = Math.max(...ends)
+    const due = end + RETRO_EVERY_HOURS * HOUR_MS
+    const text = `the last period ended ${new Date(end).toISOString().slice(0, 16)}Z`
+    console.log(
+      Date.now() >= due ?
+        `- RETROSPECTIVE DUE: ${text}, ${((Date.now() - end) / HOUR_MS).toFixed(1)} h ago. Do one now (flow/retrospective.md).`
+      : `- Next retrospective at ${new Date(due).toISOString().slice(0, 16)}Z (${text}).`,
+    )
+  }
+}
 
 // The project board has no REST API.
 section('Project items that are not Todo and not Done')
