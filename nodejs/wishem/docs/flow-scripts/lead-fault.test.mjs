@@ -2,15 +2,29 @@
 // No test starts the real `claude`: WISHEM_CLAUDE_BIN names a stub.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { renderEntry, slicesOf } from './lead-fault-lib.mjs'
 
 const here = import.meta.dirname
+const folders = []
+after(() => {
+  for (const folder of folders) rmSync(folder, { recursive: true, force: true })
+})
 const fresh = () => {
   const dir = mkdtempSync(join(tmpdir(), 'wishem-lead-fault-'))
+  folders.push(dir)
   mkdirSync(join(dir, 'scan'))
   // The stub records its folder, its arguments, and its input. With STUB_FAIL_AT=<n>, call n fails.
   const stub = join(dir, 'claude-stub.mjs')
@@ -23,7 +37,7 @@ const count = existsSync(calls) ? readFileSync(calls, 'utf8').split('\\n').filte
 const input = readFileSync(0, 'utf8')
 const file = /^(?:Slice|Pool) file: (.+)$/m.exec(input)?.[1]
 appendFileSync(calls, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2), input, file, text: file ? readFileSync(file, 'utf8') : null, mark: process.env.WISHEM_LEAD_FAULT_RUN }) + '\\n')
-if (process.env.STUB_SLEEP) await new Promise((done) => setTimeout(done, Number(process.env.STUB_SLEEP)))
+if (process.env.STUB_HOLD) for (let i = 0; i < 1200 && !existsSync(process.env.STUB_HOLD); i++) await new Promise((done) => setTimeout(done, 50))
 if (Number(process.env.STUB_FAIL_AT) === count) process.exit(3)
 process.stdout.write('- note of the stub\\n')
 `,
@@ -40,7 +54,11 @@ const env = (dir, extra = {}) => ({
   ...extra,
 })
 const run = (dir, script, args, extra) => {
-  const result = spawnSync(process.execPath, [join(here, script), ...args], { encoding: 'utf8', env: env(dir, extra) })
+  const result = spawnSync(process.execPath, [join(here, script), ...args], {
+    encoding: 'utf8',
+    env: env(dir, extra),
+    timeout: 30000,
+  })
   return { code: result.status, out: result.stdout.trim(), err: result.stderr.trim() }
 }
 const pool = (dir) => join(dir, 'lead-faults/pool.jsonl')
@@ -325,21 +343,29 @@ test('run: a scanner that fails stops the run and keeps the offset of the last g
   assert.equal(existsSync(join(dir, 'lead-faults/run.lock')), false)
 })
 
-test('run: one run at a time, and the lock of a dead process is taken', async () => {
+test('run: one run at a time, and the lock of a dead process is taken', { timeout: 120000 }, async () => {
   const dir = fresh()
   const log = logOf(dir, 2)
+  const hold = join(dir, 'hold')
   const slow = spawn(process.execPath, [join(here, 'lead-fault-run.mjs'), '--log', log], {
-    env: env(dir, { STUB_SLEEP: '1500' }),
+    env: env(dir, { STUB_HOLD: hold }),
     stdio: 'ignore',
   })
-  const ended = new Promise((done) => slow.on('exit', done))
-  for (let i = 0; i < 100 && !existsSync(join(dir, 'calls.jsonl')); i++)
-    await new Promise((done) => setTimeout(done, 50))
-  const second = run(dir, 'lead-fault-run.mjs', ['--log', log])
-  assert.equal(second.code, 0)
-  assert.match(second.out, /a run is active/)
-  await ended
-  assert.equal(calls(dir).length, 1)
+  try {
+    const ended = new Promise((done) => slow.on('exit', done))
+    for (let i = 0; i < 400 && !existsSync(join(dir, 'calls.jsonl')); i++)
+      await new Promise((done) => setTimeout(done, 50))
+    assert.ok(existsSync(join(dir, 'calls.jsonl')), 'the first run did not start its scanner')
+    const second = run(dir, 'lead-fault-run.mjs', ['--log', log])
+    assert.equal(second.code, 0)
+    assert.match(second.out, /a run is active/)
+    writeFileSync(hold, '')
+    await ended
+    assert.equal(calls(dir).length, 1)
+  } finally {
+    writeFileSync(hold, '')
+    slow.kill('SIGKILL')
+  }
 
   const other = fresh()
   const otherLog = logOf(other, 2)
@@ -369,6 +395,9 @@ test('review: one sonnet reviewer in the dedicated folder reads a copy of the mo
   assert.ok(!call.args.includes('--no-session-persistence'))
   assert.equal(call.args[call.args.indexOf('--model') + 1], 'sonnet')
   assert.equal(call.args[call.args.indexOf('--tools') + 1], 'Read')
+  assert.ok(call.args.includes('--strict-mcp-config'))
+  assert.ok(call.args.includes('--disable-slash-commands'))
+  assert.equal(call.args[call.args.indexOf('--setting-sources') + 1], 'user')
   assert.match(call.text, /"quote":"first"/)
   const notes = result.out.split('\n').at(-1)
   assert.match(notes, /lead-faults\/done\/notes-.*\.md$/)

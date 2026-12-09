@@ -136,7 +136,7 @@ test('work: an issue with an open blocker is blocked, not in progress, and start
     milestones: [m],
     openIssues: [issue(100), issue(5, { blockedBy: 1 }), issue(7), issue(8), issue(6, { blockedBy: 1 })],
     worktrees: [
-      { name: '0005-x', branch: '0005-x', commitMs: 1, changes: [] },
+      { name: '0006-x', branch: '0006-x', commitMs: 1, changes: [] },
       { name: '0008-x', branch: '0008-x', commitMs: 1, changes: [] },
     ],
   })
@@ -146,8 +146,8 @@ test('work: an issue with an open blocker is blocked, not in progress, and start
     [
       [8, 'progress', true],
       [7, 'todo', false],
-      [5, 'blocked', true],
-      [6, 'blocked', false],
+      [6, 'blocked', true],
+      [5, 'blocked', false],
     ],
   )
   assert.equal(milestone.progress, 1)
