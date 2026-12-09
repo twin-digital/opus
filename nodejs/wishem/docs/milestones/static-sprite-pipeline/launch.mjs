@@ -2,6 +2,7 @@
 // Usage: node launch.mjs <project folder> [--port <number>] [--hub-port <number>]
 // The views folder is `nodejs/wishem/workbench-app/src/views` of the checkout. The panels of the agent go there.
 // Needs a build of the Wishem packages. See #1850.
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
@@ -14,6 +15,8 @@ const { values, positionals } = parseArgs({
 const workbench = await import(join(launcher, 'workbench.js'))
 const { projectPaths } = await import(join(launcher, 'project-paths.js'))
 const project = projectPaths(positionals[0] ?? '.')
+const npmrc = join(project.root, '.npmrc')
+const npmrcText = existsSync(npmrc) ? readFileSync(npmrc, 'utf8') : undefined
 let links
 let first = { ok: true }
 await workbench.prepareProject(
@@ -21,7 +24,7 @@ await workbench.prepareProject(
   (line) => {
     console.log(line)
   },
-  undefined,
+  npmrcText,
   (found) => {
     links = found
   },
@@ -39,5 +42,5 @@ await runWorkbench({
   views: join(wishem, 'workbench-app', 'src', 'views'),
   writeViews: true,
   ...(links === undefined ? {} : { links }),
-  packages: workbench.projectPackages(project.root, first, undefined),
+  packages: workbench.projectPackages(project.root, first, npmrcText),
 })

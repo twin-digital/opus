@@ -140,6 +140,24 @@ describe('repairCodeFolders', () => {
     expect(fs.existsSync(path.join(model, '.wishem'))).toBe(false)
   })
 
+  it('puts back a moved file of the tests folder and leaves a name that is no play-test name', async () => {
+    const tests = path.join(model, 'tests')
+    fs.mkdirSync(tests)
+    fs.writeFileSync(path.join(tests, '.count-adds-one.playtest.json.1a2b3c4d.wishem-old'), S)
+    fs.writeFileSync(path.join(tests, '.notes.txt.1a2b3c4d.wishem-old'), S)
+    fs.writeFileSync(path.join(tests, '.Count.playtest.json.1a2b3c4d.wishem-old'), S)
+    await repairCodeFolders({ folders: { tests }, modelFolder: model, log })
+    expect(read(path.join(tests, 'count-adds-one.playtest.json'))).toBe(S)
+    expect(fs.readdirSync(tests).sort()).toEqual([
+      '.Count.playtest.json.1a2b3c4d.wishem-old',
+      '.notes.txt.1a2b3c4d.wishem-old',
+      'count-adds-one.playtest.json',
+    ])
+    expect(lines).toEqual([
+      `wishem: ${path.join(tests, 'count-adds-one.playtest.json')} was put back: a write of it did not end`,
+    ])
+  })
+
   it('moves the moved file to a replaced folder when the path has a different file', async () => {
     fs.writeFileSync(movedName('Color.ts', '1a2b3c4d'), S)
     fs.writeFileSync(color(), T3)

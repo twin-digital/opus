@@ -74,7 +74,7 @@ interface Kept {
   readonly folder: string
 }
 
-const ROLES: readonly CodeRole[] = ['scripts', 'views']
+const ROLES: readonly CodeRole[] = ['scripts', 'views', 'tests']
 const SIDECAR = /\.(script|view)\.json$/
 const DEFAULT_QUIET_MS = 50
 
@@ -427,7 +427,12 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
   }
 
   const removeEmpty = (folder: string) => {
-    for (const empty of [path.join(folder, 'scripts'), path.join(folder, 'views'), folder]) {
+    for (const empty of [
+      path.join(folder, 'scripts'),
+      path.join(folder, 'views'),
+      path.join(folder, 'tests'),
+      folder,
+    ]) {
       try {
         fs.rmdirSync(empty)
       } catch {

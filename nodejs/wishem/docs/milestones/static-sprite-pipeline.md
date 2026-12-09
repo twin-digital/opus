@@ -25,7 +25,7 @@ The milestone lets a designer build a pipeline for static sprites with wishes. T
 
 - A Linux computer with Node.js 26, pnpm 11, Docker (only for a browser that a program controls), and a web browser.
 - The command `claude` in the `PATH`, signed in. Each wish uses the usage of your account.
-- The secret `pixellab` in `~/.config/wishem/secrets.json`. The test guide "Image generation" shows how to add it.
+- The secret `pixellab` in `~/.config/wishem/secrets.json`. The test guide [Image generation](image-generation.md) shows how to add it.
 - Internet access to the npm registry and to `api.pixellab.ai`.
 
 ### Install and build
@@ -161,19 +161,24 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 ## 8. A rewind and a start
 
-1. Find the last input number and rewind to the first **Generate**:
+1. Find the numbers of the inputs. The terminal shows `(input <n>, tasks/result)` in the lines of each generation. Write down the number of the first push after `generate` as `<first push>`. Get the last number:
 
    ```sh
    R=nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs
    node $R --url ws://127.0.0.1:4747/link --once | grep -o '"seq":[0-9]*' | head -1
+   ```
+
+   Result: one line, for example `"seq":62`. Write it down as `<last>`. (Use the port of the line `link at` of the terminal in place of `4747` when it differs.)
+
+   Rewind to the first push:
+
+   ```sh
    node $R --url ws://127.0.0.1:4747/link --once --send '{"type":"hub/rewind","payload":{"seq":<first push>}}'
    ```
 
-   (Use the address of the line `link at` of the terminal. The input of the first push is the first `tasks/result` after `generate`.)
-
    Result: the panels show `4 candidates` and `4 images`. The terminal shows no new line `generate` and no new line `the task ... started`.
 
-2. Rewind to the last number.
+2. Rewind to `<last>` in the same way, with `"seq":<last>` in the command.
 
    Result: the panels show `8 candidates` and `8 images`. The terminal shows no new line.
 

@@ -94,6 +94,7 @@ my-game/
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
+  product/tests/              the kept play-tests of your product (empty)
 ```
 
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
@@ -117,6 +118,7 @@ wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
+wishem: product tests /home/ana/games/my-game/product/tests
 wishem: workbench scripts run in the process 4242
 wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
@@ -705,6 +707,54 @@ wishem: the load check of construct.mjs ended with exit code 1
 ```
 
 To run a build, use `node run.mjs`. `node construct.mjs --check` is a diagnostic. A package can read `--check` in `process.argv` and act in a different way, so the check does not prove that a package is safe. The permission model of `run.mjs` is the boundary.
+
+## Keep a play-test
+
+A **kept play-test** is a check that stays in your project. It holds steps (advance the time, send an event, set a field) and the values that the product must have after a step. The agent runs a play-test with the tool `playTest`. The agent keeps one with the tool `keepPlayTest`, only after the run passes.
+
+A kept play-test is a file `product/tests/<name>.playtest.json`. The name has lowercase letters, digits, and single hyphens. The file looks like this:
+
+```json
+{
+  "rule": "3 ticks add 3 to count",
+  "steps": [{ "advance": { "ticks": 3 } }],
+  "expect": [{ "step": 1, "component": "c_3b9f…", "field": "fld_ef08…", "value": 3 }]
+}
+```
+
+An expected value names its component and its field by ID, so a rename of a field does not break the file. The file has 1 to 200 steps and 1 to 50 expected values. A kept play-test changes no file of the project when it runs.
+
+### A wish that keeps a play-test
+
+Send a wish like this: `Keep a play-test: 3 ticks add 3 to count.` The agent runs the steps, checks the values, and keeps the file. The change of the wish lists the file `tests/count-adds-three.playtest.json`. One undo of the wish removes the file. You can also write or edit a file in a text editor. The workbench reads it like a script.
+
+The agent can also list, read, remove, and run the kept play-tests of the product. A run that fails gives one line for each failure and keeps nothing.
+
+### Run the kept play-tests
+
+Run this command in the project, or give the folder:
+
+```bash
+wishem test
+wishem test my-game
+```
+
+```
+wishem: 2 kept play-tests in /home/ana/games/my-game/product/tests
+pass count-adds-three
+FAIL hero-defeats-slime: step 3: Body (c_5d1e…) field Defeated (fld_77a0…): expected true, got false
+wishem: 1 passed, 1 failed
+```
+
+The command runs each file in the order of the names, in a new product construct with no clock. It writes no file and starts no workbench. Each play-test has one line: `pass <name>` or `FAIL <name>: <problem>`. The problem names the step, the component, the field, the expected value, and the value of the run. A script that fails, or a step that the product refuses, gives its message. A file that is not correct (for example, not JSON) gives `FAIL <file>: <problem>`, and the other play-tests run.
+
+| Exit code | Meaning                                                                          |
+| --------- | -------------------------------------------------------------------------------- |
+| `0`       | Each play-test passes, or the project has no kept play-test.                     |
+| `1`       | A play-test fails, a file is not correct, or the folder is not a Wishem project. |
+| `2`       | The command has a wrong option.                                                  |
+
+With no kept play-test, or with no folder `product/tests`, the command prints `wishem: no kept play-test in <path>` and ends with exit code 0. In a folder that is not a project, it prints the line of "Start the workbench" and ends with exit code 1.
 
 ## Build your product
 

@@ -124,7 +124,7 @@ wishem: the task <event> of <component> ended (eachImage: <run> run, <cached> fr
 
 ## The background
 
-A sprite from PixelLab has a transparent background when the request sets `no_background` to `true`. See the topic `pixellab`. The service gives only pixels that are fully opaque or fully transparent. A step that removes a background is not necessary.
+A sprite from PixelLab has a transparent background when the request sets `no_background` to `true`. See the topic `pixellab`. In the test of #976, 4 of 4 results had only pixels that are fully opaque or fully transparent. A step that removes a background is not necessary.
 
 Do not add a step for the background unless the designer asks for it. A step that cleans the alpha (each pixel fully opaque or fully transparent) changes no pixel of such an image. It is a safe first step for an image from a different source.
 
