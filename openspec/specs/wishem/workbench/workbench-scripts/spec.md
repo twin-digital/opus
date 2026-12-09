@@ -593,6 +593,8 @@ A task of a workbench script SHALL be able to add a candidate asset to the workb
 
 At a load of the scripts, the workbench SHALL start a new workbench script process and a new task process when its side has a package whose slot folder the read paths of the process do not hold, or a package that `workbench/node_modules` links and whose installed version changed after the start of the process, no task of the task process runs, and the part `update` holds no fault. The hub, its record, and its parts SHALL stay. The workbench SHALL print `wishem: the workbench scripts started again in the process <pid> to load <names>.`
 
+When a restart ends with no switch of the process, the scripts port SHALL keep the last load of the process that runs. When the port sends no reload of the new process because its code is undone, the workbench SHALL answer the scan with the version of the earlier process.
+
 #### Scenario: A package added to the workbench
 
 - **WHEN** the workbench runs with the version 3 of the scripts, the add of `png` ends, and a person changes `AppBar.ts` to import `bonus` of `png`
