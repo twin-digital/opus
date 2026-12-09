@@ -1,10 +1,10 @@
+import { fork } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fork } from 'node:child_process'
 import { checkProductScripts } from './node.js'
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -171,19 +171,23 @@ describe('checkProductScripts', () => {
         })
         const lines: string[] = []
         const controller = new AbortController()
-        const timer = setTimeout(() => {
-          controller.abort()
-        }, 200)
-        try {
-          const began = Date.now()
-          const result = await within(
-            checkProductScripts(folder, { signal: controller.signal, onLine: (line) => lines.push(line) }),
-          )
-          expect(Date.now() - began).toBeLessThan(2000)
-          expect(result).toEqual(STOPPED)
-        } finally {
-          clearTimeout(timer)
-        }
+        let aborted = 0
+        // Hold point: abort when the child prints its pid, so the child has loaded the script.
+        const result = await within(
+          checkProductScripts(folder, {
+            signal: controller.signal,
+            onLine: (line) => {
+              lines.push(line)
+              if (line.startsWith('pid ')) {
+                aborted = Date.now()
+                controller.abort()
+              }
+            },
+          }),
+        )
+        expect(aborted).toBeGreaterThan(0)
+        expect(Date.now() - aborted).toBeLessThan(2000)
+        expect(result).toEqual(STOPPED)
         const pid = Number(lines.find((line) => line.startsWith('pid '))?.slice(4))
         expect(pid).toBeGreaterThan(0)
         pids.push(pid)
