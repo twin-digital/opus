@@ -161,34 +161,38 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   expect(smooth.values.length).toBeGreaterThan(smooth.ticks)
   expect(await sameDocument()).toBe(true)
 
-  // Step 6: a hand edit of `x` while paused draws 150, with no value between.
+  // Step 6: a hand edit of `x` while paused draws the edit value, with no value between.
   await control('Pause').click()
   await expect(state).toHaveText('Paused')
   await expect(ball).toHaveAttribute('data-x', await modelX.inputValue(), { timeout: SETTLE_MS * 3 })
   const oldValue = (await read(page)).values[0]
-  expect(oldValue).not.toBe('150')
+  // Differs from the paused x by construction; both are multiples of 3 in range.
+  const editValue = oldValue === '150' ? 60 : 150
+  const editText = String(editValue)
   const edit = read(page, SETTLE_MS)
   const file = JSON.parse(readFileSync(stateFile, 'utf8')) as {
     entities: { components: { fields: Record<string, number> }[] }[]
   }
   const fields = file.entities[0].components[0].fields
-  fields[X_FIELD] = 150
+  fields[X_FIELD] = editValue
   writeFileSync(stateFile, `${JSON.stringify(file, null, 2)}\n`)
   const edited = await edit
-  expect(edited.values).toEqual([oldValue, '150'])
-  await expect(ball).toHaveAttribute('data-x', '150', { timeout: EDIT_MS })
+  expect(edited.values).toEqual([oldValue, editText])
+  await expect(ball).toHaveAttribute('data-x', editText, { timeout: EDIT_MS })
   const held = await read(page)
-  expect(held.values).toEqual(['150'])
+  expect(held.values).toEqual([editText])
 
   // Step 7: after `Stop` and `Run`, the first picture is the value of the model.
   await control('Resume').click()
   await expect(state).toHaveText('Running')
-  // The ball moves away from 150 (expected 1 s).
-  await expect.poll(async () => (await ball.getAttribute('data-x')) ?? '150', { timeout: EDIT_MS }).not.toBe('150')
+  // The ball moves away from the edit value (expected 1 s).
+  await expect
+    .poll(async () => (await ball.getAttribute('data-x')) ?? editText, { timeout: EDIT_MS })
+    .not.toBe(editText)
   await control('Stop').click()
   await expect(state).toHaveText('Stopped')
   const again = read(page)
   await control('Run').click()
   const start = await again
-  expect(start.values.find((value) => value !== null)).toBe('150')
+  expect(start.values.find((value) => value !== null)).toBe(editText)
 })
