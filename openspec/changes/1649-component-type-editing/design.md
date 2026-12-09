@@ -67,7 +67,7 @@ The form checks only the label. The store checks the media types, and the form s
 
 ### D7. The remove checks and the count
 
-`useCount(model, type, field?)` counts the entities and the assets of the model of the target with a component of the type, or with a value for the field. `countText` gives `1 entity has`, `2 entities have`, `1 asset has`, `2 entities and 1 asset have`. `RemoveFieldCheck` follows `RemoveSecretCheck`. With a count of 0, `Remove` of a field sends the input at once. `RemoveTypeControl` is the button `Remove component type` and, after a press, either the warning callout of the refusal (count above 0) or the check (count 0). The callout of the refusal has `Close`.
+`typeUse(model, type)` and `fieldUse(model, type, field)` (`remove-count.ts`) count the entities and the assets of the model of the target with a component of the type, or with a value for the field. `countText` gives `1 entity has`, `2 entities have`, `1 asset has`, `2 entities and 1 asset have`. `RemoveFieldCheck` follows `RemoveSecretCheck`. With a count of 0, `Remove` of a field sends the input at once. `RemoveTypeControl` is the button `Remove component type` and, after a press, either the warning callout of the refusal (count above 0) or the check (count 0). The callout of the refusal has `Close`.
 
 ### D8. The tool sends the inputs
 
@@ -414,7 +414,7 @@ The steps are the result after the change. Run each command from the root of the
 
 8. Press `Remove component type`. Result: `Hero cannot be removed. 2 entities have a component of this type. Remove the components first.` Write `{ "entities": [] }` to `$D/model/state.json`. Press `Remove component type` again, then `Remove`. Result: the product panel shows with the focus on `New component type`, and `ls "$D/model/definitions"` prints nothing.
 
-9. Stop the workbench with Ctrl+C. Start it again with a copy of the sample product: `cp -r nodejs/wishem/sample-product/model "$D/sp"` and `cp -r nodejs/wishem/sample-product/scripts "$D/sps"`, and the options `--product "$D/sp" --product-scripts "$D/sps"`. Press `Run`. Open the panel `Count` from the inspector of the sample entity, and press `Remove` of `count`, then `Remove` in the check. Result: the run continues, the entity list marks the sample entity as waiting, and the page shows no error.
+9. Stop the workbench with Ctrl+C. Start it again with a copy of the sample product: `cp -r nodejs/wishem/sample-product/model "$D/sp"` and `cp -r nodejs/wishem/sample-product/scripts "$D/sps"`, and the options `--product "$D/sp" --product-scripts "$D/sps"`. Press `Run`. Open the panel `Counter` from the inspector of the sample entity, and press `Remove` of `count`, then `Remove` in the check. Result: the run continues, the entity list marks the sample entity as waiting, and the page shows no error.
 
 10. Run the automated form: `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-edit`. Result: each test passes.
 
@@ -423,3 +423,6 @@ The steps are the result after the change. Run each command from the root of the
 - #713 (add an entity or a component in the product panel) is open. Until it merges, the test guide and the tests give a component to an entity through the model files or the link.
 - The issue names "the target of a reference". A `reference` field has no target in the model (D5).
 - A removed type keeps its script and its views (Risks).
+- #1591 (Bug) is open: a change of these controls has no undo control. This change does not fix it. The check of `Remove` names the values that are lost.
+- #1647 (Bug) is open: at step 9, Ctrl+C prints a restart message. Ignore it; it is not a result of this change.
+- #1731 and #1738 (Bug) are open: the selects of the new `reference` and `asset` fields in the inspector have the same faults. This change does not fix them.

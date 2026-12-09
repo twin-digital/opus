@@ -49,6 +49,15 @@ The focus order SHALL be: `Back to the product panel`, the controls of a definit
 - **WHEN** the panel of `Generator` shows with the missing secret `fake-image`, and the focus is on `Add field`
 - **THEN** Tab moves the focus to `Key of fake-image`, then to `Save key of fake-image`, then to the selected tab
 
+### Requirement: The layout of the panel
+
+At 1280 by 720 pixels, the panel SHALL take the width of the product panel beside the run area, and the code region SHALL scroll inside a maximum height. When the panel is less than 30rem wide, the rows SHALL show the name above the value, and no part SHALL need a horizontal scroll of the page; a long code line SHALL scroll inside the code region. Each field line SHALL wrap: the label and the type first, the buttons on the next line.
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the panel of `Color` shows in a viewport 320 pixels wide
+- **THEN** the page has no horizontal scroll, and the tabs, the box, and `Make a wish` are in the width
+
 ## ADDED Requirements
 
 ### Requirement: The panel shows the controls of a definition
@@ -202,3 +211,8 @@ Each control of the panel SHALL work while the product runs. The construct `play
 
 - **WHEN** the product runs, the script of `Player` names the field `x` in its prop map, and the person removes the field `x`
 - **THEN** the entity list marks each entity with a `Player` component as waiting, the run continues, and the panel shows no error of the page
+
+#### Scenario: Add and rename while the product runs
+
+- **WHEN** the product runs, and the person adds the field `speed` of the type `number` to `Counter`, and renames `Counter` to `Ticker`
+- **THEN** the run continues, the inspector shows `Ticker` with the rows `count` and `speed`, and the page shows no error

@@ -40,3 +40,8 @@ The input `set-label` SHALL hold `componentType`, the ID of a component type, an
 
 - **WHEN** a hub with a store applies `set-label` for `Color` with the label `Tint`, and then `hub/rewind` to the sequence number before that input
 - **THEN** the definition of `Color` has the label `Color` again
+
+#### Scenario: A replay
+
+- **WHEN** a hub with a store applies `set-label` for `Color` with the label `Tint`, and a new hub replays the record
+- **THEN** the part of the new hub is equal to the part of the first hub
