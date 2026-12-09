@@ -835,6 +835,7 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
       const saved = { ...process.env }
       process.env.pnpm_config_registry = registry.url
       process.env.pnpm_config_store_dir = await tempFolder()
+      process.env.pnpm_config_cache_dir = await tempFolder()
       try {
         const view = (name: string, range: string) => viewPackage({ root, name, range, limitMs: VIEW_MS })
         const typed = await view('typed', '^1.0.0')

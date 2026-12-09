@@ -212,6 +212,7 @@ const closedPort = (): Promise<number> =>
 describe('the start of the workbench with pnpm', () => {
   beforeEach(async () => {
     vi.stubEnv('pnpm_config_store_dir', await temp())
+    vi.stubEnv('pnpm_config_cache_dir', await temp())
     vi.stubEnv('pnpm_config_registry', `http://127.0.0.1:${String(await closedPort())}/`)
   })
 
@@ -501,6 +502,7 @@ describe('the start of the workbench with pnpm', () => {
           PATH: process.env.PATH ?? '',
           HOME: process.env.HOME ?? tmpdir(),
           pnpm_config_store_dir: process.env.pnpm_config_store_dir ?? '',
+          pnpm_config_cache_dir: process.env.pnpm_config_cache_dir ?? '',
           pnpm_config_registry: process.env.pnpm_config_registry ?? '',
           WISHEM_TEST_PNPM: TEST_PNPM,
           WISHEM_TEST_PNPM_EVENTS: process.env.WISHEM_TEST_PNPM_EVENTS ?? '',
