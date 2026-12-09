@@ -1,10 +1,11 @@
 // Usage: node --test work-events.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { appendEvent, briefIssue, eventFile, eventLine } from './work-events.mjs'
+import { appendEvent, briefIssue, eventFile, eventLine, takeHandOff, writeHandOff } from './work-events.mjs'
 
 const dir = () => {
   mkdirSync('.superpowers', { recursive: true })
@@ -121,3 +122,41 @@ test('eventLine keeps tool_use_id after agent, and refuses a line that stays lon
   assert.deepEqual(Object.keys(line), ['t', 'ev', 'issue', 'agent', 'tool_use_id', 'by'])
   assert.throws(() => eventLine({ ev: 'dispatched', issue: 1, by: 'flow-hook', role: 'r'.repeat(1200) }, NOW), /1 KB/)
 })
+
+const withState = (body) => {
+  const state = mkdtempSync(join(tmpdir(), 'hand-off-test-'))
+  try {
+    body(state)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+}
+const HAND = { issue: 51, role: 'implementer', next: 'a1 | run' }
+
+test('takeHandOff gives the next text one time and deletes the file', () =>
+  withState((state) => {
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'implementer', new Date(NOW.getTime() + 60_000)), 'a1 | run')
+    assert.ok(!existsSync(join(state, 'work/next/51-implementer.json')))
+    assert.equal(takeHandOff(state, 51, 'implementer', NOW), undefined)
+  }))
+test('takeHandOff ignores a file that is older than 15 minutes', () =>
+  withState((state) => {
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'implementer', new Date(NOW.getTime() + 15 * 60_000 + 1)), undefined)
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'implementer', new Date(NOW.getTime() + 15 * 60_000)), 'a1 | run')
+  }))
+test('takeHandOff gives nothing for another role or issue, and keeps their file', () =>
+  withState((state) => {
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'fixer', NOW), undefined)
+    assert.equal(takeHandOff(state, 52, 'implementer', NOW), undefined)
+    assert.ok(existsSync(join(state, 'work/next/51-implementer.json')))
+  }))
+test('takeHandOff throws for a file that is not valid JSON', () =>
+  withState((state) => {
+    mkdirSync(join(state, 'work/next'), { recursive: true })
+    writeFileSync(join(state, 'work/next/51-implementer.json'), '{')
+    assert.throws(() => takeHandOff(state, 51, 'implementer', NOW))
+  }))

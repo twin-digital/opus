@@ -11,6 +11,8 @@
 // Gate G3: before the merge, it reads the milestone of each issue of --issue. For an issue of the milestone `[WSH] CI Stability`,
 // it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
 // With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
+// Work events (work-events.mjs): for each issue it writes `land-started` (after gate G3), `merged`, and `land-failed` (with the reason, for each exit code 1).
+// A fault of an event write does not change the output or the exit code. `--no-issue` writes no event.
 // `gates.G3` of `control/limits.json` turns the gate off with the value `false`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,6 +24,7 @@ import { mergeWhenGreen } from './merge-when-green.mjs'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { watchRun } from './watch-run.mjs'
+import { appendEvent } from './work-events.mjs'
 
 const USAGE =
   'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]'
@@ -33,6 +36,7 @@ const defaults = () => ({
   merge: mergeWhenGreen,
   after: afterMerge,
   watch: watchRun,
+  event: (fields) => appendEvent(STATE_DIR, fields),
   gateOn: () => gateOn('G3'),
   milestone: (issue) =>
     execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '.milestone.title // ""'], {
@@ -89,16 +93,29 @@ const closeGate = (issues, deps) => {
  * The overrides replace the merge, the steps after it, the watch of the run of `main`, and the log.
  */
 export const land = async (argv, overrides = {}) => {
+  const deps = { ...defaults(), ...overrides }
   try {
-    return await landSteps(argv, overrides)
+    return await landSteps(argv, deps)
   } catch (error) {
     const pr = argv[0] ?? '?'
-    return { output: `LAND ${pr} FAILED: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`, code: 1 }
+    const output = `LAND ${pr} FAILED: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`
+    emit(deps, argv, 'land-failed', output.slice(`LAND ${pr} `.length))
+    return { output, code: 1 }
   }
 }
 
-const landSteps = async (argv, overrides) => {
-  const deps = { ...defaults(), ...overrides }
+// Writes one event for each issue of the arguments. A fault does not stop the land.
+const emit = (deps, argv, ev, why) => {
+  const pr = Number(argv[0])
+  const start = argv.indexOf('--issue')
+  for (let at = start + 1; start !== -1 && at < argv.length && /^\d+$/.test(argv[at]); at += 1) {
+    try {
+      deps.event({ ev, issue: Number(argv[at]), pr, ...(why === undefined ? {} : { why }), by: 'land' })
+    } catch {}
+  }
+}
+
+const landSteps = async (argv, deps) => {
   const [pr, ...rest] = argv
   const noIssue = rest.length === 1 && rest[0] === '--no-issue'
   if (!/^\d+$/.test(pr ?? '') || (!noIssue && !/^\d+$/.test(rest[rest.indexOf('--issue') + 1] ?? ''))) {
@@ -108,6 +125,7 @@ const landSteps = async (argv, overrides) => {
   const log = []
   const finish = (text, code) => {
     deps.writeLog(pr, `${log.join('\n')}\n`)
+    if (code !== 0) emit(deps, argv, 'land-failed', text)
     return { output: `LAND ${pr} ${text}; log ${deps.logPath(pr)}`, code }
   }
   const issues = []
@@ -118,6 +136,7 @@ const landSteps = async (argv, overrides) => {
     log.push(refused)
     return finish(`NOT merged: ${refused}`, 1)
   }
+  emit(deps, argv, 'land-started')
   let merged = false
   try {
     merged = await deps.merge(pr, { log: (line) => log.push(line) })
@@ -129,6 +148,7 @@ const landSteps = async (argv, overrides) => {
   const names = reruns.map((line) => line.replace(/^rerun of the failed jobs of run \d+: /, '')).join(', ')
   const rerun = reruns.length === 0 ? '' : `; rerun ${reruns.length}: ${names}`
   if (!merged) return finish(`NOT merged${rerun}: ${log.slice(-3, -1).map(oneLine).join(' | ')}`, 1)
+  emit(deps, argv, 'merged')
   if (noIssue) return finish(`merged${rerun}; no issue: after-merge not run`, 0)
   let after
   try {
