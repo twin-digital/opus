@@ -74,6 +74,7 @@ The lead agent kept #1570 as one change of 9 tasks (rule 3 of "The size of a pla
 - `describeFailure(failure)` gives one line for a person, for example `step 1: Counter (c_3b9f…) field Count (fld_8e2a…): expected 3, got 6`.
 - The run reads the components of `expect`, so `read` of the run is the list of the different `expect[i].component`.
 - The root entry uses no Node.js API, so the page could use the form later.
+- The page imports the root entry. Task 2.3 checks that the build of the `workbench-app` page has no new chunk of `zod`. If it has one, the form moves to the subpath export `./kept-play-test`.
 
 ### D6: The tools of the agent
 
@@ -267,8 +268,14 @@ A call of `keepPlayTest` and its result:
 - The sample product: the component `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73` (`Count`) and its field `count`. Read the field ID from `sample-product/model/definitions`.
 - The fight: `agent/fixtures/play-test/`. A `wishem test` test that needs it copies it with a path from the test file (`../../agent/fixtures/play-test`), in a `mkdtemp` folder.
 - The tests with real processes follow the rules of `docs/flow/` for real processes: an own limit for each wait below the test timeout, no process left on a pass or a failure, 5 runs of each new or changed test file with real processes (3 plain, 2 with `under-load.mjs`), with the result line of each run in the report.
+- Each time limit of a test with real processes is at least 3 times the time of the step in a plain run (write the measured time and the limit in the report). Each wait has its own limit below the test timeout. A test that runs N play-tests in one `wishem test` has a test timeout of at least 3 times the measured time of the N runs. Give `limitMs` and `stepWaitMs` in a test only with this rule.
 - A test of the files of a project compares the sha256 of each file (also `.wishem/`) before and after.
 - Each implementer shows a failing run before the code (TDD).
+
+## Open bugs
+
+- #1761: not fixed here. Task 5 runs `build` of `@thrashplay/wishem` before its `lint` (two commands).
+- #1775: not fixed here. `wishem test` adds no package during a run, so the text "Play starts again" does not show. The fix stays in #1775.
 
 ## The test guide
 

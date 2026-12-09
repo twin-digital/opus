@@ -1,8 +1,13 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: The installed wishem command has four subcommands`
+- TO: `### Requirement: The installed wishem command has five subcommands`
+
 ## MODIFIED Requirements
 
-### Requirement: The installed wishem command has four subcommands
+### Requirement: The installed wishem command has five subcommands
 
 The `wishem` command of an installed workbench SHALL have the subcommands `new`, `workbench`, `start`, `build`, and `test`. The usage lines SHALL name all five. `start` and `build` SHALL behave as the specifications `wishem/host-nodejs/cli` and `wishem/distribution/product-build` give. The specification `wishem/distribution/project` gives `new`, `workbench`, and `test`. No subcommand, or a different subcommand, SHALL print the usage lines and end with exit code 2.
 
