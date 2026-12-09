@@ -216,3 +216,14 @@ test('gates prints each gate with its values and its switch', () => {
   assert.match(broken, /^FAULT limits\.json: the file is not a JSON object/)
   assert.match(line(broken, 'G1'), /; switch gates\.G1: on$/)
 })
+
+test('check finds the faults of milestones.json', () => {
+  const dir = fresh()
+  writeFileSync(join(dir, 'control/milestones.json'), JSON.stringify({ order: [1, 1, 'x'], paused: { a: {} } }))
+  const check = control(dir, 'check')
+  assert.equal(check.code, 1)
+  assert.match(check.out, /milestones\.json: order: 1 is twice/)
+  assert.match(check.out, /milestones\.json: paused: a is not a milestone number/)
+  writeFileSync(join(dir, 'control/milestones.json'), JSON.stringify({ order: [3, 2], paused: {} }))
+  assert.equal(control(dir, 'check').out, 'CONTROL ok')
+})

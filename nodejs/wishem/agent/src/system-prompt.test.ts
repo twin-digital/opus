@@ -60,7 +60,10 @@ describe('the system prompt', () => {
     expect(line('playTest')).toContain('a separate copy of the game that ends with the call')
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
-    expect(prompt).toContain('Each tool except `guide`, `playTest`, and `readGame` needs the argument `target`.')
+    expect(prompt).toContain(
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, and `readGame` needs the argument `target`.',
+    )
+    expect(line('runPlayTests')).toContain('the kept play-tests of the product')
   })
 
   it('names each tool of the tool server in backticks', async () => {

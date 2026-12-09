@@ -48,6 +48,7 @@ const make = ({
   ...extra
 } = {}) => {
   const calls = []
+  const evs = []
   let polls = 0
   let clock = 0
   const deps = {
@@ -68,6 +69,7 @@ const make = ({
       throw new Error(`unexpected gh ${args.join(' ')}`)
     },
     dropRow: (match) => calls.push(['drop', match]),
+    event: (fields) => evs.push(fields),
     breakTest: (pr) => {
       calls.push(['breakTest', pr])
       if (breakTest instanceof Error) throw breakTest
@@ -75,7 +77,7 @@ const make = ({
     },
     ...extra,
   }
-  return { deps, calls, clock: () => clock }
+  return { deps, calls, evs, clock: () => clock }
 }
 const run = async (args, options) => {
   const made = make(options)
@@ -542,4 +544,40 @@ test('the break-test child has a timeout of 90 seconds, and a timeout is reporte
   assert.equal(seen[0].timeout, 90_000)
   assert.equal(result.code, 1)
   assert.match(result.output, /break-test step failed: spawnSync node ETIMEDOUT/)
+})
+
+test('writes one worktree-removed event for each issue when it removes the worktree', async () => {
+  const repo = makeRepo()
+  const result = await run(['5', '--issue', '11', '12', '--worktree', repo.tree], {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+  })
+  assert.equal(result.code, 0, result.output)
+  assert.deepEqual(result.evs, [
+    { ev: 'worktree-removed', issue: 11, pr: 5, by: 'after-merge' },
+    { ev: 'worktree-removed', issue: 12, pr: 5, by: 'after-merge' },
+  ])
+})
+test('writes no event when it keeps the worktree, or when none was named', async () => {
+  const repo = makeRepo()
+  writeFileSync(join(repo.tree, 'a.txt'), 'changed')
+  const kept = await run(['5', '--issue', '11', '--worktree', repo.tree], {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+  })
+  assert.match(kept.output, /worktree kept/)
+  assert.deepEqual(kept.evs, [])
+  assert.deepEqual((await run(['5', '--issue', '11'])).evs, [])
+})
+test('a fault of the event write does not change the output or the code', async () => {
+  const repo = makeRepo()
+  const result = await run(['5', '--issue', '11', '--worktree', repo.tree], {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+    event: () => {
+      throw new Error('disk full')
+    },
+  })
+  assert.equal(result.code, 0, result.output)
+  assert.match(result.output, /worktree removed with branch feat/)
 })

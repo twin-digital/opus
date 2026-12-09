@@ -1330,7 +1330,7 @@ When a load of the product scripts finds a package of the product whose slot fol
 
 ### Requirement: A restart of a product construct keeps its state
 
-The new process SHALL start from the parts and the sequence number of the earlier hub, with no `update/start`. When its scripts differ from the current version of the part `update`, its first input SHALL be `update/reload` at the next version. Else it SHALL submit no reload, and the version SHALL stay. It SHALL serve its link on the port of the earlier process. The construct list entry SHALL keep its `link`, `startSeq`, and status `running`.
+The new process SHALL start from the parts and the sequence number of the earlier hub, with no `update/start`. When its scripts differ from the current version of the part `update`, its first input SHALL be `update/reload` at the next version. When its scripts equal that version and the part `update` holds a `reloadError`, its first input SHALL be `update/reload` at the same version, and the version SHALL stay. Else it SHALL submit no reload, and the version SHALL stay. It SHALL serve its link on the port of the earlier process. The construct list entry SHALL keep its `link`, `startSeq`, and status `running`.
 
 #### Scenario: The live values and the time
 
@@ -1351,6 +1351,11 @@ The new process SHALL start from the parts and the sequence number of the earlie
 
 - **WHEN** the part `update` of `play` has the version 3, the count is 57, the scripts do not differ from the version 3, and `play` starts again
 - **THEN** the part `update` of the new process is at the version 3, the count is 57, and no `reloadError` is held
+
+#### Scenario: A restart after a revert that no scan applied
+
+- **WHEN** the part `update` of `play` has the version 3 and a `reloadError`, a person reverts the failed script to the text of the version 3 before the freeze and no scan applies it, and `play` starts again
+- **THEN** the part `update` of the new process is at the version 3 with no `reloadError`
 
 #### Scenario: The bytes and a paused time
 

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONTROL, now, writeAtomic } from './control-lib.mjs'
 
+// A function: control-lib imports this module, so CONTROL is not ready at load time.
 export const milestonesFile = () => join(CONTROL, 'milestones.json')
 const EMPTY = () => ({ order: [], paused: {} })
 const isNumber = (value) => Number.isInteger(Number(value)) && Number(value) > 0 && String(value).trim() !== ''

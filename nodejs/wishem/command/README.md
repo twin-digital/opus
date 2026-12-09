@@ -108,9 +108,43 @@ wishem: archive at /tmp/w/sample-product.tar.gz
 | A model, product scripts, or views that fail | The lines of the problems, and no file                                                       | 1         |
 | A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product`                           | 1         |
 
+## The command `test`
+
+```
+wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]
+```
+
+The command runs each kept play-test of the tests folder, one after the other, in the order of the names. A kept play-test is a file `<name>.playtest.json`. See [The form and the check of a kept play-test](../construct-manager/README.md#the-form-and-the-check-of-a-kept-play-test).
+
+- `--product` is the product model folder. It is required.
+- `--tests` is the tests folder. The default is the folder `tests` next to the product model folder.
+- `--product-scripts` is the folder of the product scripts. Each run loads these scripts.
+- Each run uses a new product construct process with no clock, and runs no task. Two runs of the same file give the same result, also when a script uses `random()`.
+- The command changes no file, starts no browser, and serves no port. It runs when no workbench runs.
+
+The command prints one `pass` line for each play-test that passes, and one `FAIL` line for each failure of a play-test that fails. A failure line starts with `FAIL`, and names the step, the component, the field, the expected value, and the value of the run. A fault of a script gives its message. A refused step gives the problem of the hub. A file that is not correct gives its file name and its problem, and the other play-tests run.
+
+```
+wishem: 2 kept play-tests in /home/ana/my-game/tests
+pass count-adds-three
+FAIL hero-defeats-slime: step 3: Body (c_5d1e...) field defeated (fld_77a0...): expected true, got false
+wishem: 1 passed, 1 failed
+```
+
+With no file `*.playtest.json`, the command prints `wishem: no kept play-test in <folder>` and ends with exit code 0.
+
+| Exit code | Meaning                                                                        |
+| --------- | ------------------------------------------------------------------------------ |
+| 0         | Each play-test passes, or there is no play-test.                               |
+| 1         | A play-test fails, a file is not correct, or the product model is not correct. |
+| 2         | The usage is not correct, or the product model folder does not exist.          |
+| 130       | The command got an interrupt signal (Ctrl+C). It stops each construct process. |
+
+The environment variable `WISHEM_TEST_PROCESS_LINES=1` is for tests only. It prints `wishem: test: construct process <pid>` for each construct process and `wishem: test: output: <line>` for each output line of a construct process.
+
 ## Product constructs
 
-With `--product`, the construct of the command holds the construct list as the part `constructs`. The command attaches the construct manager of [`@thrashplay/wishem-construct-manager`](../construct-manager/README.md) to its hub with `childProcessLauncher`. `productScripts` is the absolute path of `--product-scripts`, and it is absent when the option is not given. Each product construct runs in a product construct process, a child process of the command. With no `--product`, the command has no part `constructs` and no construct manager.
+With `--product`, the construct of the command holds the construct list as the part `constructs`. The command attaches the construct manager of [`@thrashplay/wishem-construct-manager`](../construct-manager/README.md#the-form-and-the-check-of-a-kept-play-test) to its hub with `childProcessLauncher`. `productScripts` is the absolute path of `--product-scripts`, and it is absent when the option is not given. Each product construct runs in a product construct process, a child process of the command. With no `--product`, the command has no part `constructs` and no construct manager.
 
 A client of the link of the command sends these inputs: `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind`. With `--product-scripts`, each product construct runs the scripts of the folder. With no `--product-scripts`, a product construct runs no script.
 

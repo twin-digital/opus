@@ -3,10 +3,10 @@ import type { Input, InputProblem, ModelSubsystem, RecordedInput } from '@thrash
 import { ModelError } from './errors.js'
 import { deepFreeze } from './equality.js'
 
-export type CodeRole = 'scripts' | 'views'
+export type CodeRole = 'scripts' | 'views' | 'tests'
 
 /**
- * The text of each code file, by `scripts/<file>` or `views/<file>`.
+ * The text of each code file, by `scripts/<file>`, `views/<file>`, or `tests/<file>`.
  */
 export type CodePart = Readonly<Record<string, string>>
 
@@ -26,21 +26,26 @@ export const CODE_LIMITS = { fileBytes: 262144, totalBytes: 4194304, files: 1000
 const EXTENSIONS: Record<CodeRole, readonly string[]> = {
   scripts: ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json'],
   views: ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '.json', '.css', '.svg'],
+  tests: ['.playtest.json'],
 }
 const EXCLUDED_SUFFIXES = ['.script.gen.ts', '.view.gen.ts', '.test.ts', '.test.tsx']
 const NAME = /^(?![.\s])[^/\\\p{Cc}:*?"<>|]{1,128}$/u
-const PATH = /^(scripts|views)\/([^/]*)$/
+// 64 characters and `.playtest.json`.
+const MAX_TEST_NAME = 64 + '.playtest.json'.length
+const PATH = /^(scripts|views|tests)\/([^/]*)$/
+const TEST_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.playtest\.json$/
 
 /**
  * The one rule of the name of a code file in a role.
  */
 export const isCodeFileName = (role: CodeRole, name: string): boolean =>
   NAME.test(name) &&
+  (role !== 'tests' || (TEST_NAME.test(name) && name.length <= MAX_TEST_NAME)) &&
   EXTENSIONS[role].some((extension) => name.endsWith(extension)) &&
   !EXCLUDED_SUFFIXES.some((suffix) => name.endsWith(suffix))
 
 /**
- * Tells whether a path is `scripts/<file>` or `views/<file>` with a code file name.
+ * Tells whether a path is `scripts/<file>`, `views/<file>`, or `tests/<file>` with a code file name of its role.
  */
 export const isCodePath = (path: string): boolean => {
   const match = PATH.exec(path)
@@ -118,7 +123,9 @@ const entryProblems = (
 ): { problems: string[]; bytes: number | null } => {
   const problems: string[] = []
   if (!isCodePath(path)) {
-    problems.push(`The path "${path}" is not "scripts/<file>" or "views/<file>" with the name of a code file`)
+    problems.push(
+      `The path "${path}" is not "scripts/<file>", "views/<file>", or "tests/<file>" with the name of a code file`,
+    )
   }
   if (value === null && allowNull) {
     return { problems, bytes: null }

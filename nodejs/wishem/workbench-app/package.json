@@ -48,6 +48,7 @@
     "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
     "@thrashplay/wishem-browser-server": "workspace:*",
+    "@thrashplay/wishem-command": "workspace:*",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",

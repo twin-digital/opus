@@ -25,6 +25,7 @@ The two folders are local. They are not in the repository. The scripts for them 
 - Send mail to the lead agent, and ack its own mail.
 - Post a note on Process notes (#521) with `control.mjs note`.
 - Record a usage report of the owner with `usage-report.mjs add <percent>`.
+- Write the work event of a decision of the owner with `sheet.mjs pause|resume|block|wait|abandon <issue> ... --by concierge`. These verbs change no sheet.
 - Answer a question of the lead agent when one rule answers it with one reading. The answer names the rule.
 - Move a rule whose `until` time passed to `rules/expired/`.
 
@@ -60,23 +61,23 @@ The file `concierge-settings.json` of the state folder denies the read of the th
 
 ## The control folder
 
-The owner and the concierge write the control folder. The lead agent reads it. The lead agent changes no file of it by hand.
+The owner and the concierge write the control folder. The lead agent reads it. The lead agent changes no file of it by hand. `due.mjs done` and the `due-done` action of the owner page are the way to finish a due item, and they are no change of an item.
 
-| Place              | Content                                                                                             |
-| ------------------ | --------------------------------------------------------------------------------------------------- |
-| `rules/`           | One Markdown file for each standing rule of the owner. `rules/expired/` holds the rules that ended. |
-| `due/`             | One Markdown file for each due item. The body says what to do.                                      |
-| `due-log.jsonl`    | The stamps of the due items. Only `due.mjs` writes it.                                              |
-| `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, the pace, and the gates.   |
-| `milestones.json`  | The priority order and the soft pause of the released milestones (R-029).                           |
-| `experiments.md`   | The state of each experiment.                                                                       |
-| `changes.log`      | One line for each change of the folder.                                                             |
-| `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                   |
-| `hold`, `hook-off` | Switch files. `control.mjs switch` sets and removes them.                                           |
-| `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.      |
+| Place              | Content                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `rules/`           | One Markdown file for each standing rule of the owner. `rules/expired/` holds the rules that ended.       |
+| `due/`             | One Markdown file for each due item. The body says what to do. `due/done/` holds the done one-time items. |
+| `due-log.jsonl`    | The stamps of the due items. Only `due.mjs` writes it.                                                    |
+| `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, the pace, and the gates.         |
+| `milestones.json`  | The priority order and the soft pause of the released milestones (R-029).                                 |
+| `experiments.md`   | The state of each experiment.                                                                             |
+| `changes.log`      | One line for each change of the folder.                                                                   |
+| `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                         |
+| `hold`, `hook-off` | Switch files. `control.mjs switch` sets and removes them.                                                 |
+| `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.            |
 
 - **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
-- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`.
+- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`. A done item with `at` moves to `due/done/`.
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
   - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 4). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
@@ -150,7 +151,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 - The resume hook prints one line when mail waits, at the start of a session and after each compact: `MAIL <n> for the lead[, <n> now] (oldest <n> min): run node <path>/mail.mjs read --as lead; apply each message, then ack it`.
 - When a hook prints that line, run the command of the line.
 - The resume hook also prints the due items that are due and the rules of the control folder for the lead agent.
-- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, and at most 8 lines of flagged issues (see `work-state.mjs` in [scripts](scripts.md)).
+- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, the line `Milestone order`, and at most 8 lines of flagged issues (see `work-state.mjs` in [scripts](scripts.md)).
 
 ### The ack rule
 
@@ -186,7 +187,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 
 ## The status of the concierge
 
-A `UserPromptSubmit` hook of the concierge runs `concierge-status.mjs` at each request of the owner. The script prints at most about 40 lines: the process of the lead agent, the block "Lead now" and the running agents of the lead sheet, the due items, the mail with no ack in each direction, the last changes of the control folder, the experiments, the last line of the resource log, the last usage report, the state word of each file in `/creds/status/`, the count of the notes that wait, and the switches.
+A `UserPromptSubmit` hook of the concierge runs `concierge-status.mjs` at each request of the owner. The script prints one summary line and then alert lines. The summary line starts with `WISHEM <time>Z` and gives the state of the lead process, the count of the mail for the owner, the count of the mail for the lead (`LATE` after 30 minutes), the due items, the switches that are on, the notes that wait, and the alerts `MEMORY`, `CREDENTIALS`, and `HOOK ERRORS`. A credential shows only when its state is not `ok`. Each alert line gives one mail for the owner, or one flagged issue of the work snapshot (at most 5). The script prints no other part.
 
 ## How the owner starts the concierge
 
@@ -212,6 +213,6 @@ node nodejs/wishem/docs/flow-scripts/control-ui.mjs [--port <n>]
 - The owner starts it and stops it. The lead agent and the concierge do not need it.
 - The server listens only on `127.0.0.1`. The port is `ui.port` of `limits.json` (default 4790).
 - The start prints the address with a token. Each write needs the token.
-- A write of the page uses the functions of `control.mjs` and `mail.mjs`. Thus it gets the same format check, the same line in `changes.log`, and the same note. The writer of such a change is `owner (page)`.
-- The page has the tabs Work and Metrics. The tab Work reads `/api/work`: the snapshot of the issues in work, from the worktrees and from GitHub (`gh api`, REST only, at most one read in 10 minutes). The tab Metrics reads `/api/metrics`: the series from the transcripts of the agents, the files of the state folder, and GitHub (REST only, one read in 10 minutes).
-- The page sets no label, changes no settings file, and shows no secret file.
+- A write of the page uses the functions of `control.mjs`, `mail.mjs`, and `milestone-control.mjs`. Thus it gets the same format check, the same line in `changes.log`, and the same note. The writer of such a change is `owner (page)`.
+- The page has the tabs Work and Metrics. The tab Work reads `/api/work`: the snapshot of the issues in work, from the worktrees and from GitHub (`gh api`, REST only, at most one read in 10 minutes, and one more read after a release of a milestone). The tab Metrics reads `/api/metrics`: the series from the transcripts of the agents, the files of the state folder, and GitHub (REST only, one read in 10 minutes).
+- The page sets one label: `autonomous:ready` on the marker issue, with the Release button of a milestone. It sets no other label, changes no settings file, and shows no secret file.
