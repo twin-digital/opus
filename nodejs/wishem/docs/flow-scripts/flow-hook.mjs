@@ -19,6 +19,7 @@
 // A `PostToolUse` input for `Agent` writes `dispatched` again, with the agent id. The issue is the line `Issue: #<n>` of the brief,
 // else the first `#<number>` of the description. A brief with no `Issue:` line gets a warning in `additionalContext`.
 // An allowed PreToolUse dispatch takes the file `work/next/<issue>-<role>.json` of dispatch-check once (not older than 15 minutes) as `next`.
+// A dispatch of an issue that the snapshot (`work/state.json`) shows as merged, with a running agent, or paused adds one line to `additionalContext`.
 // A fault of an event write goes to `control/hook-errors.log` and does not change the answer.
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
 // permits the call, with one exception: a gate that did not decide refuses the call.
@@ -26,6 +27,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { appendEvent, briefIssue, takeHandOff } from './work-events.mjs'
+import { dispatchNote } from './work-fold.mjs'
 
 const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
 const CONTROL = join(STATE, 'control')
@@ -271,12 +273,20 @@ const noteDispatch = async (input, result) => {
         by: 'flow-hook',
       })
     }
-    if (named !== undefined || result === null) return result
+    if (result === null) return result
+    let note = null
+    if (!post && decision === 'allow' && issue !== undefined) {
+      try {
+        note = dispatchNote(JSON.parse(readFileSync(join(STATE, 'work', 'state.json'), 'utf8')), issue)
+      } catch {}
+    }
+    const warning = named === undefined ? NO_ISSUE_WARNING : null
+    if (note === null && warning === null) return result
     const output = result.hookSpecificOutput
     return {
       hookSpecificOutput: {
         ...output,
-        additionalContext: [output.additionalContext, NO_ISSUE_WARNING].filter(Boolean).join('\n'),
+        additionalContext: [output.additionalContext, note, warning].filter(Boolean).join('\n'),
       },
     }
   } catch (error) {

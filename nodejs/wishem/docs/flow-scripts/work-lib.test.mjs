@@ -149,7 +149,9 @@ test('work: the flags of an issue, and the snapshot lines', async () => {
   assert.deepEqual(flagsFor(issue(open, hours(25), open[0]), now), ['STALE'])
   assert.deepEqual(flagsFor(issue(open, hours(23), open[0]), now), [])
   assert.deepEqual(flagsFor(issue([], null, null), now), [])
-  assert.deepEqual(flagsFor({ ...issue(done, hours(7), null), mergedPulls: [{ number: 1566 }] }, now), ['MERGED-OPEN'])
+  assert.deepEqual(flagsFor({ ...issue(done, hours(7), null), mergedPulls: [{ number: 1566 }] }, now), [
+    'MERGED-STILL-QUEUED',
+  ])
   assert.deepEqual(flagsFor({ ...issue(done, hours(1), null), mergedPulls: [{ number: 1566 }] }, now), [])
   assert.deepEqual(flagsFor({ ...issue(open, hours(7), open[0]), mergedPulls: [{ number: 1566 }] }, now), [])
   const flagged = { ...issue(done, hours(7), null), flags: ['DONE-NOT-LANDED'], active: false }
@@ -350,4 +352,150 @@ test('work: GitHub is read with REST only', async () => {
       false,
     )
   }
+})
+
+const gitRepo = (t) => {
+  const repoDir = mkdtempSync(join(tmpdir(), 'repo-'))
+  t.after(() => rmSync(repoDir, { recursive: true, force: true }))
+  spawnSync('git', ['init', '-q', repoDir])
+  const commit = [
+    '-C',
+    repoDir,
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'base',
+  ]
+  spawnSync('git', commit)
+  spawnSync('git', [
+    '-C',
+    repoDir,
+    'worktree',
+    'add',
+    '-q',
+    '-b',
+    '1636-panel',
+    join(repoDir, '.claude', 'worktrees', '1636-panel'),
+  ])
+  return repoDir
+}
+const github = async () => ({
+  milestones: [],
+  openIssues: [
+    { number: 1636, title: 'Panel', milestone: null },
+    { number: 1700, title: 'Waits', milestone: null },
+  ],
+  closedIssues: [],
+  pulls: [],
+  ready: [],
+  merged: [],
+})
+
+test('work: a build adds the events to the issues, folds earlier days, and keeps an issue with only a wait event', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'work-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const line = (t, fields) => JSON.stringify({ t, by: 'test', ...fields })
+  writeFileSync(
+    join(dir, 'events-2026-12-08.jsonl'),
+    `${line('2026-12-08T10:00:00Z', { ev: 'dispatched', issue: 1636, agent: 'aa', role: 'implementer', next: 'gate' })}\n`,
+  )
+  writeFileSync(
+    join(dir, 'events-2026-12-09.jsonl'),
+    `${line('2026-12-09T11:00:00Z', { ev: 'waiting', issue: 1700, on: '#1636', why: 'slot' })}\n`,
+  )
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now, transcript: () => now })
+  const panel = snapshot.current.find((issue) => issue.number === 1636)
+  assert.equal(panel.stage, 'build')
+  assert.deepEqual(
+    panel.agents.map((agent) => agent.id),
+    ['aa'],
+  )
+  assert.equal(panel.next, 'gate')
+  const waits = snapshot.current.find((issue) => issue.number === 1700)
+  assert.equal(waits.waiting_on.on, '#1636')
+  assert.equal(JSON.parse(readFileSync(join(dir, 'baseline.json'), 'utf8')).through, '2026-12-08')
+})
+
+test('work: a bad event file gives eventsError and still builds the snapshot', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'work-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'events-2026-12-09.jsonl'))
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github })
+  assert.ok(snapshot.eventsError)
+  assert.ok(snapshot.current.length > 0)
+})
+
+test('work: lines with `all` list the flagged first, then the others, at most 25, and warn about an old snapshot', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const issue = (number, flags) => ({
+    number,
+    title: 'A long title of an issue that goes on and on',
+    flags,
+    stage: 'build',
+    agents: [{ role: 'implementer' }],
+    next: 'opus final review, then land the pull request',
+    tasks: [{}, {}],
+    summary: { done: 1, current: {} },
+    lastMs: now,
+    pulls: [{ number: 5 }],
+  })
+  const current = Array.from({ length: 30 }, (_, i) => issue(i + 1, i === 29 ? ['STALE'] : []))
+  const control = { order: [], paused: {} }
+  const lines = snapshotLines({ at: now - 20 * 60_000, current, leftovers: [] }, { all: true, max: 25, now, control })
+  assert.match(lines[0], /^WARNING: the snapshot is 20 min old/)
+  const rows = lines.filter((line) => line.startsWith('- '))
+  assert.equal(rows.length, 26)
+  assert.match(rows[0], /^- STALE #30 build/)
+  assert.ok(rows.slice(0, 25).every((row) => row.length <= 80))
+  assert.equal(rows[25], '- 5 more: node work-state.mjs lines --all --max 100')
+  const fresh = snapshotLines({ at: now, current, leftovers: [] }, { all: true, max: 25, now, control })
+  assert.doesNotMatch(fresh[0], /WARNING/)
+})
+
+test('work: the lines of the resume hook add at most 1 KB to the old lines', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const issue = (number) => ({
+    number,
+    title: 'A long title of an issue that goes on and on, and on, and on, and on',
+    flags: ['DONE-NOT-LANDED'],
+    stage: 'gate',
+    agents: [{ role: 'gate-runner' }],
+    next: 'opus final review, then land the pull request',
+    tasks: [{}, {}],
+    summary: { done: 2, current: null },
+    lastMs: now - 7 * 3_600_000,
+    pulls: [{ number: 5 }],
+  })
+  const snapshot = { at: now, current: Array.from({ length: 40 }, (_, i) => issue(i + 1)), leftovers: [] }
+  const control = { order: [], paused: {} }
+  const size = (lines) => Buffer.byteLength(lines.join('\n'))
+  const before = size(snapshotLines(snapshot, { max: 8, now, control }))
+  const after = size(snapshotLines(snapshot, { all: true, max: 25, now, control }))
+  assert.ok(after - before <= 1024, `grows by ${after - before} bytes`)
+})
+
+test('work: watchBuild runs the build at each interval until it stops, and a failing build does not stop it', async () => {
+  const { watchBuild } = await import('./work-lib.mjs')
+  let runs = 0
+  const stop = new AbortController()
+  await watchBuild(
+    async () => {
+      runs++
+      if (runs === 1) throw new Error('boom')
+      if (runs === 3) stop.abort()
+    },
+    5,
+    stop.signal,
+  )
+  assert.equal(runs, 3)
 })

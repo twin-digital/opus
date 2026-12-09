@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
+import { readSnapshot } from './work-lib.mjs'
 
 if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('state')
 
@@ -118,14 +119,24 @@ for (const pull of pulls.filter((entry) => /wishem/i.test(entry.title) || /^work
 }
 
 section(
-  'Worktrees of this work (a name that starts with an issue number, a milestone, or flow-), with the ledger of each one',
+  'Worktrees of this work (from the work snapshot: each worktree of an issue in work, and the leftovers), with the ledger of each one',
 )
+let snapshot = null
+try {
+  snapshot = readSnapshot()
+} catch {}
+const stages = new Map()
+for (const issue of snapshot?.current ?? [])
+  for (const name of issue.worktreeNames ?? []) stages.set(name, `#${issue.number} ${issue.stage ?? 'in work'}`)
+for (const name of snapshot?.leftovers ?? []) stages.set(name, 'no open issue')
+if (snapshot === null) console.log('no snapshot: each worktree is listed (node work-state.mjs build)')
 const worktrees = run('git', ['worktree', 'list', '--porcelain'])
   .split('\n\n')
   .map((block) =>
     Object.fromEntries(block.split('\n').map((line) => [line.split(' ')[0], line.split(' ').slice(1).join(' ')])),
   )
-  .filter((tree) => /\/\.claude\/worktrees\/(\d{3}-|a\d+-|flow-)/.test(tree.worktree ?? ''))
+  .filter((tree) => (tree.worktree ?? '').includes('/.claude/worktrees/'))
+  .filter((tree) => snapshot === null || stages.has(tree.worktree.split('/').pop()))
 for (const tree of worktrees) {
   const branch = (tree.branch ?? '').replace('refs/heads/', '')
   const ahead = run('git', ['rev-list', '--count', `origin/main..${branch}`])
@@ -133,7 +144,8 @@ for (const tree of worktrees) {
     run('git', ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]).startsWith('error') ?
       'not pushed'
     : 'pushed'
-  console.log(`- ${tree.worktree} [${branch}] ${ahead} commits ahead of main, ${pushed}`)
+  const stage = stages.get(tree.worktree.split('/').pop())
+  console.log(`- ${tree.worktree} [${branch}] ${ahead} commits ahead of main, ${pushed}${stage ? `, ${stage}` : ''}`)
   const sdd = join(tree.worktree, '.superpowers', 'sdd')
   if (!existsSync(sdd)) continue
   for (const folder of readdirSync(sdd)) {

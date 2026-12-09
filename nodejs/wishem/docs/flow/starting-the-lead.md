@@ -117,7 +117,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 ## The first steps of the lead agent
 
 1. Read `/workspace/.agent/wishem/main/autonomous-flow.md`, then [subagents](subagents.md), [briefs-and-reviews](briefs-and-reviews.md), and [rulings](rulings.md).
-2. Start `resource-log.mjs` in the background, and run `state.mjs`.
+2. Start `resource-log.mjs` and `work-state.mjs watch` in the background (each when it does not run), and run `state.mjs`.
 3. Do the open steps of the block "Lead now" of the lead sheet.
 4. At each session start (new session, resume, and compact), create the two crons (R-022). A cron of a session ends with the session.
    - A pace-check cron each 4 hours. It runs `token-log.mjs`.

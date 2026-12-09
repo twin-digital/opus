@@ -58,12 +58,16 @@ const defaults = {
   'issues/521/comments': [[]],
 }
 
-const state = ({ pages = {}, board = { items: [] } } = {}) => {
+const state = ({ pages = {}, board = { items: [] }, git = '#!/bin/sh\n', snapshot } = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
-  const files = { gh: fakeGh({ pages: { ...defaults, ...pages }, board }), git: '#!/bin/sh\n', pgrep: '#!/bin/sh\n' }
+  const files = { gh: fakeGh({ pages: { ...defaults, ...pages }, board }), git, pgrep: '#!/bin/sh\n' }
   for (const [name, text] of Object.entries(files)) {
     writeFileSync(join(bin, name), text)
     chmodSync(join(bin, name), 0o755)
+  }
+  if (snapshot) {
+    mkdirSync(join(bin, 'work'))
+    writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify(snapshot))
   }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
   delete env.WISHEM_LEAD_SHEET
@@ -159,4 +163,36 @@ test('prints a line in place of the retrospective time when the read of Process 
   const out = state({ pages: { 'issues/521/comments': 'gh: Server Error (HTTP 502)' } })
   assert.match(out, /^unknown: the read of Process notes failed/m)
   assert.doesNotMatch(out, /RETROSPECTIVE DUE/)
+})
+
+const tree = (name) => `worktree /r/.claude/worktrees/${name}\nHEAD abc\nbranch refs/heads/${name}\n`
+const fakeGit = `#!/bin/sh
+if [ "$1" = worktree ]; then
+cat <<'LIST'
+${['1556-draw-between-ticks', 'agent-abc', '1200-old', 'misc-unlisted'].map(tree).join('\n')}
+LIST
+else echo 0; fi
+`
+
+test('the worktree section reads the snapshot: it lists 4-digit and agent worktrees with the stage, and skips the others', () => {
+  const snapshot = {
+    at: Date.now(),
+    current: [
+      { number: 1556, stage: 'gate', worktreeNames: ['1556-draw-between-ticks'] },
+      { number: 975, stage: 'build', worktreeNames: ['agent-abc'] },
+    ],
+    leftovers: ['1200-old'],
+  }
+  const out = state({ git: fakeGit, snapshot })
+  assert.match(out, /1556-draw-between-ticks \[1556-draw-between-ticks\].*#1556 gate/)
+  assert.match(out, /agent-abc \[agent-abc\].*#975 build/)
+  assert.match(out, /1200-old \[1200-old\].*no open issue/)
+  assert.doesNotMatch(out, /misc-unlisted/)
+})
+
+test('the worktree section lists each worktree and says so when there is no snapshot', () => {
+  const out = state({ git: fakeGit })
+  assert.match(out, /no snapshot: each worktree is listed/)
+  assert.match(out, /misc-unlisted/)
+  assert.match(out, /1556-draw-between-ticks/)
 })
