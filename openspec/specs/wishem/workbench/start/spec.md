@@ -491,11 +491,11 @@ An item of the calls file of `call-tools.ts` SHALL be a tool call or `{ "input":
 
 ### Requirement: An item input of call-tools waits for the construct
 
-For `constructs/start`, an item `input` SHALL wait until the entry has `startSeq` equal to the `seq` and the status `running` or `failed` (`failed` gives an error line with the message); when the applied entry has a different `startSeq`, the line is at once `error: The construct play already runs.` For `constructs/stop`, it SHALL wait until the status is `stopped` or `failed`. Each wait SHALL have a limit of 30 seconds.
+For `constructs/start`, an item `input` SHALL wait until the entry has `startSeq` equal to the `seq` and the status `running` or `failed` (`failed` gives an error line with the message); when the applied entry has a different `startSeq`, the line is at once `error: The construct play already runs.` For `constructs/stop`, it SHALL wait until the status is `stopped` or `failed`. Each wait SHALL have a limit of 40 seconds.
 
 #### Scenario: A construct that does not start in time
 
-- **WHEN** the entry of `play` does not have the status `running` or `failed` 30 seconds after an item `constructs/start`
+- **WHEN** the entry of `play` does not have the status `running` or `failed` 40 seconds after an item `constructs/start`
 - **THEN** the line of the item is an error that names the construct, and the next items are sent
 
 #### Scenario: A stop waits for the construct
@@ -505,7 +505,7 @@ For `constructs/start`, an item `input` SHALL wait until the entry has `startSeq
 
 ### Requirement: An item input of call-tools waits for the send
 
-For `constructs/send`, an item `input` SHALL wait for the `lastSend` of that input, and print an error line when its result is not `ok`. The wait SHALL have a limit of 30 seconds.
+For `constructs/send`, an item `input` SHALL wait for the `lastSend` of that input, and print an error line when its result is not `ok`. The wait SHALL have a limit of 40 seconds.
 
 #### Scenario: A start, ticks, and a pause
 

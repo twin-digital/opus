@@ -224,6 +224,7 @@ const startWatch = async (silentFirstScan: boolean): Promise<void> => {
 
 const onStart = async (message: StartMessage): Promise<void> => {
   try {
+    await send({ t: 'starting' })
     folder = message.productScripts
     const set = folder === undefined ? undefined : await loadScriptSet(folder)
     stepMs = message.stepMs

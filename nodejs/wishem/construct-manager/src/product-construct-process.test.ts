@@ -204,6 +204,13 @@ describe('the messages of the product construct process', () => {
     expect(messages.some((message) => message.t === 'bytes-request')).toBe(false)
   })
 
+  it('sends starting before ready', async () => {
+    const { child, messages, seen } = rawChild()
+    child.send({ t: 'start', id: 'play', model, running: true })
+    await seen('ready')
+    expect(messages.map((message) => message.t).slice(0, 2)).toEqual(['starting', 'ready'])
+  })
+
   it('ends with the exit code 0 on stop', async () => {
     const { child, seen, exit } = rawChild()
     child.send({ t: 'start', id: 'play', model, running: true })
@@ -310,6 +317,21 @@ describe('the product construct process', () => {
     folder = await mkdtemp(join(tmpdir(), 'wishem-product-construct-process-'))
   }
 
+  it('does not count the start of the process in startMs', { timeout: 40000 }, async () => {
+    await setup()
+    let resume: NodeJS.Timeout | undefined
+    // The process does not run for longer than startMs.
+    const hold = (pid: number) => {
+      process.kill(pid, 'SIGSTOP')
+      resume = setTimeout(() => process.kill(pid, 'SIGCONT'), 12000)
+    }
+    try {
+      await expect(launch({}, { onProcess: hold })).resolves.toMatchObject({ id: 'play' })
+    } finally {
+      clearTimeout(resume)
+    }
+  })
+
   it('gives a link whose welcome has the parts time and store and the step length 50', async () => {
     await setup()
     const construct = await launch()
@@ -324,7 +346,7 @@ describe('the product construct process', () => {
     async () => {
       await setup()
       const entries: ByteIndexPart = { [H1]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } }
-      // The launch waits for `ready` and `serving`, each with the limit `startMs` (10 seconds).
+      // The launch waits for `ready` and `serving`, in the limit `startMs` (10 seconds).
       const withBytes = await launch({}, {}, true, entries)
       const port = await connect(withBytes, { id: 'probe', kind: 'output' })
       expect(Object.keys(withBytes.reader.read())).toEqual(['time', 'bytes', 'update', 'store', 'tasks'])

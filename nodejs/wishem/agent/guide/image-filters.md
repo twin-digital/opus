@@ -36,11 +36,11 @@ Each step pushes into the next step with a write through `target`:
 
 1. The generator of image generation, the component whose task gets images from an image service, pushes its images into `images` of the first step. See the topics `pixellab` and `tasks`. See the topic `generators`.
 2. Each repair step and measure step pushes its list through `target` into `images` of the next step. The requirement of `target` is `images` of the type `image-list`.
-3. A select step pushes one image into a `bytes` field. The requirement of its `target` is `image` of the type `bytes`.
+3. A select step pushes one image into a `bytes` field. The requirement of its `target` is `bytes` of the type `bytes` that accepts `image/*`.
 
 A list cannot go into a field of one image. Put a select step between them.
 
-A write replaces the whole list of the target. To add images, the generator reads the list with `ref` and writes the old items and the new items.
+A write replaces the whole list of the target. To add images, the generator keeps its list in its own field `images`, adds the new items to it, and writes that list. It does not read the list of the next step with `ref`. See the topic `generators`, "The batch and the list".
 
 ### The runs of a chain
 
@@ -254,7 +254,7 @@ export default {
 `Best` takes the image with the fewest changed pixels of `Snap`. The fields of its component type are:
 
 - `images` (`image-list`).
-- `target` (`component`): it requires `image` of the type `bytes`.
+- `target` (`component`): it requires `bytes` of the type `bytes` that accepts `image/*`.
 
 A select step looks only at the items with no note `dropped`. When it has no such item, also for `[]` or no value, it throws `No image to select: the list has no image that is not dropped.` The task is then `failed` with that text. The step pushes nothing. The target keeps its last image.
 
@@ -271,7 +271,7 @@ interface Props {
 }
 
 interface Refs {
-  readonly target: { readonly image: string | undefined }
+  readonly target: { readonly bytes: string | undefined }
 }
 
 // An item with no number note `snapped` counts as the largest.
@@ -286,7 +286,7 @@ export default {
     }
     // The first item wins a tie.
     const best = kept.reduce((found, item) => (snappedOf(item) < snappedOf(found) ? item : found))
-    return { through: { target: { image: best.image } } }
+    return { through: { target: { bytes: best.image } } }
   }),
 } satisfies Script<Props, never, Refs>
 ```

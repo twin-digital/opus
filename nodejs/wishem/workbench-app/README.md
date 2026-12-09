@@ -310,7 +310,7 @@ An item `input` submits the input to the workbench construct through the input p
 | `constructs/stop`  | The status is `stopped` or `failed`.                              |                                                                |
 | `constructs/send`  | The construct manager reports the result of this input.           | The problems or the message of a result that is not `ok`.      |
 
-Each wait has a limit of 30 seconds. A wait that reaches the limit gives an error line that names the construct. These items start `play` paused, advance it one tick, and read it:
+Each wait has a limit of 40 seconds. A wait that reaches the limit gives an error line that names the construct. These items start `play` paused, advance it one tick, and read it:
 
 ```json
 [
