@@ -927,7 +927,7 @@ The list of the context in the topic `tasks` SHALL name `eachImage` and the topi
 
 ### Requirement: The topic generators gives the select step latest
 
-The topic `generators` SHALL give the select step `Latest`: a task on `changed` that takes the last item of its `images` with no note `dropped`, adds one product asset when it has no `target`, and writes through `target` the image of that item and each other field of the image component of its candidate that the target also has, when that component holds the same image. It SHALL give the rule that when a wish asks for a generator and says nothing about a selection, the agent adds a select step `Latest` and sets the `target` of the generator to it.
+The topic `generators` SHALL give the select step `Latest`: a task on `changed` that takes the last item of its `images` with no note `dropped`, adds one product asset when it has no `target`, and writes through `target` the image of that item and each other field of the image component of its candidate that the target also has, with the same name and a type of `string`, `number`, `boolean`, or `bytes` whose `accept` covers the field of the candidate, when that component holds the same image. It SHALL give the rule that when a wish asks for a generator and says nothing about a selection, the agent adds a select step `Latest` and sets the `target` of the generator to it.
 
 #### Scenario: The rule of a wish with no selection
 
@@ -942,7 +942,7 @@ The topic `generators` SHALL give the select step `Latest`: a task on `changed` 
 #### Scenario: The push of the select step
 
 - **WHEN** a test reads the section of the select step
-- **THEN** it says that the requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type, that `PUSHED` holds each of these names other than `bytes`, that the step always pushes `bytes`, that `Refs` has each name of `PUSHED` with its type, that the select step reads the image component of the candidate with `assetComponent`, that it uses that component only when its `bytes` is the image of the item, and that an item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes` and the target keeps its other fields
+- **THEN** it says that the requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type, that `PUSHED` holds each of these names other than `bytes`, that `PUSHED` holds a name only when its type is `string`, `number`, `boolean`, or `bytes`, and, for `bytes`, the `accept` of the field of the product covers each media type of the `accept` of the field of the candidate, that one value that the target does not accept fails the whole task result, that the step always pushes `bytes`, that `Refs` has each name of `PUSHED` with its type, that the select step reads the image component of the candidate with `assetComponent`, that it uses that component only when its `bytes` is the image of the item, and that an item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes` and the target keeps its other fields
 
 #### Scenario: A shared number field and boolean field
 

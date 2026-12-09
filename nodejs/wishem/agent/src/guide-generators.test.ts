@@ -140,7 +140,13 @@ describe('the select step of the topic generators', () => {
   it('says what the select step pushes', () => {
     const section = sectionOf('The select step')
     expect(section).toContain(
-      'The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds each of these names other than `bytes`. The step always pushes `bytes`, with the image of the item. Add each name of `PUSHED` to `Refs`, with the type of its field.',
+      'The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds each of these names other than `bytes`.',
+    )
+    expect(section).toContain(
+      'The step always pushes `bytes`, with the image of the item. Add each name of `PUSHED` to `Refs`, with the type of its field.',
+    )
+    expect(section).toContain(
+      'Put a name in `PUSHED` only when the target accepts each value of the candidate field: the type is `string`, `number`, `boolean`, or `bytes`, and for `bytes` the `accept` of the field of the product covers each media type in the `accept` of the field of the candidate. Do not push a field of a different type. The store refuses the whole task result for one value that the target does not accept.',
     )
     expect(section).toContain(
       'Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`.',
