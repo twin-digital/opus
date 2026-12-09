@@ -2,7 +2,7 @@
 
 ### Requirement: runPlayTests runs each kept play-test
 
-The tool `runPlayTests` SHALL take an optional list `names`. It SHALL run each kept play-test of the code part, or each named one, one after the other, and give one item for each: the name, `pass` (`true` or `false`), and the failures. A file that is not correct SHALL give an item with `pass` `false` and its problem, and the other play-tests SHALL run.
+The tool `runPlayTests` SHALL take an optional list `names`. It SHALL handle each kept play-test of the code part, or each named one, one after the other in the order of the names, until the time limit of the call, and give one item for each play-test that it handled: the name, `pass` (`true` or `false`), and the failures. A file that is not correct SHALL give an item with `pass` `false` and its problem, and the call SHALL go on to the next play-test.
 
 #### Scenario: One play-test passes and one fails
 
@@ -17,10 +17,10 @@ One call of `runPlayTests` SHALL have a time limit of 240 seconds from its start
 
 #### Scenario: The time limit stops the call
 
-- **WHEN** the product has the kept play-tests `a-passes`, `b-passes`, and `c-passes`, the limit of the call is 0 ms, and the agent calls `runPlayTests`
+- **WHEN** the product has the kept play-tests `a-passes`, `b-passes`, and `c-passes`, the limit of the call is already reached before the second play-test, and the agent calls `runPlayTests`
 - **THEN** the result has one item, `a-passes` with `pass` `true`, and `notRun` is `b-passes` and `c-passes`
 
 #### Scenario: A second call runs the remaining play-tests
 
-- **WHEN** a call of `runPlayTests` gave a `notRun` list, and the agent calls `runPlayTests` with `names` set to that list and the default limit
-- **THEN** the tool runs only the play-tests of that list, and `notRun` is empty
+- **WHEN** a call of `runPlayTests` gave a `notRun` list, and the agent calls `runPlayTests` with `names` set to that list
+- **THEN** the tool handles only the play-tests of that list, and a loop of such calls ends with `notRun` empty
