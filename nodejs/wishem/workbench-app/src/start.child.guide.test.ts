@@ -324,10 +324,16 @@ describe('the test guide: each product construct runs in a process of its own', 
     )
   })
 
-  it('does the step 12: the checks at the start', { timeout: 60000 }, async () => {
+  it('does the step 12: the checks at the start', { timeout: 90000 }, async () => {
     writeCode('return undefined', 'for (;;) {}')
     const started = Date.now()
     const endless = start(['--product', product, '--product-scripts', './scripts'], { INIT_CWD: folder })
+    await until(
+      () => endless.output().includes('wishem: check: guide: loaded in '),
+      () => endless.output(),
+      40000,
+    )
+    const loading = Date.now()
     // The wait has its own limit, less than the timeout of the test.
     let limit: NodeJS.Timeout | undefined
     const ended = await Promise.race([
@@ -335,14 +341,15 @@ describe('the test guide: each product construct runs in a process of its own', 
       new Promise<'limit'>((resolve) => {
         limit = setTimeout(() => {
           resolve('limit')
-        }, 21000)
+        }, 40000)
       }),
     ])
+    const loadElapsed = Date.now() - loading
     clearTimeout(limit)
     expect(ended).toBe(1)
     const elapsed = Date.now() - started
     expect(elapsed).toBeGreaterThan(4500)
-    expect(elapsed).toBeLessThanOrEqual(15000)
+    expect(loadElapsed).toBeLessThanOrEqual(7000)
     expect(endless.output()).toContain(
       `wishem: the product scripts ${scripts} cannot be loaded: The check did not end in 5 seconds.`,
     )

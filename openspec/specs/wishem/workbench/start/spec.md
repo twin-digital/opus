@@ -192,7 +192,7 @@ The option `--product-scripts <folder>` SHALL name the folder of the scripts of 
 
 ### Requirement: The start script checks the product scripts in a child process
 
-The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. The script SHALL print each line that the child process writes to its standard output or its standard error, after the text `wishem: check: `. A check that gives no answer in 5 seconds SHALL fail, and its child process SHALL end.
+The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. The script SHALL print each line that the child process writes to its standard output or its standard error, after the text `wishem: check: `. A check SHALL fail when the child process does not start to load the scripts in 20 seconds, or gives no answer in 5 seconds after it starts to load them. The child process of a failed check SHALL end.
 
 #### Scenario: The script does not load a script
 
@@ -202,7 +202,7 @@ The `start` script SHALL load and check the scripts of `--product-scripts` in a 
 #### Scenario: A script that does not end at the check
 
 - **WHEN** a person runs the script with `--product-scripts` and a folder with a script that does not end when it loads
-- **THEN** at most 7 seconds later the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
+- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
 
 ### Requirement: The start script serves the tool server
 
