@@ -604,31 +604,34 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       assert.match(edited, /\^2\.0\.0/)
 
       const lines = workbench.lines.length
-      await install(() => bar.submit(hubInputs.rewind(before.seq)))
-      assert.equal(await readFile(productPackage, 'utf8'), step1['product/package.json'])
-      assert.equal(await readFile(join(project, 'pnpm-lock.yaml'), 'utf8'), step1['pnpm-lock.yaml'])
-      assert.equal(existsSync(join(product, 'node_modules', 'noise')), false)
-      assert.equal(status(), 'installed')
-      const replaced = join(workbenchFolder, 'model', '.wishem', 'replaced')
-      const copies = (await readdir(replaced)).map((folder) =>
-        join(replaced, folder, 'packages', 'product', 'package.json'),
-      )
-      const found = copies.filter((file) => existsSync(file))
-      assert.equal(found.length, 1, copies.join('\n'))
-      assert.equal(await readFile(found[0], 'utf8'), edited)
-      const line = workbench.lines
-        .slice(lines)
-        .find((entry) => entry.startsWith('wishem: the rewind replaced hand edits of '))
-      assert.ok(line !== undefined, workbench.lines.slice(lines).join('\n'))
-      assert.ok(line.includes('product/package.json'), line)
-      assert.ok(line.includes(replaced), line)
+      try {
+        await install(() => bar.submit(hubInputs.rewind(before.seq)))
+        assert.equal(await readFile(productPackage, 'utf8'), step1['product/package.json'])
+        assert.equal(await readFile(join(project, 'pnpm-lock.yaml'), 'utf8'), step1['pnpm-lock.yaml'])
+        assert.equal(existsSync(join(product, 'node_modules', 'noise')), false)
+        assert.equal(status(), 'installed')
+        const replaced = join(workbenchFolder, 'model', '.wishem', 'replaced')
+        const copies = (await readdir(replaced)).map((folder) =>
+          join(replaced, folder, 'packages', 'product', 'package.json'),
+        )
+        const found = copies.filter((file) => existsSync(file))
+        assert.equal(found.length, 1, copies.join('\n'))
+        assert.equal(await readFile(found[0], 'utf8'), edited)
+        const line = workbench.lines
+          .slice(lines)
+          .find((entry) => entry.startsWith('wishem: the rewind replaced hand edits of '))
+        assert.ok(line !== undefined, workbench.lines.slice(lines).join('\n'))
+        assert.ok(line.includes('product/package.json'), line)
+        assert.ok(line.includes(replaced), line)
 
-      await install(() => bar.submit(hubInputs.rewind(after)))
-      assert.equal(await readFile(productPackage, 'utf8'), edited)
-      assert.deepEqual(part().installed.product, { noise: '2.0.0' })
-      assert.ok(existsSync(join(product, 'node_modules', 'noise')))
-      assert.equal(registry.requests.length, requests)
-      await registry.resume()
+        await install(() => bar.submit(hubInputs.rewind(after)))
+        assert.equal(await readFile(productPackage, 'utf8'), edited)
+        assert.deepEqual(part().installed.product, { noise: '2.0.0' })
+        assert.ok(existsSync(join(product, 'node_modules', 'noise')))
+        assert.equal(registry.requests.length, requests)
+      } finally {
+        await registry.resume()
+      }
     },
   )
 
@@ -637,27 +640,30 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     { timeout: budget(INSTALL_MS, TICK_MS, INSTALL_MS) },
     async () => {
       const lines = workbench.lines.length
-      await add('missing', '^1.0.0', 'product')
-      const state = failedMessage()
-      assert.equal(state.message, 'pnpm ended with the exit code 1.')
-      assert.ok(
-        state.lines.some((entry) => entry.includes('missing')),
-        state.lines.join('\n'),
-      )
-      const printed = workbench.lines.slice(lines)
-      assert.ok(
-        printed.some((entry) => entry.startsWith('wishem: pnpm: ') && entry.includes('missing')),
-        printed.join('\n'),
-      )
-      assert.ok(
-        printed.includes(
-          'wishem: warning: the install of the packages failed (exit code 1). The workbench keeps the packages that node_modules holds.',
-        ),
-        printed.join('\n'),
-      )
-      const page = await within('the page', fetch(`http://${address.slice('ws://'.length)}`), TICK_MS)
-      assert.equal(page.status, 200)
-      await remove('missing', 'product')
+      try {
+        await add('missing', '^1.0.0', 'product')
+        const state = failedMessage()
+        assert.equal(state.message, 'pnpm ended with the exit code 1.')
+        assert.ok(
+          state.lines.some((entry) => entry.includes('missing')),
+          state.lines.join('\n'),
+        )
+        const printed = workbench.lines.slice(lines)
+        assert.ok(
+          printed.some((entry) => entry.startsWith('wishem: pnpm: ') && entry.includes('missing')),
+          printed.join('\n'),
+        )
+        assert.ok(
+          printed.includes(
+            'wishem: warning: the install of the packages failed (exit code 1). The workbench keeps the packages that node_modules holds.',
+          ),
+          printed.join('\n'),
+        )
+        const page = await within('the page', fetch(`http://${address.slice('ws://'.length)}`), TICK_MS)
+        assert.equal(page.status, 200)
+      } finally {
+        await remove('missing', 'product')
+      }
       assert.equal(status(), 'installed')
     },
   )
@@ -669,14 +675,18 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       const original = await readFile(productPackage, 'utf8')
       const manifest = JSON.parse(original) as { dependencies: Record<string, string> }
       manifest.dependencies.x = 'link:../outside'
-      await handEdit(productPackage, `${JSON.stringify(manifest, null, 2)}\n`)
       const lines = occurrences(workbench, PNPM_LINE)
-      await install(() => bar.submit(packagesInputs.install()), true)
-      const state = failedMessage()
-      assert.ok(state.message.includes('x') && state.message.includes('link:../outside'), state.message)
-      assert.equal(occurrences(workbench, PNPM_LINE), lines)
-
-      await handEdit(productPackage, original)
+      try {
+        await handEdit(productPackage, `${JSON.stringify(manifest, null, 2)}\n`)
+        await install(() => bar.submit(packagesInputs.install()), true)
+        const state = failedMessage()
+        assert.ok(state.message.includes('x') && state.message.includes('link:../outside'), state.message)
+        assert.equal(occurrences(workbench, PNPM_LINE), lines)
+      } finally {
+        await writeFile(productPackage, original)
+        await until(bar, () => part().files['product/package.json'] === original, 'the restored range', TICK_MS)
+      }
+      await until(bar, () => status() === 'needed', 'the status needed', TICK_MS)
       await pressInstall()
       assert.equal(status(), 'installed')
       assert.equal(occurrences(workbench, PNPM_LINE), lines + 1)
@@ -723,14 +733,17 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     { timeout: budget(INSTALL_MS, INSTALL_MS) },
     async () => {
       const workspace = await readFile(workspaceFile, 'utf8')
-      await add('fresh', '^1.0.0', 'product')
-      const state = failedMessage()
-      assert.ok(
-        state.lines.some((entry) => entry.includes('ERR_PNPM_NO_MATURE_MATCHING_VERSION')),
-        state.lines.join('\n'),
-      )
-      assert.equal(await readFile(workspaceFile, 'utf8'), workspace)
-      await remove('fresh', 'product')
+      try {
+        await add('fresh', '^1.0.0', 'product')
+        const state = failedMessage()
+        assert.ok(
+          state.lines.some((entry) => entry.includes('ERR_PNPM_NO_MATURE_MATCHING_VERSION')),
+          state.lines.join('\n'),
+        )
+        assert.equal(await readFile(workspaceFile, 'utf8'), workspace)
+      } finally {
+        await remove('fresh', 'product')
+      }
       assert.equal(status(), 'installed')
     },
   )
@@ -740,13 +753,16 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     { timeout: budget(INSTALL_MS) },
     async () => {
       const workspace = await readFile(workspaceFile, 'utf8')
-      await add('with-script', '^1.0.0', 'product')
-      assert.equal(status(), 'installed')
-      assert.ok(existsSync(join(product, 'node_modules', 'with-script')))
-      assert.equal(existsSync(ran), false)
-      assert.equal(existsSync(join(product, 'node_modules', 'with-script', 'ran.txt')), false)
-      assert.equal(await readFile(workspaceFile, 'utf8'), workspace)
-      await stop(workbench)
+      try {
+        await add('with-script', '^1.0.0', 'product')
+        assert.equal(status(), 'installed')
+        assert.ok(existsSync(join(product, 'node_modules', 'with-script')))
+        assert.equal(existsSync(ran), false)
+        assert.equal(existsSync(join(product, 'node_modules', 'with-script', 'ran.txt')), false)
+        assert.equal(await readFile(workspaceFile, 'utf8'), workspace)
+      } finally {
+        await stop(workbench)
+      }
     },
   )
 
@@ -762,18 +778,21 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     async () => {
       const args = join(await tempFolder(), 'args.jsonl')
       const recorded = startWorkbench({ WISHEM_TEST_PNPM: RECORD_PNPM, WISHEM_TEST_PNPM_ARGS: args })
-      address = (await startedAddress(recorded)).replace('http:', 'ws:')
-      workbench = recorded
-      bar = await connect(`${address}link`)
-      await install(() => bar.submit(packagesInputs.install({ force: true })))
-      assert.equal(status(), 'installed')
-      const lines = (await readFile(args, 'utf8'))
-        .trim()
-        .split('\n')
-        .map((line) => JSON.parse(line) as string[])
-      assert.deepEqual(lines[0], ['install', ...INSTALL_ARGS])
-      assert.deepEqual(lines[lines.length - 1], ['install', '--force', ...INSTALL_ARGS])
-      await stop(recorded)
+      try {
+        address = (await startedAddress(recorded)).replace('http:', 'ws:')
+        workbench = recorded
+        bar = await connect(`${address}link`)
+        await install(() => bar.submit(packagesInputs.install({ force: true })))
+        assert.equal(status(), 'installed')
+        const lines = (await readFile(args, 'utf8'))
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line) as string[])
+        assert.deepEqual(lines[0], ['install', ...INSTALL_ARGS])
+        assert.deepEqual(lines[lines.length - 1], ['install', '--force', ...INSTALL_ARGS])
+      } finally {
+        await stop(recorded)
+      }
     },
   )
 
@@ -783,25 +802,33 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     async () => {
       const hold = await holdPoint()
       const held = startWorkbench({ ...hold.env, WISHEM_TEST_PNPM: HOLD_FORCE_PNPM })
-      address = (await startedAddress(held)).replace('http:', 'ws:')
-      workbench = held
-      bar = await connect(`${address}link`)
-      const sent = await bar.submit(packagesInputs.install({ force: true }))
-      assert.equal(sent.ok, true)
-      const pnpm = await within('the hold point', hold.held, INSTALL_MS)
-      await stop(held, 'SIGINT')
+      const pnpm = await (async () => {
+        try {
+          address = (await startedAddress(held)).replace('http:', 'ws:')
+          workbench = held
+          bar = await connect(`${address}link`)
+          const sent = await bar.submit(packagesInputs.install({ force: true }))
+          assert.equal(sent.ok, true)
+          return await within('the hold point', hold.held, INSTALL_MS)
+        } finally {
+          await stop(held, 'SIGINT')
+        }
+      })()
       await waitFor('the end of the test pnpm', processGone(pnpm), STOP_MS)
     },
   )
 
   await t.test('step 17: the packages are there after a start', { timeout: budget(START_MS, STOP_MS) }, async () => {
     const again = startWorkbench()
-    address = (await startedAddress(again)).replace('http:', 'ws:')
-    workbench = again
-    bar = await connect(`${address}link`)
-    assert.equal(status(), 'installed')
-    assert.deepEqual(part().installed.workbench, { png: '1.0.0' })
-    assert.deepEqual(Object.keys(part().installed.product).sort(), ['noise', 'with-script'])
-    await stop(again)
+    try {
+      address = (await startedAddress(again)).replace('http:', 'ws:')
+      workbench = again
+      bar = await connect(`${address}link`)
+      assert.equal(status(), 'installed')
+      assert.deepEqual(part().installed.workbench, { png: '1.0.0' })
+      assert.deepEqual(Object.keys(part().installed.product).sort(), ['noise', 'with-script'])
+    } finally {
+      await stop(again)
+    }
   })
 })
