@@ -8,6 +8,8 @@
 // Each give-up path ends with exit code 1 and this one line. The full output is in /workspace/.agent/wishem/land/<pr>.log.
 // The folder /workspace/.agent/wishem/land/ci/<run>/ holds the log of each failed job of the run of `main`.
 // --no-issue: the pull request has no issue. Only the merge runs.
+// Draft: before the merge, it reads `draft` of the pull request (REST). For a draft it runs `gh pr ready <pr>`.
+// When that fails, or the read fails, it prints `LAND <pr> NOT merged: draft (<reason>)` (exit 1).
 // Gate G3: before the merge, it reads the milestone of each issue of --issue. For an issue of the milestone `[WSH] CI Stability`,
 // it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
 // With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
@@ -44,6 +46,24 @@ const defaults = () => ({
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim(),
+  draft: (pr) =>
+    execGh(['api', `repos/twin-digital/opus/pulls/${pr}`, '--jq', '.draft'], {
+      env: { ...process.env, GH_ORG: 'twin-digital' },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim() === 'true',
+  ready: (pr) => {
+    try {
+      execGh(['pr', 'ready', pr, '--repo', 'twin-digital/opus'], {
+        env: { ...process.env, GH_ORG: 'twin-digital' },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      return { ok: true, out: '' }
+    } catch (error) {
+      return { ok: false, out: oneLine(`${error.stdout ?? ''}${error.stderr ?? ''}` || String(error.message)) }
+    }
+  },
   closeRuling: (issue) => rulingsFiles(issue, 'close').length > 0,
   rulingPath: (issue) => join(reportFolder(issue), `${issue}-close-rulings.txt`),
   logPath: (pr) => join(STATE_DIR, 'land', `${pr}.log`),
@@ -115,6 +135,22 @@ const emit = (deps, argv, ev, why) => {
   }
 }
 
+// Returns undefined when the pull request is ready for review, or the reason when it is a draft that stays a draft.
+const markReady = (pr, deps, log) => {
+  let draft
+  try {
+    draft = deps.draft(pr)
+  } catch (error) {
+    const why = `the draft field is not readable: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`
+    log.push(why)
+    return why
+  }
+  if (!draft) return undefined
+  const ready = deps.ready(pr)
+  log.push(ready.ok ? `pull request ${pr} was a draft: gh pr ready done` : `gh pr ready failed: ${ready.out}`)
+  return ready.ok ? undefined : `gh pr ready failed: ${ready.out}`
+}
+
 const landSteps = async (argv, deps) => {
   const [pr, ...rest] = argv
   const noIssue = rest.length === 1 && rest[0] === '--no-issue'
@@ -137,6 +173,8 @@ const landSteps = async (argv, deps) => {
     return finish(`NOT merged: ${refused}`, 1)
   }
   emit(deps, argv, 'land-started')
+  const notReady = markReady(pr, deps, log)
+  if (notReady !== undefined) return finish(`NOT merged: draft (${notReady})`, 1)
   let merged = false
   try {
     merged = await deps.merge(pr, { log: (line) => log.push(line) })

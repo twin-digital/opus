@@ -37,6 +37,8 @@ const make = (over = {}) => {
     gateOn: () => true,
     milestone: () => '[WSH] R1 Sandbox',
     closeRuling: () => false,
+    draft: () => false,
+    ready: () => ({ ok: true, out: '' }),
     rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
     ...over,
   }
@@ -393,4 +395,62 @@ test('the default writer appends the events to the work folder of the state fold
       { ev: 'merged', issue: 14, pr: 8, by: 'land' },
     ],
   )
+})
+
+test('a draft pull request gets `gh pr ready` before the merge, then merges', async () => {
+  const { deps, calls } = make({
+    draft: (pr) => {
+      calls.push(['draft', pr])
+      return true
+    },
+    ready: (pr) => {
+      calls.push(['ready', pr])
+      return { ok: true, out: '' }
+    },
+  })
+  const result = await land(ARGS, deps)
+  assert.equal(result.code, 0)
+  assert.deepEqual(calls.slice(0, 3), [
+    ['draft', '7'],
+    ['ready', '7'],
+    ['merge', '7'],
+  ])
+})
+
+test('a pull request that is not a draft gets no `gh pr ready`', async () => {
+  const { deps, calls } = make({
+    ready: () => {
+      calls.push(['ready'])
+      return { ok: true, out: '' }
+    },
+  })
+  await land(ARGS, deps)
+  assert.equal(
+    calls.some((call) => call[0] === 'ready'),
+    false,
+  )
+})
+
+test('ends with `NOT merged: draft` when `gh pr ready` fails, and does not merge', async () => {
+  const { deps, calls, evs } = make({
+    draft: () => true,
+    ready: () => ({ ok: false, out: 'GraphQL: not allowed' }),
+  })
+  const result = await land(ARGS, deps)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /^LAND 7 NOT merged: draft/)
+  assert.deepEqual(calls, [])
+  assert.equal(evs.at(-1).ev, 'land-failed')
+})
+
+test('ends with `NOT merged: draft` when the read of the draft field fails', async () => {
+  const { deps, calls } = make({
+    draft: () => {
+      throw new Error('HTTP 502')
+    },
+  })
+  const result = await land(['7', '--no-issue'], deps)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /^LAND 7 NOT merged: draft/)
+  assert.deepEqual(calls, [])
 })

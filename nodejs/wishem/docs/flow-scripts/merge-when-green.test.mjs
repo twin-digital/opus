@@ -66,6 +66,7 @@ const fake = (over = {}) => {
         merged: state.merged,
         state: state.closed ? 'closed' : 'open',
         node_id: 'PR_1',
+        draft: state.draft === true,
         auto_merge: state.autoMerge,
         mergeable_state: state.mergeableState,
         head: { sha: SHA },
@@ -253,4 +254,11 @@ test('a call that stays refused ends after the maximum number of waits', async (
   const { sleeps, deps } = limited(() => true, 100)
   assert.equal(await mergeWhenGreen('7', { ...deps, maxWaits: 2 }), false)
   assert.equal(sleeps.length, 2)
+})
+
+test('a draft pull request ends at once with a clear line and no poll', async () => {
+  const { state, deps } = fake({ draft: true, checks: [pending] })
+  assert.equal(await mergeWhenGreen('7', deps), false)
+  assert.match(state.logs.at(-1), /pull request 7 is a draft: no merge/)
+  assert.deepEqual(state.calls, ['GET repos/twin-digital/opus/pulls/7'])
 })
