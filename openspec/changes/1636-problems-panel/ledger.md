@@ -16,3 +16,4 @@ Plan of #1636.
 
 - T1 done (commit 73680f19d). Review: Findings 0. Triage: T1 has none.
 - Triage line, T1: the part refuses unknown members, a `file` that is empty, `.`, `..`, with `\` or a drive letter; the message row of a refused key takes the `source` of the first problem, else `run`; a definition field with no ID gives a `component-type` thing with no `field`. The plan is silent on these points. The review found no conflict with a spec.
+- T2 done (commit b023de86f). Review: 0 Critical, 0 Important, 4 Minor, all deferred in triage.md. Choices of the implementer where the plan is silent: see .superpowers/T2-implementer.md (the review agrees with five of six; the sixth is T2-M1).
