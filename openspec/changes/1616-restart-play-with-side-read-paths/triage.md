@@ -12,3 +12,7 @@ T4-M2 | M | An empty scan result keeps the earlier pending names | escalated | s
 T4-M3 | M | Two fetch calls in the test have no limit | fixed | limits added, re-reviewed
 T4-M4 | M | No test fails without the relay count of D3 | deferred | follow-up #1739
 T4-M5 | M | No test fails without the check at task-done | deferred | follow-up #1739
+T5-I1 | I | Events of the new process before the swap are lost | fixed | restart result has subscribe, re-reviewed
+T5-M1 | M | No test fails without two resets of the swap | fixed | tests added, re-reviewed
+T5-M2 | M | Some test waits have no limit of their own | deferred | follow-up #1752 for the older tests, other waits fixed
+T5-M3 | M | A load before the launch resolves calls no onLoaded | fixed | early result reported at activate, re-reviewed

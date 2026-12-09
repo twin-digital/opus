@@ -38,3 +38,6 @@ Plan of #1616, draft PR #1632.
 - Ruling: R13 (T4-I1) and R14 (T4-M2): apply /workspace/.agent/wishem/reports/1616/1616-T4-rulings.txt (retry after a failed restart when a save arrived during it; set the pending names at each `scanned`).
 - R2 -> final fix wave: done early, in the commit of R1 (same `scanned` handler).
 - Task 4: done. R13 (T4-I1) and R14 (T4-M2) applied. Test B passes on the code before the fix by design; it fails when the launcher keeps the names after each failed restart.
+- Task 5: done (4da487592, fix 1c582c538). Re-review clean except T5-M2 (follow-up #1752). `RestartResult` with `ok: true` has `subscribe`.
+- For the final review (spec text): three spec scenarios say "saves `Count.ts`", but a save with no text change does nothing in `play` (D3).
+- Seen in Task 5, a gap of the plan: when the earlier process does not thaw, the terminal shows "The earlier process runs." and then `failed`.
