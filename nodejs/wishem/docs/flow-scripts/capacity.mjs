@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
 import { LOST_MS, loadFolded, NO_EVENT_GRACE_MS, transcriptMs } from './work-fold.mjs'
 
-// The cap of each slot kind. The total counts each claim but the milestone slot (#1072).
+// The cap of each slot kind. The total counts each claim except a claim of the milestone slot (#1072).
 const KINDS = [
   ['implementation', 'implementers'],
   ['fable', 'fableSlots'],
@@ -26,12 +26,15 @@ export const capacity = (limits, claims) =>
   )
 
 /**
- * Drops the phantom claims: one stat of the transcript for each claim that is older than 10 minutes and has an agent id.
- * A claim stays when its transcript changed in the last 2 hours. A claim with no agent id stays.
+ * Drops the phantom claims. A claim that is 10 minutes old or less stays.
+ * An older claim with an agent id stays when its transcript changed in the last 2 hours (one search for the transcript).
+ * An older claim with no agent id stays for 2 hours after its start.
  */
 export const liveClaims = (claims, { now = Date.now(), transcript = transcriptMs } = {}) =>
   claims.filter((claim) => {
-    if (!claim.id || now - Date.parse(claim.since) <= NO_EVENT_GRACE_MS) return true
+    const age = now - Date.parse(claim.since)
+    if (age <= NO_EVENT_GRACE_MS) return true
+    if (!claim.id) return age <= LOST_MS
     const seen = transcript(claim.id)
     return seen !== undefined && now - seen <= LOST_MS
   })

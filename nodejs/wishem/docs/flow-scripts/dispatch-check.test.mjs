@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, run as runScript } from './control-fixture.mjs'
 import { CAPS, dispatch } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
-import { writeHandOff } from './work-events.mjs'
+import { appendEvent, writeHandOff } from './work-events.mjs'
 
 const HEADER =
   'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,mem_psi_some60'
@@ -34,6 +34,7 @@ const make = (over = {}) => {
     labels: () => [],
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
     claims: () => [],
+    shadowLog: true,
     mismatchLog: (text) => mismatches.push(text),
     ...over,
   }
@@ -939,4 +940,101 @@ test('shadow: the milestone slot and the Fable count are compared when the lead 
     },
   )
   assert.match(fable.mismatches[0], /lead=\{"total":1,"fableRunning":0\}/)
+})
+
+test('shadow: dispatch writes no mismatch line unless shadowLog is on', () => {
+  const { deps, mismatches } = make({ claims: () => [held('implementation', 'a')] })
+  const { shadowLog: _on, ...defaultSwitch } = deps
+  const args = ['--implementers', '0', '--total', '0', ...who]
+  assert.equal(dispatch(args, defaultSwitch).code, 0)
+  assert.equal(mismatches.length, 0)
+  dispatch(args, { ...defaultSwitch, shadowLog: true })
+  assert.equal(mismatches.length, 1)
+})
+
+test('shadow: the claims field of the line has only the id, the issue, the role, the slot, and the start', () => {
+  const claim = { ...held('implementation', 'a'), role: 'implementer', model: 'sonnet', tool_use_id: 't1' }
+  const result = run(['--implementers', '0', '--total', '1'], { claims: () => [claim] })
+  const open = JSON.parse(result.mismatches[0].trimEnd().split('\t')[3].replace('claims=', ''))
+  assert.deepEqual(open, [
+    { id: 'a', issue: 1, role: 'implementer', slot: 'implementation', since: '2026-12-01T09:59:00Z' },
+  ])
+})
+
+const spawnShadow = (state, projects, total) => {
+  const args = spawnArgs().slice(1)
+  args[args.indexOf('--total') + 1] = String(total)
+  return spawnShadowWith(state, projects, args)
+}
+const spawnShadowWith = (state, projects, args) =>
+  spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      'const { dispatch } = await import(process.argv[2]); console.log(dispatch(process.argv.slice(3), { shadowLog: true }).output)',
+      'shadow',
+      join(import.meta.dirname, 'dispatch-check.mjs'),
+      ...args,
+    ],
+    {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        WISHEM_STATE_DIR: state,
+        WISHEM_PROJECTS_DIR: projects,
+        WISHEM_LEAD_SHEET: join(state, 'lead.md'),
+      },
+    },
+  )
+
+test('the default wiring of the shadow reads the claims and the transcripts and writes control/count-mismatch.log', () => {
+  const state = stateWithLog()
+  const projects = mkdtempSync(join(tmpdir(), 'dispatch-check-projects-'))
+  try {
+    const old = new Date(Date.now() - 30 * 60_000)
+    appendEvent(
+      state,
+      {
+        ev: 'dispatched',
+        by: 'test',
+        issue: 51,
+        role: 'implementer',
+        slot: 'implementation',
+        agent: 'x1',
+        tool_use_id: 't1',
+      },
+      old,
+    )
+    const none = spawnShadow(state, projects, 0)
+    assert.equal(none.status, 0, none.stderr)
+    assert.equal(existsSync(join(state, 'control/count-mismatch.log')), false)
+    mkdirSync(join(projects, 'p/s/subagents'), { recursive: true })
+    writeFileSync(join(projects, 'p/s/subagents/agent-x1.jsonl'), '{}\n')
+    const result = spawnShadow(state, projects, 0)
+    assert.equal(result.status, 0, result.stderr)
+    const lines = readFileSync(join(state, 'control/count-mismatch.log'), 'utf8').trimEnd().split('\n')
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /\trecord=\{"implementers":1,"total":1\}\t/)
+    assert.match(lines[0], /"id":"x1"/)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+    rmSync(projects, { recursive: true, force: true })
+  }
+})
+
+test('the command line run of dispatch-check.mjs writes no mismatch line', () => {
+  const state = stateWithLog()
+  try {
+    appendEvent(
+      state,
+      { ev: 'dispatched', by: 'test', issue: 51, slot: 'implementation', agent: 'x1' },
+      new Date(Date.now() - 60_000),
+    )
+    assert.equal(spawnCheck(state).status, 0)
+    assert.equal(existsSync(join(state, 'control/count-mismatch.log')), false)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 })

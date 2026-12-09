@@ -55,6 +55,13 @@ test('fold: an agent keeps the slot, the milestone, the parent, and the session 
   )
 })
 
+test('fold: a later dispatched event gives the slot and the milestone to an agent that has none', () => {
+  const pre = ev(3, { ev: 'dispatched', issue: 1, tool_use_id: 'tu1' })
+  const post = ev(2, { ev: 'dispatched', issue: 1, tool_use_id: 'tu1', agent: 'aa', slot: 'fable', milestone: 30 })
+  const [agent] = foldEvents(emptyState(), [pre, post]).agents
+  assert.deepEqual([agent.slot, agent.milestone], ['fable', 30])
+})
+
 test('fold: the Pre and Post dispatch events make one agent, and returned removes it', () => {
   const pre = ev(3, { ev: 'dispatched', issue: 1, tool_use_id: 'tu1', role: 'implementer', next: 'gate' })
   const post = ev(3, { ev: 'dispatched', issue: 1, tool_use_id: 'tu1', agent: 'aa', role: 'implementer' })

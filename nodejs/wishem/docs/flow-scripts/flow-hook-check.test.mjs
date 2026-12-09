@@ -61,6 +61,15 @@ test('the hook runs the check with the Check line of the brief, and permits the 
   assert.ok(!existsSync(join(dir, 'control/hook-errors.log')))
 })
 
+test('the hook adds one mismatch line for one dispatch, and the output does not change', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 8'))
+  assert.equal(result.decision, 'allow')
+  const lines = readFileSync(join(dir, 'control/count-mismatch.log'), 'utf8').trimEnd().split('\n')
+  assert.equal(lines.length, 1)
+  assert.match(lines[0], /\tlead=\{"total":8\}\trecord=\{"total":0\}\t/)
+})
+
 test('it refuses the dispatch on DISPATCH no, with the reasons', () => {
   const dir = state()
   const result = hook(dir, review('--delegation --total 9'))

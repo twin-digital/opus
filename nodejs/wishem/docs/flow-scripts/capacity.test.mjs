@@ -48,7 +48,7 @@ test('capacity counts a claim with no slot only in the total', () => {
   assert.equal(result.implementation.held, 0)
 })
 
-test('liveClaims keeps a claim with a recent transcript and drops one with no transcript or a silent one', () => {
+test('liveClaims keeps a claim with a recent transcript and drops one with no transcript, a silent one, or a no-id one older than 2 hours', () => {
   const old = '2026-12-09T08:00:00Z'
   const seen = { live: NOW - 1000, silent: NOW - 3 * HOUR }
   const claims = [
@@ -57,6 +57,7 @@ test('liveClaims keeps a claim with a recent transcript and drops one with no tr
     claim('implementation', 'none', { since: old }),
     claim('implementation', 'new'),
     { ...claim('implementation'), id: null, since: old },
+    { ...claim('implementation'), id: null, since: '2026-12-09T11:00:00Z' },
   ]
   const kept = liveClaims(claims, { now: NOW, transcript: (id) => seen[id] })
   assert.deepEqual(

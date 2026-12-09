@@ -94,6 +94,7 @@ const defaults = () => ({
   mainHealth: readMainHealth,
   limits: loadLimits,
   claims: () => openClaims(),
+  shadowLog: false,
   transcript: transcriptMs,
   mismatchLog: (text) => {
     mkdirSync(join(STATE_DIR, 'control'), { recursive: true })
@@ -148,12 +149,12 @@ const splitReasons = (deps, { planner, implementers, running, ready, cap }) => {
 
 /**
  * The shadow step: counts from the slot record, and compares them with the counts of the lead.
- * On a difference it adds one line to `control/count-mismatch.log`. It never changes the answer: a fault is ignored.
+ * With `deps.shadowLog` on and a difference, it adds one line to `control/count-mismatch.log`. It never changes the answer: a fault is ignored.
  * `lead` has the counts that the lead gave, by name.
  */
 const shadow = (deps, limits, lead) => {
   try {
-    if (Object.keys(lead).length === 0) return
+    if (!deps.shadowLog || Object.keys(lead).length === 0) return
     const now = deps.now()
     const held = capacity(limits, liveClaims(deps.claims(), { now, transcript: deps.transcript }))
     const names = {
@@ -164,13 +165,15 @@ const shadow = (deps, limits, lead) => {
     }
     const record = Object.fromEntries(Object.keys(lead).map((name) => [name, names[name].held]))
     if (Object.keys(lead).every((name) => lead[name] === record[name])) return
-    const claims = Object.values(held.total.claims).concat(held.milestone.claims)
+    const claims = held.total.claims
+      .concat(held.milestone.claims)
+      .map(({ id, issue, role, slot, since }) => ({ id, issue, role, slot, since }))
     const fields = [new Date(now).toISOString(), `lead=${JSON.stringify(lead)}`, `record=${JSON.stringify(record)}`]
     deps.mismatchLog(`${fields.join('\t')}\tclaims=${JSON.stringify(claims)}\n`)
   } catch {}
 }
 
-/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, and the limits. */
+/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, the limits, and the shadow log switch. */
 export const dispatch = (argv, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
   const { limits, faults } = deps.limits()
