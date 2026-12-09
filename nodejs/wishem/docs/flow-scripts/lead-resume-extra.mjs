@@ -28,7 +28,7 @@ const workLines = () => {
       'Work state (node ' +
         new URL('./work-state.mjs', import.meta.url).pathname +
         ' lines; derived, not a record that you write):',
-      ...snapshotLines(readSnapshot(), { max: 8 }),
+      ...snapshotLines(readSnapshot(), { all: true, max: 25 }),
     ]
   } catch (error) {
     return [`(work state: not read: ${error.message})`]
