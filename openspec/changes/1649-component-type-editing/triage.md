@@ -6,3 +6,4 @@ T3-M2 | M | no test for empty Media types or kept Required type on refusal | def
 T3-M3 | M | RemoveFieldCheck test uses a loose class selector | deferred | follow-up: test style
 T4-M1 | M | RemoveTypeControl re-enables Remove after a saved remove | deferred | follow-up: Task 5 closes the panel on accept
 T4-M2 | M | initial prop of RemoveTypeControl not in the design Interfaces | deferred | follow-up: design text
+T5-M1 | M | hidden-button focus guard of NewComponentTypeForm has no own test | deferred | follow-up: test gap
