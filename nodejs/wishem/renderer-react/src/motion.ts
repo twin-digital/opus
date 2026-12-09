@@ -104,11 +104,11 @@ export const nextMotion = (
 }
 
 export interface MotionStore {
-  subscribe(listener: () => void): () => void
-  read(): MotionState
-  subscribeFrame(listener: () => void): () => void
-  readFrame(): number
-  close(): void
+  subscribe: (listener: () => void) => () => void
+  read: () => MotionState
+  subscribeFrame: (listener: () => void) => () => void
+  readFrame: () => number
+  close: () => void
 }
 
 /**

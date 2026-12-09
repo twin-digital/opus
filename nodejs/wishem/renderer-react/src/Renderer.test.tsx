@@ -857,7 +857,7 @@ describe('Renderer', () => {
       const seen: ViewTools[] = []
       const { input, output } = startWorld(baseModel())
       render(output, tableOf(SEEN_VIEW_SOURCE(seen)), input)
-      const first = seen.at(-1)
+      const first = seen[0]
       const renders = seen.length
 
       await act(async () => {
@@ -1835,6 +1835,52 @@ describe('Renderer', () => {
       const received: ViewProps[] = []
       draw(startWorld(linkModel({})).output, tableOf(linkView(received)))
       expect(received.at(-1)?.target).toBeUndefined()
+    })
+  })
+
+  describe('the calls of a view', () => {
+    const countingTable = (calls: { a: number; b: number }) =>
+      tableOf(
+        { ...sourceA, view: (props) => (calls.a++, viewA(props)) },
+        { name: 'B', componentType: CT_B, view: () => (calls.b++, null) },
+      )
+
+    it('calls a view again only when its props change', async () => {
+      const calls = { a: 0, b: 0 }
+      const { input, output } = startWorld(baseModel())
+      draw(output, countingTable(calls))
+      const before = { ...calls }
+      await act(async () => {
+        await setTitle(input, E1, 'Changed')
+      })
+      expect(calls.a).toBe(before.a + 1)
+      expect(calls.b).toBe(before.b)
+    })
+
+    it('calls no view for an input that changes neither the store nor the tasks', async () => {
+      const calls = { a: 0, b: 0 }
+      const { input, output } = startWorld(baseModel())
+      draw(output, countingTable(calls))
+      const before = { ...calls }
+      await act(async () => {
+        await input.submit({ type: 'counter/add' })
+      })
+      expect(calls).toEqual(before)
+    })
+
+    it('calls only the views that changed after a rewind', async () => {
+      const calls = { a: 0, b: 0 }
+      const { input, output } = startWorld(baseModel())
+      draw(output, countingTable(calls))
+      await act(async () => {
+        await setTitle(input, E1, 'Changed')
+      })
+      const before = { ...calls }
+      await act(async () => {
+        expect((await input.submit(hubInputs.rewind(0))).ok).toBe(true)
+      })
+      expect(calls.a).toBe(before.a + 1)
+      expect(calls.b).toBe(before.b)
     })
   })
 })
