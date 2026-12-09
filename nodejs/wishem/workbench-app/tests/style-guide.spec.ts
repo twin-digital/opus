@@ -1610,6 +1610,17 @@ test.describe('problems specimens', only('components-problems'), () => {
       expect((await cell.boundingBox())?.height).toBeGreaterThan(lineHeight * 2)
     })
 
+    test(`${theme}: the line cell of a long message stays inside its column`, async ({ page }) => {
+      const cell = specimen(page, 'Problems, long message').getByRole('cell').nth(3)
+      await expect(cell).toHaveText('1024:512')
+      const inside = await cell.evaluate((e) => {
+        const text = e.querySelector('span')?.getBoundingClientRect()
+        const box = e.getBoundingClientRect()
+        return text !== undefined && text.right <= box.right - parseFloat(getComputedStyle(e).paddingRight)
+      })
+      expect(inside).toBe(true)
+    })
+
     test(`${theme}: a row with no line and no thing has empty cells`, async ({ page }) => {
       const row = specimen(page, 'Problems, no line and no thing').getByRole('row').nth(1)
       await expect(row.getByRole('cell').nth(3)).toHaveText('')
@@ -1939,6 +1950,17 @@ test.describe('tables specimens', only('components-tables'), () => {
       expect(await region.evaluate((e) => e.scrollLeft)).toBe(0)
       await page.keyboard.press('ArrowRight')
       await expect.poll(async () => region.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0)
+    })
+
+    test(`${theme}: the line cell of a long text stays inside its column`, async ({ page }) => {
+      const cell = specimen(page, 'Table, long text').getByRole('cell').nth(3)
+      await expect(cell).toHaveText('1024:512')
+      const inside = await cell.evaluate((e) => {
+        const text = e.querySelector('span')?.getBoundingClientRect()
+        const box = e.getBoundingClientRect()
+        return text !== undefined && text.right <= box.right - parseFloat(getComputedStyle(e).paddingRight)
+      })
+      expect(inside).toBe(true)
     })
 
     test(`${theme}: a long text wraps in its cell`, async ({ page }) => {

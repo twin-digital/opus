@@ -14,7 +14,7 @@ const columns: TableColumn[] = [
   { id: 'severity', header: 'Severity', width: '7rem' },
   { id: 'message', header: 'Message' },
   { id: 'file', header: 'File', width: '12rem' },
-  { id: 'line', header: 'Line', width: '5rem' },
+  { id: 'line', header: 'Line', width: '7rem' },
   { id: 'thing', header: 'Thing', width: '14rem' },
 ]
 
@@ -37,14 +37,15 @@ const rowOf = (problem: ProductProblem, index: number): TableRow => {
       message: <span className='break-words'>{problem.message}</span>,
       file: problem.file === undefined ? undefined : <span className='font-mono break-all'>{problem.file}</span>,
       line: position === undefined ? undefined : <span className='font-mono'>{position}</span>,
-      thing: problem.thing?.label,
+      thing: problem.thing === undefined ? undefined : <span className='break-words'>{problem.thing.label}</span>,
     },
   }
 }
 
 /**
- * The problems of the product as the table `Problems`, in the order of `orderProblems`. The table is at least 56rem wide, so the message column keeps room, and the region of the table scrolls across below that width. It shows at most `limit` rows
- * and says so above the table. With no problem it shows `No problems.`
+ * The problems of the product as the table `Problems`, in the order of `orderProblems`. The table is at least 56rem
+ * wide, so the message column keeps room, and the region of the table scrolls across below that width. It shows at
+ * most `limit` rows and says so above the table. With no problem it shows `No problems.`
  */
 export const ProblemsPanel = ({ problems, limit = 100 }: ProblemsPanelProps) => (
   <div className='flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto'>

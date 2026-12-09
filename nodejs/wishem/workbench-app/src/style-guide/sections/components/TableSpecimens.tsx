@@ -5,7 +5,7 @@ const columns: TableColumn[] = [
   { id: 'severity', header: 'Severity', width: '7rem' },
   { id: 'message', header: 'Message' },
   { id: 'file', header: 'File', width: '12rem' },
-  { id: 'line', header: 'Line', width: '5rem' },
+  { id: 'line', header: 'Line', width: '7rem' },
 ]
 
 const rows: TableRow[] = [
