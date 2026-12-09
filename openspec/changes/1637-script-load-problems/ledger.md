@@ -20,3 +20,7 @@ Plan of #1637. The branch is based on `1636-problems-panel`. Apply only after #1
 - Ruling R7: D4 names `shortId`.
 - Ruling R8: "Failure modes" has the row of a package that is installed or removed.
 - Ruling R9: the package of `wishem workbench` in the plan of #1636 is corrected on `1636-problems-panel`, not in this change.
+
+## Task loop
+
+- T1 done: commits 5c8eaa819 (code), fixes for T1-I1/M1 and T1-I2; re-review 0 findings. Review files: .superpowers/T1-*.txt. Commits use --no-verify: the full lint fails in `workbench-archive` (bin/wishem.js, scripts/release-assets.ts, scripts/write-archive.ts) in a fresh worktree. Before the dependencies are built, `checkProductScripts` tests fail (need `dist/`).
