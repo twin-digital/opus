@@ -371,13 +371,13 @@ The option: D8. The tokens and the components of the catalog; no new token.
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- `Dock` (new, `workbench-app`): `border-t border-line bg-surface`, maximum height `--dock-max-height`, the tab list at the top with `px-4`, the panel below it with `p-4`, `min-h-0 flex-1`. `WishDock` loses its own top border, its surface, and its label `Wishes` (the tab names it); it keeps `aria-label='Wishes'`, the button `Undo last wish`, and each other part.
+- `Dock` (new, `workbench-app`): `border-t border-line bg-surface`, maximum height `--dock-max-height`, the tab list at the top with `px-4`, the panel below it with `pt-2 pb-3`, `min-h-0 flex-1`. `WishDock` loses its own top border, its surface, and its label `Wishes` (the tab names it); it keeps `aria-label='Wishes'`, the button `Undo last wish`, and each other part.
 - `ProblemCounts` (new): two `Badge`s: `<n> error(s)` (`danger`, or `neutral` at 0) and `<n> warning(s)` (`warning`, or `neutral` at 0).
-- `ProblemsPanel` (new): the limit line (`text-small text-fg-muted`), then `Table` with the name `Problems`. Columns: `Severity` (7rem, a `Badge`: `danger`, `warning`, `info`), `Message` (the rest, `break-words`), `File` (12rem, `font-mono`, `break-all`), `Line` (5rem, `font-mono`), `Thing` (14rem). No row: `No problems.` (`text-ui text-fg-muted`).
+- `ProblemsPanel` (new): the limit line (`text-small text-fg-muted`), then `Table` with the name `Problems`. Columns: `Severity` (7rem, a `Badge`: `danger`, `warning`, `info`), `Message` (the rest, `break-words`), `File` (12rem, `font-mono`, `break-all`), `Line` (7rem, `font-mono`), `Thing` (14rem). The table has the minimum width 56rem. No row: `No problems.` (`text-ui text-fg-muted`).
 - `Table` (new, `ui`): a `div role='region'` with the name, `tabIndex={0}`, `overflow-x-auto`, focus ring of a text control; `table-fixed w-full min-w-[40rem]`; `<colgroup>` with the widths; header cells `text-left font-mono text-label font-medium uppercase text-fg-muted`, `border-b border-line`, `py-1.5 pr-3`; cells `align-top text-ui text-fg`, `border-b border-line`, `py-1.5 pr-3`.
 - `Tabs`: `after` in the tab button, `inline-flex flex-wrap items-center gap-1.5`; with `panels`, one `tabpanel` for each item with `hidden` when not selected, and `aria-controls` on each tab.
 - States in the style guide: the table (default, empty, long text, narrow at 320 px); the tabs (content after a label); the panel (none, each severity, a long message, no line and no thing, more than the limit); the dock (the tab `Problems` selected with rows, and narrow at 320 px).
-- Narrow: the table region scrolls across below 40rem; the tab wraps its badges below its label; the dock keeps its maximum height.
+- Narrow: the table region scrolls across below 56rem; the tab wraps its badges below its label; the dock keeps its maximum height.
 - Keyboard: Tab reaches the selected tab; Left and Right select the other tab; Tab then reaches the table region, where the arrow keys scroll. The rows take no focus in this change (#1640). No live region: the counts are in the name of the tab.
 - Light and dark: each specimen in both themes.
 
