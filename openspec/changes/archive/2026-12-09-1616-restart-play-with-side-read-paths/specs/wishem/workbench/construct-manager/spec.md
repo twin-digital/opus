@@ -76,7 +76,7 @@ While a task of the construct runs or the part `update` holds a fault, the earli
 
 ### Requirement: A failed restart of a product construct keeps the earlier process
 
-When the new process does not load the scripts, does not start in the start limit, or cannot serve the link on the port, the launcher SHALL end the new process. When the earlier process runs, it SHALL go on with its hub, its clock, its watch, and its link on the same port, and the construct manager SHALL print `wishem: construct <id> did not start again: <message>. The earlier process runs.` When the earlier process ended, the construct manager SHALL print the same line with `The earlier process ended.` A load from a save in the earlier process, after the restart starts or after it fails, SHALL try again. A save while the earlier process is frozen SHALL wait for the next save. When the earlier process ended before or during the restart, the construct SHALL be `failed`.
+When the new process does not load the scripts, does not start in the start limit, or cannot serve the link on the port, the launcher SHALL end the new process. When the earlier process runs, it SHALL go on with its hub, its clock, its watch, and its link on the same port. The construct manager SHALL print `wishem: construct <id> did not start again: <message>. The earlier process runs.`
 
 #### Scenario: A script that does not load in the new process
 
@@ -88,10 +88,23 @@ When the new process does not load the scripts, does not start in the start limi
 - **WHEN** a test holds the port of the link between the stop of the earlier link and the start of the new link
 - **THEN** the terminal shows the line with `EADDRINUSE`, and the earlier process serves its link on the same port again
 
+### Requirement: A failed restart of a product construct reports an earlier process that ended
+
+When the earlier process ended before or during the restart, the construct manager SHALL print the line of the failed restart with `The earlier process ended.` The construct SHALL be `failed`.
+
 #### Scenario: The earlier process ends during a restart
 
 - **WHEN** a test kills the earlier process after a new process fails
 - **THEN** the terminal shows the line with `The earlier process ended.`, and the construct is `failed`
+
+### Requirement: A load after a failed restart of a product construct tries again
+
+A load from a save in the earlier process, after the restart starts or after it fails, SHALL try again. A save while the earlier process is frozen SHALL wait for the next save.
+
+#### Scenario: A save after a failed restart
+
+- **WHEN** a restart fails, and a person fixes `Count.ts` and saves it
+- **THEN** the construct manager tries the restart again with the saved text
 
 ### Requirement: The step back of a product construct reaches back to its last restart
 
