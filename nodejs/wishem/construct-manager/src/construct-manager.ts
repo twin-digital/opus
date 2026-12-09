@@ -55,9 +55,8 @@ export interface ConstructManager {
 interface Live {
   construct: LaunchedConstruct
   input: Port
-  reader: Port
   /**
-   * Removes the listener of `reader`.
+   * Removes the listener of the reader of `construct`.
    */
   unlisten: () => void
   /**
@@ -309,9 +308,10 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     }
   }
 
-  const listen = (id: string, item: Live): void => {
+  const listen = (id: string, item: Live, subscribe?: Port['subscribe']): void => {
     const { construct } = item
-    item.unlisten = item.reader.subscribe((event) => {
+    const add = subscribe ?? ((listener) => construct.reader.subscribe(listener))
+    item.unlisten = add((event) => {
       if (event.type !== 'applied') {
         return
       }
@@ -353,13 +353,12 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     item.unlisten()
     item.construct = construct
     item.input = construct.input
-    item.reader = construct.reader
     // A step back reaches back to the start of this process.
     item.initial = item.applied
     item.ticks.length = 0
     item.changes.length = 0
     running.set(id, construct)
-    listen(id, item)
+    listen(id, item, result.subscribe)
     log(`wishem: construct ${id} started again in the process ${construct.pid} to load ${names.join(', ')}.`)
     await report(liveReport(id, item))
     if (!isClosed()) {
@@ -401,7 +400,6 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     const item: Live = {
       construct,
       input: construct.input,
-      reader: construct.reader,
       unlisten: () => undefined,
       startSeq: entry.startSeq,
       given: product,

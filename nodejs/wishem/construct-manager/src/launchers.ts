@@ -6,7 +6,7 @@ import type { ClockTimer } from '@thrashplay/wishem-clock'
 import { isBytesHash } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { openLink } from '@thrashplay/wishem-hub'
-import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
+import type { Hub, HubEvent, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import {
   linkedVersions,
@@ -86,9 +86,14 @@ export interface LaunchedConstruct {
 
 /**
  * With `waiting`, a task ran or a fault was held. With `message`, the restart failed.
+ *
+ * `subscribe` adds a listener to `construct.reader`. The listener first gets each event that the new process
+ * gave before the call. Call it one time.
  */
 export type RestartResult =
-  { ok: true; construct: LaunchedConstruct } | { ok: false; waiting: true } | { ok: false; message: string }
+  | { ok: true; construct: LaunchedConstruct; subscribe: Port['subscribe'] }
+  | { ok: false; waiting: true }
+  | { ok: false; message: string }
 
 export interface LaunchHooks {
   /**
@@ -105,7 +110,7 @@ export interface LaunchHooks {
   onRestartWanted?: (names: readonly string[]) => void
   /**
    * Called after a load of the scripts that needs no restart, when no task runs and no fault is held.
-   * Not for a play-test launch.
+   * For the last load before the launch or the restart resolves, the call comes after that. Not for a play-test launch.
    */
   onLoaded?: () => void
 }
@@ -173,6 +178,11 @@ export interface ChildProcessLauncherOptions {
    * A `close()` during a restart also waits for it, at `close`, between the restart and the stop of the process.
    */
   holdRestart?: (point: 'serve' | 'thaw' | 'waiting' | 'close') => Promise<void>
+  /**
+   * For tests: a launch and a restart wait for the promise after `serving`, before the construct calls a hook.
+   * A restart waits before the stop of the earlier process.
+   */
+  holdServing?: (construct: LaunchedConstruct) => Promise<void>
 }
 
 export type ProductScriptsCheck =
@@ -560,11 +570,27 @@ const forkConstruct = (
 type ConstructProcess = ReturnType<typeof forkConstruct>
 
 /**
+ * Keeps each event of the port from now. The `subscribe` that it gives first gives these events to its listener.
+ */
+const keepEvents = (port: Port): Port['subscribe'] => {
+  const kept: HubEvent[] = []
+  const drop = port.subscribe((event) => kept.push(event))
+  return (listener) => {
+    drop()
+    const unsubscribe = port.subscribe(listener)
+    kept.splice(0).forEach(listener)
+    return unsubscribe
+  }
+}
+
+/**
  * Keeps the packages that only a new process loads, for one construct process.
  */
 const createRestartWatch = (options: ChildProcessLauncherOptions, start: ProductConstructStart) => {
   let check: () => void = () => undefined
-  let loaded: () => void = () => undefined
+  let loaded: (() => void) | undefined
+  // True when the last `scanned` came before `activate` and can call `loaded`.
+  let early = false
   const watch = {
     pending: [] as readonly string[],
     check: () => {
@@ -573,6 +599,12 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
     activate: (nextCheck: () => void, nextLoaded: () => void) => {
       check = nextCheck
       loaded = nextLoaded
+    },
+    reportEarly: () => {
+      if (early) {
+        early = false
+        loaded?.()
+      }
     },
     /**
      * Reads the packages at each `scanned` of the process.
@@ -587,6 +619,7 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
         if (scan.t !== 'scanned') {
           return
         }
+        early = false
         const packages = scriptPackages(folder)
         // A link out of the project stops the workbench, so it starts no restart.
         if (packages === undefined || outsideLinks(packages.root).length > 0) {
@@ -597,7 +630,11 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
         if (names.length > 0) {
           check()
         } else if (scan.loaded === true) {
-          loaded()
+          if (loaded === undefined) {
+            early = true
+          } else {
+            loaded()
+          }
         }
       })
     },
@@ -812,12 +849,15 @@ const servingConstruct = (
       forked.send({ t: 'resume', from: { seq: frozen.seq, state: frozen.state }, earlier: frozen.versions })
       await step(ready)
       const nextLink = await step(forked.openLink())
+      // The clock and the clients of the new process start at `serve`.
+      const subscribe = keepEvents(nextLink.ports[CONSTRUCT_MANAGER_READER_ID])
       await hold('serve')
       const serving = waitFor(forked.child, forked.stopped, 'serving')
       forked.send({ t: 'serve', port: Number(new URL(linkUrl).port) })
       const nextUrl = String((await step(serving)).linkUrl)
       forked.endStartLimit()
       const moved = servingConstruct(options, start, hooks, forked, nextLink, nextUrl, nextScans)
+      await options.holdServing?.(moved.construct)
 
       await stop()
       if (isClosing()) {
@@ -825,7 +865,7 @@ const servingConstruct = (
         return { ok: false, message: CLOSED }
       }
       moved.activate()
-      return { ok: true, construct: moved.construct }
+      return { ok: true, construct: moved.construct, subscribe }
     } catch (error) {
       await next?.kill()
       if (freezeSent && !isClosing() && !proc.finished) {
@@ -897,8 +937,11 @@ const servingConstruct = (
     activate: () => {
       active = true
       scans.activate(check, reportLoaded)
-      // The caller gets the construct before the first call of the hook.
-      setImmediate(check)
+      // The caller gets the construct before the first call of a hook.
+      setImmediate(() => {
+        check()
+        scans.reportEarly()
+      })
     },
   }
 }
@@ -911,8 +954,7 @@ export const childProcessLauncher =
   async (start, hooks = {}) => {
     const scans = createRestartWatch(options, start)
     const proc = forkConstruct(options, start, hooks, options.links, scans.check)
-    let link: RemoteLink
-    let linkUrl: string
+    let serving: ServingConstruct
     try {
       if (proc.child.pid === undefined) {
         throw new Error('The process of the construct did not start.')
@@ -922,18 +964,19 @@ export const childProcessLauncher =
       const ready = waitFor(proc.child, proc.stopped, 'ready')
       proc.send(proc.startMessage())
       await ready
-      link = await proc.openLink()
-      const serving = waitFor(proc.child, proc.stopped, 'serving')
+      const link = await proc.openLink()
+      const served = waitFor(proc.child, proc.stopped, 'serving')
       proc.send({ t: 'serve' })
-      linkUrl = String((await serving).linkUrl)
+      const linkUrl = String((await served).linkUrl)
       proc.endStartLimit()
+      serving = servingConstruct(options, start, hooks, proc, link, linkUrl, scans)
+      await options.holdServing?.(serving.construct)
     } catch (error) {
       await proc.kill()
       throw new Error(messageOf(error), { cause: error })
     }
-    const { construct, activate } = servingConstruct(options, start, hooks, proc, link, linkUrl, scans)
-    activate()
-    return construct
+    serving.activate()
+    return serving.construct
   }
 
 /**

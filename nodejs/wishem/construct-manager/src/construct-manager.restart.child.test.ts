@@ -6,16 +6,29 @@ import type { TimePart } from '@thrashplay/wishem-clock'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
 import type { FieldValue, Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
-import { createHub } from '@thrashplay/wishem-hub'
-import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
-import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { createHub, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import type { Hub, Input, Port, RemoteLink } from '@thrashplay/wishem-hub'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '@thrashplay/wishem-sample-product'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
 import type { ConstructEntry, ConstructList } from './construct-list.js'
 import { childProcessLauncher, inProcessLauncher } from './launchers.js'
-import type { ChildProcessLauncherOptions, LaunchHooks, ProductConstructLauncher } from './launchers.js'
+import type {
+  ChildProcessLauncherOptions,
+  LaunchedConstruct,
+  LaunchHooks,
+  ProductConstructLauncher,
+} from './launchers.js'
 import { processesOf, untilNone } from './script-host/host-test-support.js'
 import { addPackage, makeLayout } from './script-packages-support.js'
 import type { LayoutPackage } from './script-packages-support.js'
@@ -37,10 +50,31 @@ const COUNT_NOISE = `import { step } from 'noise'
 export default { 'time/advance': ({ count }) => ({ count: count + step() }) }
 `
 
+/**
+ * A promise that rejects when the wait is longer than `WAIT_MS`.
+ */
+const within = async <T>(promise: Promise<T>, what: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`timeout: ${what}`))
+        }, WAIT_MS)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const onDisk = <T>(promise: Promise<T>): Promise<T> => within(promise, 'a file step')
+
 let model: Model
 
 beforeAll(async () => {
-  model = (await readModelFolder(MODEL_FOLDER)).data as Model
+  model = (await onDisk(readModelFolder(MODEL_FOLDER))).data as Model
 })
 
 const until = (check: () => void) => vi.waitFor(check, { timeout: WAIT_MS, interval: 10 })
@@ -61,9 +95,50 @@ const countOf = (state: State): FieldValue | undefined =>
     .find((entity) => entity.id === SAMPLE_ENTITY)
     ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
+const colorOf = (state: State): FieldValue | undefined =>
+  (state.store as Model).entities
+    .find((entity) => entity.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD]
+
 const ticksOf = (state: State): number => (state.time as TimePart).ticks
 
 const advance: Input = { type: 'time/advance', payload: { ms: 50 } }
+const setRunning = (running: boolean): Input => ({ type: 'time/set-running', payload: { running } })
+const setProductCount = (value: number): Input =>
+  storeInputs('product').setField({ component: COUNTER_COMPONENT, field: COUNT_FIELD, value })
+const setProductColor = (value: string): Input =>
+  storeInputs('product').setField({ component: COLOR_COMPONENT, field: COLOR_FIELD, value })
+
+/**
+ * A hold of `holdServing` that waits only after `arm()`.
+ */
+const createHold = () => {
+  let armed = false
+  let reach: () => void = () => undefined
+  let release: () => void = () => undefined
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve
+  })
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return {
+    arm: () => {
+      armed = true
+    },
+    point: () => {
+      if (!armed) {
+        return Promise.resolve()
+      }
+      reach()
+      return released
+    },
+    reached: () => within(reached, 'the hold'),
+    release: () => {
+      release()
+    },
+  }
+}
 
 describe('the construct manager and a restart of a product construct', () => {
   let hub: Hub | undefined
@@ -74,10 +149,14 @@ describe('the construct manager and a restart of a product construct', () => {
   let loads: string[]
   let root = ''
   let scripts = ''
+  const clients: RemoteLink[] = []
 
   afterEach(async () => {
     try {
-      await manager?.close()
+      for (const client of clients.splice(0)) {
+        client.close()
+      }
+      await within(manager?.close() ?? Promise.resolve(), 'the close')
       expect(await untilNone(root, 9000)).toEqual([])
     } finally {
       manager = undefined
@@ -89,21 +168,23 @@ describe('the construct manager and a restart of a product construct', () => {
       if (hub?.status === 'running') {
         hub.stop()
       }
-      await rm(root, { recursive: true, force: true })
+      await onDisk(rm(root, { recursive: true, force: true }))
     }
-  }, 40_000)
+  }, 60_000)
 
   const save = async (code: string) => {
     const part = join(scripts, 'Count.part')
-    await writeFile(part, code)
-    await rename(part, join(scripts, 'Count.ts'))
+    await onDisk(writeFile(part, code))
+    await onDisk(rename(part, join(scripts, 'Count.ts')))
   }
 
   const install = async () => {
-    await addPackage(root, noise)
-    await writeFile(
-      join(root, 'product', 'package.json'),
-      JSON.stringify({ type: 'module', dependencies: { grain: '1.0.0', noise: '1.0.0' } }),
+    await onDisk(addPackage(root, noise))
+    await onDisk(
+      writeFile(
+        join(root, 'product', 'package.json'),
+        JSON.stringify({ type: 'module', dependencies: { grain: '1.0.0', noise: '1.0.0' } }),
+      ),
     )
   }
 
@@ -124,14 +205,14 @@ describe('the construct manager and a restart of a product construct', () => {
   }
 
   const makeRoot = async () => {
-    root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-manager-restart-')))
+    root = await onDisk(realpath(await onDisk(mkdtemp(join(tmpdir(), 'wishem-manager-restart-')))))
   }
 
   const setup = async (options: ChildProcessLauncherOptions = {}) => {
     await makeRoot()
-    await makeLayout(root, [grain])
+    await onDisk(makeLayout(root, [grain]))
     scripts = join(root, 'product', 'scripts')
-    await copyFile(SIDECAR, join(scripts, 'Count.script.json'))
+    await onDisk(copyFile(SIDECAR, join(scripts, 'Count.script.json')))
     await save(COUNT_PLAIN)
     attach(childProcessLauncher({ productScripts: scripts, ...options }))
   }
@@ -149,7 +230,7 @@ describe('the construct manager and a restart of a product construct', () => {
   const stateOf = () => construct().reader.read()
 
   const start = async () => {
-    expect((await tester.submit(constructInputs.start('play', { running: false }))).ok).toBe(true)
+    expect((await within(tester.submit(constructInputs.start('play', { running: false })), 'the start')).ok).toBe(true)
     await until(() => {
       expect(entry()?.status).toBe('running')
     })
@@ -159,7 +240,7 @@ describe('the construct manager and a restart of a product construct', () => {
    * Waits for the `lastSend` of the entry under the sequence number of the input.
    */
   const request = async (input: Input) => {
-    const result = await tester.submit(input)
+    const result = await within(tester.submit(input), input.type)
     expect(result.ok).toBe(true)
     const seq = result.ok ? result.seq : -1
     await until(() => {
@@ -179,7 +260,7 @@ describe('the construct manager and a restart of a product construct', () => {
    */
   const prepare = async () => {
     for (let tick = 0; tick < 40; tick++) {
-      expect(await construct().input.submit(advance)).toMatchObject({ ok: true })
+      expect(await within(construct().input.submit(advance), 'a tick')).toMatchObject({ ok: true })
     }
     await send(storeInputs().setField({ component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 57 }))
   }
@@ -223,10 +304,7 @@ describe('the construct manager and a restart of a product construct', () => {
     expect(ticksOf(stateOf())).toBe(40)
     expect(countOf(stateOf())).toBe(57)
 
-    const changed = await tester.submit(
-      storeInputs('product').setField({ component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 81 }),
-    )
-    expect(changed.ok).toBe(true)
+    expect((await within(tester.submit(setProductCount(81)), 'the change')).ok).toBe(true)
     await until(() => {
       expect(countOf(stateOf())).toBe(81)
     })
@@ -287,10 +365,133 @@ describe('the construct manager and a restart of a product construct', () => {
 
     const closing = manager?.close()
     release()
-    await closing
+    await within(closing ?? Promise.resolve(), 'the close during a restart')
 
     expect(restarts).toEqual([])
     expect(await untilNone(root, 9000)).toEqual([])
+  })
+
+  it('keeps each tick of the new process from before the swap', { timeout: TEST_MS }, async () => {
+    const hold = createHold()
+    await setup({ holdServing: hold.point })
+    await start()
+    await prepare()
+    await send(setRunning(true))
+    const old = construct()
+    const link = entry()?.link ?? ''
+    hold.arm()
+    await install()
+    await save(COUNT_NOISE)
+    await hold.reached()
+    try {
+      // The earlier process is frozen, so this is the state of the restart.
+      const ticks = ticksOf(old.reader.read())
+      const count = countOf(old.reader.read())
+
+      const channel = await within(webSocketChannel(new WebSocket(link)), 'the channel of play')
+      const client = await within(openLink(channel, [{ id: 'client', kind: 'input' }]), 'the link of play')
+      clients.push(client)
+      const port = client.ports.client
+      await until(() => {
+        expect(ticksOf(port.read())).toBeGreaterThanOrEqual(ticks + 3)
+      })
+      expect(await within(port.submit(setRunning(false)), 'the pause')).toMatchObject({ ok: true })
+      hold.release()
+      await until(() => {
+        expect(restarts).toEqual(['play'])
+      })
+
+      expect(entry()?.time).toBe('paused')
+      expect(await rewind(100_000)).toMatchObject({ ok: true })
+      expect(ticksOf(stateOf())).toBe(ticks)
+      expect(countOf(stateOf())).toBe(count)
+    } finally {
+      hold.release()
+    }
+  })
+
+  it('compares a later change with the product model of the restart', { timeout: TEST_MS }, async () => {
+    await setup()
+    await start()
+    const change = async (value: number) => {
+      expect((await within(tester.submit(setProductCount(value)), 'the change')).ok).toBe(true)
+      await until(() => {
+        expect(countOf(stateOf())).toBe(value)
+      })
+    }
+    await change(81)
+    await send(advance)
+    await change(90)
+    // The step back removes the change to 90 from the history, and gives the value to the construct again.
+    expect(await rewind(1)).toMatchObject({ ok: true })
+    expect(countOf(stateOf())).toBe(90)
+    await send(storeInputs().setField({ component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 57 }))
+    await install()
+    await save(COUNT_NOISE)
+    await until(() => {
+      expect(restarts).toEqual(['play'])
+    })
+
+    // The target is before each tick and change of the new process.
+    await send(setRunning(false))
+    const target = entry()?.lastSend?.result as { seq: number }
+    await send(advance)
+    await send({ type: 'hub/rewind', payload: { seq: target.seq } })
+    expect(countOf(stateOf())).toBe(57)
+
+    expect((await within(tester.submit(setProductColor('#123456')), 'the change of the color')).ok).toBe(true)
+    await until(() => {
+      expect(colorOf(stateOf())).toBe('#123456')
+    })
+    // The manager sends this input after each input of the change.
+    await send(setRunning(false))
+    expect(countOf(stateOf())).toBe(57)
+  })
+
+  it('drops the listener and the message of the earlier construct', { timeout: TEST_MS }, async () => {
+    await makeRoot()
+    const inProcess = inProcessLauncher()
+    let hooks: LaunchHooks | undefined
+    let earlier: LaunchedConstruct | undefined
+    attach(async (launchStart, launchHooks) => {
+      hooks = launchHooks
+      const first = await inProcess(launchStart, launchHooks)
+      const second = await inProcess(launchStart, launchHooks)
+      earlier = first
+      return {
+        ...first,
+        // Each change of the product is refused.
+        input: {
+          ...first.input,
+          submit: (input) =>
+            input.type.startsWith('store/') ?
+              Promise.resolve({ ok: false, reason: 'invalid', problems: [{ message: 'refused' }] })
+            : first.input.submit(input),
+        },
+        restart: () =>
+          Promise.resolve({ ok: true, construct: second, subscribe: (listener) => second.reader.subscribe(listener) }),
+      }
+    })
+    await start()
+    try {
+      expect((await within(tester.submit(setProductCount(81)), 'the change')).ok).toBe(true)
+      await until(() => {
+        expect(entry()?.message).toBe('refused')
+      })
+
+      hooks?.onRestartWanted?.(['noise'])
+      await until(() => {
+        expect(restarts).toEqual(['play'])
+      })
+      expect(entry()?.message).toBeUndefined()
+
+      // The earlier construct runs on here, so it can still give an event.
+      expect(await within((earlier as LaunchedConstruct).input.submit(advance), 'a tick')).toMatchObject({ ok: true })
+      expect(await rewind(1)).toMatchObject({ ok: false, reason: 'invalid' })
+    } finally {
+      // The manager closes only the new construct.
+      await within((earlier as LaunchedConstruct).close(), 'the close of the earlier construct')
+    }
   })
 
   it('calls onLoaded for a load that needs no new process', { timeout: TEST_MS }, async () => {
@@ -316,7 +517,7 @@ describe('the construct manager and a restart of a product construct', () => {
 
     const stopped = tester.submit(constructInputs.stop('play'))
     hooks?.onRestartWanted?.(['noise'])
-    await stopped
+    await within(stopped, 'the stop')
     await until(() => {
       expect(entry()?.status).toBe('stopped')
     })

@@ -230,15 +230,15 @@ The launcher calls `onRestartWanted(names)` when names wait and each condition i
 
 The launcher checks at each `scanned`, at the end of each task, and at each change of the part `tasks` or `update`. It calls the hook at most one time until `restart()` ends. An install alone makes no call: the call needs a load of the scripts.
 
-The launcher calls `onLoaded()` after a `scanned` of a load that succeeded, when no name needs a new process and each condition is true. A play-test launch makes no call.
+The launcher calls `onLoaded()` after a `scanned` of a load that succeeded, when no name needs a new process and each condition is true. For a `scanned` before the launch or the restart resolves, the call comes after that, and only for the last `scanned`. A play-test launch makes no call.
 
 `restart()` forks a new process (N), moves the state of the earlier process (O) to it, and closes O. It never rejects.
 
-| Result                         | Cause                                                     | Effect                                                                                                   |
-| ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `{ ok: true, construct }`      | N serves.                                                 | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends.                    |
-| `{ ok: false, waiting: true }` | A task runs or a fault is held.                           | O goes on. The names wait, and the launcher checks the conditions again.                                 |
-| `{ ok: false, message }`       | N fails, O ends, or `close()` of the construct is called. | N ends. The names are removed, except names of a `scanned` after the restart start. A running O goes on. |
+| Result                               | Cause                                                     | Effect                                                                                                                                                                           |
+| ------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ ok: true, construct, subscribe }` | N serves.                                                 | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends. `subscribe` adds a listener to `construct.reader` that first gets each earlier event of N. |
+| `{ ok: false, waiting: true }`       | A task runs or a fault is held.                           | O goes on. The names wait, and the launcher checks the conditions again.                                                                                                         |
+| `{ ok: false, message }`             | N fails, O ends, or `close()` of the construct is called. | N ends. The names are removed, except names of a `scanned` after the restart start. A running O goes on.                                                                         |
 
 - The limit `processStartMs` applies to N until `starting`. The limit `startMs` then applies until `serving`, also to the answer of O to `freeze`.
 - No tick runs and no client of the link is connected from `freeze` until a process serves.
@@ -246,7 +246,7 @@ The launcher calls `onLoaded()` after a `scanned` of a load that succeeded, when
 - N gets new package read paths. The restart calls `onLine`, `onRestartWanted`, and `onLoaded` of the launch, not `onProcess`.
 - A play-test launch has no `restart`.
 
-The options `holdFreeze` and `holdRestart` are for tests.
+The options `holdFreeze`, `holdRestart`, and `holdServing` are for tests.
 
 ### The messages of a state move
 

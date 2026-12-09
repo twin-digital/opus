@@ -101,6 +101,8 @@ const within = async <T>(promise: Promise<T>, what: string): Promise<T> => {
   }
 }
 
+const onDisk = <T>(promise: Promise<T>): Promise<T> => within(promise, 'a file step')
+
 const until = (check: () => void) => vi.waitFor(check, { timeout: WAIT_MS, interval: 5 })
 
 const canListen = (port: number) =>
@@ -134,7 +136,7 @@ describe('a product construct process that starts again', () => {
   const links: RemoteLink[] = []
 
   beforeAll(async () => {
-    model = (await readModelFolder(MODEL_FOLDER)).data as Model
+    model = (await onDisk(readModelFolder(MODEL_FOLDER))).data as Model
   })
 
   afterEach(async () => {
@@ -151,28 +153,28 @@ describe('a product construct process that starts again', () => {
       }),
     )
     if (folder !== '') {
-      await rm(folder, { recursive: true, force: true })
+      await onDisk(rm(folder, { recursive: true, force: true }))
       folder = ''
     }
-  })
+  }, 60_000)
 
   /**
    * Writes a code file in one step, so the watch reads no part of a file.
    */
   const save = async (name: string, code: string) => {
     const part = join(folder, `${name}.part`)
-    await writeFile(part, code)
-    await rename(part, join(folder, name))
+    await onDisk(writeFile(part, code))
+    await onDisk(rename(part, join(folder, name)))
   }
 
   const makeFolder = async () => {
-    folder = await realpath(await mkdtemp(join(tmpdir(), 'wishem-process-restart-')))
-    await cp(SAMPLE_SCRIPTS, folder, { recursive: true })
+    folder = await onDisk(realpath(await onDisk(mkdtemp(join(tmpdir(), 'wishem-process-restart-')))))
+    await onDisk(cp(SAMPLE_SCRIPTS, folder, { recursive: true }))
     await save('Count.ts', countCode(1))
     await save('Color.ts', TASK_CODE)
   }
 
-  const digestOf = async () => (await readScriptDigests(folder)).digest
+  const digestOf = async () => (await within(readScriptDigests(folder), 'the digests')).digest
 
   const spawn = (variables: NodeJS.ProcessEnv = {}) => {
     const { execArgv, env } = scriptProcessOptions(folder, { link: true, slots: true })

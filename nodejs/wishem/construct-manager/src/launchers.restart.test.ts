@@ -459,6 +459,76 @@ export default {
     expect(opened.calls).toEqual([['grain']])
   })
 
+  /**
+   * Saves a `Count.ts` that loads, and waits until the launcher has the `scanned` of the construct.
+   */
+  const loadIn = async (construct: LaunchedConstruct, code: string) => {
+    const { version } = updateOf(construct)
+    await save('Count.ts', code)
+    await until(() => {
+      expect(updateOf(construct).version).toBe(version + 1)
+    })
+    await barrier(construct)
+  }
+
+  it('calls onLoaded for a load before the launch resolves', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const opened = await open({ holdServing: (construct) => loadIn(construct, `// early\n${COUNT_PLAIN}`) })
+
+    await until(() => {
+      expect(opened.loads()).toBe(1)
+    })
+  })
+
+  it('calls no onLoaded when a later load before the launch resolves fails', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const opened = await open({
+      holdServing: async (construct) => {
+        await loadIn(construct, `// early\n${COUNT_PLAIN}`)
+        await save('Count.ts', 'export default {')
+        await until(() => {
+          expect(updateOf(construct).reloadError).not.toBeNull()
+        })
+        await barrier(construct)
+      },
+    })
+    await barrier(opened.construct)
+
+    expect(opened.loads()).toBe(0)
+  })
+
+  it('calls onLoaded for a load of the new process before the restart ends', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let during: (construct: LaunchedConstruct) => Promise<void> = () => Promise.resolve()
+    const opened = await open({ holdServing: (construct) => during(construct) })
+    await wantNoise(opened)
+    during = (construct) => loadIn(construct, countOfNoise('during'))
+
+    await restarted(opened.construct)
+
+    await until(() => {
+      expect(opened.loads()).toBe(1)
+    })
+  })
+
+  it('calls for a package that the new process finds before the restart ends', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let during: (construct: LaunchedConstruct) => Promise<void> = () => Promise.resolve()
+    const opened = await open({ holdServing: (construct) => during(construct) })
+    await wantNoise(opened)
+    during = async (construct) => {
+      await install({ ...grain, version: '2.0.0' }, 'noise')
+      await loadIn(construct, countOfNoise('during'))
+    }
+
+    await restarted(opened.construct)
+
+    await until(() => {
+      expect(opened.calls).toEqual([['noise'], ['grain']])
+    })
+    expect(opened.loads()).toBe(0)
+  })
+
   it('waits for the end of a task, and then calls with no save', { timeout: TEST_MS }, async () => {
     await makeProject()
     const opened = await open()
