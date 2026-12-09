@@ -7,6 +7,10 @@ export interface ProjectPaths {
   productModel: string
   productViews: string
   /**
+   * The folder `product/tests`, also when it does not exist.
+   */
+  productTests: string
+  /**
    * The folder `product/scripts`. Absent when it does not exist.
    */
   productScripts?: string
@@ -50,6 +54,7 @@ export const projectPaths = (folder: string): ProjectPaths => {
     workbenchModel: join(root, 'workbench', 'model'),
     productModel: join(root, 'product', 'model'),
     productViews: join(root, 'product', 'views', 'react'),
+    productTests: join(root, 'product', 'tests'),
     ...(isFolder(productScripts) ? { productScripts } : {}),
     ...(isFolder(workbenchScripts) ? { workbenchScripts } : {}),
   }

@@ -1123,7 +1123,7 @@ const realRunner = (root) => {
       // A group of its own: the signals reach heavy.mjs only from this process.
       child = spawn(process.execPath, [HEAVY, ...command], {
         cwd: root,
-        env: { ...process.env, [RUN_MARK]: mark },
+        env: { ...process.env, [RUN_MARK]: mark, WISHEM_UI_GATE: '1' },
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: true,
       })

@@ -47,6 +47,7 @@
   "dependencies": {
     "@modelcontextprotocol/node": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
+    "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
@@ -57,7 +58,6 @@
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@modelcontextprotocol/client": "catalog:",
-    "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",

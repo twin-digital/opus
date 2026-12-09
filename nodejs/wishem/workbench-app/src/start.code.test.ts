@@ -2,6 +2,7 @@
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -239,6 +240,27 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
       const paths = Object.keys((await partOf('product-code')) as CodePart)
       expect(paths).toContain('views/Count.tsx')
       expect(paths.filter((path) => !path.startsWith('views/'))).toEqual([])
+    })
+
+    it('holds only the product tests when the product has only a tests folder', async () => {
+      const tests = join(folder, 'product-tests')
+      mkdirSync(tests)
+      writeFileSync(join(tests, 'count-adds-one.playtest.json'), '{}\n')
+      writeFileSync(join(tests, 'notes.txt'), 'notes')
+      await run({ product: dirs.product, productTests: tests })
+      expect(Object.keys((await partOf('product-code')) as CodePart)).toEqual(['tests/count-adds-one.playtest.json'])
+    })
+
+    it('holds the tests with the scripts and the views of the product, and keeps the workbench code apart', async () => {
+      const tests = join(folder, 'product-tests')
+      mkdirSync(tests)
+      writeFileSync(join(tests, 'count-adds-one.playtest.json'), '{}\n')
+      await run(withProduct({ productTests: tests }))
+      const paths = Object.keys((await partOf('product-code')) as CodePart)
+      expect(paths).toEqual(
+        expect.arrayContaining(['scripts/Count.ts', 'views/Count.tsx', 'tests/count-adds-one.playtest.json']),
+      )
+      expect(Object.keys((await partOf('code')) as CodePart).filter((path) => path.startsWith('tests/'))).toEqual([])
     })
 
     it('has no product-code with a product that has no code folder', async () => {

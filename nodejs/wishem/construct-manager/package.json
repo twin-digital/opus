@@ -48,7 +48,8 @@
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
-    "@thrashplay/wishem-update": "workspace:*"
+    "@thrashplay/wishem-update": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
