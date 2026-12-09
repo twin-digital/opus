@@ -108,17 +108,19 @@ The numbers depend on the computer and its load.
 pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md
 ```
 
-The script `bench:report` reads the 9 result files of `--in` and writes the Markdown file of `--out`. The two options are necessary. A relative path starts at the folder of the package. The report holds the computer and the versions, a table of the tick time, a table of the frame time, three limit lines, and three lines of the held work (`src/report.ts`). The current report is [smooth-motion-measurement.md](../docs/milestones/smooth-motion-measurement.md).
+The script `bench:report` reads the 9 result files of `--in` and writes the Markdown file of `--out`. The two options are necessary. A relative path starts at the folder of the package. The report holds the computer and the versions, a table of the tick time, a table of the frame time (the tick commit, the frame commit, and the motion of each page), three limit lines, and two lines of the held work (`src/report.ts`). The current report is [smooth-motion-measurement.md](../docs/milestones/smooth-motion-measurement.md).
 
-| Limit     | It passes when                                                        |
-| --------- | --------------------------------------------------------------------- |
-| 1, tick   | The 95th percentile with one link client is below 4 ms at each step   |
-| 2, frame  | The 95th percentile of the production page is below 8 ms at each step |
-| 3, motion | The step of 16 ms passes the limits 1 and 2                           |
+| Limit     | It passes when                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 1, tick   | The 95th percentile with one link client is below 4 ms at each step                                                                   |
+| 2, frame  | The 95th percentile of the tick commit plus the 95th percentile of the frame commit of the production page is below 8 ms at each step |
+| 3, motion | The larger 95th percentile of the motion of the production page and of the development page is 2 logical pixels or less at each step  |
 
-A tick of a production case that is not valid gives the limit 2 `not valid` in place of `pass`. Then the limit 3 is not decided. The limit 3 is also not decided when the limit 2 fails and the step of 16 ms is not valid.
+The line of the limit 2 gives the worst step with its two parts. A sub-line gives the same values for the development page (the stage). The sub-line decides no limit. The limit 3 does not depend on the limits 1 and 2.
 
-A case can have more runs. Put each one in a folder `run-<n>` of the folder of the results, for example with `--out .results/run-2`. The report keeps the run with the median 95th percentile and gives the number of runs.
+A tick of a production case that is not valid gives the limit 2 `not valid` in place of `pass`. A case of either page with no motion sample gives the limit 3 `not decided (no motion at <step> ms)`. Each of these two results gives exit code 1.
+
+A case can have more runs. Put each one in a folder `run-<n>` of the folder of the results, for example with `--out .results/run-2`. The report keeps the run with the median value of the limit 2 (the 95th percentile of the tick time for a tick case) and gives the number of runs. Run a case two more times when a value is from 75 % to 125 % of its limit, also for the motion.
 
 | Exit code | Meaning                                                                                               |
 | --------- | ----------------------------------------------------------------------------------------------------- |

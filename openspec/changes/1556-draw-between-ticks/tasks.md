@@ -73,9 +73,9 @@ Read: design.md D7, "Examples", "Tests and fixtures"; spec `wishem/bench/tick-fr
 Files: `bench/src/report.ts`, `bench/src/report.test.ts`, `bench/scripts/report.ts` (only when the lines change), `bench/README.md` (the table of the limits and the report), `.changeset/1556-05-bench-movers.md`, `.changeset/1556-05-bench-motion.md`, `.changeset/1556-05-bench-limits.md`
 Interfaces: consumes the result files of Task 5.
 
-- [ ] 6.1 Write the tests of each scenario of the requirements of the report first, with fixture results. Show the failing run.
-- [ ] 6.2 Change `report.ts` (D7): the frame table, the limit 2 with its sub-line of the development page, the limit 3 from the worse of the two pages, the held work with two lines, and the text of the definitions. The run with the median value of the limit 2 is kept.
-- [ ] 6.3 Update the README. Add the three changesets (minor of `@thrashplay/wishem-bench` each): `x` and `y` of a mover are smooth; the frame case measures the frame commit and the motion; the report decides the limits 2 and 3 from them. Run build, typecheck, lint, and test of `@thrashplay/wishem-bench`.
+- [x] 6.1 Write the tests of each scenario of the requirements of the report first, with fixture results. Show the failing run.
+- [x] 6.2 Change `report.ts` (D7): the frame table, the limit 2 with its sub-line of the development page, the limit 3 from the worse of the two pages, the held work with two lines, and the text of the definitions. The run with the median value of the limit 2 is kept.
+- [x] 6.3 Update the README. Add the three changesets (minor of `@thrashplay/wishem-bench` each): `x` and `y` of a mover are smooth; the frame case measures the frame commit and the motion; the report decides the limits 2 and 3 from them. Run build, typecheck, lint, and test of `@thrashplay/wishem-bench`.
 
 ## Task 7: The moving ball on the stage
 
