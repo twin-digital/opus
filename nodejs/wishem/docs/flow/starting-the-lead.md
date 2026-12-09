@@ -82,3 +82,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 1. Read `/workspace/.agent/wishem/main/autonomous-flow.md`, then [subagents](subagents.md), [briefs-and-reviews](briefs-and-reviews.md), and [rulings](rulings.md).
 2. Start `resource-log.mjs` in the background, and run `state.mjs`.
 3. Do the open steps of the block "Lead now" of the lead sheet.
+4. At each session start (new session, resume, and compact), create the two crons (R-022). A cron of a session ends with the session.
+   - A pace-check cron each 4 hours. It runs `token-log.mjs`.
+   - A heartbeat cron each hour. It reads the mail and runs `due.mjs lines`. It does each item in the words of its file, except an item whose file says `For the concierge only`. It then runs `due.mjs done <id>` for each item that it did (R-024).
+5. End a turn only when a cron, a `ScheduleWakeup`, or a running background job will wake the lead (R-023).

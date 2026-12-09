@@ -170,3 +170,34 @@ test('a cancelled run of main gives exit code 0', async () => {
     code: 0,
   })
 })
+
+test('an unexpected error ends with exit code 1 and one line', async () => {
+  const { deps } = make({
+    writeLog: () => {
+      throw new Error('disk full')
+    },
+  })
+  const result = await land(ARGS, deps)
+  assert.deepEqual(result, { output: 'LAND 7 FAILED: disk full', code: 1 })
+})
+
+test('a watch result with an unknown state and no jobs ends with exit code 1 and one line', async () => {
+  const { deps } = make({ watch: async () => ({ state: 'timeout', lines: [] }) })
+  const result = await land(ARGS, deps)
+  assert.equal(result.code, 1)
+  assert.equal(result.output.split('\n').length, 1)
+  assert.match(result.output, /run 555 timeout; log /)
+})
+
+test('a merge that is not done, a failed watch, and a failed after-merge each end with exit code 1', async () => {
+  for (const over of [
+    { merge: async () => false },
+    { merge: async () => Promise.reject(new Error('refused')) },
+    { watch: async () => Promise.reject(new Error('net')) },
+    { after: async () => ({ output: 'after-merge failed', code: 1 }) },
+  ]) {
+    const result = await land(ARGS, make(over).deps)
+    assert.equal(result.code, 1)
+    assert.equal(result.output.split('\n').length, 1)
+  }
+})
