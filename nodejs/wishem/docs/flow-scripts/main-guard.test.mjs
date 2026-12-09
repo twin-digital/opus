@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { describe, test } from 'node:test'
 
 const here = import.meta.dirname
@@ -18,7 +18,8 @@ describe('isMain', () => {
       )
       const link = join(dir, 'link.mjs')
       symlinkSync(script, link)
-      const out = (file) => spawnSync(process.execPath, [file], { encoding: 'utf8', cwd: dir }).stdout.trim()
+      const out = (file) =>
+        spawnSync(process.execPath, [file], { encoding: 'utf8', cwd: dir, timeout: 10_000 }).stdout.trim()
       assert.equal(out(script), 'true')
       assert.equal(out(link), 'true')
       const importer = join(dir, 'importer.mjs')
@@ -32,10 +33,11 @@ describe('isMain', () => {
 
 describe('the scripts', () => {
   test('no script compares import.meta.url with pathToFileURL(process.argv[1])', () => {
-    const bad = readdirSync(here).filter(
+    const bad = readdirSync(here, { recursive: true }).filter(
       (f) =>
         f.endsWith('.mjs') &&
         !f.endsWith('.test.mjs') &&
+        !f.split(sep).includes('node_modules') &&
         /pathToFileURL\(\s*(realpathSync\()?process\.argv/.test(readFileSync(join(here, f), 'utf8')),
     )
     assert.deepEqual(bad, [])

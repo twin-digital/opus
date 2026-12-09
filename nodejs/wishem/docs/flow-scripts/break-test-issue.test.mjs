@@ -1,7 +1,7 @@
 // Usage: node --test break-test-issue.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -660,13 +660,20 @@ describe('the command line', () => {
     try {
       for (const file of ['break-test-issue.mjs', 'main-guard.mjs', 'board.mjs', 'rate-limit.mjs'])
         copyFileSync(join(import.meta.dirname, file), join(copy, file))
+      const bin = join(copy, 'bin')
+      mkdirSync(bin)
+      writeFileSync(join(bin, 'gh'), "#!/bin/sh\necho 'gh stub' >&2\nexit 1\n")
+      chmodSync(join(bin, 'gh'), 0o755)
       const run = (cwd) =>
         spawnSync(process.execPath, [join(copy, 'break-test-issue.mjs'), '--change', '--pr', '1', '--dry'], {
           cwd,
           encoding: 'utf8',
-          env: { ...process.env, PATH: dirname(process.execPath) + ':/usr/bin:/bin' },
+          timeout: 10_000,
+          env: { ...process.env, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` },
         })
-      assert.doesNotMatch(run(import.meta.dirname).stderr, /not a git repository/)
+      const inRepo = run(import.meta.dirname).stderr
+      assert.doesNotMatch(inRepo, /not a git repository/)
+      assert.match(inRepo, /gh stub/)
       assert.match(run(plain).stderr, /not a git repository/)
     } finally {
       rmSync(copy, { recursive: true, force: true })
