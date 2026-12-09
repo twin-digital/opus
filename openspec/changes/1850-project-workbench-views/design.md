@@ -48,7 +48,16 @@ The workbench code storage then holds only the project folder. The views folder 
 ### D4: The tests
 
 - Unit tests (`project-paths.test.ts`, `new-project.test.ts`, `workbench.test.ts`): the field, the folder of a new project, the options, and the make of the folder by `runWorkbenchCommand` for an earlier project.
-- The guide test `tests/project.guide.test.ts` of the installed workbench: step 12 has the name `step 12: a rewind restores a view of the project and does not write the installed workbench`. The test writes a view `Note` (sidecar and code, for a component type of the workbench model, for example the one of `AppBar`) into `workbench/views/react/` of the project before the mark. It edits `Note.tsx` and `AppBar.tsx` of the installed workbench, rewinds, and checks: `Note.tsx` has its first bytes, `AppBar.tsx` keeps the edit, the part `code` has no key of the installed workbench, and the folder of the installed workbench has no other change. The start lines of step 1 hold `wishem: workbench views <project>/workbench/views/react`. A `writeView` through the tool server writes `Note` into the project folder, and `/@wishem/workbench-views.json` lists it.
+- The guide test `tests/project.guide.test.ts` of the installed workbench:
+  - The start lines of step 1 hold `wishem: workbench views <project>/workbench/views/react`.
+  - A `writeView` through the tool server writes `Note` into the project folder, and `/@wishem/workbench-views.json` lists it. `Note` uses the component type of `AppBar`, because the workbench model has only that component type.
+  - Step 12 has the name `step 12: a rewind restores a view of the project and does not write the installed workbench`. Step 12 uses the `Note` of the `writeView`. It does not write its own `Note`. Before the mark, it waits until the part `code` holds `Note`. It edits `Note.tsx` of the project and `AppBar.tsx` of the installed workbench, rewinds, and checks: `Note.tsx` has its first bytes, `AppBar.tsx` keeps the edit, the part `code` has no key of the installed workbench, and the folder of the installed workbench has no other change.
+  - Each new wait (`Note` in the part `code` before the mark, the result of `writeView`, the list of `/@wishem/workbench-views.json`) has its own limit from `VIEW_MS`. Each limit is at least 3 times the measured time and less than the timeout of its step. Step 12 keeps the timeout `140_000`, and the sum of its waits is less than that timeout.
+  - Step 12 keeps the `sub.after` calls that send `SIGKILL` and the `finally` that restores `AppBar.tsx`. The `finally` also removes `Note.tsx` and `Note.view.json` of the project.
+  - The agent that holds the one UI test run (or the gate runner) runs `tests/project.guide.test.ts` five times before the final review. All five runs pass.
+  - No step of the guide test loads the page. Thus the `Note` for the component type of `AppBar` replaces the app bar on no page.
+- The scenario "The built-in views stay" of `wishem/distribution/project` has the test `mergeViews` "replaces the built-in view of a component type with the project view and keeps the others" of `workbench-app/src/view-guard.test.tsx`. The change adds no page test for it.
+- The scenario "A project of an earlier version" of `wishem/distribution/project` has only a unit test of `runWorkbenchCommand` (Task 2.2). No guide step starts a project of an earlier version in a real process.
 - The test `start.code.test.ts` (or the test that covers `writeViews: false` in `workbench-app`) covers the modified requirement of `wishem/workbench/code-state`. Task 2 checks that a test exists for it, and adds one only if none exists.
 
 ## Interfaces
@@ -121,6 +130,7 @@ The error case is not new: a folder that is not a project gives `wishem: /home/a
 | Package                                | Published | Bump  | Why                                                                      |
 | -------------------------------------- | --------- | ----- | ------------------------------------------------------------------------ |
 | `@thrashplay/wishem-workbench-archive` | private   | minor | `wishem new` and `wishem workbench` give a writable project views folder |
+| `@thrashplay/wishem-docs-check`        | private   | patch | dependent of `@thrashplay/wishem`                                        |
 
 No published package changes. The docs in `nodejs/wishem/docs` belong to no package.
 
@@ -129,6 +139,8 @@ No published package changes. The docs in `nodejs/wishem/docs` belong to no pack
 - [A project view for the component type of `AppBar` replaces the built-in app bar] → This is the merge rule of the page (`mergeViews`). The designer guide says it.
 - [`readView` of `AppBar` for the target `workbench` finds no view, because the built-in views are in no code storage of `wishem workbench`] → Accepted. The agent can still write a project view for the component type of `AppBar`. A read of the built-in views is a separate issue.
 - [A rewind cannot undo a hand edit of the installed workbench] → Accepted, as before: the installed workbench is not the place for edits.
+- [Bug #1761: in a fresh worktree, the lint of `workbench-archive` gives 8 `no-unsafe-*` errors before its build] → Run the build of `@thrashplay/wishem-workbench-archive` before its lint. The change does not fix #1761.
+- [Bug #1842 (the generator view that the agent writes has no style) and bug #1843 (Enter does not save the prompt) are in the panels that the agent writes] → Not changed by this change.
 
 ## Migration Plan
 

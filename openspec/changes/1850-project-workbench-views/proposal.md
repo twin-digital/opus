@@ -32,5 +32,5 @@ None.
 ## Impact
 
 - `nodejs/wishem/workbench-archive` (private): `src/launcher/project-paths.ts`, `src/launcher/new-project.ts`, `src/launcher/workbench.ts`, their unit tests, `tests/project.guide.test.ts`, `README.md`.
-- `nodejs/wishem/docs`: `designer-guide.md`, `architecture/README.md`, `milestones/static-sprite-pipeline.md`, `milestones/static-sprite-pipeline/launch.mjs` (removed).
+- `nodejs/wishem/docs`: `designer-guide.md`, `architecture/README.md` (the paragraph of `wishem workbench`, the rows "Workbench process", "Views folders", and "Wishem command process"; `architecture/render.mjs` only if the card "Views folders" changes), `milestones/static-sprite-pipeline.md`, `milestones/static-sprite-pipeline/launch.mjs` (removed).
 - No change in `workbench-app`: the start already supports a project views folder (`--views`).
