@@ -315,12 +315,14 @@ export const fileSeries = (stateDir, now = Date.now()) => {
     2 * 60_000,
     since,
   )
-  const heavyRows = readCsv(join(stateDir, 'heavy-log.csv')).map((row) => ({
-    ...row,
-    failed: Number(row.exit) ? 1 : 0,
-    wait_s: Number(row.wait_ms) / 1000,
-    run_s: Number(row.run_ms) / 1000,
-  }))
+  const heavyRows = readCsv(join(stateDir, 'heavy-log.csv'))
+    .filter((row) => row.slot !== 'stopped')
+    .map((row) => ({
+      ...row,
+      failed: Number(row.exit) ? 1 : 0,
+      wait_s: Number(row.wait_ms) / 1000,
+      run_s: Number(row.run_ms) / 1000,
+    }))
   const heavy = bucketMeans(heavyRows, ['wait_s', 'run_s', 'failed'], HOUR, since)
   const compacts = readCsv(join(stateDir, 'compacts.csv'))
     .filter((row) => Date.parse(row.time) >= since)

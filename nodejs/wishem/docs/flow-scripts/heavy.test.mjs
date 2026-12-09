@@ -684,3 +684,32 @@ test('a light run ends at the time limit with exit code 124 and leaves no proces
   const info = readInfo(infoFile)
   assert.ok(await waitFor(() => !alive(info.pid)), 'the holder ended')
 })
+
+const SLEEP = [process.execPath, '-e', 'setTimeout(() => {}, 30000)']
+const logRows = (folder) =>
+  readFileSync(join(folder, 'heavy-log.csv'), 'utf8')
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((line) => line.split(','))
+
+test('a timer that fires late writes a stopped row and takes the stop out of the run time', async () => {
+  const folder = mkdtempSync(join(base, 'state-'))
+  const result = await runHeavy(SLEEP, { WISHEM_STATE_DIR: folder, WISHEM_HEAVY_TEST_JUMP_MS: '3600000' })
+  assert.equal(result.code, 124)
+  const [run, stopped, ...rest] = logRows(folder)
+  assert.equal(rest.length, 0)
+  assert.equal(run[4], '124')
+  assert.ok(Number(run[3]) < 30_000, `run_ms ${run[3]}`)
+  assert.equal(stopped[1], 'stopped')
+  assert.ok(Number(stopped[3]) >= 3_500_000, `stopped run_ms ${stopped[3]}`)
+})
+
+test('a timer that fires on time writes no stopped row', async () => {
+  const folder = mkdtempSync(join(base, 'state-'))
+  const result = await runHeavy(SLEEP, { WISHEM_STATE_DIR: folder })
+  assert.equal(result.code, 124)
+  const rows = logRows(folder)
+  assert.equal(rows.length, 1)
+  assert.ok(Number(rows[0][3]) >= 1_500)
+})

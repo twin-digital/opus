@@ -23,7 +23,8 @@
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
 // no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for each part.
 // Any other call exits 2 with no run and no slot, and logs the slot `refused`.
-// Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
+// Each call appends one line to /workspace/.agent/wishem/heavy-log.csv. A run whose time limit timer fired more than
+// 30 seconds late (the host stopped) has its run_ms reduced by the delay, and one more line with the slot `stopped` and the delay as run_ms.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -203,6 +204,12 @@ if (process.env.WISHEM_UI_GATE !== '1' && isFullUiRun()) {
 
 const TIMEOUT_MS = Number.parseInt(process.env.WISHEM_HEAVY_TIMEOUT_MS ?? '', 10) || 140_000
 const KILL_MS = Number.parseInt(process.env.WISHEM_HEAVY_KILL_MS ?? '', 10) || 10_000
+// A time limit timer that fires more than LATE_MS after its time means that the host stopped. The run gets a `stopped` row.
+const LATE_MS = Number.parseInt(process.env.WISHEM_HEAVY_LATE_MS ?? '', 10) || 30_000
+// Only a test sets this: the clock jumps by this many ms when the command starts.
+let skew = 0
+const now = () => Date.now() + skew
+let stoppedMs = 0
 const RUN_ID = randomBytes(8).toString('hex')
 const MARK_NAME = 'WISHEM_HEAVY_RUN'
 const OUTER_IDS = (process.env[MARK_NAME] ?? '').split(',').filter(Boolean)
@@ -287,10 +294,14 @@ const runInSlot = (slot, env) =>
         // The group ended.
       }
     }
+    const timerSetAt = now()
+    skew = Number.parseInt(process.env.WISHEM_HEAVY_TEST_JUMP_MS ?? '', 10) || 0
     let timedOut = false
     let received
     let killTimer
     const timer = setTimeout(() => {
+      const late = now() - timerSetAt - TIMEOUT_MS
+      if (late > LATE_MS) stoppedMs = late
       timedOut = true
       signalGroup('SIGTERM')
       killTimer = setTimeout(() => signalGroup('SIGKILL'), KILL_MS)
@@ -346,10 +357,12 @@ const deadline = start + WAIT_MS
 const names = light ? lanes : slots
 for (;;) {
   for (const [index, slot] of names.entries()) {
-    const began = Date.now()
+    const began = now()
     const status = await runInSlot(slot, env)
     if (status !== BUSY) {
-      log(light ? 'light' : index + 1, began - start, Date.now() - began, status, slots.length)
+      const slotName = light ? 'light' : index + 1
+      log(slotName, began - start, now() - began - stoppedMs, status, slots.length)
+      if (stoppedMs > 0) log('stopped', 0, stoppedMs, 0, slots.length)
       process.exit(status)
     }
   }
