@@ -70,6 +70,11 @@ import { step } from 'noise'
 export default { 'time/advance': ({ count }) => ({ count: count + step() }) }
 `
 
+/**
+ * A hold that the restart leaves before this limit.
+ */
+const heldForGood = () => within(new Promise<never>(() => undefined), 'the hold', SLOW_RESTART_MS)
+
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
@@ -94,6 +99,8 @@ const within = async <T>(promise: Promise<T>, what: string, limit = WAIT_MS): Pr
     clearTimeout(timer)
   }
 }
+
+const onDisk = <T>(promise: Promise<T>): Promise<T> => within(promise, 'a file step')
 
 const until = (check: () => void) => vi.waitFor(check, { timeout: WAIT_MS, interval: 10 })
 
@@ -163,7 +170,7 @@ const startGate = async () => {
     armed.delete(name)
     keep(response)
   })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await within(new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve)), 'the listen of the gate')
   return {
     url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
     arm: (name: string) => {
@@ -201,7 +208,7 @@ describe('the restart of a product construct', () => {
   const servers: NetServer[] = []
 
   beforeAll(async () => {
-    model = (await readModelFolder(MODEL_FOLDER)).data as Model
+    model = (await onDisk(readModelFolder(MODEL_FOLDER))).data as Model
   })
 
   afterEach(async () => {
@@ -221,8 +228,8 @@ describe('the restart of a product construct', () => {
           await free(server)
         }
       }
-      await gate.close()
-      await rm(root, { recursive: true, force: true })
+      await within(gate.close(), 'the close of the gate')
+      await onDisk(rm(root, { recursive: true, force: true }))
     }
   }, 40_000)
 
@@ -231,8 +238,8 @@ describe('the restart of a product construct', () => {
    */
   const save = async (name: string, code: string) => {
     const part = join(scripts, `${name}.part`)
-    await writeFile(part, code)
-    await rename(part, join(scripts, name))
+    await onDisk(writeFile(part, code))
+    await onDisk(rename(part, join(scripts, name)))
   }
 
   const colorCode = () => `const task = (handler) =>
@@ -250,11 +257,11 @@ export default {
 
   const makeProject = async (packages: readonly LayoutPackage[] = [grain], count = COUNT_PLAIN) => {
     gate = await startGate()
-    root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-launch-restart-')))
-    await makeLayout(root, packages)
+    root = await onDisk(realpath(await onDisk(mkdtemp(join(tmpdir(), 'wishem-launch-restart-')))))
+    await onDisk(makeLayout(root, packages))
     scripts = join(root, 'product', 'scripts')
     for (const file of ['Count.script.json', 'Color.script.json']) {
-      await copyFile(join(SAMPLE_SCRIPTS, file), join(scripts, file))
+      await onDisk(copyFile(join(SAMPLE_SCRIPTS, file), join(scripts, file)))
     }
     await save('Count.ts', count)
     await save('Color.ts', colorCode())
@@ -264,12 +271,14 @@ export default {
    * An install: the package gets a link in `product/node_modules` and an entry in `dependencies`.
    */
   const install = async (entry: LayoutPackage, ...names: string[]) => {
-    await rm(join(root, 'product', 'node_modules', entry.name), { force: true })
-    await addPackage(root, entry)
+    await onDisk(rm(join(root, 'product', 'node_modules', entry.name), { force: true }))
+    await onDisk(addPackage(root, entry))
     const dependencies = Object.fromEntries(['grain', entry.name, ...names].map((name) => [name, '1.0.0']))
-    await writeFile(
-      join(root, 'product', 'package.json'),
-      JSON.stringify({ name: 'product', private: true, type: 'module', dependencies }),
+    await onDisk(
+      writeFile(
+        join(root, 'product', 'package.json'),
+        JSON.stringify({ name: 'product', private: true, type: 'module', dependencies }),
+      ),
     )
   }
 
@@ -371,11 +380,13 @@ export default {
     await makeProject([grain, noiseOf('1.0.0', 2)], countOfNoise())
     if (shared) {
       const next = { ...noiseOf('2.0.0', 3), side: undefined }
-      await addPackage(root, next)
-      await addPackage(root, other, [next])
-      await writeFile(
-        join(root, 'product', 'package.json'),
-        JSON.stringify({ type: 'module', dependencies: { grain: '1.0.0', noise: '1.0.0', other: '1.0.0' } }),
+      await onDisk(addPackage(root, next))
+      await onDisk(addPackage(root, other, [next]))
+      await onDisk(
+        writeFile(
+          join(root, 'product', 'package.json'),
+          JSON.stringify({ type: 'module', dependencies: { grain: '1.0.0', noise: '1.0.0', other: '1.0.0' } }),
+        ),
       )
     }
     const opened = await open(options)
@@ -538,7 +549,7 @@ export default {
     expect(result).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string })
     expect(alive(old.pid)).toBe(true)
     expect(processesOf(root)).toEqual([old.pid])
-    expect((await fetch(`http://127.0.0.1:${String(port)}/`)).status).toBe(404)
+    expect((await within(fetch(`http://127.0.0.1:${String(port)}/`), 'the request')).status).toBe(404)
     // The scan at `thaw` loads the folder again, and starts no restart.
     await until(() => {
       expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(2)
@@ -551,7 +562,13 @@ export default {
 
   it('waits when a task starts while the new process loads', { timeout: TEST_MS }, async () => {
     await makeProject()
-    const opened = await open()
+    let freezes = 0
+    const opened = await open({
+      holdFreeze: () => {
+        freezes += 1
+        return Promise.resolve()
+      },
+    })
     const old = opened.construct
     await install(noiseOf('1.0.0', 2))
     await save('Count.ts', `await fetch('${gate.url}/load')\n${COUNT_PLAIN}`)
@@ -568,6 +585,7 @@ export default {
     load.release()
 
     expect(await pending).toEqual({ ok: false, waiting: true })
+    expect(freezes).toBe(0)
     expect(alive(old.pid)).toBe(true)
     task.release()
     await until(() => {
@@ -658,7 +676,7 @@ export default {
 
     expect(Object.keys(next.reader.read().bytes as ByteIndexPart)).toContain(hash)
     const response = await within(fetch(`http://127.0.0.1:${String(portOf(old))}/bytes/${hash}`), 'the bytes')
-    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([5, 7, 9]))
+    expect(new Uint8Array(await within(response.arrayBuffer(), 'the body'))).toEqual(new Uint8Array([5, 7, 9]))
     expect(timeOf(next)).toMatchObject({ running: false, ticks })
   })
 
@@ -672,7 +690,7 @@ export default {
 
     expect(result).toEqual({ ok: false, message: 'The construct did not start in 10 seconds.' })
     expect(processesOf(root)).toEqual([old.pid])
-    expect((await fetch(`http://127.0.0.1:${String(portOf(old))}/`)).status).toBe(404)
+    expect((await within(fetch(`http://127.0.0.1:${String(portOf(old))}/`), 'the request')).status).toBe(404)
     await submit(old, timeInputs.setRunning(true))
     await until(() => {
       expect(timeOf(old).ticks).toBeGreaterThan(42)
@@ -712,7 +730,7 @@ export default {
       holdRestart: async (point) => {
         if (point === 'serve') {
           process.kill(oldPid, 'SIGKILL')
-          await new Promise<never>(() => undefined)
+          await heldForGood()
         }
       },
     })
@@ -733,7 +751,7 @@ export default {
       holdRestart: async (point) => {
         if (point === 'serve') {
           closed = opened.construct.close()
-          await new Promise<never>(() => undefined)
+          await heldForGood()
         }
       },
     })
@@ -743,6 +761,35 @@ export default {
 
     expect(result).toEqual({ ok: false, message: 'The construct is closed.' })
     expect(await untilNone(root, 9000)).toEqual([])
+  })
+
+  it('does not resolve ended when the old process ends while a close waits', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let closed: Promise<void> | undefined
+    const opened = await open({
+      holdRestart: async (point) => {
+        if (point === 'serve') {
+          closed = opened.construct.close()
+          await heldForGood()
+        } else if (point === 'close') {
+          process.kill(opened.construct.pid, 'SIGKILL')
+          // The task process ends after the launcher gets the end of the old process.
+          expect(await untilNone(root, 9000)).toEqual([])
+        }
+      },
+    })
+    await warmTasks(opened.construct)
+    expect(processesOf(root)).toHaveLength(2)
+    let ended: string | undefined
+    void opened.construct.ended.then((text) => {
+      ended = text
+    })
+
+    const result = await restart(opened.construct)
+    await within(closed as Promise<void>, 'the close')
+
+    expect(result).toEqual({ ok: false, message: 'The construct is closed.' })
+    expect(ended).toBeUndefined()
   })
 
   it('gives a play-test launch no restart', { timeout: TEST_MS }, async () => {

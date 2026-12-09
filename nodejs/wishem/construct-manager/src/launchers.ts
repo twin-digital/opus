@@ -165,8 +165,9 @@ export interface ChildProcessLauncherOptions {
   holdFreeze?: () => Promise<void>
   /**
    * For tests: a restart waits for the promise before `serve`, before `thaw`, and before a `waiting` result.
+   * A `close()` during a restart also waits for it, at `close`, between the restart and the stop of the process.
    */
-  holdRestart?: (point: 'serve' | 'thaw' | 'waiting') => Promise<void>
+  holdRestart?: (point: 'serve' | 'thaw' | 'waiting' | 'close') => Promise<void>
 }
 
 export type ProductScriptsCheck =
@@ -861,11 +862,17 @@ const servingConstruct = (
       pid: child.pid as number,
       input,
       reader,
-      ended: stopped.then((text) => (closeCalled ? new Promise<string>(() => undefined) : text)),
+      ended: stopped.then((text) => (closeCalled || isClosing() ? new Promise<string>(() => undefined) : text)),
       close: () => {
         if (closing === undefined) {
           requestClose()
-          closing = restarting === undefined ? stop() : restarting.then(stop)
+          closing =
+            restarting === undefined ? stop() : (
+              restarting.then(async () => {
+                await options.holdRestart?.('close')
+                await stop()
+              })
+            )
         }
         return closing
       },
