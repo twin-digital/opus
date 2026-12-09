@@ -276,7 +276,7 @@ After a summary of the context, do steps 1 to 4 again. A summary can lose the st
 - When a hook prints that line, run the command of the line (`mail.mjs read --as lead`).
 - Apply each message. Then ack it: `node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead`. Do not ack a message before you apply it.
 - A message with no ack stays in the mailbox, and the hook prints the line again. Thus a compact between the read and the ack loses no message.
-- To tell or to ask the owner, send mail to the concierge. Each such mail sends a notice to the phone of the owner.
+- To tell or to ask the owner, send mail to the concierge. Each such mail can send a notice to the phone of the owner (see [When to send a notice](flow/discovery-and-notices.md#when-to-send-a-notice)).
 
 A summary must not be the only record of the work of the lead agent. Then a summary with a general hint, such as "continue as lead agent", is sufficient:
 
