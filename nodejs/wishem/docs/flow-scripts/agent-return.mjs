@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 
 const MAX_LINES = 10
 const COPIED_LINES = 5
@@ -109,7 +109,7 @@ export const agentReturn = (argv) => {
   return { output: [...copiedLines, leftLine, ...statusLines].join('\n'), code: 0 }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = agentReturn(process.argv.slice(2))
   console[code === 0 ? 'log' : 'error'](output)
   process.exit(code)

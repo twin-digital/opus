@@ -1,13 +1,13 @@
 import { collectViews, ViewCollectionError, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { createRoot } from 'react-dom/client'
-import { onAfterUpdate } from './hot.js'
+import { onAfterUpdate, startFastRefresh } from './hot.js'
 import { connectHub } from './hub-client.js'
 import { Page } from './Page.js'
 import { reloadOnRestore } from './reload-on-restore.js'
 import type { PagePort } from './tools/page-port.js'
 import { loadProductViews, type ProductViews } from './tools/product-views.js'
 import { loadProjectViews } from './tools/project-views.js'
-import { guardViews, isGuardedError, mergeViews } from './view-guard.js'
+import { guardViews, mergeViews, reportUnguarded } from './view-guard.js'
 import { collectAppViews } from './views.js'
 import '@thrashplay/wishem-ui/theme.css'
 
@@ -31,15 +31,8 @@ if (root) {
   const notices: string[] = []
   let views = guardViews(builtIn)
   let failed: ReadonlySet<string> = new Set()
-  const thrown = new Set<string>()
   let drawQueued = false
-  const page = createRoot(root, {
-    onCaughtError: (error, info) => {
-      if (!isGuardedError(error)) {
-        console.error(error, info.componentStack)
-      }
-    },
-  })
+  const page = createRoot(root, { onCaughtError: reportUnguarded })
   let productViews: ProductViews | undefined
   let ports: { output: PagePort; input: InputPort } | undefined
   const draw = () => {
@@ -64,27 +57,20 @@ if (root) {
       })
     }
   }
-  const onProductFailure = (file: string) => {
-    const url = productViews?.urls.get(file)
-    if (url !== undefined) {
-      thrown.add(url)
-    }
-    onFailure(file)
-  }
   draw()
-  void loadProductViews().then((loaded) => {
-    productViews = { ...loaded, views: guardViews(loaded.views, onProductFailure) }
-    draw()
-  })
-  void loadProjectViews().then((project) => {
-    failed = project.failed
-    views = guardViews(mergeViews(builtIn, project.views), onFailure)
-    draw()
+  void startFastRefresh().then(() => {
+    void loadProductViews().then((loaded) => {
+      productViews = { ...loaded, views: guardViews(loaded.views, onFailure) }
+      draw()
+    })
+    void loadProjectViews().then((project) => {
+      failed = project.failed
+      views = guardViews(mergeViews(builtIn, project.views), onFailure)
+      draw()
+    })
   })
   onAfterUpdate((paths) => {
-    // React Fast Refresh does not retry a view that threw before the first hot update of the page.
-    const changed = paths.map(withoutQuery)
-    if (changed.some((path) => failed.has(path) || thrown.has(path))) {
+    if (paths.map(withoutQuery).some((path) => failed.has(path))) {
       location.reload()
     }
   })

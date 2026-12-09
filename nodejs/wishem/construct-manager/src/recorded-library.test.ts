@@ -130,6 +130,15 @@ describe('codeVersions', () => {
     ])
   })
 
+  it('gives a part with an entry of tests/ as a version, and the scripts of each version stay', async () => {
+    const played = play()
+    await played.client.submit(inputs.setFiles({ 'tests/count-adds-one.playtest.json': '{}' }))
+    const result = played.finish()
+    const versions = codeVersions(result.record, 'code')
+    expect(versions).toEqual(expectedParts(result))
+    expect(versions).toEqual([{ [A]: 'a0' }, { [A]: 'a0', 'tests/count-adds-one.playtest.json': '{}' }])
+  })
+
   it('ignores an input of the other part', async () => {
     const played = play()
     await played.client.submit({ type: 'other/set-files', payload: { files: { [B]: 'other1' } } })

@@ -32,7 +32,7 @@ After an input changes a `package.json` text of the part, the package storage SH
 #### Scenario: A product script imports the new package
 
 - **WHEN** `play` runs, the add of `noise` ends, and a person then changes `Count.ts` to import `step` of `noise`
-- **THEN** `play` loads the script with no restart, its process id does not change, and its count goes up by 2 at each tick
+- **THEN** `play` starts again in a new process with no step of a person (see `wishem/workbench/construct-manager`), its count and its tick go on from their values before the restart, its link address does not change, and its count goes up by 2 at each tick
 
 ### Requirement: A hand edit of a package file needs an install
 

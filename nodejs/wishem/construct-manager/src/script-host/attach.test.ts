@@ -311,6 +311,7 @@ describe('attachScriptHost with the product', () => {
     const client = hub.attach({ id: 'client', kind: 'input' })
     hub.start()
     const host = {
+      isCurrentScan: () => true,
       onScan: () => () => undefined,
       onWatchLine: () => () => undefined,
       onDown: () => () => undefined,
@@ -458,6 +459,7 @@ describe('attachScriptHost with the new assets of a task result', () => {
       ],
     }
     const host = {
+      isCurrentScan: () => true,
       onScan: () => () => undefined,
       onWatchLine: () => () => undefined,
       onDown: () => () => undefined,

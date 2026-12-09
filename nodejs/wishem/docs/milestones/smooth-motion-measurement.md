@@ -8,56 +8,55 @@ This report holds the measurements of `@thrashplay/wishem-bench` for the model o
 - Cores that the bench process can use: 24
 - Node.js: v26.13.1
 - Browser: Chromium 159.0.8154.6
-- Date: 2026-12-08
-- Commit: dd11bd2da
+- Date: 2026-12-09
+- Commit: 07c82d37a, 32f123075
 
 The browser runs in a Docker container. The Docker host can be a different computer. The processor, the number of cores, and the load average describe the computer of the bench process. The report does not name the processor or the load of the computer that drew the frames when that is a different computer. The browser has no window and no GPU. A frame time in the browser of a player can be lower. The numbers depend on the computers and their load.
 
-Each row holds the numbers of one run. For a case with more than one run, the row holds the run with the median 95th percentile, and `Runs` gives the number of runs. `Load average` holds the values for 1, 5, and 15 minutes at the start of that run. Each time is in milliseconds.
+Each row holds the numbers of one run. For a case with more than one run, the row holds the run with the median 95th percentile (for a frame case, the median sum of the 95th percentiles of the tick commit and of the frame commit), and `Runs` gives the number of runs. `Load average` holds the values for 1, 5, and 15 minutes at the start of that run. Each time is in milliseconds.
 
 ## Tick time
 
 The tick time is the time of one `time/advance` in a product construct.
 
-| Step  | One client: median | p95   | Max   | No client: median | p95   | Max   | Link part (p95) | Samples | Load average     | Runs |
-| ----- | ------------------ | ----- | ----- | ----------------- | ----- | ----- | --------------- | ------- | ---------------- | ---- |
-| 50 ms | 10.07              | 10.38 | 21.77 | 9.87              | 10.27 | 21.74 | 0.11            | 1000    | 5.37, 4.42, 5.43 | 1    |
-| 33 ms | 10.20              | 10.84 | 27.12 | 10.01             | 10.73 | 29.31 | 0.11            | 1000    | 4.03, 4.29, 5.29 | 1    |
-| 16 ms | 10.39              | 10.91 | 27.19 | 9.98              | 10.29 | 24.21 | 0.63            | 1000    | 5.69, 4.65, 5.38 | 1    |
+| Step  | One client: median | p95  | Max  | No client: median | p95  | Max  | Link part (p95) | Samples | Load average     | Runs |
+| ----- | ------------------ | ---- | ---- | ----------------- | ---- | ---- | --------------- | ------- | ---------------- | ---- |
+| 50 ms | 0.87               | 1.02 | 1.54 | 0.75              | 0.79 | 0.90 | 0.23            | 1000    | 2.51, 2.26, 2.15 | 1    |
+| 33 ms | 0.87               | 1.01 | 1.46 | 0.74              | 0.77 | 1.73 | 0.25            | 1000    | 2.47, 2.25, 2.15 | 1    |
+| 16 ms | 0.93               | 1.14 | 1.81 | 0.75              | 1.20 | 1.34 | -0.05           | 1000    | 2.43, 2.25, 2.15 | 1    |
 
 The link part of a tick is the 95th percentile with one link client minus the 95th percentile with no client. It is the difference of two separate constructs, measured one after the other, so it is not a stable number.
 
 ## Frame time
 
-The frame time is the time from the arrival of a tick to the end of the React commit that draws it.
+The tick commit is the time from the arrival of a tick to the end of the React commit that draws it. The frame commit is the time from the start of a frame callback of the renderer to the end of the React commit that it causes. The motion is the distance in logical pixels that the first mover moves between two frames.
 
 - The arrival of a tick is the dispatch of the `message` event. The time that the main thread is busy before the dispatch is not in the sample.
-- The sample ends at the end of the commit. It does not hold the style, the layout, and the paint of the browser after the commit.
-- Only a valid tick has a sample. `Not valid` is the sum of all runs of the case.
+- A sample of a commit ends at the end of the commit. It does not hold the style, the layout, and the paint of the browser after the commit.
+- Only a valid tick has a tick commit sample. `Not valid` is the sum of all runs of the case.
 
-| Step  | Page        | Median | p95   | Max   | Samples | Not valid | Load average     | Runs |
-| ----- | ----------- | ------ | ----- | ----- | ------- | --------- | ---------------- | ---- |
-| 50 ms | production  | 0.70   | 1.00  | 1.80  | 1000    | 0         | 5.55, 4.55, 5.44 | 1    |
-| 50 ms | development | 10.70  | 14.80 | 20.30 | 1000    | 0         | 8.12, 5.75, 5.70 | 1    |
-| 33 ms | production  | 0.80   | 1.10  | 2.40  | 1000    | 0         | 5.79, 6.18, 5.90 | 1    |
-| 33 ms | development | 5.35   | 15.20 | 20.40 | 1000    | 0         | 7.10, 5.89, 5.75 | 1    |
-| 16 ms | production  | 0.80   | 1.10  | 1.90  | 1000    | 0         | 7.08, 5.36, 5.57 | 1    |
-| 16 ms | development | 4.50   | 13.30 | 21.40 | 1000    | 0         | 8.89, 6.47, 5.95 | 1    |
+| Step  | Page        | Tick commit: median | p95  | Max  | Frame commit: median | p95  | Max  | Motion: median | p95  | Max  | Samples | Not valid | Load average     | Runs |
+| ----- | ----------- | ------------------- | ---- | ---- | -------------------- | ---- | ---- | -------------- | ---- | ---- | ------- | --------- | ---------------- | ---- |
+| 50 ms | production  | 0.60                | 0.70 | 1.30 | 0.10                 | 0.20 | 1.20 | 1.65           | 1.66 | 2.79 | 1000    | 0         | 2.22, 3.79, 5.04 | 1    |
+| 50 ms | development | 1.50                | 1.80 | 2.50 | 0.40                 | 0.60 | 1.50 | 1.65           | 1.71 | 3.33 | 1000    | 0         | 2.33, 4.16, 5.23 | 1    |
+| 33 ms | production  | 0.50                | 0.70 | 1.40 | 0.10                 | 0.20 | 1.20 | 1.65           | 2.32 | 3.22 | 1000    | 0         | 2.77, 4.50, 5.39 | 1    |
+| 33 ms | development | 1.50                | 1.90 | 3.60 | 0.40                 | 0.60 | 1.50 | 1.65           | 2.39 | 3.26 | 1000    | 0         | 3.29, 4.82, 5.53 | 1    |
+| 16 ms | production  | 0.50                | 0.70 | 1.10 | 0.10                 | 0.20 | 0.60 | 1.63           | 2.76 | 3.37 | 1000    | 0         | 2.65, 5.02, 5.63 | 1    |
+| 16 ms | development | 1.50                | 1.70 | 2.50 | 0.40                 | 0.50 | 1.50 | 1.58           | 2.91 | 3.45 | 1000    | 0         | 3.11, 4.92, 5.58 | 1    |
 
 ## Limits
 
-The limit 1 uses the construct with one link client. The limit 2 uses the production page.
+The limit 1 uses the construct with one link client. The limit 2 is the sum of the 95th percentile of the tick commit and of the frame commit of the production page. The limit 3 is the larger 95th percentile of the motion of the production page and of the development page.
 
-- Limit 1 (tick below 4 ms): fail (10.91 ms at 16 ms)
-- Limit 2 (frame below 8 ms): pass (1.10 ms at 16 ms)
-  - The development page (the stage) is not below 8 ms at 50 ms (14.80 ms), 33 ms (15.20 ms), and 16 ms (13.30 ms), and the production page is.
-- Limit 3 (motion of 2 logical pixels or less): fail (no step passes the limits 1 and 2)
+- Limit 1 (tick below 4 ms): pass (1.14 ms at 16 ms)
+- Limit 2 (frame below 8 ms): pass (0.90 ms at 50 ms: tick commit 0.70 ms, frame commit 0.20 ms)
+  - The development page (the stage): 2.50 ms at 33 ms (tick commit 1.90 ms, frame commit 0.60 ms). It decides no limit.
+- Limit 3 (motion of 2 logical pixels or less): fail (2.91 logical pixels at 16 ms)
 
 ## Held work
 
-- The batch write of a tick (#676): needed (the limit 1 fails).
+- The batch write of a tick (#676): not needed (the limit 1 passes).
 - The milestone for a PixiJS stage (#832, #945): not needed (the limit 2 passes).
-- The React renderer draws between two ticks: needed (the limit 3 fails).
 
 ## Run the bench again
 
@@ -69,4 +68,4 @@ pnpm --filter @thrashplay/wishem-bench bench
 pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md
 ```
 
-When a 95th percentile is from 75 % to 125 % of its limit, run that case two more times, with `--out .results/run-2` and `--out .results/run-3`. Delete the folder `.results` before a new measurement.
+When a 95th percentile is from 75 % to 125 % of its limit, run that case two more times, with `--out .results/run-2` and `--out .results/run-3`. The rule of 75 % to 125 % also applies to the motion. Delete the folder `.results` before a new measurement.

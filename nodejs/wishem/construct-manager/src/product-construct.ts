@@ -6,16 +6,24 @@ import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { withBytes } from '@thrashplay/wishem-host-nodejs/bytes-handler'
 import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { createHub } from '@thrashplay/wishem-hub'
-import type { Hub } from '@thrashplay/wishem-hub'
+import type { Checkpoint, Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
-import { attachScripts, attachTaskRunner, createTasks, createUpdate } from '@thrashplay/wishem-update'
+import {
+  attachScripts,
+  attachTaskRunner,
+  createTasks,
+  createUpdate,
+  UPDATE_ID,
+  UPDATE_START,
+} from '@thrashplay/wishem-update'
 import type {
   ScriptFault,
   ScriptLibrary,
   ScriptsPort,
   TaskExecutor,
   TaskRunner,
+  UpdatePart,
   WaitingScript,
 } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
@@ -133,6 +141,11 @@ export interface ProductHubOptions {
   bytes?: ByteIndexPart
   stepMs?: number
   onError?: (error: unknown) => void
+  /**
+   * The hub starts with this state and sequence number, and replays nothing.
+   * The state has one key for each part. The record starts here.
+   */
+  from?: Checkpoint
 }
 
 export interface ProductClockOptions {
@@ -162,6 +175,7 @@ export const createProductHub = (options: ProductHubOptions): Hub => {
       createTasks({ inputs: update[0].inputs }),
     ],
     rewindSources: [CONSTRUCT_MANAGER_ID],
+    ...(options.from === undefined ? {} : { record: { start: options.from, inputs: [] } }),
     ...(options.onError === undefined ? {} : { onError: options.onError }),
   })
 }
@@ -181,14 +195,33 @@ export const waitLine = (item: WaitingScript): string =>
     .join(', ')}`
 
 /**
+ * Gives a hub whose ports do not send `update/start` to a part `update` that has begun.
+ */
+const withoutSecondStart = (hub: Hub): Hub => {
+  const wrapped = Object.create(hub) as Hub
+  wrapped.attach = (subsystem) => {
+    const port = hub.attach(subsystem)
+    const submit = port.submit.bind(port)
+    port.submit = (input) =>
+      input.type === UPDATE_START && (hub.read()[UPDATE_ID] as UpdatePart).begun ?
+        Promise.resolve({ ok: true, seq: hub.seq })
+      : submit(input)
+    return port
+  }
+  return wrapped
+}
+
+/**
  * Sends `update/start`, and gives each fault and each new wait to `onLine`. Pauses the time while a fault is held.
+ * With `resumed`, a part `update` that has begun gets no `update/start`.
  */
 export const attachScriptsWithLines = (
   hub: Hub,
   onLine: (line: string) => void,
   library?: ScriptLibrary,
+  options: { resumed?: boolean } = {},
 ): ScriptsPort => {
-  return attachScripts(hub, {
+  return attachScripts(options.resumed === true ? withoutSecondStart(hub) : hub, {
     onFault: (fault) => {
       onLine(faultLine(fault))
     },

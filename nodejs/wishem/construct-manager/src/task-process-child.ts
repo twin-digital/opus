@@ -1,6 +1,6 @@
 import { errorText, type ScriptSet, type TaskBytes, type TaskFetch } from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
-import { runTask } from '@thrashplay/wishem-update/run-task'
+import { createImageCache, runTask } from '@thrashplay/wishem-update/run-task'
 import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import type { SecretGuard } from './secret-guard.js'
 import type { FromTaskProcess, ToTaskProcess } from './task-process.js'
@@ -20,6 +20,8 @@ const send = (message: FromTaskProcess): void => {
  * by its digest. For a digest that it does not hold, it calls `load`. When the set that `load` gives has another digest,
  * the task fails with `The code of the script <name> changed before the task ran.` `guard` gets the `secrets` of each
  * `run` before the task starts.
+ *
+ * The process keeps one cache of `eachImage` for its life. A script of a set with no digest for its name gets no cache.
  */
 export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?: Pick<SecretGuard, 'add'>): void => {
   if (process.send === undefined) {
@@ -29,6 +31,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
   const sets = new Map<string, ScriptSet>()
   const controllers = new Map<number, AbortController>()
   const pending = new Map<number, Pending>()
+  const cache = createImageCache()
   let targets: readonly string[] = []
   let counter = 0
 
@@ -77,6 +80,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
     if (script === undefined) {
       return { error: `The code of the script ${name} changed before the task ran.` }
     }
+    const version = Object.hasOwn(set.digests, name) ? set.digests[name] : undefined
     return runTask(
       script,
       request,
@@ -89,6 +93,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
         progress: (message) => {
           send({ t: 'progress', task, message })
         },
+        ...(version === undefined ? {} : { images: { cache, version } }),
       },
       { inScript: inLoadedScript, targets },
     )

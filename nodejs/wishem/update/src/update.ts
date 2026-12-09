@@ -775,6 +775,22 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
   }
 
   /**
+   * An input at a version that the library holds only by its digests: only `update/reload` with no held fault applies.
+   */
+  const fromDigests = (part: UpdatePart, input: RecordedInput, context: ApplyContext): UpdatePart => {
+    const earlier = library.digestsOf?.(part.version)
+    if (earlier === undefined || input.type !== UPDATE_RELOAD || part.fault !== null) {
+      throw refusal(notLoaded(part.version))
+    }
+    if (earlier.digest !== part.digest) {
+      throw refusal(otherCode(part.version))
+    }
+    // `changedScripts` reads only the names and the digests.
+    const scripts = Object.keys(earlier.digests).map((name) => ({ name }) as LoadedScript)
+    return reload(part, { ...earlier, scripts }, input, context)
+  }
+
+  /**
    * `keep` gets the model after the input when the input is an input of the store.
    */
   const applyInput = (
@@ -785,7 +801,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
   ): UpdatePart => {
     const current = library.get(part.version)
     if (current === undefined) {
-      throw refusal(notLoaded(part.version))
+      return fromDigests(part, input, context)
     }
     if (current.digest !== part.digest) {
       throw refusal(otherCode(part.version))
@@ -878,7 +894,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       missed: null,
       writes: [],
       version: 1,
-      digest: (library.get(1) as ScriptSet).digest,
+      digest: (library.get(1) ?? library.digestsOf?.(1))?.digest ?? '',
       reloadError: null,
       marks: NO_MARKS,
       taskResult: null,

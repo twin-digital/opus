@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks | --task-wish] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --input-map | --packages | --agent-packages | --secrets | --project-views | --tasks | --task-wish | --names | --problems] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -36,6 +36,9 @@
 // scripts of `tests/fixtures/wish-box/scripts.json`. The path `/__wish-requests` answers `{ folders, requests }`: the four
 // folders and each request that the adapter got, with no `tools` field. The path `/__wish-box-syncs?path=<path>&count=<n>`
 // answers when `n` code syncs took the path.
+// With `--problems`, the workbench model is the base model in `.e2e-problems-model-<id>/`, and the product model is the
+// fixture `tests/fixtures/problems/model` (the types `Health` and `Coin`, and two entities) in
+// `.e2e-problems-product-<id>/`. The route `/__problems-folders` gives the folder of the product.
 // With `--type-panel`, the server is `--wish-box` with its own folders `.e2e-type-panel-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/type-panel/scripts.json`. The model of the product gets the entity of
 // `tests/fixtures/type-panel/entity.json` (a Sprite component with no value). It has the same two routes.
@@ -49,6 +52,9 @@
 // `.e2e-image-list-product-<id>/`.
 // With `--stage-fit`, the server is `--wish-box` with its own folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/wish-box/scripts.json`. It has the same two routes.
+// With `--input-map`, the server is `--wish-box` with its own folders `.e2e-input-map-{model,product,scripts,views}-<id>/`
+// and the scripts of `tests/fixtures/input-map/scripts.json`. The product is a copy of the fixture `input-map` of the
+// sample product, with no `Runner.input.json`. It has the same two routes.
 // With `--packages`, the workbench is the base model in a new folder `.e2e-packages-model-<id>/`, and the product is a copy of
 // the sample product in `.e2e-packages-product-<id>/`. The scripts and the views of the sample product (no test file) are
 // copied to `.e2e-packages-scripts-<id>/` and `.e2e-packages-views-<id>/`. The project of the packages (the two
@@ -70,7 +76,8 @@
 // removes both folders and makes them again. No scripts run. `.e2e-project-views-wb-views/` stays empty.
 // With `--tasks`, the workbench runs a project (a workbench and a product with their models, scripts, and views) in the
 // folder of `--tasks-root`, or in a new folder `.e2e-tasks-<id>/`. `--tasks-fixture` selects the fixture of the folder
-// `tests/fixtures/`: `tasks-status` (default) or `tasks-milestone`, which uses the product of `tasks-status`. The server
+// `tests/fixtures/`: `tasks-status` (default), `tasks-milestone`, which uses the product of `tasks-status`, or `motion`, which has its own
+// product (a moving ball). The server
 // copies the fixture only when the folder has no `workbench/model/state.json`, and overwrites no file.
 // The secret store is `store/secrets.json` of that folder. The server does not remove the folder of `--tasks-root`.
 // `playwright.config.ts` starts no server of this mode: each spec starts its own.
@@ -80,6 +87,11 @@
 // `.e2e-task-wish-product-<id>/`. The agent is `createWishBoxAdapter` with `tests/fixtures/task-wish/wishes.json`, with
 // the URL of `--service` (an image service, necessary) in place of `<SERVICE>`. It has the routes of `--wish-box`.
 // `playwright.config.ts` starts no server of this mode: its spec starts its own.
+// With `--names`, the workbench model is `workbench/model` and the product model is `product/model` of the folder of
+// `--names-root`, or of a new folder `.e2e-names-<id>/`. The server copies the fixture `tests/fixtures/names` only when
+// the folder has no `product/model/state.json`, and overwrites no file. It does not remove the folder of
+// `--names-root`. No product scripts and no product views run. `playwright.config.ts` starts no server of this mode:
+// its spec starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -91,7 +103,8 @@
 // in `.e2e-scripts-model/`.
 // Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `input-map`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, or `run`.
+// The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -103,10 +116,12 @@ import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import type { CodeSync } from '@thrashplay/wishem-host-nodejs'
+import { ensurePackageFolders } from '@thrashplay/wishem-scripts/node'
 import { FOLDER_LINE } from '../tests/server-cleanup.ts'
 import { createWishBoxAdapter, type KeptRequest, type WishBoxScripts } from '../tests/wish-box-agent.ts'
 import { addPackage, makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { callThroughClient, parseCalls } from './call-tools.ts'
+import { watchRunner } from './runner-watch.ts'
 
 const { values } = parseArgs({
   options: {
@@ -126,6 +141,7 @@ const { values } = parseArgs({
     'asset-list': { type: 'boolean' },
     'image-list': { type: 'boolean' },
     'stage-fit': { type: 'boolean' },
+    'input-map': { type: 'boolean' },
     packages: { type: 'boolean' },
     'agent-packages': { type: 'boolean' },
     secrets: { type: 'boolean' },
@@ -135,6 +151,9 @@ const { values } = parseArgs({
     'tasks-fixture': { type: 'string' },
     'task-wish': { type: 'boolean' },
     service: { type: 'string' },
+    names: { type: 'boolean' },
+    problems: { type: 'boolean' },
+    'names-root': { type: 'string' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -150,19 +169,22 @@ const withTypePanel = values['type-panel'] === true
 const withAssetList = values['asset-list'] === true
 const withImageList = values['image-list'] === true
 const withStageFit = values['stage-fit'] === true
+const withInputMap = values['input-map'] === true
 const withPackages = values.packages === true
 const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
 const withTasks = values.tasks === true
 const withTaskWish = values['task-wish'] === true
+const withNames = values.names === true
+const withProblems = values.problems === true
 const refuse = (line: string): never => {
   console.log(line)
   process.exit(2)
 }
 const tasksFixture = values['tasks-fixture'] ?? 'tasks-status'
-if (!['tasks-status', 'tasks-milestone'].includes(tasksFixture)) {
-  refuse('e2e-server: --tasks-fixture must be tasks-status or tasks-milestone')
+if (!['tasks-status', 'tasks-milestone', 'motion'].includes(tasksFixture)) {
+  refuse('e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, or motion')
 }
 if (values['tasks-fixture'] !== undefined && !withTasks) {
   refuse('e2e-server: --tasks-fixture needs --tasks')
@@ -181,10 +203,21 @@ const withProductAdapter = withWishBox || withTypePanel || withStageFit
 /**
  * The modes that run the adapter of the wish box with its routes.
  */
-const withWishAdapter = withProductAdapter || withTaskWish
+const withWishAdapter = withProductAdapter || withTaskWish || withInputMap
 const withRun = values.run === true || withStageSend || withRefsWrite
 const withProductCode =
-  withRun || withBytes || withImport || withAgentRing || withWriteTools || withProductAdapter || withPackageProject
+  withRun ||
+  withBytes ||
+  withImport ||
+  withAgentRing ||
+  withWriteTools ||
+  withProductAdapter ||
+  withPackageProject ||
+  withInputMap
+/**
+ * The fixture `input-map` of the sample product.
+ */
+const inputMapFixture = resolve(import.meta.dirname, '..', '..', 'sample-product', 'fixtures', 'input-map')
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
@@ -199,6 +232,7 @@ const withProduct =
   withWriteTools ||
   withWishAdapter ||
   withAssetList ||
+  withProblems ||
   withSecrets ||
   withImageList ||
   withPackageProject
@@ -220,6 +254,7 @@ const stop = () => {
 }
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
+watchRunner(Number(process.env.WISHEM_E2E_RUNNER_PID))
 // The new folders of this start. The server removes them when it ends, also when the start fails.
 const newFolders: string[] = []
 process.on('exit', () => {
@@ -245,6 +280,15 @@ const tasksFolders = {
   productScripts: resolve(tasksRoot, 'product', 'scripts'),
   productViews: resolve(tasksRoot, 'product', 'views'),
 }
+// The folder of the project of `--names`, with the model folders of its two sides.
+const namesRoot =
+  !withNames ? ''
+  : values['names-root'] !== undefined ? resolve(values['names-root'])
+  : owned(await mkdtemp(resolve(root, '.e2e-names-')))
+const namesFolders = {
+  model: resolve(namesRoot, 'workbench', 'model'),
+  product: resolve(namesRoot, 'product', 'model'),
+}
 const wishBoxFolders = {
   model: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-model-'))) : '',
   product: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-product-'))) : '',
@@ -261,6 +305,10 @@ const assetListFolders = {
   model: withAssetList ? owned(await mkdtemp(resolve(root, '.e2e-asset-list-model-'))) : '',
   product: withAssetList ? owned(await mkdtemp(resolve(root, '.e2e-asset-list-product-'))) : '',
 }
+const problemsFolders = {
+  model: withProblems ? owned(await mkdtemp(resolve(root, '.e2e-problems-model-'))) : '',
+  product: withProblems ? owned(await mkdtemp(resolve(root, '.e2e-problems-product-'))) : '',
+}
 const imageListFolders = {
   model: withImageList ? owned(await mkdtemp(resolve(root, '.e2e-image-list-model-'))) : '',
   product: withImageList ? owned(await mkdtemp(resolve(root, '.e2e-image-list-product-'))) : '',
@@ -270,6 +318,12 @@ const stageFitFolders = {
   product: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-product-'))) : '',
   scripts: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-scripts-'))) : '',
   views: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-views-'))) : '',
+}
+const inputMapFolders = {
+  model: withInputMap ? owned(await mkdtemp(resolve(root, '.e2e-input-map-model-'))) : '',
+  product: withInputMap ? owned(await mkdtemp(resolve(root, '.e2e-input-map-product-'))) : '',
+  scripts: withInputMap ? owned(await mkdtemp(resolve(root, '.e2e-input-map-scripts-'))) : '',
+  views: withInputMap ? owned(await mkdtemp(resolve(root, '.e2e-input-map-views-'))) : '',
 }
 const taskWishFolders = {
   model: withTaskWish ? owned(await mkdtemp(resolve(root, '.e2e-task-wish-model-'))) : '',
@@ -300,17 +354,20 @@ const projectFolders = withAgentPackages ? agentPackagesFolders : packagesFolder
 const adapterFolders =
   withTaskWish ? taskWishFolders
   : withStageFit ? stageFitFolders
+  : withInputMap ? inputMapFolders
   : withTypePanel ? typePanelFolders
   : wishBoxFolders
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
   : withTasks ? tasksFolders.model
+  : withNames ? namesFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
   : withSecrets ? '.e2e-secrets-model'
   : withWishAdapter ? adapterFolders.model
   : withAssetList ? assetListFolders.model
+  : withProblems ? problemsFolders.model
   : withImageList ? imageListFolders.model
   : withWriteTools ? '.e2e-write-tools-model'
   : withAgentRing ? '.e2e-agent-ring-model'
@@ -330,6 +387,7 @@ const productCopy =
   withPackageProject ? projectFolders.product
   : withWishAdapter ? adapterFolders.product
   : withAssetList ? assetListFolders.product
+  : withProblems ? problemsFolders.product
   : withImageList ? imageListFolders.product
   : withAgentRing ? owned(await mkdtemp(resolve(root, '.e2e-agent-ring-product-')))
   : withWriteTools ? owned(await mkdtemp(resolve(root, '.e2e-write-tools-product-')))
@@ -376,13 +434,16 @@ const scriptsCopy = resolve(
 // The views of the workbench: an empty folder for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
   withTasks ? 'tasks'
+  : withNames ? 'names'
   : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
   : withSecrets ? 'secrets'
   : withAssetList ? 'asset-list'
+  : withProblems ? 'problems'
   : withImageList ? 'image-list'
   : withStageFit ? 'stage-fit'
+  : withInputMap ? 'input-map'
   : withPackages ? 'packages'
   : withTypePanel ? 'type-panel'
   : withWishBox ? 'wish-box'
@@ -423,6 +484,10 @@ if (withProjectViews) {
 }
 if (withTaskWish) {
   await cp(resolve(root, 'tests', 'fixtures', 'task-wish', 'wb'), copy, { recursive: true })
+} else if (withNames) {
+  if (!existsSync(resolve(namesFolders.product, 'state.json'))) {
+    await cp(resolve(root, 'tests', 'fixtures', 'names'), namesRoot, { recursive: true, force: false })
+  }
 } else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
 } else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
@@ -464,6 +529,10 @@ if (withRefsWrite) {
   await cp(resolve(root, 'tests', 'fixtures', 'refs', 'model'), copy, { recursive: true })
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
   await cp(resolve(root, 'tests', 'fixtures', 'refs', 'product'), productCopy, { recursive: true })
+} else if (withInputMap) {
+  await cp(resolve(inputMapFixture, 'model'), productCopy, { recursive: true })
+} else if (withProblems) {
+  await cp(resolve(root, 'tests', 'fixtures', 'problems', 'model'), productCopy, { recursive: true })
 } else if (withList) {
   await cp(resolve(root, 'tests', 'fixtures', 'list-product'), productCopy, { recursive: true })
 } else if (withProduct) {
@@ -486,7 +555,14 @@ if (withSecrets) {
 if (withScripts) {
   await cp(scriptsFolder, workbenchScriptsCopy, { recursive: true })
 }
-if (withProductCode) {
+if (withInputMap) {
+  await cp(resolve(inputMapFixture, 'scripts'), scriptsCopy, { recursive: true })
+  // The first wish of the guide writes the input map.
+  await cp(resolve(inputMapFixture, 'views'), viewsCopy, {
+    recursive: true,
+    filter: (source) => !source.endsWith('.input.json'),
+  })
+} else if (withProductCode) {
   await cp(resolve(root, '..', 'sample-product', 'scripts'), scriptsCopy, { recursive: true })
   // The views need the `node_modules` of the package, so the copy stays here. It holds no test file.
   await cp(resolve(root, '..', 'sample-product', 'views', 'react'), viewsCopy, {
@@ -626,6 +702,20 @@ const countSync = (_store: 'store' | 'product', sync: CodeSync) => {
     }
   }
 }
+// Answers the folder of the product of `--problems`.
+const problemsRoute: Plugin = {
+  name: 'e2e-problems-route',
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      if ((request.url ?? '').split('?')[0] !== '/__problems-folders') {
+        next()
+        return
+      }
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      response.end(JSON.stringify({ product: productCopy }))
+    })
+  },
+}
 const wishBoxRoutes: Plugin = {
   name: 'e2e-wish-box-routes',
   configureServer: (server) => {
@@ -662,7 +752,8 @@ const adapterScripts = (): string => {
     const file = resolve(root, 'tests', 'fixtures', 'task-wish', 'wishes.json')
     return readFileSync(file, 'utf8').replaceAll('<SERVICE>', values.service ?? '')
   }
-  const folder = withTypePanel ? 'type-panel' : 'wish-box'
+  const wishFolder = withTypePanel ? 'type-panel' : 'wish-box'
+  const folder = withInputMap ? 'input-map' : wishFolder
   return readFileSync(resolve(root, 'tests', 'fixtures', folder, 'scripts.json'), 'utf8')
 }
 const wishBoxScripts = withWishAdapter ? (JSON.parse(adapterScripts()) as WishBoxScripts) : {}
@@ -763,6 +854,8 @@ const fakeInstall = async (force: boolean) => {
 }
 if (withPackageProject) {
   await makeLayout(projectFolders.project, [])
+  // As `wishem workbench` does before it starts the workbench.
+  ensurePackageFolders(projectFolders.project)
 }
 
 // The generator stays off so that the tests change no file of the repository.
@@ -786,11 +879,13 @@ const workbench = await startWorkbench({
       productViews: tasksFolders.productViews,
     }
   : {}),
+  ...(withNames ? { product: namesFolders.product } : {}),
   ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),
   port: PAGE_PORT,
   hubPort: 0,
   viewTypes: false,
   ...(withBytes ? { plugins: [countBytes] } : {}),
+  ...(withProblems ? { plugins: [problemsRoute] } : {}),
   ...(withAgentRing ? { plugins: [agentRingRoute] } : {}),
   ...(withWriteTools ? { plugins: [writeToolsRoute] } : {}),
   ...(withPackageProject ?

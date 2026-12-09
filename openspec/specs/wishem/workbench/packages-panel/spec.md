@@ -141,3 +141,51 @@ Each control SHALL be reachable with Tab in this order: `Reinstall all`, `Instal
 
 - **WHEN** the axe check runs on the workbench page with the panel and an open check
 - **THEN** it finds no violation
+
+### Requirement: The workbench entries of the callout New versions
+
+The line of the workbench entries of the callout `New versions` SHALL be `Save a workbench script to load <it|them> in the workbench scripts.` A restart of the workbench script process SHALL remove the entries of the workbench from `restart` of the install status. When an install runs at the restart, the workbench SHALL also remove them from the report of that install, when the new process has the installed version of each package of the workbench. A load of the workbench scripts with no restart SHALL also remove them when no task of the task process runs, the part `update` holds no fault, and the process has the installed version of each package of the workbench. The callout then shows only the line of the product, or no callout when no entry stays.
+
+#### Scenario: A changed version of the workbench
+
+- **WHEN** the part has the status `installed` with `restart` `[{ side: 'workbench', name: 'png' }]`
+- **THEN** the callout names `png (workbench)`, says `Save a workbench script to load it in the workbench scripts.`, and has no text `Restart the workbench`
+
+#### Scenario: The callout after a restart of the workbench scripts
+
+- **WHEN** the part has `restart` `[{ side: 'product', name: 'noise' }, { side: 'workbench', name: 'png' }]`, and the workbench script process starts again
+- **THEN** the install status has `restart` `[{ side: 'product', name: 'noise' }]`, and the callout names only `noise (product)` and says `Press Stop and Run to load it in the product.`
+
+#### Scenario: No callout after a restart of the workbench scripts
+
+- **WHEN** the part has `restart` `[{ side: 'workbench', name: 'png' }]`, and the workbench script process starts again
+- **THEN** the install status is `installed` with no `restart`, and the panel shows no callout `New versions`
+
+#### Scenario: A restart while an install runs
+
+- **WHEN** an install runs, the workbench script process starts again with the new version of `png`, and the install then reports `restart` `[{ side: 'workbench', name: 'png' }]`
+- **THEN** the install status is `installed` with no `restart`
+
+#### Scenario: An install that returns a package to the version of the process
+
+- **WHEN** the workbench script process started with `png` 1.0.0, an install changes `png` to 2.0.0, a second install changes `png` back to 1.0.0, and a person then saves `AppBar.ts`
+- **THEN** the process id does not change, and the install status has no `restart`
+
+### Requirement: The callout New versions after a restart of play
+
+A restart of `play` (see `wishem/workbench/construct-manager`) SHALL remove the entries of the product from `restart` of the install status. A load of the product scripts that succeeds with no restart SHALL also remove them when no task of `play` runs, the part `update` holds no fault, and `play` has the installed version of each package of the product. The callout `New versions` then shows only the line of the workbench, or no callout when no entry stays.
+
+#### Scenario: The callout after a restart of play
+
+- **WHEN** the part has `restart` `[{ side: 'product', name: 'noise' }, { side: 'workbench', name: 'png' }]`, and `play` starts again
+- **THEN** the install status has `restart` `[{ side: 'workbench', name: 'png' }]`, and the callout names only `png (workbench)` and says `Save a workbench script to load it in the workbench scripts.`
+
+#### Scenario: No callout after a restart of play
+
+- **WHEN** the part has `restart` `[{ side: 'product', name: 'noise' }]`, and `play` starts again
+- **THEN** the install status is `installed` with no `restart`, and the panel shows no callout `New versions`
+
+#### Scenario: An install that returns a product package to the version of play
+
+- **WHEN** `play` started with `noise` 1.0.0, an install changes `noise` to 2.0.0, a second install changes `noise` back to 1.0.0, and a person then changes `Count.ts`
+- **THEN** the process id of `play` does not change, and the install status has no `restart` entry of the product

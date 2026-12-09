@@ -26,7 +26,8 @@ import {
 } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { failureLines } from './failure-lines.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -1123,7 +1124,7 @@ const realRunner = (root) => {
       // A group of its own: the signals reach heavy.mjs only from this process.
       child = spawn(process.execPath, [HEAVY, ...command], {
         cwd: root,
-        env: { ...process.env, [RUN_MARK]: mark },
+        env: { ...process.env, [RUN_MARK]: mark, WISHEM_UI_GATE: '1' },
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: true,
       })
@@ -1147,7 +1148,7 @@ const isAlive = (pid) => {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' })
   const root = top.status === 0 ? top.stdout.trim() : process.cwd()
   const io = {

@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { surviveReload } from './survive-reload.js'
 import { ASSETS, H1, H2, LINK, RING, RING2, assetHash, putRing, until as untilIn } from './bytes-support.js'
+import { openTestLink } from './test-link.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
 // The requests and the routes use the path of the stage, `/constructs/play/bytes/<hash>`, because the thumbnails of the assets section request `/bytes/<hash>`.
@@ -66,7 +67,7 @@ const openBounded = async () => {
   try {
     const link = await bounded(
       'open of the workbench',
-      webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }])),
+      webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'guide', kind: 'input' }])),
       (late) => {
         late.close()
       },
@@ -311,7 +312,7 @@ test('steps 5 and 6: a step back keeps the new image, and a stop with a run show
 
     // Step 6: a stop shows the zero state, and a run shows the image of the file.
     await control(page, 'Stop').click({ timeout: WAIT_MS })
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+    await expect(page.locator(STAGE)).toContainText('Stopped. Press Run to start the product.', {
       timeout: WAIT_MS,
     })
     expect(await picture(page)).toBeNull()
@@ -371,7 +372,7 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
 
     // A stop and a run make a new link, and the image draws.
     await control(page, 'Stop').click({ timeout: WAIT_MS })
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+    await expect(page.locator(STAGE)).toContainText('Stopped. Press Run to start the product.', {
       timeout: WAIT_MS,
     })
     await control(page, 'Run').click({ timeout: WAIT_MS })

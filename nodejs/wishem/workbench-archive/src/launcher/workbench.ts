@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ensurePackageFolders, linkWarning, outsideLinks, type PackageLink } from '@thrashplay/wishem-scripts/node'
@@ -44,6 +44,7 @@ export interface ProjectWorkbenchOptions {
   product: string
   productScripts?: string
   productViews: string
+  productTests: string
   /**
    * The folder of the scripts of the workbench construct. Absent: no script runs.
    */
@@ -115,6 +116,7 @@ export const workbenchOptions = (
   product: project.productModel,
   ...(project.productScripts === undefined ? {} : { productScripts: project.productScripts }),
   productViews: project.productViews,
+  productTests: project.productTests,
   ...(project.workbenchScripts === undefined ? {} : { scripts: project.workbenchScripts }),
   port: ports.port,
   hubPort: ports.hubPort,
@@ -265,6 +267,7 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
     }
     process.exit(error instanceof ProjectError ? 1 : 2)
   }
+  mkdirSync(project.productTests, { recursive: true })
   const controller = new AbortController()
   const stop = () => {
     controller.abort()

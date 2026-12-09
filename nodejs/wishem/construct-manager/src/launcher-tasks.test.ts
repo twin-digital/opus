@@ -122,4 +122,28 @@ describe('the relay of the tasks of a launcher', () => {
     },
     TEST_MS,
   )
+
+  it(
+    'counts the tasks that run in the task process',
+    async () => {
+      const folder = copyTaskScripts()
+      folders.push(folder)
+      const fake = fakeChild()
+      const relay = relayTasks(fake.child, {
+        folder,
+        answerMs: 10_000,
+        writeBytes: () => Promise.resolve('sha256-fake'),
+      })
+      relays.push(relay)
+      expect(relay.running).toBe(0)
+      // The task holds at its put until the test answers.
+      fake.emit({ t: 'task-run', task: 1, request: await requestOf(folder, 'put-fails') })
+      const add = await fake.until('task-bytes-add')
+      expect(relay.running).toBe(1)
+      fake.emit({ t: 'task-bytes-answer', request: add.request })
+      await fake.until('task-done')
+      expect(relay.running).toBe(0)
+    },
+    TEST_MS,
+  )
 })

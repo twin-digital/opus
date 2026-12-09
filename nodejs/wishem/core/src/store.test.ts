@@ -165,6 +165,7 @@ describe('createStore', () => {
       'store/add-component',
       'store/remove-component',
       'store/replace-definitions',
+      'store/write-fields',
     ])
   })
 
@@ -2742,6 +2743,38 @@ describe('the inputs of the component types, fields, and components', () => {
       expect(next.entities[0]?.components[1]?.fields).toEqual({ [F_COUNT]: 3 })
     })
 
+    it('keeps the values when a field becomes smooth', () => {
+      const { store, part } = start(sample())
+      const smooth = { ...counterType(), fields: [{ ...counterType().fields[0], smooth: true }] }
+      const next = replace(store, part, [colorType(), smooth])
+      expect(next.definitions[1]?.fields[0]).toEqual({ id: F_COUNT, label: 'count', type: 'number', smooth: true })
+      expect(next.entities[0]?.components[1]?.fields[F_COUNT]).toBe(3)
+      expect(next.entities).toBe(part.entities)
+    })
+
+    it('keeps the values when a field stops being smooth', () => {
+      const smooth = { ...counterType(), fields: [{ ...counterType().fields[0], smooth: true }] }
+      const model = { ...sample(), definitions: [colorType(), smooth] }
+      const { store, part } = start(model)
+      const next = replace(store, part, [colorType(), counterType()])
+      expect(next.definitions[1]?.fields[0]).toEqual({ id: F_COUNT, label: 'count', type: 'number' })
+      expect(next.entities[0]?.components[1]?.fields[F_COUNT]).toBe(3)
+    })
+
+    it('refuses add-field with smooth on a string field', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/add-field', {
+          componentType: COLOR,
+          field: { id: F_ALPHA, label: 'alpha', type: 'string', smooth: true },
+        }),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.message).toContain('`smooth`')
+      expect(problems[0]?.message).toContain('"number"')
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 1, 'smooth'])
+    })
+
     it('returns the same part for equal definitions', () => {
       const { store, part } = start(sample())
       expect(replace(store, part, sample().definitions)).toBe(part)
@@ -3503,6 +3536,249 @@ describe('the inputs on an image-list field', () => {
       const { form } = start({ [H1]: RING }, [item(H4)])
       const result = await form.submit(storeInputs().setField(set([item(H4), item(H2)])))
       expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+    })
+  })
+})
+
+describe('write-fields', () => {
+  const CT_M = 'ct_20000000-0000-4000-8000-000000000001'
+  const X = 'fld_20000000-0000-4000-8000-000000000001'
+  const Y = 'fld_20000000-0000-4000-8000-000000000002'
+  const NEXT = 'fld_20000000-0000-4000-8000-000000000003'
+  const HERO = 'c_20000000-0000-4000-8000-000000000001'
+  const BAG = 'c_20000000-0000-4000-8000-000000000002'
+  const OTHER = 'c_20000000-0000-4000-8000-000000000003'
+
+  const mover = (id: string) => ({ id, type: CT_M, enabled: true, fields: { [X]: 101, [Y]: 33 } })
+  const movers = (): Model => ({
+    assets: [],
+    definitions: [
+      {
+        id: CT_M,
+        label: 'Mover',
+        fields: [
+          { id: X, label: 'x', type: 'number' },
+          { id: Y, label: 'y', type: 'number' },
+          { id: NEXT, label: 'next', type: 'reference' },
+        ],
+      },
+    ],
+    entities: [
+      { id: ENT, enabled: true, components: [mover(HERO), mover(BAG)] },
+      { id: ENT2, enabled: true, components: [mover(OTHER)] },
+    ],
+  })
+
+  const set = (component: string, field: string, value: unknown) => ({
+    type: 'set-field',
+    payload: { component, field, value },
+  })
+  const clear = (component: string, field: string) => ({ type: 'clear-field', payload: { component, field } })
+
+  const start = () => createStore({ model: movers() })
+  const write = (store: ModelSubsystem<Model>, writes: unknown[]) =>
+    send(store, store.initial, 'store/write-fields', { writes })
+  const fieldsOf = (part: Model, index = 0) => part.entities[0]?.components[index]?.fields
+
+  it('makes the input with the ID of the store', () => {
+    const writes = [{ type: 'set-field' as const, payload: { component: HERO, field: X, value: 1 } }]
+    expect(storeInputs('product').writeFields({ writes })).toEqual({
+      type: 'product/write-fields',
+      payload: { writes },
+    })
+  })
+
+  it('applies two writes', () => {
+    expect(fieldsOf(write(start(), [set(HERO, X, 12), set(HERO, Y, 34)]))).toEqual({ [X]: 12, [Y]: 34 })
+  })
+
+  it('gives the last value of two writes of one field', () => {
+    expect(fieldsOf(write(start(), [set(HERO, X, 1), set(HERO, X, 2)]))).toMatchObject({ [X]: 2 })
+  })
+
+  it('gives no value after a set and then a clear', () => {
+    expect(fieldsOf(write(start(), [set(HERO, X, 1), clear(HERO, X)]))).toEqual({ [Y]: 33 })
+  })
+
+  it('keeps the part when no write changes a value', () => {
+    const store = start()
+    expect(write(store, [set(HERO, X, 101), set(BAG, Y, 33), clear(HERO, NEXT)])).toBe(store.initial)
+  })
+
+  it('keeps the part for an empty list', () => {
+    const store = start()
+    expect(write(store, [])).toBe(store.initial)
+  })
+
+  it('keeps the earlier part, and each entity and component that no write changes', () => {
+    const store = start()
+    const next = write(store, [set(HERO, X, 1), set(BAG, X, 2)])
+    expect(store.initial).toEqual(movers())
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(next.assets).toBe(store.initial.assets)
+    expect(next.definitions).toBe(store.initial.definitions)
+    expect(frozenDeep(next)).toBe(true)
+    expect(write(store, [set(BAG, X, 2)]).entities[0]?.components[0]).toBe(store.initial.entities[0]?.components[0])
+  })
+
+  it('gives the part of the same writes as single inputs, with writes that are not scalar', () => {
+    const writes = [set(HERO, NEXT, ENT2), set(HERO, X, 5), set(OTHER, NEXT, ENT), clear(HERO, NEXT), set(BAG, Y, 6)]
+    const store = start()
+    const single = writes.reduce((part, item) => send(store, part, `store/${item.type}`, item.payload), store.initial)
+    const listed = write(store, writes)
+    expect(listed).toEqual(single)
+    expect(frozenDeep(listed)).toBe(true)
+    expect(store.initial).toEqual(movers())
+  })
+
+  it('refuses the whole list with the problems of the first refused write at the path of the model', () => {
+    const store = start()
+    const error = refusal(() => write(store, [set(HERO, X, 56), set(HERO, Y, 'far'), set(HERO, X, 'near')]))
+    expect(error.problems).toEqual([
+      {
+        message: `Entity ${ENT} has the value "far" for the field "y" of "Mover", but the type of the field is "number"`,
+        path: ['entities', 0, 'components', 0, 'fields', Y],
+      },
+    ])
+    expect(store.initial).toEqual(movers())
+  })
+
+  it('puts the index of the write in the path for a component that does not exist', () => {
+    const error = refusal(() => write(start(), [set(HERO, X, 56), set(MISSING_C, X, 1)]))
+    expect(error.problems).toEqual([
+      { message: `No component has the ID "${MISSING_C}"`, path: ['payload', 'writes', 1, 'payload', 'component'] },
+    ])
+  })
+
+  it('puts the index of the write in each path of a write with two problems', () => {
+    const error = refusal(() => write(start(), [{ type: 'clear-field', payload: {} }]))
+    expect(error.problems.map((problem) => problem.path)).toEqual([
+      ['payload', 'writes', 0, 'payload', 'component'],
+      ['payload', 'writes', 0, 'payload', 'field'],
+    ])
+  })
+
+  it.each([
+    ['no payload', { type: 'set-field' }],
+    ['a payload that is not an object', { type: 'clear-field', payload: 7 }],
+  ])('refuses an item with %s', (_name, item) => {
+    const error = refusal(() => write(start(), [item]))
+    expect(error.problems).toEqual([
+      { message: 'The payload is not an object', path: ['payload', 'writes', 0, 'payload'] },
+    ])
+  })
+
+  it.each([
+    ['no list', {}],
+    ['a list that is not an array', { writes: 'x' }],
+  ])('refuses a payload with %s', (_name, payload) => {
+    const store = start()
+    const error = refusal(() => send(store, store.initial, 'store/write-fields', payload))
+    expect(error.problems).toEqual([{ message: 'The payload has no "writes" list', path: ['payload', 'writes'] }])
+  })
+
+  it('refuses a payload that is not an object', () => {
+    const store = start()
+    const error = refusal(() => send(store, store.initial, 'store/write-fields', 7))
+    expect(error.problems).toEqual([{ message: 'The payload is not an object', path: ['payload'] }])
+  })
+
+  it.each([
+    ['the type add-entity', { type: 'add-entity', payload: {} }],
+    ['no type', { payload: {} }],
+    ['the value null', null],
+  ])('refuses an item with %s', (_name, item) => {
+    const error = refusal(() => write(start(), [set(HERO, X, 1), item]))
+    expect(error.problems).toEqual([
+      {
+        message: 'The write does not have the type "set-field" or "clear-field"',
+        path: ['payload', 'writes', 1, 'type'],
+      },
+    ])
+  })
+
+  describe('with a byte index', () => {
+    const CT_I = 'ct_30000000-0000-4000-8000-000000000001'
+    const BYTES = 'fld_30000000-0000-4000-8000-000000000001'
+    const SIZE = 'fld_30000000-0000-4000-8000-000000000002'
+    const IMAGES = 'fld_30000000-0000-4000-8000-000000000003'
+    const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+    const NONE = `sha256-${'0'.repeat(64)}`
+    const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+    const TEXT = `sha256-${'1'.repeat(64)}`
+
+    const imageModel = (fields: Record<string, FieldValue>): Model => ({
+      assets: [],
+      definitions: [
+        {
+          id: CT_I,
+          label: 'Image',
+          fields: [
+            { id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+            { id: SIZE, label: 'size', type: 'number' },
+            { id: IMAGES, label: 'images', type: 'image-list' },
+          ],
+        },
+      ],
+      entities: [{ id: ENT, enabled: true, components: [{ id: HERO, type: CT_I, enabled: true, fields }] }],
+    })
+    const startImages = (fields: Record<string, FieldValue>) => {
+      const store = createStore({ model: imageModel(fields), byteIndex: 'bytes' })
+      const context = { read: () => ({ bytes: { [H1]: RING, [TEXT]: { mediaType: 'text/plain', size: 1 } } }) }
+      return (type: string, payload: unknown) =>
+        store.apply(store.initial, { seq: 1, source: 'test', type, payload }, context)
+    }
+    const noBytes = {
+      message: `Entity ${ENT} has the value "${NONE}" for the field "bytes" of "Image", and the byte index "bytes" has no bytes with that hash`,
+      path: ['entities', 0, 'components', 0, 'fields', BYTES],
+    }
+
+    it('refuses scalar writes in a model with a hash that the index lacks, as it refuses each single input', () => {
+      const run = startImages({ [BYTES]: NONE })
+      const writes = [set(HERO, SIZE, 1), set(HERO, SIZE, 2)]
+      for (const item of writes) {
+        expect(refusal(() => run('store/set-field', item.payload)).problems).toEqual([noBytes])
+      }
+      expect(refusal(() => run('store/write-fields', { writes })).problems).toEqual([noBytes])
+    })
+
+    it.each([
+      ['lacks a hash of the model', { bytes: {} }],
+      ['is not in the joined state', {}],
+    ])('keeps the part for an empty list when the index %s', (_name, joined) => {
+      const store = createStore({ model: imageModel({ [BYTES]: NONE }), byteIndex: 'bytes' })
+      const input = { seq: 1, source: 'test', type: 'store/write-fields', payload: { writes: [] } }
+      expect(store.apply(store.initial, input, { read: () => joined })).toBe(store.initial)
+    })
+
+    it.each([
+      ['bytes', { [BYTES]: NONE }, BYTES, ['fields', BYTES]],
+      ['image-list', { [IMAGES]: [{ image: TEXT, notes: {} }] }, IMAGES, ['fields', IMAGES, 0, 'image']],
+    ])('checks the index before a later clear of the %s field', (_name, fields, field, end) => {
+      const run = startImages(fields)
+      const paths = [['entities', 0, 'components', 0, ...end]]
+      const first = set(HERO, SIZE, 1)
+      expect(refusal(() => run('store/set-field', first.payload)).problems.map((problem) => problem.path)).toEqual(
+        paths,
+      )
+      const writes = [first, clear(HERO, field)]
+      expect(refusal(() => run('store/write-fields', { writes })).problems.map((problem) => problem.path)).toEqual(
+        paths,
+      )
+    })
+
+    it('refuses a hash that the index lacks, also when a later write replaces it', () => {
+      const run = startImages({ [BYTES]: H1 })
+      const writes = [set(HERO, BYTES, NONE), set(HERO, BYTES, H1)]
+      expect(refusal(() => run('store/write-fields', { writes })).problems).toEqual([noBytes])
+    })
+
+    it('checks each write against the images of the model before that write', () => {
+      const run = startImages({ [IMAGES]: [{ image: NONE, notes: {} }] })
+      const writes = [set(HERO, IMAGES, []), set(HERO, IMAGES, [{ image: NONE, notes: {} }])]
+      expect(refusal(() => run('store/write-fields', { writes })).problems.map((problem) => problem.path)).toEqual([
+        ['entities', 0, 'components', 0, 'fields', IMAGES, 0, 'image'],
+      ])
     })
   })
 })

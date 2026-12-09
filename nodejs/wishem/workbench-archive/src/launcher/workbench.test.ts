@@ -37,6 +37,7 @@ describe('workbenchOptions', () => {
       productModel: '/p/product/model',
       productViews: '/p/product/views/react',
       productScripts: '/p/product/scripts',
+      productTests: '/p/product/tests',
       workbenchScripts: '/p/workbench/scripts',
     }
     expect(workbenchOptions(project, { port: 5000, hubPort: 6000 }, root)).toEqual({
@@ -44,6 +45,7 @@ describe('workbenchOptions', () => {
       product: '/p/product/model',
       productScripts: '/p/product/scripts',
       productViews: '/p/product/views/react',
+      productTests: '/p/product/tests',
       scripts: '/p/workbench/scripts',
       port: 5000,
       hubPort: 6000,
@@ -56,7 +58,7 @@ describe('workbenchOptions', () => {
 
   it('leaves out productScripts when the project has none', () => {
     const options = workbenchOptions(
-      { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v' },
+      { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v', productTests: '/p/t' },
       { port: 0, hubPort: 0 },
       root,
     )
@@ -66,7 +68,7 @@ describe('workbenchOptions', () => {
 
   it('leaves out scripts when the project has no workbench scripts', () => {
     const options = workbenchOptions(
-      { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v' },
+      { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v', productTests: '/p/t' },
       { port: 0, hubPort: 0 },
       root,
     )
@@ -212,6 +214,7 @@ const closedPort = (): Promise<number> =>
 describe('the start of the workbench with pnpm', () => {
   beforeEach(async () => {
     vi.stubEnv('pnpm_config_store_dir', await temp())
+    vi.stubEnv('pnpm_config_cache_dir', await temp())
     vi.stubEnv('pnpm_config_registry', `http://127.0.0.1:${String(await closedPort())}/`)
   })
 
@@ -501,6 +504,7 @@ describe('the start of the workbench with pnpm', () => {
           PATH: process.env.PATH ?? '',
           HOME: process.env.HOME ?? tmpdir(),
           pnpm_config_store_dir: process.env.pnpm_config_store_dir ?? '',
+          pnpm_config_cache_dir: process.env.pnpm_config_cache_dir ?? '',
           pnpm_config_registry: process.env.pnpm_config_registry ?? '',
           WISHEM_TEST_PNPM: TEST_PNPM,
           WISHEM_TEST_PNPM_EVENTS: process.env.WISHEM_TEST_PNPM_EVENTS ?? '',
@@ -561,6 +565,31 @@ describe('the start of the workbench with pnpm', () => {
           npmrcText: 'fund=false\n',
           first: { ok: true },
         })
+      },
+      TEST_MS,
+    )
+
+    it(
+      'makes product/tests in a project of an earlier version and gives it as productTests',
+      async () => {
+        const root = await earlierProject()
+        expect(existsSync(join(root, 'product', 'tests'))).toBe(false)
+        started.options.length = 0
+        await runWorkbenchCommand([root])
+        expect(existsSync(join(root, 'product', 'tests'))).toBe(true)
+        expect(lastOptions().productTests).toBe(join(root, 'product', 'tests'))
+      },
+      TEST_MS,
+    )
+
+    it(
+      'keeps the files of an existing product/tests',
+      async () => {
+        const root = await earlierProject()
+        await mkdir(join(root, 'product', 'tests'))
+        await writeFile(join(root, 'product', 'tests', 'a.playtest.json'), '{}')
+        await runWorkbenchCommand([root])
+        expect(await readFile(join(root, 'product', 'tests', 'a.playtest.json'), 'utf8')).toBe('{}')
       },
       TEST_MS,
     )

@@ -2,11 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { scriptsFolder } from '@thrashplay/wishem-workbench'
 import { writeOnce } from './write-script.js'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 // Steps 3, 4, 5, 6, 7, and 9 of "The test guide", in one test, on the server `--scripts`.
 // 25 waits of 3 seconds (3 times the expected time of at most 1 second) are 75 seconds. The timeout is 100 seconds.
@@ -31,7 +32,7 @@ const renameInPage = async (page: Page, from: string, to: string) => {
  * Opens a link with an output subsystem and an input subsystem, and keeps each applied input in order.
  */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [
     { id: 'guide-output', kind: 'output' },
     { id: 'guide-input', kind: 'input' },
   ])

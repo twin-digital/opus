@@ -2,11 +2,18 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync
 import type { FSWatcher } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { byteIndexInputs, isEqual, modelHashes, storeInputs, validateModel } from '@thrashplay/wishem-core'
-import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
+import {
+  assetFilesInputs,
+  byteIndexInputs,
+  isEqual,
+  modelHashes,
+  storeInputs,
+  validateModel,
+} from '@thrashplay/wishem-core'
+import type { Asset, ByteIndexPart, Entity, Model, Problem, ProductProblem } from '@thrashplay/wishem-core'
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
-import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
+import { ASSETS_FOLDER, assetValues, createFileTable, groupPaths, OCTET_STREAM } from './asset-files.js'
 import {
   BYTE_FILES_FOLDER,
   byteFileHash,
@@ -25,7 +32,8 @@ import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 import { describeCounts, formatProblem } from './format.js'
 import type { ModelBytes } from './model-bytes.js'
-import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
+import { modelProblemRows, problemFile } from './model-problems.js'
+import { locateProblems, readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 import { copyMoved, hasHardLinks, keepMoved, makeReplacedFolder, prepareChange } from './replace-file.js'
 import type { CommitStep, OnCommitStep } from './replace-file.js'
 
@@ -37,7 +45,6 @@ const STATE_FILE = 'state.json'
 const ASSET_MAP_FILE = 'asset-files.json'
 const DEFINITIONS_FOLDER = 'definitions'
 const SETTLE_MS = 50
-const OCTET_STREAM = 'application/octet-stream'
 const HIDDEN_FOLDER = '.wishem'
 // The prefix of the files that the probe for hard links makes.
 const HIDDEN_PROBE = `${HIDDEN_FOLDER}.`
@@ -101,6 +108,11 @@ export interface ModelFolderStorageOptions {
    */
   firstBytes?: ModelBytes
   /**
+   * The ID of the part of the asset files of the store. After each write job, the part gets the paths of the map.
+   * It has no effect with no `byteIndex`.
+   */
+  assetFilesPart?: string
+  /**
    * For tests: called when each run of the write job ends.
    */
   onAssetWrite?: (write: AssetWrite) => void
@@ -121,6 +133,11 @@ export interface ModelFolderStorageOptions {
    * For tests: a synchronous call between two steps of a commit.
    */
   onCommitStep?: OnCommitStep
+  /**
+   * Each change of the problems of the model files, as rows of the source `model`. It gets the full list after each
+   * read that ends, and only when the list differs from the last call.
+   */
+  onProblems?: (problems: readonly ProductProblem[]) => void
 }
 
 export interface AssetScan {
@@ -520,6 +537,17 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  // The rows of the last call of `onProblems`.
+  let reported: readonly ProductProblem[] = []
+
+  const reportProblems = (rows: readonly ProductProblem[]) => {
+    if (options.onProblems === undefined || isEqual(rows, reported)) {
+      return
+    }
+    reported = rows
+    options.onProblems(rows)
+  }
+
   /**
    * Reads the folder. `quiet` skips the warnings when the model did not change.
    */
@@ -546,6 +574,16 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         const problems = validation === undefined ? result.problems : withSource(validation.problems, result)
         logProblems(problems)
         log('wishem: the last correct model stays')
+        reportProblems(
+          modelProblemRows({
+            problems: locateProblems(problems, result),
+            data: result.data,
+            stays: true,
+            ...(editStopped ?
+              { waitFile: problems.map(problemFile).find((file) => file !== undefined) ?? STATE_FILE }
+            : {}),
+          }),
+        )
         if (editStopped && !waitLogged) {
           waitLogged = true
           log(
@@ -576,12 +614,14 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         const outcome = await files.submit(inputs.replaceModel(next))
         if (!outcome.ok) {
           if (outcome.reason !== 'not-running') {
-            logProblems(
-              outcome.problems.flatMap((problem) =>
-                withSource([{ severity: 'error', message: problem.message, path: [...(problem.path ?? [])] }], result),
-              ),
+            const refused = outcome.problems.flatMap((problem) =>
+              withSource([{ severity: 'error', message: problem.message, path: [...(problem.path ?? [])] }], result),
             )
+            logProblems(refused)
             log('wishem: the last correct model stays')
+            reportProblems(
+              modelProblemRows({ problems: locateProblems(refused, result), data: result.data, stays: true }),
+            )
             correct = false
           }
           return
@@ -599,13 +639,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           texts.set(file, { text, hand: true })
         }
       }
+      const warnings = withSource(validation.warnings, result)
       if (!quiet || changed) {
-        logProblems(withSource(validation.warnings, result))
+        logProblems(warnings)
       }
       if (!correct) {
         log(`wishem: the model is correct: ${describeCounts(current())}`)
       }
       correct = true
+      reportProblems(modelProblemRows({ problems: locateProblems(warnings, result), data: result.data, stays: false }))
       requestWrite()
     } catch (error) {
       log(`wishem: cannot read the model: ${String(error)}`)
@@ -877,6 +919,25 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   /**
+   * Sends the paths of the map to the part of the asset files, when they differ.
+   */
+  const publishPaths = async (plan: AssetPlan) => {
+    const { assetFilesPart } = options
+    if (assetFilesPart === undefined) {
+      return
+    }
+    const paths = groupPaths(plan.entries)
+    if (isEqual(hub.read()[assetFilesPart], paths)) {
+      return
+    }
+    const outcome = await files.submit(assetFilesInputs(assetFilesPart).set(paths))
+    if (!outcome.ok && outcome.reason !== 'not-running') {
+      const problems = outcome.problems.map((problem) => problem.message).join('; ')
+      log(`wishem: the paths of the asset files are not published: ${problems}`)
+    }
+  }
+
+  /**
    * Steps 2 to 4 of the write job (D7). Prints a line and gives `false` when a write fails.
    */
   const writeAssets = async (plan: AssetPlan, written: string[], skipped: string[]): Promise<boolean> => {
@@ -1093,8 +1154,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const assetWork =
       byteWork ||
       (plan !== undefined && (plan.writes.length > 0 || plan.removes.length > 0 || (await mapDiffers(plan))))
-    if (checked?.store === store && checked.disk === disk && !assetWork) {
+    // For an end where the asset files and the map agree with the plan.
+    const published = async () => {
+      if (plan !== undefined) {
+        await publishPaths(plan)
+      }
       return outcome()
+    }
+    if (checked?.store === store && checked.disk === disk && !assetWork) {
+      return published()
     }
     const { definitions, entities, assets } = store
     const entitiesSame = entities === synced.entities || sameEntities(entities, synced.entities)
@@ -1123,7 +1191,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
     if (early.length === 0 && late.length === 0 && stateStep.length === 0 && !assetWork) {
       checked = { store, disk }
-      return outcome()
+      return published()
     }
 
     const target: Snapshot = { definitions, entities, assets }
@@ -1197,7 +1265,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         held = false
       }
       checked = { store, disk }
-      return outcome()
+      return await published()
     } finally {
       activeJob = undefined
       jobVersion += 1
@@ -1229,12 +1297,25 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  // The store part and the byte index part at the last `applied` event.
+  let seenStore: unknown = hub.read()[storeId]
+  let seenIndex: unknown = byteIndex === undefined ? undefined : hub.read()[byteIndex]
   writer.subscribe((event) => {
     if (event.type === 'applied') {
-      if (event.input.type === REWIND_INPUT_TYPE) {
+      const rewind = event.input.type === REWIND_INPUT_TYPE
+      if (rewind) {
         rewoundFrom ??= event.input.seq - 1
       }
-      requestWrite()
+      const parts = hub.read()
+      const index = byteIndex === undefined ? undefined : parts[byteIndex]
+      // A job that did not bring the folder to the store, for example after a failed write, runs again for each input.
+      const behind =
+        !editStopped && (checked === undefined || checked.store !== parts[storeId] || checked.disk !== disk)
+      if (rewind || behind || parts[storeId] !== seenStore || index !== seenIndex) {
+        seenStore = parts[storeId]
+        seenIndex = index
+        requestWrite()
+      }
     }
   })
 

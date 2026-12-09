@@ -1,19 +1,27 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
+  ASSET_FILES_ID,
+  attachProblemList,
+  createAssetFilesPart,
   createByteIndex,
   createCode,
   createPackages,
+  createProblems,
   createStore,
   ModelError,
   packagesInputs,
+  PRODUCT_ASSET_FILES_ID,
+  problemsInputs,
+  setAssetFilesType,
   setFilesType,
   TASKS_RESTORE,
   validateModel,
 } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, CodeRole, Model, Problem } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, CodeRole, Model, Problem, ProblemList } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
+import { firstAssetPaths } from './asset-files.js'
 import { withBytes } from './bytes-handler.js'
 import type { BytesSource } from './bytes-handler.js'
 import { createByteStore } from './byte-store.js'
@@ -112,6 +120,11 @@ export interface ConstructOptions {
    * the project root and runs the install of each change.
    */
   packages?: ConstructPackages
+  /**
+   * Mounts the subsystem `problems`, attaches the problem list, and gives it the problems of the storage subsystem of
+   * the product under the key `model`. A client of the link cannot send `problems/set`.
+   */
+  problems?: boolean
 }
 
 export interface Construct {
@@ -131,6 +144,14 @@ export interface Construct {
    * The bytes API of each store: `store`, and `product` when a product is mounted.
    */
   readonly bytes: Readonly<Record<string, StoredBytes>>
+  /**
+   * The package storage, with the option `packages`.
+   */
+  readonly packageStorage?: Pick<PackageStorage, 'loaded'>
+  /**
+   * The problem list, with the option `problems`.
+   */
+  readonly problems?: ProblemList
   /**
    * Stops the hub, waits for a running read or write, and closes the servers and the watch. Gives the same promise on each call.
    */
@@ -199,7 +220,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     /^wishem: (problem|warning) in /.test(line) ? line : line.replace(/^wishem: /, 'wishem: product: ')
 
   const hasFolders = (folders: CodeFolders | undefined): folders is CodeFolders =>
-    folders?.scripts !== undefined || folders?.views !== undefined
+    folders?.scripts !== undefined || folders?.views !== undefined || folders?.tests !== undefined
   const storeCode = hasFolders(options.code?.store) ? options.code.store : undefined
   const productCode = hasFolders(options.code?.product) ? options.code.product : undefined
   if (productCode !== undefined && options.product === undefined) {
@@ -323,9 +344,17 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     subsystems: [
       createByteIndex({ id: BYTES_ID, entries: initial.bytes.entries }),
       ...(options.wrapStore?.(store) ?? [store]),
-      ...(mountedProduct === undefined || productInitial?.bytes === undefined ?
+      createAssetFilesPart({ id: ASSET_FILES_ID, paths: firstAssetPaths(first, initial.bytes) }),
+      ...(mountedProduct === undefined || productFirst === undefined || productInitial?.bytes === undefined ?
         []
-      : [createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }), mountedProduct]),
+      : [
+          createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }),
+          mountedProduct,
+          createAssetFilesPart({
+            id: PRODUCT_ASSET_FILES_ID,
+            paths: firstAssetPaths(productFirst, productInitial.bytes),
+          }),
+        ]),
       ...codeTargets.map((target) => createCode({ id: target.id, files: codeReads.get(target.id)?.files })),
       ...(packagesOptions === undefined ?
         []
@@ -336,12 +365,23 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
             installed: packagesOptions.first.installed,
           }),
         ]),
+      ...(options.problems === true ? [createProblems()] : []),
       ...(options.subsystems ?? []),
     ],
     onError: (error) => {
       log(`wishem: a listener failed: ${error instanceof Error ? error.message : String(error)}`)
     },
   })
+  const problemList =
+    options.problems === true ?
+      attachProblemList(hub, {
+        onRefused: (key, refused) => {
+          log(
+            `wishem: the problems panel refused the problems of ${key}: ${refused.map((problem) => problem.message).join('; ')}`,
+          )
+        },
+      })
+    : undefined
   const storages: ModelFolderStorage[] = [
     attachModelFolderStorage({
       folder,
@@ -352,6 +392,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       targets: options.product === undefined ? undefined : () => [hub.read()[PRODUCT_ID] as Model],
       byteIndex: BYTES_ID,
       firstBytes: initial.bytes,
+      assetFilesPart: ASSET_FILES_ID,
       onAssetScan: (scan) => options.onAssetScan?.(STORE_ID, scan),
       onAssetWrite: (write) => options.onAssetWrite?.(STORE_ID, write),
       onIdle: () => options.onStorageIdle?.(STORE_ID),
@@ -377,9 +418,17 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
           absoluteSources: true,
           byteIndex: PRODUCT_BYTES_ID,
           firstBytes: productInitial.bytes,
+          assetFilesPart: PRODUCT_ASSET_FILES_ID,
           onAssetScan: (scan) => options.onAssetScan?.(PRODUCT_ID, scan),
           onAssetWrite: (write) => options.onAssetWrite?.(PRODUCT_ID, write),
           onIdle: () => options.onStorageIdle?.(PRODUCT_ID),
+          ...(problemList === undefined ?
+            {}
+          : {
+              onProblems: (rows) => {
+                void problemList.set('model', rows)
+              },
+            }),
         }),
       )
     } catch (error) {
@@ -433,7 +482,10 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
   const refusedInputs = [
     TASKS_RESTORE,
+    setAssetFilesType(ASSET_FILES_ID),
+    ...(options.product === undefined ? [] : [setAssetFilesType(PRODUCT_ASSET_FILES_ID)]),
     ...codeTargets.map((target) => setFilesType(target.id)),
+    ...(problemList === undefined ? [] : [problemsInputs.set({ key: 'model', problems: [] }).type]),
     ...(packagesOptions === undefined ?
       []
     : [
@@ -492,6 +544,8 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     url: server.url,
     linkUrl: server.linkUrl,
     hub,
+    ...(packageStorages.length === 0 ? {} : { packageStorage: packageStorages[0] }),
+    ...(problemList === undefined ? {} : { problems: problemList }),
     bytes: Object.fromEntries(
       storages.flatMap((storage, index) =>
         storage.bytes === undefined ? [] : [[index === 0 ? STORE_ID : PRODUCT_ID, storage.bytes] as const],
@@ -499,6 +553,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     ),
     close: () => {
       closing ??= (async () => {
+        problemList?.close()
         const storagesClosed = closeStorages()
         if (hub.status === 'running') {
           hub.stop()

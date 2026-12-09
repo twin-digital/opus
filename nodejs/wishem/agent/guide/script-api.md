@@ -115,7 +115,7 @@ export default {
 
 ## The context
 
-The context has `event`, `self`, `random`, `ref`, and five lookups.
+The context has `event`, `self`, `random`, `ref`, and six lookups.
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends on the input and on the component, so a replay gives the same values.
@@ -125,8 +125,34 @@ The context has `event`, `self`, `random`, `ref`, and five lookups.
 - `components(entity, componentType)`: the components of one type of an entity, in order.
 - `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
 - `bytes(hash)`: the entry of the bytes of a content hash, or `undefined` when there is no entry. An entry has `mediaType`, `size`, and for an image `width` and `height`. For example, `context.bytes(props.image)?.width`.
+- `assetComponent(asset, componentType)`: the first enabled component of the type in the enabled asset with the ID, as `{ id, asset, componentType, fields }`, or `undefined`. `fields` holds the value of each field by its label. With two fields of one label, the first field gives the value. A field with no value has no key. It gives `undefined` for an asset that does not exist, is disabled, has no enabled component of the type, or is in a different model.
 
-The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
+`entity`, `component`, `components`, and `entitiesWith` give disabled entities and disabled components with their flag `enabled`. Each result of a lookup is frozen.
+
+This script copies the prompt of the image of an asset:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const IMAGE = 'ct_33333333-3333-4333-8333-333333333333'
+
+interface Props {
+  readonly picked: string | undefined
+  readonly prompt: string | undefined
+}
+
+const script: Script<Props> = {
+  changed: ({ picked }, { event, assetComponent }) => {
+    if (!event.props.includes('picked') || picked === undefined) {
+      return undefined
+    }
+    const value = assetComponent(picked, IMAGE)?.fields.prompt
+    return typeof value === 'string' ? { prompt: value } : undefined
+  },
+}
+
+export default script
+```
 
 This script counts the components of a type and starts with a random value:
 
@@ -184,7 +210,7 @@ const script: Script<Props, never, Refs> = {
 export default script
 ```
 
-A write through a reference to an `image-list` field replaces the whole list of the target. To add an item, read the list with `ref` and write the old items and the new item. A requirement item of the type `image-list` matches only an `image-list` field. A list cannot go into a `bytes` field, and one image cannot go into a list. To fill a field of one image from a list, a select step must choose one item first.
+A write through a reference to an `image-list` field replaces the whole list of the target. To add an item, a script keeps its list in its own field, adds the new item to that list, and writes the list. It does not read the list of the target with `ref`. A requirement item of the type `image-list` matches only an `image-list` field. A list cannot go into a `bytes` field, and one image cannot go into a list. To fill a field of one image from a list, a select step must choose one item first.
 
 ```ts
 import type { Script } from '@thrashplay/wishem-scripts'
@@ -192,6 +218,7 @@ import type { Script } from '@thrashplay/wishem-scripts'
 interface Props {
   readonly target: string | undefined
   readonly image: string | undefined
+  readonly images: readonly Item[] | undefined
 }
 
 interface Item {
@@ -205,12 +232,13 @@ interface Refs {
 }
 
 const script: Script<Props, never, Refs> = {
-  changed: ({ image }, { event, ref }) => {
+  changed: ({ image, images }, { event }) => {
     if (!event.props.includes('image') || image === undefined) {
       return undefined
     }
     const push: Item = { image, notes: {} }
-    return { through: { target: { images: [...(ref('target')?.images ?? []), push] } } }
+    const all = [...(images ?? []), push]
+    return { images: all, through: { target: { images: all } } }
   },
 }
 

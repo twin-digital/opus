@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import * as assetFiles from './asset-files-part.js'
 import * as byteIndex from './byte-index.js'
 import * as code from './code.js'
 import * as enabled from './enabled.js'
@@ -7,6 +8,8 @@ import { ModelError } from './errors.js'
 import * as api from './index.js'
 import * as mediaTypes from './media-types.js'
 import { FIELD_TYPES } from './model.js'
+import * as problemThing from './problem-thing.js'
+import * as problems from './problems.js'
 import * as propNames from './prop-names.js'
 import * as references from './references.js'
 import * as secretName from './secret-name.js'
@@ -41,6 +44,16 @@ describe('the package exports', () => {
     expect(api.modelHashes).toBe(byteIndex.modelHashes)
   })
 
+  it('gives the part of the asset files and its helpers', () => {
+    expect(api.ASSET_FILES_ID).toBe(assetFiles.ASSET_FILES_ID)
+    expect(api.PRODUCT_ASSET_FILES_ID).toBe(assetFiles.PRODUCT_ASSET_FILES_ID)
+    expect(api.createAssetFilesPart).toBe(assetFiles.createAssetFilesPart)
+    expect(api.assetFilesInputs).toBe(assetFiles.assetFilesInputs)
+    expect(api.setAssetFilesType).toBe(assetFiles.setAssetFilesType)
+    expect(api.assetFilesProblems).toBe(assetFiles.assetFilesProblems)
+    expect(api.readAssetFilesPart).toBe(assetFiles.readAssetFilesPart)
+  })
+
   it('gives the code part and its helpers', () => {
     expect(api.createCode).toBe(code.createCode)
     expect(api.codeInputs).toBe(code.codeInputs)
@@ -48,6 +61,16 @@ describe('the package exports', () => {
     expect(api.isCodeFileName).toBe(code.isCodeFileName)
     expect(api.isCodePath).toBe(code.isCodePath)
     expect(api.CODE_LIMITS).toBe(code.CODE_LIMITS)
+  })
+
+  it('gives the problem list and its helpers', () => {
+    expect(api.PROBLEMS_ID).toBe(problems.PROBLEMS_ID)
+    expect(api.PROBLEMS_REPORTER_ID).toBe(problems.PROBLEMS_REPORTER_ID)
+    expect(api.PROBLEM_LIMITS).toBe(problems.PROBLEM_LIMITS)
+    expect(api.createProblems).toBe(problems.createProblems)
+    expect(api.problemsInputs).toBe(problems.problemsInputs)
+    expect(api.attachProblemList).toBe(problems.attachProblemList)
+    expect(api.modelProblemThing).toBe(problemThing.modelProblemThing)
   })
 
   it('gives FIELD_TYPES with the ten field types', () => {

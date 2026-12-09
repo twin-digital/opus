@@ -183,10 +183,13 @@ describe('the test guide: run, pause, step, and step back through the page serve
     const workbench = await connect('link')
     expect(Object.keys(workbench.port.read()).sort()).toEqual([
       'agent',
+      'asset-files',
       'bytes',
       'code',
       'constructs',
+      'problems',
       'product',
+      'product-asset-files',
       'product-bytes',
       'product-code',
       'store',

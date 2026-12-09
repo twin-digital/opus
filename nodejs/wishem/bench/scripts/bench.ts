@@ -64,16 +64,24 @@ const readOptions = () => {
 
 type Options = ReturnType<typeof readOptions>
 
-const numbers = (samples: readonly number[]): string => {
+const numbers = (samples: readonly number[], unit = 'ms'): string => {
   if (samples.length === 0) {
     return 'no sample'
   }
   const { median, p95, max } = stats(samples)
-  return `median ${median.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, max ${max.toFixed(2)} ms`
+  return `median ${median.toFixed(2)} ${unit}, p95 ${p95.toFixed(2)} ${unit}, max ${max.toFixed(2)} ${unit}`
 }
 
 const line = (kind: string, stepMs: number, label: string, samples: readonly number[]): string =>
   `bench: ${kind}, ${String(stepMs)} ms, ${label}: ${numbers(samples)} (${String(samples.length)} ticks)`
+
+const frameLine = (stepMs: number, { mode, samples, motion }: ResultFile): string =>
+  [
+    `bench: frame, ${String(stepMs)} ms, ${mode}`,
+    `tick commit: ${numbers(samples.main)} (${String(samples.main.length)} ticks)`,
+    `frame commit: ${numbers(samples.second)} (${String(samples.second.length)} frames)`,
+    `motion: ${numbers(motion, 'px')} (${String(motion.length)} frames)`,
+  ].join(', ')
 
 /**
  * The path from the root of the repository, or the full path of a file outside it.
@@ -106,8 +114,7 @@ const runFrameCases = async ({ steps, modes, out, ticks, discard }: Options, end
     for (const mode of modes) {
       const { result, lost, drawnBeforeProbe } = await runFrameCase({ stepMs, mode, endpoint, ticks, discard })
       const causes = `lost: ${String(lost)}, drawn before the probe: ${String(drawnBeforeProbe)}`
-      const numbersLine = line('frame', stepMs, mode, result.samples.main)
-      console.log(`${numbersLine}, not valid: ${String(result.notValid)} (${causes})`)
+      console.log(`${frameLine(stepMs, result)}, not valid: ${String(result.notValid)} (${causes})`)
       await write(out, result)
     }
   }

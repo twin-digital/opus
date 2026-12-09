@@ -1,8 +1,9 @@
 // Runs the steps 5 to 7 of the test guide of the change 1354-image-list-limit on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const LINK = e2eLink('asset-list')
 const OUTPUTS = 'fld_d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a'
@@ -52,7 +53,7 @@ const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
     'the link',
-    webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'e2e-asset-list-limit', kind: 'input' }])),
+    webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'e2e-asset-list-limit', kind: 'input' }])),
   )
   const port = link.ports['e2e-asset-list-limit']
   const applied: RecordedInput[] = []
@@ -136,7 +137,7 @@ test('steps 5 to 7: a long list of assets in the panel of the workbench model', 
     })
     await page.goto('/', { timeout: WAIT })
     await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-    await page.getByRole('option', { name: 'Workbench' }).click({ timeout: WAIT })
+    await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click({ timeout: WAIT })
     await page.getByRole('button', { name: /^Generator/ }).click({ timeout: WAIT })
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     for (const [index, item] of (await items(page).all()).entries()) {

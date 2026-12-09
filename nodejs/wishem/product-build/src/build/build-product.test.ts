@@ -26,6 +26,8 @@ const VIEWS = join(SAMPLE, 'views', 'react')
 const SCRIPTS = join(SAMPLE, 'scripts')
 const WORKBENCH_MODULE = join(SAMPLE, '..', 'workbench-app', 'src', 'outcome-text.ts')
 const README_SOURCE = join(import.meta.dirname, 'readme.txt')
+const INPUT_FIXTURE = join(SAMPLE, 'fixtures', 'input-map')
+const RUNNER_TYPE = 'ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14'
 // Measured: a build takes under 1 s, a test of a run under 1 s, and the file ends in about 8 s.
 // Limits: beforeAll 10 s, 8 tests of 10 s, 5 tests of 8 s or 16 s, and 23 tests with the default of 5 s.
 const BUILD_MS = 10_000
@@ -1237,6 +1239,117 @@ describe('buildProduct', () => {
       expect(error.reason).toBe('workbench-module')
       expect(error.lines[0]).toContain(workbench)
       expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+    },
+    BUILD_MS,
+  )
+})
+
+describe('buildProduct with input maps', () => {
+  let root: string
+  let map: Record<string, unknown>
+  let count = 0
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'wishem-build-input-map-'))
+    map = JSON.parse(await readFile(join(INPUT_FIXTURE, 'views', 'Runner.input.json'), 'utf8')) as typeof map
+  })
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  /**
+   * A copy of the views of the fixture whose input maps are `files`.
+   */
+  const viewsWith = async (files: Record<string, unknown>) => {
+    count += 1
+    const views = join(root, `views-${String(count)}`)
+    await cp(join(INPUT_FIXTURE, 'views'), views, { recursive: true })
+    await rm(join(views, 'Runner.input.json'))
+    for (const [name, content] of Object.entries(files)) {
+      await writeFile(join(views, name), typeof content === 'string' ? content : JSON.stringify(content))
+    }
+    return views
+  }
+
+  const options = (productViews: string): BuildProductOptions => ({
+    product: join(INPUT_FIXTURE, 'model'),
+    productScripts: join(INPUT_FIXTURE, 'scripts'),
+    productViews,
+    name: 'runner',
+    stepMs: 50,
+    out: join(root, `out-${String(count)}`),
+  })
+
+  const refusedLines = async (productViews: string) => {
+    const given = options(productViews)
+    const error = await buildProduct(given).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(BuildError)
+    expect((error as BuildError).reason).toBe('views')
+    expect(await exists(given.out)).toBe(false)
+    expect(await exists(`${given.out}.tar.gz`)).toBe(false)
+    expect(await exists(`${given.out}.building`)).toBe(false)
+    return (error as BuildError).lines
+  }
+
+  const tab = () => ({ ...map, actions: { sword: { button: ['Tab'] } } })
+
+  it('refuses a map with a wrong key, with the line of the spec, and writes no file', async () => {
+    expect(await refusedLines(await viewsWith({ 'Runner.input.json': tab() }))).toEqual([
+      'wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.',
+    ])
+  })
+
+  it('refuses a wrong file name in a views folder that holds only that file', async () => {
+    const views = join(root, 'only-map')
+    await mkdir(views)
+    await writeFile(join(views, 'player-input.input.json'), JSON.stringify(map))
+
+    expect(await refusedLines(views)).toEqual([
+      'wishem: the input map player-input is not correct: The name "player-input" is not a valid name.',
+    ])
+  })
+
+  it('refuses a file that is not JSON', async () => {
+    expect(await refusedLines(await viewsWith({ 'Runner.input.json': '{ not json' }))).toEqual([
+      'wishem: the input map Runner is not correct: The file is not JSON.',
+    ])
+  })
+
+  it('refuses the second map of a component type in the order of the names', async () => {
+    expect(await refusedLines(await viewsWith({ 'Second.input.json': map, 'Runner.input.json': map }))).toEqual([
+      `wishem: the input map Second is not correct: The component type ${RUNNER_TYPE} already has the input map Runner.`,
+    ])
+  })
+
+  it('gives a file with a wrong name no component type, so only that file has a line', async () => {
+    expect(await refusedLines(await viewsWith({ 'Old-Runner.input.json': map, 'Runner.input.json': map }))).toEqual([
+      'wishem: the input map Old-Runner is not correct: The name "Old-Runner" is not a valid name.',
+    ])
+  })
+
+  it('refuses a component type that the model does not have, and gives a line for each problem', async () => {
+    const missing = 'ct_00000000-0000-4000-8000-000000000000'
+    const views = await viewsWith({
+      'Ghost.input.json': { ...map, componentType: missing },
+      'Runner.input.json': tab(),
+    })
+
+    expect(await refusedLines(views)).toEqual([
+      'wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.',
+      `wishem: the input map Ghost is not correct: The component type ${missing} does not exist.`,
+    ])
+  })
+
+  it(
+    'puts the input map into the page bundle',
+    async () => {
+      const built = await buildProduct(options(await viewsWith({ 'Runner.input.json': map })))
+
+      expect(built.modules.page.some((id) => id.endsWith('/Runner.input.json'))).toBe(true)
+      const files = await names(join(built.folder, 'page'))
+      const texts = await Promise.all(files.map((file) => readFile(join(built.folder, 'page', file), 'utf8')))
+      expect(texts.some((text) => text.includes('player-input') && text.includes('ArrowRight'))).toBe(true)
     },
     BUILD_MS,
   )

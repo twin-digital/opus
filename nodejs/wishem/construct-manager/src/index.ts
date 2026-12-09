@@ -11,3 +11,4 @@ export type {
   WantedState,
 } from './construct-list.js'
 export { productChanges } from './product-changes.js'
+export type { PlayTestStep } from './play-test-step.js'

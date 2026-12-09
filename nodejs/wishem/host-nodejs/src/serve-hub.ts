@@ -37,9 +37,11 @@ export interface HubServer {
    */
   readonly linkUrl: string
   /**
-   * Stops the hub when it runs, closes each link, and releases the port. Gives the same promise on each call.
+   * Stops the hub when it runs, closes each link, and releases the port.
+   * With `keepHub`, ends each link with `stopping`, releases the port, and does not stop the hub.
+   * Gives the same promise on each call, so the options of the first call apply.
    */
-  close(): Promise<void>
+  close(options?: { keepHub?: boolean }): Promise<void>
 }
 
 /**
@@ -71,7 +73,9 @@ export const serveHub = async (hub: Hub, options: ServeHubOptions): Promise<HubS
       failRequest(response)
     }
   })
+  const end = new AbortController()
   const linkServer = attachLinkServer(server, hub, {
+    end: end.signal,
     refusedInputs: [...TASK_RUNNER_INPUTS, ...(options.refusedInputs ?? [])],
   })
   const closeServer = () =>
@@ -101,12 +105,16 @@ export const serveHub = async (hub: Hub, options: ServeHubOptions): Promise<HubS
   return {
     url: `http://${address}`,
     linkUrl: `ws://${address}${LINK_PATH}`,
-    close: () => {
+    close: ({ keepHub = false } = {}) => {
       closing ??= (async () => {
-        try {
-          hub.stop()
-        } catch {
-          // The hub is not running, or a stop is already requested.
+        if (keepHub) {
+          end.abort()
+        } else {
+          try {
+            hub.stop()
+          } catch {
+            // The hub is not running, or a stop is already requested.
+          }
         }
         await Promise.resolve() // Let the current event reach each link before the links close.
         await linkServer.close()

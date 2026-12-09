@@ -1,6 +1,7 @@
 // The `wishem` command of an installed workbench. Runs when the module loads. `bin/wishem.js` checks the Node.js version first.
+import { parseArgs } from 'node:util'
 import { newProject, quote } from './new-project.js'
-import { ProjectError } from './project-paths.js'
+import { ProjectError, projectPaths } from './project-paths.js'
 import { USAGE } from './usage.js'
 import { runWorkbenchCommand } from './workbench.js'
 
@@ -23,9 +24,38 @@ const runNew = async (args: readonly string[]) => {
   }
 }
 
+const runTest = (args: readonly string[]) => {
+  try {
+    const { positionals } = parseArgs({ args: [...args], allowPositionals: true, options: {} })
+    if (positionals.length > 1) {
+      throw new Error('wishem test takes one folder')
+    }
+    const project = projectPaths(positionals[0] ?? '.')
+    process.argv = [
+      process.argv[0] ?? 'node',
+      process.argv[1] ?? 'wishem',
+      'test',
+      '--product',
+      project.productModel,
+      ...(project.productScripts === undefined ? [] : ['--product-scripts', project.productScripts]),
+      '--tests',
+      project.productTests,
+    ]
+  } catch (error) {
+    console.error(`wishem: ${error instanceof Error ? error.message : String(error)}`)
+    if (!(error instanceof ProjectError)) {
+      console.error(USAGE)
+    }
+    process.exit(error instanceof ProjectError ? 1 : 2)
+  }
+}
+
 const subcommand = process.argv[2]
 if (subcommand === 'start' || subcommand === 'build') {
   // The command reads process.argv itself.
+  await import('@thrashplay/wishem-command/cli')
+} else if (subcommand === 'test') {
+  runTest(process.argv.slice(3))
   await import('@thrashplay/wishem-command/cli')
 } else if (subcommand === 'new') {
   await runNew(process.argv.slice(3))

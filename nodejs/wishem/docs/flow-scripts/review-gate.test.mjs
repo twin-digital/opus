@@ -1,7 +1,10 @@
 // Usage: node --test review-gate.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { gate } from './review-gate.mjs'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fresh } from './control-fixture.mjs'
+import { gate, writeRecord } from './review-gate.mjs'
 
 const HEAD = 'a'.repeat(40)
 const OLD = 'b'.repeat(40)
@@ -48,9 +51,13 @@ const make = (over = {}) => {
     isAncestor: () => true,
     packages: () => PACKAGES,
     verify: () => ({ code: 0, out: 'RECEIPT valid: 9 parts\nNARROWED by --need build,typecheck,lint,test,ui' }),
+    now: () => '2026-12-09T10:00:00.000Z',
+    worktree: () => '/w/9-x',
+    record: (record) => records.push(record),
     ...over.io,
   }
-  return gate(['9-x', '--receipt', '/r/abc.json', ...(over.args ?? [])], io)
+  const records = []
+  return { ...gate(over.argv ?? ['9-x', '--receipt', '/r/abc.json', ...(over.args ?? [])], io), records }
 }
 const line = (result, name) => result.output.split('\n').find((entry) => entry.includes(` ${name}`))
 
@@ -184,4 +191,47 @@ test('fails for a worktree that is not clean, and counts the failed checks', () 
   })
   assert.equal(line(result, 'git status'), 'FAIL git status: 2 files not committed')
   assert.equal(result.output.split('\n').at(-1), 'GATE fail: 2 checks')
+})
+
+test('it records the result for the head commit: pass', () => {
+  assert.deepEqual(make().records, [
+    { change: '9-x', commit: HEAD, result: 'pass', failed: 0, at: '2026-12-09T10:00:00.000Z', worktree: '/w/9-x' },
+  ])
+})
+test('it records the result for the head commit: fail, with the number of failed checks', () => {
+  const result = make({
+    files: { 'openspec/changes/9-x/tasks.md': '- [ ] 1.1 Do it\n' },
+    io: { status: () => ' M a\n' },
+  })
+  assert.equal(result.code, 1)
+  assert.deepEqual(result.records, [
+    { change: '9-x', commit: HEAD, result: 'fail', failed: 2, at: '2026-12-09T10:00:00.000Z', worktree: '/w/9-x' },
+  ])
+})
+test('a usage fault records nothing', () => {
+  const result = make({ argv: ['9-x'] })
+  assert.equal(result.code, 2)
+  assert.deepEqual(result.records, [])
+})
+test('a record that cannot be written gives a line before the result line, and the result stays', () => {
+  const result = make({
+    io: {
+      record: () => {
+        throw new Error('EACCES: no\naccess')
+      },
+    },
+  })
+  assert.equal(result.code, 0)
+  assert.deepEqual(result.output.split('\n').slice(-2), [
+    'NOTE gate record not written: EACCES: no access',
+    'GATE pass',
+  ])
+})
+test('writeRecord writes the newest record as gate.json and replaces the older record', () => {
+  const file = join(fresh(), 'reports/9/gate.json')
+  const record = { change: '9-x', commit: HEAD, result: 'fail', failed: 1, at: 'a', worktree: '/w' }
+  writeRecord(record, file)
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), record)
+  writeRecord({ ...record, result: 'pass', failed: 0 }, file)
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).result, 'pass')
 })

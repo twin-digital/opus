@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { timeInputs } from '@thrashplay/wishem-clock'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import { reapWhenParentDies } from '../src/run/reap.ts'
@@ -185,6 +185,38 @@ export const buildSample = async (
 }
 
 /**
+ * Runs `wishem build` for a fixture folder with `model/`, `scripts/` and `views/`. The product name is the folder name.
+ */
+export const buildFixture = async (
+  out: string,
+  folder: string,
+  stepMs: number,
+  ms = 90_000,
+): Promise<{ code: number | null; lines: string[]; stderr: string[] }> => {
+  const proc = start(process.execPath, [
+    WISHEM,
+    'build',
+    '--product',
+    join(folder, 'model'),
+    '--product-scripts',
+    join(folder, 'scripts'),
+    '--product-views',
+    join(folder, 'views'),
+    '--name',
+    basename(folder),
+    '--step-ms',
+    String(stepMs),
+    '--out',
+    out,
+  ])
+  const code = await within('the build', proc.exit, ms).catch((error: unknown) => {
+    proc.kill('SIGKILL')
+    throw error
+  })
+  return { code, lines: proc.lines, stderr: proc.stderr }
+}
+
+/**
  * Extracts an archive with `tar`.
  */
 export const extract = (archive: string, folder: string) => {
@@ -211,6 +243,14 @@ export interface Applied {
 
 export interface Client {
   picture(): Picture
+  /**
+   * The fields of one component of the part `store`.
+   */
+  fields(component: string): Record<string, unknown>
+  /**
+   * The `applied` events that the client saw, in order.
+   */
+  inputs(): readonly Applied[]
   advance(ms: number): Promise<boolean>
   setRunning(running: boolean): Promise<boolean>
   /**
@@ -258,6 +298,13 @@ export const openClient = async (url: string): Promise<Client> => {
       const count = components.flatMap(({ fields }) => Object.values(fields).filter((v) => typeof v === 'number'))
       return { color: color[0], count: count[0], ticks: state.time.ticks }
     },
+    fields: (component) => {
+      const { store } = output.read() as {
+        store: { entities: { components: { id: string; fields: Record<string, unknown> }[] }[] }
+      }
+      return store.entities.flatMap((entity) => entity.components).find(({ id }) => id === component)?.fields ?? {}
+    },
+    inputs: () => seen,
     advance: async (ms) => (await within('the advance', input.submit(timeInputs.advance(ms)), SUBMIT_MS)).ok,
     setRunning: async (running) =>
       (await within('the change of the time', input.submit(timeInputs.setRunning(running)), SUBMIT_MS)).ok,

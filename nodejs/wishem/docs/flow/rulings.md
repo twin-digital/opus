@@ -1,8 +1,8 @@
-# Rulings and the trial of a sonnet lead
+# Rulings
 
-Read this file before you make a ruling, at the start of each session of the trial, and when the trial ends.
+Read this file before you make a ruling.
 
-The owner decided on 2026-12-07 to try this setup for 24 hours (recommendation R1 of the process review of 2026-12-07, #1376). The lead agent runs on sonnet. It dispatches, merges, and keeps the record. One opus **ruling agent** makes each ruling.
+The lead agent runs on sonnet. It dispatches, merges, and keeps the record. One opus **ruling agent** makes each ruling.
 
 ## What a ruling is
 
@@ -16,7 +16,7 @@ A ruling is a decision that needs judgement and that the rules of the flow do no
 
 These are not rulings. The lead agent does them:
 
-- A dispatch, the order of the work by the rules of [subagents](subagents.md), a merge, the board, the lead sheet, a notice.
+- A dispatch, the order of the work by the rules of [subagents](subagents.md), a merge, the board (`board-sync.mjs` sets `In Progress` and `Done`), the lead sheet, a notice.
 - A rule that has one reading. A correction that the review gives in exact text and that changes no design, specification, or scope.
 - The answer of a script (`dispatch-check.mjs`, `review-gate.mjs`, `main-health.mjs`).
 
@@ -25,9 +25,32 @@ When the lead agent is not sure that a decision is a ruling, it is a ruling.
 ## How the lead agent asks for a ruling
 
 1. Collect the questions of one event (one review, one diagnosis, one escalation) in one brief. One ruling agent answers all of them. Do not start one agent for each question.
-2. Run `dispatch-check.mjs --delegation --total <n> --role ruling --model opus`.
-3. Start one subagent with `model` opus on the Agent call (a call with no model runs on sonnet) and the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
-4. On its return, write each ruling as a `Ruling:` line in the ledger of the change, and apply it. The lead agent does not change a ruling. When a ruling cannot be applied, ask for a new ruling with the reason.
+2. Give the brief the line `Check: --delegation --total <n>`. The dispatch hook runs `dispatch-check.mjs` with it.
+3. Start one agent `ruling` (`subagent_type`; the agent holds the model opus) with the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
+4. On its return, write each ruling as a `Ruling:` line in the ledger of the change, and apply it. The fixer dispatch that applies a ruling passes the gate G2 because the rulings file exists. The lead agent does not change a ruling. When a ruling cannot be applied, ask for a new ruling with the reason.
+
+## The ruling gates
+
+Four gates refuse a dispatch, a merge, or a write that needs a ruling or a gate result. `node nodejs/wishem/docs/flow-scripts/control.mjs gates` prints each gate with its switch.
+
+| Gate | Where                                | It refuses                                                                                                                         |
+| ---- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | `review-gate.mjs`, the dispatch hook | The start of the agent `final-review` when the newest gate record of the change is not `pass` for the head commit of its worktree. |
+| G2   | The dispatch hook                    | The start of the agent `fixer` when the brief names a Critical or Important finding and the change has no rulings file.            |
+| G3   | `land.mjs`                           | The merge with an `--issue` of the milestone `[WSH] CI Stability` when the issue has no rulings file for the close.                |
+| G4   | The dispatch hook                    | A call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.                                     |
+
+The exact conditions:
+
+- **The change of a dispatch.** For G1 and G2, the change is the first `#<number>` of the description of the `Agent` call, for example `#1556 final review` or `#897 T3 fixer`. The report folder of the change is `<state>/reports/<number>/`.
+- **A rulings file.** A rulings file of a change is a file `<number>-<step>-rulings.txt` in the report folder of the change that has a line that starts with `Ruling `. A file with a different name does not count. For G2, the rulings file of each step of the change counts.
+- **G1.** `review-gate.mjs` writes the gate record `gate.json` to the report folder at each run. The hook refuses when the file does not exist, when its result is `fail`, or when its commit is not the head commit of the worktree that the record names. After a new commit, run `review-gate.mjs` again.
+- **G2: a finding.** The brief is the prompt of the call and each file of `<state>/briefs/` that the prompt names. The brief names a Critical or Important finding when it holds a finding ID with the severity letter `C` or `I` (`T3-C1`, `T3-I2`, `F-I1`, `I1`, `C-1`), or the words `Critical finding` or `Important finding`. The words `C4 model`, `C4 diagram`, and `C4 level` are not a finding. A brief with only Minor findings passes.
+- **G2: the line `No-ruling:`.** When no finding of the brief needs a ruling (see [What a ruling is](#what-a-ruling-is)), put the line `No-ruling: <reason>` in the brief, for example `No-ruling: the review gives the exact correction`. The hook then permits the dispatch and adds one row to `control/ruling-skips.csv`: the time, the change, `lead` or `subagent`, the finding IDs, and the reason. A line with no reason does not permit the dispatch. With a rulings file, the line adds no row. `control.mjs gates` gives the number of rows in the line of G2: `skips <total> (lead <n>, subagent <m>)`. The retrospective and the concierge count the rows.
+- **G3.** The rulings file for the close is `<issue>-close-rulings.txt` in the report folder of the issue. `land.mjs` reads the milestone of each issue of `--issue` before the merge, and prints `LAND <pr> NOT merged: gate G3: ...`. The step of the ruling brief for this decision is `close`.
+- **G4.** The gate applies to the lead agent and to each subagent of the lead session. It reads the real path of the file, so a link to the control folder does not go around it. The tools are `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`.
+- **A gate that cannot decide refuses.** Examples: the description names no change; the gate record does not parse; git gives no head commit; a brief file that the prompt names does not exist; GitHub does not give the milestone. The reason has the words `cannot decide`. Correct the cause. Do not go around the gate.
+- **The switches.** `gates.G1` to `gates.G4` of `control/limits.json`. Only the owner, or the concierge on the word of the owner, turns a gate off (see [concierge](concierge.md#the-control-folder)). The file `control/hook-off` turns off G1, G2, and G4 together with the hook.
 
 ## The brief of the ruling agent
 
@@ -35,10 +58,10 @@ The brief has at most about 1 KB, plus the questions. It holds:
 
 - Each question in one sentence, with an ID (`R1`, `R2`). The options, when the lead agent knows them.
 - The paths of the evidence: the review report, the ledger, `design.md` and `tasks.md` of the change, the diagnosis report. The agent reads them. The brief does not copy them.
-- The rule of the flow that applies, as a file and a section.
-- The path of the rulings file: `/workspace/.agent/wishem/reports/<change>/<change>-<step>-rulings.txt`.
-- These limits: read only; change no file of the repository; start no subagent; run no heavy command; at most 40 tool calls.
-- The form of the answer.
+- The rule of the flow that applies, as a file and a section, and the links to the rules of the owner (see [The rules of the owner in a brief](briefs-and-reviews.md#the-rules-of-the-owner-in-a-brief)).
+- The path of the rulings file: `<state>/reports/<number>/<number>-<step>-rulings.txt`. `<number>` is the issue number of the change. The gates G2 and G3 read only this path (see [The ruling gates](#the-ruling-gates)).
+
+The agent `ruling` ([`agents/ruling.md`](agents/ruling.md)) holds the limits (read only; no change of a file of the repository; no subagent; no heavy command; at most 40 tool calls) and the form of the answer. The brief does not repeat them.
 
 The ruling agent writes one entry for each question to the rulings file:
 
@@ -49,38 +72,3 @@ Do: <the exact step for the lead agent, a fixer, or the finisher>
 ```
 
 A question that only the owner can answer gets `Ruling R1: ask the owner`, with the text of the Question issue. The report of the ruling agent to the lead agent has at most 15 lines: one line for each ruling, and the path of the file.
-
-## The trial
-
-- **Start.** The trial starts when the owner starts the lead session on sonnet (see [starting-the-lead](starting-the-lead.md)). As its first step, the lead agent writes the line `TRIAL R1 start: <UTC time>, end: <start + 24 hours>` in the block "Lead now" of the lead sheet, and adds the same line as a comment on [Process notes](https://github.com/twin-digital/opus/issues/521).
-- **End.** The trial ends 24 hours after the start. The hours in which the session does not run count.
-- **During the trial.** Add one line to Process notes for each of these events, at once: the owner corrects the lead agent; the lead agent breaks a rule of the flow (found by the lead agent, a reviewer, or the owner); the lead agent made a decision that was a ruling.
-
-### What to measure
-
-At the end, the lead agent starts one sonnet subagent that collects these numbers for the 24 hours of the trial, and for the 24 hours of work before 2026-12-07 15:00 UTC as the base:
-
-| Measure                                                                | Source                                                                                             |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Weighted units of the lead session, and its number of calls            | `token-log.mjs --by session --since <start> --until <end>`                                         |
-| Weighted units of the ruling agents, and their number                  | `token-log.mjs --by agent --json`, rows with `ruling` in the key                                   |
-| All weighted units, and merged pull requests                           | `token-log.mjs --by model`; REST search `is:pr is:merged merged:<range>`                           |
-| Lead units and lead calls for each merged pull request                 | the rows above                                                                                     |
-| Corrections of the owner, rule faults, and decisions that were rulings | the comments of the trial on Process notes                                                         |
-| `Bug` issues that name a change that merged in the trial               | REST search of the issues                                                                          |
-| Fail rate of `main`                                                    | `main-health.mjs`, and REST `actions/workflows/ci.yaml/runs?branch=main&event=push` for the period |
-
-The base of the review: the lead agent used 0.101 units for each call, 35 calls and 3.5 units for each merged pull request, and 27.6 % of all units.
-
-### The decision
-
-The lead agent creates one issue of the type `Question` in the milestone `[WSH] Discovery`, assigned to the owner, with the table of the measures and one recommendation. The recommendation is "keep" when the lead units for each merged pull request are at most half of the base, and the trial has at most 2 rule faults and no more corrections of the owner than the base period. Else the recommendation is "go back". The lead agent sends one notice. The owner decides.
-
-Until the owner answers, the lead agent stays on sonnet and the work continues.
-
-### How to go back
-
-1. The owner stops the lead session.
-2. The owner restores the settings and the hook from the files `lead-settings.json.bak-1207` and `resume-hook.mjs.bak-1207` in `/workspace/.agent/wishem/`.
-3. The owner starts the lead session with `--model claude-opus-5-5` (see [starting-the-lead](starting-the-lead.md#the-end-of-the-trial)).
-4. The lead agent, on opus, makes the rulings itself again. It opens a pull request that removes the trial from this file and from "The token budget" of [`autonomous-flow.md`](../autonomous-flow.md). The other rules of #1376 stay.

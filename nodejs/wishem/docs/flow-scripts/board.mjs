@@ -1,5 +1,5 @@
 // Usage: node board.mjs <item id>=<todo|progress|blocked|done> ...
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
 
 const options = { todo: 'd9fe5c0f', progress: 'f04b0216', blocked: '6e1cb228', done: 'f27ade21' }
@@ -47,7 +47,7 @@ export const setStatus = (id, status) => {
   )
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   for (const pair of process.argv.slice(2)) {
     const [id, status] = pair.split('=')
     setStatus(id, status)

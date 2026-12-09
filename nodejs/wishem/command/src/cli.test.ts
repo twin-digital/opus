@@ -230,6 +230,14 @@ describe('wishem command', () => {
     expect(process_.stdout()).not.toContain('link at')
   })
 
+  it('names wishem test in the usage lines', async () => {
+    const process_ = start(['start', folder, '--nope'])
+    expect(await process_.exit).toBe(2)
+    expect(process_.stderr()).toContain(
+      '       wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]',
+    )
+  })
+
   it('prints the usage and exits with a non-zero code for an unknown option', async () => {
     const process_ = start(['start', folder, '--nope'])
     expect(await process_.exit).not.toBe(0)

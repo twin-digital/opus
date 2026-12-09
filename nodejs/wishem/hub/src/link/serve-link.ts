@@ -13,19 +13,38 @@ const assertNever = (event: never): never => {
 
 const KINDS: readonly string[] = ['input', 'output']
 
+/**
+ * The part of an `AbortSignal` that `serveLink` uses.
+ */
+export interface EndSignal {
+  readonly aborted: boolean
+  addEventListener(type: 'abort', listener: () => void): void
+  removeEventListener(type: 'abort', listener: () => void): void
+}
+
 export interface ServeLinkOptions {
   /**
    * The input types that a client of the link cannot send. Default: none.
    */
   refusedInputs?: readonly string[]
+  /**
+   * At the abort, the link sends `stopping` and closes. The hub runs on. A link with no `welcome` closes with no message.
+   */
+  end?: EndSignal
 }
 
 /**
  * Serves one connection for a hub. Returns at once. The link ends when the channel closes.
  * A `submit` with a type of `options.refusedInputs` gets the rejection `not-permitted`, and the hub gets no input.
+ * With an aborted `options.end`, the channel closes at once.
  */
 export const serveLink = (hub: Hub, channel: Channel, options: ServeLinkOptions = {}): void => {
   const refusedInputs = new Set(options.refusedInputs ?? [])
+  const { end } = options
+  if (end?.aborted === true) {
+    channel.close()
+    return
+  }
   const ports = new Map<string, Port>()
   let started = false
   let welcomed = false
@@ -40,6 +59,7 @@ export const serveLink = (hub: Hub, channel: Channel, options: ServeLinkOptions 
       return
     }
     closed = true
+    end?.removeEventListener('abort', onEnd)
     unsubscribe?.()
     for (const port of ports.values()) {
       port.close()
@@ -50,6 +70,13 @@ export const serveLink = (hub: Hub, channel: Channel, options: ServeLinkOptions 
     } catch {
       // The channel is closed already.
     }
+  }
+
+  const onEnd = () => {
+    if (welcomed) {
+      sendNow({ t: 'event', event: 'stopping' })
+    }
+    shutdown()
   }
 
   const sendNow = (message: HubMessage) => {
@@ -231,6 +258,7 @@ export const serveLink = (hub: Hub, channel: Channel, options: ServeLinkOptions 
     refuse('malformed', 'The message is binary. Send each message as a WebSocket text message.')
   }
 
+  end?.addEventListener('abort', onEnd)
   channel.onMessage(onMessage, onBinary)
   channel.onClose(shutdown)
 }
