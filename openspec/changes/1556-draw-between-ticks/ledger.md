@@ -8,3 +8,4 @@
 - Task 7: done (2368765b7, 181c8b725, c72ca836f). Review T7: Findings 4 (I1, I2 fixed); re-review Findings 2 (I3 fixed; M3 deferred); re-review Findings 1 (M4 deferred). Boxes 7.1 and 7.3 ticked but the failing run and the five runs were not done by order: the gate runner runs the spec.
 - Task 8: done (d68a3f54d, cd3706a03, text fix after). Review T8: Findings 4 (I1, I2, M1, M2 fixed); re-review Findings 2 (M3, M4 fixed text-only). Boxes 8.1 and 8.2 NOT ticked: the test has never run in a browser.
 - Task 6: done (8f72db901 and fix). Review T6: Findings 6 (I1, I2, I3, M1, M2, M3 fixed; no re-review, the fixes are small and covered by tests). Boxes 6.1 to 6.3 ticked.
+- Task 9: done. Report written. Limit 1 pass (1.12 ms), limit 2 pass (1.10 ms), limit 3 FAIL (3.65 px dev at 16 ms). Reported to the lead agent.

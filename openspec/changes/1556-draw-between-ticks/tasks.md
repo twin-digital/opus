@@ -105,6 +105,6 @@ Read: design.md D7, "Examples", test guide, "Where this change meets #676", "Ris
 Files: `docs/milestones/smooth-motion-measurement.md` (written by `bench:report`, not by hand)
 Interfaces: consumes Task 5 and Task 6.
 
-- [ ] 9.1 Build the bench. Delete the folder `.results`. Run the 9 cases, one command for each case (the steps 10 and 11 of the test guide). Apply the rule of three runs from 75 % to 125 % of a limit, also for the motion.
-- [ ] 9.2 Run `bench:report` and write the report. Check that it holds no host name and no path of a computer.
-- [ ] 9.3 Report the three limit lines. When a limit 2 or 3 fails, do not change the code: report the numbers and the frame rate of the browser (the count of motion samples for each second) to the lead agent. When the limit 3 fails only on the development page, report it. The lead agent then asks the owner in a Question issue.
+- [x] 9.1 Build the bench. Delete the folder `.results`. Run the 9 cases, one command for each case (the steps 10 and 11 of the test guide). Apply the rule of three runs from 75 % to 125 % of a limit, also for the motion.
+- [x] 9.2 Run `bench:report` and write the report. Check that it holds no host name and no path of a computer.
+- [x] 9.3 Report the three limit lines. When a limit 2 or 3 fails, do not change the code: report the numbers and the frame rate of the browser (the count of motion samples for each second) to the lead agent. When the limit 3 fails only on the development page, report it. The lead agent then asks the owner in a Question issue.
