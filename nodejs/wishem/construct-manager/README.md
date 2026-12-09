@@ -209,7 +209,7 @@ let construct = await launch(start, {
 })
 ```
 
-At each `scanned` of the process, the launcher reads the packages that need a new process (`packagesForNewProcess`). It compares with the versions that it recorded at the fork (`linkedVersions`). A link out of the project (`outsideLinks`) gives no restart. When the result has names, these names wait for a restart.
+At each `scanned` of the process, the launcher reads the packages that need a new process (`packagesForNewProcess`). It compares with the versions that it recorded at the fork (`linkedVersions`). A link out of the project (`outsideLinks`) gives no restart. The names of the last result wait for a restart. An empty result removes the names.
 
 The launcher calls `onRestartWanted(names)` when names wait and each condition is true:
 
@@ -220,11 +220,11 @@ The launcher checks at each `scanned`, at the end of each task, and at each chan
 
 `restart()` forks a new process (N), moves the state of the earlier process (O) to it, and closes O. It never rejects.
 
-| Result                         | Cause                                                     | Effect                                                                                       |
-| ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `{ ok: true, construct }`      | N serves.                                                 | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends.        |
-| `{ ok: false, waiting: true }` | A task runs or a fault is held.                           | O goes on. The names wait, and the launcher checks the conditions again.                     |
-| `{ ok: false, message }`       | N fails, O ends, or `close()` of the construct is called. | N ends. The names are removed, so only the next `scanned` gives a call. A running O goes on. |
+| Result                         | Cause                                                     | Effect                                                                                                   |
+| ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `{ ok: true, construct }`      | N serves.                                                 | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends.                    |
+| `{ ok: false, waiting: true }` | A task runs or a fault is held.                           | O goes on. The names wait, and the launcher checks the conditions again.                                 |
+| `{ ok: false, message }`       | N fails, O ends, or `close()` of the construct is called. | N ends. The names are removed, except names of a `scanned` after the restart start. A running O goes on. |
 
 - The limit `processStartMs` applies to N until `starting`. The limit `startMs` then applies until `serving`, also to the answer of O to `freeze`.
 - No tick runs and no client of the link is connected from `freeze` until a process serves.

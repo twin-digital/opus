@@ -34,3 +34,7 @@ Plan of #1616, draft PR #1632.
 - Note for Task 5: `onProcess` is not called for the new process. Take the pid from `result.construct.pid`.
 - Note for Task 7.3: Task 4 added the changesets `1616-launcher-restart` and `1616-restart-wanted-hook`.
 - Seen in Task 4, not corrected: after a save that does not load, the first task of the old process gives no result.
+
+- Ruling: R13 (T4-I1) and R14 (T4-M2): apply /workspace/.agent/wishem/reports/1616/1616-T4-rulings.txt (retry after a failed restart when a save arrived during it; set the pending names at each `scanned`).
+- R2 -> final fix wave: done early, in the commit of R1 (same `scanned` handler).
+- Task 4: done. R13 (T4-I1) and R14 (T4-M2) applied. Test B passes on the code before the fix by design; it fails when the launcher keeps the names after each failed restart.

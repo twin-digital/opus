@@ -585,8 +585,8 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
           return
         }
         const names = packagesForNewProcess(packages, readPaths, versions)
+        watch.pending = names
         if (names.length > 0) {
-          watch.pending = names
           check()
         }
       })
@@ -826,16 +826,16 @@ const servingConstruct = (
     if (closeCalled || proc.finished) {
       return Promise.resolve({ ok: false, message: CLOSED })
     }
+    const before = scans.pending
     restarting = move().then((result) => {
       restarting = undefined
       asked = false
       if (!result.ok) {
-        if ('waiting' in result) {
-          // A task or a fault that ended during the restart gives no later event.
-          setImmediate(check)
-        } else {
+        if (!('waiting' in result) && scans.pending === before) {
           scans.pending = []
         }
+        // A task, a fault, or a load that ended during the restart gives no later event.
+        setImmediate(check)
       }
       return result
     })

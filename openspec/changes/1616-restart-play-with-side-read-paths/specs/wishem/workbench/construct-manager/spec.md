@@ -76,7 +76,7 @@ While a task of the construct runs or the part `update` holds a fault, the earli
 
 ### Requirement: A failed restart of a product construct keeps the earlier process
 
-When the new process does not load the scripts, does not start in the start limit, or cannot serve the link on the port, the launcher SHALL end the new process, the earlier process SHALL go on with its hub, its clock, its watch, and its link on the same port, and the construct manager SHALL print `wishem: construct <id> did not start again: <message>. The earlier process runs.` The next load SHALL try again.
+When the new process does not load the scripts, does not start in the start limit, or cannot serve the link on the port, the launcher SHALL end the new process, the earlier process SHALL go on with its hub, its clock, its watch, and its link on the same port, and the construct manager SHALL print `wishem: construct <id> did not start again: <message>. The earlier process runs.` A load from a save in the earlier process, after the restart starts or after it fails, SHALL try again. A save while the earlier process is frozen SHALL wait for the next save.
 
 #### Scenario: A script that does not load in the new process
 

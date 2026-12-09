@@ -525,6 +525,94 @@ export default {
     })
   })
 
+  it('calls again after a failed restart for a load of the old process during it', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let port = 0
+    let held: NetServer | undefined
+    const opened = await open({
+      holdRestart: async (point) => {
+        if (point === 'serve') {
+          held = await occupy(port)
+          servers.push(held)
+        } else if (point === 'thaw') {
+          await free(held)
+        }
+      },
+    })
+    const old = opened.construct
+    port = portOf(old)
+    await wantNoise(opened)
+    // Only the new process reaches the fetch: the old one cannot import `noise`.
+    await save('Count.ts', `await fetch('${gate.url}/load')\n${countOfNoise()}`)
+    await until(() => {
+      expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(2)
+    })
+
+    const load = gate.arm('load')
+    const pending = restart(old)
+    await load.reached()
+    await save('Count.ts', countOfNoise('during'))
+    await until(() => {
+      expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(3)
+    })
+    await barrier(old)
+    load.release()
+
+    expect(await pending).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string })
+    await until(() => {
+      expect(opened.calls).toEqual([['noise'], ['noise']])
+    })
+  })
+
+  it('calls no more after a failed restart with no load during it', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const opened = await open()
+    const old = opened.construct
+    await install(noiseOf('1.0.0', 2))
+    await save('Count.ts', `${countOfNoise()}export const broken = {\n`)
+    await until(() => {
+      expect(opened.calls).toEqual([['noise']])
+    })
+
+    expect(await restart(old)).toMatchObject({ ok: false })
+
+    // A change of `update` checks the conditions again.
+    await setCount(old, 99)
+    await advance(old)
+    await submit(old, { type: 'update/resume', payload: {} })
+    await barrier(old)
+    expect(opened.calls).toEqual([['noise']])
+  })
+
+  it('calls no onRestartWanted after a load that needs no new process', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const opened = await open()
+    const task = gate.arm('task')
+    await send(opened.construct, 'go')
+    await task.reached()
+    await install(noiseOf('1.0.0', 2))
+    await save('Count.ts', countOfNoise())
+    await until(() => {
+      expect(updateOf(opened.construct).reloadError?.message).toContain('noise')
+    })
+    await barrier(opened.construct)
+
+    await onDisk(rm(join(root, 'product', 'node_modules', 'noise'), { force: true }))
+    await install(grain)
+    await save('Count.ts', `// again\n${COUNT_PLAIN}`)
+    await until(() => {
+      expect(updateOf(opened.construct).reloadError).toBeNull()
+    })
+    await barrier(opened.construct)
+
+    task.release()
+    await until(() => {
+      expect(colorOf(opened.construct)).toBe('done')
+    })
+    await barrier(opened.construct)
+    expect(opened.calls).toEqual([])
+  })
+
   it('thaws the old process when the port is in use', { timeout: TEST_MS }, async () => {
     await makeProject()
     let port = 0
