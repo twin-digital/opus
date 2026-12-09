@@ -2,7 +2,7 @@
 
 ### Requirement: The picture follows the part store
 
-After each event of the port, the renderer SHALL read the part `store`, the part `tasks`, and the part `time`. It SHALL draw again when the part `store` or the part `tasks` is a different object, and at each frame while a smooth value moves (see "The renderer draws a smooth value between two ticks").
+After each event of the port, the renderer SHALL read the part `store`, the part `tasks`, and the part `time`. It SHALL draw again when the part `store` or the part `tasks` is a different object, and at each frame while a smooth value moves (see "The renderer draws a smooth value between two ticks"). A rewind is an `applied` event, so the renderer SHALL need no other signal for it.
 
 #### Scenario: An input that changes the store
 

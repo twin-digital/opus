@@ -67,6 +67,7 @@ const read = (page: Page, ms = READ_MS): Promise<Drawn> =>
   )
 
 const multipleOf3 = (value: string | null) => Number.isInteger(Number(value) / 3)
+const tickNumber = (text: string | null) => Number(/\d+/.exec(text ?? '')?.[0])
 
 const parts = (page: Page) => {
   const area = page.getByRole('complementary', { name: 'Run' })
@@ -149,7 +150,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   expect(plain.values.length).toBeLessThanOrEqual(plain.ticks + 1)
   expect(plain.values.every(multipleOf3)).toBe(true)
   expect(await sameDocument()).toBe(true)
-  await expect(tick).not.toHaveText(tickBefore ?? '')
+  expect(tickNumber(await tick.textContent())).toBeGreaterThan(tickNumber(tickBefore))
   setSmooth(true)
   await expect
     .poll(async () => (await read(page, 300)).values.some((value) => !multipleOf3(value)), { timeout: EDIT_MS })

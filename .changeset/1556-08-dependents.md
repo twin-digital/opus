@@ -11,6 +11,8 @@
 '@thrashplay/wishem-scripts': patch
 '@thrashplay/wishem-three-renderers': patch
 '@thrashplay/wishem-ui': patch
+'@thrashplay/wishem-workbench-app': patch
+'@thrashplay/wishem-product-build': patch
 '@thrashplay/wishem-update': patch
 '@thrashplay/wishem-workbench': patch
 '@thrashplay/wishem': patch

@@ -86,7 +86,7 @@ Interfaces: consumes Task 1 and Task 4.
 
 - [x] 7.1 Write the fixture and the spec first. The spec starts its own server with `tasks-support.ts`, does the steps 2 to 7 of the test guide, and reads the drawn values with one `page.evaluate` that runs its own frame loop with a limit of 5 seconds. Start the `page.evaluate` reader before the click of `Step back` and of `Run`. The step back uses a history in which the restored `x` differs from the current `x`. Show the failing run with the renderer broken as in 4.3 (it draws the value of the model at once), and restore it.
 - [x] 7.2 Change `e2e-server.ts` to accept the fixture `motion`. Widen the type of `start` in `tasks-support.ts` to `'tasks-milestone' | 'motion'`.
-- [x] 7.3 Run the five runs of the spec (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/tasks.motion.guide.spec.ts`). Add the changeset (patch of `@thrashplay/wishem-workbench-app`, a new guide test). Run typecheck and lint of `@thrashplay/wishem-workbench-app`.
+- [x] 7.3 Run the five runs of the spec (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui tests/tasks.motion.guide.spec.ts`). Add the changeset (patch of `@thrashplay/wishem-workbench-app`, a new guide test). Run typecheck and lint of `@thrashplay/wishem-workbench-app`.
 
 ## Task 8: The moving ball in a build
 

@@ -235,6 +235,8 @@ describe('Renderer motion', () => {
     await advance(input, { ms: 50, x: 3 })
     frames.frameAt(60)
     await advance(input, { ms: 50, x: 6 })
+    frames.frameAt(85)
+    expect(ball()).toBe('4.5|0')
     expect(frames.pending()).toBe(1)
     await act(async () => {
       expect((await input.submit(hubInputs.rewind(1))).ok).toBe(true)

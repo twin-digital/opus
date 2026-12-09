@@ -14,7 +14,7 @@ The React renderer draws a value only when a tick arrives. A sprite at 70 logica
 ## What Changes
 
 - A `number` field of a component type can have the key `smooth: true`. The validation refuses the key on another field type. A change of the key keeps the values. The agent tools `addField` and `addComponentType` take the key.
-- The React renderer draws a smooth value between two ticks. When a tick arrives, it moves the value from the drawn value to the value of the tick, in the time of one tick. A value that jumps (a rewind, a step back, a stop and a start, a write that is not a tick, a new component) is drawn at once. The renderer asks for a frame only while a value moves. It sends no input and changes no value of the model.
+- The React renderer draws a smooth value between two ticks. When a tick arrives, it moves the value from the last value, after the running blend, to the value of the tick, in the time of one tick. A value that jumps (a rewind, a step back, a stop and a start, a write that is not a tick, a new component) is drawn at once. The renderer asks for a frame only while a value moves. It sends no input and changes no value of the model.
 - The page can give the renderer a frame source. The default is `requestAnimationFrame` of the browser. The stage of the workbench and the page of a product build use the default.
 - A view whose props and tools are the same objects is not called again.
 - The bench marks `x` and `y` of a mover as smooth. The frame case measures the commit of each tick, the commit of each frame, and the motion of the first mover between two frames.

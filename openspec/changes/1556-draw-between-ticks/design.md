@@ -8,7 +8,7 @@ The React renderer (`renderer-react/src/Renderer.tsx`) reads the part `store` an
 
 The frame case of the bench checks that the commit of a tick draws the `x` of that tick. With a draw between two ticks, the commit of a tick draws the old position, so the check must use a field that jumps.
 
-No open issue of the type `Bug` of Wishem touches the files of this change (checked 2026-12-08).
+Open issue #1627 (type Bug) is about a view that throws on the page of a build and the three-renderers page. This change does not change it: it adds no view guard.
 
 ## Goals / Non-Goals
 
@@ -267,7 +267,7 @@ classDiagram
 stateDiagram-v2
   [*] --> Still
   Still --> Moving : next tick changes the value
-  Moving --> Moving : next tick (new blend from the drawn value)
+  Moving --> Moving : next tick (new blend from the last value, after the running blend)
   Moving --> Still : the blend ends
   Moving --> Still : a jump (rewind, write, new port, no time)
 ```
@@ -284,7 +284,7 @@ sequenceDiagram
   H->>P: applied time/advance (time and store change)
   P->>M: event
   M->>F: now() = at
-  M->>M: next tick: blend from drawn value to new x
+  M->>M: next tick: blend from the last value, after the running blend, to new x
   M-->>V: new model (commit of the tick, x = drawn value)
   M->>F: request(frame)
   F->>M: callback(t)
@@ -394,7 +394,7 @@ To read the drawn values in the browser, paste this in the console of the page. 
 8. From the root, `OUT=$(mktemp -d)`, then `node nodejs/wishem/command/dist/cli.js build --product nodejs/wishem/product-build/tests/fixtures/motion/model --product-scripts nodejs/wishem/product-build/tests/fixtures/motion/scripts --product-views nodejs/wishem/product-build/tests/fixtures/motion/views --name motion --step-ms 50 --out "$OUT"`. Extract the archive in `"$OUT"` and run `node run.mjs --port 0` in the extracted folder. Open the address that it prints. Press `Start`. Paste the snippet (the page has no tick text, so `ticks` is `NaN`). Result: `values` is about 60, and some values are not a multiple of 3.
 9. Stop `run.mjs` with Ctrl+C, and start it again with `--port <the port of step 8>`. The page connects again with no reload. Paste the snippet at once. The page shows `Start`, because the new process is paused. Result: the first value is `0`, the `x` of the product model. Press `Start`, and paste the snippet. Result: `values` is about 60 again.
 10. Run the bench (each command in its own slot, from the root): `pnpm --filter @thrashplay/wishem-bench bench --kind frame --step 16 --mode production`. Result: a line with the tick commit, the frame commit, and the motion (median, p95, max), `not valid: 0`, and `bench: wrote ... frame-production-16.json`. The file has a non-empty `motion`.
-11. Run the other 8 cases and `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result: three limit lines as in "Examples", with `pass` for the limit 2 and `fail` for the limit 3 (2.8 to 2.9 logical pixels; the owner decided to merge as measured, and #1787 follows), and two lines of held work. `grep -c "$(hostname)" nodejs/wishem/docs/milestones/smooth-motion-measurement.md` gives 0.
+11. Run the other 8 cases and `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result: three limit lines as in "Examples", with `pass` for the limit 2 and `fail` for the limit 3 (2.8 to 3.0 logical pixels; the owner decided to merge as measured, and #1787 follows), and two lines of held work. `grep -c "$(hostname)" nodejs/wishem/docs/milestones/smooth-motion-measurement.md` gives 0.
 
 The steps 2 to 7 are `workbench-app/tests/tasks.motion.guide.spec.ts`. The steps 8 and 9 are `product-build/tests/motion.page.ui.test.ts`. Step 10 with fewer ticks is `bench/tests/frame-case.ui.test.ts`. Step 11 is `bench/src/report.test.ts` with fixture results, and Task 9 does it with the real bench.
 
