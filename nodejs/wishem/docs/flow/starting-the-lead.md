@@ -11,13 +11,13 @@ This file is for the owner. It gives the command that starts the lead session (a
 
    ```bash
    cd /workspace/opus
-   AGENTS="$(node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs)" || exit 1
-   PATH=/usr/local/share/nvm/versions/node/v26.13.1/bin:$PATH \
-     claude --model claude-sonnet-5-5 \
-       --settings /workspace/.agent/wishem/lead-settings.json \
-       --name wishem-lead \
-       --agents "$AGENTS" \
-       "Continue as the Wishem lead agent."
+   AGENTS="$(node "$(readlink -f /workspace/.agent/wishem/flow-main)/nodejs/wishem/docs/flow-scripts/agents.mjs")" &&
+     PATH=/usr/local/share/nvm/versions/node/v26.13.1/bin:$PATH \
+       claude --model claude-sonnet-5-5 \
+         --settings /workspace/.agent/wishem/lead-settings.json \
+         --name wishem-lead \
+         --agents "$AGENTS" \
+         "Continue as the Wishem lead agent."
    ```
 
 Start a new session. The lead sheet holds the state.
@@ -33,7 +33,7 @@ Start a new session. The lead sheet holds the state.
   - A `SessionStart` hook with the matcher `startup|clear|compact|resume`. It runs `/workspace/.agent/wishem/resume-hook.mjs`. The hook copies the flow files of `origin/main` to `/workspace/.agent/wishem/main/`, records the compacts, and adds the resume steps and the lead sheet to the context.
   - A `PreCompact` hook with the matcher `auto`. It runs `/workspace/.agent/wishem/no-subagent-compact.mjs`, which stops the compact of a subagent.
 - **`--name wishem-lead`.** The name of the session in the list of `--resume`.
-- **`AGENTS="$(node .../agents.mjs)" || exit 1` and `--agents "$AGENTS"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and `|| exit 1` stops the commands before the session starts (it also closes the terminal). Correct the fault and start again. Do not start the session with no custom agent while the dispatch hook is on: the hook then refuses each dispatch of a role of `AGENT_ROLES`.
+- **`AGENTS="$(node .../agents.mjs)" &&` and `--agents "$AGENTS"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The command runs `agents.mjs` by the real path of `flow-main` (`readlink -f`). The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and the `&&` stops the commands before the session starts. Correct the fault and start again. Do not start the session with no custom agent while the dispatch hook is on: the hook then refuses each dispatch of a role of `AGENT_ROLES`.
 - **The prompt.** The hook gives the steps. The prompt only starts the first turn.
 
 The permission mode comes from `~/.claude/settings.json` (`bypassPermissions`). That file also holds `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
@@ -44,31 +44,42 @@ To continue the same session after a stop of the terminal, run the same command 
 
 The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook refuses a general-purpose dispatch with the role of a custom agent. See [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook).
 
-1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged. `<state>/flow-main` is a symlink to a versioned folder `flow-main-<UTC time>`. The commands extract the new copy to a new versioned folder, check it, and then switch the symlink with one atomic rename. A hook that runs during the refresh reads the old copy or the new copy, never a missing or half written one. The new copy has only the files of `main`, so a file that `main` no longer has does not stay. `<state>` is `/workspace/.agent/wishem`.
+1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged. `<state>/flow-main` is a symlink to a versioned folder `flow-main-<UTC time>`. The commands extract the new copy to a new versioned folder, check it, and then switch the symlink with one atomic rename. A hook that runs during the refresh reads the old copy or the new copy, never a missing or half-written one. The new copy has only the files of `main`, so a file that `main` no longer has does not stay. `<state>` is `/workspace/.agent/wishem`.
 
    ```bash
-   STATE=/workspace/.agent/wishem
-   NEW="flow-main-$(date -u +%Y%m%dT%H%M%SZ)"
-   mkdir -p "$STATE/$NEW"
-   git -C /workspace/opus fetch -q origin main
-   git -C /workspace/opus archive origin/main nodejs/wishem/docs/flow-scripts nodejs/wishem/docs/flow/agents \
-     | tar -x -C "$STATE/$NEW"
-   node "$STATE/$NEW/nodejs/wishem/docs/flow-scripts/agents.mjs" > /dev/null || exit 1
-   ln -sfn "$NEW" "$STATE/flow-main.tmp" && mv -T "$STATE/flow-main.tmp" "$STATE/flow-main"
-   for d in "$STATE"/flow-main-*; do [ "$(basename "$d")" = "$NEW" ] || rm -rf "$d"; done
-   node "$STATE/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs" > /dev/null && echo "agents ok"
+   refresh_flow_main() {
+     local STATE=/workspace/.agent/wishem NEW PREV D
+     local SCRIPTS=nodejs/wishem/docs/flow-scripts
+     NEW="flow-main-$(date -u +%Y%m%dT%H%M%S%N)Z"
+     PREV="$(readlink "$STATE/flow-main")"
+     mkdir "$STATE/$NEW" &&
+       git -C /workspace/opus fetch -q origin main &&
+       git -C /workspace/opus archive -o "$STATE/flow-main.tar" origin/main $SCRIPTS nodejs/wishem/docs/flow/agents &&
+       tar -x -f "$STATE/flow-main.tar" -C "$STATE/$NEW" &&
+       node "$STATE/$NEW/$SCRIPTS/agents.mjs" > /dev/null &&
+       ln -sfn "$NEW" "$STATE/flow-main.tmp" &&
+       mv -T "$STATE/flow-main.tmp" "$STATE/flow-main" ||
+       { echo "refresh of flow-main failed: flow-main is not changed" >&2; return 1; }
+     # keep the new target, the previous target, and the 3 older folders that follow it
+     for D in $(cd "$STATE" && ls -d flow-main-* | sort | awk -v n="$NEW" '$0 < n' | head -n -3); do
+       [ "$D" = "$PREV" ] || rm -rf "$STATE/$D"
+     done
+     rm -f "$STATE/flow-main.tar"
+     node "$(readlink -f "$STATE/flow-main")/$SCRIPTS/agents.mjs" > /dev/null && echo "agents ok"
+   }
+   refresh_flow_main
    ```
 
-   If the extraction or the check of the new folder fails, the commands stop and `flow-main` stays as it was. The `mv -T` command is the one change to `flow-main`. It is one rename, so the name `flow-main` always points to a full copy.
+   If a command fails, the function prints `refresh of flow-main failed`, stops, and `flow-main` stays as it was. The `mv -T` command is the one change to `flow-main`. It is one rename, so the name `flow-main` always points to a full copy. A new folder that a failed refresh leaves is removed by a later refresh. The cleanup keeps the new folder, the previous target, and the 3 older folders that follow it. A hook that started before the refresh then finds its files. A long-running process that imports files through `flow-main` (for example `tools/control-ui.mjs`) holds the real path of the folder that it started from. Restart it after the refresh. Paths with `flow-main-<UTC time>` in the output of a script (for example from `mail.mjs`) work until 3 more refreshes pass.
 
    **One-time conversion.** If `<state>/flow-main` is a real folder (not a symlink), run these commands once, before the commands above. They rename the folder to a versioned name and make the symlink. A hook that runs between the two commands finds no `flow-main`, so run them while the lead session does not run.
 
    ```bash
    STATE=/workspace/.agent/wishem
    if [ -d "$STATE/flow-main" ] && [ ! -L "$STATE/flow-main" ]; then
-     OLD="flow-main-$(date -u +%Y%m%dT%H%M%SZ)-old"
-     mv -T "$STATE/flow-main" "$STATE/$OLD"
-     ln -sfn "$OLD" "$STATE/flow-main.tmp" && mv -T "$STATE/flow-main.tmp" "$STATE/flow-main"
+     OLD="flow-main-$(date -u +%Y%m%dT%H%M%S%N)Z-old"
+     mv -T "$STATE/flow-main" "$STATE/$OLD" &&
+       ln -sfn "$OLD" "$STATE/flow-main.tmp" && mv -T "$STATE/flow-main.tmp" "$STATE/flow-main"
    fi
    ```
 
