@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import type { InputProblem, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
-import { installedVersions, missingPackages, outsideLinks, scriptPackages } from '@thrashplay/wishem-scripts/node'
+import { linkedVersions, outsideLinks, packagesForNewProcess, scriptPackages } from '@thrashplay/wishem-scripts/node'
 import type { PackageLink, SideReadPaths } from '@thrashplay/wishem-scripts/node'
 import type { ReloadResult, ScriptDigests, UpdatePart } from '@thrashplay/wishem-update'
 import { projectLinks, scriptProcessOptions } from '../script-process.js'
@@ -186,7 +186,7 @@ type StartReply = Extract<HostReply, { type: 'ready' | 'start-failed' }>
  */
 const sideVersions = (folder: string): Readonly<Record<string, string>> => {
   const packages = scriptPackages(folder)
-  return packages === undefined ? {} : installedVersions(packages.root)[packages.side]
+  return packages === undefined ? {} : linkedVersions(packages)
 }
 
 /**
@@ -530,11 +530,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       if (packages === undefined || current.readPaths === undefined || outsideLinks(packages.root).length > 0) {
         return []
       }
-      // Node.js keeps the real path of a package link, so only a new process loads a changed version.
-      const changed = Object.entries(installedVersions(packages.root)[packages.side])
-        .filter(([name, version]) => Object.hasOwn(current.versions, name) && current.versions[name] !== version)
-        .map(([name]) => name)
-      return [...new Set([...missingPackages(packages, current.readPaths), ...changed])].sort()
+      return packagesForNewProcess(packages, current.readPaths, current.versions)
     },
     isCurrentScan,
     restart,

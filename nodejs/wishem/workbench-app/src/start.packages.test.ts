@@ -351,6 +351,49 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     }
   })
 
+  it('removes the workbench entry of restart at a load with no restart after a returned version', async () => {
+    const scripts = join(project, 'workbench', 'scripts')
+    const script = join(scripts, 'Probe.ts')
+    const code = 'export default {}\n'
+    await writeFile(
+      join(scripts, 'Probe.script.json'),
+      JSON.stringify({ componentType: 'ct_11111111-1111-4111-8111-111111111111', props: {} }),
+    )
+    await writeFile(script, code)
+    const versions = ['2.0.0', '1.0.0']
+    let next = 0
+    const construct = await run(
+      fakePackages({ ok: true }, async () => {
+        await rm(join(project, 'workbench', 'node_modules', 'png'), { recursive: true, force: true })
+        await addPackage(project, { ...PNG, version: versions[next++] ?? '1.0.0' })
+      }),
+      { scripts, startTimeoutMs: HOST_START_MS },
+    )
+    const link = await client(workbench as Workbench)
+    try {
+      for (const [index, version] of versions.entries()) {
+        await link.ports['page-input'].submit(packagesInputs.install())
+        await until(() => calls.length === index + 1, 'the install call')
+        calls[index]?.finish()
+        await until(() => {
+          const part = partOf(construct)
+          return part?.install.status === 'installed' && part.installed.workbench.png === version
+        }, 'the installed report')
+      }
+      expect(partOf(construct)?.install).toEqual({ status: 'installed', restart: [{ side: 'workbench', name: 'png' }] })
+
+      await writeFile(script, code)
+
+      await until(() => {
+        const install = partOf(construct)?.install
+        return install?.status === 'installed' && install.restart === undefined
+      }, 'the report with no restart')
+      expect(lines.filter((line) => line.startsWith('wishem: the workbench scripts started again'))).toEqual([])
+    } finally {
+      link.close()
+    }
+  })
+
   it('prints the two lines and resolves fatal for a link out of the project that an install made', async () => {
     const construct = await run(
       fakePackages({ ok: true }, () => {

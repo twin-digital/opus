@@ -1,5 +1,6 @@
 ---
 '@thrashplay/wishem-construct-manager': patch
+'@thrashplay/wishem-scripts': patch
 '@thrashplay/wishem-workbench-app': patch
 '@thrashplay/wishem': patch
 ---

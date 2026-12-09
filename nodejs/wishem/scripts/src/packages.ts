@@ -334,6 +334,28 @@ export const missingPackages = (packages: ScriptPackages, granted: SideReadPaths
 }
 
 /**
+ * The versions of the packages that `<side>/node_modules` links, by name. Record it at the start of a process.
+ */
+export const linkedVersions = (packages: ScriptPackages): Readonly<Record<string, string>> =>
+  installedVersions(packages.root)[packages.side]
+
+/**
+ * The sorted names of the packages of the side that need a new process: `missingPackages`, and each package that
+ * `<side>/node_modules` links with a version that differs from `atStart`. Call `outsideLinks` before this function.
+ */
+export const packagesForNewProcess = (
+  packages: ScriptPackages,
+  granted: SideReadPaths,
+  atStart: Readonly<Record<string, string>>,
+): string[] => {
+  // Node.js keeps the real path of a package link, so only a new process loads a changed version.
+  const changed = Object.entries(linkedVersions(packages))
+    .filter(([name, version]) => Object.hasOwn(atStart, name) && atStart[name] !== version)
+    .map(([name]) => name)
+  return [...new Set([...missingPackages(packages, granted), ...changed])].sort()
+}
+
+/**
  * Makes `<root>/product/node_modules`, `<root>/workbench/node_modules`, and `<root>/node_modules/.pnpm` when they do not exist.
  * A link is left as it is, and no folder is made below a link at `<root>/node_modules`.
  */
