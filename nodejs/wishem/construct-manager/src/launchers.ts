@@ -882,7 +882,7 @@ const servingConstruct = (
       return restarting
     }
     if (closeCalled || proc.finished) {
-      return Promise.resolve({ ok: false, message: CLOSED })
+      return Promise.resolve(closeCalled ? { ok: false, message: CLOSED } : { ok: false, message: CLOSED, ended: true })
     }
     const before = scans.pending
     restarting = move().then((result) => {

@@ -615,6 +615,7 @@ export default {
     const result = await restart(old)
 
     expect(result).toMatchObject({ ok: false, message: expect.stringContaining('Count.ts') as string })
+    expect(result).not.toHaveProperty('ended')
     expect(alive(old.pid)).toBe(true)
     await advance(old)
     expect(countOf(old)).toBe(58)
@@ -918,7 +919,11 @@ export default {
 
     const result = await restart(old, SLOW_RESTART_MS)
 
-    expect(result).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string })
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('EADDRINUSE') as string,
+      ended: true,
+    })
     expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 10 seconds.')
     expect(await untilNone(root, 9000)).toEqual([])
   })
@@ -941,6 +946,19 @@ export default {
     const message = 'The process of the construct ended with the signal SIGKILL.'
     expect(result).toEqual({ ok: false, message, ended: true })
     expect(await within(opened.construct.ended, 'the end')).toBe(message)
+    expect(await untilNone(root, 9000)).toEqual([])
+  })
+
+  it('gives ended when the old process has ended at the call', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const opened = await open()
+    process.kill(opened.construct.pid, 'SIGKILL')
+    const message = await within(opened.construct.ended, 'the end')
+
+    const result = await restart(opened.construct)
+
+    expect(result).toEqual({ ok: false, message: 'The construct is closed.', ended: true })
+    expect(message).toBe('The process of the construct ended with the signal SIGKILL.')
     expect(await untilNone(root, 9000)).toEqual([])
   })
 

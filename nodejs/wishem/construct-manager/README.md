@@ -235,15 +235,16 @@ The launcher calls `onLoaded()` after a `scanned` of a load that succeeded, when
 
 `restart()` forks a new process (N), moves the state of the earlier process (O) to it, and closes O. It never rejects.
 
-| Result                               | Cause                                                     | Effect                                                                                                                                                                           |
-| ------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ ok: true, construct, subscribe }` | N serves.                                                 | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends. `subscribe` adds a listener to `construct.reader` that first gets each earlier event of N. |
-| `{ ok: false, waiting: true }`       | A task runs or a fault is held.                           | O goes on. The names wait, and the launcher checks the conditions again.                                                                                                         |
-| `{ ok: false, message }`             | N fails, O ends, or `close()` of the construct is called. | N ends. The names are removed, except names of a `scanned` after the restart start. A running O goes on.                                                                         |
+| Result                                | Cause                                                                                      | Effect                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ ok: true, construct, subscribe }`  | N serves.                                                                                  | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends. `subscribe` adds a listener to `construct.reader` that first gets each earlier event of N. |
+| `{ ok: false, waiting: true }`        | A task runs or a fault is held.                                                            | O goes on. The names wait, and the launcher checks the conditions again.                                                                                                         |
+| `{ ok: false, message }`              | N fails, or `close()` of the construct is called.                                          | N ends. The names are removed, except names of a `scanned` after the restart start. A running O goes on.                                                                         |
+| `{ ok: false, message, ended: true }` | O ended before or during the restart, also after a kill of O at the start limit of `thaw`. | N ends. The names are removed, except names of a `scanned` after the restart start. O is gone, so the manager prints that the earlier process ended.                             |
 
 - The limit `processStartMs` applies to N until `starting`. The limit `startMs` then applies until `serving`, also to the answer of O to `freeze`.
 - No tick runs and no client of the link is connected from `freeze` until a process serves.
-- After a failure that follows `freeze`, the launcher sends `thaw` to O. O serves the same port again. The launcher kills an O that does not answer `serving` in `startMs`, and `ended` of O gives the message.
+- After a failure that follows `freeze`, the launcher sends `thaw` to O. O serves the same port again. The launcher kills an O that does not answer `serving` in `startMs`, and `ended` of O gives the message. The result has `ended: true`.
 - N gets new package read paths. The restart calls `onLine`, `onRestartWanted`, and `onLoaded` of the launch, not `onProcess`.
 - A play-test launch has no `restart`.
 
