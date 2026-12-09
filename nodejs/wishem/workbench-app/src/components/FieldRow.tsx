@@ -220,10 +220,10 @@ export const FieldRow = ({
   }
 
   /**
-   * With a text and no focus in the field, the field shows the value again, and the alert names the text.
+   * A choice shows the value again. A text field shows it only without the focus, and the alert names the text.
    */
   const reject = (message: string, act: Act, text?: string) => {
-    if (text !== undefined && left.current) {
+    if (text === undefined || left.current) {
       setDraft(undefined)
       setRefused(text)
     }
@@ -321,7 +321,6 @@ export const FieldRow = ({
   }
 
   const saving = phase === 'saving'
-  const holdsDraft = saving || phase === 'not-saved'
   const busy = saving ? true : undefined
   const disabled = !onChange || saving
   const items = Array.isArray(value) ? (value as readonly Id[]) : []
@@ -654,9 +653,9 @@ export const FieldRow = ({
     )
   } else if (field.type === 'component' || field.type === 'asset') {
     const isAsset = field.type === 'asset'
-    // The state of the reference describes the stored value, not a draft that is saved or not saved.
+    // The state of the reference describes the stored value, not a draft.
     const known =
-      holdsDraft && typeof draft === 'string' ? draft
+      typeof draft === 'string' ? draft
       : typeof value === 'string' ? value
       : ''
     const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
@@ -807,7 +806,7 @@ export const FieldRow = ({
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
-        {reference?.problem !== undefined && (!holdsDraft || typeof draft !== 'string' || draft === value) && (
+        {reference?.problem !== undefined && (typeof draft !== 'string' || draft === value) && (
           <p id={`${id}-problem`} className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
             {reference.problem}
           </p>
@@ -819,7 +818,7 @@ export const FieldRow = ({
           >
             {refused === undefined ?
               `The value is not ${failed === 'clear' ? 'cleared' : 'saved'}.`
-            : `"${refused}" is not saved.`}{' '}
+            : `"${refused.replace(/["\\]/g, '\\$&')}" is not saved.`}{' '}
             {reason}
           </p>
         )}

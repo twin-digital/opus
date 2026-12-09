@@ -145,12 +145,17 @@ A commit in the text field of a `number` field SHALL send the value as a JSON nu
 
 ### Requirement: A row shows the state of its change
 
-While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL keep the value of the designer and SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. A text field with no focus is the exception. After an accepted change, the row SHALL show the value of the model of the panel.
+While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. A text field SHALL keep the text of the designer. A text field with no focus is the exception. A check box and a select of a value SHALL show the value of the model of the panel. After an accepted change, the row SHALL show the value of the model of the panel.
 
 #### Scenario: The workbench does not run
 
 - **WHEN** the process of the workbench stopped, and the designer types a new count and presses Enter
 - **THEN** the row shows `The value is not saved. The workbench does not run. Start it, and try again.`, and the text field keeps the new count
+
+#### Scenario: A refused check box
+
+- **WHEN** the check box of a `boolean` field is not checked, the designer checks it, and the workbench refuses the change
+- **THEN** the check box is not checked, and the row shows `The value is not saved.` and the reason
 
 ### Requirement: Escape restores the value
 
@@ -564,7 +569,7 @@ The select of an `asset` field SHALL have one option for each asset of the model
 #### Scenario: A refused selection
 
 - **WHEN** a different client removes the asset before the store applies the selection
-- **THEN** the row shows `The value is not saved.` and the problem of the store, the value of the field does not change, and the selected option of the select is disabled and shows the short ID of the removed asset
+- **THEN** the row shows `The value is not saved.` and the problem of the store, the value of the field does not change, and the select shows the value of the model of the panel
 
 #### Scenario: A choice after a refused selection
 
@@ -1002,7 +1007,7 @@ The product panel SHALL read the parts `product`, `store`, `product-asset-files`
 
 ### Requirement: A text field with no focus shows the value of the model
 
-This requirement applies to the text field of each field type that takes text: `string`, `number`, and `bytes`. When a text is not saved, and the field does not have the focus, the field SHALL show the value of the model of the panel. The row SHALL then show `"<text>" is not saved.` and the reason, in an element with the role `alert`, where `<text>` is the text that is not saved. The alert SHALL stay until the next edit of the field or Escape in the field.
+This requirement applies to the text field of each field type that takes text: `string`, `number`, and `bytes`. When a text is not saved, and the field does not have the focus, the field SHALL show the value of the model of the panel. The row SHALL then show `"<text>" is not saved.` and the reason, in an element with the role `alert`, where `<text>` is the text that is not saved, with a `\` before each `"` and each `\`. The alert SHALL stay until the next edit of the field or Escape in the field.
 
 #### Scenario: The focus leaves a text that is not a number
 

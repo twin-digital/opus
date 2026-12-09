@@ -562,13 +562,12 @@ describe('ProductTool', () => {
         return { hub, output }
       }
 
-      it('refuses it, keeps the value, and shows the short ID of the removed asset in a disabled option', async () => {
+      it('refuses it, keeps the value, and shows the stored asset', async () => {
         const { output } = setupRemoval(A3)
         await choose(pictureSelect(), A2)
         expect(alertText()).toMatch(/^The value is not saved\. /)
         expect(pictureOf(output)).toBe(A3)
-        expect(pictureSelect().selectedOptions[0].textContent).toBe('a_77aa12bc')
-        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+        expect(pictureSelect().value).toBe(A3)
       })
 
       it('sends one input for a choice of the first asset', async () => {
@@ -585,13 +584,12 @@ describe('ProductTool', () => {
         expect(pictureOf(output)).toBe(A1)
       })
 
-      it('shows the removed draft with no stored value', async () => {
+      it('shows No value after a refusal with no stored value', async () => {
         const { output } = setupRemoval(undefined)
         await choose(pictureSelect(), A2)
         expect(alertText()).toMatch(/^The value is not saved\. /)
         expect(pictureOf(output)).toBeUndefined()
-        expect(pictureSelect().selectedOptions[0].textContent).toBe('a_77aa12bc')
-        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+        expect(pictureSelect().selectedOptions[0].textContent).toBe('No value')
         expect(container.textContent).toContain('no value')
       })
     })
