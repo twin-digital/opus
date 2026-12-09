@@ -25,23 +25,31 @@ export const PRIORITIES = ['now', 'next', 'info']
 const MAX_LINES = 15
 const box = (reader) => join(MAIL, `to-${reader}`)
 
+/** Returns the mail of one reader that has no ack and the count of the files that do not parse. */
+const scan = (reader) => {
+  let skipped = 0
+  const items =
+    existsSync(box(reader)) ?
+      readdirSync(box(reader))
+        .filter((name) => name.endsWith('.md'))
+        .sort()
+        .flatMap((name) => {
+          const file = join(box(reader), name)
+          try {
+            return [{ file, ...parse(readFileSync(file, 'utf8')) }]
+          } catch (error) {
+            skipped += 1
+            console.error(`mail: skipped ${file}: ${error.message}`)
+            return []
+          }
+        })
+        .sort((a, b) => (b.meta.priority === 'now') - (a.meta.priority === 'now'))
+    : []
+  return { items, skipped }
+}
+
 /** Returns the mail of one reader that has no ack, the `now` messages first, then the oldest first. A file that does not parse is skipped, with one line on stderr. */
-export const waiting = (reader) =>
-  existsSync(box(reader)) ?
-    readdirSync(box(reader))
-      .filter((name) => name.endsWith('.md'))
-      .sort()
-      .flatMap((name) => {
-        const file = join(box(reader), name)
-        try {
-          return [{ file, ...parse(readFileSync(file, 'utf8')) }]
-        } catch (error) {
-          console.error(`mail: skipped ${file}: ${error.message}`)
-          return []
-        }
-      })
-      .sort((a, b) => (b.meta.priority === 'now') - (a.meta.priority === 'now'))
-  : []
+export const waiting = (reader) => scan(reader).items
 
 /** Writes a file through a temporary file and a hard link. Returns false, and writes nothing, when the file exists. */
 const createExclusive = (path, text) => {
@@ -106,23 +114,35 @@ const notify = (count, priority) => {
 }
 
 const LOCK_STALE_MS = 60_000
+const LOCK_WAIT_MS = 2000
 
-/** Takes the lock of the notice. Returns false when another send holds it. A lock that is older than 60 seconds is removed. */
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+/**
+ * Takes the lock of the notice. Waits up to 2 seconds for another send to release it, then returns false. A lock that
+ * is older than 60 seconds is removed. A lock that disappears while the send looks at it counts as no lock.
+ */
 const takeLock = (lock) => {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const deadline = Date.now() + LOCK_WAIT_MS
+  for (;;) {
     try {
       mkdirSync(lock)
       return true
     } catch (error) {
       if (error.code !== 'EEXIST') throw error
-      if (Date.now() - statSync(lock).mtimeMs < LOCK_STALE_MS) return false
-      rmSync(lock, { recursive: true, force: true })
     }
+    const stat = statSync(lock, { throwIfNoEntry: false })
+    if (!stat) continue
+    if (Date.now() - stat.mtimeMs >= LOCK_STALE_MS) {
+      rmSync(lock, { recursive: true, force: true })
+      continue
+    }
+    if (Date.now() >= deadline) return false
+    sleep(10)
   }
-  return false
 }
 
-/** Runs `notify` when no other send runs it at this time. */
+/** Runs `notify` under the lock, so the interval test of one send sees the notice of the send before it. */
 const notifyOnce = (count, priority) => {
   const lock = join(MAIL, 'notify.lock')
   if (!takeLock(lock)) return
@@ -212,10 +232,11 @@ export const ack = (id, reader, note = '') => {
   return mail
 }
 
-/** Returns one line for a hook, or an empty text when no mail waits. */
+/** Returns one line for a hook, or an empty text when no mail waits and no file is skipped. */
 export const mailLine = (reader) => {
-  const mail = waiting(reader)
-  if (mail.length === 0) return ''
+  const { items: mail, skipped } = scan(reader)
+  if (mail.length === 0 && skipped === 0) return ''
   const urgent = mail.filter((item) => item.meta.priority === 'now').length
-  return `MAIL ${mail.length} for the ${reader}${urgent > 0 ? `, ${urgent} now` : ''} (oldest ${Math.max(...mail.map((item) => ageMinutes(item)))} min): run node ${join(import.meta.dirname, 'mail.mjs')} read --as ${reader}; apply each message, then ack it`
+  const oldest = mail.length > 0 ? ` (oldest ${Math.max(...mail.map((item) => ageMinutes(item)))} min)` : ''
+  return `MAIL ${mail.length} for the ${reader}${urgent > 0 ? `, ${urgent} now` : ''}${skipped > 0 ? `, ${skipped} not parsed` : ''}${oldest}: run node ${join(import.meta.dirname, 'mail.mjs')} read --as ${reader}; apply each message, then ack it`
 }
