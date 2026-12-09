@@ -4,7 +4,8 @@
 // Then it waits until the run of `main` ends.
 // It prints one line: `LAND <pr> merged[; rerun <n>: <checks>]; after-merge ok; run <id> <green|cancelled>; log <path>` (exit 0), or a line
 // with `NOT merged`, `after-merge FAILED`, `run <id> FAILED: <jobs>; ci log <folder>`, `run <id> not finished`, or
-// `run <id> watch failed: <error>` (exit 1). The full output is in /workspace/.agent/wishem/land/<pr>.log.
+// `run <id> watch failed: <error>`, or `FAILED: <error>` for an unexpected error (exit 1).
+// Each give-up path ends with exit code 1 and this one line, so that the background task notification wakes the lead. The full output is in /workspace/.agent/wishem/land/<pr>.log.
 // The folder /workspace/.agent/wishem/land/ci/<run>/ holds the log of each failed job of the run of `main`.
 // --no-issue: the pull request has no issue with a board item. Only the merge runs.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -44,9 +45,10 @@ const watchMain = async (run, deps, log) => {
   if (result.state === 'green' || result.state === 'cancelled')
     return { text: `; run ${run} ${result.state}`, ok: true }
   if (result.state === 'not finished') return { text: `; run ${run} not finished`, ok: false }
+  const jobs = Array.isArray(result.jobs) ? result.jobs : []
   const where = result.dir === undefined ? '' : `; ci log ${result.dir}`
   const state = result.state === 'failed' ? 'FAILED' : result.state
-  return { text: `; run ${run} ${state}: ${result.jobs.join(', ')}${where}`, ok: false }
+  return { text: `; run ${run} ${state}: ${jobs.join(', ')}${where}`, ok: false }
 }
 
 /**
@@ -54,6 +56,15 @@ const watchMain = async (run, deps, log) => {
  * The overrides replace the merge, the steps after it, the watch of the run of `main`, and the log.
  */
 export const land = async (argv, overrides = {}) => {
+  try {
+    return await landSteps(argv, overrides)
+  } catch (error) {
+    const pr = argv[0] ?? '?'
+    return { output: `LAND ${pr} FAILED: ${oneLine(String(error.stderr ?? error.message ?? error))}`, code: 1 }
+  }
+}
+
+const landSteps = async (argv, overrides) => {
   const deps = { ...defaults(), ...overrides }
   const [pr, ...rest] = argv
   const noIssue = rest.length === 1 && rest[0] === '--no-issue'
