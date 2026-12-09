@@ -27,3 +27,6 @@ T8-I2 | I | e2e test does not check that dist/cli.js exists | fixed | beforeAll 
 T8-I3 | I | one failed combined run not analysed | fixed | three forced combined runs pass (T8-fixer.txt); cause of the one failure unknown, risk noted
 T8-M1 | M | vitest config prefix 20- shared, scripts tests untracked in package inputs | deferred | follow-up: works as is
 T8-M2 | M | human look at packages svg not done | deferred | follow-up: UI run needed
+T9-M1 | M | exit 2 row of the guide omits missing product folder and two folders | deferred | follow-up: text only
+T9-M2 | M | exit 1 row omits model problems and missing scripts folder | deferred | follow-up: text only
+T9-M3 | M | installed wishem test form has no run in the test guide | deferred | follow-up: needs an archive install

@@ -14,3 +14,4 @@ UI run steps: none planned in tasks 1 to 9 (no `test:ui`). Each UI run step that
 - [x] T6 done (review 0C 0I 2M, minors deferred; UI run: none). Known: system-prompt.test.ts fails for the four new tools until T7.2 edits prompt/system.md. start.ts already had folders.product.tests.
 - [x] T7 done (review 0C 0I 1M, minor deferred; UI run: none). The T6 system-prompt test failure is cleared.
 - [x] T8 done (review 3I 2M; I2 fixed by code in 244bfd020, re-review 0 findings; I1 already in turbo.json; I3 not reproduced, cause unknown; minors deferred). UI run needed: look at packages-*.svg of docs/architecture (render.mjs --check passes). Command dist must be built before the e2e test (turbo ^build does it).
+- [x] T9 done (review 0C 0I 3M, minors deferred; UI run: none). Sublead run 2 ends: tasks 5 to 9 done. Next: break-test, gate, final review (lead).
