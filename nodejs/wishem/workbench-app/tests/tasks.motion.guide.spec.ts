@@ -123,9 +123,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   // Step 3: after `Pause`, the stage draws one value (the run's value, a multiple of 3).
   await control('Pause').click()
   await expect(state).toHaveText('Paused')
-  await expect
-    .poll(async () => (await read(page, 300)).values.length, { timeout: SETTLE_MS * 3 })
-    .toBe(1)
+  await expect.poll(async () => (await read(page, 300)).values.length, { timeout: SETTLE_MS * 3 }).toBe(1)
   const paused = await read(page)
   expect(paused.values).toHaveLength(1)
   expect(paused.ticks).toBe(0)
@@ -163,9 +161,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   // Step 6: a hand edit of `x` while paused draws the edit value, with no value between.
   await control('Pause').click()
   await expect(state).toHaveText('Paused')
-  await expect
-    .poll(async () => (await read(page, 300)).values.length, { timeout: SETTLE_MS * 3 })
-    .toBe(1)
+  await expect.poll(async () => (await read(page, 300)).values.length, { timeout: SETTLE_MS * 3 }).toBe(1)
   const oldValue = (await read(page)).values[0]
   // Differs from the paused x by construction; both are multiples of 3 in range.
   const editValue = oldValue === '150' ? 60 : 150
