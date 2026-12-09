@@ -153,7 +153,7 @@ The link of a product construct refuses `tasks/restore` for each client with `no
 At `onRestartWanted` of a launch, the construct manager calls `restart()` of the construct between two handled inputs. It sends no input to the construct during the restart.
 
 - After a restart, `running` holds the new construct. The entry keeps `link`, `startSeq`, and the status `running`. The manager then calls `onRestart(id)`.
-- After a failed restart, the earlier process runs.
+- After a failed restart, the earlier process runs. When the earlier process ended during the restart, the result has `ended: true` and the construct becomes `failed`.
 - The manager calls `onLoaded(id)` for each `onLoaded` of the launch.
 
 ### Step back
@@ -185,6 +185,7 @@ The construct manager writes these log lines:
 - `wishem: construct <id> failed: <message>`
 - `wishem: construct <id> started again in the process <pid> to load <names>.`
 - `wishem: construct <id> did not start again: <message>. The earlier process runs.`
+- `wishem: construct <id> did not start again: <message>. The earlier process ended.` (the earlier process ended during the restart)
 - `wishem: construct <id>: the change of the product was refused: <message>`
 
 ## The product construct process

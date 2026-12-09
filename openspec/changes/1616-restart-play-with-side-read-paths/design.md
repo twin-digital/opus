@@ -84,6 +84,7 @@ Rejected: the port 0 for N and a new link address (the address of a client outsi
 
 - `{ ok: true, construct, subscribe }`: the `Live` item takes the new `construct` and `input`. The listener of the old reader goes away, and `subscribe` adds a new listener to the new reader. This listener first gets each event that N gave after the launcher opened its IPC link, so the manager gets each tick and each `time/set-running` of N. `ticks` and `changes` become empty, and `initial` becomes `applied`. `running` maps the ID to the new construct. The handler of `ended` of the old construct does nothing, because it checks the construct of the item. The manager prints `wishem: construct <id> started again in the process <pid> to load <names>.`, reports `running` (the `link` and `startSeq` do not change), and calls the option `onRestart(id)`.
 - `{ ok: false, message }`: the manager prints `wishem: construct <id> did not start again: <message>. The earlier process runs.` (D3).
+- `{ ok: false, message, ended: true }`: O ended during the restart. The manager prints `wishem: construct <id> did not start again: <message>. The earlier process ended.`; then `ended` of O gives `failed`.
 - `{ ok: false, waiting: true }`: nothing.
 
 `passProductLinks` and the bytes route of `start.ts` read `manager.running` at each request, so they reach N. `start.ts` connects `onRestart` to `packageStorage.loaded('product')` when the workbench has a project. `loaded` (#1199) removes the entries of that side from `restart` of the install status.
@@ -241,16 +242,16 @@ No component and no token changes. The stage keeps its states. The callout `New 
 
 ## Failure Modes
 
-| Failure                                                                    | Result                                                                  | Recovery                           |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- |
-| N does not load the scripts (step 1)                                       | O runs; the line of D6                                                  | The next save tries again          |
-| A task starts during step 1                                                | Step 2 closes N; the pending names stay                                 | The restart at the end of the task |
-| A tick of O starts a task or sets a fault between the check and the freeze | O answers `busy`; N closed; O runs on                                   | The restart waits as in D3         |
-| N fails after the freeze (start limit, reload refused, port)               | N killed; O thaws on the same port; the line                            | The next save tries again          |
-| O does not thaw                                                            | `ended` of O; the construct is `failed`, as each fault of today         | Stop and Run                       |
-| The workbench stops during a restart                                       | `close()` of the manager waits for the chain, then closes the construct | None                               |
-| A client sends an input to O between `freeze` and `stop`                   | No client is connected; the manager holds its chain                     | None                               |
-| A link out of the project after the install                                | The workbench stops as today, before a restart                          | As today                           |
+| Failure                                                                    | Result                                                                                                                     | Recovery                           |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| N does not load the scripts (step 1)                                       | O runs; the line of D6                                                                                                     | The next save tries again          |
+| A task starts during step 1                                                | Step 2 closes N; the pending names stay                                                                                    | The restart at the end of the task |
+| A tick of O starts a task or sets a fault between the check and the freeze | O answers `busy`; N closed; O runs on                                                                                      | The restart waits as in D3         |
+| N fails after the freeze (start limit, reload refused, port)               | N killed; O thaws on the same port; the line                                                                               | The next save tries again          |
+| O does not thaw, or O ends during the restart                              | `... did not start again: <message>. The earlier process ended.`; then `ended` of O gives `failed`, as each fault of today | Stop and Run                       |
+| The workbench stops during a restart                                       | `close()` of the manager waits for the chain, then closes the construct                                                    | None                               |
+| A client sends an input to O between `freeze` and `stop`                   | No client is connected; the manager holds its chain                                                                        | None                               |
+| A link out of the project after the install                                | The workbench stops as today, before a restart                                                                             | As today                           |
 
 A restart is not idempotent: each one starts a new process. One restart runs at a time for each construct, because it runs in the chain of the manager, and the launcher calls the hook at most one time until `restart()` ends.
 

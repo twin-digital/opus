@@ -137,10 +137,11 @@ With `--product`, the script adds the construct list (the model subsystem `const
 
 A product construct process reads only the read paths of its start. After an install, the next change of a product script starts a new process for the product construct when the running process cannot load the new state: an added package outside its read paths, or a changed version. The state, the time, and the link address stay. A step back goes back at most to the restart. The restart waits while a task runs or the part `update` holds a fault. The callout `New versions` then drops the packages of the product. The script prints these lines:
 
-| Line                                                                               | When                       |
-| ---------------------------------------------------------------------------------- | -------------------------- |
-| `wishem: construct <id> started again in the process <pid> to load <names>.`       | A restart of the construct |
-| `wishem: construct <id> did not start again: <message>. The earlier process runs.` | The new process failed     |
+| Line                                                                                | When                                                  |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `wishem: construct <id> started again in the process <pid> to load <names>.`        | A restart of the construct                            |
+| `wishem: construct <id> did not start again: <message>. The earlier process runs.`  | The new process failed                                |
+| `wishem: construct <id> did not start again: <message>. The earlier process ended.` | The new process failed, and the earlier process ended |
 
 The option `--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts and runs them in its update subsystem. A new start of a product construct loads the current files. Before the workbench starts, the script checks the folder in a child process: the script process never loads a script. The script prints each line that the child process writes as `wishem: check: <line>`. The script stops with exit code 1 and a message when the folder does not exist, when the scripts are not correct, when a script cannot be loaded, when the child process does not start the check in 20 seconds, or when the check does not end in 5 seconds after that. A relative path starts from the folder where you run the command. The script prints `wishem: product scripts <absolute path>` after the product line. The option needs `--product`. With no option, a product construct has no script.
 

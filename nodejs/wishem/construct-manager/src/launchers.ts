@@ -86,6 +86,7 @@ export interface LaunchedConstruct {
 
 /**
  * With `waiting`, a task ran or a fault was held. With `message`, the restart failed.
+ * With `ended`, the earlier process also ended during the restart.
  *
  * `subscribe` adds a listener to `construct.reader`. The listener first gets each event that the new process
  * gave before the call. Call it one time.
@@ -93,7 +94,7 @@ export interface LaunchedConstruct {
 export type RestartResult =
   | { ok: true; construct: LaunchedConstruct; subscribe: Port['subscribe'] }
   | { ok: false; waiting: true }
-  | { ok: false; message: string }
+  | { ok: false; message: string; ended?: true }
 
 export interface LaunchHooks {
   /**
@@ -871,7 +872,8 @@ const servingConstruct = (
       if (freezeSent && !isClosing() && !proc.finished) {
         await hold('thaw').then(thaw, () => undefined)
       }
-      return { ok: false, message: messageOf(error) }
+      const message = messageOf(error)
+      return proc.finished && !isClosing() ? { ok: false, message, ended: true } : { ok: false, message }
     }
   }
 

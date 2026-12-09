@@ -939,7 +939,7 @@ export default {
     const result = await restart(opened.construct)
 
     const message = 'The process of the construct ended with the signal SIGKILL.'
-    expect(result).toEqual({ ok: false, message })
+    expect(result).toEqual({ ok: false, message, ended: true })
     expect(await within(opened.construct.ended, 'the end')).toBe(message)
     expect(await untilNone(root, 9000)).toEqual([])
   })

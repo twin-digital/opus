@@ -345,7 +345,8 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     if (!result.ok) {
       if ('message' in result) {
         const message = result.message.replace(/\.$/, '')
-        log(`wishem: construct ${id} did not start again: ${message}. The earlier process runs.`)
+        const earlier = 'ended' in result ? 'ended' : 'runs'
+        log(`wishem: construct ${id} did not start again: ${message}. The earlier process ${earlier}.`)
       }
       return
     }

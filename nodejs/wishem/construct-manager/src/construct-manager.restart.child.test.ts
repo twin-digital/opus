@@ -342,6 +342,63 @@ describe('the construct manager and a restart of a product construct', () => {
     expect(ticksOf(stateOf())).toBe(40)
   })
 
+  it('prints that the earlier process ended when it ends during a failed restart', { timeout: TEST_MS }, async () => {
+    const reachedAt: string[] = []
+    const gates = new Map<string, () => void>()
+    const gate = (point: string) =>
+      new Promise<void>((resolve) => {
+        gates.set(point, resolve)
+        reachedAt.push(point)
+      })
+    await setup({
+      holdRestart: async (point) => {
+        if (point === 'serve' || point === 'thaw') {
+          await gate(point)
+        }
+      },
+    })
+    try {
+      await start()
+      await prepare()
+      const old = construct()
+      await install()
+      await save(COUNT_NOISE)
+      // The new process fails after the freeze.
+      await until(() => {
+        expect(reachedAt).toContain('serve')
+      })
+      for (const pid of processesOf(root)) {
+        if (pid !== old.pid && alive(pid)) {
+          process.kill(pid, 'SIGKILL')
+        }
+      }
+      gates.get('serve')?.()
+      // The earlier process ends before the thaw.
+      await until(() => {
+        expect(reachedAt).toContain('thaw')
+      })
+      process.kill(old.pid, 'SIGKILL')
+      await until(() => {
+        expect(alive(old.pid)).toBe(false)
+      })
+      gates.get('thaw')?.()
+      await until(() => {
+        expect(linesWith('did not start again')).toHaveLength(1)
+      })
+
+      const line = linesWith('did not start again')[0]
+      expect(line).toMatch(/^wishem: construct play did not start again: .*[^.]\. The earlier process ended\.$/)
+      expect(line).not.toContain('The earlier process runs.')
+      await until(() => {
+        expect(entry()?.status).toBe('failed')
+      })
+    } finally {
+      for (const release of gates.values()) {
+        release()
+      }
+    }
+  })
+
   it('leaves no process when it closes during a restart', { timeout: TEST_MS }, async () => {
     let reached = false
     let release: () => void = () => undefined

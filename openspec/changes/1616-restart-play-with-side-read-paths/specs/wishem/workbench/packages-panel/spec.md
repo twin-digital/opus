@@ -18,5 +18,5 @@ A restart of `play` (see `wishem/workbench/construct-manager`) SHALL remove the 
 
 #### Scenario: An install that returns a product package to the version of play
 
-- **WHEN** `play` started with `noise` 1.0.0, an install changes `noise` to 2.0.0, a second install changes `noise` back to 1.0.0, and a person then saves `Count.ts`
+- **WHEN** `play` started with `noise` 1.0.0, an install changes `noise` to 2.0.0, a second install changes `noise` back to 1.0.0, and a person then changes `Count.ts`
 - **THEN** the process id of `play` does not change, and the install status has no `restart` entry of the product
