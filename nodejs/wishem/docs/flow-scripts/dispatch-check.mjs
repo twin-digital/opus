@@ -29,7 +29,7 @@ import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
 import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
-import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS } from './role.mjs'
+import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS, slotKind } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { clearHandOff, writeHandOff } from './work-events.mjs'
 
@@ -93,13 +93,21 @@ const defaults = () => ({
   limits: loadLimits,
   labels: (issue) =>
     JSON.parse(
-      execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '[.labels[].name]'], {
-        env: { ...process.env, GH_ORG: 'twin-digital' },
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        timeout: LABELS_TIMEOUT_MS,
-        killSignal: 'SIGKILL',
-      }),
+      execGh(
+        [
+          'api',
+          `repos/twin-digital/opus/issues/${issue}`,
+          '--jq',
+          '{labels: [.labels[].name], milestone: .milestone.number}',
+        ],
+        {
+          env: { ...process.env, GH_ORG: 'twin-digital' },
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          timeout: LABELS_TIMEOUT_MS,
+          killSignal: 'SIGKILL',
+        },
+      ),
     ),
 })
 
@@ -175,22 +183,23 @@ export const dispatch = (argv, overrides = {}) => {
   if (model === undefined || !Object.hasOwn(ROLE_MODELS, role ?? '')) bad = true
   const rule = OWNER_MODEL_RULES.find((entry) => entry.date === ownerRule)
   if (ownerRule !== undefined && rule === undefined) bad = true
-  const fableSlot = role === FABLE_ROLE
+  const kind = slotKind({ role, forTokenUse, delegation })
+  const fableSlot = kind === 'fable'
   const issueNumber = option('--issue-number')
   const fableRunning = count('--fable-running')
   if (issueNumber !== undefined && !/^\d+$/.test(issueNumber)) bad = true
-  if (fableSlot && (fableRunning === undefined || forTokenUse || delegation)) bad = true
+  if (role === FABLE_ROLE && (fableRunning === undefined || forTokenUse || delegation)) bad = true
   const takesIssue =
-    fableSlot ||
-    (!forTokenUse && !delegation) ||
+    kind === 'fable' ||
+    kind === 'implementation' ||
     WORK_ROLES.has(role) ||
     argv.includes('--near-merge') ||
     issue !== undefined
   if (takesIssue && issueNumber === undefined) bad = true
   for (const [flag, name, cap, needed] of [
-    ['--implementers', 'implementers', caps.implementers, !forTokenUse && !delegation && !fableSlot],
-    ['--total', 'total', caps.total, !forTokenUse],
-    ['--milestone-slot', 'milestone slot', caps.milestoneSlot, forTokenUse],
+    ['--implementers', 'implementers', caps.implementers, kind === 'implementation'],
+    ['--total', 'total', caps.total, kind !== 'milestone'],
+    ['--milestone-slot', 'milestone slot', caps.milestoneSlot, kind === 'milestone'],
   ]) {
     const value = count(flag)
     if ((needed || option(flag) !== undefined) && value === undefined) bad = true
@@ -198,7 +207,7 @@ export const dispatch = (argv, overrides = {}) => {
   }
   if (fableSlot && fableRunning !== undefined) checks.push(['fable slots', fableRunning, caps.fableSlots])
   const nearMerge = NEAR_MERGE.has(role) || argv.includes('--near-merge')
-  const takesSlot = !forTokenUse && !delegation && !fableSlot && !nearMerge
+  const takesSlot = kind === 'implementation' && !nearMerge
   const split = !argv.includes('--stability') && (takesSlot || role === 'planner')
   const running = count('--stability-running')
   const ready = count('--stability-ready')
@@ -218,9 +227,12 @@ export const dispatch = (argv, overrides = {}) => {
   }
   if (heavy && deps.freeBytes() < stops.minFreeGb * 1024 ** 3)
     reasons.push(`less than ${stops.minFreeGb} GB free in /tmp`)
+  let milestone
   if (issueNumber !== undefined && (fableSlot || WORK_ROLES.has(role))) {
     try {
-      const labelled = deps.labels(issueNumber).includes(FABLE_LABEL)
+      const got = deps.labels(issueNumber)
+      if (!Array.isArray(got) && Number.isInteger(got.milestone)) milestone = got.milestone
+      const labelled = (Array.isArray(got) ? got : got.labels).includes(FABLE_LABEL)
       if (labelled && !fableSlot) {
         reasons.push(`#${issueNumber} has the label ${FABLE_LABEL}: only a Fable slot (--role ${FABLE_ROLE}) takes it`)
       }
@@ -242,7 +254,8 @@ export const dispatch = (argv, overrides = {}) => {
       }),
     )
   }
-  if (reasons.length > 0) return { output: `DISPATCH no: ${reasons.join('; ')}`, code: 1 }
+  const found = milestone === undefined ? {} : { milestone }
+  if (reasons.length > 0) return { output: `DISPATCH no: ${reasons.join('; ')}`, code: 1, ...found }
   // A hand-off file of an earlier dispatch of the same issue and role does not reach this dispatch.
   if (issueNumber !== undefined) {
     try {
@@ -264,7 +277,7 @@ export const dispatch = (argv, overrides = {}) => {
       deps.handOff({ issue: Number(issueNumber), role, next: text })
     } catch {}
   }
-  return { output: 'DISPATCH yes', code: 0 }
+  return { output: 'DISPATCH yes', code: 0, ...found }
 }
 
 if (isMain(import.meta.url)) {

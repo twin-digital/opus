@@ -188,7 +188,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 
 ## The status of the concierge
 
-A `UserPromptSubmit` hook of the concierge runs `concierge-status.mjs` at each request of the owner. The script prints one summary line and then alert lines. The summary line starts with `WISHEM <time>Z` and gives the state of the lead process, the count of the mail for the owner, the count of the mail for the lead (`LATE` after 30 minutes), the due items, the switches that are on, the notes that wait, and the alerts `MEMORY`, `CREDENTIALS`, and `HOOK ERRORS`. A credential shows only when its state is not `ok`. Each alert line gives one mail for the owner, or one flagged issue of the work snapshot (at most 5). The script prints no other part.
+A `UserPromptSubmit` hook of the concierge runs `<state>/tools/concierge-status.mjs` at each request of the owner. The script prints one summary line and then alert lines. The summary line starts with `WISHEM <time>Z` and gives the state of the lead process, the count of the mail for the owner, the count of the mail for the lead (`LATE` after 30 minutes), the due items, the switches that are on, the notes that wait, and the alerts `MEMORY`, `CREDENTIALS`, and `HOOK ERRORS`. A credential shows only when its state is not `ok`. Each alert line gives one mail for the owner, or one flagged issue of the work snapshot (at most 5). The script prints no other part.
 
 ## How the owner starts the concierge
 
@@ -205,12 +205,13 @@ claude --settings <state>/concierge-settings.json --name wishem-concierge
 
 ## The page of the owner
 
-`control-ui.mjs` serves one web page for the owner. The page shows and changes the limits, the rules, the due items, the switches, and the mail. It shows the experiments, the change log, and the status of the concierge.
+`<state>/tools/control-ui.mjs` serves one web page for the owner. The page shows and changes the limits, the rules, the due items, the switches, and the mail. It shows the experiments, the change log, and the status of the concierge.
 
 ```bash
-node nodejs/wishem/docs/flow-scripts/control-ui.mjs [--port <n>]
+node <state>/tools/control-ui.mjs [--port <n>]
 ```
 
+- The script lives only in the folder `tools/` of the state folder. It imports the shared modules from `flow-main`.
 - The owner starts it and stops it. The lead agent and the concierge do not need it.
 - The server listens only on `127.0.0.1`. The port is `ui.port` of `limits.json` (default 4790).
 - The start prints the address with a token. Each write needs the token.

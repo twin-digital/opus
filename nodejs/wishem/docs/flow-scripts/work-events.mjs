@@ -7,9 +7,41 @@ import { join } from 'node:path'
 
 export const MAX_LINE_BYTES = 1000
 const REQUIRED = ['ev', 'by']
-const OPTIONAL = ['issue', 'pr', 'agent', 'tool_use_id', 'role', 'model', 'next', 'on', 'why']
-const ORDER = ['t', 'ev', 'issue', 'pr', 'agent', 'tool_use_id', 'role', 'model', 'next', 'on', 'why', 'by']
-const NUMBERS = ['issue', 'pr']
+const OPTIONAL = [
+  'issue',
+  'pr',
+  'milestone',
+  'slot',
+  'agent',
+  'parent',
+  'session',
+  'tool_use_id',
+  'role',
+  'model',
+  'next',
+  'on',
+  'why',
+]
+const ORDER = [
+  't',
+  'ev',
+  'issue',
+  'pr',
+  'milestone',
+  'slot',
+  'agent',
+  'parent',
+  'session',
+  'tool_use_id',
+  'role',
+  'model',
+  'next',
+  'on',
+  'why',
+  'by',
+]
+const NUMBERS = ['issue', 'pr', 'milestone']
+export const SLOTS = ['implementation', 'fable', 'milestone', 'none']
 
 /** Returns the path of the event file of the UTC day of `now` in the state folder `state`. */
 export const eventFile = (state, now = new Date()) =>
@@ -31,7 +63,8 @@ const cut = (text, bytes) => {
 
 /**
  * Returns the event object for the fields. `t` comes from `now`, never from the fields.
- * Needs `ev` and `by`. Needs `issue`, except for `returned`, which needs `agent`. Cuts the `why` and `next` texts to fit 1 KB.
+ * Needs `ev` and `by`. Needs `issue`, except for `dispatched`, and for `returned`, which needs `agent`.
+ * `parent` is a string or null. `slot` is one of SLOTS. Cuts the `why` and `next` texts to fit 1 KB.
  */
 export const eventLine = (fields, now = new Date()) => {
   for (const key of Object.keys(fields)) {
@@ -40,12 +73,15 @@ export const eventLine = (fields, now = new Date()) => {
   for (const key of REQUIRED) {
     if (typeof fields[key] !== 'string' || fields[key] === '') throw new Error(`event field "${key}" is missing`)
   }
-  if (fields.ev === 'returned' ? fields.agent === undefined : fields.issue === undefined)
+  if (fields.ev === 'returned' ? fields.agent === undefined : fields.ev !== 'dispatched' && fields.issue === undefined)
     throw new Error(`event field "${fields.ev === 'returned' ? 'agent' : 'issue'}" is missing`)
   const entries = Object.entries(fields).filter(([, value]) => value !== undefined)
   for (const [key, value] of entries) {
-    if (NUMBERS.includes(key) ? !Number.isInteger(value) || value < 1 : typeof value !== 'string')
-      throw new Error(`event field "${key}" has a wrong type`)
+    const bad =
+      NUMBERS.includes(key) ? !Number.isInteger(value) || value < 1
+      : key === 'parent' ? value !== null && typeof value !== 'string'
+      : typeof value !== 'string' || (key === 'slot' && !SLOTS.includes(value)) || (key === 'session' && value === '')
+    if (bad) throw new Error(`event field "${key}" has a wrong type`)
   }
   const line = { t: now.toISOString().replace(/\.\d+Z$/, 'Z'), ...Object.fromEntries(entries) }
   const ordered = () => Object.fromEntries(ORDER.filter((key) => key in line).map((key) => [key, line[key]]))
@@ -96,4 +132,37 @@ export const takeHandOff = (state, issue, role, now = new Date()) => {
   const { t, next } = JSON.parse(text)
   const age = now.getTime() - Date.parse(t)
   return typeof next === 'string' && next !== '' && age >= 0 && age <= HAND_OFF_MAX_AGE_MS ? next : undefined
+}
+
+/** Returns the number of the first `PR <n>` or `PR #<n>` of a text, or `undefined`. */
+export const textPr = (text) => {
+  const found = /\b(?:PRs?|pull request)[ \t:]*#?(\d+)\b/i.exec(text ?? '')
+  return found === null ? undefined : Number(found[1])
+}
+
+/** Returns the first `#<n>` of a text that is not the number of a `PR <n>`, or `undefined`. */
+export const textIssue = (text) => {
+  const found = /(?<!\b(?:PRs?|pull request)[ \t:]*)#(\d+)\b/i.exec(text ?? '')
+  return found === null ? undefined : Number(found[1])
+}
+
+export const TOKEN_USE_TITLE = '[WSH] Token use'
+
+/**
+ * Returns the milestone number of an issue from the cache `work/github.json`, or `undefined`.
+ * With no issue (or an issue that has no milestone) and `tokenUse`, it returns the number of the milestone `[WSH] Token use`.
+ */
+export const cachedMilestone = (state, issue, tokenUse = false) => {
+  let data
+  try {
+    data = JSON.parse(readFileSync(join(state, 'work', 'github.json'), 'utf8')).data
+  } catch {
+    return undefined
+  }
+  const list = (value) => (Array.isArray(value) ? value : [])
+  const found = [...list(data?.openIssues), ...list(data?.closedIssues)].find((entry) => entry?.number === issue)
+  const number = found?.milestone?.number
+  if (Number.isInteger(number)) return number
+  const title = list(data?.milestones).find((entry) => entry?.title === TOKEN_USE_TITLE)
+  return tokenUse && Number.isInteger(title?.number) ? title.number : undefined
 }
