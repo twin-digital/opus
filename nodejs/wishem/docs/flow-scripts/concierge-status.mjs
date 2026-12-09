@@ -7,6 +7,7 @@ import { CONTROL, dueStatus, pendingNotes, STATE_DIR, switchOn, SWITCHES } from 
 import { ageMinutes, waiting } from './mail-lib.mjs'
 import { readSnapshot, refreshInBackground, snapshotLines } from './work-lib.mjs'
 
+const CREDS_DIR = process.env.WISHEM_CREDS_DIR ?? '/creds/status'
 const LEAD_MAIL_LATE_MIN = 30
 const ANON_ALERT_PCT = 75
 const PSI_ALERT = 5
@@ -32,7 +33,9 @@ const add = (run) => {
 }
 
 add(() => {
-  const lead = spawnSync('pgrep', ['-f', '^claude .*--name wishem-lead'], { encoding: 'utf8' }).stdout.trim()
+  const lead = spawnSync(process.env.WISHEM_PGREP ?? 'pgrep', ['-f', '^claude .*--name wishem-lead'], {
+    encoding: 'utf8',
+  }).stdout.trim()
   return lead ? ['lead alive'] : ['LEAD NOT FOUND']
 })
 add(() => {
@@ -67,9 +70,9 @@ add(() => {
   return anon >= ANON_ALERT_PCT || psi >= PSI_ALERT ? [`MEMORY anon ${anon} %, pressure ${psi}`] : []
 })
 add(() => {
-  if (!existsSync('/creds/status')) return []
-  const bad = readdirSync('/creds/status').filter(
-    (name) => !name.startsWith('.') && read(join('/creds/status', name)).trim().split(/\s/)[0] !== 'ok',
+  if (!existsSync(CREDS_DIR)) return []
+  const bad = readdirSync(CREDS_DIR).filter(
+    (name) => !name.startsWith('.') && read(join(CREDS_DIR, name)).trim().split(/\s/)[0] !== 'ok',
   )
   return bad.length ? [`CREDENTIALS not ok: ${bad.join(', ')}`] : []
 })
@@ -80,7 +83,8 @@ add(() => {
 add(() => {
   refreshInBackground()
   const flagged = snapshotLines(readSnapshot(), { max: 5 }).filter((line) => line.startsWith('- '))
-  return flagged.length ? [`work flagged ${flagged.length}`, ...flagged.map((line) => `  ${clip(line.slice(2))}`)] : []
+  const count = flagged.filter((line) => !/^- \d+ more flagged/.test(line)).length
+  return flagged.length ? [`work flagged ${count}`, ...flagged.map((line) => `  ${clip(line.slice(2))}`)] : []
 })
 add(() => {
   const notes = pendingNotes()

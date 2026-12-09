@@ -162,6 +162,11 @@ test('work: the flags of an issue, and the snapshot lines', async () => {
   assert.equal(lines[1], 'Milestone order: M45 Work (paused: M45)')
   assert.equal(lines[2], '- DONE-NOT-LANDED #975 Cache (tasks 1/1, last commit 7 h, no PR)')
   assert.equal(snapshotLines(null)[0].startsWith('WORK: no snapshot'), true)
+  const faulted = snapshotLines(
+    { at: now, current: [], leftovers: [], milestones },
+    { now, controlError: 'milestones.json: not JSON: x' },
+  )
+  assert.match(faulted[1], /^ALERT milestone order unknown: milestones\.json: not JSON: x\. Start no new work/)
 })
 
 test('work: a build writes the snapshot, uses the GitHub cache, and lists leftover worktrees', async (t) => {
@@ -269,6 +274,46 @@ test('work: the GitHub data is cached for 10 minutes', async () => {
     rmSync(dir, { recursive: true, force: true })
     rmSync(repoDir, { recursive: true, force: true })
   }
+})
+
+test('work: the counts of a milestone leave out a closed marker issue', async () => {
+  const { buildWork } = await import('./work-lib.mjs')
+  const milestone = { number: 43, title: 'M', description: 'Marker issue: #1634', open_issues: 1, closed_issues: 3 }
+  const base = { now: Date.now(), milestones: [milestone], ready: [], pulls: [], worktrees: [] }
+  const issue = (number) => ({ number, title: 'T', milestone: { number: 43, title: 'M' } })
+  const closed = buildWork({ ...base, openIssues: [issue(1700)], closedIssues: [issue(1634)] })
+  assert.equal(closed.milestones[0].done, 2)
+  const other = buildWork({ ...base, openIssues: [issue(1700)], closedIssues: [issue(1701)] })
+  assert.equal(other.milestones[0].done, 3)
+})
+
+test('work: the call for merged pull requests keeps only the merged ones', async () => {
+  const { githubWork } = await import('./work-lib.mjs')
+  mkdirSync('.superpowers', { recursive: true })
+  const dir = resolve(mkdtempSync(join('.superpowers', 'fake-gh-')))
+  const log = join(dir, 'calls.log')
+  writeFileSync(
+    join(dir, 'gh'),
+    `#!/usr/bin/env node\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n')\n`,
+  )
+  chmodSync(join(dir, 'gh'), 0o755)
+  const saved = { PATH: process.env.PATH, WISHEM_NO_GITHUB: process.env.WISHEM_NO_GITHUB }
+  delete process.env.WISHEM_NO_GITHUB
+  process.env.PATH = `${dir}:${saved.PATH}`
+  try {
+    await githubWork()
+  } finally {
+    process.env.PATH = saved.PATH
+    if (saved.WISHEM_NO_GITHUB !== undefined) process.env.WISHEM_NO_GITHUB = saved.WISHEM_NO_GITHUB
+  }
+  const calls = readFileSync(log, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  rmSync(dir, { recursive: true, force: true })
+  const closedPulls = calls.filter((args) => /pulls\?state=closed/.test(args.join(' ')))
+  assert.equal(closedPulls.length, 1)
+  assert.match(closedPulls[0][closedPulls[0].indexOf('--jq') + 1], /select\(\.merged_at\)/)
 })
 
 test('work: GitHub is read with REST only', async () => {

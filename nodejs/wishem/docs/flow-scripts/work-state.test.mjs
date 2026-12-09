@@ -43,6 +43,19 @@ test('work-state lines: --max sets the number of flagged lines, and no snapshot 
   assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '5']).out.split('\n').length, 5)
 })
 
+test('work-state lines: a fault in milestones.json gives one alert line and no order', () => {
+  const dir = fresh()
+  const milestones = [
+    { number: 45, title: 'B', released: true, state: 'todo' },
+    { number: 38, title: 'A', released: true, state: 'todo' },
+  ]
+  store(dir, { ...snapshot(1), milestones })
+  writeFileSync(join(dir, 'control/milestones.json'), '{"order":[45,38],"paused":{"45":{}},"oops":')
+  const lines = run(dir, 'work-state.mjs', ['lines']).out.split('\n')
+  assert.match(lines[1], /^ALERT milestone order unknown: milestones\.json: not JSON/)
+  assert.doesNotMatch(lines.join('\n'), /Milestone order:/)
+})
+
 test('work-state json prints the snapshot, and an unknown command exits 2', () => {
   const dir = fresh()
   store(dir, snapshot(2))

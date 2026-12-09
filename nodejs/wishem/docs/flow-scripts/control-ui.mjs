@@ -127,7 +127,7 @@ const MILESTONE_RULE = 'R-029'
 const tellLead = (body) =>
   `mail ${mail.send({ from: 'concierge', to: 'lead', kind: 'rule', ref: MILESTONE_RULE, body: `${body} The owner did this on the page; see ${MILESTONE_RULE} and control/milestones.json.` })}`
 
-// A burst of order changes gives one log line, one note, and one mail.
+// A series of order changes gives one log line, one note, and one mail.
 const orderQuiet = () => Number(process.env.WISHEM_ORDER_QUIET_MS ?? 30_000)
 let orderTimer = null
 const sendOrder = () => {

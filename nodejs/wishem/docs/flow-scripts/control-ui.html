@@ -1594,9 +1594,11 @@
           h('tbody', {}, rows.flat(Infinity)),
         )
       const FLAG_HINT = {
-        'DONE-NOT-LANDED': 'Each task is done, no pull request is open, and no commit came for 6 hours.',
+        'DONE-NOT-LANDED':
+          'Each task is done, and no commit came for 6 hours. An open pull request does not change this.',
         STALE: 'A task is open and no commit came for 24 hours.',
-        'MERGED-OPEN': 'A pull request is merged, but the issue is open and no commit came for 6 hours.',
+        'MERGED-OPEN':
+          'A pull request is merged, no task is open, no pull request is open, and no commit came for 6 hours.',
       }
 
       // A milestone write: disable the button, post, then show the new state.

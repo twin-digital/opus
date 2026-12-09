@@ -256,7 +256,7 @@ export const buildWork = ({
       open,
     }
     const released = marker != null && readySet.has(marker)
-    // Rough build order: in work first, then not blocked, then the ones that block others, then the oldest.
+    // Approximate build order: in work first, then not blocked, then the ones that block others, then the oldest.
     const issues = openIssues
       .filter((issue) => issue.milestone?.number === milestone.number && issue.number !== marker)
       .map((issue) => ({
@@ -473,14 +473,19 @@ export const refreshInBackground = (dir = WORK_DIR, maxAgeMs = SNAPSHOT_EVERY) =
 const hoursAgo = (ms, now) => (ms ? `${Math.round((now - ms) / 3_600_000)} h` : 'no commit')
 
 /** One summary line and one line for each flagged issue, at most `max` flagged lines. */
-export const snapshotLines = (snapshot, { max = 10, now = Date.now(), control = safeControl().control } = {}) => {
+export const snapshotLines = (snapshot, { max = 10, now = Date.now(), control, controlError } = {}) => {
   if (!snapshot) return ['WORK: no snapshot yet (node work-state.mjs build)']
   const flagged = snapshot.current.filter((issue) => issue.flags?.length)
   const age = Math.round((now - snapshot.at) / 60_000)
   const lines = [
     `WORK (${age} min old): ${snapshot.current.length} issues in work, ${snapshot.current.filter((issue) => issue.active).length} active, ${flagged.length} flagged, ${snapshot.leftovers?.length ?? 0} worktrees with no open issue${snapshot.githubError ? `; GitHub: ${snapshot.githubError}` : ''}`,
   ]
-  lines.push(orderLine(applyControl(snapshot.milestones ?? [], control)))
+  if (!control && !controlError) ({ control, error: controlError } = safeControl())
+  lines.push(
+    controlError ?
+      `ALERT milestone order unknown: ${controlError}. Start no new work until the owner fixes control/milestones.json.`
+    : orderLine(applyControl(snapshot.milestones ?? [], control)),
+  )
   for (const issue of flagged.slice(0, max)) {
     const tasks = issue.summary ? `tasks ${issue.summary.done}/${issue.tasks.length}` : 'no tasks.md'
     lines.push(
