@@ -95,3 +95,15 @@ export const modelFault = (role, model, ownerRule) => {
       null
     : `the owner rule ${rule.date} does not permit the model ${model} for the role ${role} (roles: ${rule.roles.join(', ')}; models: ${rule.models.join(', ')})`
 }
+
+/**
+ * Returns the slot kind of a dispatch: `implementation`, `fable`, `milestone`, or `none`. This is the only
+ * definition of the slot kind. `parent` is the agent id of the sublead that starts the agent, or null for the
+ * lead agent. A child of a sublead and a delegation (`--delegation`) take no slot. `forTokenUse` (`--for-token-use`)
+ * takes the milestone slot. The role `fable-slot` takes a Fable slot. Each other dispatch takes an implementation slot.
+ */
+export const slotKind = ({ role, parent = null, forTokenUse = false, delegation = false } = {}) => {
+  if (parent !== null || delegation) return 'none'
+  if (forTokenUse) return 'milestone'
+  return role === 'fable-slot' ? 'fable' : 'implementation'
+}
