@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 import { format, list, parse } from './frontmatter.mjs'
+import { milestoneFaults, milestonesFile } from './milestone-control.mjs'
 import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -146,6 +147,7 @@ export const checkControl = () => {
   } catch (error) {
     faults.push(`${LIMITS}: ${error.message}`)
   }
+  for (const fault of milestoneFaults()) faults.push(`${milestonesFile()}: ${fault}`)
   return faults
 }
 

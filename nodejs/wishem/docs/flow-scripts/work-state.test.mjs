@@ -32,15 +32,15 @@ test('work-state lines: with the default max, at most 10 lines', () => {
   const lines = run(dir, 'work-state.mjs', ['lines']).out.split('\n')
   assert.equal(lines.length, 10)
   assert.match(lines[0], /^WORK \(0 min old\): 15 issues in work, 0 active, 15 flagged/)
-  assert.equal(lines[9], '- 7 more flagged: node work-state.mjs lines --max 100')
+  assert.equal(lines[9], '- 8 more flagged: node work-state.mjs lines --max 100')
 })
 
 test('work-state lines: --max sets the number of flagged lines, and no snapshot gives one line', () => {
   const dir = fresh()
   assert.match(run(dir, 'work-state.mjs', ['lines']).out, /^WORK: no snapshot yet/)
   store(dir, snapshot(3))
-  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '1']).out.split('\n').length, 3)
-  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '5']).out.split('\n').length, 4)
+  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '1']).out.split('\n').length, 4)
+  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '5']).out.split('\n').length, 5)
 })
 
 test('work-state json prints the snapshot, and an unknown command exits 2', () => {

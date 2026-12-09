@@ -1,6 +1,6 @@
 // Usage: node --test control-ui.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -71,5 +71,76 @@ test('the page gives the work snapshot at /api/work and the metrics at /api/metr
     assert.equal((await fetch(`http://127.0.0.1:${port}/api/work`, { method: 'POST' })).status, 404)
   } finally {
     live.close()
+  }
+})
+
+test('page: pause, order, and release of a milestone write the file, mail the lead, and call gh once', async () => {
+  const dir = process.env.WISHEM_STATE_DIR
+  const { makeServer } = await import('./control-ui.mjs')
+  const { readControl } = await import('./milestone-control.mjs')
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  const milestones = [
+    { number: 41, title: 'Released', released: true, state: 'todo', marker: 1500 },
+    { number: 39, title: 'Held', released: false, state: 'held', marker: 1451 },
+    { number: 38, title: 'No marker', released: false, state: 'held', marker: null },
+  ]
+  writeFileSync(
+    join(dir, 'work/state.json'),
+    JSON.stringify({ at: Date.now(), milestones, current: [], closed: [], leftovers: [] }),
+  )
+  const bin = mkdtempSync(join(tmpdir(), 'wishem-gh-'))
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> ${join(bin, 'calls')}\n`, { mode: 0o755 })
+  const path = process.env.PATH
+  process.env.PATH = `${bin}:${path}`
+  process.env.WISHEM_ORDER_QUIET_MS = '50'
+  const server = makeServer('secret', 0)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  server.close()
+  const real = makeServer('secret', port)
+  await new Promise((resolve) => real.listen(port, '127.0.0.1', resolve))
+  const call = async (name, body) =>
+    (
+      await fetch(`http://127.0.0.1:${port}/api/${name}`, {
+        method: 'POST',
+        headers: { 'x-token': 'secret' },
+        body: JSON.stringify(body),
+      })
+    ).json()
+  try {
+    assert.match((await call('milestone-pause', { number: 41, paused: true })).ok, /milestone 41 paused; mail /)
+    assert.ok(readControl().paused['41'])
+    assert.match((await call('milestone-order', { order: [41, 39] })).ok, /order saved/)
+    assert.deepEqual(readControl().order, [41, 39])
+    assert.match((await call('milestone-order', { order: [39, 41] })).ok, /order saved/)
+    assert.match((await call('milestone-order', { order: [41, 41] })).error, /twice/)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    assert.equal(readFileSync(join(dir, 'control/changes.log'), 'utf8').match(/milestone order/g).length, 1)
+    const work = await (await fetch(`http://127.0.0.1:${port}/api/work`)).json()
+    assert.deepEqual(
+      work.milestones.map((m) => [m.number, m.priority, m.paused]),
+      [
+        [41, 1, true],
+        [39, null, false],
+        [38, null, false],
+      ],
+    )
+    assert.match((await call('milestone-release', { number: 41 })).error, /already released/)
+    assert.match((await call('milestone-release', { number: 38 })).error, /no marker/)
+    assert.match((await call('milestone-release', { number: 39 })).ok, /autonomous:ready on #1451/)
+    assert.equal(
+      readFileSync(join(bin, 'calls'), 'utf8'),
+      'api -X POST repos/twin-digital/opus/issues/1451/labels -f labels[]=autonomous:ready\n',
+    )
+    const { waiting } = await import('./mail-lib.mjs')
+    const bodies = waiting('lead')
+      .map((item) => item.body)
+      .join('\n')
+    assert.match(bodies, /milestone 41 paused \(Released\)\. Start no new task/)
+    assert.match(bodies, /Milestone order: M41 Released \(paused: M41\)/)
+    assert.match(bodies, /released milestone 39 \(Held\)/)
+  } finally {
+    real.close()
+    process.env.PATH = path
   }
 })
