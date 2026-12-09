@@ -241,10 +241,10 @@ No component and no token changes. The stage keeps its states. The callout `New 
 
 | Failure                                                                    | Result                                                                  | Recovery                           |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- |
-| N does not load the scripts (step 1)                                       | O runs; the line of D6                                                  | The next load tries again          |
+| N does not load the scripts (step 1)                                       | O runs; the line of D6                                                  | The next save tries again          |
 | A task starts during step 1                                                | Step 2 closes N; the pending names stay                                 | The restart at the end of the task |
 | A tick of O starts a task or sets a fault between the check and the freeze | O answers `busy`; N closed; O runs on                                   | The restart waits as in D3         |
-| N fails after the freeze (start limit, reload refused, port)               | N killed; O thaws on the same port; the line                            | The next load tries again          |
+| N fails after the freeze (start limit, reload refused, port)               | N killed; O thaws on the same port; the line                            | The next save tries again          |
 | O does not thaw                                                            | `ended` of O; the construct is `failed`, as each fault of today         | Stop and Run                       |
 | The workbench stops during a restart                                       | `close()` of the manager waits for the chain, then closes the construct | None                               |
 | A client sends an input to O between `freeze` and `stop`                   | No client is connected; the manager holds its chain                     | None                               |
