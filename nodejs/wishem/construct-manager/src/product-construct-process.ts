@@ -114,6 +114,10 @@ let restart: { message: StartMessage; set: ScriptSet | undefined } | undefined
 let resumed = false
 let holdFreeze = false
 let releaseFreeze: (() => void) | undefined
+/**
+ * The last `freeze`. A `thaw` waits for its end.
+ */
+let freezing: Promise<void> = Promise.resolve()
 let stepMs: number | undefined
 let playTest = false
 let bytesRequests: BytesRequests | undefined
@@ -419,8 +423,15 @@ const onFreeze = async (): Promise<void> => {
 
 const onThaw = async (): Promise<void> => {
   try {
-    if (hub === undefined || server !== undefined) {
-      throw new Error('The construct is not frozen.')
+    releaseFreeze?.()
+    await freezing
+    if (hub === undefined) {
+      throw new Error('The construct has not started.')
+    }
+    // A freeze that answered `busy` left the server.
+    if (server !== undefined) {
+      await send({ t: 'serving', linkUrl: server.linkUrl })
+      return
     }
     const linkUrl = await serve(hub, servedPort)
     await startWatch(true)
@@ -451,7 +462,7 @@ process.on('message', (message: unknown) => {
   } else if (t === 'resume') {
     void onResume(message as ResumeMessage)
   } else if (t === 'freeze') {
-    void onFreeze()
+    freezing = onFreeze()
   } else if (t === 'freeze-release') {
     releaseFreeze?.()
   } else if (t === 'thaw') {

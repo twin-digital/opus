@@ -193,6 +193,47 @@ The launcher gives each line of the standard output and the standard error of th
 
 The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. The launcher also starts a reaper for each product construct process and each check. The reaper is a small detached Node.js process with no permission model. It checks the parent and the child each 500 ms, kills the child with `SIGKILL` when the parent is gone, and ends when the child is gone. So a child with a blocked event loop also ends within about 1 s after a `SIGKILL` of the parent. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
 
+### The restart of a product construct
+
+An install can add or change a package of the product. Only a new process can load it. `childProcessLauncher` tells its caller when a restart can load the package, and does the restart.
+
+```ts
+const launch = childProcessLauncher({ productScripts })
+let construct = await launch(start, {
+  onRestartWanted: async (names) => {
+    const result = await construct.restart?.()
+    if (result?.ok) {
+      construct = result.construct
+    }
+  },
+})
+```
+
+At each `scanned` of the process, the launcher reads the packages that need a new process (`packagesForNewProcess`). It compares with the versions that it recorded at the fork (`linkedVersions`). A link out of the project (`outsideLinks`) gives no restart. When the result has names, these names wait for a restart.
+
+The launcher calls `onRestartWanted(names)` when names wait and each condition is true:
+
+- No task runs in the task process, and no entry of the part `tasks` is `working`.
+- The part `update` holds no fault.
+
+The launcher checks at each `scanned`, at the end of each task, and at each change of the part `tasks` or `update`. It calls the hook at most one time until `restart()` ends. An install alone makes no call: the call needs a load of the scripts.
+
+`restart()` forks a new process (N), moves the state of the earlier process (O) to it, and closes O. It never rejects.
+
+| Result                         | Cause                                                     | Effect                                                                                       |
+| ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `{ ok: true, construct }`      | N serves.                                                 | `construct` has the state and the `linkUrl` of O, a new `pid`, and `restart`. O ends.        |
+| `{ ok: false, waiting: true }` | A task runs or a fault is held.                           | O goes on. The names wait, and the launcher checks the conditions again.                     |
+| `{ ok: false, message }`       | N fails, O ends, or `close()` of the construct is called. | N ends. The names are removed, so only the next `scanned` gives a call. A running O goes on. |
+
+- The limit `processStartMs` applies to N until `starting`. The limit `startMs` then applies until `serving`, also to the answer of O to `freeze`.
+- No tick runs and no client of the link is connected from `freeze` until a process serves.
+- After a failure that follows `freeze`, the launcher sends `thaw` to O. O serves the same port again. The launcher kills an O that does not answer `serving` in `startMs`, and `ended` of O gives the message.
+- N gets new package read paths. The restart calls `onLine` and `onRestartWanted` of the launch, not `onProcess`.
+- A play-test launch has no `restart`.
+
+The options `holdFreeze` and `holdRestart` are for tests.
+
 ### The messages of a state move
 
 The parent of a product construct process can move its state to a second process with these IPC messages. The first process is O, and the second process is N.
@@ -202,7 +243,7 @@ The parent of a product construct process can move its state to a second process
 | `start` with `restart: true`               | `loaded { digest }`               | N sends `starting`, and loads the scripts. It makes no hub.                                                              |
 | `freeze`                                   | `frozen { seq, state, versions }` | O stops its clock and its watch, ends each WebSocket link with `stopping`, and releases the port. The hub runs on.       |
 | `freeze`, with a task or a fault           | `busy`                            | A task is `working`, or a fault is held. O starts its clock and its watch again, and keeps its links.                    |
-| `thaw`                                     | `serving { linkUrl }`             | O serves the same port again, and starts its clock and its watch.                                                        |
+| `thaw`                                     | `serving { linkUrl }`             | O waits for the end of `freeze`. Then O serves the same port again, and starts its clock and its watch.                  |
 | `resume { from: { seq, state }, earlier }` | `ready`                           | N makes its hub with the state and the sequence number. It sends no `update/start`. `earlier` is `versions` of `frozen`. |
 | `serve { port }`                           | `serving { linkUrl }`             | N serves on the port, and starts its clock and its watch.                                                                |
 
@@ -210,7 +251,7 @@ The parent of a product construct process can move its state to a second process
 - When the scripts of N differ from the version of the part `update`, N sends `update/reload` at the next version before `ready`, and prints `the scripts are loaded again (version <n>): <names>`. Else N sends no reload, and prints `the scripts are loaded again (version <n>)`.
 - The process sends `scanned` after each scan of its watch that loaded the folder, also when the load failed. The first scan after `thaw` or `busy` sends no `scanned`.
 - A failure of a step gives `failed { message }`, and the process ends.
-- `start` with `holdFreeze: true` is for tests. `freeze` answers `freeze-held` after the clock and the watch stop, and waits for `freeze-release` before the check.
+- `start` with `holdFreeze: true` is for tests. `freeze` answers `freeze-held` after the clock and the watch stop, and waits for `freeze-release` before the check. `thaw` also ends this wait.
 
 ### The bytes of a product construct
 

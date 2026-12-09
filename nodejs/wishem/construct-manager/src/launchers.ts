@@ -8,10 +8,16 @@ import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { openLink } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
-import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import {
+  linkedVersions,
+  loadScriptSet,
+  outsideLinks,
+  packagesForNewProcess,
+  scriptPackages,
+} from '@thrashplay/wishem-scripts/node'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
-import type { ScriptsPort } from '@thrashplay/wishem-update'
+import type { ScriptsPort, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { relayTasks } from './launcher-tasks.js'
 import type { TaskRelay } from './launcher-tasks.js'
@@ -20,7 +26,7 @@ import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
 import type { ReadBytes } from './product-construct.js'
 import { startReaper } from './reaper.js'
-import { scriptProcessOptions } from './script-process.js'
+import { projectLinks, scriptProcessOptions } from './script-process.js'
 import type { SecretReader } from './task-process.js'
 import { watchProductScripts } from './watch-product-scripts.js'
 import type { ScriptsScan } from './watch-product-scripts.js'
@@ -71,7 +77,18 @@ export interface LaunchedConstruct {
    * Closes the ports and ends the construct. Gives the same promise on each call.
    */
   close(): Promise<void>
+  /**
+   * Starts the construct again in a new process, with the same state and `linkUrl`. Never rejects.
+   * Only `childProcessLauncher` gives it, and not for a play-test launch.
+   */
+  restart?(): Promise<RestartResult>
 }
+
+/**
+ * With `waiting`, a task ran or a fault was held. With `message`, the restart failed.
+ */
+export type RestartResult =
+  { ok: true; construct: LaunchedConstruct } | { ok: false; waiting: true } | { ok: false; message: string }
 
 export interface LaunchHooks {
   /**
@@ -82,6 +99,10 @@ export interface LaunchHooks {
    * Called one time when the process exists, before the link opens.
    */
   onProcess?: (pid: number) => void
+  /**
+   * Called when a restart can load the packages `names`: no task runs and no fault is held. Not for a play-test launch.
+   */
+  onRestartWanted?: (names: readonly string[]) => void
 }
 
 export type ProductConstructLauncher = (start: ProductConstructStart, hooks?: LaunchHooks) => Promise<LaunchedConstruct>
@@ -138,6 +159,14 @@ export interface ChildProcessLauncherOptions {
    * For tests: the `readPathsLimit` of `scriptProcessOptions` for the product construct process.
    */
   readPathsLimit?: number
+  /**
+   * For tests: holds each `freeze` of a construct process until the promise resolves.
+   */
+  holdFreeze?: () => Promise<void>
+  /**
+   * For tests: a restart waits for the promise before `serve`, before `thaw`, and before a `waiting` result.
+   */
+  holdRestart?: (point: 'serve' | 'thaw' | 'waiting') => Promise<void>
 }
 
 export type ProductScriptsCheck =
@@ -195,6 +224,8 @@ const DEFAULT_ANSWER_MS = 5000
 const DEFAULT_PROCESS_START_MS = 20_000
 const MAX_ACTIVE_READS = 4
 const MAX_QUEUED_READS = 256
+
+const CLOSED = 'The construct is closed.'
 
 const PROCESS_FILE = fileURLToPath(new URL('../dist/product-construct-process.js', import.meta.url))
 
@@ -311,13 +342,13 @@ const objectOf = (message: unknown): Record<string, unknown> =>
   (typeof message === 'object' && message !== null ? message : {}) as Record<string, unknown>
 
 /**
- * Waits for a control message of the child. Rejects with the message of `failed`, or when the child ends.
+ * Waits for a control message of the child. Rejects with the message of `failed`, or when `ended` resolves.
  */
-const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Promise<Record<string, unknown>> =>
+const waitFor = (child: ChildProcess, ended: Promise<string>, ...types: string[]): Promise<Record<string, unknown>> =>
   new Promise((resolve, reject) => {
     const onMessage = (message: unknown) => {
       const item = (typeof message === 'object' && message !== null ? message : {}) as Record<string, unknown>
-      if (item.t === type) {
+      if (types.includes(String(item.t))) {
         cleanup()
         resolve(item)
       } else if (item.t === 'failed') {
@@ -336,144 +367,167 @@ const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Pro
   })
 
 /**
- * Starts each product construct in a product construct process. Rejects with the reason of a failed start, and then no process stays.
+ * Forks one product construct process, with its task relay, its byte service, and its start limits.
  */
-export const childProcessLauncher =
-  (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
-  async (start, hooks = {}) => {
-    const { execArgv, env, readPaths } = scriptProcessOptions(options.productScripts, {
-      link: true,
-      slots: true,
-      ...(options.links === undefined ? {} : { links: options.links }),
-      ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
+const forkConstruct = (
+  options: ChildProcessLauncherOptions,
+  start: ProductConstructStart,
+  hooks: LaunchHooks,
+  links: readonly PackageLink[] | undefined,
+  onTaskDone: () => void,
+) => {
+  const folder = options.productScripts
+  const { execArgv, env, readPaths } = scriptProcessOptions(folder, {
+    link: true,
+    slots: true,
+    ...(links === undefined ? {} : { links }),
+    ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
+  })
+  const packages = folder === undefined ? undefined : scriptPackages(folder)
+  const versions = packages === undefined ? {} : linkedVersions(packages)
+  if (readPaths?.warning !== undefined) {
+    hooks.onLine?.(readPaths.warning)
+  }
+  const child = fork(PROCESS_FILE, [], {
+    execArgv,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    serialization: 'json',
+  })
+  startReaper(child.pid)
+  let finished = false
+  let endReason: string | undefined
+  const closed = new Promise<string>((resolve) => {
+    child.once('close', (code, signal) => {
+      finished = true
+      resolve(endReason ?? exitText(code, signal))
     })
-    if (readPaths?.warning !== undefined) {
-      hooks.onLine?.(readPaths.warning)
-    }
-    const child = fork(PROCESS_FILE, [], {
-      execArgv,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-      serialization: 'json',
-    })
-    startReaper(child.pid)
-    let closeCalled = false
-    let finished = false
-    let endReason: string | undefined
-    const closed = new Promise<string>((resolve) => {
-      child.once('close', (code, signal) => {
-        finished = true
-        resolve(endReason ?? exitText(code, signal))
-      })
-    })
-    for (const stream of [child.stdout, child.stderr]) {
-      if (stream) {
-        createInterface({ input: stream }).on('line', (line) => {
-          hooks.onLine?.(line)
-        })
-      }
-    }
-
-    // An error of the child process or of a send ends the construct.
-    let reportError: (text: string) => void = () => undefined
-    const errored = new Promise<string>((resolve) => {
-      reportError = resolve
-    })
-    const stopped = Promise.race([closed, errored])
-    const fail = (error: unknown) => {
-      reportError(`The process of the construct had an error: ${messageOf(error)}`)
-      try {
-        child.kill('SIGKILL')
-      } catch {
-        // The process is gone.
-      }
-    }
-    child.on('error', fail)
-    const sendToChild = (message: object) => {
-      child.send(message, (error) => {
-        if (error) {
-          fail(error)
-        }
+  })
+  for (const stream of [child.stdout, child.stderr]) {
+    if (stream) {
+      createInterface({ input: stream }).on('line', (line) => {
+        hooks.onLine?.(line)
       })
     }
+  }
 
-    // Kills the child, and `ended` gives the reason when the process is gone.
-    const killFor = (reason: string) => {
-      endReason ??= reason
-      if (!finished) {
-        child.kill('SIGKILL')
+  // An error of the child process or of a send ends the construct.
+  let reportError: (text: string) => void = () => undefined
+  const errored = new Promise<string>((resolve) => {
+    reportError = resolve
+  })
+  const stopped = Promise.race([closed, errored])
+  const fail = (error: unknown) => {
+    reportError(`The process of the construct had an error: ${messageOf(error)}`)
+    try {
+      child.kill('SIGKILL')
+    } catch {
+      // The process is gone.
+    }
+  }
+  child.on('error', fail)
+  const send = (message: object) => {
+    child.send(message, (error) => {
+      if (error) {
+        fail(error)
       }
+    })
+  }
+
+  // Kills the child, and `ended` gives the reason when the process is gone.
+  const killFor = (reason: string) => {
+    endReason ??= reason
+    if (!finished) {
+      child.kill('SIGKILL')
     }
-    const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
-    const relay: TaskRelay | undefined =
-      options.productScripts === undefined || start.playTest !== undefined ?
-        undefined
-      : relayTasks(child, {
-          folder: options.productScripts,
-          ...(options.links === undefined ? {} : { links: options.links }),
-          ...(options.writeBytes === undefined ? {} : { writeBytes: options.writeBytes }),
-          ...(options.readBytes === undefined ? {} : { readBytes: options.readBytes }),
-          ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
-          answerMs,
-          ...(hooks.onLine === undefined ? {} : { onLine: hooks.onLine }),
-        })
-    void closed.then(() => relay?.close())
-    const answerText = `The construct did not answer in ${secondsText(answerMs)}.`
-    const processStartMs = options.processStartMs ?? DEFAULT_PROCESS_START_MS
-    const startMs = options.startMs ?? DEFAULT_START_MS
-    if (options.readBytes !== undefined) {
-      const drop = serveBytes(child, options.readBytes, answerMs)
-      void closed.then(drop)
-    }
-    let startTimer = setTimeout(() => {
-      killFor(`The process of the construct did not start in ${secondsText(processStartMs)}.`)
-    }, processStartMs)
-    const onStarting = (message: unknown) => {
-      if (objectOf(message).t === 'starting') {
-        // A script can send messages, so the limit starts one time.
-        child.off('message', onStarting)
-        clearTimeout(startTimer)
-        startTimer = setTimeout(() => {
-          killFor(`The construct did not start in ${secondsText(startMs)}.`)
-        }, startMs)
-      }
-    }
-    child.on('message', onStarting)
-    const endStartLimit = () => {
+  }
+  const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
+  const relay: TaskRelay | undefined =
+    folder === undefined || start.playTest !== undefined ?
+      undefined
+    : relayTasks(child, {
+        folder,
+        ...(links === undefined ? {} : { links }),
+        ...(options.writeBytes === undefined ? {} : { writeBytes: options.writeBytes }),
+        ...(options.readBytes === undefined ? {} : { readBytes: options.readBytes }),
+        ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
+        answerMs,
+        ...(hooks.onLine === undefined ? {} : { onLine: hooks.onLine }),
+        onDone: onTaskDone,
+      })
+  void closed.then(() => relay?.close())
+  const processStartMs = options.processStartMs ?? DEFAULT_PROCESS_START_MS
+  const startMs = options.startMs ?? DEFAULT_START_MS
+  if (options.readBytes !== undefined) {
+    const drop = serveBytes(child, options.readBytes, answerMs)
+    void closed.then(drop)
+  }
+  let startTimer = setTimeout(() => {
+    killFor(`The process of the construct did not start in ${secondsText(processStartMs)}.`)
+  }, processStartMs)
+  const onStarting = (message: unknown) => {
+    if (objectOf(message).t === 'starting') {
+      // A script can send messages, so the limit starts one time.
       child.off('message', onStarting)
       clearTimeout(startTimer)
+      startTimer = setTimeout(() => {
+        killFor(`The construct did not start in ${secondsText(startMs)}.`)
+      }, startMs)
     }
+  }
+  child.on('message', onStarting)
+  const endStartLimit = () => {
+    child.off('message', onStarting)
+    clearTimeout(startTimer)
+  }
 
-    const kill = async (): Promise<void> => {
-      if (!finished) {
-        child.kill('SIGKILL')
+  const { holdFreeze } = options
+  if (holdFreeze !== undefined) {
+    child.on('message', (message: unknown) => {
+      if (objectOf(message).t === 'freeze-held') {
+        void holdFreeze().then(() => {
+          if (child.connected) {
+            send({ t: 'freeze-release' })
+          }
+        })
       }
-      await closed
-      await relay?.close()
-    }
+    })
+  }
 
-    const inputId = start.playTest?.input ?? CONSTRUCT_MANAGER_ID
-    let link: RemoteLink | undefined
-    let linkUrl: string
-    try {
-      if (child.pid === undefined) {
-        throw new Error('The process of the construct did not start.')
-      }
-      hooks.onProcess?.(child.pid)
-      const ready = waitFor(child, stopped, 'ready')
-      sendToChild({
-        t: 'start',
-        id: start.id,
-        model: start.model,
-        running: start.running,
-        ...(start.bytes === undefined ? {} : { bytes: start.bytes }),
-        ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
-        ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
-        ...(options.readBytes === undefined ? {} : { readsBytes: true, answerMs }),
-        ...(relay === undefined ? {} : { tasks: true }),
-        ...(start.playTest === undefined ? {} : { playTest: true }),
-      })
-      await ready
+  const inputId = start.playTest?.input ?? CONSTRUCT_MANAGER_ID
+  let link: RemoteLink | undefined
+
+  return {
+    child,
+    readPaths,
+    versions,
+    relay,
+    closed,
+    stopped,
+    send,
+    killFor,
+    endStartLimit,
+    answerMs,
+    startMs,
+    inputId,
+    get finished() {
+      return finished
+    },
+    startMessage: (extra: { restart?: true } = {}) => ({
+      t: 'start',
+      id: start.id,
+      model: start.model,
+      running: start.running,
+      ...(start.bytes === undefined ? {} : { bytes: start.bytes }),
+      ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
+      ...(folder === undefined ? {} : { productScripts: folder }),
+      ...(options.readBytes === undefined ? {} : { readsBytes: true, answerMs }),
+      ...(relay === undefined ? {} : { tasks: true }),
+      ...(start.playTest === undefined ? {} : { playTest: true }),
+      ...(holdFreeze === undefined ? {} : { holdFreeze: true }),
+      ...extra,
+    }),
+    openLink: async (): Promise<RemoteLink> => {
       link = await Promise.race([
         openLink(ipcChannel(child as unknown as IpcEndpoint), [
           { id: inputId, kind: 'input' },
@@ -483,105 +537,380 @@ export const childProcessLauncher =
           throw new Error(text)
         }),
       ])
-      const serving = waitFor(child, stopped, 'serving')
-      sendToChild({ t: 'serve' })
-      linkUrl = String((await serving).linkUrl)
-      endStartLimit()
-    } catch (error) {
+      return link
+    },
+    kill: async (): Promise<void> => {
       endStartLimit()
       link?.close()
-      await kill()
-      throw new Error(messageOf(error), { cause: error })
-    }
-
-    const { pid } = child
-    const linkInput = link.ports[inputId]
-    const reader = link.ports[CONSTRUCT_MANAGER_READER_ID]
-    // Each submit has a limit. A construct that does not answer gets killed.
-    const input: Port = {
-      ...linkInput,
-      submit: (item) =>
-        new Promise<SubmitResult>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            killFor(answerText)
-            reject(new Error(answerText))
-          }, answerMs)
-          linkInput.submit(item).then(
-            (result) => {
-              clearTimeout(timer)
-              resolve(result)
-            },
-            (error: unknown) => {
-              clearTimeout(timer)
-              reject(error instanceof Error ? error : new Error(String(error)))
-            },
-          )
-        }),
-    }
-
-    // The ping finds a child whose event loop does not run.
-    let answerTimer: NodeJS.Timeout | undefined
-    const onPong = (message: unknown) => {
-      if (objectOf(message).t === 'pong') {
-        clearTimeout(answerTimer)
-        answerTimer = undefined
+      if (!finished) {
+        child.kill('SIGKILL')
       }
-    }
-    child.on('message', onPong)
-    const pinger = setInterval(() => {
-      if (answerTimer === undefined && !finished) {
-        answerTimer = setTimeout(() => {
+      await closed
+      await relay?.close()
+    },
+  }
+}
+
+type ConstructProcess = ReturnType<typeof forkConstruct>
+
+/**
+ * Keeps the packages that only a new process loads, for one construct process.
+ */
+const createRestartWatch = (options: ChildProcessLauncherOptions, start: ProductConstructStart) => {
+  let check: () => void = () => undefined
+  const watch = {
+    pending: [] as readonly string[],
+    check: () => {
+      check()
+    },
+    onCheck: (next: () => void) => {
+      check = next
+    },
+    /**
+     * Reads the packages at each `scanned` of the process.
+     */
+    listen: ({ child, readPaths, versions }: ConstructProcess) => {
+      const folder = options.productScripts
+      if (folder === undefined || readPaths === undefined || start.playTest !== undefined) {
+        return
+      }
+      child.on('message', (message: unknown) => {
+        if (objectOf(message).t !== 'scanned') {
+          return
+        }
+        const packages = scriptPackages(folder)
+        // A link out of the project stops the workbench, so it starts no restart.
+        if (packages === undefined || outsideLinks(packages.root).length > 0) {
+          return
+        }
+        const names = packagesForNewProcess(packages, readPaths, versions)
+        if (names.length > 0) {
+          watch.pending = names
+          check()
+        }
+      })
+    },
+  }
+  return watch
+}
+
+type RestartWatch = ReturnType<typeof createRestartWatch>
+
+/**
+ * A construct whose process serves its link. `activate` lets it call `onRestartWanted`.
+ */
+interface ServingConstruct {
+  construct: LaunchedConstruct
+  activate: () => void
+}
+
+const servingConstruct = (
+  options: ChildProcessLauncherOptions,
+  start: ProductConstructStart,
+  hooks: LaunchHooks,
+  proc: ConstructProcess,
+  link: RemoteLink,
+  linkUrl: string,
+  scans: RestartWatch,
+): ServingConstruct => {
+  const { child, stopped, relay, send, killFor, closed, answerMs, startMs } = proc
+  const answerText = `The construct did not answer in ${secondsText(answerMs)}.`
+  const linkInput = link.ports[proc.inputId]
+  const reader = link.ports[CONSTRUCT_MANAGER_READER_ID]
+  // Each submit has a limit. A construct that does not answer gets killed.
+  const input: Port = {
+    ...linkInput,
+    submit: (item) =>
+      new Promise<SubmitResult>((resolve, reject) => {
+        const timer = setTimeout(() => {
           killFor(answerText)
+          reject(new Error(answerText))
         }, answerMs)
-        sendToChild({ t: 'ping' })
-      }
-    }, options.pingMs ?? DEFAULT_PING_MS)
-    const stopPinging = () => {
-      clearInterval(pinger)
-      clearTimeout(answerTimer)
-      child.off('message', onPong)
-    }
-    void stopped.then(stopPinging)
-    const stopMs = options.stopMs ?? DEFAULT_STOP_MS
-    const openedLink = link
-    let closing: Promise<void> | undefined
+        linkInput.submit(item).then(
+          (result) => {
+            clearTimeout(timer)
+            resolve(result)
+          },
+          (error: unknown) => {
+            clearTimeout(timer)
+            reject(error instanceof Error ? error : new Error(String(error)))
+          },
+        )
+      }),
+  }
 
-    return {
+  // The ping finds a child whose event loop does not run.
+  let answerTimer: NodeJS.Timeout | undefined
+  const onPong = (message: unknown) => {
+    if (objectOf(message).t === 'pong') {
+      clearTimeout(answerTimer)
+      answerTimer = undefined
+    }
+  }
+  child.on('message', onPong)
+  const pinger = setInterval(() => {
+    if (answerTimer === undefined && !proc.finished) {
+      answerTimer = setTimeout(() => {
+        killFor(answerText)
+      }, answerMs)
+      send({ t: 'ping' })
+    }
+  }, options.pingMs ?? DEFAULT_PING_MS)
+  const stopPinging = () => {
+    clearInterval(pinger)
+    clearTimeout(answerTimer)
+    child.off('message', onPong)
+  }
+  void stopped.then(stopPinging)
+
+  const stopMs = options.stopMs ?? DEFAULT_STOP_MS
+  let closeCalled = false
+  let stopping: Promise<void> | undefined
+  const stop = (): Promise<void> => {
+    stopping ??= (async () => {
+      closeCalled = true
+      stopPinging()
+      input.close()
+      reader.close()
+      link.close()
+      if (proc.finished) {
+        await relay?.close()
+        return
+      }
+      try {
+        child.send({ t: 'stop' }, () => undefined)
+      } catch {
+        // The IPC channel is closed. The process ends on the disconnect.
+      }
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL')
+      }, stopMs)
+      try {
+        await closed
+        await relay?.close()
+      } finally {
+        clearTimeout(timer)
+      }
+    })()
+    return stopping
+  }
+
+  let closing: Promise<void> | undefined
+  let requestClose: () => void = () => undefined
+  const closeRequested = new Promise<string>((resolve) => {
+    requestClose = () => {
+      resolve(CLOSED)
+    }
+  })
+  const isClosing = (): boolean => closing !== undefined
+
+  let active = false
+  let asked = false
+  let restarting: Promise<RestartResult> | undefined
+
+  const conditionsHold = (): boolean => {
+    const state = reader.read()
+    return (
+      (relay?.running ?? 0) === 0 &&
+      !Object.values((state.tasks ?? {}) as TasksPart).some((entry) => entry.status === 'working') &&
+      ((state.update as UpdatePart | undefined)?.fault ?? null) === null
+    )
+  }
+
+  /**
+   * Asks for a restart when packages wait for one, one time until `restart()` ends.
+   */
+  const check = () => {
+    const idle = active && !asked && restarting === undefined && !closeCalled && !proc.finished
+    if (idle && scans.pending.length > 0 && conditionsHold()) {
+      asked = true
+      hooks.onRestartWanted?.(scans.pending)
+    }
+  }
+
+  /**
+   * Sends `thaw`, and kills a process that does not serve again in the start limit.
+   */
+  const thaw = async (): Promise<void> => {
+    const timer = setTimeout(() => {
+      killFor(`The construct did not start again in ${secondsText(startMs)}.`)
+    }, startMs)
+    try {
+      const serving = waitFor(child, stopped, 'serving')
+      send({ t: 'thaw' })
+      await Promise.race([serving, closeRequested])
+    } catch (error) {
+      killFor(messageOf(error))
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /**
+   * Moves the state of this process, the earlier one, to a new process.
+   */
+  const move = async (): Promise<RestartResult> => {
+    // Rejects when this process ends or closes, so no step waits after that.
+    const aborted = Promise.race([stopped, closeRequested]).then((text): never => {
+      throw new Error(text)
+    })
+    aborted.catch(() => undefined)
+    const step = <T>(promise: Promise<T>): Promise<T> => Promise.race([aborted, promise])
+    const hold = (point: 'serve' | 'thaw' | 'waiting') => step(options.holdRestart?.(point) ?? Promise.resolve())
+
+    let next: ConstructProcess | undefined
+    let freezeSent = false
+    try {
+      const nextScans = createRestartWatch(options, start)
+      const forked = forkConstruct(options, start, hooks, projectLinks(options.productScripts), nextScans.check)
+      next = forked
+      if (forked.child.pid === undefined) {
+        throw new Error('The process of the construct did not start.')
+      }
+      nextScans.listen(forked)
+      const giveWay = async (): Promise<RestartResult> => {
+        await forked.kill()
+        await hold('waiting')
+        return { ok: false, waiting: true }
+      }
+
+      const loaded = waitFor(forked.child, forked.stopped, 'loaded')
+      forked.send(forked.startMessage({ restart: true }))
+      await step(loaded)
+      if (!conditionsHold()) {
+        return await giveWay()
+      }
+
+      // The start limit of the new process also ends the wait for the earlier one.
+      const answer = waitFor(child, forked.stopped, 'frozen', 'busy')
+      freezeSent = true
+      send({ t: 'freeze' })
+      const frozen = await step(answer)
+      if (frozen.t === 'busy') {
+        freezeSent = false
+        return await giveWay()
+      }
+
+      const ready = waitFor(forked.child, forked.stopped, 'ready')
+      forked.send({ t: 'resume', from: { seq: frozen.seq, state: frozen.state }, earlier: frozen.versions })
+      await step(ready)
+      const nextLink = await step(forked.openLink())
+      await hold('serve')
+      const serving = waitFor(forked.child, forked.stopped, 'serving')
+      forked.send({ t: 'serve', port: Number(new URL(linkUrl).port) })
+      const nextUrl = String((await step(serving)).linkUrl)
+      forked.endStartLimit()
+      const moved = servingConstruct(options, start, hooks, forked, nextLink, nextUrl, nextScans)
+
+      await stop()
+      if (isClosing()) {
+        await moved.construct.close()
+        return { ok: false, message: CLOSED }
+      }
+      moved.activate()
+      return { ok: true, construct: moved.construct }
+    } catch (error) {
+      await next?.kill()
+      if (freezeSent && !isClosing() && !proc.finished) {
+        await hold('thaw').then(thaw, () => undefined)
+      }
+      return { ok: false, message: messageOf(error) }
+    }
+  }
+
+  const restart = (): Promise<RestartResult> => {
+    if (restarting !== undefined) {
+      return restarting
+    }
+    if (closeCalled || proc.finished) {
+      return Promise.resolve({ ok: false, message: CLOSED })
+    }
+    restarting = move().then((result) => {
+      restarting = undefined
+      asked = false
+      if (!result.ok) {
+        if ('waiting' in result) {
+          // A task or a fault that ended during the restart gives no later event.
+          setImmediate(check)
+        } else {
+          scans.pending = []
+        }
+      }
+      return result
+    })
+    return restarting
+  }
+
+  let seen = reader.read()
+  reader.subscribe((event) => {
+    if (event.type !== 'applied') {
+      return
+    }
+    const state = reader.read()
+    const changed = state.tasks !== seen.tasks || state.update !== seen.update
+    seen = state
+    if (changed) {
+      check()
+    }
+  })
+
+  return {
+    construct: {
       id: start.id,
       linkUrl,
-      pid,
+      pid: child.pid as number,
       input,
       reader,
       ended: stopped.then((text) => (closeCalled ? new Promise<string>(() => undefined) : text)),
       close: () => {
-        closing ??= (async () => {
-          closeCalled = true
-          stopPinging()
-          input.close()
-          reader.close()
-          openedLink.close()
-          if (finished) {
-            await relay?.close()
-            return
-          }
-          try {
-            child.send({ t: 'stop' }, () => undefined)
-          } catch {
-            // The IPC channel is closed. The process ends on the disconnect.
-          }
-          const timer = setTimeout(() => {
-            child.kill('SIGKILL')
-          }, stopMs)
-          try {
-            await closed
-            await relay?.close()
-          } finally {
-            clearTimeout(timer)
-          }
-        })()
+        if (closing === undefined) {
+          requestClose()
+          closing = restarting === undefined ? stop() : restarting.then(stop)
+        }
         return closing
       },
+      ...(start.playTest === undefined ? { restart } : {}),
+    },
+    activate: () => {
+      active = true
+      scans.onCheck(check)
+      // The caller gets the construct before the first call of the hook.
+      setImmediate(check)
+    },
+  }
+}
+
+/**
+ * Starts each product construct in a product construct process. Rejects with the reason of a failed start, and then no process stays.
+ */
+export const childProcessLauncher =
+  (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
+  async (start, hooks = {}) => {
+    const scans = createRestartWatch(options, start)
+    const proc = forkConstruct(options, start, hooks, options.links, scans.check)
+    let link: RemoteLink
+    let linkUrl: string
+    try {
+      if (proc.child.pid === undefined) {
+        throw new Error('The process of the construct did not start.')
+      }
+      scans.listen(proc)
+      hooks.onProcess?.(proc.child.pid)
+      const ready = waitFor(proc.child, proc.stopped, 'ready')
+      proc.send(proc.startMessage())
+      await ready
+      link = await proc.openLink()
+      const serving = waitFor(proc.child, proc.stopped, 'serving')
+      proc.send({ t: 'serve' })
+      linkUrl = String((await serving).linkUrl)
+      proc.endStartLimit()
+    } catch (error) {
+      await proc.kill()
+      throw new Error(messageOf(error), { cause: error })
     }
+    const { construct, activate } = servingConstruct(options, start, hooks, proc, link, linkUrl, scans)
+    activate()
+    return construct
   }
 
 /**

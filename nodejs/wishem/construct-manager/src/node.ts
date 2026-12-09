@@ -13,6 +13,7 @@ export type {
   ProductConstructLauncher,
   ProductConstructStart,
   ProductScriptsCheck,
+  RestartResult,
 } from './launchers.js'
 export { startReaper } from './reaper.js'
 export { projectLinks, scriptProcessOptions } from './script-process.js'

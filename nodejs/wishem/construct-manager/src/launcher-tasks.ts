@@ -32,6 +32,10 @@ export interface TaskRelayOptions {
    * Gets each line of the task process.
    */
   onLine?: (line: string) => void
+  /**
+   * Called after each `task-done`.
+   */
+  onDone?: () => void
 }
 
 export interface TaskRelay {
@@ -124,6 +128,7 @@ export const relayTasks = (child: ChildProcess, options: TaskRelayOptions): Task
       .then((outcome: TaskOutcome) => {
         aborts.delete(task)
         post({ t: 'task-done', task, outcome })
+        options.onDone?.()
       })
   }
 
