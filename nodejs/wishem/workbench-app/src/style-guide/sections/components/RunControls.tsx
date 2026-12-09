@@ -1,7 +1,7 @@
 import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
-import { StageFrame } from '../../../components/StageFrame.js'
+import { NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../../../components/StageFrame.js'
 import { StageRefusal } from '../../../components/StageRefusal.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
@@ -139,7 +139,12 @@ export const RunControls = () => (
     </Specimen>
     <Specimen label='Stage, no views'>
       <div className='w-[672px] p-4'>
-        <StageFrame message='The product has no React views.' />
+        <StageFrame message={NO_VIEWS_MESSAGE} />
+      </div>
+    </Specimen>
+    <Specimen label='Stage, no component type'>
+      <div className='w-[672px] p-4'>
+        <StageFrame message={NO_TYPE_MESSAGE} />
       </div>
     </Specimen>
     <Specimen label='Stage, not reachable'>
