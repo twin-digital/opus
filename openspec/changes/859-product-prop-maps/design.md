@@ -7,6 +7,8 @@
 - With `--product` and `--product-views`, the hub holds the product model in the part `product`. No keeper runs for the product views folder.
 - `wishem workbench` (`workbench-archive/src/launcher/workbench.ts`) calls `runWorkbench` with `productViews` (`product/views/react` of the project), `viewTypes: false`, and `writeViews: false`. `viewTypes: false` keeps the installed workbench views unchanged.
 - A product views folder has no `.view.gen.ts` file. The sample product has none, and a project cannot import a generated type (#733).
+- Open bug #1761: the lint of `workbench-archive` fails before its own build. Task 3 runs the build before the lint. This change does not correct #1761.
+- Open bug #1850: the installed workbench gives the agent no folder for workbench views. This change does not change that behavior.
 
 ## Goals / Non-Goals
 
@@ -30,6 +32,7 @@
 - The generator writes the prop map of each sidecar with no `props` whose component type has a definition, as it does now (for each kind).
 - It writes no `.view.gen.ts` file, changes none, and removes none. A `.view.gen.ts` file in the folder stays as it is.
 - A React sidecar whose component type has no definition gives the warning `<sidecar>: the component type <id> has no definition, so the prop map is not written` when it has no `props`, and no warning when it has `props`. This is the rule of the other kinds now.
+- With `check: true`, a sidecar with no `props` is not current, no `.view.gen.ts` file is not current, and no file changes.
 - Each other warning and error is the same as with `types: true`.
 - `command` stays required. No file names it.
 
@@ -49,7 +52,7 @@ Reason: one generator keeps one rule for a new map. The keeper of the product do
 
 In "Where each part of your product goes" of `nodejs/wishem/docs/designer-guide.md`:
 
-- Replace `A sidecar with no \`props\` entry gives an error.`with:`While the workbench runs, it writes the prop map of each sidecar that has no \`props\` entry. It makes one name for each field, from the label of the field. It does not change a map that exists.`
+- Replace ``A sidecar with no `props` entry gives an error.`` with: "While the workbench runs, it writes the prop map of each sidecar that has no `props` entry. It makes one name for each field, from the label of the field. It does not change a map that exists."
 - Remove the sentence `The installed \`wishem\` command has no generator for the map. Write the map by hand until issue #733.`
 - Keep the sentence about #733 and the types of the props.
 
@@ -92,7 +95,6 @@ interface KeeperOptions {
 | Two labels give one name                                                   | Error line of the generator. The workbench keeps running.                                                  | The person changes a label. The next run writes the map.                    |
 | The sidecar changes during the run                                         | Error line `... the file changed while the generator ran, so the prop map is not written`.                 | The change of the sidecar starts one more run.                              |
 | The sidecar is not valid JSON                                              | Error line of the generator.                                                                               | The next save of the sidecar starts a run.                                  |
-| A rewind of the part `product-code` restores a sidecar with no `props`     | The change of the sidecar starts a run, and the map is written again.                                      | None needed.                                                                |
 
 Each run is idempotent: a sidecar with `props` is not changed. One run is active at a time, and a request during a run starts one more run (the rule of the keeper now).
 
