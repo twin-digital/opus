@@ -48,6 +48,10 @@ const PAGE_LINE = 'wishem: workbench at '
 const NOT_LOADED_LINE = 'wishem: the scripts cannot be loaded again: '
 const LOADED_LINE = 'wishem: the scripts are loaded again '
 const PLAY_PROCESS = 'product-construct-process.js'
+const PLAY_LINK_LINE = 'wishem: construct play runs, link at '
+const PLAY_RESTARTED_LINE = 'wishem: construct play started again in the process '
+const PLAY_NOT_LOADED_LINE = 'wishem: construct play: the scripts cannot be loaded again: '
+const PLAY_LOADED_LINE = 'wishem: construct play: the scripts are loaded again '
 
 interface Port {
   read(): Record<string, unknown>
@@ -384,21 +388,70 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     assert.equal(occurrences(workbench, INSTALLED_LINE), 2, workbench.lines.join('\n'))
   })
 
-  await t.test('step 3: play imports noise with no restart', { timeout: budget(TICK_MS, TICK_MS * 3) }, async () => {
-    const version = updateVersion(play)
-    const countScript = join(product, 'scripts', 'Count.ts')
-    const count = (await readFile(countScript, 'utf8')).replace('count + 1 }', 'count + step() }')
-    assert.match(count, /step\(\)/)
-    await writeFile(countScript, `import { step } from 'noise'\n${count}`)
-    await reloaded(play, version)
-    const found = await deltas(play, 3)
-    // The first change can come from a tick before the reload.
-    assert.ok(
-      found.slice(1).every((delta) => delta > 0 && delta % 2 === 0),
-      JSON.stringify(found),
-    )
-    assert.equal(await playProcess(), playPid)
-  })
+  await t.test(
+    'step 3: play imports noise and starts again',
+    { timeout: budget(TICK_MS, START_MS, STOP_MS, TICK_MS * 3) },
+    async () => {
+      const links = workbench.lines.filter((line) => line.startsWith(PLAY_LINK_LINE)).length
+      const countBefore = numberOf(play, COUNT_FIELD)
+      assert.ok(!Number.isNaN(countBefore))
+      const countScript = join(product, 'scripts', 'Count.ts')
+      const count = (await readFile(countScript, 'utf8')).replace('count + 1 }', 'count + step() }')
+      assert.match(count, /step\(\)/)
+      await writeFile(countScript, `import { step } from 'noise'\n${count}`)
+      const restarted = await waitForLine(workbench, PLAY_RESTARTED_LINE, START_MS)
+      const [newPid, rest] = restarted.slice(PLAY_RESTARTED_LINE.length).split(' to load ')
+      assert.equal(rest, 'noise.', restarted)
+      assert.notEqual(Number(newPid), playPid)
+      await waitFor('the end of the earlier process of play', processGone(playPid), STOP_MS)
+      assert.equal(await playProcess(), Number(newPid))
+      playPid = Number(newPid)
+      assert.equal(workbench.lines.filter((line) => line.startsWith(PLAY_LINK_LINE)).length, links)
+      play = await connect(`${address}constructs/play/link`)
+      assert.ok(numberOf(play, COUNT_FIELD) >= countBefore)
+      const found = await deltas(play, 3)
+      assert.ok(
+        found.every((delta) => delta > 0 && delta % 2 === 0),
+        JSON.stringify(found),
+      )
+      assert.equal(await playProcess(), playPid)
+    },
+  )
+
+  await t.test(
+    'step 3b: a product script that reads the lockfile of the virtual store does not load',
+    { timeout: budget(TICK_MS, TICK_MS) },
+    async () => {
+      const countScript = join(product, 'scripts', 'Count.ts')
+      const original = await readFile(countScript, 'utf8')
+      const lines = workbench.lines.length
+      const read = `readFileSync(${JSON.stringify(join(project, 'node_modules', '.pnpm', 'lock.yaml'))})`
+      await writeFile(countScript, `import { readFileSync } from 'node:fs'\n${read}\n${original}`)
+      const printed = () => workbench.lines.slice(lines)
+      const line = await waitFor(
+        'the line of the refused read',
+        () => printed().find((entry) => entry.startsWith(PLAY_NOT_LOADED_LINE)),
+        TICK_MS,
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}\n${printed().join('\n')}`, { cause: error })
+      })
+      assert.equal(
+        line,
+        `${PLAY_NOT_LOADED_LINE}Count.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
+      )
+      assert.ok(!printed().some((entry) => entry.includes('started again')), printed().join('\n'))
+      assert.equal(await playProcess(), playPid)
+
+      await writeFile(countScript, original)
+      await waitFor(
+        'the load of the restored script',
+        () => printed().find((entry) => entry.startsWith(PLAY_LOADED_LINE)),
+        TICK_MS,
+      )
+      assert.ok(!printed().some((entry) => entry.includes('started again')), printed().join('\n'))
+      assert.equal(await playProcess(), playPid)
+    },
+  )
 
   await t.test(
     'step 4: add png to the workbench',

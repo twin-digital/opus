@@ -86,9 +86,9 @@ Read: test guide, "Examples", "Risks / Trade-offs", "Package Impact"; spec wishe
 Files: `nodejs/wishem/workbench-archive/tests/package-inputs.guide.test.ts`, `nodejs/wishem/docs/milestones/script-packages.md` (section 1: the restart line; "What the milestone did not build": remove the line of #1199), `nodejs/wishem/docs/designer-guide.md` (the restart of `play` after an install, its line, the wait for a task and a fault, the step back), `.changeset/1616-*.md`
 Interfaces: consumes the behavior of Tasks 1 to 6.
 
-- [ ] 7.1 Change step 3 of `package-inputs.guide.test.ts` (`play` imports `noise`): `play` has a new process id, the terminal has the line of the restart, and the count goes on from its value before the save. Add a step: a product script that reads `node_modules/.pnpm/lock.yaml` with `readFileSync` when it loads gives the terminal line of step 6 of the test guide, and no restart. Show the failing run on the commit before Task 2. Verify the file passes with the five runs.
-- [ ] 7.2 Do steps 1 to 6 of "The test guide" with real processes, and write the real result of each step in the report. Update the milestone guide and the designer guide with these results. The designer guide states that a step back goes back at most to the restart.
-- [ ] 7.3 Add one changeset for each distinct change, with the packages and bumps of "Package Impact", and one "dependents" changeset at `patch` with the dependents that "Package Impact" names. Verify `pnpm exec changeset status` lists them.
+- [x] 7.1 Change step 3 of `package-inputs.guide.test.ts` (`play` imports `noise`): `play` has a new process id, the terminal has the line of the restart, and the count goes on from its value before the save. Add a step: a product script that reads `node_modules/.pnpm/lock.yaml` with `readFileSync` when it loads gives the terminal line of step 6 of the test guide, and no restart. Show the failing run on the commit before Task 2. Verify the file passes with the five runs.
+- [x] 7.2 Do steps 1 to 6 of "The test guide" with real processes, and write the real result of each step in the report. Update the milestone guide and the designer guide with these results. The designer guide states that a step back goes back at most to the restart.
+- [x] 7.3 Add one changeset for each distinct change, with the packages and bumps of "Package Impact", and one "dependents" changeset at `patch` with the dependents that "Package Impact" names. Verify `pnpm exec changeset status` lists them.
 
 ## Workflow follow-up
 
