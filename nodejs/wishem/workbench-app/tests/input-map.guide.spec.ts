@@ -2,12 +2,13 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
-import { openLink, webSocketChannel, type Input, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { webSocketChannel, type Input, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { MOVE_X_FIELD, RUNNER_COMPONENT, X_FIELD } from '@thrashplay/wishem-sample-product'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { within } from './bytes-support.js'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 /**
  * Steps 2 to 11 of "The test guide", and the cases of the overflow and of a product with no input map. The server
@@ -83,17 +84,13 @@ interface Play {
   close: () => void
 }
 
-let linkCount = 0
-
 /**
  * Opens a link with one port in `WAIT_MS`. A link that opens after the limit is closed.
  */
 const openWithin = async (name: string, url: string, kind: 'input' | 'output') => {
-  // The hub frees the ID of a closed link after it sees the close, so each link has its own ID.
-  linkCount += 1
-  const id = `input-map-guide-${String(linkCount)}`
+  const id = 'input-map-guide'
   const socket = new WebSocket(url)
-  const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id, kind }]))
+  const opening = webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id, kind }]))
   try {
     const link = await within(name, opening, WAIT_MS)
     const port: Port = link.ports[id]
