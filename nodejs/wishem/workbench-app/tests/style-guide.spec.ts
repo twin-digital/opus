@@ -1692,7 +1692,8 @@ test.describe('wish dock specimens', only('components-wish-box'), () => {
         const frame = await dock.boundingBox()
         expect(frame?.height ?? 0).toBeLessThanOrEqual(MAX)
         if (narrow) {
-          expect(frame?.width).toBe(320)
+          // The Dock frame is 320 px and has px-4; the region Wishes is the 288 px inside it.
+          expect(frame?.width).toBe(288)
         }
         const inside = async (locator: Locator, name: string) => {
           const box = await locator.boundingBox()
