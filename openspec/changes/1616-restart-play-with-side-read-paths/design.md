@@ -44,7 +44,7 @@ Decision: one change. The outline has 7 tasks, not more than 9. The one part tha
 
 ### D2. The message of a new package in play
 
-`readScriptSources` (D3 of #1199) gives the text of a new package for the side `workbench`. This change adds the side `product`: when `deniedPackage(error)` gives a name and `sidePackageFolders(root, 'product')` holds a folder of that name, the text is `The package <name> was installed after the start of play. Play starts again to load <name> when no task runs and no fault is held.` The check of the product scripts starts a new process for each check, so it never gives this text. The load in the earlier process gives this text before each restart: the part `update` holds it as `reloadError` until the reload of the new process clears it, or while the restart waits (D3) or after it fails (D6).
+`readScriptSources` (D3 of #1199) gives the text of a new package for the side `workbench`. This change adds the side `product`: when `deniedPackage(error)` gives a name and `sidePackageFolders(root, 'product')` holds a folder of that name, the text is `The package <name> was installed after the start of play. Play starts again to load <name> when no task runs and no fault is held.` The check of the product scripts starts a new process for each check, so it never gives this text. The load in the earlier process gives this text before each restart: the part `update` holds it as `reloadError` until the reload of the new process clears it (case (a) of step 4 of D4), or while the restart waits (D3) or after it fails (D6). In case (b) of step 4 of D4 the load in the earlier process succeeded, so the part holds no `reloadError`.
 
 ### D3. When play starts again
 
@@ -55,7 +55,7 @@ The launcher calls `hooks.onRestartWanted(names)` when pending names exist and e
 - the task relay runs no task (`TaskRelay.running` is 0), and no entry of the part `tasks` of the reader is `working`;
 - `update.fault` of the reader is `null`.
 
-It checks again at `scanned`, at each `task-done` of the relay, and at each applied input of the reader that changes the part `tasks` or `update`. So a restart that waits for a task or a fault starts with no save of a file. It calls the hook at most one time for each set of pending names, until `restart()` ends. A play-test launch has no watch, so it never sends `scanned`.
+It checks again at `scanned`, at each `task-done` of the relay, and at each applied input of the reader that changes the part `tasks` or `update`. So a restart that waits for a task or a fault starts with no save of a file. It calls the hook at most one time for each set of pending names, until `restart()` ends. After `{ ok: false, message }` the pending names are cleared; only the next `scanned` sets them again. After `{ ok: false, waiting: true }` the pending names stay. A play-test launch has no watch, so it never sends `scanned`.
 
 The restart waits for a load, as the restart of the workbench script process of #1199: an install alone does not start it. A fault blocks it, because the reload from a version of digests (D7 of #1199) cannot rename the held events. `update/resume` or `time/set-running` with `running: true` clears the fault (spec of `update-subsystem`), and then the restart starts.
 
@@ -65,12 +65,12 @@ The restart waits for a load, as the restart of the workbench script process of 
 
 1. Fork N with new `scriptProcessOptions` (D1) and a new reaper. Send `start` with `restart: true` and the fields of today. N loads the folder (`loadScriptSet`) and answers `loaded { digest }`, or `failed`. The start limit `startMs` covers steps 1 to 4.
 2. Check the conditions of D3 again. When one is false, close N and resolve `{ ok: false, waiting: true }`. The pending names stay.
-3. Send `freeze` to O. O stops its clock and its watch, closes its WebSocket server (each client gets `stopping`, and the port is free), and keeps its hub and its IPC link. O answers `frozen { seq, state, versions }`: `hub.seq`, `hub.read()`, and the digests of each version of its library (`ScriptDigests`, as the message `versions` of #1199).
-4. Send `resume { from: { seq, state }, earlier: versions }` to N. N makes its hub with `createProductHub({ from, library: createRestartLibrary(earlier, set) })` (D5), starts it, attaches the task runner, attaches the scripts with no `update/start`, and submits `port.reloaded(version, digest, changed)`: the version and the digest of the set, and `changedScripts` between the digests of the version of the part and the digests of the set. N prints `the scripts are loaded again (version <n>): <names>`. N answers `ready`. The launcher opens the IPC link, and sends `serve { port }` with the port of the link of O. N serves on that port, starts the clock, starts the watch with `firstVersion` = the version of the reload, and answers `serving`.
-5. A failure in step 4 (`failed`, the start limit, `EADDRINUSE`): the launcher kills N and sends `thaw` to O. O serves its link on the same port, starts the clock and the watch again with the set of its library, and answers `serving`. `restart()` resolves `{ ok: false, message }`. When O does not answer `serving` in `startMs`, the launcher kills O, and `ended` of O gives the message, as for each fault of today.
+3. Send `freeze` to O. O stops its clock and its watch. Then O checks its part `tasks` (no entry `working`) and `update.fault` (null). When one is false, O starts its clock and its watch again and answers `busy`. The watch scans the folder once at its start, as at `thaw` (step 5), and sends no `scanned`. The pending names stay, so the next check of D3 (a `task-done`, or an applied input that changes `tasks` or `update`) starts the restart with no save. At `busy`, the launcher closes N and resolves `{ ok: false, waiting: true }`. Else O closes its link server: the link server sends `stopping` to each client, closes each client and the listener, and does not stop the hub. The port is free. O keeps its hub and its IPC link, and answers `frozen { seq, state, versions }`: `hub.seq`, `hub.read()`, and the digests of each version of its library (`ScriptDigests`, as the message `versions` of #1199).
+4. Send `resume { from: { seq, state }, earlier: versions }` to N. N makes its hub with `createProductHub({ from, library: createRestartLibrary(earlier, set) })` (D5), starts it, attaches the task runner, attaches the scripts with no `update/start`. Then one of two cases applies, where n is the version of the part `update`. (a) The digest of the set differs from the digest of the version of the part (the load of O failed, or a save came after it): N submits `port.reloaded(n + 1, digest, changed)`, with `changed` from `changedScripts` between the digests of version n and the digests of the set, and prints `the scripts are loaded again (version <n + 1>): <names>`. (b) The digests are equal: N submits no reload, the part `update` stays at version n, and N prints `the scripts are loaded again (version <n>)`. N answers `ready`. The launcher opens the IPC link, and sends `serve { port }` with the port of the link of O. N serves on that port, starts the clock, starts the watch with `firstVersion` = the version of the part after this step, and answers `serving`. The watch scans the folder once at its start. When the digest differs from the digest of the loaded set, it loads and reloads as for a save.
+5. A failure in step 4 (`failed`, the start limit, `EADDRINUSE`): the launcher kills N and sends `thaw` to O. At `thaw`, O serves a new listener on the same port, starts the clock and the watch again with the set of its library, and answers `serving`. The watch scans the folder once at its start. When the digest differs from the digest of the loaded set, it loads and reloads as for a save. This first scan after `thaw` or `busy` sends no `scanned`, so a failed restart does not start the next one (D3). `restart()` resolves `{ ok: false, message }`. When O does not answer `serving` in `startMs`, the launcher kills O, and `ended` of O gives the message, as for each fault of today.
 6. Success: the launcher closes O (`close()` of today: `stop`, the task relay of O closes), and resolves `{ ok: true, construct }` with the `LaunchedConstruct` of N. Its `linkUrl` equals the `linkUrl` of O.
 
-The clock of N reads `running` of the part `time`, so a paused time stays paused. Between step 3 and step 6, no tick runs and no client of the link is connected. The construct manager sends no input in that time (D6). A failure in step 1 or 2 does not touch O.
+The clock of N reads `running` of the part `time`, so a paused time stays paused. Between step 3 and step 6, no tick runs and no client of the link is connected. The construct manager sends no input in that time (D6). A failure in step 1 or 2 does not touch O. After `busy`, O keeps its link.
 
 Rejected: the port 0 for N and a new link address (the address of a client outside the workbench changes, and the stage key changes); a start of N after the freeze (the load of the scripts is the slow step, and the time would stop for it); a transfer of the record (D7).
 
@@ -83,7 +83,7 @@ Rejected: the port 0 for N and a new link address (the address of a client outsi
 `attachConstructManager` gives each launch the hook `onRestartWanted(names)`. The hook adds a step to the chain of the manager, so the restart runs between two handled inputs, and the manager sends no input to the construct while it runs. The step checks that the entry is still live with the same `construct`, and calls `construct.restart()`.
 
 - `{ ok: true, construct }`: the `Live` item takes the new `construct`, `input`, and `reader`. The listener of the old reader goes away, and a new listener is on the new reader. `ticks` and `changes` become empty, and `initial` becomes `applied`. `running` maps the ID to the new construct. The handler of `ended` of the old construct does nothing, because it checks the construct of the item. The manager prints `wishem: construct <id> started again in the process <pid> to load <names>.`, reports `running` (the `link` and `startSeq` do not change), and calls the option `onRestart(id)`.
-- `{ ok: false, message }`: the manager prints `wishem: construct <id> did not start again: <message>. The earlier process runs.`
+- `{ ok: false, message }`: the manager prints `wishem: construct <id> did not start again: <message>. The earlier process runs.` The launcher cleared the pending names (D3).
 - `{ ok: false, waiting: true }`: nothing.
 
 `passProductLinks` and the bytes route of `start.ts` read `manager.running` at each request, so they reach N. `start.ts` connects `onRestart` to `packageStorage.loaded('product')` when the workbench has a project. `loaded` (#1199) removes the entries of that side from `restart` of the install status.
@@ -136,18 +136,36 @@ The IPC messages of the product construct process (`product-construct-process.ts
 
 ```ts
 type ToChild =
-  | { t: 'start'; /* today */ restart?: true }
+  | { t: 'start'; /* today */ restart?: true; holdFreeze?: true }
   | { t: 'freeze' }
   | { t: 'thaw' }
   | { t: 'resume'; from: Checkpoint; earlier: [number, ScriptDigests][] }
   | { t: 'serve'; port?: number }
+  | { t: 'freeze-release' } // test hold point `holdFreeze`
 type FromChild =
   | { t: 'loaded'; digest: string } // after `start` with `restart`
   | { t: 'frozen'; seq: number; state: JoinedState; versions: [number, ScriptDigests][] }
+  | { t: 'busy' } // O does not freeze (D4 step 3)
+  | { t: 'freeze-held' } // test hold point `holdFreeze`
   | { t: 'scanned' }
   | { t: 'ready' }
   | { t: 'serving'; linkUrl: string }
   | { t: 'failed'; message: string }
+```
+
+`@thrashplay/wishem-hub` (`serve-link.ts`) and `@thrashplay/wishem-host-nodejs` (`serve-hub.ts`):
+
+```ts
+export interface ServeLinkOptions {
+  // ...as today
+  /** At the abort, the link sends `stopping` and closes. The hub runs on. */
+  end?: AbortSignal
+}
+export interface HubServer {
+  // ...as today
+  /** With `keepHub`, ends each link through `end`, releases the port, and does not stop the hub. */
+  close(options?: { keepHub?: boolean }): Promise<void>
+}
 ```
 
 `@thrashplay/wishem-scripts`: no new export. `readScriptSources` gives the product text of D2.
@@ -168,17 +186,23 @@ sequenceDiagram
   L->>N: fork, start { restart }
   N-->>L: loaded
   L->>O: freeze
-  O-->>S: stopping, close
-  O-->>L: frozen { seq, state, versions }
-  L->>N: resume { from, earlier }
-  N->>N: hub from the state, update/reload
-  N-->>L: ready
-  L->>N: serve { port of O }
-  N-->>L: serving
-  L->>O: stop
-  L-->>M: { ok: true, construct }
-  M->>M: swap, print the line, onRestart
-  S->>N: connect again (same address)
+  alt busy
+    O-->>L: busy
+    L->>N: close
+    L-->>M: { ok: false, waiting: true }
+  else frozen
+    O-->>S: stopping, close
+    O-->>L: frozen { seq, state, versions }
+    L->>N: resume { from, earlier }
+    N->>N: hub from the state, update/reload when the digest differs
+    N-->>L: ready
+    L->>N: serve { port of O }
+    N-->>L: serving
+    L->>O: stop
+    L-->>M: { ok: true, construct }
+    M->>M: swap, print the line, onRestart
+    S->>N: connect again (same address)
+  end
   Note over L,O: failure after freeze: kill N, thaw O (same port), print "did not start again"
 ```
 
@@ -194,7 +218,7 @@ wishem: construct play: the scripts are loaded again (version 3): Count
 wishem: construct play started again in the process 5388 to load simplex-noise.
 ```
 
-The first `construct play:` line comes from the load in the earlier process. The second comes from the reload of step 4 of D4 in the new process.
+The first `construct play:` line comes from the load in the earlier process. The second comes from case (a) of step 4 of D4 in the new process.
 
 A task runs at the load:
 
@@ -214,15 +238,16 @@ No component and no token changes. The stage keeps its states. The callout `New 
 
 ## Failure Modes
 
-| Failure                                                      | Result                                                                  | Recovery                           |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------- | ---------------------------------- |
-| N does not load the scripts (step 1)                         | O runs; the line of D6                                                  | The next load tries again          |
-| A task starts during step 1                                  | Step 2 closes N; the pending names stay                                 | The restart at the end of the task |
-| N fails after the freeze (start limit, reload refused, port) | N killed; O thaws on the same port; the line                            | The next load tries again          |
-| O does not thaw                                              | `ended` of O; the construct is `failed`, as each fault of today         | Stop and Run                       |
-| The workbench stops during a restart                         | `close()` of the manager waits for the chain, then closes the construct | None                               |
-| A client sends an input to O between `freeze` and `stop`     | No client is connected; the manager holds its chain                     | None                               |
-| A link out of the project after the install                  | The workbench stops as today, before a restart                          | As today                           |
+| Failure                                                                    | Result                                                                  | Recovery                           |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- |
+| N does not load the scripts (step 1)                                       | O runs; the line of D6                                                  | The next load tries again          |
+| A task starts during step 1                                                | Step 2 closes N; the pending names stay                                 | The restart at the end of the task |
+| A tick of O starts a task or sets a fault between the check and the freeze | O answers `busy`; N closed; O runs on                                   | The restart waits as in D3         |
+| N fails after the freeze (start limit, reload refused, port)               | N killed; O thaws on the same port; the line                            | The next load tries again          |
+| O does not thaw                                                            | `ended` of O; the construct is `failed`, as each fault of today         | Stop and Run                       |
+| The workbench stops during a restart                                       | `close()` of the manager waits for the chain, then closes the construct | None                               |
+| A client sends an input to O between `freeze` and `stop`                   | No client is connected; the manager holds its chain                     | None                               |
+| A link out of the project after the install                                | The workbench stops as today, before a restart                          | As today                           |
 
 A restart is not idempotent: each one starts a new process. One restart runs at a time for each construct, because it runs in the chain of the manager, and the launcher calls the hook at most one time until `restart()` ends.
 
@@ -234,9 +259,11 @@ A restart is not idempotent: each one starts a new process. One restart runs at 
 | `@thrashplay/wishem-scripts`           | private   | patch | the product text of a new package (D2)                                           |
 | `@thrashplay/wishem-workbench-app`     | private   | patch | `onRestart` to `loaded('product')`, the stage test, README                       |
 | `@thrashplay/wishem`                   | private   | patch | the guide test, the behavior of the bundled workbench                            |
+| `@thrashplay/wishem-hub`               | private   | minor | `ServeLinkOptions.end`                                                           |
+| `@thrashplay/wishem-host-nodejs`       | private   | minor | `HubServer.close({ keepHub })`                                                   |
 | dependents                             | private   | patch | one "dependents" changeset (below)                                               |
 
-The "dependents" changeset names each package that depends on a changed package, at `patch`, except the packages of the rows above. Runtime dependents: `@thrashplay/wishem-update`, `@thrashplay/wishem-workbench`, `@thrashplay/wishem-agent`, `@thrashplay/wishem-bench`, `@thrashplay/wishem-command`, `@thrashplay/wishem-product-build`, `@thrashplay/wishem-renderer-react`, `@thrashplay/wishem-three-renderers`. DevDependency users: `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-pixi-page`, `@thrashplay/wishem-renderer-godot`, `@thrashplay/wishem-sample-product`. `review-gate.mjs` counts each `workspace:` link of `devDependencies` as a dependent, so the changeset names them too. Check the list again at the gate.
+The "dependents" changeset names each package that depends on a changed package, at `patch`, except the packages of the rows above. Runtime dependents: `@thrashplay/wishem-update`, `@thrashplay/wishem-workbench`, `@thrashplay/wishem-agent`, `@thrashplay/wishem-bench`, `@thrashplay/wishem-command`, `@thrashplay/wishem-product-build`, `@thrashplay/wishem-renderer-react`, `@thrashplay/wishem-three-renderers`, `@thrashplay/wishem-clock`, `@thrashplay/wishem-core`, `@thrashplay/wishem-renderer-pixi`. DevDependency users: `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-pixi-page`, `@thrashplay/wishem-renderer-godot`, `@thrashplay/wishem-sample-product`. `review-gate.mjs` counts each `workspace:` link of `devDependencies` as a dependent, so the changeset names them too. Check the list again at the gate.
 
 ## Changes of the same files
 
@@ -260,7 +287,7 @@ The expected results are the results after the change. Use the setup of `docs/mi
 3. Select **Pause**. Note the tick of the controls and the count on the stage. Change `game/product/scripts/Count.ts` to import `createNoise2D` of `simplex-noise` and to call it once in the handler. Save.
    Result: terminal 2 shows `wishem: construct play started again in the process <new pid> to load simplex-noise.` In terminal 3, `ps -o pid= -p <pid>` prints nothing, and `ps -o pid= -p <new pid>` prints `<new pid>`. The controls show `Paused` and the same tick. The stage shows the same count. The page was not reloaded. Terminal 2 shows no new line `runs, link at`.
 4. Select **Step back**.
-   Result: the page shows `The construct has no tick to step back.` The tick does not change.
+   Result: the page shows `The construct has no tick to step back.` The tick does not change. A step back goes back at most to the restart.
 5. Select **Resume**.
    Result: the tick and the count go up from their values of step 3.
 6. Add these two lines at the top of `game/product/scripts/Count.ts`, after the imports, and save: `import { readFileSync } from 'node:fs'` and `readFileSync('/tmp/script-packages/game/node_modules/.pnpm/lock.yaml')`.

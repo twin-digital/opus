@@ -1,0 +1,16 @@
+# Ledger
+
+Plan of #1616, draft PR #1632.
+
+## Rulings of the plan review
+
+- Ruling: R1 (F1): O checks the conditions of D3 after its clock stops, and answers `busy` when one is false. The check in O has no window.
+- Ruling: R2 (F2): a failed restart clears the pending names. Only the next `scanned` sets them again.
+- Ruling: R3 (F3): the new process submits no reload when its set digest equals the digest of the version of the part. Else it submits `update/reload` at the next version.
+- Ruling: R4 (F4): the spec has no fixed time. The stage test waits at least 20 s.
+- Ruling: R5 (F5): the watch of the new process, and of the old process at `thaw`, scans the folder once at its start.
+- Ruling: R6 (F6): Task 4 tests the bytes and the paused time at the process level.
+- Ruling: R7 (F7): Task 2 needs Task 1. Task 2 names the tests that fail until a later task.
+- Ruling: R8 (F8): D7 stays. The review issue of the milestone records it.
+- Ruling: R9 (F9): the link server of the old process closes with no stop of the hub.
+- Ruling: R10: the first scan after `thaw` or `busy` sends no `scanned`. The watch of the old process scans at `busy`, the pending names stay, and Tasks 3 and 4 test this. Without this, R2 and R5 together repeat a failed restart with no end. Cost if wrong: a save in the restart window waits for the next save to start the restart.
