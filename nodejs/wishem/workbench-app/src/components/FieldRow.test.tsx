@@ -1507,6 +1507,100 @@ describe('FieldRow', () => {
     })
   })
 
+  describe('a text that is not saved, after the focus leaves', () => {
+    const enter = () => {
+      act(() => {
+        entry()?.focus()
+      })
+    }
+    const leave = () => {
+      act(() => {
+        entry()?.blur()
+      })
+    }
+    const refuseNumber = () => {
+      const onChange = vi.fn(accept)
+      draw({ field: count, value: 3, onChange })
+      enter()
+      type('abc')
+      leave()
+      return onChange
+    }
+
+    it('shows the value of the model, and an alert that names the text', () => {
+      const onChange = refuseNumber()
+      expect(text()?.value).toBe('3')
+      expect(alert()?.textContent).toBe('"abc" is not saved. Type a number.')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('keeps the text while the focus is in the field', () => {
+      draw({ field: count, value: 3, onChange: accept })
+      enter()
+      type('abc')
+      press('Enter')
+      expect(text()?.value).toBe('abc')
+      expect(alert()?.textContent).toBe('The value is not saved. Type a number.')
+      leave()
+      expect(text()?.value).toBe('3')
+      expect(alert()?.textContent).toBe('"abc" is not saved. Type a number.')
+    })
+
+    it('keeps the alert after a second visit with no edit', () => {
+      refuseNumber()
+      enter()
+      leave()
+      expect(alert()?.textContent).toBe('"abc" is not saved. Type a number.')
+    })
+
+    it('removes the alert on Escape', () => {
+      refuseNumber()
+      enter()
+      press('Escape')
+      expect(text()?.value).toBe('3')
+      expect(alert()).toBeNull()
+    })
+
+    it('removes the alert at the next edit, and saves the next valid value', async () => {
+      const onChange = refuseNumber()
+      enter()
+      type('7')
+      expect(alert()).toBeNull()
+      leave()
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(7)
+      expect(alert()).toBeNull()
+    })
+
+    it.each([
+      ['string', color],
+      ['bytes', bytes],
+    ])('does the same for a %s field that the store refuses after the focus left', async (_type, field) => {
+      draw({ field, value: 'a', onChange: () => Promise.resolve(rejected('No.')) })
+      enter()
+      type('mine')
+      leave()
+      await flush()
+      expect(entry()?.value).toBe('a')
+      expect(alert()?.textContent).toBe('"mine" is not saved. No.')
+    })
+
+    it('keeps the text when the focus is back before the rejection', async () => {
+      const pending = defer()
+      draw({ field: color, value: 'a', onChange: () => pending.promise })
+      enter()
+      type('mine')
+      leave()
+      enter()
+      await act(async () => {
+        pending.resolve(rejected('No.'))
+        await pending.promise
+      })
+      expect(area()?.value).toBe('mine')
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+  })
+
   describe('the first state', () => {
     it('starts saving with the draft', () => {
       draw({ field: count, value: 0, onChange: () => defer().promise, initial: { state: 'saving', draft: '7' } })
