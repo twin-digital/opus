@@ -1,6 +1,6 @@
 // Usage: node --test mail.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -71,4 +71,25 @@ test('the text of a message can come from stdin', () => {
   const args = ['send', '--from', 'owner', '--to', 'lead', '--kind', 'request', '-']
   assert.match(run(dir, 'mail.mjs', args, 'From stdin.\n').out, /^sent \S+-o001$/)
   assert.match(mail(dir, 'read', '--as', 'lead').out, /\| request \| next \| from owner \| 0 min\nFrom stdin\./)
+})
+
+test('an ack whose note says work waits is refused unless the note names an open promise', () => {
+  const dir = fresh()
+  writeFileSync(
+    join(dir, 'lead.md'),
+    '| ## Open promises (R-026): c090 S5b pool #1768 running | c089 ack refusal not started |\n',
+  )
+  const send = (text) =>
+    /^sent (\S+)$/.exec(mail(dir, 'send', '--from', 'concierge', '--to', 'lead', '--kind', 'request', text).out)?.[1]
+  const ids = ['a', 'b', 'c', 'd'].map(send)
+  const ack = (id, note) => mail(dir, 'ack', id, '--as', 'lead', '--note', note)
+  const refused = ack(ids[0], 'Queued for the next return')
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /refused.*queued.*Open promises/i)
+  assert.equal(ack(ids[1], 'applying later; see c999').code, 1)
+  assert.equal(ack(ids[2], 'applying, listed as c089').out, `acked ${ids[2]}`)
+  assert.equal(ack(ids[3], 'applied').out, `acked ${ids[3]}`)
+  const waiting = mail(dir, 'read', '--as', 'lead').out
+  assert.ok(waiting.includes(ids[0]) && waiting.includes(ids[1]))
+  assert.ok(!waiting.includes(ids[2]) && !waiting.includes(ids[3]))
 })
