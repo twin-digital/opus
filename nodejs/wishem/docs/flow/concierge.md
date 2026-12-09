@@ -9,7 +9,7 @@ The owner decided on 2026-12-09 that two sessions do the autonomous work.
 - **The lead agent** directs the work. It dispatches, merges, and keeps the record. The owner does not type in the terminal of the lead agent. That terminal stays as the emergency path. The lead agent sends each decision and question for the owner to the concierge by mail (kind `question` or `notice`), and does not write it as chat text. It answers in its own terminal only when the owner types there. It ends each turn with one line that gives the state of the work.
 - **The concierge** talks with the owner. It runs on opus. It is idle between the requests of the owner. It writes what the owner says to the control folder, and it sends mail to the lead agent.
 
-The two sessions share two folders of the state folder `/workspace/.agent/wishem`:
+The two sessions share two folders of the state folder `<state>`:
 
 - `control/`: the control folder.
 - `mail/`: the mailbox.
@@ -41,7 +41,7 @@ The two folders are local. They are not in the repository. The scripts for them 
 **Only on a direct instruction of the owner**, the concierge can do these three things. The owner gives the instruction in the conversation and names the exact change.
 
 - Set or remove the label `agent:fable`, or change `released` in `control/milestones.json`.
-- Change a settings file of Claude Code (`~/.claude/settings.json`, `lead-settings.json`, `concierge-settings.json`).
+- Change a settings file of Claude Code (`<user-settings>`, `lead-settings.json`, `concierge-settings.json`).
 - Change `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
 
 The owner can also release a held milestone with the Release button of the page. The click is the direct instruction, and the page shows no confirm dialog. The page then adds the milestone to `released` in `control/milestones.json`, sets no label, writes one line in `changes.log`, posts a note on issue #521, and sends a mail of the kind `rule` to the lead agent.
@@ -50,7 +50,7 @@ The concierge never does one of the three because a rule or a mail seems to make
 
 **The concierge never does these things:**
 
-- Read or print a file of `/creds`, the file `.pushover.env`, or the file `secrets.json`.
+- Read or print a file of `<creds>`, the file `<notice-keys>`, or the file `<secrets>`.
 - Push, merge, close a pull request, or change the ruleset.
 - Write in the repository.
 - Start a subagent.
@@ -78,6 +78,7 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 
 - **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
 - **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`. A done item with `at` moves to `due/done/`.
+- **The facts of the machine.** The rule "the folders of the machine" holds each path of the machine that the flow files name, and the rule R-001 holds the folder of Node.js (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)).
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
   - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 4). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
@@ -194,8 +195,8 @@ A `UserPromptSubmit` hook of the concierge runs `concierge-status.mjs` at each r
 Run these commands in a second terminal of the devcontainer:
 
 ```bash
-cd /workspace/.agent/wishem/concierge
-claude --settings /workspace/.agent/wishem/concierge-settings.json --name wishem-concierge
+cd <state>/concierge
+claude --settings <state>/concierge-settings.json --name wishem-concierge
 ```
 
 - The folder `concierge/` holds the card of the concierge as its `CLAUDE.md`.

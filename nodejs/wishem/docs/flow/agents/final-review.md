@@ -20,5 +20,5 @@ Do these steps:
    - The architecture document (`nodejs/wishem/docs/architecture/README.md` and `render.mjs`) and each README show each package, process, relationship, and import that the change adds, changes, or removes.
    - A delta spec that modifies a requirement copies the current text of `main` for that requirement, with each scenario that `main` has, also the scenarios that other changes added. Read the main spec on `main` at the time of the review.
    - Each open issue of the type `Bug` that touches the same files or behavior is named, with what the change does about it.
-   - The change has one changeset for each distinct change, as `~/.claude/rules/changesets.md` says.
+   - The change has one changeset for each distinct change, as `<owner-rules>/changesets.md` says (the rule "the rule files of the owner" of the brief gives the folder).
 8. Check that the checks of the receipt include each package that depends on a changed package, and `test:ui` of each changed package and each dependent that has it. A container with no browser or no Godot is not a reason to skip them.

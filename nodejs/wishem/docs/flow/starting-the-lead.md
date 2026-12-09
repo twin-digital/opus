@@ -1,20 +1,20 @@
 # How the owner starts the lead session
 
-This file is for the owner. It gives the command that starts the lead session (a sonnet lead; see [rulings](rulings.md)) and the steps that turn on the dispatch hook and the custom agents.
+This file is for the owner. A name of the table [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine), such as `<state>`, is a fact of the machine: replace it with its value. This file gives the command that starts the lead session (a sonnet lead; see [rulings](rulings.md)) and the steps that turn on the dispatch hook and the custom agents.
 
 ## The start
 
 1. Make sure that no other lead session runs: `pgrep -af 'claude .*lead-settings.json'` prints nothing.
-2. Make sure that Node.js 26 is at the path of the command below: `/usr/local/share/nvm/versions/node/v26.13.1/bin/node --version` prints `v26.13.1`. The Dockerfile installs it there. Node.js 24 is not installed in the container. Before the rebuild of the container, the path is `/home/sean/.nvm/versions/node/v26.13.1/bin`.
+2. Make sure that Node.js 26 is at the path of the command below: `<node-bin>/node --version` prints `v26.13.1`. The Dockerfile installs it there. Node.js 24 is not installed in the container.
 3. Make the copy of the flow scripts and of the agent files (see [The dispatch hook and the custom agents](#the-dispatch-hook-and-the-custom-agents), step 1).
 4. Run these commands in a terminal of the devcontainer.
 
    ```bash
-   cd /workspace/opus
-   AGENTS="$(node "$(readlink -f /workspace/.agent/wishem/flow-main)/nodejs/wishem/docs/flow-scripts/agents.mjs")" &&
-     PATH=/usr/local/share/nvm/versions/node/v26.13.1/bin:$PATH \
+   cd <repo>
+   AGENTS="$(node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/agents.mjs")" &&
+     PATH=<node-bin>:$PATH \
        claude --model claude-sonnet-5-5 \
-         --settings /workspace/.agent/wishem/lead-settings.json \
+         --settings <state>/lead-settings.json \
          --name wishem-lead \
          --agents "$AGENTS" \
          "Continue as the Wishem lead agent."
@@ -24,19 +24,19 @@ Start a new session. The lead sheet holds the state.
 
 ## What each part does
 
-- **`cd /workspace/opus`.** The resume hook does its work only when the session starts in `/workspace/opus`.
-- **`PATH=...v26.13.1/bin:$PATH`.** The session, its hooks, and each subagent then use Node.js 26, which the root `package.json` requires. `check-change.mjs` refuses a run on another major version.
+- **`cd <repo>`.** The resume hook does its work only when the session starts in `<repo>`.
+- **`PATH=<node-bin>:$PATH`.** The session, its hooks, and each subagent then use Node.js 26, which the root `package.json` requires. `check-change.mjs` refuses a run on another major version.
 - **`--model claude-sonnet-5-5`.** The model of the lead agent. `lead-settings.json` holds the same value in `model`, so a later `--resume` keeps it. The flag wins over the file. Each subagent gets its model from its Agent call, and `dispatch-check.mjs --role <role> --model <model>` checks the model that the lead agent names. Give `model` on each Agent call: a call with no model runs on the model of the settings, which is sonnet.
-- **`--settings /workspace/.agent/wishem/lead-settings.json`.** The file holds:
+- **`--settings <state>/lead-settings.json`.** The file holds:
   - `model`: `claude-sonnet-5-5`.
   - `autoCompactWindow`: `200000`. A compact then occurs near 165k tokens. Reasons: the window fits the standard context of 200k tokens of sonnet, so the session does not need the 1M context. The first call after a compact has about 80k to 90k tokens, so one cycle has about 80k tokens of work. `tokens.md` shows that a window below about 150000 costs more than it saves. A smaller context also helps a sonnet model to follow the rules. The lead agent runs `compact-stats.mjs --windows 150000,200000,250000` at each retrospective, and tells the owner when another window saves more than 5 %.
-  - A `SessionStart` hook with the matcher `startup|clear|compact|resume`. It runs `/workspace/.agent/wishem/resume-hook.mjs`. The hook copies the flow files of `origin/main` to `/workspace/.agent/wishem/main/`, records the compacts, and adds the resume steps and the lead sheet to the context.
-  - A `PreCompact` hook with the matcher `auto`. It runs `/workspace/.agent/wishem/no-subagent-compact.mjs`, which stops the compact of a subagent.
+  - A `SessionStart` hook with the matcher `startup|clear|compact|resume`. It runs `<state>/resume-hook.mjs`. The hook copies the flow files of `origin/main` to `<state>/main/`, records the compacts, and adds the resume steps and the lead sheet to the context.
+  - A `PreCompact` hook with the matcher `auto`. It runs `<state>/no-subagent-compact.mjs`, which stops the compact of a subagent.
 - **`--name wishem-lead`.** The name of the session in the list of `--resume`.
 - **`AGENTS="$(node .../agents.mjs)" &&` and `--agents "$AGENTS"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The command runs `agents.mjs` by the real path of `flow-main` (`readlink -f`). The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and the `&&` stops the commands before the session starts. Correct the fault and start again. Do not start the session with no custom agent while the dispatch hook is on: the hook then refuses each dispatch of a role of `AGENT_ROLES`.
 - **The prompt.** The hook gives the steps. The prompt only starts the first turn.
 
-The permission mode comes from `~/.claude/settings.json` (`bypassPermissions`). That file also holds `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
+The permission mode comes from `<user-settings>` (`bypassPermissions`). That file also holds `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
 
 To continue the same session after a stop of the terminal, run the same command with `--resume <session id>` in place of the prompt.
 
@@ -48,13 +48,13 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 
    ```bash
    refresh_flow_main() {
-     local STATE=/workspace/.agent/wishem NEW PREV D
+     local STATE=<state> NEW PREV D
      local SCRIPTS=nodejs/wishem/docs/flow-scripts
      NEW="flow-main-$(date -u +%Y%m%dT%H%M%S%N)Z"
      PREV="$(readlink "$STATE/flow-main")"
      mkdir "$STATE/$NEW" &&
-       git -C /workspace/opus fetch -q origin main &&
-       git -C /workspace/opus archive -o "$STATE/flow-main.tar" origin/main $SCRIPTS nodejs/wishem/docs/flow/agents &&
+       git -C <repo> fetch -q origin main &&
+       git -C <repo> archive -o "$STATE/flow-main.tar" origin/main $SCRIPTS nodejs/wishem/docs/flow/agents &&
        tar -x -f "$STATE/flow-main.tar" -C "$STATE/$NEW" &&
        node "$STATE/$NEW/$SCRIPTS/agents.mjs" > /dev/null &&
        ln -sfn "$NEW" "$STATE/flow-main.tmp" &&
@@ -75,7 +75,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    **One-time conversion.** If `<state>/flow-main` is a real folder (not a symlink), run these commands once, before the commands above. They rename the folder to a versioned name and make the symlink. A hook that runs between the two commands finds no `flow-main`, so run them while the lead session does not run.
 
    ```bash
-   STATE=/workspace/.agent/wishem
+   STATE=<state>
    if [ -d "$STATE/flow-main" ] && [ ! -L "$STATE/flow-main" ]; then
      OLD="flow-main-$(date -u +%Y%m%dT%H%M%S%N)Z-old"
      mv -T "$STATE/flow-main" "$STATE/$OLD" &&
@@ -83,7 +83,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    fi
    ```
 
-2. **Put the entries of the hook in the settings file.** The owner or the concierge adds these entries to the object `hooks` of `/workspace/.agent/wishem/lead-settings.json`. The lead agent does not change a settings file.
+2. **Put the entries of the hook in the settings file.** The owner or the concierge adds these entries to the object `hooks` of `<state>/lead-settings.json`. The lead agent does not change a settings file.
 
    ```json
    "PreToolUse": [
@@ -92,7 +92,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
        "hooks": [
          {
            "type": "command",
-           "command": "node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
+           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
            "timeout": 10
          }
        ]
@@ -102,7 +102,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
        "hooks": [
          {
            "type": "command",
-           "command": "node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
+           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
            "timeout": 10
          }
        ]
@@ -114,7 +114,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
        "hooks": [
          {
            "type": "command",
-           "command": "node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
+           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
            "timeout": 10
          }
        ]
@@ -125,7 +125,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
        "hooks": [
          {
            "type": "command",
-           "command": "node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/subagent-stop-hook.mjs",
+           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/subagent-stop-hook.mjs",
            "timeout": 10
          }
        ]
@@ -138,13 +138,13 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    The `SubagentStop` field `agent_id` is not verified. The `SubagentStop` field `tool_use_id` is not verified. After the settings change, run one dispatch and read the file `work/events-<UTC date>.jsonl`. The `returned` line must have the agent id of the agent. If the field has another name, the hook writes no event. It logs the fault in `control/hook-errors.log`.
 
 3. **Start the lead session** with the command of [The start](#the-start). A session that runs does not get the agents: `--agents` is an argument of the start command. A change of an agent file thus needs the copy of step 1 and a new start.
-4. **Make sure that the hook works.** After the first dispatch, the lead agent has a line `rules added for the role <role>: ...`, and the file `/workspace/.agent/wishem/control/hook-errors.log` does not exist or has no new line.
+4. **Make sure that the hook works.** After the first dispatch, the lead agent has a line `rules added for the role <role>: ...`, and the file `<state>/control/hook-errors.log` does not exist or has no new line.
 
-**The way back.** `node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/control.mjs switch hook-off on --by owner` makes the hook do nothing at once, with no restart. `switch hook-off off` turns it on again. To stop each dispatch, use `switch hold on`. While the hook is off, the lead agent gives the rules of the owner in each brief (see [The rules of the owner in a brief](briefs-and-reviews.md#the-rules-of-the-owner-in-a-brief)).
+**The way back.** `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/control.mjs switch hook-off on --by owner` makes the hook do nothing at once, with no restart. `switch hook-off off` turns it on again. To stop each dispatch, use `switch hold on`. While the hook is off, the lead agent gives the rules of the owner in each brief (see [The rules of the owner in a brief](briefs-and-reviews.md#the-rules-of-the-owner-in-a-brief)).
 
 ## The first steps of the lead agent
 
-1. Read `/workspace/.agent/wishem/main/autonomous-flow.md`, then [subagents](subagents.md), [briefs-and-reviews](briefs-and-reviews.md), and [rulings](rulings.md).
+1. Read `<state>/main/autonomous-flow.md`, then [subagents](subagents.md), [briefs-and-reviews](briefs-and-reviews.md), and [rulings](rulings.md).
 2. Start `resource-log.mjs` and `work-state.mjs watch` in the background (each when it does not run), and run `state.mjs`.
 3. Do the open steps of the block "Lead now" of the lead sheet.
 4. At each session start (new session, resume, and compact), create the two crons. A cron of a session ends with the session.
