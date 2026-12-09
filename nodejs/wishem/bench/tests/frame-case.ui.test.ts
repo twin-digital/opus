@@ -20,6 +20,10 @@ for (const mode of ['production', 'development'] as const) {
     assert.equal(result.samples.main.length, 30)
     assert.notEqual(result.samples.second.length, 0, 'the frame commits')
     assert.notEqual(result.motion.length, 0, 'the motion samples')
+    assert.ok(
+      result.motion.length > result.samples.main.length,
+      `${String(result.motion.length)} motion samples for ${String(result.samples.main.length)} ticks`,
+    )
     assert.ok(drawnX > 30, `the drawn x took ${String(drawnX)} values for 30 ticks`)
     assert.equal(
       result.samples.main.every((sample) => sample > 0),

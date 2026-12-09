@@ -34,7 +34,7 @@ pnpm exec turbo run build --filter @thrashplay/wishem-bench
 pnpm --filter @thrashplay/wishem-bench bench --kind tick --step 16
 ```
 
-The script `bench` measures the tick time and the frame time, opens no window, and writes one result file for each case. With no option, it runs 9 cases: the tick time at the steps 50, 33, and 16 ms, and then the frame time at each step in the two modes. The frame cases need Docker.
+The script `bench` measures the tick commit, the frame commit, and the motion, opens no window, and writes one result file for each case. With no option, it runs 9 cases: the tick time at the steps 50, 33, and 16 ms, and then the frame case (frame commit and motion) at each step in the two modes. The frame cases need Docker.
 
 | Option      | Value                                                       | Default    |
 | ----------- | ----------------------------------------------------------- | ---------- |
