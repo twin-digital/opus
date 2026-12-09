@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { createWishList } from '@thrashplay/wishem-agent'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
-import { createAssetFilesPart, createByteIndex, createCode, createStore } from '@thrashplay/wishem-core'
+import { createAssetFilesPart, createByteIndex, createCode, createProblems, createStore } from '@thrashplay/wishem-core'
 import type { AssetFilesPart, ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import { createHub, type HubRecord } from '@thrashplay/wishem-hub'
 import { createTasks, createUpdateSubsystem, createWritesStore } from '@thrashplay/wishem-update'
@@ -37,6 +37,7 @@ const hub = createHub({
     createCode({ id: 'code', files: state.code as CodePart }),
     // A workbench with no product script and no product view has no such part.
     ...('product-code' in state ? [createCode({ id: 'product-code', files: state['product-code'] as CodePart })] : []),
+    ...('problems' in state ? [createProblems()] : []),
     createConstructList(),
     createWishList(),
     createTasks({ inputs: update.inputs }),

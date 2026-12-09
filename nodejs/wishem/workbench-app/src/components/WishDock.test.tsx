@@ -48,6 +48,17 @@ describe('WishDock', () => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
   })
 
+  describe('the frame', () => {
+    it('has no top border, no surface, and no label Wishes', () => {
+      draw()
+      const aside = view.container.querySelector('aside') as HTMLElement
+      const classes = aside.className.split(' ')
+      expect(classes).not.toContain('border-t')
+      expect(classes).not.toContain('bg-surface')
+      expect(Array.from(aside.querySelectorAll('span')).some((span) => span.textContent === 'Wishes')).toBe(false)
+    })
+  })
+
   describe('the empty dock', () => {
     it('shows the region, the line, the disabled button, and the empty prompt box', () => {
       draw()
@@ -164,7 +175,7 @@ describe('WishDock', () => {
       draw({ sendLine: 'Not sent. A problem.', undoLine: 'Not undone. A problem.' })
       const aside = view.container.querySelector('aside') as HTMLElement
       const child = (el: Element | undefined) => Array.from(aside.children).find((c) => c.contains(el ?? null))
-      const header = child(Array.from(aside.querySelectorAll('span')).find((s) => s.textContent === 'Wishes'))
+      const header = child(button('Undo last wish'))
       const box = child(area())
       const lines = Array.from(view.container.querySelectorAll('p')).filter((p) =>
         /^Not (sent|undone)\./.test(p.textContent),

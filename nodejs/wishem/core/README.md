@@ -73,6 +73,8 @@ Two component types with the same label cause a warning. The model stays correct
 
 `validateModel(data, { targets })` checks data against the rules of the model. The option `targets` is a list of other correct models. A `component` value finds its target in the model first, and then in each model of `targets`. With no `targets`, the validation uses only the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities` (or `assets`), the index of the entity (or of the asset), `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
 
+A problem can also have `line` and `column` (each from 1, `column` only with `line`). `validateModel` sets neither. The host sets them for a model file that is not valid JSON. `formatProblem` does not use them.
+
 `ModelError` is the error that `createStore` throws when the first model is not correct. The error has the list `problems`.
 
 ## Component references
@@ -278,6 +280,37 @@ await page.submit(packagesInputs.add({ name: 'simplex-noise', range: '^4.0.0', s
 packageNameProblem('--registry=http://evil') // 'The name "--registry=http://evil" is not the name of an npm package.'
 ```
 
+## The problems of the product
+
+The part `problems` is a model subsystem. It holds the problems that are true now, as a map from a key to a list of `ProductProblem`. A key names one source, for example `model`. A key with no problem is not in the part. The part is frozen and uses no Node.js API.
+
+A `ProductProblem` has a `severity` (`error`, `warning`, or `message`), a `message` of 1 to 2000 characters, and a `source` (`model`, `script`, `view`, `run`, or `task`). It can also have a `file` (a relative path with `/`: no absolute path, no `\`, no drive, and no `.` or `..` name), a `line`, a `column` (only with `line`), and a `thing`. A `thing` has a `kind` (`entity`, `component`, `field`, `component-type`, `asset`, `script`, or `view`), the IDs of that kind, and a `label` of 1 to 300 characters.
+
+`createProblems({ sources? })` makes the subsystem with the ID `problems` (`PROBLEMS_ID`). `problemsInputs.set({ key, problems })` makes the one input `problems/set`. It replaces the list of one key. An empty list removes the key. The same value gives the same part object. The subsystem applies the input only from the sources of the option (default: the port `problems-reporter`, `PROBLEMS_REPORTER_ID`). Each other source gets the reason `invalid` and the message `The input problems/set comes only from the problem list.` The subsystem also refuses a key that is empty, longer than 200 characters, or has a control character; more than 100 keys; more than 500 problems for one key; and a problem that is not valid. A refused input does not change the part.
+
+`attachProblemList(hub, { onRefused? })` attaches the port `problems-reporter` and gives a `ProblemList`. A source calls `set(key, problems)`. The list keeps its own copy of each key (`current()`), sends no input for a value that the part already holds, and resolves after the hub applied or refused the input. It keeps the limits: for more than 500 problems it keeps the first 499 and adds one `message` problem (`121 more problems are not listed.`), and it cuts a message of more than 2000 characters to 2000 characters that end with `…`. `PROBLEM_LIMITS` gives the limits.
+
+A rewind returns the part to an old state. After each `hub/rewind`, the list sends `problems/set` for each key whose problems in the part differ from its own copy. It does the same when the hub starts, for a `set` that the hub refused with `not-running`. When the hub refuses a `set` with `invalid`, the list calls `onRefused(key, problems)` and sets the key to one `message` problem: `The problems of <key> cannot be shown.` When the hub also refuses that input, the list sends no more input. `close()` stops the list.
+
+`modelProblemThing(data, path)` gives the `thing` for the `path` of a problem of `validateModel`. It reads the raw data, because the model of a problem is not correct. A label is `Entity <first 10 characters of the ID>`, then ` · <label of the component type>`, then ` · <label of the field>`. An asset gives `Asset <short ID>` in the same form. A component type gives its label, then ` · <label of the field>`. A missing label gives the short ID. A path that names no ID, or an index that is not in the data, gives `undefined`.
+
+```ts
+const hub = createHub({ subsystems: [createProblems()] })
+const list = attachProblemList(hub)
+hub.start()
+await list.set('model', [
+  {
+    severity: 'error',
+    message: 'The file is not valid JSON.',
+    source: 'model',
+    file: 'state.json',
+    line: 3,
+    column: 12,
+  },
+])
+hub.read().problems // { model: [ ... ] }
+```
+
 ## The status of a task
 
 The part `tasks` of a construct holds one entry for each component that had a task. `taskView(tasks, component)` reads the entry as a frozen `TaskView`: `status` (`idle`, `working`, `failed`, or `interrupted`), `event` (the type of the event, or `null`), `error`, `progress`, `outOfDate`, and `cycle` (the IDs of the components of a refused cycle, or `null`). A part or a component with no entry gives `IDLE_TASK`. A status that is not one of the four gives `idle`. One entry object gives one view object. The package also exports the names `TASKS_ID`, `TASKS_STOP`, and `TASKS_RESTORE`.
@@ -311,6 +344,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
 - `taskView(tasks, component)`, `IDLE_TASK`, `TASKS_ID`, `TASKS_STOP`, `TASKS_RESTORE`, and the types `TaskView` and `TaskViewStatus`: the status of a task. See "The status of a task".
+- `createProblems(options)`, `problemsInputs`, `attachProblemList(hub, options)`, `modelProblemThing(data, path)`, `PROBLEM_LIMITS`, `PROBLEMS_ID`, `PROBLEMS_REPORTER_ID`, and the types `ProductProblem`, `ProblemThing`, `ProblemsPart`, `ProblemList`, `ProblemSeverity`, `ProblemSource`, and `SetProblemsPayload`: the problems of the product. See "The problems of the product".
 - `isBytesHash(value)`: tells whether a value is a content hash.
 - `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
 - `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
