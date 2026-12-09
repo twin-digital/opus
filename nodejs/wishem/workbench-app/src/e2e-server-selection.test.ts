@@ -53,7 +53,18 @@ describe('serverNames', () => {
       'refs-write',
       'product',
     ])
-    expect(serverNames(['test', '--project=run', '--shard', '2/2'], {}, projects, () => [])).toEqual([])
+  })
+
+  it('reads an empty list as no list', () => {
+    expect(serverNames(['test', 'tests/product.spec.ts'], {}, projects, () => [])).toBeUndefined()
+    expect(serverNames(['test', '--project=run', '--shard', '2/2'], {}, projects, () => [])).toEqual([
+      'run',
+      'workbench',
+    ])
+  })
+
+  it('gives no server for an empty list of a command with --list', () => {
+    expect(serverNames(['test', '--list', 'tests/product.spec.ts'], {}, projects, () => [])).toEqual([])
   })
 
   it('gives each server for a shard with no list', () => {

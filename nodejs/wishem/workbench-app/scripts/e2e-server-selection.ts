@@ -71,6 +71,7 @@ const selectsTests = (argv: readonly string[]) => {
  * - `WISHEM_E2E_SERVERS` (names separated by commas) gives the exact list.
  * - A command that selects tests gets the servers of the projects that `list` gives: the projects of those tests.
  * - A command with `--project` gets the servers of the projects that the option selects.
+ * - An empty list counts as no list, unless the command has `--list`.
  * - Each other command gets each server.
  */
 export const serverNames = (
@@ -86,7 +87,8 @@ export const serverNames = (
   if (named.length > 0) {
     return named
   }
-  const listed = selectsTests(argv) ? list?.() : undefined
+  const found = selectsTests(argv) ? list?.() : undefined
+  const listed = found?.length === 0 && !argv.includes('--list') ? undefined : found
   const filters = projectFilters(argv)
   if (listed === undefined && filters.length === 0) {
     return undefined
