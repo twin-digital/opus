@@ -27,7 +27,7 @@ Interfaces: consumes `assetComponent` of Task 1; produces the calls 1, 2, and 4 
 
 - [x] 2.1 Write failing tests: each scenario of the delta of `wishem/agent/guide` that a reader of the text checks (the words of the pattern, the push of the select step, the prompt in the types of the example, the words of the lookup in `script-api`, the wish of `Latest`); the `guide-check.test.ts` fixtures with the fields of D2, and the copy of the select block that pushes `prompt: 1`. Verify they fail.
 - [x] 2.2 Change `generators.md` (D2, D3, D4) and `script-api.md` (D4). Each new `ct_`/`fld_` value has its comment `// <path> of call <n>`. Verify that the tests of 2.1, `guide-examples.test.ts`, `guide-topics.test.ts`, and `guide.test.ts` pass, and that `src/topic-calls.test.ts` of `workbench-app` passes.
-- [ ] 2.3 Add changeset `1615-02` (see "Package Impact"). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter ...@thrashplay/wishem-agent` passes.
+- [x] 2.3 Add changeset `1615-02` (see "Package Impact"). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter ...@thrashplay/wishem-agent` passes.
 
 ## Task 3: The example pushes the prompt in the workbench
 
@@ -36,9 +36,9 @@ Read: "The test guide", D2, D3; spec wishem/agent/guide "The example of the topi
 Files: `nodejs/wishem/workbench-app/src/start.generators.guide.test.ts`, `nodejs/wishem/workbench-app/README.md` (the section "Test the generator example"), `.changeset/1615-03-generator-prompt-test.md`
 Interfaces: consumes the topic of Task 2 through `topicCalls`.
 
-- [ ] 3.1 Change `start.generators.guide.test.ts` to each scenario of the requirement "The example of the topic generators runs in the workbench": the prompt of the product image after each `generate` and each hand edit, the item with no candidate, the candidate with other bytes, and the prompt of the rewound state (PNG 6, `a small blue fox`), with the limits of "The test guide" (test timeout 360 s). Use no API that Node.js 24 does not have. Break D3 on purpose twice, and restore it after each break. First, remove the condition `image?.fields.bytes === item.image`, and give the failing run (the step of the mode `other` fails on `a small blue fox`). Second, push `bytes` only, and give the failing run. Verify it passes, and give the 5 runs.
-- [ ] 3.2 Do steps 1 to 14 of "The test guide" by hand, and write the real result of each step in the report.
-- [ ] 3.3 Add the prompt and the item with no candidate to the section "Test the generator example" of `workbench-app/README.md`. Check that the architecture document needs no change with `node nodejs/wishem/docs/architecture/render.mjs --check`. Add changeset `1615-03` (see "Package Impact"). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter ...@thrashplay/wishem-agent --filter ...@thrashplay/wishem-workbench-app` passes.
+- [x] 3.1 Change `start.generators.guide.test.ts` to each scenario of the requirement "The example of the topic generators runs in the workbench": the prompt of the product image after each `generate` and each hand edit, the item with no candidate, the candidate with other bytes, and the prompt of the rewound state (PNG 6, `a small blue fox`), with the limits of "The test guide" (test timeout 360 s). Use no API that Node.js 24 does not have. Break D3 on purpose twice, and restore it after each break. First, remove the condition `image?.fields.bytes === item.image`, and give the failing run (the step of the mode `other` fails on `a small blue fox`). Second, push `bytes` only, and give the failing run. Verify it passes, and give the 5 runs.
+- [x] 3.2 Do steps 1 to 14 of "The test guide" by hand, and write the real result of each step in the report.
+- [x] 3.3 Add the prompt and the item with no candidate to the section "Test the generator example" of `workbench-app/README.md`. Check that the architecture document needs no change with `node nodejs/wishem/docs/architecture/render.mjs --check`. Add changeset `1615-03` (see "Package Impact"). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter ...@thrashplay/wishem-agent --filter ...@thrashplay/wishem-workbench-app` passes.
 
 ## Workflow follow-up
 

@@ -126,6 +126,7 @@ The task `changed` of `Latest` is idempotent for one list: it writes the same va
 | `@thrashplay/wishem-agent`             | yes     | minor | the topics `generators` and `script-api`           |
 | `@thrashplay/wishem-workbench-app`     | yes     | patch | the test with real processes; README               |
 | `@thrashplay/wishem-update`            | yes     | minor | the lookup in the task context; README             |
+| `@thrashplay/wishem-command`           | yes     | patch | depends on `scripts`                               |
 | `@thrashplay/wishem-construct-manager` | yes     | patch | depends on `scripts`                               |
 | `@thrashplay/wishem-product-build`     | yes     | patch | depends on `scripts`                               |
 | `@thrashplay/wishem-sample-product`    | yes     | patch | depends on `scripts`                               |
@@ -138,7 +139,7 @@ The task `changed` of `Latest` is idempotent for one list: it writes the same va
 | `@thrashplay/wishem-docs-check`        | yes     | patch | depends on `scripts`, `agent`, and `workbench-app` |
 | `@thrashplay/wishem`                   | yes     | patch | depends on `scripts`, `agent`, and `workbench-app` |
 
-Changesets: `1615-01` the lookup (`scripts` and `wishem-update` minor; each other package of this table patch, `agent` included), `1615-02` the topics (`agent` minor; `wishem-docs-check` and `wishem` patch), `1615-03` the test (`workbench-app` patch; `wishem-three-renderers`, `wishem-docs-check`, and `wishem` patch). Before Task 1 adds `1615-01`, check the list with `pnpm -r --filter ...@thrashplay/wishem-scripts exec node -p 'require("./package.json").name'`. The architecture document does not change: no package, process, or import is new.
+Changesets: `1615-01` the lookup (`scripts` and `wishem-update` minor; each other package of this table patch, `agent` and `wishem-command` included), `1615-02` the topics (`agent` minor; `wishem-three-renderers`, `wishem-workbench-app`, `wishem-docs-check`, and `wishem` patch), `1615-03` the test (`workbench-app` patch; `wishem-three-renderers`, `wishem-docs-check`, and `wishem` patch). Before Task 1 adds `1615-01`, check the list with `pnpm -r --filter ...@thrashplay/wishem-scripts exec node -p 'require("./package.json").name'`. The architecture document does not change: no package, process, or import is new.
 
 ## The test guide
 
