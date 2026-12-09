@@ -222,7 +222,7 @@ describe('wishem test (the real command)', { timeout: TEST_MS }, () => {
       expect(result.stderr).toEqual([`wishem: the product folder ${missing} does not exist`, ...USAGE])
     })
 
-    it('prints the three usage lines for no subcommand', async () => {
+    it('prints the usage lines for no subcommand', async () => {
       const result = await run([], REFUSE_MS)
 
       expect(result.code).toBe(2)
