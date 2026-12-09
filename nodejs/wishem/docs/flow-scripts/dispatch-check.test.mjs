@@ -1,11 +1,13 @@
 // Usage: node --test dispatch-check.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, run as runScript } from './control-fixture.mjs'
 import { CAPS, dispatch } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
+import { writeHandOff } from './work-events.mjs'
 
 const HEADER =
   'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,mem_psi_some60'
@@ -24,7 +26,7 @@ const make = (over = {}) => {
     readLog: () => good,
     freeBytes: () => 50 * GB,
     addRow: (row) => calls.push(['row', row]),
-    event: (fields) => calls.push(['event', fields]),
+    handOff: (fields) => calls.push(['handOff', fields]),
     mainHealth: () => MAIN('stable'),
     labels: () => [],
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
@@ -216,26 +218,16 @@ test('writes the sheet row and makes no board write, only on yes', () => {
   )
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
 })
-test('gives the row text as the next field of one dispatched event, only on yes', () => {
+test('hands the row text over for the next field of the hook line, only on yes', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
   assert.deepEqual(run(args).calls, [
     ['row', 'a1 | run [implementer sonnet]'],
-    [
-      'event',
-      {
-        ev: 'dispatched',
-        issue: 51,
-        role: 'implementer',
-        model: 'sonnet',
-        next: 'a1 | run [implementer sonnet]',
-        by: 'dispatch-check',
-      },
-    ],
+    ['handOff', { issue: 51, role: 'implementer', next: 'a1 | run [implementer sonnet]' }],
   ])
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
   assert.deepEqual(run(base).calls, [])
 })
-test('writes no event when the row is not added', () => {
+test('writes no hand-off when the row is not added', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
   const result = run(args, {
     addRow: () => {
@@ -245,14 +237,28 @@ test('writes no event when the row is not added', () => {
   assert.equal(result.code, 1)
   assert.deepEqual(result.calls, [])
 })
-test('a fault of the event write does not change the answer', () => {
+test('a fault of the hand-off write does not change the answer', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
   const result = run(args, {
-    event: () => {
+    handOff: () => {
       throw new Error('disk full')
     },
   })
   assert.deepEqual([result.code, result.output], [0, 'DISPATCH yes'])
+})
+test('writes the hand-off file work/next/<issue>-<role>.json with the row text and a time', () => {
+  const state = mkdtempSync(join(tmpdir(), 'dispatch-check-test-'))
+  try {
+    const args = [...base, '--issue', '51', '--row', 'a1 | run']
+    const result = run(args, { handOff: (fields) => writeHandOff(state, fields) })
+    assert.equal(result.code, 0)
+    const written = JSON.parse(readFileSync(join(state, 'work/next/51-implementer.json'), 'utf8'))
+    assert.equal(written.next, 'a1 | run [implementer sonnet]')
+    assert.match(written.t, /^\d{4}-\d\d-\d\dT/)
+    assert.deepEqual(readdirSync(join(state, 'work')), ['next'])
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 })
 test('the script has no board code', () => {
   const source = readFileSync(new URL('./dispatch-check.mjs', import.meta.url), 'utf8')

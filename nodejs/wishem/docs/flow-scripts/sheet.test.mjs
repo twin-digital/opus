@@ -1,21 +1,26 @@
 // Usage: node --test sheet.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
 const script = join(import.meta.dirname, 'sheet.mjs')
 const sheet = '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n\n| Agent id | Status |\n|---|---|\n| a1 | run |\n| b2 | run |\n'
 const run = (...args) => {
-  mkdirSync('.superpowers', { recursive: true })
-  const file = join(mkdtempSync(join('.superpowers', 'sheet-test-')), 'lead.md')
-  writeFileSync(file, sheet)
-  const result = spawnSync(process.execPath, [script, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, WISHEM_LEAD_SHEET: file },
-  })
-  return { status: result.status, text: readFileSync(file, 'utf8'), stderr: result.stderr }
+  const folder = mkdtempSync(join(tmpdir(), 'sheet-test-'))
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, sheet)
+    const result = spawnSync(process.execPath, [script, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, WISHEM_LEAD_SHEET: file },
+    })
+    return { status: result.status, text: readFileSync(file, 'utf8'), stderr: result.stderr }
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 }
 
 test('row does not match the header row', () => assert.equal(run('row', 'Agent id', 'x').status, 1))
@@ -32,20 +37,23 @@ test('warns when the sheet is above 6000 bytes', () => {
 
 // The verbs that write one work event. They read and change no sheet.
 const runEvent = (...args) => {
-  mkdirSync('.superpowers', { recursive: true })
-  const state = mkdtempSync(join('.superpowers', 'sheet-event-test-'))
-  const env = { ...process.env, WISHEM_STATE_DIR: state }
-  delete env.WISHEM_LEAD_SHEET
-  const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env })
-  const folder = join(state, 'work')
-  const files = existsSync(folder) ? readdirSync(folder) : []
-  const events = files.flatMap((name) =>
-    readFileSync(join(folder, name), 'utf8')
-      .split('\n')
-      .filter((line) => line !== '')
-      .map((line) => JSON.parse(line)),
-  )
-  return { status: result.status, out: result.stdout.trim(), err: result.stderr.trim(), events, state }
+  const state = mkdtempSync(join(tmpdir(), 'sheet-event-test-'))
+  try {
+    const env = { ...process.env, WISHEM_STATE_DIR: state }
+    delete env.WISHEM_LEAD_SHEET
+    const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env })
+    const folder = join(state, 'work')
+    const files = existsSync(folder) ? readdirSync(folder) : []
+    const events = files.flatMap((name) =>
+      readFileSync(join(folder, name), 'utf8')
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line)),
+    )
+    return { status: result.status, out: result.stdout.trim(), err: result.stderr.trim(), events }
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 }
 
 test('wait writes one waiting event with the blocker and the reason', () => {
@@ -92,18 +100,37 @@ test('refuses a call that is not valid with exit 2 and writes no event', () => {
     ['pause', '1556', '--bogus', 'reason'],
     ['pause', '1556', 'reason', 'extra'],
     ['resume', '1556', '--on', '1'],
+    ['resume', '1556', '--by', 'owner'],
+    ['pause', '0', 'reason'],
+    ['wait', '5', '--on', '0', 'reason'],
   ]
   for (const call of calls) {
     const result = runEvent(...call)
     assert.equal(result.status, 2, call.join(' '))
     assert.deepEqual(result.events, [], call.join(' '))
     assert.match(result.err, /^usage: /)
+    assert.match(result.err, /resume <issue> \[--by <lead\|concierge>\]/)
+  }
+})
+test('a write fault gives one line and exit 1, with no stack trace', () => {
+  const state = mkdtempSync(join(tmpdir(), 'sheet-event-test-'))
+  try {
+    writeFileSync(join(state, 'work'), 'a file, not a folder')
+    const result = spawnSync(process.execPath, [script, 'pause', '5', 'x'], {
+      encoding: 'utf8',
+      env: { ...process.env, WISHEM_STATE_DIR: state },
+    })
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /^sheet: event not written: /)
+    assert.equal(result.stderr.trim().split('\n').length, 1)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
   }
 })
 test('an event verb needs the state folder', () => {
   const result = spawnSync(process.execPath, [script, 'pause', '1', 'x'], {
     encoding: 'utf8',
-    env: { ...process.env, WISHEM_STATE_DIR: join('.superpowers', 'no-such-state-folder') },
+    env: { ...process.env, WISHEM_STATE_DIR: join(tmpdir(), 'wishem-no-such-state-folder') },
   })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /does not exist/)
