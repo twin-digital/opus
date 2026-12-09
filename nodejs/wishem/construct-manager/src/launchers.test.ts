@@ -556,4 +556,20 @@ describe('checkProductScripts with a stub child', () => {
     expect(child.kill).toHaveBeenCalledWith('SIGKILL')
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  it('starts no timer for a checking message that comes after the result', async () => {
+    vi.useFakeTimers()
+    const child = makeChild((_message, _callback, self) => {
+      queueMicrotask(() => self.emit('message', { t: 'checked', count: 1 }))
+    })
+    child.kill = vi.fn(() => {
+      queueMicrotask(() => {
+        child.emit('message', { t: 'checking' })
+        child.emit('close', null, 'SIGKILL')
+      })
+      return true
+    })
+    expect(await checkProductScripts('/product/scripts')).toEqual({ ok: true, count: 1 })
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

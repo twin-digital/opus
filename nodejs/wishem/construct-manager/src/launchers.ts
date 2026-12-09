@@ -684,26 +684,31 @@ export const checkProductScripts = async (
     })
   })
   let timer: NodeJS.Timeout | undefined
+  let onChecking: ((message: unknown) => void) | undefined
   const timeout = new Promise<ProductScriptsCheck>((resolve) => {
     const limit = (ms: number, verb: 'start' | 'end') =>
       setTimeout(() => {
         resolve({ ok: false, reason: 'load', message: `The check did not ${verb} in ${secondsText(ms)}.` })
       }, ms)
     timer = limit(startMs, 'start')
-    const onChecking = (message: unknown) => {
+    const listener = (message: unknown) => {
       if (objectOf(message).t === 'checking') {
         // A script can send messages, so the limit starts one time.
-        child.off('message', onChecking)
+        child.off('message', listener)
         clearTimeout(timer)
         timer = limit(answerMs, 'end')
       }
     }
-    child.on('message', onChecking)
+    onChecking = listener
+    child.on('message', listener)
   })
   try {
     child.send({ t: 'check-scripts', folder }, () => undefined)
     return await Promise.race([result, timeout])
   } finally {
+    if (onChecking) {
+      child.off('message', onChecking)
+    }
     clearTimeout(timer)
     child.kill('SIGKILL')
     await closed

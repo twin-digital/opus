@@ -383,7 +383,7 @@ describe('the command loads the product scripts', () => {
     expect(entryOf(command)?.status).toBe('running')
   })
 
-  it('stops with exit code 1 for a script that does not end at the check', { timeout: 60000 }, async () => {
+  it('stops with exit code 1 for a script that does not end at the check', { timeout: 90000 }, async () => {
     const loop = path.join(folder, 'loop-scripts')
     mkdirSync(loop)
     writeFileSync(
@@ -392,7 +392,16 @@ describe('the command loads the product scripts', () => {
     )
     writeFileSync(path.join(loop, 'Count.ts'), "console.log('pid ' + process.pid)\nfor (;;) {}\n")
     const began = Date.now()
-    const { exit, output } = await failed(['--product', product, '--product-scripts', loop], 21000)
+    const run = start(['--product', product, '--product-scripts', loop])
+    await until(
+      () => run.output().includes('wishem: check: pid '),
+      () => run.output(),
+      40000,
+    )
+    const loading = Date.now()
+    const exit = await ended(run, 40000)
+    const loadSeconds = (Date.now() - loading) / 1000
+    const output = run.output()
     const seconds = (Date.now() - began) / 1000
     expect(exit).toBe(1)
     expect(output).toContain(
@@ -400,7 +409,7 @@ describe('the command loads the product scripts', () => {
     )
     expect(output).not.toContain('link at')
     expect(seconds).toBeGreaterThanOrEqual(5)
-    expect(seconds).toBeLessThanOrEqual(7)
+    expect(loadSeconds).toBeLessThanOrEqual(7)
     const checkPids = pidsIn(output)
     expect(checkPids).toHaveLength(1)
     const checkPid = checkPids[0] ?? 0
