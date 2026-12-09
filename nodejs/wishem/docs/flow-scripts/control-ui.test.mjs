@@ -84,17 +84,18 @@ test('the page gives the work snapshot at /api/work and the metrics at /api/metr
 })
 
 test(
-  'page: pause, order, and release of a milestone write the file, mail the lead, and call gh once',
+  'page: pause, order, and release of a milestone write the file, mail the lead, and call gh no time',
   { timeout: 60_000 },
   async () => {
     const dir = process.env.WISHEM_STATE_DIR
     const { makeServer } = await import('./control-ui.mjs')
-    const { readControl } = await import('./milestone-control.mjs')
+    const { readControl, setReleased } = await import('./milestone-control.mjs')
+    setReleased(41, true)
     mkdirSync(join(dir, 'work'), { recursive: true })
     const milestones = [
-      { number: 41, title: 'Released', released: true, state: 'todo', marker: 1500 },
-      { number: 39, title: 'Held', released: false, state: 'held', marker: 1451 },
-      { number: 38, title: 'No marker', released: false, state: 'held', marker: null },
+      { number: 41, title: 'Released', open: 2, marker: 1500 },
+      { number: 39, title: 'Held', open: 2, marker: 1451 },
+      { number: 38, title: 'No marker', open: 2, marker: null },
     ]
     writeFileSync(
       join(dir, 'work/state.json'),
@@ -140,24 +141,20 @@ test(
         ],
       )
       assert.match((await call('milestone-release', { number: 41 })).error, /already released/)
-      assert.match((await call('milestone-release', { number: 38 })).error, /no marker/)
-      assert.match((await call('milestone-release', { number: 39 })).ok, /autonomous:ready on #1451/)
-      // The release makes the next build read GitHub again: the cache gets a new time.
-      const refetched = async () => JSON.parse(readFileSync(join(dir, 'work/github.json'), 'utf8')).at > cachedAt
-      for (let waited = 0; waited < 10_000 && !(await refetched()); waited += 50)
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      assert.equal(await refetched(), true)
-      assert.equal(
-        readFileSync(join(bin, 'calls'), 'utf8'),
-        'api -X POST repos/twin-digital/opus/issues/1451/labels -f labels[]=autonomous:ready\n',
-      )
+      assert.match((await call('milestone-release', { number: 39 })).ok, /milestone 39 released; mail /)
+      assert.match((await call('milestone-release', { number: 38 })).ok, /milestone 38 released; mail /)
+      assert.deepEqual(readControl().released, [38, 39, 41])
+      assert.match((await call('milestone-release', { number: 99 })).error, /no open milestone 99/)
+      // The release writes the file only: no call of gh, no read of GitHub.
+      assert.equal(existsSync(join(bin, 'calls')), false)
+      assert.equal(JSON.parse(readFileSync(join(dir, 'work/github.json'), 'utf8')).at, cachedAt)
       const { waiting } = await import('./mail-lib.mjs')
       const bodies = waiting('lead')
         .map((item) => item.body)
         .join('\n')
       assert.match(bodies, /milestone 41 paused \(Released\)\. Start no new task/)
       assert.match(bodies, /Milestone order: M41 Released \(paused: M41\)/)
-      assert.match(bodies, /released milestone 39 \(Held\)/)
+      assert.match(bodies, /released milestone 39 \(Held\).*"released" of milestones\.json/)
     } finally {
       real.close()
       process.env.PATH = path

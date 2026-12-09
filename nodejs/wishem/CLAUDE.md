@@ -59,7 +59,7 @@ These rules apply to each agent, and also to a subagent that has only a brief.
 
 When the owner tells you to work with little help, you are the lead agent. Read `docs/autonomous-flow.md` before you do anything else. That file replaces two items of "How to work": you do not confirm a **Proposed** item with the owner, and you can change a rule in `docs/rules.md`. It tells you when to ask the owner. It names the files of `docs/flow/` that you read at an event.
 
-Work only on a milestone whose issue has the label `autonomous:ready`. Only the owner sets or removes that label. R1 Tech Debt, break-tests, CI faults, and flow changes need no label. See "When a milestone is ready" in `docs/autonomous-flow.md`.
+Work only on a milestone that is in the list `released` of `control/milestones.json`. Only the owner changes that list. R1 Tech Debt, break-tests, CI faults, and flow changes need no release. See "When a milestone is ready" in `docs/autonomous-flow.md`.
 
 ## How to work
 

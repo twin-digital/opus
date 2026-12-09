@@ -140,17 +140,7 @@ export const scanWorktrees = (repoDir = REPO_DIR) => {
   })
 }
 
-/**
- * The state of a milestone: `progress` when an issue is in work, else `held` when its issue has no
- * label `autonomous:ready`, else `complete` when no issue is open, `paused` when some issues are done,
- * and `todo` when no issue is done.
- */
-export const milestoneState = ({ released, done, progress, open }) =>
-  progress ? 'progress'
-  : !released ? 'held'
-  : !open ? 'complete'
-  : done ? 'paused'
-  : 'todo'
+export { milestoneState } from './milestone-state.mjs'
 
 /**
  * The flags of an issue in work. DONE-NOT-LANDED: each task is done and no commit came for 6 hours.
@@ -173,7 +163,6 @@ export const buildWork = ({
   openIssues = [],
   closedIssues = [],
   pulls = [],
-  ready = [],
   merged = [],
   worktrees = [],
   events = null,
@@ -181,7 +170,6 @@ export const buildWork = ({
   now = Date.now(),
 }) => {
   const open = new Map(openIssues.map((issue) => [issue.number, issue]))
-  const readySet = new Set(ready)
   const pullsOf = new Map()
   for (const pull of pulls)
     for (const number of pullIssues(pull)) {
@@ -260,7 +248,6 @@ export const buildWork = ({
       todo: Math.max(0, open - progress),
       open,
     }
-    const released = marker != null && readySet.has(marker)
     // Approximate build order: in work first, then not blocked, then the ones that block others, then the oldest.
     const issues = openIssues
       .filter((issue) => issue.milestone?.number === milestone.number && issue.number !== marker)
@@ -287,9 +274,7 @@ export const buildWork = ({
       url: `${URL}/milestone/${milestone.number}`,
       marker,
       markerUrl: marker ? `${URL}/issues/${marker}` : null,
-      released,
       markerOpen,
-      state: milestoneState({ released, ...counts }),
       ...counts,
     }
   })
@@ -338,11 +323,10 @@ const ghLines = async (path, jq, paginate) => {
 const ISSUE =
   '{number, title, state_reason, closed_at, type: .type.name, blockedBy: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), milestone: (if .milestone then {number: .milestone.number, title: .milestone.title} else null end)}'
 
-/** Reads GitHub with REST only: 6 calls. A call with `--paginate` makes one request for each page. */
+/** Reads GitHub with REST only: 5 calls. A call with `--paginate` makes one request for each page. */
 export const githubWork = async () => {
-  if (process.env.WISHEM_NO_GITHUB)
-    return { milestones: [], openIssues: [], closedIssues: [], pulls: [], ready: [], merged: [] }
-  const [milestones, openIssues, closedIssues, pulls, ready, merged] = await Promise.all([
+  if (process.env.WISHEM_NO_GITHUB) return { milestones: [], openIssues: [], closedIssues: [], pulls: [], merged: [] }
+  const [milestones, openIssues, closedIssues, pulls, merged] = await Promise.all([
     ghLines(
       `repos/${REPO}/milestones?state=open&per_page=100`,
       '.[] | {number, title, description, open_issues, closed_issues}',
@@ -359,14 +343,13 @@ export const githubWork = async () => {
       '.[] | {number, title, draft, head: .head.ref, body: ((.body // "") | .[0:1500])}',
       true,
     ),
-    ghLines(`repos/${REPO}/issues?labels=autonomous:ready&state=all&per_page=100`, '.[] | .number', true),
     ghLines(
       `repos/${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=50`,
       '.[] | select(.merged_at) | {number, title, head: .head.ref, body: ((.body // "") | .[0:1500])}',
       false,
     ),
   ])
-  return { milestones, openIssues, closedIssues, pulls, ready, merged }
+  return { milestones, openIssues, closedIssues, pulls, merged }
 }
 
 export const WORK_DIR = join(STATE_DIR, 'work')
@@ -586,7 +569,7 @@ const safeControl = () => {
   try {
     return { control: readControl(), error: null }
   } catch (error) {
-    return { control: { order: [], paused: {} }, error: error.message }
+    return { control: { released: [], order: [], paused: {} }, error: error.message }
   }
 }
 

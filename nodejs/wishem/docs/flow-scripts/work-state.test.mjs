@@ -103,6 +103,23 @@ test('work-state build writes the snapshot from the worktrees and exits 1 when t
   }
 })
 
+test('makeWork get: a fault in milestones.json does not stop the page, and the error shows', () => {
+  const dir = fresh()
+  store(dir, { ...snapshot(1), milestones: [{ number: 45, title: 'B', state: 'todo' }] })
+  writeFileSync(join(dir, 'control/milestones.json'), '{"order":[45],"paused":{}}')
+  const code = `import { makeWork } from './work-lib.mjs'; const w = makeWork(process.argv[1] + '/work').get(); console.log(JSON.stringify({ error: w.controlError, held: w.milestones.map((m) => m.released) }))`
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', code, dir], {
+    cwd: import.meta.dirname,
+    encoding: 'utf8',
+    env: { ...process.env, ...ENV, WISHEM_STATE_DIR: dir },
+    timeout: 60_000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const out = JSON.parse(result.stdout)
+  assert.match(out.error, /released is not a list/)
+  assert.deepEqual(out.held, [false])
+})
+
 test('work-state lines --all: a full row for a flagged issue, a token for each other issue, at most 25 issues by default', () => {
   const dir = fresh()
   const issue = (number, flags) => ({ ...flagged(number), flags, stage: 'build', agents: [] })
