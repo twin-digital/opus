@@ -317,16 +317,16 @@ describe('the product construct process', () => {
     folder = await mkdtemp(join(tmpdir(), 'wishem-product-construct-process-'))
   }
 
-  it('does not count the start of the process in startMs', { timeout: 30000 }, async () => {
+  it('does not count the start of the process in startMs', { timeout: 40000 }, async () => {
     await setup()
     let resume: NodeJS.Timeout | undefined
     // The process does not run for longer than startMs.
     const hold = (pid: number) => {
       process.kill(pid, 'SIGSTOP')
-      resume = setTimeout(() => process.kill(pid, 'SIGCONT'), 4000)
+      resume = setTimeout(() => process.kill(pid, 'SIGCONT'), 12000)
     }
     try {
-      await expect(launch({ startMs: 3000 }, { onProcess: hold })).resolves.toMatchObject({ id: 'play' })
+      await expect(launch({}, { onProcess: hold })).resolves.toMatchObject({ id: 'play' })
     } finally {
       clearTimeout(resume)
     }

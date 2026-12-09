@@ -13,4 +13,4 @@
 '@thrashplay/wishem': patch
 ---
 
-The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start.
+The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start. `call-tools.ts` waits 40 seconds for an input of a construct.

@@ -308,10 +308,10 @@ describe('an item input', () => {
   })
 
   it.each([
-    [START, { startSeq: 7, status: 'pending' }, 'The construct play did not start in 30 s.'],
-    [STOP, { status: 'running' }, 'The construct play did not stop in 30 s.'],
-    [SEND, { status: 'running' }, 'The construct play did not report the input in 30 s.'],
-  ] as const)('ends the wait of %o after 30 seconds', async (input, entry, text) => {
+    [START, { startSeq: 7, status: 'pending' }, 'The construct play did not start in 40 s.'],
+    [STOP, { status: 'running' }, 'The construct play did not stop in 40 s.'],
+    [SEND, { status: 'running' }, 'The construct play did not report the input in 40 s.'],
+  ] as const)('ends the wait of %o after 40 seconds', async (input, entry, text) => {
     vi.useFakeTimers()
     const fake = fakeHub()
     fake.set(entry)
@@ -319,7 +319,7 @@ describe('an item input', () => {
     void inputSender(fake.hub)
       .send(input)
       .then((result) => (state.result = result))
-    await vi.advanceTimersByTimeAsync(29_999)
+    await vi.advanceTimersByTimeAsync(39_999)
     setAndExpectWait(fake, entry)
     expect(state.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)

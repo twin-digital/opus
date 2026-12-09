@@ -42,7 +42,8 @@ export interface InputSender {
   close(): void
 }
 
-const WAIT_LIMIT_MS = 30_000
+// Longer than the 30 s that a construct start can take to fail.
+const WAIT_LIMIT_MS = 40_000
 
 const failure = (text: string): CallResult => ({ isError: true, text })
 

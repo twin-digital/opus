@@ -24,7 +24,7 @@ interface ChildProcessLauncherOptions {
 
 ## Risks / Trade-offs
 
-- A start can take 30 seconds before it fails. A wish tool also waits 30 seconds for a start.
+- A start can take 30 seconds before it fails. `call-tools.ts` waits 40 seconds, so it prints the message of the failed start.
 
 ## Package Impact
 
