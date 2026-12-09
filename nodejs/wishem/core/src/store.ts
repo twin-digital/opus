@@ -188,6 +188,21 @@ export interface RemoveFieldPayload {
   field: Id
 }
 
+export interface SetLabelPayload {
+  /**
+   * The ID of the component type.
+   */
+  componentType: Id
+  /**
+   * The ID of the field. With no value, the input sets the label of the type.
+   */
+  field?: Id
+  /**
+   * The new label.
+   */
+  label: string
+}
+
 export type AddComponentPayload =
   | {
       /**
@@ -243,6 +258,7 @@ export interface StoreInputs {
   removeComponentType(payload: RemoveComponentTypePayload): Input
   addField(payload: AddFieldPayload): Input
   removeField(payload: RemoveFieldPayload): Input
+  setLabel(payload: SetLabelPayload): Input
   addComponent(payload: AddComponentPayload): Input
   removeComponent(payload: RemoveComponentPayload): Input
   replaceDefinitions(payload: ReplaceDefinitionsPayload): Input
@@ -982,6 +998,31 @@ const replaceDefinitions = (part: Model, payload: unknown): Model => {
   return isEqual(result, part) ? part : deepFreeze(result)
 }
 
+const setLabel = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const typeIndex = requireType(part, fields, 'componentType')
+  const type = part.definitions[typeIndex]
+  const { label } = fields
+  const changeType = (changed: unknown) =>
+    part.definitions.map((definition, index) => (index === typeIndex ? changed : definition))
+  let definitions: unknown[]
+  if (fields.field === undefined) {
+    definitions = changeType({ ...type, label })
+  } else {
+    const id = requireString(fields, 'field')
+    if (!type.fields.some((field) => field.id === id)) {
+      return refuse(`The component type "${type.label}" has no field with the ID "${id}"`, ['payload', 'field'])
+    }
+    definitions = changeType({
+      ...type,
+      fields: type.fields.map((field) => (field.id === id ? { ...field, label } : field)),
+    })
+  }
+  const checked = withDefinitions(part, definitions)
+  const result = { definitions: checked.definitions, entities: part.entities, assets: part.assets }
+  return isEqual(result, part) ? part : deepFreeze(result)
+}
+
 const OPERATIONS = [
   'replace-model',
   'add-entity',
@@ -999,6 +1040,7 @@ const OPERATIONS = [
   'remove-component-type',
   'add-field',
   'remove-field',
+  'set-label',
   'add-component',
   'remove-component',
   'replace-definitions',
@@ -1025,6 +1067,7 @@ const handlers: Record<(typeof OPERATIONS)[number], Handler> = {
   'remove-component-type': removeComponentType,
   'add-field': addField,
   'remove-field': removeField,
+  'set-label': setLabel,
   'add-component': addComponent,
   'remove-component': removeComponent,
   'replace-definitions': replaceDefinitions,
@@ -1108,6 +1151,7 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
   removeComponentType: (payload) => ({ type: `${id}/remove-component-type`, payload }),
   addField: (payload) => ({ type: `${id}/add-field`, payload }),
   removeField: (payload) => ({ type: `${id}/remove-field`, payload }),
+  setLabel: (payload) => ({ type: `${id}/set-label`, payload }),
   addComponent: (payload) => ({ type: `${id}/add-component`, payload }),
   removeComponent: (payload) => ({ type: `${id}/remove-component`, payload }),
   replaceDefinitions: (payload) => ({ type: `${id}/replace-definitions`, payload }),

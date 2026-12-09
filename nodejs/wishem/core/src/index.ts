@@ -77,6 +77,7 @@ export type {
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
+  SetLabelPayload,
   StoreInputs,
   StoreOptions,
 } from './store.js'

@@ -162,6 +162,7 @@ describe('createStore', () => {
       'store/remove-component-type',
       'store/add-field',
       'store/remove-field',
+      'store/set-label',
       'store/add-component',
       'store/remove-component',
       'store/replace-definitions',
@@ -2460,6 +2461,79 @@ describe('the inputs of the component types, fields, and components', () => {
       })
       const next = send(store, part, 'store/remove-field', { componentType: IMAGE, field: F_BYTES })
       expect(next.assets).toBe(part.assets)
+    })
+  })
+
+  describe('set-label', () => {
+    it('sets the label of a component type and keeps the rest', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-label', { componentType: COLOR, label: 'Tint' })
+      expect(next.definitions[0]).toEqual({ ...part.definitions[0], label: 'Tint' })
+      expect(next.definitions[0]?.fields).toEqual(part.definitions[0]?.fields)
+      expect(next.definitions[1]).toEqual(part.definitions[1])
+      expect(next.entities).toBe(part.entities)
+      expect(next.assets).toBe(part.assets)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('sets the label of a field and keeps its value', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-label', { componentType: COLOR, field: F_COLOR, label: 'shade' })
+      expect(next.definitions[0]?.fields).toEqual([{ id: F_COLOR, label: 'shade', type: 'string' }])
+      expect(next.entities[0]?.components[0]?.fields[F_COLOR]).toBe('#1d4ed8')
+      expect(next.entities).toBe(part.entities)
+    })
+
+    it('refuses a field that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/set-label', { componentType: COLOR, field: F_ALPHA, label: 'a' })),
+      ).toEqual([
+        { message: `The component type "Color" has no field with the ID "${F_ALPHA}"`, path: ['payload', 'field'] },
+      ])
+    })
+
+    it('refuses a component type that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/set-label', { componentType: FLICKER, label: 'a' }))).toEqual([
+        { message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] },
+      ])
+    })
+
+    it('refuses an empty label of a type', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() => send(store, part, 'store/set-label', { componentType: COLOR, label: '' }))
+      expect(problems[0]).toEqual({
+        message: 'Component type 0 has a label that is not a string with one character or more',
+        path: ['definitions', 0, 'label'],
+      })
+    })
+
+    it('refuses an empty label of a field', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/set-label', { componentType: COLOR, field: F_COLOR, label: '' }),
+      )
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'label'])
+    })
+
+    it('refuses a label that is not a string', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() => send(store, part, 'store/set-label', { componentType: COLOR, label: 3 }))
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'label'])
+    })
+
+    it('gives the same part for the same label', () => {
+      const { store, part } = start(sample())
+      expect(send(store, part, 'store/set-label', { componentType: COLOR, label: 'Color' })).toBe(part)
+      expect(send(store, part, 'store/set-label', { componentType: COLOR, field: F_COLOR, label: 'color' })).toBe(part)
+    })
+
+    it('builds the input with the builder', () => {
+      expect(storeInputs().setLabel({ componentType: COLOR, label: 'Tint' })).toEqual({
+        type: 'store/set-label',
+        payload: { componentType: COLOR, label: 'Tint' },
+      })
     })
   })
 

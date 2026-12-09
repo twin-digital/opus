@@ -1194,3 +1194,30 @@ describe('write-fields in a hub', () => {
     expect(fieldsOf(hub)).toEqual({ [X]: 101, [Y]: 33 })
   })
 })
+
+describe('set-label in a hub', () => {
+  const labelOf = (hub: { read: () => Record<string, unknown> }) => (hub.read().store as Model).definitions[0]?.label
+
+  it('restores the label with a rewind', async () => {
+    const { hub, form } = start()
+    expect(await form.submit(storeInputs().setLabel({ componentType: CT, label: 'Tint' }))).toEqual({
+      ok: true,
+      seq: 1,
+    })
+    expect(labelOf(hub)).toBe('Tint')
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(labelOf(hub)).toBe('AppBar')
+  })
+
+  it('gives an equal part in a new hub that replays the record', async () => {
+    const { hub, form } = start()
+    await form.submit(storeInputs().setLabel({ componentType: CT, label: 'Tint' }))
+    await form.submit(storeInputs().setLabel({ componentType: CT, field: FLD, label: 'shade' }))
+    const replay = createHub({
+      subsystems: [createStore({ model })],
+      record: { start: { seq: 0, state: { store: model } }, inputs: hub.record() },
+    })
+    expect(replay.read().store).toEqual(hub.read().store)
+    expect((replay.read().store as Model).definitions[0]?.fields[0]?.label).toBe('shade')
+  })
+})
