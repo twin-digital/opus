@@ -14,16 +14,25 @@ export interface BenchConstructOptions {
    * The port of the link. Default: a port that the system selects.
    */
   port?: number
+  /**
+   * Also changes the field `frame` of each mover at each tick. Default `false`.
+   */
+  frame?: boolean
 }
 
 /**
- * Starts the product construct of the model of the full size with the script `Mover`, and no bytes.
+ * Starts the product construct of the model of the full size with the script `Mover` and no bytes.
  */
-export const startBenchConstruct = ({ stepMs, running, port }: BenchConstructOptions): Promise<ProductConstruct> =>
+export const startBenchConstruct = ({
+  stepMs,
+  running,
+  port,
+  frame,
+}: BenchConstructOptions): Promise<ProductConstruct> =>
   startProductConstruct({
     id: 'bench',
     model: fullSizeModel(),
-    scripts: [moverScript()],
+    scripts: [moverScript({ frame })],
     running,
     stepMs,
     port,

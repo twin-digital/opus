@@ -17,7 +17,7 @@ A person who saves a `state.json` or a definition file of the product with a fau
 - The storage subsystem of the product model folder gives the problems of each read to the problem list, in addition to its terminal lines. A problem has the file (relative to the model folder), the line and the column in that file, and the thing (an entity, a component, a field, a component type, or an asset). When the model on the disk is not correct, one row of the severity `message` says that the last correct model stays, and that saves wait, when they do. The terminal lines do not change.
 - `ui` gets the component `Table`. The component `Tabs` gets content after the label of a tab, and panels that stay mounted.
 - The bottom dock of the workbench page gets a tab list: the tab `Wishes` (the wish box) and the tab `Problems`. The tab `Problems` always shows the count of the errors and of the warnings. Its panel shows the table of the problems in a fixed order, with a limit of rows.
-- The style guide, the specifications, the READMEs, the architecture document, and the new test guide of the milestone (`docs/milestones/manual-game-creation-r1.md`) give the panel and the model source.
+- The style guide, the specifications, the READMEs, the architecture document, and the test guide of the milestone (`docs/milestones/manual-game-creation-r1.md`, which exists after #1635) give the panel and the model source.
 
 ## Capabilities
 
@@ -34,7 +34,7 @@ A person who saves a `state.json` or a definition file of the product with a fau
 
 ## Impact
 
-- Packages: `core`, `host-nodejs`, `ui`, `workbench-app`. `wishem-command` (`wishem workbench`) gets the panel through `startWorkbench`.
+- Packages: `core`, `host-nodejs`, `ui`, `workbench-app`. `@thrashplay/wishem` (`wishem workbench`) gets the panel through the start of `workbench-app`. `@thrashplay/wishem-three-renderers` and `@thrashplay/wishem-docs-check` depend on `workbench-app` and get a patch.
 - `host-nodejs` gets the dependency `jsonc-parser` (MIT, no dependencies) for the position of a JSON fault and of a JSON path. It goes in the catalog of `pnpm-workspace.yaml`.
 - The record of the workbench holds the `problems/set` inputs. The agent does not count them as changes.
 - No new process, store, or package. The component diagram of the page gets the problems panel.

@@ -1,0 +1,120 @@
+// The numbers of the owner: `control/limits.json` of the state folder, with the values of this file as the defaults.
+// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { STATE_DIR } from './state-dir.mjs'
+
+/** The values that apply when `limits.json` does not give a value. */
+export const DEFAULT_LIMITS = {
+  caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 1 },
+  heavySlots: 2,
+  stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3 },
+  gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
+}
+export const MAX_HEAVY_SLOTS = 4
+export const limitsFile = (stateDir = STATE_DIR) => join(stateDir, 'control', 'limits.json')
+
+const count = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
+const slots = (value) => Number.isInteger(value) && value >= 1 && value <= MAX_HEAVY_SLOTS
+
+/**
+ * Reads `limits.json`. Returns `{ limits, faults, exists }`. `limits` has each value of DEFAULT_LIMITS: the value
+ * of the file when it is valid, else the default. `faults` has one text for each value that is not valid.
+ */
+export const loadLimits = (file = limitsFile()) => {
+  const limits = structuredClone(DEFAULT_LIMITS)
+  if (!existsSync(file)) return { limits, faults: [], exists: false }
+  let raw
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8'))
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('it holds no object')
+  } catch (error) {
+    return { limits, faults: [`the file is not a JSON object: ${error.message}`], exists: true }
+  }
+  const faults = []
+  const take = (section, valid, what) => {
+    for (const key of Object.keys(DEFAULT_LIMITS[section])) {
+      const value = raw[section]?.[key]
+      if (value === undefined) continue
+      if (valid(value)) limits[section][key] = value
+      else faults.push(`${section}.${key} is not ${what}`)
+    }
+  }
+  take('caps', count, 'a number of 0 or more')
+  take('stops', count, 'a number of 0 or more')
+  if (raw.heavySlots !== undefined) {
+    if (slots(raw.heavySlots)) limits.heavySlots = raw.heavySlots
+    else faults.push(`heavySlots is not a whole number from 1 to ${MAX_HEAVY_SLOTS}`)
+  }
+  take('gates', (value) => typeof value === 'boolean', 'true or false')
+  return { limits, faults, exists: true }
+}
+
+/** Returns `false` only when `limits.json` turns the gate off. A file that is not readable leaves each gate on. */
+export const gateOn = (id, file = limitsFile()) => {
+  try {
+    return loadLimits(file).limits.gates[id] !== false
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Returns the number of heavy slots. `heavySlots` of `limits.json` is the maximum. The file `heavy-slots` of the
+ * state folder can give a lower number. With no valid `heavySlots`, the file applies (default 2, at most 4).
+ */
+export const heavySlotCount = (stateDir = STATE_DIR) => {
+  let owner
+  try {
+    const raw = JSON.parse(readFileSync(limitsFile(stateDir), 'utf8'))
+    if (slots(raw?.heavySlots)) owner = raw.heavySlots
+  } catch {
+    // No owner number.
+  }
+  let step
+  try {
+    step = Number.parseInt(readFileSync(join(stateDir, 'heavy-slots'), 'utf8'), 10)
+  } catch {
+    // No file.
+  }
+  const base = Number.isInteger(step) ? step : (owner ?? DEFAULT_LIMITS.heavySlots)
+  return Math.min(Math.max(base, 1), owner ?? MAX_HEAVY_SLOTS)
+}
+
+/** Where `autonomous-flow.md` gives each number: the path in the limits, and a pattern with the number as group 1. */
+export const FLOW_NUMBERS = [
+  ['caps.implementers', /At most (\d+) subagents work at one time on the implementation of changes/],
+  ['caps.total', /at one time, of each kind, is at most (\d+)/],
+  ['caps.fableSlots', /(\d+) Fable slots are for these issues only/],
+  ['caps.uiRuns', /(\d+) UI test run/],
+  ['heavySlots', /set (\d+) heavy slots/],
+  ['stops.anonPct', /memory below (\d+) %/],
+  ['stops.memoryPsi', /a memory pressure below (\d+)/],
+  ['stops.minFreeGb', /(\d+) GB free in `\/tmp`/],
+  ['stops.maxLogAgeMinutes', /a resource log that is at most (\d+) minutes old/],
+]
+
+/** Returns the text of `autonomous-flow.md`: the file beside this folder, else the copy of the state folder. */
+export const readFlowFile = () => {
+  for (const file of [
+    join(import.meta.dirname, '..', 'autonomous-flow.md'),
+    join(STATE_DIR, 'main', 'autonomous-flow.md'),
+  ]) {
+    if (existsSync(file)) return readFileSync(file, 'utf8')
+  }
+  return undefined
+}
+
+/** Returns one line for each number of FLOW_NUMBERS that the limits and the text of the flow file give differently. */
+export const flowDifferences = (limits, text) => {
+  if (text === undefined) return ['DIFFERS: autonomous-flow.md is not readable, and no number was compared']
+  return FLOW_NUMBERS.flatMap(([path, pattern]) => {
+    const found = pattern.exec(text)?.[1]
+    const value = path.split('.').reduce((at, key) => at?.[key], limits)
+    if (found === undefined)
+      return [`DIFFERS ${path}: autonomous-flow.md gives no number (the pattern of limits.mjs found none)`]
+    return Number(found) === value ?
+        []
+      : [`DIFFERS ${path}: limits.json gives ${value}, autonomous-flow.md gives ${found}`]
+  })
+}

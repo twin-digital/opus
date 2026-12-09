@@ -1,7 +1,16 @@
 // Usage: node --test role.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AGENT_ROLES, ROLE_MODELS, briefOwnerRule, briefRole, dispatchRole, modelFault, roleFault } from './role.mjs'
+import {
+  AGENT_ROLES,
+  ROLE_MODELS,
+  briefOwnerRule,
+  briefRole,
+  dispatchRole,
+  modelFault,
+  roleFault,
+  slotKind,
+} from './role.mjs'
 
 test('the role is the name of the agent when that name is a role', () => {
   assert.equal(dispatchRole({ agent: 'fixer', brief: 'Fix T3-I1.' }), 'fixer')
@@ -86,4 +95,24 @@ test('an owner rule permits only its roles and its models', () => {
     'the owner rule 2026-12-07 does not permit the model opus for the role sublead (roles: diagnosis, audit, other; models: fable)',
   )
   assert.match(modelFault('diagnosis', 'opus', '2026-12-07'), /does not permit the model opus/)
+})
+
+test('slotKind: a plain role takes an implementation slot', () => {
+  for (const role of ['implementer', 'planner', 'final-review', 'gate-runner', 'sublead', 'scout'])
+    assert.equal(slotKind({ role }), 'implementation')
+})
+test('slotKind: the role fable-slot takes a fable slot', () => {
+  assert.equal(slotKind({ role: 'fable-slot' }), 'fable')
+})
+test('slotKind: the Token use mode takes the milestone slot', () => {
+  assert.equal(slotKind({ role: 'implementer', forTokenUse: true }), 'milestone')
+})
+test('slotKind: a delegation takes no slot', () => {
+  assert.equal(slotKind({ role: 'final-review', delegation: true }), 'none')
+})
+test('slotKind: a child of a sublead takes no slot, whatever the role and the mode', () => {
+  assert.equal(slotKind({ role: 'implementer', parent: 'a1b2c3' }), 'none')
+  assert.equal(slotKind({ role: 'fable-slot', parent: 'a1b2c3' }), 'none')
+  assert.equal(slotKind({ role: 'implementer', parent: 'a1b2c3', forTokenUse: true }), 'none')
+  assert.equal(slotKind({ role: 'implementer', parent: null }), 'implementation')
 })

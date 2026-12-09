@@ -88,6 +88,33 @@ describe('The package bench gives the model of the full size', () => {
   })
 })
 
+describe('The position of a mover is smooth', () => {
+  it('The definitions', () => {
+    const smooth = fullSizeModel().definitions.flatMap((type) =>
+      type.fields
+        .filter((field) => 'smooth' in field)
+        .map((field) => ({ type: type.id, field: field.id, smooth: field.smooth })),
+    )
+
+    expect(smooth).toEqual([
+      { type: types.mover, field: fields.x, smooth: true },
+      { type: types.mover, field: fields.y, smooth: true },
+    ])
+  })
+
+  it('The same writes', async () => {
+    const construct = await startConstruct(fullSizeModel(), moverScript())
+    const before = positions(construct.model())
+    await construct.tick(50)
+
+    expect(construct.update().writes).toHaveLength(18)
+    const moved = positions(construct.model()).map(({ x }, index) => x - before[index].x)
+    for (const step of moved) {
+      expect(Math.abs(step)).toBeCloseTo(3.5, 6)
+    }
+  })
+})
+
 describe('The model of the full size is the same at each call', () => {
   it('Two calls', () => {
     expect(JSON.stringify(fullSizeModel())).toBe(JSON.stringify(fullSizeModel()))

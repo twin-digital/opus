@@ -28,6 +28,18 @@ describe('scriptStatus', () => {
     expect(info).toEqual({ status: 'none', views: [{ name: 'Sprite', kind: 'react' }], secrets: [] })
   })
 
+  it('gives the same info with an entry of tests/ that looks like a sidecar', () => {
+    const part = {
+      'scripts/Color.script.json': sidecar(),
+      'scripts/Color.ts': CODE,
+      'views/Sprite.view.json': JSON.stringify({ kind: 'react', componentType: TYPE }),
+    }
+    const expected = scriptStatus({ part, componentType: TYPE, fault: undefined })
+    const withTest = { ...part, 'tests/count-adds-one.playtest.json': sidecar({}, TYPE) }
+    expect(expected.views).toEqual([{ name: 'Sprite', kind: 'react' }])
+    expect(scriptStatus({ part: withTest, componentType: TYPE, fault: undefined })).toEqual(expected)
+  })
+
   it('gives from-wish when the code mark of the stored wish and the code matches', () => {
     const info = scriptStatus({
       part: {

@@ -728,6 +728,15 @@ describe('RunTool', () => {
       expect(notes()).toEqual([])
     })
 
+    it('takes no map from an entry of tests/', async () => {
+      await shown({ 'tests/color.playtest.json': mapText('Space') })
+      expect(stage()?.hasAttribute('tabindex')).toBe(false)
+      expect(keyDown('Space').defaultPrevented).toBe(false)
+      await settle()
+      expect(sent()).toEqual([])
+      expect(notes()).toEqual([])
+    })
+
     it('has no tabindex while the frame draws no picture', async () => {
       await write({ 'views/Color.input.json': mapText('Space') })
       draw()

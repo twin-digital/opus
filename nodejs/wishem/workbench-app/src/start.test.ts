@@ -12,7 +12,7 @@ import type { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import { createWishList } from '@thrashplay/wishem-agent'
 import { createHub, hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
-import { runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
+import { OPTION_SPEC, optionsFromValues, runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
 import { watchServers } from './test/watch-servers.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
@@ -788,6 +788,7 @@ describe('the start script of the workbench', () => {
             'bytes',
             'code',
             'constructs',
+            'problems',
             'product',
             'product-asset-files',
             'product-bytes',
@@ -972,6 +973,7 @@ describe('the start script of the workbench', () => {
             'bytes',
             'code',
             'constructs',
+            'problems',
             'product',
             'product-asset-files',
             'product-bytes',
@@ -1013,6 +1015,38 @@ describe('the start script of the workbench', () => {
       workbenchLink.close()
     })
 
+    it('gives the welcome of a started workbench the part problems as {}', { timeout: 30000 }, async () => {
+      const workbench = await startWorkbench({ ...base(), log: () => undefined })
+      const { link, reader } = await openTestLink(workbench.linkUrl)
+      try {
+        expect(reader.read().problems).toEqual({})
+        expect(workbench.hub.read().problems).toEqual({})
+      } finally {
+        link.close()
+        await workbench.close()
+      }
+    })
+
+    it(
+      'prints the line of onRefused when the problem list refuses the problems of a key',
+      { timeout: 30000 },
+      async () => {
+        const lines: string[] = []
+        const workbench = await startWorkbench({ ...base(), log: (line: string) => lines.push(line) })
+        try {
+          const construct = (await hostModule.startConstruct.mock.results.at(-1)?.value) as Awaited<
+            ReturnType<typeof startConstruct>
+          >
+          await construct.problems?.set('probe', [{ severity: 'bogus', message: 'x', source: 'model' } as never])
+          expect(lines.filter((line) => line.startsWith('wishem: the problems panel refused'))).toEqual([
+            'wishem: the problems panel refused the problems of probe: The severity is not error, warning, or message.',
+          ])
+        } finally {
+          await workbench.close()
+        }
+      },
+    )
+
     it('gives the link no part constructs when no product is mounted', { timeout: 30000 }, async () => {
       const workbench = await startWorkbench({ ...base(), log: () => undefined })
       const { link, reader } = await openTestLink(workbench.linkUrl)
@@ -1051,6 +1085,51 @@ describe('the start script of the workbench', () => {
       expect(lines).toEqual(['wishem: --product-scripts needs --product'])
       expect(hostModule.startConstruct).not.toHaveBeenCalled()
       expect(vite.createServer).not.toHaveBeenCalled()
+    })
+
+    it('prints that the product tests need a product, and starts nothing', { timeout: 30000 }, async () => {
+      const lines: string[] = []
+
+      await expect(
+        startWorkbench({ ...base(), productTests: join(folder, 'tests'), log: (line) => lines.push(line) }),
+      ).rejects.toThrow(StartError)
+
+      expect(lines).toEqual(['wishem: --product-tests needs --product'])
+      expect(hostModule.startConstruct).not.toHaveBeenCalled()
+      expect(vite.createServer).not.toHaveBeenCalled()
+    })
+
+    it('prints the reason, and starts nothing, when the product tests folder does not exist', async () => {
+      const lines: string[] = []
+      const missing = join(folder, 'missing-tests')
+
+      await expect(
+        startWorkbench({ ...base(), product, productTests: missing, log: (line) => lines.push(line) }),
+      ).rejects.toThrow(StartError)
+
+      expect(lines).toContain(`wishem: the product tests folder ${missing} does not exist`)
+      expect(hostModule.startConstruct).not.toHaveBeenCalled()
+    })
+
+    it('names the option --product-tests and resolves it against INIT_CWD', () => {
+      expect(OPTION_SPEC['product-tests']).toEqual({ type: 'string' })
+      const before = process.env.INIT_CWD
+      process.env.INIT_CWD = folder
+      try {
+        expect(optionsFromValues({ product: 'p', 'product-tests': './tests' }).productTests).toBe(
+          resolve(folder, 'tests'),
+        )
+        expect(optionsFromValues({ product: 'p' }).productTests).toBeUndefined()
+        expect(() => optionsFromValues({ product: 'p', 'product-tests': '' })).toThrow(
+          '--product-tests must be a folder',
+        )
+      } finally {
+        if (before === undefined) {
+          delete process.env.INIT_CWD
+        } else {
+          process.env.INIT_CWD = before
+        }
+      }
     })
 
     it('prints the reason, and starts nothing, when the folder does not exist', { timeout: 30000 }, async () => {
@@ -1680,6 +1759,7 @@ describe('the start script of the workbench', () => {
           'bytes',
           'code',
           'constructs',
+          'problems',
           'product',
           'product-asset-files',
           'product-bytes',

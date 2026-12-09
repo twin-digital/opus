@@ -8,11 +8,15 @@
 //   for each numbered step of "The test guide" of design.md. No step failed. The commit is HEAD, or an ancestor with only
 //   changes in openspec/ and .changeset/ after it.
 // git status: the worktree is clean.
+// It writes the result as the gate record `reports/<number of the change>/gate.json` of the state folder: the change, the
+// head commit, `pass` or `fail`, the number of failed checks, the time, and the worktree. The file holds the newest record.
+// The dispatch hook reads it for the gate G1.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { isMain } from './main-guard.mjs'
 import { changedPackages, discoverPackages, withDependents } from './check-change.mjs'
+import { gateRecordFile } from './gates.mjs'
 
 const NEED = 'build,typecheck,lint,test,ui'
 const DEFAULT_GUIDE = '.superpowers/guide-run.txt'
@@ -21,7 +25,18 @@ const TEXT_ONLY = [/^openspec\//, /^\.changeset\//]
 const lines = (text) => text.split('\n').filter((line) => line !== '')
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+/** Writes a gate record as the gate record file of its change, through a temporary file and a rename. */
+export const writeRecord = (record, file = gateRecordFile(record.change)) => {
+  mkdirSync(dirname(file), { recursive: true })
+  const temp = `${file}.tmp-${process.pid}`
+  writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`)
+  renameSync(temp, file)
+}
+
 const defaults = () => ({
+  now: () => new Date().toISOString(),
+  worktree: () => process.cwd(),
+  record: writeRecord,
   read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
   head: () => git('rev-parse', 'HEAD').trim(),
   status: () => git('status', '--porcelain'),
@@ -128,7 +143,7 @@ const checkGuide = (io, change, path) => {
   return { note: `${steps.length} steps, ${changed} changed` }
 }
 
-/** Returns `{ output, code }`. The overrides replace the file reads, git, the packages, and the verify call. */
+/** Returns `{ output, code }`. The overrides replace the file reads, git, the packages, the verify call, and the gate record. */
 export const gate = (argv, overrides = {}) => {
   const [change, ...rest] = argv
   const option = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined)
@@ -152,11 +167,24 @@ export const gate = (argv, overrides = {}) => {
   report('guide', checkGuide(io, change, option('--guide') ?? DEFAULT_GUIDE))
   const dirty = lines(io.status())
   report('git status', { problem: dirty.length === 0 ? undefined : `${dirty.length} files not committed` })
+  try {
+    io.record({
+      change,
+      commit: io.head(),
+      result: failed === 0 ? 'pass' : 'fail',
+      failed,
+      at: io.now(),
+      worktree: io.worktree(),
+    })
+  } catch (error) {
+    const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
+    out.push(`NOTE gate record not written: ${why}`)
+  }
   out.push(failed === 0 ? 'GATE pass' : `GATE fail: ${failed} ${failed === 1 ? 'check' : 'checks'}`)
   return { output: out.join('\n'), code: failed === 0 ? 0 : 1 }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = gate(process.argv.slice(2))
   console[code === 2 ? 'error' : 'log'](output)
   process.exit(code)

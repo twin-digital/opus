@@ -177,8 +177,9 @@ export interface ChildProcessLauncherOptions {
   /**
    * For tests: a restart waits for the promise before `serve`, before `thaw`, and before a `waiting` result.
    * A `close()` during a restart also waits for it, at `close`, between the restart and the stop of the process.
+   * The second argument is the child process of the earlier process.
    */
-  holdRestart?: (point: 'serve' | 'thaw' | 'waiting' | 'close') => Promise<void>
+  holdRestart?: (point: 'serve' | 'thaw' | 'waiting' | 'close', earlier: ChildProcess) => Promise<void>
   /**
    * For tests: a launch and a restart wait for the promise after `serving`, before the construct calls a hook.
    * A restart waits before the stop of the earlier process.
@@ -418,6 +419,7 @@ const forkConstruct = (
   })
   startReaper(child.pid)
   let finished = false
+  let failedSend = false
   let endReason: string | undefined
   const closed = new Promise<string>((resolve) => {
     child.once('close', (code, signal) => {
@@ -440,6 +442,7 @@ const forkConstruct = (
   })
   const stopped = Promise.race([closed, errored])
   const fail = (error: unknown) => {
+    failedSend = true
     reportError(`The process of the construct had an error: ${messageOf(error)}`)
     try {
       child.kill('SIGKILL')
@@ -534,6 +537,10 @@ const forkConstruct = (
     inputId,
     get finished() {
       return finished
+    },
+    // True from the end of the process, and from an error that kills it.
+    get ended() {
+      return finished || failedSend
     },
     startMessage: (extra: { restart?: true } = {}) => ({
       t: 'start',
@@ -816,7 +823,7 @@ const servingConstruct = (
     })
     aborted.catch(() => undefined)
     const step = <T>(promise: Promise<T>): Promise<T> => Promise.race([aborted, promise])
-    const hold = (point: 'serve' | 'thaw' | 'waiting') => step(options.holdRestart?.(point) ?? Promise.resolve())
+    const hold = (point: 'serve' | 'thaw' | 'waiting') => step(options.holdRestart?.(point, child) ?? Promise.resolve())
 
     let next: ConstructProcess | undefined
     let freezeSent = false
@@ -878,7 +885,7 @@ const servingConstruct = (
         await hold('thaw').then(thaw, () => undefined)
       }
       const message = messageOf(error)
-      return proc.finished && !isClosing() ? { ok: false, message, ended: true } : { ok: false, message }
+      return proc.ended && !isClosing() ? { ok: false, message, ended: true } : { ok: false, message }
     }
   }
 
@@ -932,7 +939,7 @@ const servingConstruct = (
           closing =
             restarting === undefined ? stop() : (
               restarting.then(async () => {
-                await options.holdRestart?.('close')
+                await options.holdRestart?.('close', child)
                 await stop()
               })
             )

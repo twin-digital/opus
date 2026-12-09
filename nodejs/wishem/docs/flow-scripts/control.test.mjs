@@ -139,3 +139,95 @@ test('rules --role gives the role as role.mjs gives it for the hook', () => {
   assert.match(control(dir, 'rules', '--role', 'implementer').out, /R-001 ports of the owner/)
   assert.equal(control(dir, 'rules', '--role', 'diagnosis').out, 'no rule for the role diagnosis')
 })
+
+test('check prints one line for each number that differs from the flow file, and it stays ok', () => {
+  const dir = fresh()
+  control(dir, 'limit', 'caps.total', '8', '--by', 'owner')
+  const check = control(dir, 'check')
+  assert.equal(check.code, 0)
+  assert.equal(check.out, 'CONTROL ok\nDIFFERS caps.total: limits.json gives 8, autonomous-flow.md gives 9')
+  // A difference is not a fault: the next change is recorded.
+  assert.equal(control(dir, 'limit', 'stops.anonPct', '80', '--by', 'owner').code, 0)
+  assert.match(
+    control(dir, 'check').out,
+    /\nDIFFERS stops\.anonPct: limits\.json gives 80, autonomous-flow\.md gives 87$/,
+  )
+})
+test('check finds a cap, a stop, a number of heavy slots, and a gate switch that are not valid', () => {
+  const dir = fresh()
+  const file = join(dir, 'control/limits.json')
+  writeFileSync(file, JSON.stringify({ ...limits(dir), caps: { total: -1 }, heavySlots: 9, gates: { G1: 'off' } }))
+  const check = control(dir, 'check')
+  assert.equal(check.code, 1)
+  assert.deepEqual(check.out.split('\n').slice(0, 3), [
+    `${file}: caps.total is not a number of 0 or more`,
+    `${file}: heavySlots is not a whole number from 1 to 4`,
+    `${file}: gates.G1 is not true or false`,
+  ])
+})
+test('a limit that the file does not hold starts from the default of the code', () => {
+  const dir = fresh()
+  assert.match(
+    control(dir, 'limit', 'gates.G2', 'false', '--by', 'owner').out,
+    /^gates\.G2: true -> false; note queued$/,
+  )
+  assert.equal(limits(dir).gates.G2, false)
+  assert.match(control(dir, 'limit', 'caps.implementers', '2', '--by', 'owner').out, /^caps\.implementers: 3 -> 2;/)
+  assert.deepEqual(limits(dir).caps, { total: 9, implementers: 2 })
+  assert.equal(control(dir, 'limit', 'gates.G9', 'false', '--by', 'owner').code, 1)
+  assert.equal(control(dir, 'limit', 'gates', 'false', '--by', 'owner').code, 1)
+})
+test('gates prints each gate with its values and its switch', () => {
+  const dir = fresh()
+  const first = control(dir, 'gates')
+  assert.equal(first.code, 0)
+  const line = (out, name) => out.split('\n').find((text) => text.startsWith(`${name} `))
+  assert.equal(
+    line(first.out, 'dispatch'),
+    'dispatch (dispatch-check.mjs): caps implementers 3, total 9, fableSlots 2, milestoneSlot 1; stops anonPct 87, memoryPsi 10, minFreeGb 10, maxLogAgeMinutes 3; switch: none',
+  )
+  assert.match(
+    line(first.out, 'heavy-slot'),
+    /^heavy-slot \(heavy\.mjs\): 2 slots \(heavySlots of limits\.json: not set; file heavy-slots: none\); switch: none$/,
+  )
+  assert.match(line(first.out, 'ui-runs'), /uiRuns 1/)
+  assert.match(line(first.out, 'hold'), /; switch control\/hold: off$/)
+  assert.match(line(first.out, 'hook'), /; switch control\/hook-off: off$/)
+  for (const id of ['G1', 'G2', 'G3', 'G4'])
+    assert.match(line(first.out, id), new RegExp(`; switch gates\\.${id}: on$`))
+  assert.match(line(first.out, 'G2'), /; skips 0 \(lead 0, subagent 0\); /)
+  control(dir, 'limit', 'caps.total', '7', '--by', 'owner')
+  control(dir, 'limit', 'heavySlots', '3', '--by', 'owner')
+  control(dir, 'limit', 'gates.G3', 'false', '--by', 'owner')
+  control(dir, 'switch', 'hold', 'on', '--by', 'owner')
+  writeFileSync(join(dir, 'heavy-slots'), '2\n')
+  writeFileSync(
+    join(dir, 'control/ruling-skips.csv'),
+    'time,change,by,findings,reason\na,1,lead,I1,x\nb,2,subagent,I1,y\n',
+  )
+  const next = control(dir, 'gates').out
+  assert.match(line(next, 'dispatch'), /total 7,/)
+  assert.match(line(next, 'heavy-slot'), /: 2 slots \(heavySlots of limits\.json: 3; file heavy-slots: 2\);/)
+  assert.match(line(next, 'hold'), /; switch control\/hold: ON$/)
+  assert.match(line(next, 'G3'), /; switch gates\.G3: OFF$/)
+  assert.match(line(next, 'G2'), /; skips 2 \(lead 1, subagent 1\); /)
+  writeFileSync(join(dir, 'control/limits.json'), '{')
+  const broken = control(dir, 'gates').out
+  assert.match(broken, /^FAULT limits\.json: the file is not a JSON object/)
+  assert.match(line(broken, 'G1'), /; switch gates\.G1: on$/)
+})
+
+test('check finds the faults of milestones.json', () => {
+  const dir = fresh()
+  writeFileSync(
+    join(dir, 'control/milestones.json'),
+    JSON.stringify({ released: [2, 2], order: [1, 1, 'x'], paused: { a: {} } }),
+  )
+  const check = control(dir, 'check')
+  assert.equal(check.code, 1)
+  assert.match(check.out, /milestones\.json: released: 2 is twice/)
+  assert.match(check.out, /milestones\.json: order: 1 is twice/)
+  assert.match(check.out, /milestones\.json: paused: a is not a milestone number/)
+  writeFileSync(join(dir, 'control/milestones.json'), JSON.stringify({ released: [3], order: [3, 2], paused: {} }))
+  assert.equal(control(dir, 'check').out, 'CONTROL ok')
+})

@@ -54,6 +54,7 @@ const servers = [
   server('agent-packages'),
   server('secrets'),
   server('project-views'),
+  server('problems'),
 ]
 
 // The servers that a project uses in addition to the server of its `baseURL`.
@@ -240,6 +241,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'problems',
+      testMatch: 'problems.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('problems'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

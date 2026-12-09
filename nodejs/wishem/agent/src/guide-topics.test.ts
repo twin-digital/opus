@@ -1099,6 +1099,7 @@ describe('image-filters', () => {
       'The items',
       'The push chain',
       'eachImage',
+      'The background',
       'PNG files',
       'A repair step',
       'A measure step',

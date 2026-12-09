@@ -62,7 +62,7 @@ One image of 64 by 64 pixels costs $0.00718. One image of 128 by 128 pixels cost
 
 - Size: a request asks for `64` by `64` pixels by default. Each side is from `32` to `400` pixels and a multiple of 4. The range is inside the limits of PixelLab.
 - Size of a result: the size of a result comes from its PNG. No field holds the size. A renderer draws the PNG at that size times the `scale` of a use.
-- Sprite: a request for a sprite sets `no_background` to `true`. PixelLab then gives a transparent background. No filter is needed. That a result has a transparent pixel is not verified.
+- Sprite: a request for a sprite sets `no_background` to `true`. PixelLab then gives a transparent background. No filter is needed. The test of #976 got 4 of 4 results with a transparent background: 32 by 32 pixels, each pixel fully opaque or fully transparent, and no pixel in between.
 - Area: a transparent image has an area of at most `65,536` pixels (256 by 256). PixelLab refuses a larger one.
 - Background image: a request for a floor or a sky leaves `no_background` out. Each side can be up to 400.
 

@@ -10,7 +10,7 @@ import {
   storeInputs,
   validateModel,
 } from '@thrashplay/wishem-core'
-import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
+import type { Asset, ByteIndexPart, Entity, Model, Problem, ProductProblem } from '@thrashplay/wishem-core'
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable, groupPaths, OCTET_STREAM } from './asset-files.js'
@@ -32,7 +32,8 @@ import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 import { describeCounts, formatProblem } from './format.js'
 import type { ModelBytes } from './model-bytes.js'
-import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
+import { modelProblemRows, problemFile } from './model-problems.js'
+import { locateProblems, readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 import { copyMoved, hasHardLinks, keepMoved, makeReplacedFolder, prepareChange } from './replace-file.js'
 import type { CommitStep, OnCommitStep } from './replace-file.js'
 
@@ -132,6 +133,11 @@ export interface ModelFolderStorageOptions {
    * For tests: a synchronous call between two steps of a commit.
    */
   onCommitStep?: OnCommitStep
+  /**
+   * Each change of the problems of the model files, as rows of the source `model`. It gets the full list after each
+   * read that ends, and only when the list differs from the last call.
+   */
+  onProblems?: (problems: readonly ProductProblem[]) => void
 }
 
 export interface AssetScan {
@@ -531,6 +537,17 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  // The rows of the last call of `onProblems`.
+  let reported: readonly ProductProblem[] = []
+
+  const reportProblems = (rows: readonly ProductProblem[]) => {
+    if (options.onProblems === undefined || isEqual(rows, reported)) {
+      return
+    }
+    reported = rows
+    options.onProblems(rows)
+  }
+
   /**
    * Reads the folder. `quiet` skips the warnings when the model did not change.
    */
@@ -557,6 +574,16 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         const problems = validation === undefined ? result.problems : withSource(validation.problems, result)
         logProblems(problems)
         log('wishem: the last correct model stays')
+        reportProblems(
+          modelProblemRows({
+            problems: locateProblems(problems, result),
+            data: result.data,
+            stays: true,
+            ...(editStopped ?
+              { waitFile: problems.map(problemFile).find((file) => file !== undefined) ?? STATE_FILE }
+            : {}),
+          }),
+        )
         if (editStopped && !waitLogged) {
           waitLogged = true
           log(
@@ -587,12 +614,14 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         const outcome = await files.submit(inputs.replaceModel(next))
         if (!outcome.ok) {
           if (outcome.reason !== 'not-running') {
-            logProblems(
-              outcome.problems.flatMap((problem) =>
-                withSource([{ severity: 'error', message: problem.message, path: [...(problem.path ?? [])] }], result),
-              ),
+            const refused = outcome.problems.flatMap((problem) =>
+              withSource([{ severity: 'error', message: problem.message, path: [...(problem.path ?? [])] }], result),
             )
+            logProblems(refused)
             log('wishem: the last correct model stays')
+            reportProblems(
+              modelProblemRows({ problems: locateProblems(refused, result), data: result.data, stays: true }),
+            )
             correct = false
           }
           return
@@ -610,13 +639,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           texts.set(file, { text, hand: true })
         }
       }
+      const warnings = withSource(validation.warnings, result)
       if (!quiet || changed) {
-        logProblems(withSource(validation.warnings, result))
+        logProblems(warnings)
       }
       if (!correct) {
         log(`wishem: the model is correct: ${describeCounts(current())}`)
       }
       correct = true
+      reportProblems(modelProblemRows({ problems: locateProblems(warnings, result), data: result.data, stays: false }))
       requestWrite()
     } catch (error) {
       log(`wishem: cannot read the model: ${String(error)}`)
@@ -1266,12 +1297,25 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  // The store part and the byte index part at the last `applied` event.
+  let seenStore: unknown = hub.read()[storeId]
+  let seenIndex: unknown = byteIndex === undefined ? undefined : hub.read()[byteIndex]
   writer.subscribe((event) => {
     if (event.type === 'applied') {
-      if (event.input.type === REWIND_INPUT_TYPE) {
+      const rewind = event.input.type === REWIND_INPUT_TYPE
+      if (rewind) {
         rewoundFrom ??= event.input.seq - 1
       }
-      requestWrite()
+      const parts = hub.read()
+      const index = byteIndex === undefined ? undefined : parts[byteIndex]
+      // A job that did not bring the folder to the store, for example after a failed write, runs again for each input.
+      const behind =
+        !editStopped && (checked === undefined || checked.store !== parts[storeId] || checked.disk !== disk)
+      if (rewind || behind || parts[storeId] !== seenStore || index !== seenIndex) {
+        seenStore = parts[storeId]
+        seenIndex = index
+        requestWrite()
+      }
     }
   })
 

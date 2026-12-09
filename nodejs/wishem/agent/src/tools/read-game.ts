@@ -1,7 +1,7 @@
+import { valuesOf } from '@thrashplay/wishem-construct-manager/node'
 import type { Model } from '@thrashplay/wishem-core'
 import type { ReadGameArgs } from './schemas.js'
 import type { ReadGameFault, ReadGameResult, ReadGameWaiting, Tool, ToolContext } from './types.js'
-import { valuesOf } from './values.js'
 
 const CONSTRUCTS_PART = 'constructs'
 const CANNOT_READ = 'This workbench cannot read the game.'

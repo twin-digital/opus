@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const here = import.meta.dirname
-export const ENV = { WISHEM_NO_GITHUB: '1', WISHEM_NO_NOTIFY: '1' }
+export const ENV = { WISHEM_NO_GITHUB: '1', WISHEM_NO_NOTIFY: '1', WISHEM_NO_WORK_BUILD: '1' }
 
 /** Makes a new state folder in `.superpowers/` with an empty control folder and a small `limits.json`. */
 export const fresh = () => {
@@ -17,9 +17,9 @@ export const fresh = () => {
   return dir
 }
 
-/** Runs one script of this folder with the state folder `dir`. `input` is the text of stdin. */
-export const run = (dir, script, args, input) => {
-  const env = { ...process.env, ...ENV, WISHEM_STATE_DIR: dir }
+/** Runs one script of this folder with the state folder `dir`. `input` is the text of stdin. `extra` adds variables of the environment. */
+export const run = (dir, script, args, input, extra = {}) => {
+  const env = { ...process.env, ...ENV, WISHEM_STATE_DIR: dir, WISHEM_REPO_DIR: join(dir, 'no-repo'), ...extra }
   const result = spawnSync(process.execPath, [join(here, script), ...args], { encoding: 'utf8', env, input })
   return { code: result.status, out: result.stdout.trim(), err: result.stderr.trim() }
 }

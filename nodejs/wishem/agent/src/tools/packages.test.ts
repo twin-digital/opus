@@ -1165,6 +1165,23 @@ describe('removePackage', () => {
     ])
   })
 
+  it('does not name a kept play-test or a view that holds the name of the package', async () => {
+    const h = await start({
+      dependencies: { noise: '^1.0.0' },
+      code: {
+        'scripts/Count.ts': "import { step } from 'noise'\nexport default {}\n",
+        'tests/count-adds-one.playtest.json': `{"rule":"import { x } from 'noise'"}\n`,
+      },
+    })
+    const call = removePackage(h.context, ARGS_REMOVE)
+    await h.changed('packages/remove')
+    await h.reportInstalled({ workbench: {}, product: {} })
+    const result = success(await within(call, WAIT_MS))
+    expect(result.value.warnings).toEqual([
+      'scripts/Count.ts imports noise. It fails to load after Stop and Run, or after a restart of the workbench.',
+    ])
+  })
+
   it('gives no warnings key when no script imports the package', async () => {
     const h = await start({ dependencies: { noise: '^1.0.0' }, code: { 'scripts/Count.ts': 'export default {}\n' } })
     const call = removePackage(h.context, ARGS_REMOVE)

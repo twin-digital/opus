@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join, posix } from 'node:path'
 import { parseArgs } from 'node:util'
-import { pathToFileURL } from 'node:url'
+import { isMain } from '../main-guard.mjs'
 import ts from 'typescript'
 
 const USAGE =
@@ -1391,7 +1391,7 @@ export const run = (argv, { cwd = process.cwd() } = {}) => {
   return { ...runAround(model, rest.join(' ').trim(), opts), stats: model.stats }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = run(process.argv.slice(2))
   console.log(output)
   process.exit(code)

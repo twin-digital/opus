@@ -2743,6 +2743,38 @@ describe('the inputs of the component types, fields, and components', () => {
       expect(next.entities[0]?.components[1]?.fields).toEqual({ [F_COUNT]: 3 })
     })
 
+    it('keeps the values when a field becomes smooth', () => {
+      const { store, part } = start(sample())
+      const smooth = { ...counterType(), fields: [{ ...counterType().fields[0], smooth: true }] }
+      const next = replace(store, part, [colorType(), smooth])
+      expect(next.definitions[1]?.fields[0]).toEqual({ id: F_COUNT, label: 'count', type: 'number', smooth: true })
+      expect(next.entities[0]?.components[1]?.fields[F_COUNT]).toBe(3)
+      expect(next.entities).toBe(part.entities)
+    })
+
+    it('keeps the values when a field stops being smooth', () => {
+      const smooth = { ...counterType(), fields: [{ ...counterType().fields[0], smooth: true }] }
+      const model = { ...sample(), definitions: [colorType(), smooth] }
+      const { store, part } = start(model)
+      const next = replace(store, part, [colorType(), counterType()])
+      expect(next.definitions[1]?.fields[0]).toEqual({ id: F_COUNT, label: 'count', type: 'number' })
+      expect(next.entities[0]?.components[1]?.fields[F_COUNT]).toBe(3)
+    })
+
+    it('refuses add-field with smooth on a string field', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/add-field', {
+          componentType: COLOR,
+          field: { id: F_ALPHA, label: 'alpha', type: 'string', smooth: true },
+        }),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.message).toContain('`smooth`')
+      expect(problems[0]?.message).toContain('"number"')
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 1, 'smooth'])
+    })
+
     it('returns the same part for equal definitions', () => {
       const { store, part } = start(sample())
       expect(replace(store, part, sample().definitions)).toBe(part)
