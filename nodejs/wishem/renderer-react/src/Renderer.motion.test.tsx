@@ -301,6 +301,94 @@ describe('Renderer motion', () => {
     expect(hub.record().map(({ source }) => source)).toEqual(Array<string>(10).fill('tester'))
   })
 
+  const startHub = (subsystems: ModelSubsystem<never>[] = [time, storeWithTick(modelOf(true))] as never) => {
+    const hub = createHub({ subsystems })
+    hub.start()
+    return {
+      hub,
+      input: hub.attach({ id: 'tester', kind: 'input' }),
+      output: hub.attach({ id: 'screen', kind: 'output' }),
+    }
+  }
+
+  it('does not call the view of the room at a tick that moves the ball', async () => {
+    const { input } = start()
+    const room = roomCalls
+    const calls = ballCalls.length
+    await advance(input, { ms: 50, x: 3 })
+    expect(ballCalls.length).toBeGreaterThan(calls)
+    expect(roomCalls).toBe(room)
+  })
+
+  it('calls the view of the room again when an input sets its field', async () => {
+    const { input } = start()
+    const room = roomCalls
+    await act(async () => {
+      await input.submit(inputs.setField({ component: C_ROOM, field: F_TILES, value: 'abd' }))
+    })
+    expect(roomCalls).toBe(room + 1)
+  })
+
+  it('draws at once the first state of a new port, and blends from the next tick of that port', async () => {
+    const { input, frames } = start()
+    await advance(input, { ms: 50, x: 90 })
+    frames.frameAt(50)
+    expect(ball()).toBe('90|0')
+    const next = startHub()
+    act(() => {
+      root.render(<Renderer port={next.output} views={views} frames={frames.source} />)
+    })
+    expect(ball()).toBe('0|0')
+    expect(frames.pending()).toBe(0)
+    await advance(next.input, { ms: 50, x: 3 })
+    frames.frameAt(75)
+    expect(ball()).toBe('1.5|0')
+  })
+
+  it('draws a change of a smooth field at once when the state has no part time', async () => {
+    const { input, output } = startHub([createStore({ model: modelOf(true) })] as never)
+    const frames = fakeFrames()
+    act(() => {
+      root.render(<Renderer port={output} views={views} frames={frames.source} />)
+    })
+    await act(async () => {
+      await input.submit(inputs.setField({ component: C_BALL, field: F_X, value: 3 }))
+    })
+    expect(ball()).toBe('3|0')
+    expect(frames.pending()).toBe(0)
+  })
+
+  it.each(['port', 'views', 'frames'] as const)('cancels the frame request at a new %s', async (change) => {
+    const { input, output, frames } = start()
+    await advance(input, { ms: 50, x: 3 })
+    expect(frames.pending()).toBe(1)
+    const other = fakeFrames()
+    const next = startHub()
+    act(() => {
+      root.render(
+        <Renderer
+          port={change === 'port' ? next.output : output}
+          views={change === 'views' ? collectViews({}, {}) : views}
+          frames={change === 'frames' ? other.source : frames.source}
+        />,
+      )
+    })
+    expect(frames.pending()).toBe(0)
+    expect(other.pending()).toBe(0)
+  })
+
+  it('leaves the part store equal to the part store with no renderer after 10 ticks', async () => {
+    const { input, output, frames } = start()
+    const bare = startHub()
+    for (let index = 1; index <= 10; index += 1) {
+      await advance(input, { ms: 50, x: index })
+      frames.frameAt(index * 50 + 25)
+      await bare.input.submit({ type: 'time/advance', payload: { ms: 50, x: index } })
+    }
+    expect(output.read().store).toEqual(bare.output.read().store)
+    expect(storeX(output)).toBe(10)
+  })
+
   it('uses requestAnimationFrame of the browser with no prop frames', async () => {
     const request = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7)
     const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined)

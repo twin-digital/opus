@@ -214,9 +214,9 @@ describe.each([
       expect(result.ok).toBe(true)
     })
 
-    expect(seen.length).toBeGreaterThanOrEqual(count)
     expect(container.textContent).toBe(`${H1}|${urlOf(H1)}`)
     if (!hasUrls) {
+      expect(seen.length).toBe(count)
       expect(seen.at(-1)?.wishem).toBe(first?.wishem)
     }
   })
