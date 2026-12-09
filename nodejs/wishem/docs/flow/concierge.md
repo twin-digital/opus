@@ -6,7 +6,7 @@ Read this file before you send or read mail, when a hook prints a line that star
 
 The owner decided on 2026-12-09 that two sessions do the autonomous work.
 
-- **The lead agent** directs the work. It dispatches, merges, and keeps the record. The owner does not type in the terminal of the lead agent. That terminal stays as the emergency path. The lead agent sends each result, decision, and question for the owner to the concierge by mail, and does not write it as chat text. It answers in its own terminal only when the owner types there. It ends each turn with one line.
+- **The lead agent** directs the work. It dispatches, merges, and keeps the record. The owner does not type in the terminal of the lead agent. That terminal stays as the emergency path. The lead agent sends each decision and question for the owner to the concierge by mail (kind `question` or `notice`), and does not write it as chat text. It answers in its own terminal only when the owner types there. It ends each turn with one line that gives the state of the work.
 - **The concierge** talks with the owner. It runs on opus. It is idle between the requests of the owner. It writes what the owner says to the control folder, and it sends mail to the lead agent.
 
 The two sessions share two folders of the state folder `/workspace/.agent/wishem`:
