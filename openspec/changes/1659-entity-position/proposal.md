@@ -41,4 +41,7 @@ None.
 - `@thrashplay/wishem-workbench-app`: a UI test of the stage.
 - `@thrashplay/wishem-agent`: the guide topics `view-api` and `model-contract`.
 - `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`: a section of the test guide.
+- #1761 (Bug): not fixed. Task 2 builds `@thrashplay/wishem-workbench-archive` before its lint.
+- #1660 (Bug): not fixed. `position.guide.spec.ts` guards the containing block for a later fix.
+- No tool makes the type `Position` with its fixed ID. The guide topic and `designer-guide.md` give the definition file to copy (design D1).
 - Out of scope: a drag of an entity, a camera, layers, a rotation (#484), the PixiJS page, and the Godot application.

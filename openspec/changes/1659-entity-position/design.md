@@ -32,7 +32,9 @@ Alternatives:
 - The label `Position`: the issue rejects it. A rename of the type would stop the placement.
 - A new key of the definition, for example `"role": "position"`: it changes the model schema, the validator of `core`, and each writer of a definition in the workbench, which must keep the key. A fixed ID needs no schema change, and `Image` already uses a fixed ID.
 
-Cost of a later change: low. A renderer can also accept a later key next to the ID. A person who removes the type and makes a new type `Position` in the workbench gets a new random ID, and the entity draws in the flow. The guide topic says this.
+Cost of a later change: low. A renderer can also accept a later key next to the ID. A person who removes the type and makes a new type `Position` in the workbench gets a new random ID, and the entity draws in the flow.
+
+No tool makes a component type with a fixed ID: `addComponentType` of the agent gives a new random ID. An older project (AC7) has no type `Position`. To get the type, the person copies the definition file of "Examples" into `product/model/definitions/`. The guide topic `model-contract` tells the agent: "Do not make a type `Position` with `addComponentType`. When the product has no type with the ID `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`, tell the person to copy the definition file of the type `Position` into `product/model/definitions/`." `designer-guide.md` gives the text of that file and the step.
 
 ### D2: The constants and the read are in core
 
@@ -52,6 +54,7 @@ In `Renderer`, for each top-level entity (not held, `path` empty) with a positio
 - The box has no `z-index`. Boxes paint in the order of the elements, so the later entity of the list is on top. Positioned boxes paint above the views in the flow (CSS order). The guide topic says this.
 - A held entity draws in the picture of its holder with no box, also with a `Position`.
 - The `data-wishem-*` attributes of each component wrapper stay as they are.
+- When a `Position` is added, removed, enabled, or disabled, the component wrappers change parent. React mounts the views of the entity again: the local state and the focus of a view are lost. The guide topic `view-api` says this.
 
 ### D4: The page of a build is the containing block
 
@@ -133,6 +136,10 @@ No workbench component and no design token changes. The style guide does not cha
 - Only the agent that has the one UI test run runs a `test:ui` or Playwright command. Other agents report "not run: no UI slot".
 - Each new UI test runs 5 times on the final code of its task. The report has the result line of each run.
 - A UI test starts its servers on ports that the `test:ui` task selects. It uses no port of `docs/flow/ports.md` and no port from 4771 to 4773.
+- Each wait has its own limit, at least 3 times the expected time. The sum of the limits of the longest test is less than `test.setTimeout`, and a comment gives the count of waits (as `stage-fit.guide.spec.ts:8`).
+- Expected times: the first box moves within 2 s after Start (limit 10 s); a new value in the state file moves the box within 2 s (limit 10 s); the build and the start of the page server take less than 60 s (limit 180 s).
+- `position.page.ui.test.ts` stops the server of the build in a `finally` and checks its exit with a limit (as `motion.page.ui.test.ts:58`).
+- `position.guide.spec.ts` restores the files that it wrote in a `finally`, so `stage-fit.guide.spec.ts` on the same server starts from its own state.
 - A placement test measures the offset of the box of a view from the origin element (the stage picture, or `#root-views`) with `getBoundingClientRect`, within 1 px, and divides by the scale factor on the stage.
 
 ## Risks / Trade-offs
