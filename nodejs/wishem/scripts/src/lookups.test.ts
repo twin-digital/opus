@@ -224,3 +224,85 @@ describe('createLookups with an image-list prop', () => {
     expect(propsOf(undefined)).toBeUndefined()
   })
 })
+
+describe('assetComponent', () => {
+  const IMAGE = 'ct_7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d'
+  const BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  const PROMPT = 'fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const PROMPT_2 = 'fld_3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f'
+  const TAGS = 'fld_4d5e6f7a-8b9c-4d0e-8f2a-3b4c5d6e7f8a'
+  const A = 'a_11111111-1111-4111-8111-111111111111'
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+
+  const imageModel = (
+    fields: Record<string, unknown>,
+    { enabled = true, componentEnabled = true, type = IMAGE } = {},
+  ): Model =>
+    ({
+      definitions: [
+        {
+          id: IMAGE,
+          label: 'Image',
+          fields: [
+            { id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+            { id: PROMPT, label: 'prompt', type: 'string' },
+            { id: PROMPT_2, label: 'prompt', type: 'string' },
+            { id: TAGS, label: 'tags', type: 'reference-list' },
+          ],
+        },
+      ],
+      entities: [],
+      assets: [{ id: A, enabled, components: [{ id: 'c_i', type, enabled: componentEnabled, fields }] }],
+    }) as Model
+  const read = (model: Model, asset = A) => createLookups(model, () => undefined).assetComponent(asset, IMAGE)
+
+  it('gives the component with its fields by label, frozen', () => {
+    const result = read(imageModel({ [BYTES]: H1, [PROMPT]: 'a small red fox' }))
+    expect(result).toEqual({
+      id: 'c_i',
+      asset: A,
+      componentType: IMAGE,
+      fields: { bytes: H1, prompt: 'a small red fox' },
+    })
+    expect(Object.isFrozen(result)).toBe(true)
+    expect(Object.isFrozen(result?.fields)).toBe(true)
+  })
+
+  it('freezes a copy of a list value', () => {
+    const tags = ['e_x']
+    const value = read(imageModel({ [TAGS]: tags }))?.fields.tags
+    expect(value).toEqual(['e_x'])
+    expect(Object.isFrozen(value)).toBe(true)
+    expect(Object.isFrozen(tags)).toBe(false)
+  })
+
+  it('gives no key for a field with no value', () => {
+    expect(Object.keys(read(imageModel({ [BYTES]: H1 }))?.fields ?? {})).toEqual(['bytes'])
+  })
+
+  it('gives the value of the first of two fields with one label', () => {
+    expect(read(imageModel({ [PROMPT]: 'first', [PROMPT_2]: 'second' }))?.fields).toEqual({ prompt: 'first' })
+    expect(read(imageModel({ [PROMPT_2]: 'second' }))?.fields).toEqual({})
+  })
+
+  it('gives the first enabled component of the type', () => {
+    const model = imageModel({})
+    const components = [
+      { id: 'c_off', type: IMAGE, enabled: false, fields: {} },
+      { id: 'c_on', type: IMAGE, enabled: true, fields: {} },
+      { id: 'c_late', type: IMAGE, enabled: true, fields: {} },
+    ]
+    expect(read({ ...model, assets: [{ id: A, enabled: true, components }] })?.id).toBe('c_on')
+  })
+
+  it.each([
+    ['the ID of no asset', imageModel({}), 'a_none'],
+    ['a disabled asset', imageModel({}, { enabled: false }), A],
+    ['an asset whose component of the type is disabled', imageModel({}, { componentEnabled: false }), A],
+    ['an asset with no component of the type', imageModel({}, { type: PLAIN }), A],
+    ['an asset of a different model', model, A],
+    ['a model with no assets key', { definitions: [], entities: [] } as unknown as Model, A],
+  ])('gives no value for %s', (_name, source, asset) => {
+    expect(read(source, asset)).toBeUndefined()
+  })
+})

@@ -170,6 +170,35 @@ describe('runTask and the declared secrets', () => {
 })
 
 describe('runTask', () => {
+  it('reads the Image of an asset of its workbench model with assetComponent', async () => {
+    const IMAGE_TYPE = 'ct_44444444-4444-4444-8444-444444444444'
+    const BYTES = 'fld_66666666-6666-4666-8666-666666666666'
+    const A = 'a_11111111-1111-4111-8111-111111111111'
+    const withAsset: Model = {
+      ...workbench,
+      definitions: [
+        ...workbench.definitions,
+        { id: IMAGE_TYPE, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      assets: [
+        { id: A, enabled: true, components: [{ id: 'c_i', type: IMAGE_TYPE, enabled: true, fields: { [BYTES]: H1 } }] },
+      ],
+    }
+    let seen: unknown
+    const outcome = await runTask(
+      scriptOf(
+        asTask((_props, context) => {
+          seen = context.assetComponent(A, IMAGE_TYPE)
+          return Promise.resolve(undefined)
+        }),
+      ),
+      { ...request, state: { store: withAsset, product } },
+      servicesOf(),
+    )
+    expect(outcome).toEqual({ result: undefined })
+    expect(seen).toEqual({ id: 'c_i', asset: A, componentType: IMAGE_TYPE, fields: { bytes: H1 } })
+  })
+
   it('gives the context keys of a task and no handle on the hub', async () => {
     let keys: string[] = []
     await run(
@@ -180,6 +209,7 @@ describe('runTask', () => {
     )
     expect(keys).toEqual(
       [
+        'assetComponent',
         'bytes',
         'component',
         'components',

@@ -234,6 +234,7 @@ export const runTask = async (
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
     entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
+    assetComponent: (asset: Id, componentType: Id) => lookups.assetComponent(asset, componentType),
     // A process boundary loses the null prototype and the freeze of the values.
     event: 'values' in event ? Object.freeze({ type: event.type, values: frozenValues(event.values) }) : event,
     self,

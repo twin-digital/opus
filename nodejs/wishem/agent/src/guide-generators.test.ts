@@ -71,6 +71,7 @@ describe('the pattern of a generator', () => {
       expect(pattern, word).toContain(word)
     }
     expect(pattern).toContain('the secret `pixellab`')
+    expect(body).toContain('`assetComponent`')
     expect(pattern).toContain('a workbench asset with an image component and a Generation component')
   })
 
@@ -90,7 +91,7 @@ describe('the pattern of a generator', () => {
       'The push writes the bytes and each other field of the image component of the result that the target component also has, with the same name and type.',
     )
     expect(pattern).toContain(
-      'An item of a list holds only the hash, so the push of a list and the push of a select step write only `bytes`.',
+      'An item of a list holds only the hash, so the push of a list writes only the items. A select step reads the image component of the candidate of its item, and pushes the other fields.',
     )
   })
 
@@ -132,6 +133,19 @@ describe('the select step of the topic generators', () => {
     expect(section).toContain('With no item that has no note `dropped`')
     expect(section).toContain(`the task fails with \`${EMPTY_LIST}\``)
     expect(section).toContain('The product asset keeps its image.')
+  })
+
+  it('says what the select step pushes', () => {
+    const section = sectionOf('The select step')
+    expect(section).toContain(
+      'The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds the same names.',
+    )
+    expect(section).toContain(
+      'Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`.',
+    )
+    expect(section).toContain(
+      'An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes`. The target keeps its other fields, because a task cannot clear a field.',
+    )
   })
 
   it('refers to the topic image-filters', () => {
@@ -204,8 +218,33 @@ describe('the calls of the topic generators', () => {
 
   it('give the generator and the select step their requirements', () => {
     const requiresOf = (number: number) => argumentsOf(number).fields?.find(({ label }) => label === 'target')?.requires
-    expect(requiresOf(4)).toEqual([{ name: 'bytes', type: 'bytes', accept: 'image/*' }])
+    expect(requiresOf(4)).toEqual([
+      { name: 'bytes', type: 'bytes', accept: 'image/*' },
+      { name: 'prompt', type: 'string' },
+    ])
     expect(requiresOf(5)).toEqual([{ name: 'images', type: 'image-list' }])
+  })
+
+  it.each([
+    [1, 'image/*'],
+    [2, 'image/png'],
+  ])('give the image type of call %i the fields bytes and prompt', (number, accept) => {
+    expect(argumentsOf(number).fields).toEqual([
+      { label: 'bytes', type: 'bytes', accept: [accept] },
+      { label: 'prompt', type: 'string' },
+    ])
+  })
+
+  it('give the same fields in the section of the types', () => {
+    const rows = sectionOf('The types').split('\n')
+    const images = rows.filter((row) => row.startsWith('| `Image`'))
+    expect(images).toHaveLength(2)
+    for (const row of images) {
+      expect(row).toContain('`prompt` (`string`)')
+    }
+    expect(rows.find((row) => row.startsWith('| `Latest`'))).toContain(
+      'requires `bytes` of the type `bytes` that accepts `image/*`, and `prompt` of the type `string`',
+    )
   })
 
   it('take each value of an earlier result from a call before it', () => {
@@ -231,10 +270,10 @@ describe('the calls of the topic generators', () => {
   it('say when to skip an image type, and to replace the address of the fake service', () => {
     const section = sectionOf('The calls')
     expect(section).toContain(
-      'Skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*`.',
+      'Skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*` and a field `prompt` of the type `string`.',
     )
     expect(section).toContain(
-      'Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png`.',
+      'Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png` and a field `prompt` of the type `string`.',
     )
     expect(section).toContain('The address in call 10 is the address of a fake image service for a test.')
     expect(section).toContain('For a real generator, replace it with the address of the service.')
@@ -243,7 +282,7 @@ describe('the calls of the topic generators', () => {
   it('give each writeScript its wish, and no wish from the panel of the type', () => {
     expect([6, 8].map((number) => argumentsOf(number).wish)).toEqual([
       'The generator asks the image service for a batch of images of its prompt, keeps each image as a candidate, and pushes the list of its list setting into the next step.',
-      'The select step keeps the latest image of its list and pushes it into the image of the product.',
+      'The select step keeps the latest image of its list and pushes it, with its prompt, into the image of the product.',
     ])
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Generator` gives no `wish`.')
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Latest` gives no `wish`.')
@@ -283,6 +322,7 @@ const TYPE_OF_CONSTANT = new Map([
   ['PRODUCT_IMAGE', ['product', 'Image']],
   ['IMAGE', WORKBENCH_IMAGE],
   ['IMAGE_BYTES', WORKBENCH_IMAGE],
+  ['IMAGE_PROMPT', WORKBENCH_IMAGE],
   ['GENERATION', GENERATION_TYPE],
   ['PROMPT', GENERATION_TYPE],
   ['SETTINGS', GENERATION_TYPE],
