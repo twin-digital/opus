@@ -5,7 +5,7 @@
 // It prints one line: `LAND <pr> merged[; rerun <n>: <checks>]; after-merge ok; run <id> <green|cancelled>; log <path>` (exit 0), or a line
 // with `NOT merged`, `after-merge FAILED`, `run <id> FAILED: <jobs>; ci log <folder>`, `run <id> not finished`, or
 // `run <id> watch failed: <error>`, or `FAILED: <error>` for an unexpected error (exit 1).
-// Each give-up path ends with exit code 1 and this one line, so that the background task notification wakes the lead. The full output is in /workspace/.agent/wishem/land/<pr>.log.
+// Each give-up path ends with exit code 1 and this one line. The full output is in /workspace/.agent/wishem/land/<pr>.log.
 // The folder /workspace/.agent/wishem/land/ci/<run>/ holds the log of each failed job of the run of `main`.
 // --no-issue: the pull request has no issue with a board item. Only the merge runs.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -39,16 +39,16 @@ const watchMain = async (run, deps, log) => {
   try {
     result = await deps.watch(run)
   } catch (error) {
-    result = { state: 'watch failed', jobs: [oneLine(String(error.stderr ?? error.message))], lines: [] }
+    result = { state: 'watch failed', jobs: [oneLine(String(error?.stderr ?? error?.message ?? error))], lines: [] }
   }
-  log.push(`run ${run} ${result.state}`, ...result.lines)
+  log.push(`run ${run} ${result.state}`, ...(Array.isArray(result.lines) ? result.lines : []))
   if (result.state === 'green' || result.state === 'cancelled')
     return { text: `; run ${run} ${result.state}`, ok: true }
   if (result.state === 'not finished') return { text: `; run ${run} not finished`, ok: false }
   const jobs = Array.isArray(result.jobs) ? result.jobs : []
   const where = result.dir === undefined ? '' : `; ci log ${result.dir}`
   const state = result.state === 'failed' ? 'FAILED' : result.state
-  return { text: `; run ${run} ${state}: ${jobs.join(', ')}${where}`, ok: false }
+  return { text: `; run ${run} ${state}${jobs.length > 0 ? `: ${jobs.join(', ')}` : ''}${where}`, ok: false }
 }
 
 /**
@@ -60,7 +60,7 @@ export const land = async (argv, overrides = {}) => {
     return await landSteps(argv, overrides)
   } catch (error) {
     const pr = argv[0] ?? '?'
-    return { output: `LAND ${pr} FAILED: ${oneLine(String(error.stderr ?? error.message ?? error))}`, code: 1 }
+    return { output: `LAND ${pr} FAILED: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`, code: 1 }
   }
 }
 
@@ -81,7 +81,7 @@ const landSteps = async (argv, overrides) => {
   try {
     merged = await deps.merge(pr, { log: (line) => log.push(line) })
   } catch (error) {
-    log.push(`merge-when-green failed: ${oneLine(String(error.stderr ?? error.message))}`)
+    log.push(`merge-when-green failed: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`)
   }
   log.push(`${pr} merged=${merged}`)
   const reruns = log.filter((line) => line.startsWith('rerun of the failed jobs of run '))
@@ -93,7 +93,7 @@ const landSteps = async (argv, overrides) => {
   try {
     after = await deps.after(argv)
   } catch (error) {
-    after = { output: `after-merge: ${oneLine(String(error.stderr ?? error.message))}`, code: 1 }
+    after = { output: `after-merge: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`, code: 1 }
   }
   const lines = after.output.split('\n').filter((line) => line !== '')
   log.push(...lines)

@@ -186,7 +186,7 @@ test('a watch result with an unknown state and no jobs ends with exit code 1 and
   const result = await land(ARGS, deps)
   assert.equal(result.code, 1)
   assert.equal(result.output.split('\n').length, 1)
-  assert.match(result.output, /run 555 timeout: ; log /)
+  assert.match(result.output, /run 555 timeout; log /)
 })
 
 test('a merge that is not done, a failed watch, and a failed after-merge each end with exit code 1', async () => {
