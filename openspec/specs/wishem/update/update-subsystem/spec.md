@@ -1054,6 +1054,15 @@ When a rewind changes the digest of the code of the state, each earlier digest o
 - **WHEN** after that rewind a load with a digest ends that the code of the state never had
 - **THEN** the port sends `update/reload` with that load
 
+### Requirement: A load of a process that does not run is not the last load
+
+A host can tell the scripts port whether the process of a load runs after that load. When it does not run, the port SHALL keep the earlier last load.
+
+#### Scenario: A restart with no switch
+
+- **WHEN** a port has the last load of the version 2, a restart gives a load of the version 3, the hub does not apply it, the new process does not run, and a client rewinds
+- **THEN** the port sends no `update/reload` with the version 3
+
 ### Requirement: A library can hold chosen versions
 
 The package `update` SHALL make a library from a map of versions and sets. The library SHALL give no set for a version that the map does not have, also when a later version exists. The version of an added set SHALL be one more than the last version.
