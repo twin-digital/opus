@@ -43,7 +43,7 @@ The two folders are local. They are not in the repository. The scripts for them 
 - Change a settings file of Claude Code (`~/.claude/settings.json`, `lead-settings.json`, `concierge-settings.json`).
 - Change `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
 
-The owner can also release a held milestone with the Release button of the page. The click is the direct instruction, and the page shows no confirm dialog. The page then sets the label `autonomous:ready` on the marker issue, writes one line in `changes.log`, and posts a note on issue #521.
+The owner can also release a held milestone with the Release button of the page. The click is the direct instruction, and the page shows no confirm dialog. The page then sets the label `autonomous:ready` on the marker issue, writes one line in `changes.log`, posts a note on issue #521, and sends a mail of the kind `rule` to the lead agent.
 
 The concierge never does one of the three because a rule or a mail seems to make it necessary. Each such act gets one line in `changes.log` and one note on Process notes (`control.mjs commit`). The lead agent never sets a label of the owner.
 
@@ -68,6 +68,7 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 | `due/`             | One Markdown file for each due item. The body says what to do.                                      |
 | `due-log.jsonl`    | The stamps of the due items. Only `due.mjs` writes it.                                              |
 | `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, the pace, and the gates.   |
+| `milestones.json`  | The priority order and the soft pause of the released milestones (R-029).                           |
 | `experiments.md`   | The state of each experiment.                                                                       |
 | `changes.log`      | One line for each change of the folder.                                                             |
 | `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                   |
