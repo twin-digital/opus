@@ -4,7 +4,7 @@
 
 ### Requirement: A product construct starts again after an install
 
-When a load of the product scripts finds a package of the product whose slot folder the product construct process does not read, the product construct SHALL start again in a new process when no task runs and the part `update` holds no fault. The terminal SHALL show `wishem: construct <id> started again in the process <pid> to load <names>.` A play-test launch SHALL NOT start again.
+When a load of the product scripts finds a package of the product whose slot folder the product construct process does not read, or a package that `product/node_modules` links and whose installed version changed after the start of the process, the product construct SHALL start again in a new process when no task runs and the part `update` holds no fault. The terminal SHALL show `wishem: construct <id> started again in the process <pid> to load <names>.` A play-test launch SHALL NOT start again.
 
 #### Scenario: A package added to the product
 
@@ -15,6 +15,11 @@ When a load of the product scripts finds a package of the product whose slot fol
 
 - **WHEN** `play` loaded `noise` 1.0.0 at its start, an install changes `noise` to 2.0.0, and a person then saves `Count.ts`
 - **THEN** `play` has a new process id, and the scripts import `noise` 2.0.0
+
+#### Scenario: A changed version in a slot that play reads
+
+- **WHEN** the read paths of `play` hold the slot of `noise` 2.0.0 or `node_modules/.pnpm`, `play` loaded `noise` 1.0.0, an install changes `noise` to 2.0.0, and a person then saves `Count.ts`
+- **THEN** `play` has a new process id, the terminal shows the line with `noise`, and the scripts import `noise` 2.0.0
 
 #### Scenario: An install that adds no package of the product
 

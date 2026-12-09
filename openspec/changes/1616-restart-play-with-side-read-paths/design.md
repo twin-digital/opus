@@ -48,7 +48,7 @@ Decision: one change. The outline has 7 tasks, not more than 9. The one part tha
 
 ### D3. When play starts again
 
-The product construct process sends `{ t: 'scanned' }` to the launcher after each scan of its watch that loaded the folder (a load that succeeded or failed; a scan that ends at step 1 of the watch sends nothing). At `scanned`, the launcher runs `outsideLinks(root)` (a link out of the project gives no restart: the workbench stops as today) and `missingPackages(scriptPackages(folder), readPaths)`. When the names are not empty, they become the pending names of the construct. With `readPaths.all`, the names are always empty.
+The product construct process sends `{ t: 'scanned' }` to the launcher after each scan of its watch that loaded the folder (a load that succeeded or failed; a scan that ends at step 1 of the watch sends nothing). At `scanned`, the launcher runs `outsideLinks(root)` (a link out of the project gives no restart: the workbench stops as today) and `packagesForNewProcess(scriptPackages(folder), readPaths, versions)`, where `versions` is `linkedVersions(scriptPackages(folder))` that the launcher records at each launch of a product construct process (also for N at a restart). When the names are not empty, they become the pending names of the construct. A package that `product/node_modules` links with a version that differs from `versions` is a pending name also with `readPaths.all` or when play already reads its slot, because Node.js keeps the module of the earlier version (#1714).
 
 The launcher calls `hooks.onRestartWanted(names)` when pending names exist and each condition is true:
 
@@ -180,7 +180,7 @@ sequenceDiagram
   participant N as new process
   participant S as stage
   O->>L: scanned
-  L->>L: missingPackages not empty, no task, no fault
+  L->>L: packagesForNewProcess not empty, no task, no fault
   L->>M: onRestartWanted(names)
   M->>L: restart() (in the chain)
   L->>N: fork, start { restart }
