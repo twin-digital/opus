@@ -41,3 +41,4 @@ Plan of #1616, draft PR #1632.
 - Task 5: done (4da487592, fix 1c582c538). Re-review clean except T5-M2 (follow-up #1752). `RestartResult` with `ok: true` has `subscribe`.
 - For the final review (spec text): three spec scenarios say "saves `Count.ts`", but a save with no text change does nothing in `play` (D3).
 - Seen in Task 5, a gap of the plan: when the earlier process does not thaw, the terminal shows "The earlier process runs." and then `failed`.
+- Task 6: done (a3f3cfcf0, fix f54f5cb99). Re-review clean. Restart time in the UI test: about 730 ms from the save to the new link. `e2e-server.ts` calls `ensurePackageFolders` now.

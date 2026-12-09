@@ -16,3 +16,7 @@ T5-I1 | I | Events of the new process before the swap are lost | fixed | restart
 T5-M1 | M | No test fails without two resets of the swap | fixed | tests added, re-reviewed
 T5-M2 | M | Some test waits have no limit of their own | deferred | follow-up #1752 for the older tests, other waits fixed
 T5-M3 | M | A load before the launch resolves calls no onLoaded | fixed | early result reported at activate, re-reviewed
+T6-I1 | I | The test reads the picture and the note at one instant | fixed | whole down time counted, re-reviewed
+T6-M1 | M | The test server has no product node_modules folder | fixed | ensurePackageFolders added, D2 line asserted
+T6-M2 | M | Some waits of the new test have no own limit | fixed | limits added, re-reviewed
+T6-M3 | M | The architecture row says an added package always restarts | fixed | text corrected, re-reviewed
