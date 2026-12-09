@@ -19,3 +19,5 @@ T4-M5 | M | no test for serves no port; runs no task has no break test | deferre
 T5-I1 | I | no result line for each of five runs of the new tests | fixed | ten run lines, all pass (T5-fixer.txt)
 T5-M1 | M | mkdirSync of product/tests outside try block in workbench.ts | deferred | follow-up: spec names no error text for a file at that path
 T5-M2 | M | build test has no failing run before code | deferred | follow-up: D9 needs no code; break proof is in prose
+T6-M1 | M | replaced flag of keepPlayTest uses a snapshot from before the run | deferred | follow-up: only a change during the run matters
+T6-M2 | M | keepPlayTest sends an input when the file text is unchanged, no test | deferred | follow-up: spec is silent

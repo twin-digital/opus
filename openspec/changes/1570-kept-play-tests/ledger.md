@@ -11,3 +11,4 @@ UI run steps: none planned in tasks 1 to 9 (no `test:ui`). Each UI run step that
 - [x] T4 done (review 1I 5M; I1 fixed by evidence only, no re-review; minors deferred; UI run needed: look at containers-light.svg arrow of wishem test, lane x 530). Open for the lead: M1 exit 130, M2 WISHEM_TEST_PROCESS_LINES, M3 FAIL lines per failure (spec text versus code). Task 5 note: workbench-archive usage.ts lacks the wishem test line.
       Sublead run 1 ends after 4 tasks. Next: T5.
 - [x] T5 done (review 1I 2M; I1 fixed by evidence only, no re-review; minors deferred; UI run: none). Note: D8 in design.md read as "implement D8", not edited. Sublead run 2 (tasks 5 to 9).
+- [x] T6 done (review 0C 0I 2M, minors deferred; UI run: none). Known: system-prompt.test.ts fails for the four new tools until T7.2 edits prompt/system.md. start.ts already had folders.product.tests.
