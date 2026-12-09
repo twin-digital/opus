@@ -90,6 +90,26 @@ describe('addComponentType', () => {
   })
 })
 
+describe('addComponentType with smooth', () => {
+  it('keeps smooth on the number field only', async () => {
+    const f = await start()
+    const result = values(
+      await addComponentType(toolContext(f.hub), {
+        target: 'product',
+        label: 'Ball',
+        fields: [
+          { label: 'x', type: 'number', smooth: true },
+          { label: 'name', type: 'string' },
+        ],
+      }),
+    )
+    const ball = definitionsOf(f).find((definition) => definition.id === result.componentType)
+    expect(ball?.fields).toHaveLength(2)
+    expect(ball?.fields[0]).toMatchObject({ label: 'x', type: 'number', smooth: true })
+    expect(ball?.fields[1]).toEqual({ id: ball?.fields[1]?.id, label: 'name', type: 'string' })
+  })
+})
+
 describe('addField', () => {
   it('adds a bytes field with accept, and an asset field with requires', async () => {
     const f = await start()
@@ -119,6 +139,40 @@ describe('addField', () => {
       { id: picture.field, label: 'picture', type: 'bytes', accept: ['image/*'] },
       { id: sheet.field, label: 'sheet', type: 'asset', requires: COUNTER },
     ])
+  })
+
+  it('adds a smooth number field', async () => {
+    const f = await start()
+    const result = values(
+      await addField(toolContext(f.hub), {
+        target: 'product',
+        componentType: COLOR,
+        label: 'x',
+        type: 'number',
+        smooth: true,
+      }),
+    )
+    expect(result.field).toMatch(ID_RULE('fld'))
+    const color = definitionsOf(f).find((definition) => definition.id === COLOR)
+    expect(color?.fields.at(-1)).toEqual({ id: result.field, label: 'x', type: 'number', smooth: true })
+  })
+
+  it('refuses a smooth string field with the problem of the store', async () => {
+    const f = await start()
+    const result = await addField(toolContext(f.hub), {
+      target: 'product',
+      componentType: COLOR,
+      label: 'name',
+      type: 'string',
+      smooth: true,
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toMatch(/^The store refused the change\.\n- /)
+      expect(result.text).toContain('smooth')
+      expect(result.text).toContain('number')
+    }
+    expect(f.hub.record()).toEqual([])
   })
 
   it('refuses a bytes field with no accept with the problem of the store', async () => {

@@ -7,13 +7,17 @@
 //   limits                             the limits
 //   limit <path> <value> --by <who>    set one value, for example: limit caps.total 8 --by owner
 //   switch <hold|hook-off> <on|off> --by <who>
-//   check                              the faults of the folder (exit 1 when one exists)
+//   gates                              each gate with its current values and its switch
+//   check                              the faults of the folder (exit 1 when one exists), and one line `DIFFERS ...`
+//                                      for each number of limits.json that differs from autonomous-flow.md
 //   commit --by <who> <what>           record a change that was made by hand: the log line and the #521 note
 //   note <text>                        post one note on #521 (it waits in pending-notes/ when GitHub does not answer)
 //   notes-flush                        post the notes that wait
 import { parseArgs } from 'node:util'
 import { list } from './frontmatter.mjs'
 import * as lib from './control-lib.mjs'
+import { gateLines } from './gates.mjs'
+import { flowDifferences, loadLimits, readFlowFile } from './limits.mjs'
 import { dispatchRole } from './role.mjs'
 
 const { values: flag, positionals } = parseArgs({
@@ -95,9 +99,11 @@ const commands = {
     lib.setSwitch(rest[0], rest[1] === 'on', who)
     console.log(`${rest[0]} ${rest[1]}; note ${lib.commit(who, `switch ${rest[0]} ${rest[1]}`)}`)
   },
+  gates: () => console.log(gateLines().join('\n')),
   check: () => {
     const faults = lib.checkControl()
     console.log(faults.length === 0 ? 'CONTROL ok' : faults.join('\n'))
+    for (const line of flowDifferences(loadLimits().limits, readFlowFile())) console.log(line)
     process.exitCode = faults.length === 0 ? 0 : 1
   },
   commit: () => console.log(`note ${lib.commit(by(), rest.join(' ') || fail('give the text of the change'))}`),
@@ -112,7 +118,9 @@ const commands = {
   },
 }
 if (!(command in commands))
-  fail('usage: node control.mjs <rules|rule|rule-add|rule-expire|limits|limit|switch|check|commit|note|notes-flush>')
+  fail(
+    'usage: node control.mjs <rules|rule|rule-add|rule-expire|limits|limit|switch|gates|check|commit|note|notes-flush>',
+  )
 try {
   commands[command]()
 } catch (error) {

@@ -26,7 +26,7 @@ export const LIMIT_HINTS = {
   'caps.uiRuns':
     'The most UI test runs (test:ui or Playwright) at one time. The lead gives the run to one agent by name.',
   heavySlots:
-    'How many lint, type check, test, and build commands run at one time through heavy.mjs. Today the file heavy-slots holds the value that applies.',
+    'The most lint, type check, test, and build commands that run at one time through heavy.mjs, from 1 to 4. The file heavy-slots can give a lower number.',
   testWorkers: 'The most vitest workers of one test run.',
   'stops.anonPct': 'No dispatch when the anon memory of the container is at or above this percent of its limit.',
   'stops.memoryPsi':
@@ -40,6 +40,12 @@ export const LIMIT_HINTS = {
   'pace.weekEnd': 'The time (UTC) at which the weekly token limit must be used up.',
   'notify.mailToOwner': 'true: each mail to the concierge also sends a notice to your phone.',
   'ui.port': 'The port of this page. A change applies at the next start of the page.',
+  'gates.G1': 'true: a final-review dispatch needs a gate record "pass" of review-gate.mjs for the head commit.',
+  'gates.G2':
+    'true: a fixer dispatch that names a Critical or Important finding needs a rulings file of the change, or a line No-ruling in the brief.',
+  'gates.G3': 'true: land.mjs needs a rulings file for the close of an issue of the milestone [WSH] CI Stability.',
+  'gates.G4':
+    'true: the hook refuses an Edit, a Write, a MultiEdit, or a NotebookEdit of the lead session in the control folder.',
 }
 
 const alive = (name) =>

@@ -35,9 +35,14 @@ export interface ResultFile {
   readonly stepMs: number
   readonly counts: Counts
   /**
-   * Milliseconds for each measured tick. A tick case: `main` has one link client, and `second` has none.
+   * Milliseconds. A tick case: `main` has the tick time with one link client, and `second` has the tick time with
+   * no client. A frame case: `main` has the tick commit of each valid tick, and `second` has the frame commits.
    */
   readonly samples: { readonly main: readonly number[]; readonly second: readonly number[] }
+  /**
+   * Logical pixels between two frames. Empty for a tick case.
+   */
+  readonly motion: readonly number[]
   readonly notValid: number
   readonly environment: Environment
   /**

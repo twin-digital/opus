@@ -11,9 +11,9 @@ export interface TickStamp {
    */
   readonly at: number
   /**
-   * The new `x` of the first mover. No value: the message does not give it.
+   * The new `frame` of the first mover. No value: the message does not give it.
    */
-  readonly x: number | undefined
+  readonly frame: number | undefined
 }
 
 /**
@@ -33,7 +33,7 @@ export const moverPath = (model: Model, component: Id, field: Id): MoverPath => 
 // Anchored at the start, so that the type of the input is the only type that can match.
 const TICK = /^\{"t":"applied","input":\{"seq":(\d+),"source":"[^"]*","type":"time\/advance"/
 
-const xPattern = ({ entity, component, field }: MoverPath): RegExp => {
+const fieldPattern = ({ entity, component, field }: MoverPath): RegExp => {
   const place = ['store', 'p', 'entities', 'p', entity, 'p', 'components', 'p', component, 'p', 'fields', 's']
   const open = place.map((key) => `"${String(key)}":\\{`).join('')
   return new RegExp(`${open}(?:[^{}]*,)?"${field}":(-?[\\d.]+)`)
@@ -49,15 +49,15 @@ export const stampSocket = <Socket extends WebSocketLike>(
   onTick: (stamp: TickStamp) => void,
   now: () => number = () => performance.now(),
 ): Socket => {
-  const pattern = xPattern(path)
+  const pattern = fieldPattern(path)
   socket.addEventListener('message', ({ data }) => {
     const tick = typeof data === 'string' ? TICK.exec(data) : null
     if (tick === null) {
       return
     }
     const at = now()
-    const x = pattern.exec(data as string)?.[1]
-    onTick({ seq: Number(tick[1]), at, x: x === undefined ? undefined : Number(x) })
+    const frame = pattern.exec(data as string)?.[1]
+    onTick({ seq: Number(tick[1]), at, frame: frame === undefined ? undefined : Number(frame) })
   })
   return socket
 }

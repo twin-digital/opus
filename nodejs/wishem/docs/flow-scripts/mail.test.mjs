@@ -1,5 +1,6 @@
 // Usage: node --test mail.test.mjs
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -95,4 +96,51 @@ test('an ack whose note says work waits is refused unless the note names an open
   const waiting = mail(dir, 'read', '--as', 'lead').out
   assert.ok(waiting.includes(ids[0]) && waiting.includes(ids[1]))
   assert.ok(!waiting.includes(ids[2]) && !waiting.includes(ids[3]) && !waiting.includes(ids[4]))
+})
+
+test('the notice to the owner goes once for each interval, and a now mail starts a new interval', () => {
+  const dir = fresh()
+  const limits = join(dir, 'control/limits.json')
+  const setNotify = (notify) => writeFileSync(limits, JSON.stringify({ notify }))
+  const env = { ...process.env, WISHEM_STATE_DIR: dir, WISHEM_NOTIFY_LOG: join(dir, 'notices.log') }
+  delete env.WISHEM_NO_NOTIFY
+  const send = (text, ...extra) =>
+    spawnSync(
+      process.execPath,
+      [join(here, 'mail.mjs'), 'send', '--from', 'lead', '--to', 'concierge', '--kind', 'notice', ...extra, text],
+      { encoding: 'utf8', env },
+    )
+  const notices = () =>
+    existsSync(env.WISHEM_NOTIFY_LOG) ? readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8').trim().split('\n') : []
+  const state = join(dir, 'mail/notify-state.json')
+  const ago = (minutes) => JSON.stringify({ last: new Date(Date.now() - minutes * 60_000).toISOString() })
+  const last = () => Date.parse(JSON.parse(readFileSync(state, 'utf8')).last)
+  setNotify({ mailToOwner: true, minIntervalMinutes: 60, urgentBypass: true })
+  send('One.')
+  send('Two.')
+  send('Three.')
+  assert.deepEqual(notices(), ['1 item waits in the concierge'])
+  writeFileSync(state, ago(61))
+  send('Four.')
+  assert.deepEqual(notices(), ['1 item waits in the concierge', '4 items wait in the concierge'])
+  send('Five.')
+  assert.equal(notices().length, 2)
+  writeFileSync(state, ago(59))
+  const before = last()
+  send('Urgent.', '--priority', 'now')
+  assert.equal(notices().length, 3)
+  assert.equal(notices()[2], '6 items wait in the concierge')
+  assert.ok(last() > before + 30 * 60_000, 'the notice starts a new interval')
+  send('Six.')
+  assert.equal(notices().length, 3)
+  setNotify({ mailToOwner: true, minIntervalMinutes: 60, urgentBypass: false })
+  send('Urgent two.', '--priority', 'now')
+  assert.equal(notices().length, 3)
+  setNotify({ mailToOwner: false, minIntervalMinutes: 60, urgentBypass: true })
+  send('Urgent three.', '--priority', 'now')
+  assert.equal(notices().length, 3)
+  setNotify({ mailToOwner: true, minIntervalMinutes: 0 })
+  send('Seven.')
+  send('Eight.')
+  assert.equal(notices().length, 5)
 })
