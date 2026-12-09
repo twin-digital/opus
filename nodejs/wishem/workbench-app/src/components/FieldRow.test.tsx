@@ -507,14 +507,62 @@ describe('FieldRow', () => {
       expect(area()?.readOnly).toBe(false)
     })
 
-    it('keeps the choice of a check box after a rejection', async () => {
+    it('shows the value of the model in a check box after a rejection', async () => {
       draw({ field: on, value: false, onChange: () => Promise.resolve(rejected('No.')) })
       act(() => {
         box()?.click()
       })
       await flush()
-      expect(box()?.checked).toBe(true)
+      expect(box()?.checked).toBe(false)
       expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+
+    it('shows the value of the model in a check box when onChange rejects', async () => {
+      draw({ field: on, value: true, onChange: () => Promise.reject(new Error('boom')) })
+      act(() => {
+        box()?.click()
+      })
+      await flush()
+      expect(box()?.checked).toBe(true)
+      expect(errors).toHaveBeenCalledOnce()
+      errors.mockClear()
+    })
+
+    it.each<[string, FieldDefinition]>([
+      ['reference', target],
+      ['component', { id: 'f_part', label: 'part', type: 'component' }],
+    ])('shows the value of the model in a %s select after a rejection', async (_name, field) => {
+      draw({
+        field,
+        value: 'e_a',
+        options,
+        groups: [{ options }],
+        onChange: () => Promise.resolve(rejected('No.')),
+      })
+      choose('e_b')
+      await flush()
+      expect(select()?.value).toBe('e_a')
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+
+    it('shows No value again in a select with no value after a rejection', async () => {
+      draw({ field: target, value: undefined, options, onChange: () => Promise.resolve(rejected('No.')) })
+      choose('e_b')
+      await flush()
+      expect(select()?.value).toBe('')
+    })
+
+    it('puts a backslash before each quote and backslash of a refused text in the alert', async () => {
+      draw({ field: color, value: 'a', onChange: () => Promise.resolve(rejected('No.')) })
+      act(() => {
+        entry()?.focus()
+      })
+      type('a "b" \\c')
+      act(() => {
+        entry()?.blur()
+      })
+      await flush()
+      expect(alert()?.textContent).toBe('"a \\"b\\" \\\\c" is not saved. No.')
     })
 
     it('commits again after a rejection and clears the alert on success', async () => {
@@ -659,6 +707,7 @@ describe('FieldRow', () => {
       choose(A2)
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. No asset has that ID.')
+      expect(select()?.value).toBe(A1)
     })
 
     it('shows a string that names no asset as a disabled selected option with its short ID', () => {
@@ -1736,7 +1785,7 @@ describe('FieldRow', () => {
       expect(container.textContent).not.toContain(REASON)
     })
 
-    it('keeps the option of the designer after a rejected repair', async () => {
+    it('shows the stored value and its error state after a rejected repair', async () => {
       draw({
         field: component,
         value: OTHER,
@@ -1747,14 +1796,12 @@ describe('FieldRow', () => {
       choose(SPRITE)
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
-      expect(selectedText()).toBe(SPRITE_TEXT)
-      expect(select()?.selectedOptions[0]?.disabled).toBe(false)
-      expect(select()?.getAttribute('aria-invalid')).toBeNull()
-      expect(select()?.getAttribute('aria-describedby')).toBeNull()
-      expect(container.textContent).not.toContain(REASON)
+      expect(select()?.value).toBe(OTHER)
+      expect(select()?.getAttribute('aria-invalid')).toBe('true')
+      expect(container.textContent).toContain(REASON)
     })
 
-    it('keeps the option of the designer after a rejected change of a valid value', async () => {
+    it('shows the stored value after a rejected change of a valid value', async () => {
       draw({
         field: component,
         value: SPRITE,
@@ -1765,19 +1812,18 @@ describe('FieldRow', () => {
       choose(OTHER)
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
-      expect(selectedText()).toBe(OTHER_TEXT)
+      expect(selectedText()).toBe(SPRITE_TEXT)
     })
 
-    it('shows a disabled option for a refused selection whose component is then removed', async () => {
+    it('shows a disabled option for a selection that waits, whose component is then removed', () => {
       const props = {
         field: component,
         value: OTHER,
         reference: { text: OTHER_TEXT },
-        onChange: () => Promise.resolve(rejected('The workbench does not run.')),
+        onChange: () => defer().promise,
       }
       draw({ ...props, groups })
       choose(SPRITE)
-      await flush()
       draw({ ...props, groups: [groups[0]] })
       expect(selectedText()).not.toBe(OTHER_TEXT)
       expect(selectedText()).toBe('c_9d8c7b6a')
