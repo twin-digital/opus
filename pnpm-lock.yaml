@@ -3648,6 +3648,9 @@ importers:
       '@thrashplay/wishem-update':
         specifier: workspace:*
         version: link:../update
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'

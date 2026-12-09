@@ -6,3 +6,4 @@ UI run steps: none planned in tasks 1 to 9 (no `test:ui`). Each UI run step that
 ## Tasks
 
 - [x] T1 done (review 0C 0I 3M, minors deferred; UI run: none)
+- [x] T2 done (review 0C 0I 2M, minors deferred; form is in subpath export ./kept-play-test, tasks 4, 6, 7 import it from there; UI run: none)

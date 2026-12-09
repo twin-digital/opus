@@ -381,6 +381,30 @@ if (run.ok) {
 
 `valuesOf(model, read)` gives the `PlayTestValue` items of the listed components.
 
+### The form and the check of a kept play-test
+
+The subpath export `./kept-play-test` holds the form of a kept play-test (`KeptPlayTest`) and its check. It uses no Node.js API. The root entry does not export it: `zod` would enter the bundle of the workbench page.
+
+```ts
+import {
+  checkExpectations,
+  describeFailure,
+  parseKeptPlayTest,
+} from '@thrashplay/wishem-construct-manager/kept-play-test'
+
+const parsed = parseKeptPlayTest('count-adds-three', text, model)
+if (parsed.ok) {
+  const failures = checkExpectations(parsed.test, run.result, model)
+  failures.forEach((failure) => console.log(describeFailure(failure)))
+}
+```
+
+- `KEPT_PLAY_TEST_NAME` is the rule of a name. `keptPlayTestPath(name)` gives `tests/<name>.playtest.json`.
+- `parseKeptPlayTest(name, text, model)` checks the file with `zod` and checks each component and field against the model. It gives the test, or a list of `KeptPlayTestProblem` items with a `path` (for example `expect[0].component`) and a `text`. The path of a problem of the whole file is empty.
+- `formatKeptPlayTest(test)` writes the keys `rule`, `steps`, and `expect` with `JSON.stringify(value, null, 2)` and a line end.
+- `checkExpectations(test, result, model)` gives one failure for each fault, one for a stop, and one for each expected value that is not equal to the value after its step. A component that the step does not give has the value `undefined`.
+- `describeFailure(failure)` gives one line, for example `step 1: Counter (c_…) field count (fld_…): expected 3, got 6`.
+
 ## The script host
 
 `startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
