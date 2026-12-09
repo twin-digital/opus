@@ -98,7 +98,7 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 
   The script takes the lock of a free slot and runs `<command>` with a time limit of 140 seconds. It limits the vitest workers of the command (see [The slots](flow/limits.md#the-slots)). It holds one lock only. The system releases a lock when the command ends or its agent stops. When the command ends, the script ends each process that the run started and that stays (SIGTERM, then SIGKILL after 10 seconds).
 
-- If `heavy.mjs` gives exit code 75 (each slot is busy), try the same command again, at most 40 times. Each other exit code is the exit code of the command. On exit code 124, or when you get no slot in 40 tries, stop and report the output of `lslocks`.
+- If `heavy.mjs` gives exit code 75 (each slot is busy), try the same command again, at most 40 times. Each other exit code is the exit code of the command, except the refusal of a full UI run: exit code 2 with the stderr line `heavy: a full UI run ...` (see [scripts](flow/scripts.md#check-changemjs)). On exit code 124, or when you get no slot in 40 tries, stop and report the output of `lslocks`.
 - Each command, with its wait for the lock, ends in less than 150 seconds. Divide a longer job into parts, for example one package for each command.
 - When a subagent reports such a result, the lead agent finds the process that holds the lock, stops it if it does not end, adds a note to **Process notes**, and starts the task again.
 - At the start of a session, and after each break-test, the lead agent looks for test processes that are older than 15 minutes (`pgrep -af vitest`) and for a file with the name `core` in a package folder. It stops each such process and removes each such file.
