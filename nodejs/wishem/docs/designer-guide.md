@@ -524,7 +524,7 @@ wishem: construct play: the scripts are loaded again (version 3): Count
 wishem: construct play started again in the process 5388 to load noise.
 ```
 
-`play` does not start again while a task runs or while a script has a fault. When the last task ends, or when you press `Resume` after a correction, `play` starts again with no save. When the new process cannot load the scripts, the terminal shows `wishem: construct play did not start again: <message>. The earlier process runs.` Correct the script and save it.
+`play` does not start again while a task runs or while a script has a fault. When the last task ends, or when you press `Resume` after a correction, `play` starts again with no save. When the new process cannot load the scripts, the terminal shows `wishem: construct play did not start again: <message>. The earlier process runs.` Correct the script and save it. When the earlier process ended before or during the restart, the line ends with `The earlier process ended.`, and `play` stops. Press `Run` to start `play` again.
 
 `Step back` goes back at most to the restart. At the restart, the page shows `The construct has no tick to step back.`
 
@@ -616,7 +616,7 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read only the packages of the product and the packages that those use. It cannot read a package of the workbench, or `node_modules/.pnpm/lock.yaml`, by its path.
 
-A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, the product scripts in `play`, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages. For `play`, the terminal shows the same warning with the prefix `wishem: construct play: ` and the side `product/`, and `play` does not start again after a later install:
+A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, the product scripts in `play`, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages. For `play`, the terminal shows the same warning with the prefix `wishem: construct play: ` and the side `product/`. After a later install that only adds a package, `play` reads the new package and does not start again. After a later install that changes the version of a package of the product, `play` starts again. The warning of the workbench scripts is:
 
 ```
 wishem: warning: the scripts of workbench/ use 180 packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.

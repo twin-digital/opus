@@ -90,7 +90,7 @@ When the `--allow-fs-read` flags of the slot folders of a side have more than 24
 #### Scenario: Play with too many packages
 
 - **WHEN** the construct manager starts `play` for a project whose product closure has slot flags of more than 24000 characters
-- **THEN** the terminal shows `wishem: construct play: wishem: warning: the scripts of product/ use <count> packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.`, and `play` starts with no restart at a later install
+- **THEN** the terminal shows `wishem: construct play: wishem: warning: the scripts of product/ use <count> packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.`. A later install that only adds a package of the product does not start `play` again. A later install that changes the version of a package that `product/node_modules` links starts `play` again.
 
 ### Requirement: A package that an install adds after the start of a script process does not load in it
 
