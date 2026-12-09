@@ -1,7 +1,9 @@
 // Usage: node --test break-test-issue.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
 import * as bt from './break-test-issue.mjs'
 
@@ -635,10 +637,10 @@ describe('defaults', () => {
     assert.match(jq(files), /select\(\.status != "removed"\)/)
     assert.match(jq(issues), /select\(\.pull_request == null\)/)
   })
-  test('the root is read from the folder of the script', () => {
+  test('the root is read from the working directory', () => {
     const { exec, calls } = makeExec({ 'rev-parse --show-toplevel': '/the/root\n' })
     bt.defaults({ exec })
-    assert.equal(calls[0].options.cwd, import.meta.dirname)
+    assert.equal(calls[0].options.cwd, process.cwd())
   })
 })
 
@@ -650,6 +652,25 @@ describe('the command line', () => {
       })
       assert.equal(result.status, 2)
       assert.match(result.stderr, /usage:/)
+    }
+  })
+  test('a copy of the script in a folder with no git finds the repository from the working directory', () => {
+    const copy = mkdtempSync(join(tmpdir(), 'bt-copy-'))
+    const plain = mkdtempSync(join(tmpdir(), 'bt-plain-'))
+    try {
+      for (const file of ['break-test-issue.mjs', 'main-guard.mjs', 'board.mjs', 'rate-limit.mjs'])
+        copyFileSync(join(import.meta.dirname, file), join(copy, file))
+      const run = (cwd) =>
+        spawnSync(process.execPath, [join(copy, 'break-test-issue.mjs'), '--change', '--pr', '1', '--dry'], {
+          cwd,
+          encoding: 'utf8',
+          env: { ...process.env, PATH: dirname(process.execPath) + ':/usr/bin:/bin' },
+        })
+      assert.doesNotMatch(run(import.meta.dirname).stderr, /not a git repository/)
+      assert.match(run(plain).stderr, /not a git repository/)
+    } finally {
+      rmSync(copy, { recursive: true, force: true })
+      rmSync(plain, { recursive: true, force: true })
     }
   })
 })

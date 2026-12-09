@@ -25,7 +25,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
 import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
@@ -260,7 +260,7 @@ export const dispatch = (argv, overrides = {}) => {
   return { output: 'DISPATCH yes', code: 0 }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = dispatch(process.argv.slice(2))
   console[code === 2 ? 'error' : 'log'](output)
   process.exit(code)

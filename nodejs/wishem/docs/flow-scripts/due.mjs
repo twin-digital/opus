@@ -3,7 +3,7 @@
 //   list                     each item with its last time and its next time
 //   lines [--mark]           one line for each item that is due; with --mark, at most one time in 30 minutes for each item
 //   done <id> [--by <who>]   record that the item was done; a one-time item (at) moves to due/done/
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { dueEvent, dueStatus, finishDue } from './control-lib.mjs'
 
 const SHOW_EVERY_MS = 30 * 60_000
@@ -22,7 +22,7 @@ export const dueLines = (mark = false, at = Date.now()) =>
       return `DUE ${item.id} (${item.done === 0 ? 'never done' : `${hours(at - item.done)} since the last time`}): ${item.file}`
     })
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   if (command === 'list') {
     for (const item of dueStatus())
       console.log(

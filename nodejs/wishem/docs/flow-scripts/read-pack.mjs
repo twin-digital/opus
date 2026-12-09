@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { fit, isError } from './read-limit.mjs'
 
 const USAGE = 'usage: node read-pack.mjs <change> [--task <n>] [--base <ref>]'
@@ -533,7 +533,7 @@ export const readPack = (argv, { cwd = process.cwd() } = {}) => {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = readPack(process.argv.slice(2))
   console.log(output)
   process.exit(code)
