@@ -15,7 +15,7 @@ import type { CodeChecker } from './check/checker.js'
 import { attachAgent } from './runner/attach.js'
 import type { AgentRunner } from './runner/attach.js'
 import { startToolServer } from './tool-server.js'
-import type { ToolContext } from './tools/types.js'
+import type { PlayTestOptions, ToolContext } from './tools/types.js'
 import type { ToolServer, ToolServerOptions, WishSession } from './tool-server.js'
 import { newWishId } from './wish-id.js'
 import { AGENT_ID } from './wishes/ids.js'
@@ -85,6 +85,7 @@ export const codeSubsystems = (folders: ToolContext['folders']) =>
       files: {
         ...loadRole(folders.product?.scripts, 'scripts'),
         ...loadRole(folders.product?.views, 'views'),
+        ...loadRole(folders.product?.tests, 'tests'),
       },
     }),
   ] as const
@@ -371,6 +372,14 @@ export interface AgentFixtureOptions {
    * Model subsystems that the hub holds besides the standard ones.
    */
   subsystems?: readonly ModelSubsystem[]
+  /**
+   * The folder of the kept play-tests of the product. Default: none.
+   */
+  productTests?: string
+  /**
+   * The options of the tool `playTest`. Default: none.
+   */
+  playTest?: PlayTestOptions
 }
 
 /**
@@ -380,7 +389,11 @@ export interface AgentFixtureOptions {
 export const startAgentFixture = async (options: AgentFixtureOptions): Promise<AgentFixture> => {
   const folders = {
     workbench: { scripts: wishemPath('workbench/scripts'), views: wishemPath('workbench-app/src/views') },
-    product: { scripts: wishemPath('sample-product/scripts'), views: wishemPath('sample-product/views/react') },
+    product: {
+      scripts: wishemPath('sample-product/scripts'),
+      views: wishemPath('sample-product/views/react'),
+      ...(options.productTests === undefined ? {} : { tests: options.productTests }),
+    },
   }
   const hub = createHub({
     subsystems: [
@@ -400,7 +413,11 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
   hub.start()
   const page = hub.attach({ id: 'page', kind: 'input' })
   const person = hub.attach({ id: 'code-storage', kind: 'input' })
-  const server = await startToolServer({ hub, folders })
+  const server = await startToolServer({
+    hub,
+    folders,
+    ...(options.playTest === undefined ? {} : { playTest: options.playTest }),
+  })
   const logs: string[] = []
   const logListeners = new Set<() => void>()
   const logged = (wish: string): Promise<void> =>

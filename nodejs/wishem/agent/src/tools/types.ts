@@ -23,6 +23,10 @@ export interface TargetFolders {
    */
   scripts?: string
   /**
+   * The absolute path of the folder of the kept play-tests. Only the product has it.
+   */
+  tests?: string
+  /**
    * The absolute path of a folder around `views` whose files a view can import. Default: `views`.
    */
   viewsImportRoot?: string

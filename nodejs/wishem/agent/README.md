@@ -578,6 +578,17 @@ A launch that fails gives an error with the message of the launcher. A close of 
 
 The folder `fixtures/play-test/` holds the product of the tests: the model folder `model/` and the folder `scripts/`. A hero has a `Body` at `x` 0, a `Sword` that targets the `Body` of a creature, and a `Beacon`. The creature has a `Body` at `x` 5. `Body` sets `mood` from `random()` at each tick. `swing` of `Sword` defeats the target at the next tick when the two `x` values differ by 1 or less. `ping` of `Beacon` is a task that gets an image from a service. `Beacon.ts` holds the placeholder URL `http://fake-image.invalid`. A test writes the URL of its fake image service into its copy.
 
+## The tools of the kept play-tests
+
+A kept play-test is the file `tests/<name>.playtest.json` of the code part of the product (`product/tests/` on disk). The tools have no argument `target`. `keepPlayTest` and `removePlayTest` need `folders.product.tests`. With no folder, they give `This workbench has no folder of kept play-tests.` The other tools read the code part of the state.
+
+- `keepPlayTest { name, rule, steps, expect }` checks the name and the file (`parseKeptPlayTest`), runs the steps as `playTest` does (one run at a time, the same busy error), and checks the values (`checkExpectations`). When each value is right, it sends one `product-code/set-files` input of the wish and gives `{ name, path, replaced }`. `replaced` is `true` when a play-test with that name existed. When a value is wrong, it gives an error with one line for each failure (`describeFailure`) and sends nothing.
+- `removePlayTest { name }` sends one input with the value `null` and gives `{ name, removed: true }`. A name that is not kept gives an error that names it.
+- `listPlayTests {}` gives `{ tests: [{ name, rule }] }` in the order of the names. A file that is not correct gives `{ name, problem }`. It has `readOnlyHint: true`.
+- `readPlayTest { name }` gives `{ name, rule, steps, expect }`, or an error with the problems of the file. It has `readOnlyHint: true`.
+
+One undo of the wish restores the files of `tests/` that the wish changed.
+
 ## The tool readGame
 
 `readGame` reads the product construct `play`, which is the game that the designer plays. It sends no input, starts no construct, and has `readOnlyHint: true`. It needs the option `game` of `startToolServer` (`GameReader`): `read()` gives the joined state of `play`, or `undefined` when `play` is not live. One result comes from one call of `read()`, also while `play` runs.

@@ -25,7 +25,11 @@ import {
   addFieldSchema,
   clearFieldSchema,
   guideSchema,
+  keepPlayTestSchema,
+  listPlayTestsSchema,
   playTestSchema,
+  readPlayTestSchema,
+  removePlayTestSchema,
   putImageSchema,
   querySchema,
   readGameSchema,
@@ -49,6 +53,7 @@ import { checkScript, checkView } from './tools/check-code.js'
 import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
+import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest } from './tools/kept-play-tests.js'
 import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
@@ -279,6 +284,35 @@ const TOOLS = [
     schema: playTestSchema,
     run: playTest,
     readOnly: true,
+  }),
+  defineTool({
+    name: 'keepPlayTest',
+    description:
+      'Runs a play-test of the product (steps, as in playTest) and keeps it as a file of the product when each expected value is right. Give name, rule, steps, and expect: the value of a field (by component ID and field ID) after an advance step. Gives name, path, and replaced. When the run fails, keeps nothing and gives each failure. The undo of the wish removes the file. Has no argument target: a kept play-test is always of the product.',
+    schema: keepPlayTestSchema,
+    run: keepPlayTest,
+  }),
+  defineTool({
+    name: 'listPlayTests',
+    description:
+      'Lists the kept play-tests of the product with the name and the rule of each, in the order of the names. A file that is not correct gives a problem.',
+    schema: listPlayTestsSchema,
+    run: listPlayTests,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'readPlayTest',
+    description: 'Reads a kept play-test of the product: the rule, the steps, and the expected values. Give name.',
+    schema: readPlayTestSchema,
+    run: readPlayTest,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'removePlayTest',
+    description: 'Removes a kept play-test of the product. Give name. The undo of the wish brings the file back.',
+    schema: removePlayTestSchema,
+    run: removePlayTest,
+    destructive: true,
   }),
   defineTool({
     name: 'readGame',

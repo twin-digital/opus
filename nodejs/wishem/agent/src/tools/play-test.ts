@@ -6,9 +6,9 @@ import type { ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import { runPlayTest } from '@thrashplay/wishem-construct-manager/node'
 import { SESSION_CLOSED } from './change.js'
 import type { PlayTestArgs } from './schemas.js'
-import type { PlayTestOptions, PlayTestRunner, Tool, ToolContext, ToolResult } from './types.js'
+import type { PlayTestOptions, PlayTestResult, PlayTestRunner, Tool, ToolContext } from './types.js'
 
-const CANNOT_RUN = 'This workbench cannot run a play-test.'
+export const CANNOT_RUN = 'This workbench cannot run a play-test.'
 const BUSY = 'A play-test runs. Call playTest again after it ends.'
 const NOT_WRITTEN = 'The script files of the product are not written yet. Call playTest again.'
 const DEFAULT_FILES_LIMIT_MS = 5000
@@ -62,6 +62,11 @@ const filesWritten = async (context: ToolContext, limitMs: number, signal: Abort
 }
 
 /**
+ * The end of a run: the result, or the text of an error.
+ */
+export type PlayTestRun = { ok: true; result: PlayTestResult } | { ok: false; text: string }
+
+/**
  * Waits for the script files, runs the steps in a new construct, and closes the construct.
  */
 const launchAndRun = async (
@@ -71,7 +76,7 @@ const launchAndRun = async (
   model: Model,
   args: PlayTestArgs,
   controller: AbortController,
-): Promise<ToolResult> => {
+): Promise<PlayTestRun> => {
   const bytes = context.port.read()[context.byteIndexes.product] as ByteIndexPart | undefined
   try {
     if (!(await filesWritten(context, options.filesLimitMs ?? DEFAULT_FILES_LIMIT_MS, controller.signal))) {
@@ -92,7 +97,7 @@ const launchAndRun = async (
     if (!run.ok) {
       return run
     }
-    return context.isOpen() ? { ok: true, value: { ...run.result } } : { ok: false, text: SESSION_CLOSED }
+    return context.isOpen() ? run : { ok: false, text: SESSION_CLOSED }
   } catch (error) {
     return { ok: false, text: error instanceof Error ? error.message : String(error) }
   }
@@ -122,20 +127,15 @@ export const closePlayTest = async ({ running }: PlayTestRunner): Promise<void> 
 }
 
 /**
- * Runs the steps in a new construct of the authored product, and changes nothing in the project.
+ * Runs the steps in a new construct of the product, one run at a time for the tool server. Gives an error result when
+ * a run is active, when the session is closed, or when the launch fails.
  */
-export const playTest: Tool<PlayTestArgs> = (context, args) => {
-  const runner = context.playTest
-  const model = context.port.read()[context.stores.product] as Model | undefined
-  if (runner === undefined || model === undefined) {
-    return Promise.resolve({ ok: false, text: CANNOT_RUN })
-  }
-  const problem = argumentProblem(model, args)
-  if (problem !== undefined || runner.running !== undefined) {
-    return Promise.resolve({ ok: false, text: problem ?? BUSY })
+export const startRun = (context: ToolContext, runner: PlayTestRunner, model: Model, args: PlayTestArgs) => {
+  if (runner.running !== undefined) {
+    return Promise.resolve<PlayTestRun>({ ok: false, text: BUSY })
   }
   if (!context.isOpen()) {
-    return Promise.resolve({ ok: false, text: SESSION_CLOSED })
+    return Promise.resolve<PlayTestRun>({ ok: false, text: SESSION_CLOSED })
   }
   const controller = new AbortController()
   const stop = () => {
@@ -149,4 +149,21 @@ export const playTest: Tool<PlayTestArgs> = (context, args) => {
   })
   runner.running = { stop, done }
   return done
+}
+
+/**
+ * Runs the steps in a new construct of the authored product, and changes nothing in the project.
+ */
+export const playTest: Tool<PlayTestArgs> = async (context, args) => {
+  const runner = context.playTest
+  const model = context.port.read()[context.stores.product] as Model | undefined
+  if (runner === undefined || model === undefined) {
+    return { ok: false, text: CANNOT_RUN }
+  }
+  const problem = argumentProblem(model, args)
+  if (problem !== undefined) {
+    return { ok: false, text: problem }
+  }
+  const run = await startRun(context, runner, model, args)
+  return run.ok ? { ok: true, value: { ...run.result } } : run
 }
