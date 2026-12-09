@@ -12,12 +12,15 @@ import { usePart } from './use-part.js'
 export const joinProblems = (
   part: ProblemsPart | undefined,
   pageLists: readonly (readonly ProductProblem[])[],
-): ProductProblem[] => [
-  ...Object.keys(part ?? {})
-    .sort(compareCodePoints)
-    .flatMap((key) => (part ?? {})[key]),
-  ...pageLists.flat(),
-]
+): ProductProblem[] => {
+  const rows = part ?? {}
+  return [
+    ...Object.keys(rows)
+      .sort(compareCodePoints)
+      .flatMap((key) => rows[key]),
+    ...pageLists.flat(),
+  ]
+}
 
 /**
  * The joined list of the port. It changes by identity only when the part changes.
