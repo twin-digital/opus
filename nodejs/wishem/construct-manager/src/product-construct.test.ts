@@ -196,7 +196,7 @@ describe('startProductConstruct', () => {
     const construct = await start(clock, { stepMs: 500 })
     clock.fire(500)
     expect(timeOf(construct.hub)).toMatchObject({ stepMs: 500, ticks: 1, now: 500 })
-    expect(clock.intervals).toEqual([500])
+    expect(clock.intervals).toEqual([500, 500])
   })
 
   it('gives an error of a listener to onError', async () => {
