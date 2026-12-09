@@ -398,13 +398,17 @@ test('the default writer appends the events to the work folder of the state fold
 })
 
 test('a draft pull request gets `gh pr ready` before the merge, then merges', async () => {
+  const order = []
   const { deps, calls } = make({
+    event: (fields) => order.push(fields.ev),
     draft: (pr) => {
       calls.push(['draft', pr])
+      order.push('draft')
       return true
     },
     ready: (pr) => {
       calls.push(['ready', pr])
+      order.push('ready')
       return { ok: true, out: '' }
     },
   })
@@ -415,6 +419,26 @@ test('a draft pull request gets `gh pr ready` before the merge, then merges', as
     ['ready', '7'],
     ['merge', '7'],
   ])
+  assert.deepEqual(order.slice(0, 3), ['land-started', 'draft', 'ready'])
+})
+
+test('G3 refuses a draft pull request before the draft read and before `gh pr ready`', async () => {
+  const { deps, calls } = make({
+    milestone: () => '[WSH] CI Stability',
+    closeRuling: () => false,
+    draft: (pr) => {
+      calls.push(['draft', pr])
+      return true
+    },
+    ready: (pr) => {
+      calls.push(['ready', pr])
+      return { ok: true, out: '' }
+    },
+  })
+  const result = await land(['7', '--issue', '13'], deps)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /^LAND 7 NOT merged: gate G3/)
+  assert.deepEqual(calls, [])
 })
 
 test('a pull request that is not a draft gets no `gh pr ready`', async () => {
@@ -453,4 +477,14 @@ test('ends with `NOT merged: draft` when the read of the draft field fails', asy
   assert.equal(result.code, 1)
   assert.match(result.output, /^LAND 7 NOT merged: draft/)
   assert.deepEqual(calls, [])
+})
+
+test('a read fault with an empty stderr gives the message of the error in the reason', async () => {
+  const { deps } = make({
+    draft: () => {
+      throw Object.assign(new Error('spawn gh ENOENT'), { stderr: '' })
+    },
+  })
+  const result = await land(['7', '--no-issue'], deps)
+  assert.match(result.output, /draft \(the draft field is not readable: spawn gh ENOENT\)/)
 })

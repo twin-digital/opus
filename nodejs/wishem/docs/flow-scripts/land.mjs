@@ -141,7 +141,7 @@ const markReady = (pr, deps, log) => {
   try {
     draft = deps.draft(pr)
   } catch (error) {
-    const why = `the draft field is not readable: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`
+    const why = `the draft field is not readable: ${oneLine(String(error?.stderr || error?.message || error))}`
     log.push(why)
     return why
   }
