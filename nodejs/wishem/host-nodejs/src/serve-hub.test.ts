@@ -118,6 +118,50 @@ describe('serveHub', () => {
     blockers = []
   }
 
+  describe('close with keepHub', () => {
+    it('sends stopping to each client, closes each client, frees the port, and keeps the hub running', async () => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub)
+      hub.start()
+      const port = portOf(server)
+      const events: HubEvent['type'][][] = []
+      const opened: RemoteLink[] = []
+      for (let index = 0; index < 2; index++) {
+        const socket = new WebSocket(server.linkUrl)
+        sockets.push(socket)
+        const link = await openLink(await webSocketChannel(socket), [{ id: `viewer-${String(index)}`, kind: 'output' }])
+        links.push(link)
+        opened.push(link)
+        const seen: HubEvent['type'][] = []
+        events.push(seen)
+        link.ports[`viewer-${String(index)}`].subscribe((event) => seen.push(event.type))
+      }
+
+      await within(server.close({ keepHub: true }), 5000, 'the close')
+      await within(Promise.all(opened.map((link) => link.closed)), 5000, 'the close of each link')
+
+      expect(events).toEqual([['stopping'], ['stopping']])
+      expect(hub.status).toBe('running')
+      expect(await canListen(port)).toBe(true)
+    })
+
+    it('lets a new server serve the same hub on the same port', async () => {
+      setup()
+      const hub = makeHub()
+      const first = await serve(hub)
+      hub.start()
+      await open(first)
+      await within(first.close({ keepHub: true }), 5000, 'the close')
+
+      const second = await serve(hub, portOf(first))
+      const link = await open(second)
+
+      expect(second.linkUrl).toBe(first.linkUrl)
+      expect(link.ports.viewer.read()).toEqual(hub.read())
+    })
+  })
+
   describe('with a server', () => {
     it('names 127.0.0.1 and the selected port, and sends welcome with the parts time and store', async () => {
       setup()

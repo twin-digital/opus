@@ -35,7 +35,8 @@ await server.close() // stops the hub, closes each link, releases the port
 - `startConstruct` adds `tasks/restore` to this list, so only the task storage in the process of the hub sends it, also when a client selects the subsystem ID `task-storage`.
 - `serveHub` does not start the hub. Start it after `serveHub` resolves.
 - If the listen fails (for example, `EADDRINUSE`), `serveHub` rejects with the error and holds no socket.
-- `close()` stops the hub when it runs. It gives the same promise on each call.
+- `close()` stops the hub when it runs. It gives the same promise on each call, so the options of the first call apply.
+- `close({ keepHub: true })` sends `stopping` to each client, closes each link, and releases the port. It does not stop the hub, so a new `serveHub` can serve the hub again.
 
 ## The model folder
 
