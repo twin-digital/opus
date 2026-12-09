@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 
 /** Returns the template of the image name in the source of a browser server. It has the placeholder `${version}`. */
 export const imageTemplate = (source) => {
@@ -26,6 +26,7 @@ export const playwrightImage = (root) => {
 export const pull = (image, spawn = spawnSync) =>
   spawn('docker', ['pull', '--quiet', image], { stdio: 'inherit' }).status ?? 1
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit(pull(playwrightImage(join(import.meta.dirname, '../../../..'))))
+if (isMain(import.meta.url)) {
+  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' })
+  process.exit(pull(playwrightImage(top.status === 0 ? top.stdout.trim() : process.cwd())))
 }

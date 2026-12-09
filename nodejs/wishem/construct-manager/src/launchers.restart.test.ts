@@ -928,6 +928,31 @@ export default {
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
+  it('gives ended when the send of thaw fails', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let port = 0
+    const opened = await open({
+      holdRestart: async (point, earlier) => {
+        if (point === 'serve') {
+          servers.push(await occupy(port))
+        } else if (point === 'thaw') {
+          // The send of `thaw` runs after the disconnect and before the close of the process.
+          const disconnected = new Promise((resolve) => earlier.once('disconnect', resolve))
+          earlier.kill('SIGKILL')
+          await disconnected
+        }
+      },
+    })
+    const old = opened.construct
+    port = portOf(old)
+
+    const result = await restart(old)
+
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string, ended: true })
+    expect(await within(old.ended, 'the end')).toContain('had an error')
+    expect(await untilNone(root, 9000)).toEqual([])
+  })
+
   it('leaves no new process when the old process ends during a restart', { timeout: TEST_MS }, async () => {
     await makeProject()
     let oldPid = 0

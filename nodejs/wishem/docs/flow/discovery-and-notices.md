@@ -17,7 +17,7 @@ The owner talks with the concierge (see [concierge](concierge.md)). The kind of 
 
 1. Send one mail: `mail.mjs send --from lead --to concierge --kind question [--priority now] "<text>"`. The text has at most 15 lines. Give the context, the options, the option that the lead agent recommends, and the work that waits.
 2. Create no issue. Put no local path, no host name, and no IP address in an issue.
-3. Send no second notice. The mail sends the notice.
+3. Send no second notice. The mail sends a notice to the phone, in the limit of "When to send a notice".
 4. Continue with the work that does not need the answer.
 5. The answer comes as an `answer` mail, or as a `rule` or a `limit` mail. Apply it, then ack it (see [The ack rule](concierge.md#the-ack-rule)). The concierge records the answer in the change log of the control folder and in a note on Process notes.
 
@@ -45,7 +45,7 @@ Then:
 
 ## A notice to the phone of the owner
 
-The Pushover credentials are in the file `~/.pushover.env`. The file has two lines of the form `NAME=value`, with the names `PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY`. Do the steps of this section only if that file exists. If it does not exist, ignore this section.
+The Pushover credentials are in the file `<notice-keys>`. The file has two lines of the form `NAME=value`, with the names `PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY`. Do the steps of this section only if that file exists. If it does not exist, ignore this section.
 
 Do not print the credentials. Do not write them in a file of the repository, in an issue, or in a brief.
 
@@ -71,7 +71,7 @@ Send one mail for each `Question` issue, and one notice for each complete milest
 ### How to send a notice
 
 ```bash
-set -a; . ~/.pushover.env; set +a
+set -a; . <notice-keys>; set +a
 curl --silent --fail --output /dev/null https://api.pushover.net/1/messages.json \
   --form-string "token=$PUSHOVER_API_TOKEN" --form-string "user=$PUSHOVER_USER_KEY" \
   --form-string "title=<title>" --form-string "message=<message>" \
@@ -84,5 +84,5 @@ If the request fails, add a note to **Process notes** and continue. A notice tha
 
 ## A stall of the credentials
 
-- A stall is a matter of operation. Send one `notice` mail to the concierge with the state word of `/creds/status/`. The mail sends the one notice of the stall. `mail.mjs` needs no access to GitHub.
+- A stall is a matter of operation. Send one `notice` mail to the concierge with the state word of `<creds-status>/`. The mail sends a notice of the stall, in the limit of "When to send a notice". `mail.mjs` needs no access to GitHub.
 - On 2026-11-28 the credentials stalled from about 07:29 UTC. The lead agent sent one notice and finished the apply of #607 and three break-tests while it waited for the owner.

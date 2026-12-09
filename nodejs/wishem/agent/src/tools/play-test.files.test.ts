@@ -146,6 +146,15 @@ describe('playTest and the script files of the product', { timeout: TEST_MS }, (
     expect(countOf((await within(call(client), WAIT_MS)).text)).toBe(1)
   })
 
+  it('does not compare an entry of tests/ with the scripts folder', async () => {
+    const { hub, client } = await open({ filesLimitMs: SHORT_FILES_MS })
+    await changeCode(hub, 'tests/count-adds-one.playtest.json')
+
+    expect(Object.keys(hub.read()['product-code'] as CodePart)).toContain('tests/count-adds-one.playtest.json')
+    expect(countOf((await within(call(client), WAIT_MS)).text)).toBe(1)
+    expect(launched).toEqual(['play-test-1'])
+  })
+
   it('does not wait with no product scripts folder', async () => {
     const { hub, client } = await open({ filesLimitMs: SHORT_FILES_MS }, { folders: {} })
     await changeCode(hub)

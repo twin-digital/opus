@@ -1,10 +1,21 @@
 // Usage: node --test work-events.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { appendEvent, briefIssue, eventFile, eventLine } from './work-events.mjs'
+import {
+  appendEvent,
+  briefIssue,
+  cachedMilestone,
+  eventFile,
+  eventLine,
+  takeHandOff,
+  textIssue,
+  textPr,
+  writeHandOff,
+} from './work-events.mjs'
 
 const dir = () => {
   mkdirSync('.superpowers', { recursive: true })
@@ -32,7 +43,7 @@ test('eventLine takes the time from the clock and keeps the fields in order', ()
 test('eventLine refuses a bad event', () => {
   assert.throws(() => eventLine({ by: 'x', issue: 1 }, NOW), /ev/)
   assert.throws(() => eventLine({ ev: 'dispatched', issue: 1 }, NOW), /by/)
-  assert.throws(() => eventLine({ ev: 'dispatched', by: 'x' }, NOW), /issue/)
+  assert.throws(() => eventLine({ ev: 'dispatch-refused', by: 'x' }, NOW), /issue/)
   assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 'abc' }, NOW), /issue/)
   assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 1, color: 'red' }, NOW), /color/)
   assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 1, t: 'now' }, NOW), /t/)
@@ -120,4 +131,106 @@ test('eventLine keeps tool_use_id after agent, and refuses a line that stays lon
   const line = eventLine({ ev: 'dispatched', issue: 1, tool_use_id: 'toolu_1', agent: 'a1', by: 'flow-hook' }, NOW)
   assert.deepEqual(Object.keys(line), ['t', 'ev', 'issue', 'agent', 'tool_use_id', 'by'])
   assert.throws(() => eventLine({ ev: 'dispatched', issue: 1, by: 'flow-hook', role: 'r'.repeat(1200) }, NOW), /1 KB/)
+})
+
+const withState = (body) => {
+  const state = mkdtempSync(join(tmpdir(), 'hand-off-test-'))
+  try {
+    body(state)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+}
+const HAND = { issue: 51, role: 'implementer', next: 'a1 | run' }
+
+test('takeHandOff gives the next text one time and deletes the file', () =>
+  withState((state) => {
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'implementer', new Date(NOW.getTime() + 60_000)), 'a1 | run')
+    assert.ok(!existsSync(join(state, 'work/next/51-implementer.json')))
+    assert.equal(takeHandOff(state, 51, 'implementer', NOW), undefined)
+  }))
+test('takeHandOff ignores a file that is older than 15 minutes', () =>
+  withState((state) => {
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'implementer', new Date(NOW.getTime() + 15 * 60_000 + 1)), undefined)
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'implementer', new Date(NOW.getTime() + 15 * 60_000)), 'a1 | run')
+  }))
+test('takeHandOff gives nothing for another role or issue, and keeps their file', () =>
+  withState((state) => {
+    writeHandOff(state, HAND, NOW)
+    assert.equal(takeHandOff(state, 51, 'fixer', NOW), undefined)
+    assert.equal(takeHandOff(state, 52, 'implementer', NOW), undefined)
+    assert.ok(existsSync(join(state, 'work/next/51-implementer.json')))
+  }))
+test('takeHandOff throws for a file that is not valid JSON', () =>
+  withState((state) => {
+    mkdirSync(join(state, 'work/next'), { recursive: true })
+    writeFileSync(join(state, 'work/next/51-implementer.json'), '{')
+    assert.throws(() => takeHandOff(state, 51, 'implementer', NOW))
+  }))
+
+test('eventLine keeps the slot record fields in order, and parent can be null', () => {
+  const line = eventLine(
+    {
+      ev: 'dispatched',
+      by: 'flow-hook',
+      session: '96f18be3',
+      parent: null,
+      agent: 'a31ebe72',
+      slot: 'implementation',
+      milestone: 30,
+      issue: 1775,
+      role: 'implementer',
+    },
+    NOW,
+  )
+  assert.deepEqual(Object.keys(line), [
+    't',
+    'ev',
+    'issue',
+    'milestone',
+    'slot',
+    'agent',
+    'parent',
+    'session',
+    'role',
+    'by',
+  ])
+  assert.equal(line.parent, null)
+})
+test('eventLine refuses a wrong slot, milestone, parent, or session', () => {
+  const base = { ev: 'dispatched', by: 'flow-hook', issue: 1 }
+  assert.throws(() => eventLine({ ...base, slot: 'big' }, NOW), /slot/)
+  assert.throws(() => eventLine({ ...base, milestone: 0 }, NOW), /milestone/)
+  assert.throws(() => eventLine({ ...base, parent: 5 }, NOW), /parent/)
+  assert.throws(() => eventLine({ ...base, session: '' }, NOW), /session/)
+})
+test('a dispatched event needs no issue, and a dispatch-refused event needs one', () => {
+  assert.equal(eventLine({ ev: 'dispatched', by: 'flow-hook', slot: 'none' }, NOW).slot, 'none')
+  assert.throws(() => eventLine({ ev: 'dispatch-refused', by: 'flow-hook' }, NOW), /issue/)
+})
+
+test('textIssue and textPr: a PR number is not the issue', () => {
+  assert.deepEqual([textIssue('PR #1826'), textPr('PR #1826')], [undefined, 1826])
+  assert.deepEqual([textIssue('PR #1826 for #1805'), textPr('PR #1826 for #1805')], [1805, 1826])
+  assert.deepEqual([textIssue('#1805 fix of PR 1826'), textPr('#1805 fix of PR 1826')], [1805, 1826])
+  assert.deepEqual([textIssue('pull request #1826'), textPr('pull request #1826')], [undefined, 1826])
+  assert.deepEqual([textIssue('PRs #1826'), textPr('PRs #1826')], [undefined, 1826])
+  assert.deepEqual([textIssue('PR: #1826'), textPr('PR: 1826')], [undefined, 1826])
+})
+
+test('cachedMilestone: a github.json with a field that is not an array does not throw', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wishem-cache-'))
+  try {
+    mkdirSync(join(dir, 'work'))
+    writeFileSync(
+      join(dir, 'work/github.json'),
+      JSON.stringify({ data: { openIssues: { a: 1 }, closedIssues: 5, milestones: 'x' } }),
+    )
+    assert.equal(cachedMilestone(dir, 1805, true), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

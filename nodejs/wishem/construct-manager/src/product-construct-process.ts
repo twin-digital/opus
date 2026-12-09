@@ -258,14 +258,18 @@ const onStart = async (message: StartMessage): Promise<void> => {
 
 /**
  * Reloads at the next version when the set differs from the version of the part, and prints the line of the load.
+ * A part that holds a `reloadError` gets a reload at its own version when the set equals that version.
  */
 const reloadSet = async (part: UpdatePart, earlier: ScriptDigests | undefined, set: ScriptSet): Promise<void> => {
   let { version } = part
   let changed: readonly string[] = []
-  if (set.digest !== part.digest && library !== undefined && scriptsPort !== undefined) {
-    // The restart library can hold the set at an earlier version.
-    version = library.get(part.version + 1)?.digest === set.digest ? part.version + 1 : library.add(set)
-    changed = changedDigests(earlier, set)
+  const differs = set.digest !== part.digest
+  if ((differs || part.reloadError !== null) && library !== undefined && scriptsPort !== undefined) {
+    if (differs) {
+      // The restart library can hold the set at an earlier version.
+      version = library.get(part.version + 1)?.digest === set.digest ? part.version + 1 : library.add(set)
+      changed = changedDigests(earlier, set)
+    }
     const result = await scriptsPort.reloaded(version, set.digest, changed)
     if (!result.ok) {
       throw new Error(result.problems.map((problem) => problem.message).join('; ') || result.reason)

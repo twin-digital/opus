@@ -118,14 +118,34 @@ for (const pull of pulls.filter((entry) => /wishem/i.test(entry.title) || /^work
 }
 
 section(
-  'Worktrees of this work (a name that starts with an issue number, a milestone, or flow-), with the ledger of each one',
+  'Worktrees of this work (from the work snapshot: each worktree of an issue in work, and the leftovers), with the ledger of each one',
 )
+let snapshot = null
+try {
+  snapshot = JSON.parse(readFileSync(join(STATE_DIR, 'work', 'state.json'), 'utf8'))
+} catch {}
+const oldFormat =
+  snapshot !== null && !Array.isArray(snapshot.current) ?
+    true
+  : snapshot !== null &&
+    snapshot.current.length > 0 &&
+    !snapshot.current.some((issue) => Array.isArray(issue.worktreeNames))
+if (oldFormat) {
+  console.log('WARNING: work/state.json has the old format; the worktree section lists all worktrees.')
+  snapshot = null
+}
+const stages = new Map()
+for (const issue of snapshot?.current ?? [])
+  for (const name of issue.worktreeNames ?? []) stages.set(name, `#${issue.number} ${issue.stage ?? 'in work'}`)
+for (const name of snapshot?.leftovers ?? []) stages.set(name, 'no open issue')
+if (snapshot === null && !oldFormat) console.log('no snapshot: each worktree is listed (node work-state.mjs build)')
 const worktrees = run('git', ['worktree', 'list', '--porcelain'])
   .split('\n\n')
   .map((block) =>
     Object.fromEntries(block.split('\n').map((line) => [line.split(' ')[0], line.split(' ').slice(1).join(' ')])),
   )
-  .filter((tree) => /\/\.claude\/worktrees\/(\d{3}-|a\d+-|flow-)/.test(tree.worktree ?? ''))
+  .filter((tree) => (tree.worktree ?? '').includes('/.claude/worktrees/'))
+  .filter((tree) => snapshot === null || stages.has(tree.worktree.split('/').pop()))
 for (const tree of worktrees) {
   const branch = (tree.branch ?? '').replace('refs/heads/', '')
   const ahead = run('git', ['rev-list', '--count', `origin/main..${branch}`])
@@ -133,7 +153,8 @@ for (const tree of worktrees) {
     run('git', ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]).startsWith('error') ?
       'not pushed'
     : 'pushed'
-  console.log(`- ${tree.worktree} [${branch}] ${ahead} commits ahead of main, ${pushed}`)
+  const stage = stages.get(tree.worktree.split('/').pop())
+  console.log(`- ${tree.worktree} [${branch}] ${ahead} commits ahead of main, ${pushed}${stage ? `, ${stage}` : ''}`)
   const sdd = join(tree.worktree, '.superpowers', 'sdd')
   if (!existsSync(sdd)) continue
   for (const folder of readdirSync(sdd)) {
@@ -148,29 +169,31 @@ for (const tree of worktrees) {
   }
 }
 
-section('Held milestones (the issue of the milestone has no label autonomous:ready)')
-const MILESTONE_ISSUES = {
-  'M1 Core model': 479,
-  'M2 Agent access': 480,
-  'M3 Behavior prompts': 481,
-  'M4 Asset prompts': 482,
-  'M5 Expectations': 483,
-  'M6 Tools': 484,
-  'M7 Other engines': 485,
-  'A1-A6 Architecture': 522,
-}
+section('Open milestones (released or held by control/milestones.json)')
 const milestones = readList('milestones', `repos/${REPO}/milestones?state=open&per_page=100`)
-for (const milestone of milestones) {
-  const marker = /Marker issue: #(\d+)/.exec(milestone.description ?? '')
-  if (marker) MILESTONE_ISSUES[milestone.title] = Number(marker[1])
+let control = { released: [], paused: {} }
+try {
+  // Standalone read: the resume hook copies only this file and its own imports.
+  const file = join(STATE_DIR, 'control/milestones.json')
+  if (existsSync(file)) {
+    const data = JSON.parse(readFileSync(file, 'utf8'))
+    const faults = []
+    if (!Array.isArray(data.released)) faults.push('released is not a list')
+    if (!Array.isArray(data.order)) faults.push('order is not a list')
+    if (typeof data.paused !== 'object' || data.paused === null || Array.isArray(data.paused))
+      faults.push('paused is not an object')
+    if (faults.length) throw new Error(`milestones.json: ${faults.join('; ')}`)
+    control = data
+  }
+} catch (error) {
+  console.log(
+    `ALERT milestone order unknown: ${error.message}. Start no new work until the owner fixes control/milestones.json.`,
+  )
 }
-for (const [name, number] of Object.entries(MILESTONE_ISSUES)) {
-  const labels = json('gh', ['api', `repos/${REPO}/issues/${number}`, '--jq', '[.labels[].name]']).value
-  const state =
-    !Array.isArray(labels) ? 'unknown'
-    : labels.includes('autonomous:ready') ? 'released'
-    : 'held'
-  console.log(`- ${state}: #${number} ${name}`)
+for (const milestone of milestones) {
+  const state = control.released.includes(milestone.number) ? 'released' : 'held'
+  const paused = control.paused[String(milestone.number)] ? ' (paused)' : ''
+  console.log(`- ${state}: M${milestone.number} ${milestone.title}${paused}`)
 }
 
 section('Issues that wait for the owner')

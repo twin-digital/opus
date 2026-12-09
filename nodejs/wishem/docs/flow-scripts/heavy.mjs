@@ -10,14 +10,23 @@
 // /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 4).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1 and at most 8, if it is not set.
-// A command with --maxWorkers or --no-file-parallelism gets no limit from this script.
-// Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
+// A command with --maxWorkers or --no-file-parallelism gets no limit from this script, except a light run (below).
+// A light run takes a light lane, not a slot. Its command has exactly this form (see isLightRun):
+// `[env K=V...] [timeout N] [pnpm [--filter <package>] exec | npx] vitest run [-t, --reporter, --bail=N, --silent,
+// --coverage, --maxWorkers 1|2] <one existing test file>`. Each other command takes a slot.
+// A light run gets VITEST_MAX_WORKERS 2, or the caller value when it is 1 or 2. There are LIGHT_LANES (3) light locks.
+// When the processes of the cgroup hold more than LIGHT_MEMORY_PCT (80) percent of its memory, the run takes a slot.
+// The log shows the slot `light`, or `light-busy` when no lane was free.
+// Waits at most 15 seconds for a free slot or lane. Exits 75 with no run when each slot stays busy; then try again.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
+// A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
+// no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for each part.
+// Any other call exits 2 with no run and no slot, and logs the slot `refused`.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
 import { heavySlotCount } from './limits.mjs'
@@ -30,10 +39,120 @@ export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-he
   (name) => join(LOCK_DIR, name),
 )
 const BUSY = 201
-const WAIT_MS = 15_000
+const WAIT_MS = Math.min(Number(process.env.WISHEM_HEAVY_WAIT_MS) || 15_000, 15_000)
 const POLL_MS = 500
 
 const command = process.argv.slice(2)
+const LIGHT_WORKERS = 2
+// The light lane: LIGHT_LANES runs at one time, and none above LIGHT_MEMORY_PCT percent of the memory of the cgroup.
+const LIGHT_LANES = 3
+const LIGHT_MEMORY_PCT = 80
+const CGROUP_DIR = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
+const TEST_FILE = /^(?:.*\/)?[^./][^/]*\.(test|spec)\.[cm]?[jt]sx?$/
+const WORD = /^[\w@:.=%,+-]+$/
+const PACKAGE = /^@?[\w-]+(\/[\w-]+)?$/
+
+/** Gives the directory of the workspace package with this name, or undefined. */
+const packageDir = (name) => {
+  let root = process.cwd()
+  while (!existsSync(join(root, 'pnpm-workspace.yaml')) && dirname(root) !== root) root = dirname(root)
+  for (const group of ['nodejs', 'tooling']) {
+    for (const first of safeList(join(root, group))) {
+      for (const dir of [
+        join(root, group, first),
+        ...safeList(join(root, group, first)).map((x) => join(root, group, first, x)),
+      ]) {
+        try {
+          if (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name === name) return dir
+        } catch {
+          // No package here.
+        }
+      }
+    }
+  }
+  return undefined
+}
+const safeList = (dir) => {
+  try {
+    return readdirSync(dir)
+  } catch {
+    return []
+  }
+}
+const isFile = (path) => {
+  try {
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * True when the command has exactly this form: `[env K=V...] [timeout N] [pnpm [--filter <package>] exec | npx] vitest run`,
+ * then only the options -t/--testNamePattern, --reporter, --bail=N, --silent, --coverage, and --maxWorkers 1|2, and the path
+ * of one test file that exists.
+ */
+const isLightRun = (words) => {
+  let at = 0
+  let filter
+  if (words[at] === 'env') {
+    at += 1
+    while (/^[A-Za-z_]\w*=/.test(words[at] ?? '') && !/^VITEST_/.test(words[at]) && WORD.test(words[at])) at += 1
+  }
+  if (words[at] === 'timeout' && /^\d+s?$/.test(words[at + 1] ?? '')) at += 2
+  if (words[at] === 'pnpm') {
+    at += 1
+    if (words[at] === '--filter') {
+      filter = words[at + 1]
+      if (!PACKAGE.test(filter ?? '')) return false
+      at += 2
+    }
+    if (words[at] !== 'exec') return false
+    at += 1
+  } else if (words[at] === 'npx') at += 1
+  if (words[at] !== 'vitest' || words[at + 1] !== 'run') return false
+  const rest = words.slice(at + 2)
+  const files = []
+  for (let index = 0; index < rest.length; index += 1) {
+    const word = rest[index]
+    if (word === '--silent' || word === '--coverage' || /^--bail=\d+$/.test(word)) continue
+    if (/^--reporter=\w+$/.test(word) || /^--testNamePattern=./.test(word) || /^--max-?workers=[12]$/i.test(word))
+      continue
+    if (
+      ['-t', '--testNamePattern', '--reporter'].includes(word) &&
+      index + 1 < rest.length &&
+      !rest[index + 1].startsWith('-')
+    ) {
+      index += 1
+      continue
+    }
+    if (/^--max-?workers$/i.test(word) && /^[12]$/.test(rest[index + 1] ?? '')) {
+      index += 1
+      continue
+    }
+    if (word.startsWith('-')) return false
+    files.push(word)
+  }
+  if (files.length !== 1 || !TEST_FILE.test(files[0])) return false
+  const dir = filter === undefined ? undefined : packageDir(filter)
+  return isFile(files[0]) || (dir !== undefined && isFile(join(dir, files[0])))
+}
+
+/** The share of the memory of the cgroup that processes hold (anon and shmem, not the file cache), 0 to 1. 0 when the files do not exist. */
+const memoryShare = () => {
+  try {
+    const max = Number(readFileSync(join(CGROUP_DIR, 'memory.max'), 'utf8'))
+    const stat = Object.fromEntries(
+      readFileSync(join(CGROUP_DIR, 'memory.stat'), 'utf8')
+        .split('\n')
+        .map((line) => line.split(' ')),
+    )
+    return Number.isFinite(max) && max > 0 ? (Number(stat.anon) + Number(stat.shmem ?? 0)) / max : 0
+  } catch {
+    return 0
+  }
+}
+const light = command.length > 0 && isLightRun(command) && memoryShare() * 100 <= LIGHT_MEMORY_PCT
 if (command.length === 0) {
   console.error('usage: node heavy.mjs <command> [<argument>...]')
   process.exit(2)
@@ -57,6 +176,29 @@ const log = (slot, waitMs, runMs, exit, slots) => {
   } catch {
     // The log must never stop a command.
   }
+}
+
+// A narrow run: a spec or test file (also `file:12`), `--grep`/`-g`, or `--project=<name>`.
+const SELECTOR = /^(--grep(=|$)|-g$|--project=.+|.*\.(spec|test)\.[cm]?[jt]sx?(:\d+)*$)/
+const UI_TASK = /(^|[\s:#])test:ui(:update)?$/
+const SHELLS = ['sh', 'bash', 'zsh', 'dash']
+const isFullUiRun = () => {
+  const shell = SHELLS.includes(command[0]?.split('/').pop() ?? '') && command.includes('-c')
+  // A shell string has no narrow form.
+  if (shell)
+    return command.some((arg) => /\s/.test(arg) && /(^|[\s:#])test:ui(:update)?(\s|$)|\bplaywright test\b/.test(arg))
+  const direct = command.findIndex((arg, at) => arg === 'playwright' && command[at + 1] === 'test')
+  const ui = command.some((arg) => UI_TASK.test(arg))
+  if (!ui && direct === -1) return false
+  const rest = ui ? command.slice(command.indexOf('--') + 1) : command.slice(direct + 2)
+  return (ui && command.indexOf('--') === -1) || !rest.some((arg) => SELECTOR.test(arg))
+}
+if (process.env.WISHEM_UI_GATE !== '1' && isFullUiRun()) {
+  console.error(
+    'heavy: a full UI run (test:ui or playwright test) is only for the gate. Run one spec file or --grep (a test file for a node --test package): `-- <file>` or `-- --grep <name>`.',
+  )
+  log('refused', 0, 0, 2, 0)
+  process.exit(2)
 }
 
 const TIMEOUT_MS = Number.parseInt(process.env.WISHEM_HEAVY_TIMEOUT_MS ?? '', 10) || 140_000
@@ -180,33 +322,40 @@ const runInSlot = (slot, env) =>
 
 const MAX_WORKERS = 8
 const slots = ALL_SLOTS.slice(0, slotCount())
+const lanes = Array.from({ length: LIGHT_LANES }, (_, index) => join(LOCK_DIR, `wishem-light-${index + 1}.lock`))
 const env = { ...process.env, TURBO_CONCURRENCY: process.env.TURBO_CONCURRENCY ?? turboConcurrency() }
+if (light) {
+  // A light run always has at most LIGHT_WORKERS workers. The variable overrides the options of vitest.
+  const own = /^\d+$/.test(env.VITEST_MAX_WORKERS ?? '') ? Number(env.VITEST_MAX_WORKERS) : LIGHT_WORKERS
+  env.VITEST_MAX_WORKERS = String(Math.min(Math.max(own, 1), LIGHT_WORKERS))
+}
 // VITEST_MAX_WORKERS overrides the options of vitest, so a command with its own limit gets no variable.
 const ownLimit = command.some((arg) => /^--(max-?workers|(no-)?file-?parallelism)(=|$)/i.test(arg))
-if (!ownLimit) {
+if (!light && !ownLimit) {
   env.VITEST_MAX_WORKERS ??= String(
     Math.min(MAX_WORKERS, Math.max(1, Math.floor(availableParallelism() / slots.length))),
   )
+}
+if (/^\d+$/.test(env.VITEST_MAX_WORKERS ?? '') && (light || !ownLimit)) {
   // turbo strips VITEST_MAX_WORKERS in its strict mode, but passes NODE_OPTIONS, which sets it again.
-  if (/^\d+$/.test(env.VITEST_MAX_WORKERS)) {
-    const restore = `--import=data:text/javascript,process.env.VITEST_MAX_WORKERS??=${env.VITEST_MAX_WORKERS}`
-    env.NODE_OPTIONS = [env.NODE_OPTIONS, restore].filter(Boolean).join(' ')
-  }
+  const restore = `--import=data:text/javascript,process.env.VITEST_MAX_WORKERS??=${env.VITEST_MAX_WORKERS}`
+  env.NODE_OPTIONS = [env.NODE_OPTIONS, restore].filter(Boolean).join(' ')
 }
 const start = Date.now()
 const deadline = start + WAIT_MS
+const names = light ? lanes : slots
 for (;;) {
-  for (const [index, slot] of slots.entries()) {
+  for (const [index, slot] of names.entries()) {
     const began = Date.now()
     const status = await runInSlot(slot, env)
     if (status !== BUSY) {
-      log(index + 1, began - start, Date.now() - began, status, slots.length)
+      log(light ? 'light' : index + 1, began - start, Date.now() - began, status, slots.length)
       process.exit(status)
     }
   }
   if (Date.now() >= deadline) break
   await delay(POLL_MS)
 }
-log('busy', Date.now() - start, 0, 75, slots.length)
-console.error('heavy: each slot is busy. Run the same command again.')
+log(light ? 'light-busy' : 'busy', Date.now() - start, 0, 75, slots.length)
+console.error(`heavy: each ${light ? 'light lane' : 'slot'} is busy. Run the same command again.`)
 process.exit(75)
