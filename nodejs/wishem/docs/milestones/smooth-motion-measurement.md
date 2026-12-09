@@ -6,10 +6,10 @@ This report holds the measurements of `@thrashplay/wishem-bench` for the model o
 
 - Processor: AMD Ryzen 9 3950X 16-Core Processor
 - Cores that the bench process can use: 24
-- Node.js: v26.14.0
+- Node.js: v26.13.1
 - Browser: Chromium 159.0.8154.6
 - Date: 2026-12-09
-- Commit: 63ee11740, 9cdefe286
+- Commit: 07c82d37a, 32f123075
 
 The browser runs in a Docker container. The Docker host can be a different computer. The processor, the number of cores, and the load average describe the computer of the bench process. The report does not name the processor or the load of the computer that drew the frames when that is a different computer. The browser has no window and no GPU. A frame time in the browser of a player can be lower. The numbers depend on the computers and their load.
 
@@ -21,9 +21,9 @@ The tick time is the time of one `time/advance` in a product construct.
 
 | Step  | One client: median | p95  | Max  | No client: median | p95  | Max  | Link part (p95) | Samples | Load average     | Runs |
 | ----- | ------------------ | ---- | ---- | ----------------- | ---- | ---- | --------------- | ------- | ---------------- | ---- |
-| 50 ms | 0.90               | 1.07 | 1.36 | 0.78              | 0.87 | 1.09 | 0.20            | 1000    | 2.49, 2.91, 3.09 | 1    |
-| 33 ms | 0.91               | 1.10 | 1.56 | 0.78              | 1.09 | 1.20 | 0.01            | 1000    | 2.45, 2.90, 3.09 | 1    |
-| 16 ms | 0.93               | 1.12 | 1.38 | 0.77              | 0.87 | 1.23 | 0.24            | 1000    | 2.45, 2.90, 3.09 | 1    |
+| 50 ms | 0.87               | 1.02 | 1.54 | 0.75              | 0.79 | 0.90 | 0.23            | 1000    | 2.51, 2.26, 2.15 | 1    |
+| 33 ms | 0.87               | 1.01 | 1.46 | 0.74              | 0.77 | 1.73 | 0.25            | 1000    | 2.47, 2.25, 2.15 | 1    |
+| 16 ms | 0.93               | 1.14 | 1.81 | 0.75              | 1.20 | 1.34 | -0.05           | 1000    | 2.43, 2.25, 2.15 | 1    |
 
 The link part of a tick is the 95th percentile with one link client minus the 95th percentile with no client. It is the difference of two separate constructs, measured one after the other, so it is not a stable number.
 
@@ -37,21 +37,21 @@ The tick commit is the time from the arrival of a tick to the end of the React c
 
 | Step  | Page        | Tick commit: median | p95  | Max  | Frame commit: median | p95  | Max  | Motion: median | p95  | Max  | Samples | Not valid | Load average     | Runs |
 | ----- | ----------- | ------------------- | ---- | ---- | -------------------- | ---- | ---- | -------------- | ---- | ---- | ------- | --------- | ---------------- | ---- |
-| 50 ms | production  | 0.60                | 0.70 | 1.10 | 0.10                 | 0.20 | 1.30 | 1.65           | 2.24 | 2.36 | 1000    | 0         | 4.18, 2.89, 2.97 | 1    |
-| 50 ms | development | 1.60                | 1.80 | 2.50 | 0.40                 | 0.60 | 1.90 | 1.65           | 2.25 | 2.43 | 1000    | 0         | 3.04, 3.05, 3.03 | 1    |
-| 33 ms | production  | 0.50                | 0.70 | 0.90 | 0.10                 | 0.20 | 1.20 | 1.65           | 2.15 | 3.30 | 1000    | 0         | 4.09, 3.17, 3.07 | 1    |
-| 33 ms | development | 1.50                | 1.90 | 2.70 | 0.40                 | 0.60 | 2.10 | 1.65           | 2.47 | 3.33 | 1000    | 0         | 2.27, 2.84, 2.96 | 1    |
-| 16 ms | production  | 0.50                | 0.70 | 1.00 | 0.10                 | 0.20 | 0.60 | 1.62           | 2.80 | 3.56 | 1000    | 0         | 3.10, 3.05, 3.04 | 1    |
-| 16 ms | development | 1.60                | 1.80 | 2.60 | 0.40                 | 0.60 | 1.40 | 1.58           | 2.94 | 3.57 | 1000    | 0         | 1.43, 2.54, 2.86 | 1    |
+| 50 ms | production  | 0.60                | 0.70 | 1.30 | 0.10                 | 0.20 | 1.20 | 1.65           | 1.66 | 2.79 | 1000    | 0         | 2.22, 3.79, 5.04 | 1    |
+| 50 ms | development | 1.50                | 1.80 | 2.50 | 0.40                 | 0.60 | 1.50 | 1.65           | 1.71 | 3.33 | 1000    | 0         | 2.33, 4.16, 5.23 | 1    |
+| 33 ms | production  | 0.50                | 0.70 | 1.40 | 0.10                 | 0.20 | 1.20 | 1.65           | 2.32 | 3.22 | 1000    | 0         | 2.77, 4.50, 5.39 | 1    |
+| 33 ms | development | 1.50                | 1.90 | 3.60 | 0.40                 | 0.60 | 1.50 | 1.65           | 2.39 | 3.26 | 1000    | 0         | 3.29, 4.82, 5.53 | 1    |
+| 16 ms | production  | 0.50                | 0.70 | 1.10 | 0.10                 | 0.20 | 0.60 | 1.63           | 2.76 | 3.37 | 1000    | 0         | 2.65, 5.02, 5.63 | 1    |
+| 16 ms | development | 1.50                | 1.70 | 2.50 | 0.40                 | 0.50 | 1.50 | 1.58           | 2.91 | 3.45 | 1000    | 0         | 3.11, 4.92, 5.58 | 1    |
 
 ## Limits
 
 The limit 1 uses the construct with one link client. The limit 2 is the sum of the 95th percentile of the tick commit and of the frame commit of the production page. The limit 3 is the larger 95th percentile of the motion of the production page and of the development page.
 
-- Limit 1 (tick below 4 ms): pass (1.12 ms at 16 ms)
-- Limit 2 (frame below 8 ms): pass (0.90 ms at 16 ms: tick commit 0.70 ms, frame commit 0.20 ms)
+- Limit 1 (tick below 4 ms): pass (1.14 ms at 16 ms)
+- Limit 2 (frame below 8 ms): pass (0.90 ms at 50 ms: tick commit 0.70 ms, frame commit 0.20 ms)
   - The development page (the stage): 2.50 ms at 33 ms (tick commit 1.90 ms, frame commit 0.60 ms). It decides no limit.
-- Limit 3 (motion of 2 logical pixels or less): fail (2.94 logical pixels at 16 ms)
+- Limit 3 (motion of 2 logical pixels or less): fail (2.91 logical pixels at 16 ms)
 
 ## Held work
 
