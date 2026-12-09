@@ -132,3 +132,10 @@ test('a command that does not exist prints the usage', () => {
   assert.equal(result.code, 1)
   assert.match(result.err, /^control\.mjs: usage: /)
 })
+
+test('rules --role gives the role as role.mjs gives it for the hook', () => {
+  const dir = fresh()
+  control(dir, ...RULE)
+  assert.match(control(dir, 'rules', '--role', 'implementer').out, /R-001 ports of the owner/)
+  assert.equal(control(dir, 'rules', '--role', 'diagnosis').out, 'no rule for the role diagnosis')
+})
