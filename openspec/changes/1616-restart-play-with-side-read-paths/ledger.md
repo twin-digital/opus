@@ -42,3 +42,4 @@ Plan of #1616, draft PR #1632.
 - For the final review (spec text): three spec scenarios say "saves `Count.ts`", but a save with no text change does nothing in `play` (D3).
 - Seen in Task 5, a gap of the plan: when the earlier process does not thaw, the terminal shows "The earlier process runs." and then `failed`.
 - Task 6: done (a3f3cfcf0, fix f54f5cb99). Re-review clean. Restart time in the UI test: about 730 ms from the save to the new link. `e2e-server.ts` calls `ensurePackageFolders` now.
+- Task 7: implemented (814efd103), NOT reviewed, NOT pushed: the GitHub credentials are stalled (/creds/status says refresh-credentials is needed; human-only). Next: push, review Task 7 (the results of guide steps 1 to 6 are in .superpowers/t7-impl.txt), then the gate runner and the final review.
