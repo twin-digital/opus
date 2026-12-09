@@ -4,7 +4,7 @@
 // For each library package whose source files the pull request changed, it keeps at most one break-test issue that waits
 // (board status Todo): it appends a block for the pull request to that issue, or it creates the issue.
 // An issue that is In Progress, Blocked, or Done does not wait, so the script creates a new one.
-// The issue has the title "Break-test: <package>", the type Review, the label app:wishem, the milestone 33 (`[WSH] Break-tests`), and both projects.
+// The issue has the title "Break-test: <package>", the type Review, the label app:wishem, the milestone 33 (`[WSH] Break-tests`), and the project 6.
 // A rerun for the same pull request appends nothing. It repairs the type, the projects, and a missing status of an open issue.
 // With --dry, the script prints what it would do and writes nothing. Exit code: 0 done, 1 an error or an unmerged pull request, 2 usage.
 import { execFileSync } from 'node:child_process'
@@ -126,7 +126,7 @@ export const decide = (pkg, pr, issues) => {
   return waiting ? { action: 'add', issue: waiting } : { action: 'create' }
 }
 
-/** Sets the type, both projects, and a missing status of an issue. Returns the names of the repairs. */
+/** Sets the type, the project 6, and a missing status of an issue. Returns the names of the repairs. */
 const repair = (issue, deps, dry) => {
   const done = []
   if (issue.type !== 'Review') {
@@ -141,10 +141,6 @@ const repair = (issue, deps, dry) => {
   if (issue.status === undefined) {
     if (!dry) deps.setTodo(item)
     done.push('status Todo')
-  }
-  if (!issue.in5) {
-    if (!dry) deps.addItem('5', issue.url)
-    done.push('project 5')
   }
   return done
 }
@@ -194,7 +190,7 @@ export const changeMode = async ({ pr, dry }, deps) => {
         if (dry) out.push(`${pkg}: would create "${titleOf(pkg)}"\n\n${body}\n`)
         else {
           const created = deps.createIssue(titleOf(pkg), body)
-          repair({ ...created, in5: false }, deps, dry)
+          repair(created, deps, dry)
           out.push(`${pkg}: created #${created.number}`)
         }
       }
@@ -268,7 +264,6 @@ export const defaults = ({
           type: issue.type ?? undefined,
           status: board?.status,
           item6: board?.id,
-          in5: items.some((item) => item.project === 5),
         }
       })
     },
