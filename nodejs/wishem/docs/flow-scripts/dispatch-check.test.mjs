@@ -22,6 +22,7 @@ const MAIN = (state, failed = 0) => ({ state, failed, total: 10 })
 
 const make = (over = {}) => {
   const calls = []
+  const mismatches = []
   const deps = {
     now: () => NOW,
     readLog: () => good,
@@ -32,9 +33,11 @@ const make = (over = {}) => {
     mainHealth: () => MAIN('stable'),
     labels: () => [],
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
+    claims: () => [],
+    mismatchLog: (text) => mismatches.push(text),
     ...over,
   }
-  return { deps, calls }
+  return { deps, calls, mismatches }
 }
 const who = [
   '--role',
@@ -51,11 +54,11 @@ const who = [
 const base = ['--implementers', '0', '--total', '3']
 // Adds the role and the model when the arguments name no role, and an issue number when they have none.
 const run = (args = base, over) => {
-  const { deps, calls } = make(over)
+  const { deps, calls, mismatches } = make(over)
   const named = args.includes('--role') ? args : [...args, ...who]
   const numbered =
     named.includes('--issue-number') || named.includes('fable-slot') ? named : [...named, '--issue-number', '51']
-  return { ...dispatch(numbered, deps), calls }
+  return { ...dispatch(numbered, deps), calls, mismatches }
 }
 
 test('says yes when each check passes', () => {
@@ -862,4 +865,78 @@ test('a dispatch that gives yes removes the hand-off file of the same issue and 
   } finally {
     rmSync(state, { recursive: true, force: true })
   }
+})
+
+const held = (slot, id) => ({ id, slot, issue: 1, since: '2026-12-01T09:59:00Z' })
+
+test('shadow: no mismatch line when the counts of the lead equal the slot record', () => {
+  const result = run(['--implementers', '1', '--total', '2'], {
+    claims: () => [held('implementation', 'a'), held('none', 'b')],
+  })
+  assert.equal(result.code, 0)
+  assert.equal(result.mismatches.length > 0, false)
+})
+
+test('shadow: one mismatch line with the time, both sets of counts, and the open claims', () => {
+  const claims = [held('implementation', 'a'), held('fable', 'b')]
+  const result = run(['--implementers', '0', '--total', '1'], { claims: () => claims })
+  assert.equal(result.mismatches.length, 1)
+  const text = result.mismatches[0]
+  assert.equal(text.endsWith('\n'), true)
+  const [time, lead, record, open] = text.trimEnd().split('\t')
+  assert.equal(time, '2026-12-01T10:00:00.000Z')
+  assert.deepEqual(JSON.parse(lead.replace('lead=', '')), { implementers: 0, total: 1 })
+  assert.deepEqual(JSON.parse(record.replace('record=', '')), { implementers: 1, total: 2 })
+  assert.deepEqual(
+    JSON.parse(open.replace('claims=', '')).map((entry) => entry.id),
+    ['a', 'b'],
+  )
+})
+
+test('shadow: the decision and the output follow the counts of the lead', () => {
+  const claims = [held('implementation', 'a'), held('implementation', 'b'), held('implementation', 'c')]
+  const yes = run(['--implementers', '0', '--total', '3'], { claims: () => claims })
+  assert.equal(yes.output, 'DISPATCH yes')
+  const no = run(['--implementers', '3', '--total', '3'], { claims: () => [] })
+  assert.equal(no.code, 1)
+  assert.match(no.output, /^DISPATCH no: implementers 3 \(cap 3\)$/)
+})
+
+test('shadow: a phantom claim is not counted', () => {
+  const old = { ...held('implementation', 'ghost'), since: '2026-12-01T05:00:00Z' }
+  const result = run(['--implementers', '0', '--total', '0'], {
+    claims: () => [old],
+    transcript: () => undefined,
+  })
+  assert.equal(result.mismatches.length > 0, false)
+})
+
+test('shadow: a fault of the slot record or of the log write does not change the answer', () => {
+  const unreadable = run(base, {
+    claims: () => {
+      throw new Error('no record')
+    },
+  })
+  assert.equal(unreadable.output, 'DISPATCH yes')
+  const unwritable = run(['--implementers', '0', '--total', '2'], {
+    claims: () => [held('implementation', 'a'), held('none', 'b')].slice(0, 1),
+    mismatchLog: () => {
+      throw new Error('disk')
+    },
+  })
+  assert.equal(unwritable.output, 'DISPATCH yes')
+})
+
+test('shadow: the milestone slot and the Fable count are compared when the lead gives them', () => {
+  const claims = [held('milestone', 'm'), held('fable', 'f')]
+  const token = run(['--for-token-use', '--milestone-slot', '0'], { claims: () => claims })
+  assert.match(token.mismatches[0], /lead=\{"milestoneSlot":0\}/)
+  const fable = run(
+    ['--role', 'fable-slot', '--model', 'fable', '--total', '1', '--fable-running', '0', '--issue-number', '50'],
+    {
+      claims: () => claims,
+      labels: () => ['agent:fable'],
+    },
+  )
+  assert.match(fable.mismatches[0], /lead=\{"total":1,"fableRunning":0\}/)
 })

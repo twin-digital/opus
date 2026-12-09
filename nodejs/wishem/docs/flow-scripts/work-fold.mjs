@@ -8,8 +8,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 const DAY_MS = 86_400_000
-const LOST_MS = 2 * 3_600_000
-const NO_EVENT_GRACE_MS = 10 * 60_000
+export const LOST_MS = 2 * 3_600_000
+export const NO_EVENT_GRACE_MS = 10 * 60_000
 export const ARCHIVE_DAYS = 14
 const FILE = /^events-(\d{4}-\d{2}-\d{2})\.jsonl$/
 
@@ -89,6 +89,8 @@ export const foldEvents = (base, events) => {
         const agent = state.agents[at]
         agent.id ??= event.agent ?? null
         agent.tool_use_id ??= event.tool_use_id ?? null
+        agent.slot ??= event.slot ?? null
+        agent.milestone ??= event.milestone ?? null
       } else {
         state.agents.push({
           id: event.agent ?? null,
@@ -96,6 +98,10 @@ export const foldEvents = (base, events) => {
           issue: event.issue,
           role: event.role ?? null,
           model: event.model ?? null,
+          slot: event.slot ?? null,
+          milestone: event.milestone ?? null,
+          parent: event.parent ?? null,
+          session: event.session ?? null,
           since: event.t,
         })
       }
