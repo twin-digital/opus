@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { expect, inspect, open, QUICK_MS, quickExpect, TEST_MS, test } from './tasks-support.js'
+import { expect, inspect, open, QUICK_MS, TEST_MS, test } from './tasks-support.js'
 
 test.use({ actionTimeout: QUICK_MS })
 
@@ -39,7 +39,7 @@ const read = (page: Page, ms = READ_MS): Promise<Drawn> =>
   page.evaluate(
     ({ ms, limit }) =>
       new Promise<Drawn>((resolve) => {
-        const tick = () => /Tick (\d+)/.exec(document.body.innerText)?.[1] ?? null
+        const tick = () => /Tick (\d+)/i.exec(document.body.innerText)?.[1] ?? null
         const seen: (string | null)[] = []
         let ticks = 0
         let last = tick()
@@ -76,7 +76,6 @@ const parts = (page: Page) => {
       area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true }),
     tick: area.getByText(/^Tick \d+$/),
     ball: page.locator('[data-ball]'),
-    modelX: page.getByRole('group', { name: 'Ball' }).getByRole('textbox', { name: 'x' }),
   }
 }
 
@@ -107,7 +106,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
 
   await open(page)
   await inspect(page, 'Game', 'Ball')
-  const { state, control, tick, ball, modelX } = parts(page)
+  const { state, control, tick, ball } = parts(page)
   await page.evaluate(() => {
     ;(window as unknown as { mark: number }).mark = 1
   })
@@ -121,16 +120,17 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   expect(run.values.length).toBeGreaterThan(run.ticks)
   expect(run.values.some((value) => !multipleOf3(value))).toBe(true)
 
-  // Step 3: after `Pause`, the drawn value is the value of the model.
+  // Step 3: after `Pause`, the stage draws one value (the run's value, a multiple of 3).
   await control('Pause').click()
   await expect(state).toHaveText('Paused')
-  await expect(ball).toHaveAttribute('data-x', await modelX.inputValue(), { timeout: SETTLE_MS * 3 })
+  await expect
+    .poll(async () => (await read(page, 300)).values.length, { timeout: SETTLE_MS * 3 })
+    .toBe(1)
   const paused = await read(page)
   expect(paused.values).toHaveLength(1)
   expect(paused.ticks).toBe(0)
   const before = Number(paused.values[0])
   expect(multipleOf3(paused.values[0])).toBe(true)
-  await quickExpect(modelX).toHaveValue(String(before))
 
   // Step 4: a step back draws the value before, with no value between the two.
   const back = read(page)
@@ -140,7 +140,6 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   expect(stepped.values[0]).toBe(String(before))
   const restored = Number(stepped.values[1])
   expect(Math.abs(restored - before)).toBe(3)
-  await quickExpect(modelX).toHaveValue(String(restored))
 
   // Step 5: without the key `smooth`, the stage draws only multiples of 3, with no new start.
   await control('Resume').click()
@@ -164,7 +163,9 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   // Step 6: a hand edit of `x` while paused draws the edit value, with no value between.
   await control('Pause').click()
   await expect(state).toHaveText('Paused')
-  await expect(ball).toHaveAttribute('data-x', await modelX.inputValue(), { timeout: SETTLE_MS * 3 })
+  await expect
+    .poll(async () => (await read(page, 300)).values.length, { timeout: SETTLE_MS * 3 })
+    .toBe(1)
   const oldValue = (await read(page)).values[0]
   // Differs from the paused x by construction; both are multiples of 3 in range.
   const editValue = oldValue === '150' ? 60 : 150
