@@ -12,7 +12,7 @@ import react from '@vitejs/plugin-react'
 import { build, createServer, defaultClientConditions, preview, type InlineConfig } from 'vite'
 import { startBenchConstruct } from './construct.ts'
 import { within, withCleanup, type Defer } from './limits.ts'
-import { frameSamples } from './page/check-commit.ts'
+import { drawnXCount, frameCommitSamples, frameSamples, motionSamples } from './page/check-commit.ts'
 import { countsOf, environment, runStamp, type ResultFile } from './results.ts'
 
 /**
@@ -58,6 +58,10 @@ export interface FrameCase {
    * `PageData.drawnBeforeProbe` of the whole run.
    */
   readonly drawnBeforeProbe: number
+  /**
+   * The distinct `x` values of the first mover that the page drew from the first to the last measured tick.
+   */
+  readonly drawnX: number
 }
 
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
@@ -204,7 +208,7 @@ const measurePage = async (
 }
 
 /**
- * Measures the time from the message of a tick to the end of the React commit that draws it. Opens no window, and
+ * Measures the tick commit, the frame commit, and the motion between two frames. Opens no window, and
  * closes the browser connection, the page server, and the construct.
  */
 export const runFrameCase = ({
@@ -240,7 +244,7 @@ export const runFrameCase = ({
     const construct = await within(
       'the start of the construct',
       remaining(),
-      startBenchConstruct({ stepMs, running: false }).then((started) => {
+      startBenchConstruct({ stepMs, running: false, frame: true }).then((started) => {
         defer('the close of the construct', () => started.close())
         return started
       }),
@@ -257,6 +261,8 @@ export const runFrameCase = ({
     const options = { stepMs, ticks, discard }
     const { data, drawn, written } = await measurePage(browser, pageUrl, construct, options, remaining, defer)
     const { seqs, samples, notValid, lost } = frameSamples(data, discard, ticks, written.keys())
+    const from = data.arrivals[discard].at
+    const to = data.arrivals[discard + ticks - 1].at
     const moved = new Set(seqs.flatMap((seq) => written.get(seq) ?? []))
     return {
       result: {
@@ -264,7 +270,8 @@ export const runFrameCase = ({
         mode,
         stepMs,
         counts: countsOf(construct.hub.read().store as Model, moved.size),
-        samples: { main: samples, second: [] },
+        samples: { main: samples, second: frameCommitSamples(data, from, to) },
+        motion: motionSamples(data, from, to),
         notValid,
         environment: { ...environment(), browser: `Chromium ${browser.version()}` },
         loadAverage,
@@ -274,5 +281,6 @@ export const runFrameCase = ({
       dev: data.dev,
       lost,
       drawnBeforeProbe: data.drawnBeforeProbe,
+      drawnX: drawnXCount(data, from, to),
     }
   })

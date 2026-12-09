@@ -1,8 +1,9 @@
 import type { Id } from '@thrashplay/wishem-core'
 import { connectLink, type Port, type WebSocketLike } from '@thrashplay/wishem-hub'
-import { Renderer, type ViewTable } from '@thrashplay/wishem-renderer-react'
+import { Renderer, type FrameSource, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { checkCommit, type PageData } from './check-commit.ts'
+import type { FrameStarts } from './stamp-frames.ts'
 
 interface CommitProbeProps {
   port: Port
@@ -11,13 +12,15 @@ interface CommitProbeProps {
    */
   mover: Id
   data: PageData
+  starts: FrameStarts
   children: ReactNode
 }
 
 /**
- * Stores the end of the first commit for each sequence number, and the result of its check.
+ * Stores the end of the first commit for each sequence number and the result of its check, and the end of the commit
+ * of each frame callback.
  */
-const CommitProbe = ({ port, mover, data, children }: CommitProbeProps) => {
+const CommitProbe = ({ port, mover, data, starts, children }: CommitProbeProps) => {
   const last = useRef(0)
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -30,6 +33,8 @@ const CommitProbe = ({ port, mover, data, children }: CommitProbeProps) => {
     [port],
   )
   const seq = useSyncExternalStore(subscribe, () => last.current)
+  // The commit of a frame start is in the same flush as the views.
+  useSyncExternalStore(starts.subscribe, starts.count)
   const watch = useRef<{ element: Element; observer: MutationObserver } | undefined>(undefined)
 
   // No list of dependencies: it runs in each commit of the probe, after the layout effects of the views.
@@ -43,16 +48,24 @@ const CommitProbe = ({ port, mover, data, children }: CommitProbeProps) => {
         const observer = new MutationObserver((records) => {
           data.drawnBeforeProbe += records.length
         })
-        observer.observe(element, { attributes: true, attributeFilter: ['data-x'] })
+        observer.observe(element, { attributes: true, attributeFilter: ['data-frame'] })
         watch.current = { element, observer }
       }
     }
+    const start = starts.take()
+    if (start !== undefined) {
+      data.frameCommits.push({ at: start, ms: at - start })
+    }
     if (!Object.hasOwn(data.commits, seq)) {
-      const domX = watch.current?.element.getAttribute('data-x')
-      const tickX = data.arrivals.findLast((arrival) => arrival.seq === seq)?.x
+      const domFrame = watch.current?.element.getAttribute('data-frame')
+      const tickFrame = data.arrivals.findLast((arrival) => arrival.seq === seq)?.frame
       data.commits[seq] = {
         at,
-        valid: checkCommit({ pending, domX: typeof domX === 'string' ? Number(domX) : undefined, tickX }),
+        valid: checkCommit({
+          pending,
+          domFrame: typeof domFrame === 'string' ? Number(domFrame) : undefined,
+          tickFrame,
+        }),
       }
     }
   })
@@ -77,12 +90,14 @@ export interface BenchPageProps {
   views: ViewTable
   mover: Id
   data: PageData
+  frames: FrameSource
+  starts: FrameStarts
 }
 
 /**
  * Draws the construct of the bench from one output port of the link. The page sends no input.
  */
-export const BenchPage = ({ url, createSocket, views, mover, data }: BenchPageProps) => {
+export const BenchPage = ({ url, createSocket, views, mover, data, frames, starts }: BenchPageProps) => {
   const [port, setPort] = useState<Port>()
 
   useEffect(() => {
@@ -108,8 +123,8 @@ export const BenchPage = ({ url, createSocket, views, mover, data }: BenchPagePr
   return (
     <div id='stage'>
       {port && (
-        <CommitProbe port={port} mover={mover} data={data}>
-          <Renderer port={port} views={views} />
+        <CommitProbe port={port} mover={mover} data={data} starts={starts}>
+          <Renderer port={port} views={views} frames={frames} />
         </CommitProbe>
       )}
     </div>
