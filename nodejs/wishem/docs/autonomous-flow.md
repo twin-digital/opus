@@ -7,7 +7,7 @@ The **lead agent** is the agent that directs the work. The lead agent reads this
 The folder [`flow`](flow/) holds the rules for events. Read the file for an event BEFORE the event. The main checkout is not current, so read `/workspace/.agent/wishem/main/flow/<name>.md`. If that file does not exist, run `git show origin/main:nodejs/wishem/docs/flow/<name>.md`. Read the first two files once for each session, and again after each compact.
 
 - [subagents](flow/subagents.md): you start a subagent, or choose the next work
-- [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, plan a change, start a review, or create a follow-up issue
+- [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, start a custom agent of a role, plan a change, start a review, or create a follow-up issue, or the dispatch hook refuses a dispatch
 - [scripts](flow/scripts.md): you use a flow script that this file does not show
 - [scout](flow/scout.md): you change a script of the scout
 - [rulings](flow/rulings.md): a decision needs judgement (a ruling)

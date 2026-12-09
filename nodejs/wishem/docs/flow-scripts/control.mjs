@@ -14,6 +14,7 @@
 import { parseArgs } from 'node:util'
 import { list } from './frontmatter.mjs'
 import * as lib from './control-lib.mjs'
+import { dispatchRole } from './role.mjs'
 
 const { values: flag, positionals } = parseArgs({
   allowPositionals: true,
@@ -32,7 +33,10 @@ const by = () => flag.by ?? fail('give --by <owner|concierge|lead>')
 
 const commands = {
   rules: () => {
-    if (flag.role) return console.log(lib.briefBlock(flag.role) || `no rule for the role ${flag.role}`)
+    if (flag.role) {
+      const role = dispatchRole({ agent: flag.role, brief: `Role: ${flag.role}` })
+      return console.log(lib.briefBlock(role) || `no rule for the role ${role}`)
+    }
     if (flag.lead)
       return console.log(
         lib

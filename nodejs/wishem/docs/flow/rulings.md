@@ -26,7 +26,7 @@ When the lead agent is not sure that a decision is a ruling, it is a ruling.
 
 1. Collect the questions of one event (one review, one diagnosis, one escalation) in one brief. One ruling agent answers all of them. Do not start one agent for each question.
 2. Run `dispatch-check.mjs --delegation --total <n> --role ruling --model opus`.
-3. Start one subagent with `model` opus on the Agent call (a call with no model runs on sonnet) and the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
+3. Start one agent `ruling` (`subagent_type`; the agent holds the model opus) with the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
 4. On its return, write each ruling as a `Ruling:` line in the ledger of the change, and apply it. The lead agent does not change a ruling. When a ruling cannot be applied, ask for a new ruling with the reason.
 
 ## The brief of the ruling agent
@@ -37,8 +37,8 @@ The brief has at most about 1 KB, plus the questions. It holds:
 - The paths of the evidence: the review report, the ledger, `design.md` and `tasks.md` of the change, the diagnosis report. The agent reads them. The brief does not copy them.
 - The rule of the flow that applies, as a file and a section, and the links to the rules of the owner (see [The rules of the owner in a brief](briefs-and-reviews.md#the-rules-of-the-owner-in-a-brief)).
 - The path of the rulings file: `/workspace/.agent/wishem/reports/<change>/<change>-<step>-rulings.txt`.
-- These limits: read only; change no file of the repository; start no subagent; run no heavy command; at most 40 tool calls.
-- The form of the answer.
+
+The agent `ruling` ([`agents/ruling.md`](agents/ruling.md)) holds the limits (read only; no change of a file of the repository; no subagent; no heavy command; at most 40 tool calls) and the form of the answer. The brief does not repeat them.
 
 The ruling agent writes one entry for each question to the rulings file:
 

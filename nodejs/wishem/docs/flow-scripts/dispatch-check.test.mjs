@@ -629,3 +629,31 @@ test('a role that can run a heavy command keeps the resource stop', () => {
   const args = ['--delegation', '--total', '3', '--role', 'plan-review', '--model', 'opus']
   assert.match(run(args, { freeBytes: () => 0 }).output, /less than 10 GB free/)
 })
+
+// The role of a dispatch from the agent and the role (role.mjs).
+const agentArgs = (...head) => [...head, '--model', 'sonnet', '--delegation', '--total', '3']
+// The helper `run` adds a role, so these tests call `dispatch` with the exact arguments.
+const exact = (args) => dispatch(args, make().deps)
+test('--agent gives the role when the agent is a role, and --role is then optional', () => {
+  assert.equal(exact(agentArgs('--agent', 'task-review')).output, 'DISPATCH yes')
+  assert.equal(exact(agentArgs('--agent', 'task-review', '--role', 'task-review')).output, 'DISPATCH yes')
+  const opus = exact(agentArgs('--agent', 'final-review'))
+  assert.equal(opus.output, 'DISPATCH no: model sonnet is not permitted for the role final-review (permitted: opus)')
+})
+test('--agent and --role that are not permitted together refuse the dispatch', () => {
+  assert.equal(
+    exact(agentArgs('--agent', 'task-review', '--role', 're-review')).output,
+    'DISPATCH no: the agent task-review and the line "Role: re-review" disagree',
+  )
+  assert.match(
+    exact(agentArgs('--agent', 'general-purpose', '--role', 'task-review')).output,
+    /^DISPATCH no: the role task-review has a custom agent: start the agent task-review/,
+  )
+  assert.equal(exact(agentArgs('--agent', 'general-purpose', '--role', 'diagnosis')).output, 'DISPATCH yes')
+  assert.equal(exact(agentArgs('--agent', 'general-purpose')).output, 'DISPATCH yes')
+  assert.equal(exact(agentArgs('--role', 'task-review')).output, 'DISPATCH yes')
+})
+test('--agent with a role that is not a role prints the usage', () => {
+  assert.equal(exact(agentArgs('--agent', 'general-purpose', '--role', 'bogus')).code, 2)
+  assert.equal(exact(['--agent', '--model', 'sonnet', '--delegation', '--total', '3']).code, 2)
+})
