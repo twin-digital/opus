@@ -202,11 +202,20 @@ export const FieldRow = ({
   // The check box or the select of a value.
   const choiceControl = useRef<HTMLInputElement & HTMLSelectElement>(null)
   const choiceFocus = useRef(false)
+  const focusListener = useRef<(event: FocusEvent) => void>(undefined)
+
+  const unwatchFocus = () => {
+    if (focusListener.current) {
+      document.removeEventListener('focusin', focusListener.current)
+      focusListener.current = undefined
+    }
+  }
 
   useEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
+      unwatchFocus()
     }
   }, [])
 
@@ -320,6 +329,14 @@ export const FieldRow = ({
       return
     }
     choiceFocus.current = document.activeElement === choiceControl.current
+    if (choiceFocus.current) {
+      focusListener.current = (event) => {
+        if (event.target !== choiceControl.current) {
+          choiceFocus.current = false
+        }
+      }
+      document.addEventListener('focusin', focusListener.current)
+    }
     setDraft(typeof next === 'boolean' ? next : textOf(next))
     send(next)
   }
@@ -380,10 +397,13 @@ export const FieldRow = ({
       clearButton.current?.focus()
     }
     // A disabled control loses the focus. It returns only if no other element took it.
-    if (choiceFocus.current && phaseRef.current !== 'saving') {
-      choiceFocus.current = false
-      if (document.activeElement === document.body) {
-        choiceControl.current?.focus()
+    if (phaseRef.current !== 'saving') {
+      unwatchFocus()
+      if (choiceFocus.current) {
+        choiceFocus.current = false
+        if (document.activeElement === document.body) {
+          choiceControl.current?.focus()
+        }
       }
     }
     const current = plan.current
