@@ -39,6 +39,10 @@ export interface TaskRelay {
    * Rejects each open put and kills the task process. Each open task ends with an error. Gives the same promise on each call.
    */
   close(): Promise<void>
+  /**
+   * The number of tasks that run in the task process now.
+   */
+  readonly running: number
 }
 
 interface Pending {
@@ -103,6 +107,7 @@ export const relayTasks = (child: ChildProcess, options: TaskRelayOptions): Task
 
   const tasks: TaskProcess = startTaskProcess({
     folder: options.folder,
+    slots: true,
     ...(options.links === undefined ? {} : { links: options.links }),
     bytes: () => Promise.resolve(bytes),
     ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
@@ -142,6 +147,9 @@ export const relayTasks = (child: ChildProcess, options: TaskRelayOptions): Task
   child.on('message', onMessage)
 
   return {
+    get running() {
+      return tasks.running
+    },
     close: () => {
       closing ??= (async () => {
         child.off('message', onMessage)

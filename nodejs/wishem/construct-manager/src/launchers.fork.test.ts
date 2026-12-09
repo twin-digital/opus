@@ -97,7 +97,7 @@ describe('childProcessLauncher with a fake child process', () => {
       model: { assets: [], definitions: [], entities: [] },
       running: true,
     })
-    expect(hoisted.options).toHaveBeenCalledWith('/product', { link: true })
+    expect(hoisted.options).toHaveBeenCalledWith('/product', { link: true, slots: true })
     child.emit('close', 1, null)
     await expect(launched).rejects.toThrow('exit code 1')
   })

@@ -33,7 +33,8 @@ const colorOf = (state: State): unknown =>
     .find((e) => e.id === SAMPLE_ENTITY)
     ?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD]
 
-const updateOf = (state: State) => state.update as { version: number; fault: { message: string } | null }
+const updateOf = (state: State) =>
+  state.update as { version: number; fault: { message: string } | null; reloadError: { message: string } | null }
 
 const alive = (pid: number): boolean => {
   try {
@@ -331,7 +332,7 @@ export default { read: () => ({ title: readFileSync(${JSON.stringify(path)}, 'ut
     }
   })
 
-  it('imports a package that a layout adds after the start of the process', { timeout: TEST_MS }, async () => {
+  it('does not load in play a package that an install adds after the start', { timeout: TEST_MS }, async () => {
     const scripts = await makeProject([])
     ensurePackageFolders(root)
     await writeProbe(scripts, probe('return undefined'))
@@ -345,12 +346,13 @@ export default { read: () => ({ title: readFileSync(${JSON.stringify(path)}, 'ut
     await rename(next, join(scripts, 'Probe.ts'))
     await vi.waitFor(
       () => {
-        if (colorOf(construct.reader.read()) !== 'n42') {
-          throw new Error('timeout: the reload with the new package')
-        }
+        expect(updateOf(construct.reader.read()).reloadError?.message).toBe(
+          'Probe.ts: the code file cannot be loaded: The package noise was installed after the start of play. ' +
+            'Play starts again to load noise when no task runs and no fault is held.',
+        )
       },
       { timeout: WAIT_MS, interval: 10 },
     )
-    expect(updateOf(construct.reader.read()).fault).toBeNull()
+    expect(colorOf(construct.reader.read())).not.toBe('n42')
   })
 })

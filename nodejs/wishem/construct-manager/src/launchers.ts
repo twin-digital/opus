@@ -130,6 +130,10 @@ export interface ChildProcessLauncherOptions {
    * Default: a task that declares a secret fails as missing.
    */
   readSecrets?: SecretReader
+  /**
+   * For tests: the `readPathsLimit` of `scriptProcessOptions` for the product construct process.
+   */
+  readPathsLimit?: number
 }
 
 export type ProductScriptsCheck =
@@ -328,10 +332,15 @@ const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Pro
 export const childProcessLauncher =
   (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
-    const { execArgv, env } = scriptProcessOptions(options.productScripts, {
+    const { execArgv, env, readPaths } = scriptProcessOptions(options.productScripts, {
       link: true,
+      slots: true,
       ...(options.links === undefined ? {} : { links: options.links }),
+      ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
     })
+    if (readPaths?.warning !== undefined) {
+      hooks.onLine?.(readPaths.warning)
+    }
     const child = fork(PROCESS_FILE, [], {
       execArgv,
       env,
