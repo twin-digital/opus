@@ -119,3 +119,26 @@ test('makeWork get: a fault in milestones.json does not stop the page, and the e
   assert.match(out.error, /released is not a list/)
   assert.deepEqual(out.held, [false])
 })
+
+test('work-state lines --all: a full row for a flagged issue, a token for each other issue, at most 25 issues by default', () => {
+  const dir = fresh()
+  const issue = (number, flags) => ({ ...flagged(number), flags, stage: 'build', agents: [] })
+  store(dir, {
+    at: Date.now(),
+    current: [...Array.from({ length: 29 }, (_, i) => issue(i + 1, [])), issue(30, ['STALE'])],
+    leftovers: [],
+  })
+  const rows = run(dir, 'work-state.mjs', ['lines', '--all'])
+    .out.split('\n')
+    .filter((line) => line.startsWith('- '))
+  assert.match(rows[0], /^- STALE #30 build/)
+  assert.match(rows[1], /^- #1 build #2 build/)
+  assert.equal(rows.at(-1), '- 5 more: node work-state.mjs lines --all --max 100')
+})
+
+test('work-state watch: a wrong --every gives the usage line and exit code 2', () => {
+  const dir = fresh()
+  const result = run(dir, 'work-state.mjs', ['watch', '--every', '0'])
+  assert.equal(result.code, 2)
+  assert.match(result.err, /--every needs a number of seconds above 0/)
+})

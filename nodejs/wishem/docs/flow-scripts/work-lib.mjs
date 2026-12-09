@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { STATE_DIR } from './control-lib.mjs'
 import { applyControl, orderLine, readControl } from './milestone-control.mjs'
+import { applyEvents, eventIssues, foldDaily, loadFolded, transcriptMs } from './work-fold.mjs'
 
 export const REPO = 'twin-digital/opus'
 export const REPO_DIR = process.env.WISHEM_REPO_DIR ?? '/workspace/opus'
@@ -143,14 +144,14 @@ export { milestoneState } from './milestone-state.mjs'
 
 /**
  * The flags of an issue in work. DONE-NOT-LANDED: each task is done and no commit came for 6 hours.
- * STALE: a task is not done and no commit came for 24 hours. MERGED-OPEN: a pull request is merged, no task is open,
+ * STALE: a task is not done and no commit came for 24 hours. MERGED-STILL-QUEUED: a pull request is merged, no task is open,
  * no pull request is open, and no commit came for 6 hours.
  */
 export const flagsFor = (issue, now = Date.now()) => {
   const hours = issue.lastMs ? (now - issue.lastMs) / 3_600_000 : null
   if (hours == null) return []
   if (issue.mergedPulls?.length && !issue.pulls?.length && !issue.summary?.current && hours >= DONE_IDLE_HOURS)
-    return ['MERGED-OPEN']
+    return ['MERGED-STILL-QUEUED']
   if (issue.tasks.length && !issue.summary?.current && hours >= DONE_IDLE_HOURS) return ['DONE-NOT-LANDED']
   if (hours >= STALE_HOURS) return ['STALE']
   return []
@@ -164,6 +165,8 @@ export const buildWork = ({
   pulls = [],
   merged = [],
   worktrees = [],
+  events = null,
+  transcript = transcriptMs,
   now = Date.now(),
 }) => {
   const open = new Map(openIssues.map((issue) => [issue.number, issue]))
@@ -193,7 +196,8 @@ export const buildWork = ({
   }
   // An issue with only a pull request counts when it is in a milestone.
   const withPull = [...pullsOf.keys()].filter((number) => open.get(number)?.milestone)
-  const current = [...new Set([...treesOf.keys(), ...withPull])]
+  const withEvents = events ? eventIssues(events.state).filter((number) => open.has(number)) : []
+  const current = [...new Set([...treesOf.keys(), ...withPull, ...withEvents])]
     .map((number) => {
       const issue = open.get(number)
       const trees = (treesOf.get(number) ?? []).sort(
@@ -214,6 +218,7 @@ export const buildWork = ({
         pulls: pullsOf.get(number) ?? [],
         mergedPulls: mergedOf.get(number) ?? [],
         worktrees: trees.length,
+        worktreeNames: trees.map((tree) => tree.name),
         lastMs,
         active: Boolean(lastMs && now - lastMs < ACTIVE_HOURS * 3_600_000),
         change: change?.name ?? null,
@@ -297,6 +302,7 @@ export const buildWork = ({
     })
     .map((tree) => tree.name)
   for (const issue of current) issue.flags = flagsFor(issue, now)
+  if (events) applyEvents(current, events, { now, transcript })
   return { milestones: shown, current, closed, leftovers }
 }
 
@@ -391,6 +397,7 @@ export const buildSnapshot = async ({
   repoDir = REPO_DIR,
   githubMaxAgeMs = GITHUB_EVERY,
   fetchGithub = githubWork,
+  transcript = transcriptMs,
   now = Date.now(),
 } = {}) => {
   mkdirSync(dir, { recursive: true })
@@ -413,12 +420,21 @@ export const buildSnapshot = async ({
     } catch (error) {
       localError = error.message
     }
+    let events = null,
+      eventsError = null
+    try {
+      foldDaily(dir, now)
+      events = loadFolded(dir)
+    } catch (error) {
+      eventsError = String(error.message).split('\n')[0]
+    }
     const snapshot = {
       at: now,
       githubAt: cache?.at ?? 0,
       githubError,
       localError,
-      ...buildWork({ ...(cache?.data ?? {}), worktrees, now }),
+      eventsError,
+      ...buildWork({ ...(cache?.data ?? {}), worktrees, events, transcript, now }),
     }
     writeJson(join(dir, 'state.json'), snapshot)
     return snapshot
@@ -455,20 +471,71 @@ export const refreshInBackground = (dir = WORK_DIR, maxAgeMs = SNAPSHOT_EVERY) =
 
 const hoursAgo = (ms, now) => (ms ? `${Math.round((now - ms) / 3_600_000)} h` : 'no commit')
 
-/** One summary line and one line for each flagged issue, at most `max` flagged lines. */
-export const snapshotLines = (snapshot, { max = 10, now = Date.now(), control, controlError } = {}) => {
+const cut = (text, length) => (text.length <= length ? text : `${text.slice(0, length - 1)}…`)
+
+/** One line of an issue for the resume hook: the flags, the stage, the tasks, the agents, the pull request, `next`. Up to 72 characters. */
+const issueRow = (issue) => {
+  const tasks = issue.summary ? ` ${issue.summary.done}/${issue.tasks.length}` : ''
+  const pull =
+    issue.pulls?.length ? ` PR${issue.pulls[0].number}`
+    : issue.mergedPulls?.length ? ` merged${issue.mergedPulls[0].number}`
+    : ''
+  const agents = issue.agents?.length ? ` ag${issue.agents.length}` : ''
+  const next = issue.next ? ` > ${issue.next}` : ''
+  const waits = issue.waiting_on ? ` waits ${issue.waiting_on.on ?? ''}` : ''
+  const head = `- ${issue.flags?.length ? issue.flags.join(',') : 'ok'} #${issue.number} ${issue.stage ?? '-'}`
+  return cut(`${head} ${cut(issue.title, 30)}${tasks}${agents}${pull}${waits}${next}`, 72)
+}
+
+const FULL_ROWS = 8
+const TOKEN_LINE = 100
+const token = (issue) => `#${issue.number} ${issue.stage ?? '-'}${issue.flags?.length ? '!' : ''}`
+
+/** Packs tokens into lines of at most 100 characters. */
+const packTokens = (tokens) => {
+  const out = []
+  for (const item of tokens) {
+    const last = out.at(-1)
+    if (last !== undefined && last.length + 1 + item.length <= TOKEN_LINE) out[out.length - 1] = `${last} ${item}`
+    else out.push(`- ${item}`)
+  }
+  return out
+}
+
+/**
+ * One summary line and one line for each flagged issue, at most `max` flagged lines. With `all`, at most `max` issues
+ * in work, the flagged first: a full row for each of the first 8 flagged issues, and a token `#<n> <stage>` for each
+ * other issue (`!` marks a flagged issue), packed in lines of at most 100 characters. A snapshot older than 15 minutes gets a warning line first.
+ */
+export const snapshotLines = (snapshot, { max = 10, all = false, now = Date.now(), control, controlError } = {}) => {
   if (!snapshot) return ['WORK: no snapshot yet (node work-state.mjs build)']
   const flagged = snapshot.current.filter((issue) => issue.flags?.length)
   const age = Math.round((now - snapshot.at) / 60_000)
-  const lines = [
-    `WORK (${age} min old): ${snapshot.current.length} issues in work, ${snapshot.current.filter((issue) => issue.active).length} active, ${flagged.length} flagged, ${snapshot.leftovers?.length ?? 0} worktrees with no open issue${snapshot.githubError ? `; GitHub: ${snapshot.githubError}` : ''}`,
-  ]
+  const lines = []
+  if (age > 15) lines.push(`WARNING: the snapshot is ${age} min old (more than 15). Run: node work-state.mjs build`)
+  lines.push(
+    `WORK (${age} min old): ${snapshot.current.length} issues in work, ${snapshot.current.filter((issue) => issue.active).length} active, ${flagged.length} flagged, ${snapshot.leftovers?.length ?? 0} worktrees with no open issue${snapshot.githubError ? `; GitHub: ${snapshot.githubError}` : ''}${snapshot.eventsError ? `; events: ${snapshot.eventsError}` : ''}`,
+  )
   if (!control && !controlError) ({ control, error: controlError } = safeControl())
   lines.push(
     controlError ?
       `ALERT milestone order unknown: ${controlError}. Start no new work until the owner fixes control/milestones.json.`
     : orderLine(applyControl(snapshot.milestones ?? [], control)),
   )
+  if (all) {
+    const rows = [...flagged, ...snapshot.current.filter((issue) => !issue.flags?.length)].slice(0, max)
+    lines.push(
+      ...rows
+        .slice(0, FULL_ROWS)
+        .filter((issue) => issue.flags?.length)
+        .map(issueRow),
+    )
+    const full = rows.filter((issue, at) => at < FULL_ROWS && issue.flags?.length)
+    lines.push(...packTokens(rows.filter((issue) => !full.includes(issue)).map(token)))
+    const total = snapshot.current.length
+    if (total > max) lines.push(`- ${total - max} more: node work-state.mjs lines --all --max 100`)
+    return lines
+  }
   for (const issue of flagged.slice(0, max)) {
     const tasks = issue.summary ? `tasks ${issue.summary.done}/${issue.tasks.length}` : 'no tasks.md'
     lines.push(
@@ -481,6 +548,20 @@ export const snapshotLines = (snapshot, { max = 10, now = Date.now(), control, c
   }
   if (flagged.length > max) lines.push(`- ${flagged.length - max} more flagged: node work-state.mjs lines --max 100`)
   return lines
+}
+
+/** Runs `build` now and at each `everyMs` until `signal` aborts. A failing build does not stop the loop. */
+export const watchBuild = async (build, everyMs = SNAPSHOT_EVERY, signal) => {
+  while (!signal?.aborted) {
+    try {
+      await build()
+    } catch {}
+    if (signal?.aborted) break
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, everyMs)
+      signal?.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
+    })
+  }
 }
 
 /** The milestone control, or the defaults and the error when the file has a fault. */
