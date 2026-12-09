@@ -127,7 +127,7 @@ export const WishDock = ({
         tabIndex={0}
         ref={logRef}
         hidden={checkOpen}
-        className='grid min-h-12 flex-1 content-start gap-3 overflow-y-auto'
+        className='grid min-h-8 flex-1 content-start gap-3 overflow-y-auto'
       >
         {turns.length === 0 ?
           <p className='text-ui text-fg-muted'>No wishes yet. Type a wish below.</p>

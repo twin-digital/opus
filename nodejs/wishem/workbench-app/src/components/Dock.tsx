@@ -23,7 +23,7 @@ export interface DockProps {
 const SLOT = [
   'flex min-h-0 flex-1 flex-col px-4',
   '[&>div]:flex [&>div]:min-h-0 [&>div]:flex-1 [&>div]:flex-col',
-  '[&>div>[role=tabpanel]]:min-h-0 [&>div>[role=tabpanel]]:flex-1 [&>div>[role=tabpanel]]:flex-col [&>div>[role=tabpanel]]:pb-4',
+  '[&>div>[role=tabpanel]]:flex [&>div>[role=tabpanel]]:min-h-0 [&>div>[role=tabpanel]]:flex-1 [&>div>[role=tabpanel]]:flex-col [&>div>[role=tabpanel]]:pb-3 [&>div>[role=tabpanel]]:pt-2',
 ].join(' ')
 
 /**

@@ -43,7 +43,7 @@ const rowOf = (problem: ProductProblem, index: number): TableRow => {
 }
 
 /**
- * The problems of the product as the table `Problems`, in the order of `orderProblems`. It shows at most `limit` rows
+ * The problems of the product as the table `Problems`, in the order of `orderProblems`. The table is at least 56rem wide, so the message column keeps room, and the region of the table scrolls across below that width. It shows at most `limit` rows
  * and says so above the table. With no problem it shows `No problems.`
  */
 export const ProblemsPanel = ({ problems, limit = 100 }: ProblemsPanelProps) => (
@@ -51,11 +51,13 @@ export const ProblemsPanel = ({ problems, limit = 100 }: ProblemsPanelProps) => 
     {problems.length > limit && (
       <p className='text-small text-fg-muted'>{`${String(limit)} of ${String(problems.length)} problems shown.`}</p>
     )}
-    <Table
-      label='Problems'
-      columns={columns}
-      rows={orderProblems(problems).slice(0, limit).map(rowOf)}
-      empty={<p className='text-ui text-fg-muted'>No problems.</p>}
-    />
+    <div className='[&_table]:min-w-[56rem]'>
+      <Table
+        label='Problems'
+        columns={columns}
+        rows={orderProblems(problems).slice(0, limit).map(rowOf)}
+        empty={<p className='text-ui text-fg-muted'>No problems.</p>}
+      />
+    </div>
   </div>
 )

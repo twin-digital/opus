@@ -14,6 +14,7 @@ const groups = [
   'run',
   'tabs',
   'tables',
+  'problems',
   'type-panel',
   'packages',
   'secrets',
@@ -1553,6 +1554,97 @@ test.describe('panel and content components', only('components-panels'), () => {
         line: parseFloat(getComputedStyle(e).lineHeight),
       }))
       expect(height).toBeLessThan(line + 8)
+    })
+  }
+})
+
+test.describe('problems specimens', only('components-problems'), () => {
+  const names = [
+    'Problems, none',
+    'Problems, each severity',
+    'Problems, long message',
+    'Problems, no line and no thing',
+    'Problems, more than the limit',
+    'Dock, problems tab',
+    'Dock, narrow',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the seven specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: none shows No problems. and no table`, async ({ page }) => {
+      const box = specimen(page, 'Problems, none')
+      await expect(box.getByText('No problems.')).toBeVisible()
+      await expect(box.getByRole('table')).toHaveCount(0)
+    })
+
+    test(`${theme}: each severity shows its badge, and the file and the line in mono`, async ({ page }) => {
+      const table = specimen(page, 'Problems, each severity').getByRole('table', { name: 'Problems' })
+      await expect(table.getByRole('row')).toHaveCount(5)
+      const first = table.getByRole('row').nth(1)
+      await expect(first.getByRole('cell').nth(0)).toHaveText('Error')
+      await expect(first.getByRole('cell').nth(2)).toHaveText('state.json')
+      await expect(first.getByRole('cell').nth(3)).toHaveText('14:5')
+      for (const index of [2, 3]) {
+        const family = await first
+          .getByRole('cell')
+          .nth(index)
+          .locator('span')
+          .evaluate((e) => getComputedStyle(e).fontFamily)
+        expect(family).toMatch(/mono/i)
+      }
+      await expect(table.getByRole('cell', { name: 'Warning', exact: true })).toHaveCount(1)
+      await expect(table.getByRole('cell', { name: 'Message', exact: true })).toHaveCount(1)
+    })
+
+    test(`${theme}: a long message wraps in its cell`, async ({ page }) => {
+      const cell = specimen(page, 'Problems, long message').getByRole('cell').nth(1)
+      const lineHeight = await cell.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await cell.boundingBox())?.height).toBeGreaterThan(lineHeight * 2)
+    })
+
+    test(`${theme}: a row with no line and no thing has empty cells`, async ({ page }) => {
+      const row = specimen(page, 'Problems, no line and no thing').getByRole('row').nth(1)
+      await expect(row.getByRole('cell').nth(3)).toHaveText('')
+      await expect(row.getByRole('cell').nth(4)).toHaveText('')
+    })
+
+    test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {
+      const box = specimen(page, 'Problems, more than the limit')
+      await expect(box.getByText('100 of 130 problems shown.')).toBeVisible()
+      await expect(box.getByRole('row')).toHaveCount(101)
+    })
+
+    test(`${theme}: the dock has the counts in the tab, and the dock is at most the maximum height`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      const box = specimen(page, 'Dock, problems tab')
+      await expect(box.getByRole('tablist', { name: 'Dock' })).toBeVisible()
+      await expect(box.getByRole('tab', { name: /Problems.*2 errors.*1 warning/ })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      await expect(box.getByRole('tab', { name: 'Wishes' })).toHaveAttribute('aria-selected', 'false')
+      const height =
+        (await box
+          .getByRole('tablist', { name: 'Dock' })
+          .evaluate((e) => e.closest('.border-t')?.getBoundingClientRect().height)) ?? 0
+      expect(height).toBeGreaterThan(0)
+      expect(height).toBeLessThanOrEqual(360)
+    })
+
+    test(`${theme}: the narrow dock is 320 pixels wide, and its table scrolls across`, async ({ page }) => {
+      expect((await scope(page).getByTestId('dock-narrow').boundingBox())?.width).toBe(320)
+      const region = specimen(page, 'Dock, narrow').getByRole('region', { name: 'Problems' })
+      expect(await region.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true)
     })
   }
 })
