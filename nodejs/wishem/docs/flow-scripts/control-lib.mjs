@@ -288,6 +288,17 @@ export const dueEvents = () =>
   : []
 export const dueEvent = (id, event, by) => appendFileSync(DUE_LOG, `${JSON.stringify({ id, event, at: now(), by })}\n`)
 
+/** Records that a due item is done. A one-time item (`at`) moves to `due/done/`. An older file of the same name there stays: the new file gets the suffix `-<ms>`. */
+export const finishDue = (id, by) => {
+  const item = readDue().find((entry) => entry.meta?.id === id)
+  dueEvent(id, 'done', by)
+  if (item && 'at' in item.meta) {
+    mkdirSync(join(DUE, 'done'), { recursive: true })
+    const target = join(DUE, 'done', basename(item.file))
+    renameSync(item.file, existsSync(target) ? target.replace(/\.md$/, `-${Date.now()}.md`) : target)
+  }
+}
+
 /** Returns each due item with `last` (the last `done` time), `next`, and `due`. An item with no `done` line is due. */
 export const dueStatus = (at = Date.now()) => {
   const events = dueEvents()

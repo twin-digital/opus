@@ -60,23 +60,23 @@ The file `concierge-settings.json` of the state folder denies the read of the th
 
 ## The control folder
 
-The owner and the concierge write the control folder. The lead agent reads it. The lead agent changes no file of it by hand.
+The owner and the concierge write the control folder. The lead agent reads it. The lead agent changes no file of it by hand. `due.mjs done` and the `due-done` action of the owner page are the way to finish a due item, and they are no change of an item.
 
-| Place              | Content                                                                                             |
-| ------------------ | --------------------------------------------------------------------------------------------------- |
-| `rules/`           | One Markdown file for each standing rule of the owner. `rules/expired/` holds the rules that ended. |
-| `due/`             | One Markdown file for each due item. The body says what to do.                                      |
-| `due-log.jsonl`    | The stamps of the due items. Only `due.mjs` writes it.                                              |
-| `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, the pace, and the gates.   |
-| `milestones.json`  | The priority order and the soft pause of the released milestones (R-029).                           |
-| `experiments.md`   | The state of each experiment.                                                                       |
-| `changes.log`      | One line for each change of the folder.                                                             |
-| `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                   |
-| `hold`, `hook-off` | Switch files. `control.mjs switch` sets and removes them.                                           |
-| `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.      |
+| Place              | Content                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `rules/`           | One Markdown file for each standing rule of the owner. `rules/expired/` holds the rules that ended.       |
+| `due/`             | One Markdown file for each due item. The body says what to do. `due/done/` holds the done one-time items. |
+| `due-log.jsonl`    | The stamps of the due items. Only `due.mjs` writes it.                                                    |
+| `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, the pace, and the gates.         |
+| `milestones.json`  | The priority order and the soft pause of the released milestones (R-029).                                 |
+| `experiments.md`   | The state of each experiment.                                                                             |
+| `changes.log`      | One line for each change of the folder.                                                                   |
+| `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                         |
+| `hold`, `hook-off` | Switch files. `control.mjs switch` sets and removes them.                                                 |
+| `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.            |
 
 - **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
-- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`.
+- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`. A done item with `at` moves to `due/done/`.
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
   - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 4). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
