@@ -705,7 +705,7 @@ export const FieldRow = ({
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
-        className={`${controlClass} w-full aria-invalid:border-danger-text`}
+        className={`${controlClass} w-full aria-invalid:border-danger-text${isAsset ? ' truncate' : ''}`}
       >
         {selected === '' && (
           <option value='' disabled>

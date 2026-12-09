@@ -211,6 +211,8 @@ const assetGroups = [
     ],
   },
 ]
+const LONG_ASSET_TEXT = 'Portrait of the old king of the northern ring · a_5f0e1d2c'
+const longAssetGroups = [{ options: [{ id: RING_ASSET, text: LONG_ASSET_TEXT }] }]
 const THIRD_ASSET = 'a_99bb34de-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const BARE_ASSET = 'a_aa11cc22-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const NOT_SHOWN_ASSET = 'a_bb22dd33-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
@@ -453,6 +455,18 @@ export const ProductPanelSpecimens = () => (
         onChange={keep}
         onClear={keep}
       />
+    </Specimen>
+    <Specimen label='Field row, asset, long name'>
+      <div className='w-48 max-w-full'>
+        <FieldRow
+          field={assetField}
+          value={RING_ASSET}
+          groups={longAssetGroups}
+          reference={{ text: LONG_ASSET_TEXT }}
+          onChange={keep}
+          onClear={keep}
+        />
+      </div>
     </Specimen>
     <Specimen label='Field row, asset, no value'>
       <FieldRow field={assetField} value={undefined} groups={assetGroups} onChange={keep} onClear={keep} />
