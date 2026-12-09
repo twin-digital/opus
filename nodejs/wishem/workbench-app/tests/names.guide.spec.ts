@@ -20,13 +20,13 @@ const ROOM_NAME = 'fld_a0e1f2a3-b4c5-4d6e-8f7a-8b9c0d1e2f3a'
  * The limits: the start of a server (expected under 10 s), its stop (expected under 2 s), and each other wait (expected
  * under 1 s).
  *
- * The test has 2 starts (90 s), 2 stops with their kill (40 s), and 42 other waits (420 s). Its limit is 660 seconds:
- * the sum of 550 s plus 20 percent.
+ * The test has 2 starts (90 s), 2 stops with their kill (40 s), and 43 other waits (430 s). Its limit is 672 seconds:
+ * the sum of 560 s plus 20 percent.
  */
 const START_MS = 45_000
 const STOP_MS = 15_000
 const WAIT = 10_000
-const TEST_MS = 660_000
+const TEST_MS = 672_000
 
 const expect = baseExpect.configure({ timeout: WAIT })
 
@@ -185,6 +185,9 @@ test('steps 1 to 8: the product panel shows the names of entities and of assets'
     await expect(assetLabels(page)).toHaveText(['ring', 'Palette', 'gold-ring'])
 
     // Step 7: a rename of the file while the workbench is stopped changes the label.
+
+    // The Vite client of an open page reloads it when the next server starts.
+    await page.goto('about:blank', { timeout: WAIT })
     await endServer(first.child, first.output, STOP_MS)
     expect(first.child.exitCode).toBe(0)
     await rename(product.asset('gold-ring.png'), product.asset('bridge.png'))
