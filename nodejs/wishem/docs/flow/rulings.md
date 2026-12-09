@@ -35,7 +35,7 @@ The brief has at most about 1 KB, plus the questions. It holds:
 
 - Each question in one sentence, with an ID (`R1`, `R2`). The options, when the lead agent knows them.
 - The paths of the evidence: the review report, the ledger, `design.md` and `tasks.md` of the change, the diagnosis report. The agent reads them. The brief does not copy them.
-- The rule of the flow that applies, as a file and a section.
+- The rule of the flow that applies, as a file and a section, and the links to the rules of the owner (see [The rules of the owner in a brief](briefs-and-reviews.md#the-rules-of-the-owner-in-a-brief)).
 - The path of the rulings file: `/workspace/.agent/wishem/reports/<change>/<change>-<step>-rulings.txt`.
 - These limits: read only; change no file of the repository; start no subagent; run no heavy command; at most 40 tool calls.
 - The form of the answer.
