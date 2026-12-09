@@ -192,7 +192,7 @@ The option `--product-scripts <folder>` SHALL name the folder of the scripts of 
 
 ### Requirement: The start script checks the product scripts in a child process
 
-The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. The script SHALL print each line that the child process writes to its standard output or its standard error, after the text `wishem: check: `. A check that gives no answer in 5 seconds SHALL fail, and its child process SHALL end.
+The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. The script SHALL print each line that the child process writes to its standard output or its standard error, after the text `wishem: check: `. A check SHALL fail when the child process does not start to load the scripts in 20 seconds, or gives no answer in 5 seconds after it starts to load them. The child process of a failed check SHALL end.
 
 #### Scenario: The script does not load a script
 
@@ -202,7 +202,7 @@ The `start` script SHALL load and check the scripts of `--product-scripts` in a 
 #### Scenario: A script that does not end at the check
 
 - **WHEN** a person runs the script with `--product-scripts` and a folder with a script that does not end when it loads
-- **THEN** at most 7 seconds later the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
+- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
 
 ### Requirement: The start script serves the tool server
 
@@ -491,11 +491,11 @@ An item of the calls file of `call-tools.ts` SHALL be a tool call or `{ "input":
 
 ### Requirement: An item input of call-tools waits for the construct
 
-For `constructs/start`, an item `input` SHALL wait until the entry has `startSeq` equal to the `seq` and the status `running` or `failed` (`failed` gives an error line with the message); when the applied entry has a different `startSeq`, the line is at once `error: The construct play already runs.` For `constructs/stop`, it SHALL wait until the status is `stopped` or `failed`. Each wait SHALL have a limit of 30 seconds.
+For `constructs/start`, an item `input` SHALL wait until the entry has `startSeq` equal to the `seq` and the status `running` or `failed` (`failed` gives an error line with the message); when the applied entry has a different `startSeq`, the line is at once `error: The construct play already runs.` For `constructs/stop`, it SHALL wait until the status is `stopped` or `failed`. Each wait SHALL have a limit of 40 seconds.
 
 #### Scenario: A construct that does not start in time
 
-- **WHEN** the entry of `play` does not have the status `running` or `failed` 30 seconds after an item `constructs/start`
+- **WHEN** the entry of `play` does not have the status `running` or `failed` 40 seconds after an item `constructs/start`
 - **THEN** the line of the item is an error that names the construct, and the next items are sent
 
 #### Scenario: A stop waits for the construct
@@ -505,7 +505,7 @@ For `constructs/start`, an item `input` SHALL wait until the entry has `startSeq
 
 ### Requirement: An item input of call-tools waits for the send
 
-For `constructs/send`, an item `input` SHALL wait for the `lastSend` of that input, and print an error line when its result is not `ok`. The wait SHALL have a limit of 30 seconds.
+For `constructs/send`, an item `input` SHALL wait for the `lastSend` of that input, and print an error line when its result is not `ok`. The wait SHALL have a limit of 40 seconds.
 
 #### Scenario: A start, ticks, and a pause
 

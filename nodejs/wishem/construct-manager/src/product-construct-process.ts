@@ -106,6 +106,7 @@ const fail = async (error: unknown): Promise<void> => {
 
 const onStart = async (message: StartMessage): Promise<void> => {
   try {
+    await send({ t: 'starting' })
     const folder = message.productScripts
     const set = folder === undefined ? undefined : await loadScriptSet(folder)
     const library = set === undefined ? undefined : createScriptLibrary(set)
@@ -193,6 +194,7 @@ const checkScripts = async (folder: string): Promise<object> => {
 }
 
 const onCheckScripts = async (folder: string): Promise<void> => {
+  await send({ t: 'checking' })
   await send(await checkScripts(folder))
   process.exit(0)
 }

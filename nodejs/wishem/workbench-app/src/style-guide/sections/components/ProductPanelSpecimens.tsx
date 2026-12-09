@@ -317,6 +317,15 @@ export const ProductPanelSpecimens = () => (
         }}
       />
     </Specimen>
+    <Specimen label='Field row, not saved, focus left'>
+      <FieldRow
+        field={field('count', 'number')}
+        value={0}
+        onChange={keep}
+        onClear={keep}
+        initial={{ state: 'not-saved', refused: 'abc', reason: 'Type a number.' }}
+      />
+    </Specimen>
     <Specimen label='Field row, not cleared'>
       <FieldRow
         field={field('count', 'number')}

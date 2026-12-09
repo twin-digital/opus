@@ -1115,6 +1115,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
               onRestart: () => {
                 void started.packageStorage?.loaded('workbench')
               },
+              onLoaded: () => {
+                void started.packageStorage?.loaded('workbench')
+              },
             })
           },
         }),

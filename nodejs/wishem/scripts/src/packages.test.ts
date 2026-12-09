@@ -20,10 +20,12 @@ import {
   installedVersions,
   isStorePackageFolder,
   linkWarning,
+  linkedVersions,
   missingPackages,
   outsideLinks,
   packageNameOf,
   packageReadPaths,
+  packagesForNewProcess,
   packagesStamp,
   packageFolderOf,
   READ_PATHS_LIMIT,
@@ -1033,6 +1035,52 @@ describe('the slot read paths of a side', () => {
       const packages = packagesOf('workbench')
 
       expect(missingPackages(packages, packageReadPaths(packages, undefined, { all: true }))).toEqual([])
+    })
+  })
+
+  describe('packagesForNewProcess', () => {
+    const install = (name: string, version: string) => {
+      const folder = join(slot(name, version), name)
+      mkdirSync(folder, { recursive: true })
+      writeFileSync(join(folder, 'package.json'), JSON.stringify({ name, version }))
+      rmSync(join(modules('workbench'), name), { force: true })
+      link(join(modules('workbench'), name), folder)
+    }
+    const start = (all: boolean) => {
+      layout()
+      const packages = packagesOf('workbench')
+      return { packages, granted: packageReadPaths(packages, undefined, { all }), atStart: linkedVersions(packages) }
+    }
+
+    it('records the versions of the packages that the side links', () => {
+      expect(start(false).atStart).toEqual({ png: '1.0.0' })
+    })
+
+    it('names a package with a new slot', () => {
+      const { packages, granted, atStart } = start(false)
+      install('png', '2.0.0')
+
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual(['png'])
+    })
+
+    it('names a package with a changed version for read paths with all', () => {
+      const { packages, granted, atStart } = start(true)
+      install('png', '2.0.0')
+
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual(['png'])
+    })
+
+    it('gives none for equal versions', () => {
+      const { packages, granted, atStart } = start(false)
+
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual([])
+    })
+
+    it('gives none for a new name with read paths with all', () => {
+      const { packages, granted, atStart } = start(true)
+      install('crc', '1.0.0')
+
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual([])
     })
   })
 

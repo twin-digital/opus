@@ -18,6 +18,8 @@ export {
   packageNameOf,
   packageReadPaths,
   packagesStamp,
+  linkedVersions,
+  packagesForNewProcess,
   READ_PATHS_LIMIT,
   scriptPackages,
   sidePackageFolders,

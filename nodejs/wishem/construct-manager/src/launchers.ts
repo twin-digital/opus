@@ -104,7 +104,11 @@ export interface ChildProcessLauncherOptions {
    */
   stopMs?: number
   /**
-   * The limit of the start in milliseconds. Default 10000.
+   * The limit of the start of the process in milliseconds. Default 20000.
+   */
+  processStartMs?: number
+  /**
+   * The limit of the start of the construct in milliseconds, from the time the process starts it. Default 10000.
    */
   startMs?: number
   /**
@@ -141,7 +145,11 @@ export interface CheckProductScriptsOptions {
    */
   onLine?: (line: string) => void
   /**
-   * The limit of the check in milliseconds. Default 5000.
+   * The limit of the start of the child process in milliseconds. Default 20000.
+   */
+  startMs?: number
+  /**
+   * The limit of the load of the scripts in milliseconds, from the time the child process starts it. Default 5000.
    */
   answerMs?: number
   /**
@@ -180,6 +188,7 @@ const DEFAULT_STOP_MS = 2000
 const DEFAULT_START_MS = 10000
 const DEFAULT_PING_MS = 1000
 const DEFAULT_ANSWER_MS = 5000
+const DEFAULT_PROCESS_START_MS = 20_000
 const MAX_ACTIVE_READS = 4
 const MAX_QUEUED_READS = 256
 
@@ -401,14 +410,30 @@ export const childProcessLauncher =
         })
     void closed.then(() => relay?.close())
     const answerText = `The construct did not answer in ${secondsText(answerMs)}.`
-    const startText = `The construct did not start in ${secondsText(options.startMs ?? DEFAULT_START_MS)}.`
+    const processStartMs = options.processStartMs ?? DEFAULT_PROCESS_START_MS
+    const startMs = options.startMs ?? DEFAULT_START_MS
     if (options.readBytes !== undefined) {
       const drop = serveBytes(child, options.readBytes, answerMs)
       void closed.then(drop)
     }
-    const startTimer = setTimeout(() => {
-      killFor(startText)
-    }, options.startMs ?? DEFAULT_START_MS)
+    let startTimer = setTimeout(() => {
+      killFor(`The process of the construct did not start in ${secondsText(processStartMs)}.`)
+    }, processStartMs)
+    const onStarting = (message: unknown) => {
+      if (objectOf(message).t === 'starting') {
+        // A script can send messages, so the limit starts one time.
+        child.off('message', onStarting)
+        clearTimeout(startTimer)
+        startTimer = setTimeout(() => {
+          killFor(`The construct did not start in ${secondsText(startMs)}.`)
+        }, startMs)
+      }
+    }
+    child.on('message', onStarting)
+    const endStartLimit = () => {
+      child.off('message', onStarting)
+      clearTimeout(startTimer)
+    }
 
     const kill = async (): Promise<void> => {
       if (!finished) {
@@ -452,9 +477,9 @@ export const childProcessLauncher =
       const serving = waitFor(child, stopped, 'serving')
       sendToChild({ t: 'serve' })
       linkUrl = String((await serving).linkUrl)
-      clearTimeout(startTimer)
+      endStartLimit()
     } catch (error) {
-      clearTimeout(startTimer)
+      endStartLimit()
       link?.close()
       await kill()
       throw new Error(messageOf(error), { cause: error })
@@ -631,6 +656,7 @@ export const checkProductScripts = async (
   folder: string,
   options: CheckProductScriptsOptions = {},
 ): Promise<ProductScriptsCheck> => {
+  const startMs = options.startMs ?? DEFAULT_PROCESS_START_MS
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
   const { execArgv, env } = scriptProcessOptions(folder, {
     link: false,
@@ -678,15 +704,31 @@ export const checkProductScripts = async (
     })
   })
   let timer: NodeJS.Timeout | undefined
+  let onChecking: ((message: unknown) => void) | undefined
   const timeout = new Promise<ProductScriptsCheck>((resolve) => {
-    timer = setTimeout(() => {
-      resolve({ ok: false, reason: 'load', message: `The check did not end in ${secondsText(answerMs)}.` })
-    }, answerMs)
+    const limit = (ms: number, verb: 'start' | 'end') =>
+      setTimeout(() => {
+        resolve({ ok: false, reason: 'load', message: `The check did not ${verb} in ${secondsText(ms)}.` })
+      }, ms)
+    timer = limit(startMs, 'start')
+    const listener = (message: unknown) => {
+      if (objectOf(message).t === 'checking') {
+        // A script can send messages, so the limit starts one time.
+        child.off('message', listener)
+        clearTimeout(timer)
+        timer = limit(answerMs, 'end')
+      }
+    }
+    onChecking = listener
+    child.on('message', listener)
   })
   try {
     child.send({ t: 'check-scripts', folder }, () => undefined)
     return await Promise.race([result, timeout])
   } finally {
+    if (onChecking) {
+      child.off('message', onChecking)
+    }
     clearTimeout(timer)
     child.kill('SIGKILL')
     await closed

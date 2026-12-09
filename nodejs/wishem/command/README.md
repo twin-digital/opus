@@ -140,7 +140,7 @@ The setup file `src/test-setup/secrets-file.ts` sets `WISHEM_SECRETS_FILE` to a 
 
 `--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts at its start, watches the folder, and loads the scripts again when a file changes. The command process does not load them. The command resolves a relative path from the folder of the command process, as it does for `<folder>` and `--product`.
 
-The command prints `wishem: product scripts <absolute path>` after the line of the product folder. Before the start, it checks the folder with `checkProductScripts` in a child process, and prints each line that the child writes after `wishem: check: `. The check fails when the child gives no answer in 5 seconds. A new version of a script runs in a running product construct after its reload, and in a new product construct from its start.
+The command prints `wishem: product scripts <absolute path>` after the line of the product folder. Before the start, it checks the folder with `checkProductScripts` in a child process, and prints each line that the child writes after `wishem: check: `. The check fails when the child does not start to load the scripts in 20 seconds, or gives no answer in 5 seconds after it starts to load them. A new version of a script runs in a running product construct after its reload, and in a new product construct from its start.
 
 ```
 wishem start ./model --product ./product --product-scripts ./scripts

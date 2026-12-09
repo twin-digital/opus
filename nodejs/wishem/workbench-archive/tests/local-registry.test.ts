@@ -76,14 +76,14 @@ const project = async (dependencies: Record<string, string>) => {
   return root
 }
 
-const pnpmInstall = async (root: string, registry: Registry) =>
+const pnpmInstall = async (root: string, registry: Registry, env: Record<string, string> = {}) =>
   run(
     'the install',
     process.execPath,
     [pnpmBin().file, 'install', ...INSTALL_ARGS],
     INSTALL_MS,
     root,
-    { ...launcherEnv(), pnpm_config_registry: registry.url },
+    { ...launcherEnv(), pnpm_config_registry: registry.url, ...env },
     false,
   )
 
@@ -218,6 +218,20 @@ await test('the local registry', async (t) => {
     )
     assert.ok(finished.lines.some((line) => line.includes('fresh@1.0.0 was published at')))
     assert.equal(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8'), WORKSPACE)
+  })
+
+  await t.test('an install does not read the metadata that an earlier install got from the same address', async () => {
+    const old = await tempFolder()
+    await writeFile(join(old, 'package.json'), JSON.stringify({ name: 'fresh', version: '1.0.0' }))
+    const registry = await startRegistry([old])
+    registries.push(registry)
+    const env = { HOME: await tempFolder() }
+    const first = await pnpmInstall(await project({ fresh: '^1.0.0' }), registry, env)
+    assert.equal(first.code, 0, first.lines.join('\n'))
+    registry.add(join(FIXTURES, 'fresh'))
+    const second = await pnpmInstall(await project({ fresh: '^1.0.0' }), registry, env)
+    assert.equal(second.code, 1, second.lines.join('\n'))
+    assert.ok(second.lines.some((line) => line.includes('fresh@1.0.0 was published at')))
   })
 
   await t.test('a name that the registry does not have gives the 404 line', async () => {

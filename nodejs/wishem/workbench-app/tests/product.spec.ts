@@ -243,6 +243,10 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
     await countField(page).fill('ten')
     await countField(page).press('Enter')
     await expect(page.getByRole('alert')).toContainText('Type a number.')
+    await expect(countField(page)).toHaveValue('ten')
+    await countField(page).blur()
+    await expect(countField(page)).toHaveValue('0')
+    await expect(page.getByRole('alert')).toHaveText('"ten" is not saved. Type a number.')
     // Waits so that a wrong input has time to arrive.
     // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await page.waitForTimeout(500)

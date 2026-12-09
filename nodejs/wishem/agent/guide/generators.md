@@ -407,7 +407,7 @@ The requirement of `target` names `bytes` and each other field that the image ty
 
 With no item that has no note `dropped`, also for an empty list or no value, the task fails with `No image to select: the list has no image that is not dropped.` The product asset keeps its image.
 
-See the topic `image-filters` for the other forms of a step. The image types of this topic have the field `bytes`. For a select step that writes into these types, use the name `bytes` in the requirement of `target`. Use the same name in its `Refs` and in `through`. Do this also when the example in `image-filters` uses `image`.
+See the topic `image-filters` for the other forms of a step.
 
 ```ts
 import { task } from '@thrashplay/wishem-scripts'
