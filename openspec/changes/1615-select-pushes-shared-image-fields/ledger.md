@@ -21,3 +21,5 @@
 - Ruling: R11: the delta scenario "A batch of 1 gives the result of Image generation" gets the name "Two generations" of `main` (#1611), because `openspec validate` refuses a MODIFIED block that drops a scenario. The text does not change. If wrong, one heading changes.
 - Task 2: complete (commits 6320c76..6b12d5b, review clean, 3 Minor). Box 2.3 closes with Task 3: `start.generators.guide.test.ts` fails until 3.1.
 - T2-M1 and T2-M2 wait for a follow-up issue of the lead agent. T2-M3 goes to the implementer of Task 3.
+- Task 3: complete (commits 3524f72..0387e66, review clean, 3 Minor text faults fixed in `0387e66`). Box 2.3 is closed.
+- The tasks are done. Open: the gate, the final review, the archive, and the finish. Node.js 24: not run, not installed.
