@@ -71,6 +71,18 @@ test('saves the log of each failed job and gives its failure lines', async () =>
   assert.match(files[0][2], /ok line/)
 })
 
+test('gives at most 30 failure lines for each job', async () => {
+  const log = Array.from({ length: 35 }, (_, index) => `FAIL case ${index}`).join('\n')
+  const { deps } = make({
+    [RUN]: done('failure'),
+    [JOBS]: { jobs: [{ id: 2, name: 'ui', status: 'completed', conclusion: 'failure' }] },
+    [LOG]: log,
+  })
+  const { lines } = await watchRun('555', deps)
+  assert.equal(lines.length, 31)
+  assert.equal(lines.at(-1), 'FAIL case 29')
+})
+
 test('keeps the output of a log read that fails', async () => {
   const error = Object.assign(new Error('exit 1'), { stdout: 'part of the log', stderr: 'log not found' })
   const { deps, files } = make({
