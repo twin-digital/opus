@@ -13,7 +13,7 @@ import { Page, type PageProps } from './Page.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { stubSecrets } from './test/fake-secrets.js'
-import { flush } from './test/secrets-dom.js'
+import { flush, inputOf } from './test/secrets-dom.js'
 import { colorFault, fakeStagePort, updatePart } from './test/stage.js'
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
@@ -392,6 +392,53 @@ describe('Page', () => {
       expect(container.querySelector('nav button')?.getAttribute('aria-current')).toBe('true')
       expect(document.activeElement).toBe(typeButton('Counter'))
       expect(productWrapper()).not.toBeNull()
+    })
+
+    const newTypeButton = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => b.textContent === 'New component type',
+      )
+    const backButton = () =>
+      Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Back'))
+    const makeType = async (label: string) => {
+      press(newTypeButton())
+      const field = inputOf(container, 'Label') as HTMLInputElement
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, label)
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => {
+        ;(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Make') as HTMLElement).click()
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+
+    it('makes a type, opens its panel with the focus on the heading, and Back focuses New component type', async () => {
+      const { hub } = setup()
+      await makeType('Player')
+      expect(hub.record().filter((entry) => entry.type === 'product/add-component-type')).toHaveLength(1)
+      expect(panel('Player')).not.toBeNull()
+      expect(document.activeElement).toBe(panel('Player')?.querySelector('h2'))
+      press(backButton())
+      expect(panel('Player')).toBeNull()
+      expect(document.activeElement).toBe(newTypeButton())
+    })
+
+    it('closes the panel after an accepted remove-component-type and focuses New component type', async () => {
+      const { hub } = setup()
+      await makeType('Player')
+      press(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Remove component type'))
+      await act(async () => {
+        ;(
+          Array.from(container.querySelectorAll('button')).find(
+            (b) => b.getAttribute('aria-label') === 'Remove the component type Player',
+          ) as HTMLElement
+        ).click()
+        await new Promise((done) => setTimeout(done, 0))
+      })
+      expect(hub.record().some((entry) => entry.type === 'product/remove-component-type')).toBe(true)
+      expect(panel('Player')).toBeNull()
+      expect(document.activeElement).toBe(newTypeButton())
     })
 
     it('puts the focus on the list when the button of the type is gone', async () => {

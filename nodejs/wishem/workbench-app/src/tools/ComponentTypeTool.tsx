@@ -4,6 +4,9 @@ import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ComponentTypePanel } from '../components/ComponentTypePanel.js'
+import { newId } from '../components/new-id.js'
+import type { ChangeOutcome } from '../components/FieldRow.js'
+import type { NewField } from '../components/FieldForm.js'
 import { fieldUse, typeUse } from '../components/remove-count.js'
 import { scriptStatus } from '../components/script-status.js'
 import { outcomeText } from '../outcome-text.js'
@@ -30,6 +33,10 @@ export interface ComponentTypeToolProps {
    */
   selection: readonly string[]
   onBack: () => void
+  /**
+   * Called after the store accepts `remove-component-type`.
+   */
+  onRemoved?: () => void
 }
 
 const NO_PART: AgentPart = { wishes: [], used: [] }
@@ -42,7 +49,16 @@ const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || e
  * The tool of the component type panel. It reads the parts of its target, sends the wishes and the stops, and keeps
  * the state of the page only: the tab, the send in flight, the refusal line, and the prompt box.
  */
-export const ComponentTypeTool = ({ port, input, stage, target, type, selection, onBack }: ComponentTypeToolProps) => {
+export const ComponentTypeTool = ({
+  port,
+  input,
+  stage,
+  target,
+  type,
+  selection,
+  onBack,
+  onRemoved,
+}: ComponentTypeToolProps) => {
   const model = usePart(port, target === 'product' ? 'product' : 'store') as Model | undefined
   const code = (usePart(port, target === 'product' ? 'product-code' : 'code') as CodePart | undefined) ?? NO_CODE
   const part = (usePart(port, 'agent') as AgentPart | undefined) ?? NO_PART
@@ -125,6 +141,33 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
     }
   }
 
+  const store = target === 'product' ? 'product' : 'store'
+  const change = async (operation: string, payload: unknown, subject: string): Promise<ChangeOutcome> => {
+    const outcome = await sendInput(input, { type: `${store}/${operation}`, payload })
+    return outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
+  }
+  const edit =
+    input === undefined ? undefined : (
+      {
+        onAddField: (field: NewField) =>
+          change('add-field', { componentType: type, field: { id: newId('fld'), ...field } }, 'the field'),
+        onRename: (label: string, field?: Id) =>
+          change(
+            'set-label',
+            field === undefined ? { componentType: type, label } : { componentType: type, field, label },
+            'the label',
+          ),
+        onRemoveField: (field: Id) => change('remove-field', { componentType: type, field }, 'the field'),
+        onRemoveType: async () => {
+          const outcome = await change('remove-component-type', { componentType: type }, 'the component type')
+          if (outcome.saved) {
+            onRemoved?.()
+          }
+          return outcome
+        },
+      }
+    )
+
   const stop = () => {
     if (own !== undefined) {
       void sendInput(input, agentInputs.stop(own.wish))
@@ -150,6 +193,7 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
         typeLabels={(model?.definitions ?? []).filter((other) => other.id !== type).map((other) => other.label)}
         types={(model?.definitions ?? []).map((other) => ({ id: other.id, label: other.label }))}
         typeCount={model === undefined ? NO_COUNT : typeUse(model, type)}
+        {...(edit !== undefined && { edit })}
         info={info}
         {...(info.status === 'error' && fault !== undefined && { faultText: faultText(fault) })}
         entityCount={

@@ -61,7 +61,9 @@ export const NewComponentTypeForm = ({ takenLabels, disabled, onMake, initial }:
       : focus.current === 'button' ? button.current
       : null
     focus.current = undefined
-    target?.focus()
+    if (!target?.closest('[hidden]')) {
+      target?.focus()
+    }
   })
 
   const close = () => {

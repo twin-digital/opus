@@ -39,7 +39,10 @@ export interface PageProps {
 interface OpenType {
   target: PanelModel
   type: Id
-  component: Id
+  /**
+   * The component of the button that opened the panel. A new type has none.
+   */
+  component?: Id
 }
 
 interface BelowProps {
@@ -49,7 +52,7 @@ interface BelowProps {
   selection: readonly string[]
   onSelection: (selection: readonly string[]) => void
   open: OpenType | undefined
-  onOpen: (open: OpenType | undefined) => void
+  onOpen: (open: OpenType | undefined, removed?: boolean) => void
 }
 
 /**
@@ -73,6 +76,9 @@ const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: Bel
           selection={selection}
           onBack={() => {
             onOpen(undefined)
+          }}
+          onRemoved={() => {
+            onOpen(undefined, true)
           }}
         />
       )}
@@ -157,13 +163,17 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
   const root = useRef<HTMLDivElement>(null)
-  const closed = useRef<Id | undefined>(undefined)
+  const closed = useRef<{ component?: Id }>(undefined)
 
   // After a close, the focus goes to the button of the type, else to the entity list.
   useLayoutEffect(() => {
     if (open === undefined && closed.current !== undefined) {
-      const component = closed.current
+      const { component } = closed.current
       closed.current = undefined
+      if (component === undefined) {
+        root.current?.querySelector<HTMLElement>('[data-new-type]')?.focus()
+        return
+      }
       const button = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
         (element) => element.dataset.typeButton === component,
       )
@@ -171,9 +181,9 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
     }
   }, [open])
 
-  const onOpen = (next: OpenType | undefined) => {
+  const onOpen = (next: OpenType | undefined, removed = false) => {
     if (next === undefined) {
-      closed.current = open?.component
+      closed.current = { component: removed ? undefined : open?.component }
     }
     setOpen(next)
   }

@@ -304,6 +304,139 @@ describe('ComponentTypeTool', () => {
     }
     expect(onBack).toHaveBeenCalledTimes(1)
   })
+
+  describe('the controls of the definition', () => {
+    const SPARE = 'ct_11111111-2222-4333-8444-555555555555'
+    const SPARE_FIELD = 'fld_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+    const edited: Model = {
+      assets: [],
+      definitions: [
+        ...model.definitions,
+        { id: SPARE, label: 'Spare', fields: [{ id: SPARE_FIELD, label: 'n', type: 'number' }] },
+      ],
+      entities: model.entities,
+    }
+    const drawEdit = (props: Partial<ComponentTypeToolProps> = {}, input: InputPort | null = { submit }) => {
+      set({ ...parts(), product: edited })
+      draw({ type: SPARE, ...props }, input)
+    }
+    const sent = () => submit.mock.calls.map((call) => call[0] as unknown)
+    const tap = (name: string) => {
+      const target = buttonOf(view.container, name)
+      expect(target, name).toBeDefined()
+      pressElement(target as HTMLElement)
+    }
+    const name = (value: string) => {
+      const input = inputOf(view.container, 'Label')
+      expect(input).toBeDefined()
+      typeInto(input as HTMLInputElement, value)
+    }
+
+    it('sends add-field with a new field ID, the label, and the type', async () => {
+      drawEdit()
+      tap('Add field')
+      name('size')
+      tap('Add')
+      await flush()
+      expect(sent()).toEqual([
+        {
+          type: 'product/add-field',
+          payload: { componentType: SPARE, field: { id: `fld_${UUID}`, label: 'size', type: 'string' } },
+        },
+      ])
+    })
+
+    it('sends add-field to the store of the workbench model', async () => {
+      set({ ...parts(), store: edited, code: codePart(undefined) })
+      draw({ type: SPARE, target: 'workbench' })
+      tap('Add field')
+      name('size')
+      tap('Add')
+      await flush()
+      expect((sent()[0] as { type: string }).type).toBe('store/add-field')
+    })
+
+    it('sends set-label for the type and for a field', async () => {
+      drawEdit()
+      tap('Rename the component type Spare')
+      name('Hero')
+      tap('Save')
+      await flush()
+      tap('Rename the field n')
+      name('count')
+      tap('Save')
+      await flush()
+      expect(sent()).toEqual([
+        { type: 'product/set-label', payload: { componentType: SPARE, label: 'Hero' } },
+        { type: 'product/set-label', payload: { componentType: SPARE, field: SPARE_FIELD, label: 'count' } },
+      ])
+    })
+
+    it('sends remove-field', async () => {
+      drawEdit()
+      tap('Remove the field n')
+      tap('Remove the field n')
+      await flush()
+      expect(sent()).toEqual([{ type: 'product/remove-field', payload: { componentType: SPARE, field: SPARE_FIELD } }])
+    })
+
+    it('sends remove-component-type and calls onRemoved when it is accepted', async () => {
+      const onRemoved = vi.fn()
+      drawEdit({ onRemoved })
+      tap('Remove component type')
+      tap('Remove the component type Spare')
+      await flush()
+      expect(sent()).toEqual([{ type: 'product/remove-component-type', payload: { componentType: SPARE } }])
+      expect(onRemoved).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the form text and shows the refusal text when the input is refused', async () => {
+      const onRemoved = vi.fn()
+      submit.mockResolvedValue({ ok: false, reason: 'invalid', problems: [{ message: 'The label is not allowed.' }] })
+      drawEdit({ onRemoved })
+      tap('Add field')
+      name('size')
+      tap('Add')
+      await flush()
+      expect(text()).toContain('The label is not allowed.')
+      expect(inputOf(view.container, 'Label')?.value).toBe('size')
+      tap('Remove component type')
+      tap('Remove the component type Spare')
+      await flush()
+      expect(onRemoved).not.toHaveBeenCalled()
+    })
+
+    it('disables each control with no input port', () => {
+      drawEdit({}, null)
+      for (const control of [
+        'Rename the component type Spare',
+        'Rename the field n',
+        'Remove the field n',
+        'Add field',
+        'Remove component type',
+      ]) {
+        expect(buttonOf(view.container, control)?.disabled, control).toBe(true)
+      }
+    })
+
+    it('takes the counts from the model of the target', () => {
+      const used: Model = {
+        ...edited,
+        entities: [
+          {
+            id: SAMPLE_ENTITY,
+            enabled: true,
+            components: [{ id: 'c_00000000-0000-4000-8000-000000000002', type: SPARE, enabled: true, fields: {} }],
+          },
+        ],
+      }
+      set({ ...parts(), product: used })
+      draw({ type: SPARE })
+      tap('Remove component type')
+      expect(text()).toContain('Spare cannot be removed. 1 entity has a component of this type.')
+      expect(submit).not.toHaveBeenCalled()
+    })
+  })
 })
 
 describe('ComponentTypeTool secrets', () => {

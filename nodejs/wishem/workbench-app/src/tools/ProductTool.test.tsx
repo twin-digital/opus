@@ -25,6 +25,7 @@ import {
 } from './ProductTool.js'
 import { cid, comp } from '../test/components.js'
 import { pressElement } from '../test/press.js'
+import { inputOf } from '../test/secrets-dom.js'
 import { colorFault, connected, fakeStagePort, STAGE_OFF, updatePart } from '../test/stage.js'
 import type { StageState } from './use-stage-link.js'
 
@@ -119,6 +120,102 @@ describe('ProductTool', () => {
       await new Promise((done) => setTimeout(done, 0))
     })
   }
+
+  describe('New component type', () => {
+    const UUID = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+    const submit = vi.fn()
+    const drawNew = (output: Pick<Port, 'read' | 'subscribe'>, input: InputPort | undefined, onOpenType = vi.fn()) => {
+      act(() => {
+        root.render(
+          <ProductTool
+            port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+            input={input}
+            stage={STAGE_OFF}
+            onOpenType={onOpenType}
+          />,
+        )
+      })
+      return onOpenType
+    }
+    const make = async (label: string) => {
+      pressElement(
+        Array.from(container.querySelectorAll('button')).find(
+          (b) => b.textContent === 'New component type',
+        ) as HTMLElement,
+      )
+      type(inputOf(container, 'Label') as HTMLInputElement, label)
+      await act(async () => {
+        pressElement(
+          Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Make') as HTMLElement,
+        )
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+
+    beforeEach(() => {
+      submit.mockReset()
+      submit.mockResolvedValue({ ok: true, seq: 3 })
+      vi.spyOn(crypto, 'randomUUID').mockReturnValue(UUID)
+    })
+
+    it('sends product/add-component-type and opens the panel of the new type with no component', async () => {
+      const { output } = setup()
+      const onOpenType = drawNew(output, { submit })
+      await make('  Player ')
+      expect(submit.mock.calls).toEqual([
+        [
+          {
+            type: 'product/add-component-type',
+            payload: { componentType: { id: `ct_${UUID}`, label: 'Player', fields: [] } },
+          },
+        ],
+      ])
+      expect(onOpenType).toHaveBeenCalledExactlyOnceWith({ target: 'product', type: `ct_${UUID}` })
+    })
+
+    it('sends store/add-component-type for the workbench model', async () => {
+      const { output } = setup()
+      const onOpenType = drawNew(output, { submit })
+      const trigger = (
+        Array.from(container.querySelectorAll('label')).find((item) => item.textContent === 'Model') as HTMLLabelElement
+      ).control as HTMLElement
+      act(() => {
+        for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          trigger.dispatchEvent(new MouseEvent(name, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+      act(() => {
+        const option = Array.from(document.querySelectorAll('[role="option"]')).find(
+          (item) => item.textContent === 'Workbench (tools)',
+        ) as HTMLElement
+        for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          option.dispatchEvent(new MouseEvent(name, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+      await make('Panel')
+      expect((submit.mock.calls[0]?.[0] as { type: string }).type).toBe('store/add-component-type')
+      expect(onOpenType).toHaveBeenCalledExactlyOnceWith({ target: 'workbench', type: `ct_${UUID}` })
+    })
+
+    it('keeps the form text, shows the refusal text, and opens no panel when the input is refused', async () => {
+      submit.mockResolvedValue({ ok: false, reason: 'invalid', problems: [{ message: 'The label is not allowed.' }] })
+      const { output } = setup()
+      const onOpenType = drawNew(output, { submit })
+      await make('Player')
+      expect(container.textContent).toContain('The label is not allowed.')
+      expect(inputOf(container, 'Label')?.value).toBe('Player')
+      expect(onOpenType).not.toHaveBeenCalled()
+    })
+
+    it('disables the button with no input port', () => {
+      const { output } = setup()
+      drawNew(output, undefined)
+      const button = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent === 'New component type',
+      )
+      expect(button?.disabled).toBe(true)
+    })
+  })
 
   describe('the type button', () => {
     const typeButton = (name: string) =>

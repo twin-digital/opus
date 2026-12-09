@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
+import { newId } from '../components/new-id.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
@@ -54,9 +55,9 @@ export interface ProductToolProps {
    */
   onSelection?: (selection: readonly string[]) => void
   /**
-   * Gets the model, the component type, and the component when the designer presses the label of a type.
+   * Gets the model, the component type, and the component when the designer presses the label of a type. A new type has no component.
    */
-  onOpenType?: (open: { target: PanelModel; type: Id; component: Id }) => void
+  onOpenType?: (open: { target: PanelModel; type: Id; component?: Id }) => void
 }
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
@@ -178,6 +179,20 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
           onOpenType &&
           ((component, type) => {
             onOpenType({ target: source, type, component })
+          })
+        }
+        onMakeType={
+          input &&
+          (async (label) => {
+            const id = newId('ct')
+            const outcome = await sendInput(input, {
+              type: `${store}/add-component-type`,
+              payload: { componentType: { id, label, fields: [] } },
+            })
+            if (outcome.ok) {
+              onOpenType?.({ target: source, type: id })
+            }
+            return toChange(outcome, 'the component type')
           })
         }
         onChange={
