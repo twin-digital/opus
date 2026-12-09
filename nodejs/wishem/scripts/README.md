@@ -242,7 +242,7 @@ A task process can keep the results of `eachImage` in a cache. For an item in th
 
 ## The context
 
-The context of a pure handler holds `event`, `self`, `random`, `ref`, and five lookups. For the context of a task, see "The tasks".
+The context of a pure handler holds `event`, `self`, `random`, `ref`, and six lookups. For the context of a task, see "The tasks".
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.
@@ -252,6 +252,7 @@ The context of a pure handler holds `event`, `self`, `random`, `ref`, and five l
 - `components(entity, componentType)`: the components of one type, in order.
 - `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
 - `bytes(hash)`: the frozen entry of a content hash (`mediaType`, `size`, and for an image `width` and `height`), or `undefined` when the byte index has no entry or the construct has no byte index. For example, `context.bytes(props.image)?.width`.
+- `assetComponent(asset, componentType)`: the first enabled component of the type in the enabled asset of the model, as `{ id, asset, componentType, fields }`, or `undefined`. `fields` holds the value of each field by its label. With two fields of one label, the first field gives the value. A field with no value has no key. For example, `context.assetComponent(item.candidate, IMAGE)?.fields.prompt`.
 
 The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
 
