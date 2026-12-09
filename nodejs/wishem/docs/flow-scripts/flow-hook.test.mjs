@@ -1,7 +1,16 @@
 // Usage: node --test flow-hook.test.mjs
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -39,7 +48,8 @@ const hook = (dir, call, extra = {}) => {
     decision: output.permissionDecision,
     reason: output.permissionDecisionReason,
     input: output.updatedInput,
-    context: output.additionalContext,
+    context: output.additionalContext?.replace(/\nwarning: the brief has no line .*$/s, ''),
+    warning: /warning: the brief has no line/.test(output.additionalContext ?? ''),
   }
 }
 const errors = (dir) => join(dir, 'control/hook-errors.log')
@@ -448,4 +458,192 @@ test('G4 refuses when it cannot decide', () => {
   // A limits.json that does not parse leaves the gate on.
   writeFileSync(join(dir, 'control/limits.json'), '{')
   assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/limits.json') }).decision, 'deny')
+})
+
+// --- work events (#1805) ---
+const events = (dir) => {
+  const file = join(dir, 'work', readdirSync(join(dir, 'work')).find((name) => name.startsWith('events-')) ?? 'none')
+  return readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+}
+const post = (dir, call, response, extra = {}) =>
+  run(
+    dir,
+    'flow-hook.mjs',
+    [],
+    JSON.stringify({
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Agent',
+      tool_input: call,
+      tool_response: response,
+      ...extra,
+    }),
+  )
+const bare = ({ t: _t, ...rest }) => rest
+const BRIEF = 'Role: implementer\nIssue: #1805\nDo the work.\n'
+
+test('an allowed dispatch writes a dispatched event with the issue, the role, and the model', () => {
+  const dir = state()
+  const result = hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' })
+  assert.equal(result.decision, 'allow')
+  const [event, ...rest] = events(dir)
+  assert.deepEqual(rest, [])
+  assert.match(event.t, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
+  assert.deepEqual(bare(event), {
+    ev: 'dispatched',
+    issue: 1805,
+    role: 'implementer',
+    model: 'sonnet',
+    by: 'flow-hook',
+  })
+  assert.equal(result.warning, false)
+})
+
+test('the issue comes from a brief file that the prompt names', () => {
+  const dir = state()
+  mkdirSync(join(dir, 'briefs'))
+  writeFileSync(join(dir, 'briefs/impl.md'), 'Role: implementer\nIssue: #77\n')
+  hook(dir, {
+    subagent_type: 'implementer',
+    description: 'task',
+    prompt: `Role: implementer\nRead ${join(dir, 'briefs/impl.md')}.`,
+    model: 'sonnet',
+  })
+  assert.equal(events(dir)[0].issue, 77)
+})
+
+test('a refused dispatch writes a dispatch-refused event with the reason', () => {
+  const dir = state()
+  const result = hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'opus' })
+  assert.equal(result.decision, 'deny')
+  const [event] = events(dir)
+  assert.equal(event.ev, 'dispatch-refused')
+  assert.equal(event.issue, 1805)
+  assert.equal(event.role, 'implementer')
+  assert.equal(event.by, 'flow-hook')
+  assert.match(event.why, /^flow-hook: dispatch refused: /)
+})
+
+test('a brief with no Issue line gives a warning, and the issue of the description names the event', () => {
+  const dir = state()
+  const result = hook(dir, {
+    subagent_type: 'implementer',
+    description: '#1805 task',
+    prompt: 'Role: implementer\nText',
+    model: 'sonnet',
+  })
+  assert.equal(result.decision, 'allow')
+  assert.equal(result.warning, true)
+  assert.equal(events(dir)[0].issue, 1805)
+})
+
+test('with no issue in the brief and in the description, it writes no event and warns', () => {
+  const dir = state()
+  const result = hook(dir, {
+    subagent_type: 'implementer',
+    description: 'task',
+    prompt: 'Role: implementer\nText',
+    model: 'sonnet',
+  })
+  assert.equal(result.decision, 'allow')
+  assert.equal(result.warning, true)
+  assert.ok(!existsSync(join(dir, 'work')))
+})
+
+test('a failure of the event write does not change the answer', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'work'), 'a file, not a folder')
+  const result = hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' })
+  assert.equal(result.decision, 'allow')
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: .*work/)
+})
+
+test('the file control/hook-off stops the events', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'control/hook-off'), '')
+  hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' })
+  assert.ok(!existsSync(join(dir, 'work')))
+})
+
+test('a PostToolUse input adds the agent id in a dispatched event, and prints nothing', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  const result = post(dir, call, { content: [{ type: 'text', text: 'Async agent launched.\nagentId: aa70fd89 (x)' }] })
+  assert.equal(result.code, 0)
+  assert.equal(result.out, '')
+  assert.deepEqual(bare(events(dir)[0]), {
+    ev: 'dispatched',
+    issue: 1805,
+    agent: 'aa70fd89',
+    role: 'implementer',
+    model: 'sonnet',
+    by: 'flow-hook',
+  })
+})
+
+test('a PostToolUse input takes the agent id from the field agentId of the response', () => {
+  const dir = state()
+  post(
+    dir,
+    { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' },
+    { agentId: 'bb11cc22' },
+  )
+  assert.equal(events(dir)[0].agent, 'bb11cc22')
+})
+
+test('a PostToolUse input with no agent id writes no event and logs the fault', () => {
+  const dir = state()
+  const result = post(
+    dir,
+    { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' },
+    { content: 'done' },
+  )
+  assert.equal(result.code, 0)
+  assert.ok(!existsSync(join(dir, 'work')))
+  assert.match(readFileSync(errors(dir), 'utf8'), /no agent id/)
+})
+
+test('a PostToolUse input with the real foreground shape takes the agent id of the field, not of the prompt text', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  // Shape of a foreground result: the field `prompt` comes before `agentId`.
+  const response = {
+    status: 'completed',
+    prompt: 'Role: fixer\nRead the field agentId: of the tool_response and the line agentId: of the text.',
+    agentId: 'aecaea079ac2df99c',
+    agentType: 'general-purpose',
+    content: [{ type: 'text', text: 'Done.' }],
+  }
+  assert.equal(post(dir, call, response).code, 0)
+  assert.equal(events(dir)[0].agent, 'aecaea079ac2df99c')
+})
+
+test('a PostToolUse input takes the agent id only from a line that starts with agentId:', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  const text = 'The brief says agentId: wrong1 in a line.\nagentId: cc33dd44 (use SendMessage)'
+  assert.equal(post(dir, call, { content: [{ type: 'text', text }] }).code, 0)
+  assert.equal(events(dir)[0].agent, 'cc33dd44')
+})
+
+test('a dispatched event has the tool_use_id of the PreToolUse and the PostToolUse inputs', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  hook(dir, call, { tool_use_id: 'toolu_01AB' })
+  post(dir, call, { agentId: 'dd44ee55' }, { tool_use_id: 'toolu_01AB' })
+  const [pre, after] = events(dir).map(bare)
+  assert.equal(pre.tool_use_id, 'toolu_01AB')
+  assert.equal(pre.agent, undefined)
+  assert.equal(after.tool_use_id, 'toolu_01AB')
+  assert.equal(after.agent, 'dd44ee55')
+})
+
+test('a PostToolUse input with control/hook-off writes no event', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'control/hook-off'), '')
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  assert.equal(post(dir, call, { agentId: 'dd44ee55' }).code, 0)
+  assert.ok(!existsSync(join(dir, 'work')))
 })
