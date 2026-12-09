@@ -112,7 +112,7 @@ const FILTERS: readonly (readonly [name: string, fixture: Fixture])[] = [
         ['images', 'image-list'],
         ['target', 'component'],
       ]),
-      'image',
+      'bytes',
       'bytes',
     ),
   ],

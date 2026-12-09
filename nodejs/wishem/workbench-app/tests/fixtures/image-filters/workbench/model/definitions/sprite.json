@@ -4,9 +4,9 @@
   "fields": [
     {
       "id": "fld_97550000-0000-4000-8000-000000000001",
-      "label": "image",
+      "label": "bytes",
       "type": "bytes",
-      "accept": ["image/png"]
+      "accept": ["image/*"]
     }
   ]
 }

@@ -1202,6 +1202,21 @@ describe('image-filters', () => {
     ['repair', 'A step', '- A **repair** step changes images.'],
     ['measure', 'A step', '- A **measure** step gives notes to each image, and can drop an image.'],
     ['select', 'A step', '- A **select** step takes one image of the list.'],
+    [
+      'the requirement of a select step',
+      'The push chain',
+      'The requirement of its `target` is `bytes` of the type `bytes` that accepts `image/*`.',
+    ],
+    [
+      'the list of the generator',
+      'The push chain',
+      'To add images, the generator keeps its list in its own field `images`, adds the new items to it, and writes that list.',
+    ],
+    [
+      'the target of Best',
+      'A select step',
+      '- `target` (`component`): it requires `bytes` of the type `bytes` that accepts `image/*`.',
+    ],
     ['the item form', 'The items', 'An item of an `image-list` value is `{ image, candidate?, notes }`:'],
     ['the reserved note', 'The items', 'The note `dropped` is reserved.'],
     ['candidate', 'The items', 'A step keeps `candidate` of each item.'],
