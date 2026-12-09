@@ -103,7 +103,7 @@ test('step 6: a hand edit of the manifest shows `Needs install`, and `Install` g
   await expect(callout).toBeVisible()
   await expect(panel(page)).toContainText('noise (product) changed.')
   await expect(panel(page)).toContainText('Press Stop and Run to load it in the product.')
-  await expect(panel(page)).not.toContainText('Restart the workbench')
+  await expect(panel(page)).not.toContainText('Save a workbench script')
 })
 
 test('step 7: the remove check names the scripts, `Cancel` sends nothing and returns the focus', async ({ page }) => {

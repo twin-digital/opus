@@ -111,7 +111,9 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 
 3. Select **Allow**.
 
-   Result: the wish ends. `game/workbench/scripts/PngProbe.ts` imports `pngjs`. Terminal 2 prints `wishem: the script PngProbe set size of c_...`. The reply gives the size `68`, or tells you to look at the field `size`.
+   Result: the wish ends. `game/workbench/scripts/PngProbe.ts` imports `pngjs`. Terminal 2 prints `wishem: the script PngProbe set size of c_...`. The reply gives the size, for example `68`, or tells you to look at the field `size`.
+
+   The workbench starts the workbench scripts again to load the new packages. Terminal 2 prints `wishem: the workbench scripts started again in the process <pid> to load <names>.`, where `<names>` holds `pngjs`, and then `wishem: the scripts are loaded again (version <n>): PngProbe`. Before these lines, terminal 2 can print `wishem: the scripts cannot be loaded again: PngProbe.ts: ... Restart the workbench to load pngjs.` You do not restart the workbench.
 
 ## 4. A script of the game cannot import a package of the workbench
 
@@ -218,6 +220,7 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 - The writer did not use the npm registry for an install. The local registry serves the files that `npm install` got from it.
 - The writer did section 10 on a new project, not on the project of the earlier sections.
 - The writer did section 9 on a new project with only `simplex-noise`.
+- The writer did not see the restart lines of section 3 with the real `claude` command. The writer used a program in its place. The program called the tools `addComponentType`, `addEntity`, `addPackage`, and `writeScript`.
 - The writer did not do the undo of a wish that adds a field. The test `product-construct.undo-field.test.ts` of `construct-manager` covers that undo.
 
 ## What the milestone did not build
@@ -227,4 +230,4 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 - A package manager other than pnpm.
 - A player build with no Node.js (#962).
 - A command line interface to the tools of the agent (#960).
-- A read limit that gives each side only its own package folders (#1199).
+- A read limit that gives a product script in `play` only the package folders of the product (#1616).

@@ -43,7 +43,7 @@ describe('checkProductScripts with a fake child process', () => {
     const result = checkProductScripts('/scripts')
     child.emit('message', { t: 'checked', count: 2 })
     expect(await result).toEqual({ ok: true, count: 2 })
-    expect(hoisted.options).toHaveBeenCalledWith('/scripts', { link: false })
+    expect(hoisted.options).toHaveBeenCalledWith('/scripts', { link: false, slots: true })
   })
 
   it('gives the reason load with the text of an error of the child process', async () => {

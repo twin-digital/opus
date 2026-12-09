@@ -36,7 +36,7 @@ The handlers run after the input of the store, for each entity in the order of t
 
 ## The writes
 
-A handler is synchronous. A handler that returns a promise is a fault with the message `The handler gives a promise.`, and the update subsystem handles the rejection of a native promise. In a process with `handleScriptErrors`, a later rejection does not end the process. A process without it (a library user of `createUpdate`) can still end for a `Proxy` with a `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, or a promise with a null prototype. A handler returns the props that it changes, or no value. A value is a `set-field` and `undefined` is a `clear-field`. The update subsystem applies each write to its copy of the model with the store, so the next handler sees it and the store checks each value. It puts the list of writes in `writes` of the part `update`. Each item has `script`, the name of the script. The wrapped store applies the writes after the input of the store. For each other input, `writes` is an empty list, so the store never applies the writes of an earlier input again.
+A handler is synchronous. A handler that returns a promise is a fault with the message `The handler gives a promise.`, and the update subsystem handles the rejection of a native promise. In a process with `handleScriptErrors`, a later rejection does not end the process. A process without it (a library user of `createUpdate`) can still end for a `Proxy` with a `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, or a promise with a null prototype. A handler returns the props that it changes, or no value. A value is a `set-field` and `undefined` is a `clear-field`. The update subsystem applies each write to its copy of the model with the store, so the next handler sees it and the store checks each value. It puts the list of writes in `writes` of the part `update`. Each item has `script`, the name of the script. The wrapped store applies the writes after the input of the store. It applies the writes of its own store in the order of `writes`. It applies one `write-fields` input for each run of field writes. It applies each `add-asset` write as its own input at its place. For a store that does not declare `write-fields`, it applies one input for each write. For each other input, `writes` is an empty list, so the store never applies the writes of an earlier input again.
 
 The option `inScript(script, body)` of `UpdateOptions` runs the code of a script: the handler, the reads of its result, and the text of its error. The default calls `body` with no scope. A process that runs scripts passes `inLoadedScript` of `@thrashplay/wishem-scripts/script-errors`, so that an asynchronous error of the script gets the scope of the script (see the README of `scripts`). The option changes no fault, no write, and no record.
 
@@ -140,6 +140,19 @@ Two inputs change the code:
 The update subsystem refuses `update/reload` when the library has no set of the version (`The version <n> of the scripts is not loaded in this process.`), or when the digest of that set differs from the digest of the input (`The version <n> of the scripts in this process is not the version of the record.`).
 
 Before each input, the update subsystem gets the set of `version` of the part from the library, and runs the handlers of that set. Thus a rewind and a replay in the same process run the code of each position. A replay in a process that has no such version, or has other code for it, fails with a `ReplayError` at the first input that applies with that version. A set with no digests has the digest `""`, so a replay cannot tell two such sets apart.
+
+### The library of a process that starts again
+
+`createRestartLibrary(earlier, set)` is the library of a process that starts again. `earlier` is a map from each version of the earlier process to its `ScriptDigests`: `digest` (the digest of the set) and `digests` (one digest for each name of a script). The library holds each of these versions only by its digests. `set` gets the earlier version with the same set digest (the highest one when more than one version has it), else the version after the last earlier version. `get(version)` gives a set only for the version of `set` and for each added version. `digestsOf(version)` gives the digests of an earlier version. `latest` is the highest version, and `add` gives the version after it. When `set` has a version below `latest`, `get(latest)` gives `undefined`.
+
+```ts
+const library = createRestartLibrary(new Map([[1, { digest: 'd1', digests: { Count: 'a' } }]]), setOf(2, 'd2'))
+library.latest // 2
+library.get(1) // undefined
+library.digestsOf?.(1) // { digest: 'd1', digests: { Count: 'a' } }
+```
+
+When the part `update` has a version that the library holds only by its digests, the update subsystem applies `update/reload` of a version that has a set. The changed scripts are the scripts whose digest differs between `digests` of the earlier version and the new set. A script that waits and does not change keeps its item in `waiting`. The subsystem refuses each other input, and a reload while the part holds a fault, with `The version <n> of the scripts is not loaded in this process.` It refuses the reload with `The version <n> of the scripts in this process is not the version of the record.` when the digest of the part differs from `digest` of the earlier version. A refused input does not change the part.
 
 ## update/start
 

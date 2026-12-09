@@ -353,6 +353,7 @@ describe('a rewind during the load of the undone code (fake host)', () => {
       onDown: noop,
       onRefused: noop,
       scanned,
+      isCurrentScan: () => true,
       tasks: { execute: () => Promise.resolve({ result: undefined }) },
     } as unknown as ScriptHost
     const attached = await attachScriptHost(hub, host, {

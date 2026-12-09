@@ -247,19 +247,90 @@ const leadsToModel = (path: string, root: string): boolean => {
 }
 
 /**
- * The real paths of `<side>/node_modules` and `node_modules/.pnpm` that exist, for `--allow-fs-read`.
+ * The longest text of the slot flags `--allow-fs-read=<slot>` of a side, with one space between flags.
+ */
+export const READ_PATHS_LIMIT = 24_000
+
+/**
+ * The package read paths of one side.
+ */
+export interface SideReadPaths {
+  /**
+   * Real paths for `--allow-fs-read`: `<side>/node_modules`, then each slot folder or `node_modules/.pnpm`.
+   */
+  readonly paths: readonly string[]
+  /**
+   * The real slot folders `.pnpm/<slot>/node_modules` of the closure. Empty with `all`.
+   */
+  readonly slots: ReadonlySet<string>
+  /**
+   * `true` when `paths` holds `node_modules/.pnpm`: the option `all`, or slot flags longer than the limit.
+   */
+  readonly all: boolean
+  /**
+   * The line to print when the slot flags are longer than the limit.
+   */
+  readonly warning?: string
+}
+
+/**
+ * The `node_modules` folder of the slot of a package folder: one level up, or two for a scoped package.
+ */
+const slotModulesOf = (packageFolder: string): string => {
+  const parent = dirname(packageFolder)
+  return basename(parent).startsWith('@') ? dirname(parent) : parent
+}
+
+/**
+ * The package read paths of a side: `<side>/node_modules` and the slot folder of each package of `sidePackageFolders`.
  * Gives none when `outsideLinks` lists a link for the side or in `.pnpm`, or when a path leads to the root, to `product/model`, or to `workbench/`.
  * `links` is a result of `outsideLinks(root)` that the caller keeps for one start. Default: the call walks the folders.
+ * The option `all` gives `node_modules/.pnpm` in place of the slot folders. So do slot flags longer than `limit`, with a `warning`.
  */
-export const packageReadPaths = (packages: ScriptPackages, links?: readonly PackageLink[]): string[] => {
+export const packageReadPaths = (
+  packages: ScriptPackages,
+  links?: readonly PackageLink[],
+  options: { limit?: number; all?: boolean } = {},
+): SideReadPaths => {
   const { root, side } = packages
+  const none: SideReadPaths = { paths: [], slots: new Set(), all: false }
   if ((links ?? outsideLinks(root)).some((link) => link.side === undefined || link.side === side)) {
+    return none
+  }
+  const existing = (paths: string[]) =>
+    paths.map(realPathOrUndefined).filter((path): path is string => path !== undefined)
+  const sideModules = existing([join(root, side, 'node_modules')])
+  const folders = options.all === true ? new Set<string>() : sidePackageFolders(root, side)
+  const slots = [...new Set([...folders].map(slotModulesOf))].sort()
+  const flagsLength = slots.map((slot) => `--allow-fs-read=${slot}`).join(' ').length
+  const tooLong = flagsLength > (options.limit ?? READ_PATHS_LIMIT)
+  const all = options.all === true || tooLong
+  const paths = [...sideModules, ...(all ? existing([pnpmFolder(root)]) : slots)]
+  if (paths.some((path) => leadsToModel(path, root))) {
+    return none
+  }
+  const result = { paths, slots: new Set(all ? [] : slots), all }
+  if (!tooLong) {
+    return result
+  }
+  const warning =
+    `wishem: warning: the scripts of ${side}/ use ${String(folders.size)} packages, which are too many read paths ` +
+    'for the command line. They read each package of node_modules/.pnpm.'
+  return { ...result, warning }
+}
+
+/**
+ * The sorted names of the packages of the side whose slot folder `granted` does not hold. With `granted.all`, none.
+ * Call `outsideLinks` before this function.
+ */
+export const missingPackages = (packages: ScriptPackages, granted: SideReadPaths): string[] => {
+  if (granted.all) {
     return []
   }
-  const paths = [join(root, side, 'node_modules'), pnpmFolder(root)]
-    .map(realPathOrUndefined)
-    .filter((path): path is string => path !== undefined)
-  return paths.some((path) => leadsToModel(path, root)) ? [] : paths
+  const names = [...sidePackageFolders(packages.root, packages.side)]
+    .filter((folder) => !granted.slots.has(slotModulesOf(folder)))
+    .map((folder) => relative(slotModulesOf(folder), folder).split(sep).join('/'))
+  return [...new Set(names)].sort()
 }
 
 /**
@@ -280,6 +351,32 @@ export const ensurePackageFolders = (root: string): void => {
 }
 
 /**
+ * The real path of the virtual store. A process with the slot read paths cannot read `node_modules/.pnpm`,
+ * so the path then comes from the real path of `<side>/node_modules`.
+ */
+const readableStore = (root: string): string | undefined => {
+  const direct = realPathOrUndefined(pnpmFolder(root))
+  if (direct !== undefined) {
+    return direct
+  }
+  for (const side of SIDES) {
+    const modules = realPathOrUndefined(join(root, side, 'node_modules'))
+    if (modules !== undefined) {
+      return pnpmFolder(dirname(dirname(modules)))
+    }
+  }
+  return undefined
+}
+
+/**
+ * True when the real path `real` is strictly below `<store>/<slot>/node_modules/`.
+ */
+const isInSlot = (store: string, real: string): boolean => {
+  const parts = real.slice(store.length + sep.length).split(sep)
+  return real.startsWith(store + sep) && parts.length >= 3 && parts[1] === 'node_modules'
+}
+
+/**
  * Tells if `folder` is a package folder of the virtual store: strictly below `<root>/node_modules/.pnpm/<slot>/node_modules/`, with a `package.json`.
  * The store is the real path of `<root>/node_modules/.pnpm`. When `<root>/node_modules` or `node_modules/.pnpm` is a link, the store can be outside the project.
  * `outsideLinks` lists such a link and stops a build first, and `packageReadPaths` gives no read path for it. A caller calls `outsideLinks` before it uses this function.
@@ -287,12 +384,8 @@ export const ensurePackageFolders = (root: string): void => {
 export const isStorePackageFolder = (root: string, folder: string): boolean => {
   try {
     const real = realpathSync(folder)
-    const store = realpathSync(pnpmFolder(root)) + sep
-    if (!real.startsWith(store)) {
-      return false
-    }
-    const parts = real.slice(store.length).split(sep)
-    return parts.length >= 3 && parts[1] === 'node_modules' && existsSync(join(real, 'package.json'))
+    const store = readableStore(root)
+    return store !== undefined && isInSlot(store, real) && existsSync(join(real, 'package.json'))
   } catch {
     return false
   }
@@ -327,25 +420,39 @@ const linkedFolders = (modules: string): string[] => {
 }
 
 /**
+ * The folders that `isPackage` accepts, from the links of `<side>/node_modules` and of the slot of each accepted folder.
+ */
+const walkSide = (root: string, side: ScriptSide, isPackage: (real: string) => boolean): ReadonlySet<string> => {
+  const folders = new Set<string>()
+  const visit = (modules: string) => {
+    for (const real of linkedFolders(modules)) {
+      if (folders.has(real) || !isPackage(real)) {
+        continue
+      }
+      folders.add(real)
+      visit(slotModulesOf(real))
+    }
+  }
+  visit(join(root, side, 'node_modules'))
+  return folders
+}
+
+/**
  * The real folders of the packages that the scripts of a side can reach: the packages that `<side>/node_modules` links,
  * and the packages that each of them links in its slot, again for each folder that is added.
  * A folder is a package only when it is a package folder of the virtual store. A link out of the store is not followed.
  * A link at `<root>/node_modules` or `node_modules/.pnpm` is refused by `outsideLinks` first. Call `outsideLinks` before this function.
  */
-export const sidePackageFolders = (root: string, side: ScriptSide): ReadonlySet<string> => {
-  const folders = new Set<string>()
-  const visit = (modules: string) => {
-    for (const real of linkedFolders(modules)) {
-      if (folders.has(real) || !isStorePackageFolder(root, real)) {
-        continue
-      }
-      folders.add(real)
-      const parent = dirname(real)
-      visit(basename(parent).startsWith('@') ? dirname(parent) : parent)
-    }
-  }
-  visit(join(root, side, 'node_modules'))
-  return folders
+export const sidePackageFolders = (root: string, side: ScriptSide): ReadonlySet<string> =>
+  walkSide(root, side, (real) => isStorePackageFolder(root, real))
+
+/**
+ * As `sidePackageFolders`, but reads no target of a link, so it also gives a folder that the process cannot read.
+ * A slot folder that the process cannot read gives no links.
+ */
+export const linkedPackageFolders = (root: string, side: ScriptSide): ReadonlySet<string> => {
+  const store = readableStore(root)
+  return walkSide(root, side, (real) => store !== undefined && isInSlot(store, real))
 }
 
 /**
