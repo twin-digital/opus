@@ -14,7 +14,7 @@ export interface Props {
 /** The props of the target of each component field, by the names of its requirement. */
 export interface Refs {
   /** The target of the field "target" (fld_97540000-0000-4000-8000-000000000002). */
-  readonly target: { readonly image: string | undefined }
+  readonly target: { readonly bytes: string | undefined }
 }
 
 /** The handlers of a script of the component type "Best" (ct_97540000-0000-4000-8000-000000000000). */
