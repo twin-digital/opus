@@ -1352,6 +1352,11 @@ The new process SHALL start from the parts and the sequence number of the earlie
 - **WHEN** the part `update` of `play` has the version 3, the count is 57, the scripts do not differ from the version 3, and `play` starts again
 - **THEN** the part `update` of the new process is at the version 3, the count is 57, and no `reloadError` is held
 
+#### Scenario: A restart after a revert that no scan applied
+
+- **WHEN** the part `update` of `play` has the version 3 and a `reloadError`, a person reverts the failed script to the text of the version 3 before the freeze and no scan applies it, and `play` starts again
+- **THEN** the part `update` of the new process is at the version 3 with no `reloadError`
+
 #### Scenario: The bytes and a paused time
 
 - **WHEN** the part `bytes` of `play` holds the entry of a hash, the time is paused, and `play` starts again
