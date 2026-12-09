@@ -89,6 +89,24 @@ test('metrics: the series of the state files drop old rows', () => {
   }
 })
 
+test('metrics: the series of the heavy log skip the rows with the slot stopped', () => {
+  const dir = folder('metrics-stopped')
+  try {
+    const now = Date.parse('2026-12-09T12:00:00Z')
+    writeFileSync(
+      join(dir, 'heavy-log.csv'),
+      'time,slot,wait_ms,run_ms,exit,slots,command\n' +
+        '2026-12-09T11:10:00Z,1,0,60000,0,3,"x"\n' +
+        '2026-12-09T11:20:00Z,stopped,0,2400000,0,3,"x"\n',
+    )
+    const { heavy } = fileSeries(dir, now)
+    assert.equal(heavy.length, 1)
+    assert.deepEqual([heavy[0].count, heavy[0].run_s], [1, 60])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('metrics: the scan reads transcripts step by step and the series count tokens, turns, and agents', () => {
   const dir = folder('metrics-scan')
   try {

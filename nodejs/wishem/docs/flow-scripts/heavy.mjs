@@ -204,9 +204,8 @@ if (process.env.WISHEM_UI_GATE !== '1' && isFullUiRun()) {
 
 const TIMEOUT_MS = Number.parseInt(process.env.WISHEM_HEAVY_TIMEOUT_MS ?? '', 10) || 140_000
 const KILL_MS = Number.parseInt(process.env.WISHEM_HEAVY_KILL_MS ?? '', 10) || 10_000
-// A time limit timer that fires more than LATE_MS after its time means that the host stopped. The run gets a `stopped` row.
+// A time limit timer that fires more than LATE_MS late (host stop or heavy load) gets a `stopped` row.
 const LATE_MS = Number.parseInt(process.env.WISHEM_HEAVY_LATE_MS ?? '', 10) || 30_000
-// Only a test sets this: the clock jumps by this many ms when the command starts.
 let skew = 0
 const now = () => Date.now() + skew
 let stoppedMs = 0
@@ -295,6 +294,7 @@ const runInSlot = (slot, env) =>
       }
     }
     const timerSetAt = now()
+    // WISHEM_HEAVY_TEST_JUMP_MS: test only; moves now() forward after the timer is set.
     skew = Number.parseInt(process.env.WISHEM_HEAVY_TEST_JUMP_MS ?? '', 10) || 0
     let timedOut = false
     let received

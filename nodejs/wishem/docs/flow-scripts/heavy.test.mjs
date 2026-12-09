@@ -705,6 +705,27 @@ test('a timer that fires late writes a stopped row and takes the stop out of the
   assert.ok(Number(stopped[3]) >= 3_500_000, `stopped run_ms ${stopped[3]}`)
 })
 
+const stoppedRows =
+  (jump, env = {}) =>
+  async () => {
+    const folder = mkdtempSync(join(base, 'state-'))
+    const result = await runHeavy(SLEEP, { WISHEM_STATE_DIR: folder, WISHEM_HEAVY_TEST_JUMP_MS: jump, ...env })
+    assert.equal(result.code, 124)
+    return logRows(folder).filter((row) => row[1] === 'stopped')
+  }
+
+test('a jump of 40 seconds gives a stopped row', async () => {
+  assert.equal((await stoppedRows('40000')()).length, 1)
+})
+
+test('a jump of 20 seconds gives no stopped row', async () => {
+  assert.equal((await stoppedRows('20000')()).length, 0)
+})
+
+test('WISHEM_HEAVY_LATE_MS sets the threshold of the stopped row', async () => {
+  assert.equal((await stoppedRows('40000', { WISHEM_HEAVY_LATE_MS: '60000' })()).length, 0)
+})
+
 test('a timer that fires on time writes no stopped row', async () => {
   const folder = mkdtempSync(join(base, 'state-'))
   const result = await runHeavy(SLEEP, { WISHEM_STATE_DIR: folder })
