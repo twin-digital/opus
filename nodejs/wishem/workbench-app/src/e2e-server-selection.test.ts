@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { listedProjects, projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
+import { listedProjects, listOutput, projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
 
 const projects = [
   { name: 'style-guide', servers: [] },
@@ -111,4 +111,21 @@ describe('listedProjects', () => {
     ].join('\n')
     expect(listedProjects(output)).toEqual(['run', 'product'])
   })
+})
+
+describe('listOutput', () => {
+  const run = (code: string, timeoutMs = 20_000) => listOutput(['-e', code], process.env, timeoutMs)
+
+  it('gives the output of the list process', () => {
+    expect(run('console.log("listed")')).toBe('listed\n')
+  }, 30_000)
+
+  it('gives no output for a list process that fails', () => {
+    expect(run('process.exit(1)')).toBeUndefined()
+  }, 30_000)
+
+  it('throws when the list process passes the time limit', () => {
+    const hang = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'
+    expect(() => run(hang, 1000)).toThrow('the list of the tests did not end in 1000 ms')
+  }, 30_000)
 })
