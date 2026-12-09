@@ -108,6 +108,16 @@ A rebuild of the devcontainer changes these facts. This section is their one pla
 
 Reason: on 2026-12-07, after a rebuild, the brief of the final review of #952 kept an older text with a path of Node.js 24 that did not exist. A command with that path ran Node.js 26 with no error, and the reviewer downloaded Node.js 24. On the same day, the briefs of a sublead and of a gate runner excluded the ports that `test:ui` binds.
 
+### The rules of the owner in a brief
+
+A brief links the rules of the owner. It does not copy a part of them.
+
+- **Paths.** A brief of an agent that changes files gives the paths as "the paths of [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted)". It can name a smaller set only when the issue names that set. The acceptance criteria of the issue, also the specifications that they name, are in the scope of the agent.
+- **Stops.** A brief gives no condition to stop that is an acceptance criterion of the issue. A step that the linked rules do not permit is a stop with a question to the lead agent.
+- **Ruling briefs.** A brief of a ruling agent links [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted), [When to ask the owner](../autonomous-flow.md#when-to-ask-the-owner), and [When a milestone is ready](../autonomous-flow.md#when-a-milestone-is-ready) when a question is about a path, the scope, or a milestone. It also gives the path of the lead sheet when the block "Lead now" holds an owner rule that applies.
+
+Reason: on 2026-12-08, five notes on **Process notes** (13:06, 13:41, 13:50, and two at 17:30 UTC) record briefs that gave a part of these rules from memory. A ruling moved an issue to a held milestone, a ruling asked for an edit of a `CLAUDE.md` file, two fixers did not get `openspec/specs/`, and one fixer got a stop condition that the issue required it to do.
+
 ### What each brief of a planner and of a reviewer holds
 
 A brief of a planner holds each item. A brief of a task reviewer and of a final reviewer holds the items that apply to the task.

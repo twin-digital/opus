@@ -12,7 +12,7 @@ Reason: a session loses the details of an event when its context is summarized. 
 
 ## When to do a retrospective
 
-- After each 8 hours of wall-clock time since the end of the period of the last retrospective, while the lead agent runs. The lead sheet records the time of the last retrospective in one row: `sheet.mjs row "Last retrospective" "| Last retrospective | <UTC time> |"` (use `add` if the row does not exist). The owner decided this on 2026-12-07, because milestones close too rarely.
+- After each 8 hours of wall-clock time since the end of the period of the last retrospective, while the lead agent runs. The owner decided this on 2026-12-07, because milestones close too rarely. The record of the end of a period is the line `**Period end:** <YYYY-MM-DDTHH:MMZ>` in the result comment of the retrospective on **Process notes**. `state.mjs` reads the newest such line and prints `RETROSPECTIVE DUE` when the period ended 8 hours ago or more. Reason: the time was a row of the lead sheet. A cut of the sheet on 2026-12-08 moved the row to the archive, and no retrospective ran from 2026-12-07 20:40 UTC to 2026-12-09 04:00 UTC.
 - Immediately after each stop that [When to stop](../autonomous-flow.md#when-to-stop) names.
 
 The period of a retrospective starts at the end of the period of the last retrospective. When a milestone is complete, its review issue links the retrospective comments of its period. The milestone gets no separate retrospective, because the 8-hour retrospectives already examined each part of its period.
@@ -23,8 +23,8 @@ The period of a retrospective starts at the end of the period of the last retros
 2. For each note and each fact that is not usual, find the cause. Ask which rule, which brief, or which missing rule permitted it.
 3. Select at most three improvements. Prefer an improvement that removes a cause to one that adds a check.
 4. Make the improvements in one pull request that changes `autonomous-flow.md`, `flow/`, or the briefs. See "Changes to this process".
-5. Write the result in one comment on **Process notes**: the period, the notes that the retrospective used, the facts, the causes, the improvements that were made, and the improvements that wait for the owner. After a stop, also write the result in the message to the owner.
-6. Record the end of the period in the lead sheet.
+5. Write the result in one comment on **Process notes**: the line `**Period end:** <YYYY-MM-DDTHH:MMZ>`, the period, the notes that the retrospective used, the facts, the causes, the improvements that were made, and the improvements that wait for the owner. After a stop, also write the result in the message to the owner.
+6. Run `state.mjs` and make sure that it prints the next retrospective time from the comment of step 5.
 
 ## Changes to this process
 
