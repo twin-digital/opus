@@ -1,7 +1,7 @@
 // Usage: node --test agents.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { readAgents } from './agents.mjs'
@@ -89,4 +89,13 @@ test('it reports each fault of a file, and the command then prints no JSON', () 
   assert.equal(result.status, 1)
   assert.equal(result.stdout, '')
   assert.match(result.stderr, /^agents\.mjs: /)
+})
+
+test('the command line prints the JSON when it runs through a symlink', () => {
+  mkdirSync('.superpowers', { recursive: true })
+  const link = join(resolve(mkdtempSync(join('.superpowers', 'agents-link-'))), 'agents.mjs')
+  symlinkSync(script, link)
+  const result = spawnSync(process.execPath, [link], { encoding: 'utf8' })
+  assert.equal(result.status, 0)
+  assert.ok(Object.keys(JSON.parse(result.stdout)).length > 0)
 })

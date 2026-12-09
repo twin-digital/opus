@@ -84,9 +84,10 @@ const portOpen = (port) =>
 const runHeavy = (command, env = {}, onStart = () => {}, [file, ...lead] = [process.execPath]) =>
   new Promise((resolve) => {
     const folder = mkdtempSync(join(base, 'run-'))
+    const { WISHEM_UI_GATE: _gate, ...inherited } = process.env
     const child = spawn(file, [...lead, heavy, ...command], {
       env: {
-        ...process.env,
+        ...inherited,
         WISHEM_LOCK_DIR: folder,
         WISHEM_STATE_DIR: join(folder, 'missing-state'),
         WISHEM_HEAVY_TIMEOUT_MS: '1500',
@@ -169,6 +170,69 @@ test('SIGTERM to heavy.mjs ends the run and its processes', async () => {
 test('the exit code of the command is the exit code of heavy.mjs', async () => {
   const result = await runHeavy([process.execPath, '-e', 'process.exit(7)'])
   assert.equal(result.code, 7)
+})
+
+const UI = ['echo', 'pnpm', 'exec', 'turbo', 'run', 'test:ui', '--filter', 'a']
+
+test('a full test:ui run outside the gate is refused with exit code 2 and no run', async () => {
+  const result = await runHeavy(UI)
+  assert.equal(result.code, 2)
+  assert.match(result.output, /test:ui/)
+  assert.match(result.output, /spec file or --grep/)
+  assert.doesNotMatch(result.output, /^pnpm exec turbo/m)
+})
+
+test('a test:ui run with a spec file, --grep, or --project runs', async () => {
+  for (const selector of [
+    ['--', 'e2e/a.spec.ts'],
+    ['--', 'e2e/a.spec.ts:12'],
+    ['--', 'tests/a.ui.test.ts'],
+    ['--', '--grep', 'name'],
+    ['--', '-g', 'name'],
+    ['--', '--grep=name'],
+    ['--', '--project=style-guide'],
+  ]) {
+    const result = await runHeavy([...UI, ...selector])
+    assert.equal(result.code, 0, selector.join(' '))
+  }
+})
+
+test('each other form of a full UI run outside the gate is refused', async () => {
+  for (const form of [
+    ['echo', 'pnpm', 'exec', 'turbo', 'run', '@x/y#test:ui'],
+    ['echo', 'pnpm', '--filter', 'x', 'exec', 'playwright', 'test'],
+    ['echo', 'npx', 'playwright', 'test'],
+    ['echo', 'node', 'scripts/browser-server.ts', 'playwright', 'test'],
+    ['echo', 'pnpm', '--filter', 'x', 'test:ui:update'],
+    ['echo', 'pnpm', '--filter', 'x', 'test:ui'],
+    ['sh', '-c', 'pnpm --filter x test:ui && echo done'],
+    ['sh', '-c', 'pnpm --filter x test:ui --reporter=line'],
+    ['sh', '-c', 'cd x && pnpm test:ui -- a.spec.ts'],
+  ]) {
+    const result = await runHeavy(form)
+    assert.equal(result.code, 2, form.join(' '))
+  }
+  const narrow = await runHeavy(['echo', 'npx', 'playwright', 'test', 'a.spec.ts'])
+  assert.equal(narrow.code, 0)
+})
+
+test('a refused call writes one line with the slot refused and takes no slot', async () => {
+  const folder = mkdtempSync(join(base, 'state-'))
+  const result = await runHeavy(UI, { WISHEM_STATE_DIR: folder })
+  assert.equal(result.code, 2)
+  const lines = readFileSync(join(folder, 'heavy-log.csv'), 'utf8').trim().split('\n')
+  assert.equal(lines.length, 2)
+  assert.match(lines[1], /^[^,]+,refused,0,0,2,0,"echo pnpm/)
+})
+
+test('a full test:ui run in the gate (WISHEM_UI_GATE=1) runs', async () => {
+  const result = await runHeavy(UI, { WISHEM_UI_GATE: '1' })
+  assert.equal(result.code, 0)
+})
+
+test('a command with no test:ui argument needs no selector', async () => {
+  const result = await runHeavy(['echo', 'pnpm', 'exec', 'turbo', 'run', 'test'])
+  assert.equal(result.code, 0)
 })
 
 /** Writes a command script that tracks its pid, runs `body`, and writes `ready`. */
