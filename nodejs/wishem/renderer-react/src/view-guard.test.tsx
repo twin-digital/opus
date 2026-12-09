@@ -59,6 +59,28 @@ describe('guardViews with no error box of the page', () => {
     expect(vi.mocked(console.error).mock.calls).toEqual([['wishem: the view Note.tsx failed: broken once']])
   })
 
+  it('shows the error box of each guard of one entry, and writes one line for the failure', () => {
+    const own: CollectedView = { ...entry }
+    const guardWith = (name: string) => {
+      const table = guardViews(new Map([[own.componentType, own]]), undefined, () => <p>{name}</p>)
+      return [...table.values()][0].view
+    }
+    const [First, Second] = [guardWith('first box'), guardWith('second box')]
+    const props = { text: 'broken', wishem } as unknown as ViewProps
+
+    act(() => {
+      root.render(
+        <>
+          {createElement(First, props)}
+          {createElement(Second, props)}
+        </>,
+      )
+    })
+
+    expect(container.innerHTML).toBe('<p>first box</p><p>second box</p>')
+    expect(vi.mocked(console.error).mock.calls).toEqual([['wishem: the view Note.tsx failed: broken']])
+  })
+
   it('writes an error that no guard caught', () => {
     const error = new Error('other')
 

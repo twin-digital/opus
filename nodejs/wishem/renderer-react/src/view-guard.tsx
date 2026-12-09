@@ -51,7 +51,6 @@ type OnFailure = (file: string, message: string) => void
 interface Reports {
   file: string
   onFailure: OnFailure | undefined
-  errorBox: ComponentType<ViewErrorBoxProps>
   /**
    * Message → whether `onFailure` got it.
    */
@@ -135,6 +134,7 @@ const sameFields = (a: ViewProps, b: ViewProps): boolean => {
 
 interface BoundaryProps {
   record: Reports
+  errorBox: ComponentType<ViewErrorBoxProps>
   view: ComponentType<ViewProps>
   fields: ViewProps
 }
@@ -173,8 +173,8 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
   render(): ReactNode {
     const { error, failed } = this.state
     if (failed) {
-      const { file, errorBox: ErrorBox } = this.props.record
-      return <ErrorBox file={file} message={error instanceof Error ? error.message : String(error)} />
+      const { record, errorBox: ErrorBox } = this.props
+      return <ErrorBox file={record.file} message={error instanceof Error ? error.message : String(error)} />
     }
     return createElement(this.props.view, this.props.fields)
   }
@@ -182,27 +182,37 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
 
 interface Guarded {
   record: Reports
-  entry: CollectedView
+  /**
+   * Error box → the entry with the wrapper that shows it.
+   */
+  entries: WeakMap<ComponentType<ViewErrorBoxProps>, CollectedView>
 }
 
 const guarded = new WeakMap<CollectedView, Guarded>()
 
-const guardEntry = (entry: CollectedView, errorBox: ComponentType<ViewErrorBoxProps>): Guarded => {
-  const known = guarded.get(entry)
-  if (known) {
-    return known
+const guardEntry = (entry: CollectedView, errorBox: ComponentType<ViewErrorBoxProps>) => {
+  let known = guarded.get(entry)
+  if (!known) {
+    const record: Reports = { file: fileOf(entry.sidecar), onFailure: undefined, reported: new Map() }
+    known = { record, entries: new WeakMap() }
+    guarded.set(entry, known)
   }
-  const record: Reports = { file: fileOf(entry.sidecar), onFailure: undefined, errorBox, reported: new Map() }
-  const Guarded = (props: ViewProps) => <Boundary record={record} view={entry.view} fields={props} />
-  Guarded.displayName = `Guarded(${record.file})`
-  const made = { record, entry: { ...entry, view: Guarded } }
-  guarded.set(entry, made)
-  return made
+  const { record, entries } = known
+  let wrapped = entries.get(errorBox)
+  if (!wrapped) {
+    const Guarded = (props: ViewProps) => (
+      <Boundary record={record} errorBox={errorBox} view={entry.view} fields={props} />
+    )
+    Guarded.displayName = `Guarded(${record.file})`
+    wrapped = { ...entry, view: Guarded }
+    entries.set(errorBox, wrapped)
+  }
+  return { record, entry: wrapped }
 }
 
 /**
  * Wraps each view of the table in an error boundary. A view that throws shows `errorBox`, and the guard writes
- * one console line for each pair of view file and message. An entry that did not change keeps its wrapper.
+ * one console line for each pair of view file and message. An unchanged entry keeps its wrapper for each `errorBox`.
  * `onFailure` gets each new pair once, also a pair that an earlier call reported.
  */
 export const guardViews = (
