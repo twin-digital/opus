@@ -1,4 +1,5 @@
 import type { PackageRequest } from '@thrashplay/wishem-agent/wishes'
+import { Dock } from '../../../components/Dock.js'
 import { PackageApproval, type PackageApprovalProps } from '../../../components/PackageApproval.js'
 import { UndoCheck } from '../../../components/UndoCheck.js'
 import { WishDock, type WishDockProps } from '../../../components/WishDock.js'
@@ -89,6 +90,10 @@ const dock = (extra: Partial<WishDockProps>): WishDockProps => ({
   onUndo: noop,
   ...extra,
 })
+
+const framed = (props: WishDockProps) => (
+  <Dock tabs={[{ id: 'wishes', label: 'Wishes', panel: <WishDock {...props} /> }]} selected='wishes' onSelect={noop} />
+)
 
 const check = {
   items: ['product: scripts/Count.ts', 'the model of the product'],
@@ -235,54 +240,48 @@ export const WishBoxSpecimens = () => (
         <UndoCheck {...check} />
       </div>
     </Specimen>
-    <Specimen label='Wish dock, empty'>
-      <WishDock {...dock({})} />
-    </Specimen>
+    <Specimen label='Wish dock, empty'>{framed(dock({}))}</Specimen>
     <Specimen label='Wish dock, working'>
-      <WishDock
-        {...dock({
+      {framed(
+        dock({
           turns: [
             { key: 'a', ...answered },
             { key: 'b', ...working },
           ],
           working: true,
           draft: 'add a score',
-        })}
-      />
+        }),
+      )}
     </Specimen>
     <Specimen label='Wish dock, undo pending'>
-      <WishDock
-        {...dock({
+      {framed(
+        dock({
           turns: [{ key: 'a', ...answered }],
           undoBusy: true,
           check: { ...check, busy: true },
-        })}
-      />
+        }),
+      )}
     </Specimen>
-    <Specimen label='Wish dock, not connected'>
-      <WishDock {...dock({ disabledReason: 'Not connected' })} />
-    </Specimen>
+    <Specimen label='Wish dock, not connected'>{framed(dock({ disabledReason: 'Not connected' }))}</Specimen>
     <Specimen label='Wish dock, long check'>
-      <WishDock {...dock({ turns: manyTurns, canUndo: true, check: { ...check, items: manyItems } })} />
+      {framed(dock({ turns: manyTurns, canUndo: true, check: { ...check, items: manyItems } }))}
     </Specimen>
     <Specimen label='Wish dock, long check, narrow'>
       <div className='w-[320px]'>
-        <WishDock {...dock({ turns: manyTurns, canUndo: true, minLines: 1, check: { ...check, items: manyItems } })} />
+        {framed(dock({ turns: manyTurns, canUndo: true, minLines: 1, check: { ...check, items: manyItems } }))}
       </div>
     </Specimen>
-    <Specimen label='Wish dock, long conversation'>
-      <WishDock {...dock({ turns: manyTurns, canUndo: true })} />
-    </Specimen>
+    <Specimen label='Wish dock, long conversation'>{framed(dock({ turns: manyTurns, canUndo: true }))}</Specimen>
     <Specimen label='Wish dock, narrow'>
       <div className='w-[320px]'>
-        <WishDock
-          {...dock({
+        {framed(
+          dock({
             turns: [{ key: 'a', ...turn({ wish: 'wait', status: 'stopped', changes: 1 }) }],
             canUndo: true,
             check,
             minLines: 1,
-          })}
-        />
+          }),
+        )}
       </div>
     </Specimen>
   </div>

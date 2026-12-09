@@ -115,6 +115,31 @@ The option `code` of `startConstruct` is `{ store?, product? }`. Each target has
 - The options `onCodeSync(store, sync)` and `holdCodeWrite(store, paths)` are for tests. `store` is `store` or `product`.
 - The package exports `CODE_ID` (`code`), `PRODUCT_CODE_ID` (`product-code`), `repairCodeFolders`, and the types `CodeFolders` and `CodeSync`.
 
+## The problems of the product
+
+The option `problems` of `startConstruct` is `true` or absent. With it, `startConstruct` does these steps:
+
+- It mounts the model subsystem `problems` of `@thrashplay/wishem-core` after the parts of the stores and before the parts of the option `subsystems`.
+- It attaches the problem list (`attachProblemList`) and gives it to the caller as `construct.problems`. The list has the port `problems-reporter`. When the hub refuses the problems of a key, the list prints `wishem: the problems panel refused the problems of <key>: <message>`.
+- It gives the storage subsystem of the product the option `onProblems`. The list gets the rows of the product under the key `model`. The storage subsystem of the store `store` gives no row.
+- The link refuses `problems/set` for each client (`refusedInputs`).
+
+The option `onProblems(rows)` of `attachModelFolderStorage` gets the full list of `ProductProblem` rows of the model folder after each read that ends. It does not change the lines of the terminal. It calls `onProblems` only when the rows differ from the rows of the last call, and never for a read that a write job overlapped.
+
+| Read                                        | Rows                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| A file is not JSON, or is missing           | One error for each file, and the message row                             |
+| The check of the model fails                | One row for each problem, and the message row                            |
+| The store refuses the `replace-model` input | One error for each problem of the refusal, and the message row           |
+| The model is correct                        | One warning for each warning of the check. A quiet read also gives them. |
+
+- Each row has the source `model`. The `file` is relative to the model folder, with `/`. A problem of the model folder itself has no `file`.
+- A parse failure has the `line` and the `column` of the first fault that `jsonc-parser` finds. A problem of the check has the `line` and the `column` of the value that its path names, or of the nearest value that holds it (`locateProblems`).
+- A problem of the check has the `thing` that its path names (`modelProblemThing` of `@thrashplay/wishem-core`). The IDs and the labels come from the files that the read got.
+- A row holds no path of the computer. A file that cannot be read gives `the file cannot be read (<error code>)`. A model folder that does not exist gives `the model folder does not exist`.
+- The message row is `The last correct model stays.` While saves wait, it is `The last correct model stays. Saves wait until <file> is fixed.`
+- An input of a subsystem other than the store (for example `problems/set`) starts no write job, unless an earlier write job did not finish and saves do not wait.
+
 ## The package storage
 
 The option `packages` of `startConstruct` is a `ConstructPackages`. It makes the part `packages` and attaches the package storage (`attachPackageStorage`) before the hub starts.

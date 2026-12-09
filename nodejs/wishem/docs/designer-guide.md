@@ -154,7 +154,7 @@ The app bar shows the title `Wishem` and the button `Reset title`. Select the ti
 
 ## Make a wish
 
-The region `Wishes` is the dock at the bottom of the page. It has the header with `Undo last wish`, the conversation, and the prompt box.
+The tab `Wishes` is the first tab of the dock at the bottom of the page. Its panel has the header with `Undo last wish`, the conversation, and the prompt box.
 
 Type a wish in the prompt box. Press Enter to send it. Press Shift+Enter to make a new line. A wish can ask for a change to your game or to the workbench.
 
@@ -171,6 +171,14 @@ When the wish made a change and the agent did not tag it, the turn shows the lin
 Each wish carries the last 6 wishes of the conversation with their replies. It also carries the entity that you select in the product panel. The agent uses them to know what you mean. The conversation lasts for the run. When you stop the workbench, the conversation goes.
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
+
+## A problem in a model file
+
+A problem in a model file shows in two places while the workbench runs. The terminal shows one line for each problem, for example `wishem: problem in /home/ana/games/my-game/product/model/state.json: the text is not valid JSON (line 18)`. The tab `Problems` of the dock shows the same problems as a table. The page keeps the last correct picture.
+
+The tab `Problems` shows the number of errors and the number of warnings after its label, also while another tab is selected. Select the tab, or press Right when the tab `Wishes` has the focus. The table has the columns `Severity`, `Message`, `File`, `Line`, and `Thing`. The file is the path in the model folder, for example `state.json` or `definitions/coin.json`. The line is `<line>:<column>`. The thing names the entity, the component type, or the field of the problem, for example `Entity e_1a2b3c4d · Health · Max`. The rows are in this order: errors, warnings, then messages. The row `Message` `The last correct model stays.` shows while a file is not correct. The panel shows at most 100 rows. With more problems, it shows `100 of <count> problems shown.` above the table. With no problem, it shows `No problems.`
+
+When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. The problems of the workbench model files show in the terminal only.
 
 ## The component type panel
 

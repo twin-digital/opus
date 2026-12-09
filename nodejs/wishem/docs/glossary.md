@@ -32,6 +32,8 @@ Terms in each group are in alphabetical order.
 
 **Presentation side** (**Proposed**): The views of a product or of a workbench for one output subsystem. The presentation side is code of the product. It is not part of the model.
 
+**Problem list** (**Proposed**, #1636): The list of the problems of the product that the workbench shows. It is the part `problems` of the workbench hub: a map from a key (one for each source, for example `model`) to the present problems of that source. Only the problem list (`attachProblemList` of `core`, the port `problems-reporter`) writes the part, and it writes its lists again after a rewind and at a start, so the part never holds an old problem.
+
 **Product**: The part of a project that the designer ships. A product is a model. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
 
 **Product scripts** (**Proposed**): The folder of the scripts of a product. A script is a file with a handler for each event of a component type, a sidecar with the prop map, and a generated file with the types of the props. Each product construct process loads the product scripts, and the update subsystem of the product construct runs the handlers. The designer names the folder with the option `--product-scripts` of the `wishem` command and of the `start` script. Before the start, the command checks the scripts in a child process.

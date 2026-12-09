@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Tabs, type TabItem } from '@thrashplay/wishem-ui'
+import { Badge, TextInput, Tabs, type TabItem } from '@thrashplay/wishem-ui'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 
@@ -14,10 +14,25 @@ const withDisabled: TabItem[] = [
   { id: 'notes', label: 'Notes' },
 ]
 
+const withCounts: TabItem[] = [
+  { id: 'wish', label: 'Wishes' },
+  {
+    id: 'problems',
+    label: 'Problems',
+    after: (
+      <>
+        <Badge variant='danger'>2 errors</Badge>
+        <Badge variant='warning'>1 warning</Badge>
+      </>
+    ),
+  },
+]
+
 const PANELS: Record<string, string> = {
   wish: 'The stored wish of the component type.',
   code: 'The code of the script.',
   notes: 'The notes of the component type.',
+  problems: 'The problems of the product.',
 }
 
 interface TabsExampleProps {
@@ -38,7 +53,26 @@ const TabsExample = ({ list = items, start }: TabsExampleProps) => {
 }
 
 /**
- * The tabs in six cases: the first tab selected, the second selected, hover, focus, a disabled tab, and a narrow box.
+ * Tabs with one panel for each item. The first panel holds a text field that keeps its text.
+ */
+const KeptPanelsExample = () => {
+  const [selected, setSelected] = useState('wish')
+  return (
+    <Tabs
+      label='Details'
+      items={withCounts}
+      selected={selected}
+      onSelect={setSelected}
+      panels={{
+        wish: <TextInput aria-label='Wish text' />,
+        problems: <p className='text-ui text-fg'>{PANELS.problems}</p>,
+      }}
+    />
+  )
+}
+
+/**
+ * The tabs in seven cases: the first tab selected, the second selected, hover, focus, a disabled tab, a narrow box, and content after a label.
  */
 export const TabsSpecimens = () => (
   <div className='grid gap-4 min-[900px]:grid-cols-2'>
@@ -74,6 +108,11 @@ export const TabsSpecimens = () => (
     <Specimen label='Tabs, narrow'>
       <div className='w-[320px] bg-surface p-4' data-testid='tabs-narrow'>
         <TabsExample start='wish' />
+      </div>
+    </Specimen>
+    <Specimen label='Tabs, content after a label'>
+      <div className='bg-surface p-4' data-testid='tabs-after'>
+        <KeptPanelsExample />
       </div>
     </Specimen>
   </div>

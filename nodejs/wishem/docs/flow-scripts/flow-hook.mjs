@@ -15,11 +15,16 @@
 // and returns `additionalContext`: the IDs of the rules, and, for the lead agent, the due lines and the mail line.
 // Gate G4: it refuses a call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.
 // `gates.G1`, `gates.G2`, and `gates.G4` of `control/limits.json` turn one gate off with the value `false`.
+// Work events (work-events.mjs): after an allowed or refused dispatch it writes `dispatched` or `dispatch-refused`.
+// A `PostToolUse` input for `Agent` writes `dispatched` again, with the agent id. The issue is the line `Issue: #<n>` of the brief,
+// else the first `#<number>` of the description. A brief with no `Issue:` line gets a warning in `additionalContext`.
+// A fault of an event write goes to `control/hook-errors.log` and does not change the answer.
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
 // permits the call, with one exception: a gate that did not decide refuses the call.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { appendEvent, briefIssue } from './work-events.mjs'
 
 const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
 const CONTROL = join(STATE, 'control')
@@ -94,11 +99,16 @@ const FINDING_WORDS = [
 const escape = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const cell = (text) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
 
+/** Returns the prompt and the text of each file of the folder `briefs/` that the prompt names. */
+const briefText = (prompt) => {
+  const named = new RegExp(`${escape(join(STATE, 'briefs'))}/[\\w.-]+`, 'g')
+  const files = [...new Set((prompt.match(named) ?? []).map((file) => file.replace(/\.+$/, '')))]
+  return [prompt, ...files.map((file) => readFileSync(file, 'utf8'))].join('\n')
+}
+
 /** Gate G2. Returns the reason that a fixer dispatch is refused, or `null`. */
 const fixerFault = (call, input, gates) => {
-  const named = new RegExp(`${escape(join(STATE, 'briefs'))}/[\\w.-]+`, 'g')
-  const files = [...new Set((call.prompt.match(named) ?? []).map((file) => file.replace(/\.+$/, '')))]
-  const brief = [call.prompt, ...files.map((file) => readFileSync(file, 'utf8'))].join('\n')
+  const brief = briefText(call.prompt)
   const findings = [
     ...new Set(brief.match(FINDING_ID) ?? []),
     ...FINDING_WORDS.filter(([pattern]) => pattern.test(brief)).map(([, name]) => name),
@@ -141,6 +151,7 @@ const gateOf = (input) => {
 /** Returns the answer of the hook for one hook input, or `null` when the hook does nothing. */
 const decide = async (input) => {
   if (existsSync(join(CONTROL, 'hook-off'))) return null
+  if (input.hook_event_name === 'PostToolUse') return null
   pending = gateOf(input)
   if (WRITE_TOOLS.includes(input.tool_name)) {
     const result = await guardWrite(input)
@@ -195,14 +206,80 @@ const decide = async (input) => {
   })
 }
 
-try {
-  const result = await decide(JSON.parse(readFileSync(0, 'utf8')))
-  if (result !== null) console.log(JSON.stringify(result))
-} catch (error) {
+const NO_ISSUE_WARNING =
+  'warning: the brief has no line `Issue: #<n>` next to the `Role:` line. Add it. The work events need it.'
+const logFault = (error) => {
   try {
     mkdirSync(CONTROL, { recursive: true })
     appendFileSync(join(CONTROL, 'hook-errors.log'), `${new Date().toISOString()} flow-hook: ${oneLine(error)}\n`)
   } catch {}
+}
+
+/**
+ * Returns the agent id in the response of an `Agent` call, or `undefined`.
+ * Reads the field `agentId`, or a line of the result text that starts with `agentId:`. Never reads the field `prompt`.
+ */
+const agentIdOf = (response) => {
+  if (typeof response?.agentId === 'string' && response.agentId !== '') return response.agentId
+  const content = typeof response === 'string' ? response : response?.content
+  const texts =
+    typeof content === 'string' ? [content]
+    : Array.isArray(content) ? content.map((c) => c?.text)
+    : []
+  for (const text of texts) {
+    const found = typeof text === 'string' ? /^[ \t]*agentId:[ \t]*(\w+)/m.exec(text) : null
+    if (found !== null) return found[1]
+  }
+  return undefined
+}
+
+/** Writes the work event of the hook input, and adds the warning to the answer. Never throws: a fault goes to the log. */
+const noteDispatch = async (input, result) => {
+  try {
+    if (!TOOLS.includes(input?.tool_name) || existsSync(join(CONTROL, 'hook-off'))) return result
+    const call = input.tool_input
+    if (typeof call?.prompt !== 'string') return result
+    const post = input.hook_event_name === 'PostToolUse'
+    const decision = result?.hookSpecificOutput?.permissionDecision
+    if (!post && decision !== 'allow' && decision !== 'deny') return result
+    const brief = briefText(call.prompt)
+    const named = briefIssue(brief)
+    const issue = named ?? (Number(/#(\d+)\b/.exec(call.description ?? '')?.[1]) || undefined)
+    const agent = post ? agentIdOf(input.tool_response) : undefined
+    if (post && agent === undefined) throw new Error('the PostToolUse input has no agent id')
+    if (issue !== undefined) {
+      const { dispatchRole } = await import('./role.mjs')
+      appendEvent(STATE, {
+        ev: decision === 'deny' ? 'dispatch-refused' : 'dispatched',
+        issue,
+        agent,
+        tool_use_id: typeof input.tool_use_id === 'string' && input.tool_use_id !== '' ? input.tool_use_id : undefined,
+        role: dispatchRole({ agent: call.subagent_type, brief: call.prompt }),
+        model: call.model === undefined ? undefined : String(call.model),
+        why: decision === 'deny' ? result.hookSpecificOutput.permissionDecisionReason : undefined,
+        by: 'flow-hook',
+      })
+    }
+    if (named !== undefined || result === null) return result
+    const output = result.hookSpecificOutput
+    return {
+      hookSpecificOutput: {
+        ...output,
+        additionalContext: [output.additionalContext, NO_ISSUE_WARNING].filter(Boolean).join('\n'),
+      },
+    }
+  } catch (error) {
+    logFault(error)
+    return result
+  }
+}
+
+try {
+  const input = JSON.parse(readFileSync(0, 'utf8'))
+  const result = await noteDispatch(input, await decide(input))
+  if (result !== null) console.log(JSON.stringify(result))
+} catch (error) {
+  logFault(error)
   if (pending !== null) {
     let on = true
     try {
