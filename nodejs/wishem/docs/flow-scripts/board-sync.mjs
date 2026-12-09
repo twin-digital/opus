@@ -57,9 +57,12 @@ const defaults = () => ({
   readClosedReviews: () =>
     restLines(
       `repos/twin-digital/opus/issues?state=closed&milestone=${REVIEW_MILESTONE}&per_page=100`,
-      '.[] | select(.pull_request | not) | {number, title} | @json',
+      '.[] | select(.pull_request | not) | {number, title, state_reason} | @json',
     ),
-  readIssue: (number) => JSON.parse(gh(['api', `repos/twin-digital/opus/issues/${number}`, '--jq', '{state}'])),
+  readIssue: (number) =>
+    JSON.parse(
+      gh(['api', `repos/twin-digital/opus/issues/${number}`, '--jq', '{state, milestone: .milestone.number}']),
+    ),
   closeIssue: (number) => gh(['api', '-X', 'PATCH', `repos/twin-digital/opus/issues/${number}`, '-f', 'state=closed']),
   closeMilestone: (number) =>
     gh(['api', '-X', 'PATCH', `repos/twin-digital/opus/milestones/${number}`, '-f', 'state=closed']),
@@ -120,16 +123,20 @@ const MARKER = /Marker issue: #(\d+)/
 
 /** Closes each open milestone whose issues are closed and whose review issue is closed. */
 const closeMilestones = async (deps) => {
+  const closed = []
   try {
     const milestones = await deps.readMilestones()
-    const reviews = new Set((await deps.readClosedReviews()).map((issue) => issue.title))
-    const closed = []
+    const done = (await deps.readClosedReviews()).filter((issue) => issue.state_reason !== 'not_planned')
+    const reviews = new Set(done.map((issue) => issue.title))
     for (const milestone of milestones) {
       const name = milestone.title.replace(/^\[\w+\] /, '')
       if (!reviews.has(`Review: the milestone ${name}`)) continue
       const marker = Number(MARKER.exec(milestone.description ?? '')?.[1]) || null
       let markerOpen = false
-      if (milestone.open_issues === 1 && marker) markerOpen = (await deps.readIssue(marker)).state === 'open'
+      if (milestone.open_issues === 1 && marker) {
+        const issue = await deps.readIssue(marker)
+        markerOpen = issue.state === 'open' && issue.milestone === milestone.number
+      }
       if (milestone.open_issues - Number(markerOpen) !== 0) continue
       if (markerOpen) await deps.closeIssue(marker)
       await deps.closeMilestone(milestone.number)
@@ -138,7 +145,8 @@ const closeMilestones = async (deps) => {
     return { output: closed.length ? `close-milestones: closed ${closed.join(', ')}` : '', code: 0 }
   } catch (error) {
     const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ').slice(0, 300)
-    return { output: `close-milestones: failed: ${why}`, code: 1 }
+    const before = closed.length ? `closed ${closed.join(', ')}; ` : ''
+    return { output: `close-milestones: ${before}failed: ${why}`, code: 1 }
   }
 }
 

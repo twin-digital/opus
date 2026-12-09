@@ -184,6 +184,7 @@ test('gives each open milestone as released or held from control/milestones.json
 
 test('holds each milestone and names the fault when control/milestones.json has a fault', () => {
   const out = state({ pages: { 'milestones?': [[{ number: 45, title: '[WSH] Work' }]] }, milestones: { order: 'x' } })
-  assert.match(out, /unknown: the read of control\/milestones\.json failed \(milestones\.json: /)
+  assert.equal(out.match(/^ALERT /gm)?.length, 1)
+  assert.match(out, /^ALERT milestone order unknown: milestones\.json: /m)
   assert.match(out, /^- held: M45 \[WSH\] Work$/m)
 })
