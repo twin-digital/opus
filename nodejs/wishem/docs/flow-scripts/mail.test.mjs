@@ -77,11 +77,11 @@ test('an ack whose note says work waits is refused unless the note names an open
   const dir = fresh()
   writeFileSync(
     join(dir, 'lead.md'),
-    '| ## Open promises (R-026): c090 S5b pool #1768 running | c089 ack refusal not started |\n',
+    '| ## Open promises (R-026): c090 S5b pool #1768 running | c089 ack refusal not started | #1791/#1792 landing, minors #1793 | o001 owner mail | l095 decisions | c1000 later id |\n',
   )
   const send = (text) =>
     /^sent (\S+)$/.exec(mail(dir, 'send', '--from', 'concierge', '--to', 'lead', '--kind', 'request', text).out)?.[1]
-  const ids = ['a', 'b', 'c', 'd'].map(send)
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(send)
   const ack = (id, note) => mail(dir, 'ack', id, '--as', 'lead', '--note', note)
   const refused = ack(ids[0], 'Queued for the next return')
   assert.equal(refused.code, 1)
@@ -89,7 +89,10 @@ test('an ack whose note says work waits is refused unless the note names an open
   assert.equal(ack(ids[1], 'applying later; see c999').code, 1)
   assert.equal(ack(ids[2], 'applying, listed as c089').out, `acked ${ids[2]}`)
   assert.equal(ack(ids[3], 'applied').out, `acked ${ids[3]}`)
+  assert.equal(ack(ids[4], 'willing, unwilling, laterally, queues').out, `acked ${ids[4]}`)
+  assert.equal(ack(ids[5], 'landing later, #1792').out, `acked ${ids[5]}`)
+  assert.equal(ack(ids[6], 'will do o001, l095 and c1000').out, `acked ${ids[6]}`)
   const waiting = mail(dir, 'read', '--as', 'lead').out
   assert.ok(waiting.includes(ids[0]) && waiting.includes(ids[1]))
-  assert.ok(!waiting.includes(ids[2]) && !waiting.includes(ids[3]))
+  assert.ok(!waiting.includes(ids[2]) && !waiting.includes(ids[3]) && !waiting.includes(ids[4]))
 })

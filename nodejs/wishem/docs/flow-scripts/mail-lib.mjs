@@ -78,6 +78,7 @@ export const send = ({ from, to, kind, priority = 'next', ref = '', ownerSaid = 
   return id
 }
 
+const ID_TOKEN = /#\d+|\b[clo]\d+\b/g
 const PROMISE_WORDS = /\b(queued|applying|will|later|waits)\b/i
 
 /** Returns the reason to refuse an ack note, or an empty text. A note that says work waits must name a line of the "Open promises" list of lead.md. */
@@ -89,7 +90,7 @@ export const ackRefusal = (note = '') => {
     existsSync(file) ?
       readFileSync(file, 'utf8')
         .split('\n')
-        .find((text) => text.includes('Open promises'))
+        .find((text) => text.includes('## Open promises'))
     : undefined
   const items =
     line ?
@@ -99,9 +100,9 @@ export const ackRefusal = (note = '') => {
         .map((item) => item.trim())
         .filter(Boolean)
     : []
-  const names = note.match(/#\d+|\bc\d{3}\b/g) ?? []
-  if (names.some((name) => items.some((item) => item.split(/\s+/).includes(name)))) return ''
-  return `ack refused: the note says "${word}" but names no line of the Open promises list of lead.md. Add the line first, then name it (for example its mail id c089) in the note.`
+  const names = note.match(ID_TOKEN) ?? []
+  if (names.some((name) => items.some((item) => (item.match(ID_TOKEN) ?? []).includes(name)))) return ''
+  return `ack refused: the note says "${word}" but names no line of the Open promises list of lead.md. Add the line first, then name its mail id or issue number (for example c089 or #1768) in the note.`
 }
 
 /** Moves one message to `mail/done/` and records the ack. `reader` must be the reader of the message. */
