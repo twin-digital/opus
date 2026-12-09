@@ -147,6 +147,14 @@ export interface Problem {
    * The file that has the problem. The host sets it. The core does not.
    */
   source?: string
+  /**
+   * From 1. `formatProblem` does not use it.
+   */
+  line?: number
+  /**
+   * From 1. Only with `line`.
+   */
+  column?: number
 }
 
 export type ValidationResult = { ok: true; model: Model; warnings: Problem[] } | { ok: false; problems: Problem[] }
