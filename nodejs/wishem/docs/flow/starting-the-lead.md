@@ -55,7 +55,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs > /dev/null && echo "agents ok"
    ```
 
-2. **Put the entry of the hook in the settings file.** The owner or the concierge adds this entry to the object `hooks` of `/workspace/.agent/wishem/lead-settings.json`. The lead agent does not change a settings file.
+2. **Put the entries of the hook in the settings file.** The owner or the concierge adds these entries to the object `hooks` of `/workspace/.agent/wishem/lead-settings.json`. The lead agent does not change a settings file.
 
    ```json
    "PreToolUse": [
@@ -68,9 +68,21 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
            "timeout": 10
          }
        ]
+     },
+     {
+       "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+       "hooks": [
+         {
+           "type": "command",
+           "command": "node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
+           "timeout": 10
+         }
+       ]
      }
    ]
    ```
+
+   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)).
 
 3. **Start the lead session** with the command of [The start](#the-start). A session that runs does not get the agents: `--agents` is an argument of the start command. A change of an agent file thus needs the copy of step 1 and a new start.
 4. **Make sure that the hook works.** After the first dispatch, the lead agent has a line `rules added for the role <role>: ...`, and the file `/workspace/.agent/wishem/control/hook-errors.log` does not exist or has no new line.
