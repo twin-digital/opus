@@ -512,6 +512,10 @@ test('each other run takes a slot', async () => {
     ['vitest', 'run', '-c', 'vitest.ui.config.ts', f],
     ['vitest', 'run', '--config=playwright.config.ts', f],
     ['vitest', 'run', '--related', 'x', f],
+    // The value word of an option starts with a dash: it is an option.
+    ['vitest', 'run', '-t', '--typecheck', f],
+    ['vitest', 'run', '--testNamePattern', '--browser.enabled', f],
+    ['vitest', 'run', '--reporter', '--typecheck', f],
     // Prefixes that are not in the list.
     ['pnpm', '-r', 'exec', 'vitest', 'run', f],
     ['pnpm', '--recursive', 'exec', 'vitest', 'run', f],

@@ -36,7 +36,7 @@ export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-he
   (name) => join(LOCK_DIR, name),
 )
 const BUSY = 201
-const WAIT_MS = 15_000
+const WAIT_MS = Math.min(Number(process.env.WISHEM_HEAVY_WAIT_MS) || 15_000, 15_000)
 const POLL_MS = 500
 
 const command = process.argv.slice(2)
@@ -115,7 +115,11 @@ const isLightRun = (words) => {
     if (word === '--silent' || word === '--coverage' || /^--bail=\d+$/.test(word)) continue
     if (/^--reporter=\w+$/.test(word) || /^--testNamePattern=./.test(word) || /^--max-?workers=[12]$/i.test(word))
       continue
-    if (['-t', '--testNamePattern', '--reporter'].includes(word) && index + 1 < rest.length) {
+    if (
+      ['-t', '--testNamePattern', '--reporter'].includes(word) &&
+      index + 1 < rest.length &&
+      !rest[index + 1].startsWith('-')
+    ) {
       index += 1
       continue
     }
