@@ -14,11 +14,20 @@ after(() => {
 const SNAPSHOT = { current: [{ number: 11 }, { number: 12 }], closed: [{ number: 13 }] }
 
 // `board` maps an issue to `{ id, status }`. `points` is the GraphQL budget that is left.
-const make = ({ snapshot = SNAPSHOT, synced, board = {}, points = 4000 } = {}) => {
+const make = ({
+  snapshot = SNAPSHOT,
+  synced,
+  board = {},
+  points = 4000,
+  milestones = [],
+  reviews = [],
+  issues = {},
+} = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'board-sync-test-'))
   temps.push(dir)
   if (synced) writeFileSync(join(dir, 'board-synced.json'), JSON.stringify(synced))
   const calls = []
+  const closes = []
   const deps = {
     dir,
     readSnapshot: () => snapshot,
@@ -26,9 +35,14 @@ const make = ({ snapshot = SNAPSHOT, synced, board = {}, points = 4000 } = {}) =
     readItems: () =>
       Object.entries(board).map(([number, item]) => ({ id: item.id, number: Number(number), status: item.status })),
     patch: (id, status) => calls.push([id, status]),
+    readMilestones: () => milestones,
+    readClosedReviews: () => reviews,
+    readIssue: (number) => issues[number] ?? { state: 'closed' },
+    closeIssue: (number) => closes.push(`issue ${number}`),
+    closeMilestone: (number) => closes.push(`milestone ${number}`),
   }
   const saved = () => JSON.parse(readFileSync(join(dir, 'board-synced.json'), 'utf8'))
-  return { deps, calls, saved }
+  return { deps, calls, saved, closes }
 }
 
 test('derives progress for an issue in work and done for a closed issue', () => {
@@ -145,3 +159,78 @@ for (const step of ['readSnapshot', 'readPoints', 'readItems']) {
     assert.deepEqual(saved(), { 11: 'todo' })
   })
 }
+
+const REVIEW = (name) => ({ number: 900, title: `Review: the milestone ${name}` })
+const DONE = { current: [], closed: [] }
+
+test('closes a milestone with no open issue when its review issue is closed', async () => {
+  const { deps, closes } = make({
+    snapshot: DONE,
+    milestones: [{ number: 26, title: '[WSH] Assets', open_issues: 0, description: '' }],
+    reviews: [REVIEW('Assets')],
+  })
+  const result = await boardSync(deps)
+  assert.deepEqual(closes, ['milestone 26'])
+  assert.match(result.output, /close-milestones: closed M26/)
+  assert.equal(result.code, 0)
+})
+
+test('keeps a milestone open when its review issue is open or missing', async () => {
+  const { deps, closes } = make({
+    snapshot: DONE,
+    milestones: [
+      { number: 26, title: '[WSH] Assets', open_issues: 0 },
+      { number: 28, title: '[WSH] Tasks', open_issues: 0 },
+    ],
+    reviews: [REVIEW('Token use')],
+  })
+  const result = await boardSync(deps)
+  assert.deepEqual(closes, [])
+  assert.doesNotMatch(result.output, /closed M/)
+})
+
+test('keeps a milestone open when an issue that is not its marker issue is open', async () => {
+  const { deps, closes } = make({
+    snapshot: DONE,
+    milestones: [
+      { number: 26, title: '[WSH] Assets', open_issues: 2, description: 'Marker issue: #894.' },
+      { number: 28, title: '[WSH] Tasks', open_issues: 1, description: 'Marker issue: #895.' },
+    ],
+    reviews: [REVIEW('Assets'), REVIEW('Tasks')],
+    issues: { 894: { state: 'open' }, 895: { state: 'closed' } },
+  })
+  await boardSync(deps)
+  assert.deepEqual(closes, [])
+})
+
+test('closes the open marker issue, then the milestone, when only the marker issue is open', async () => {
+  const { deps, closes } = make({
+    snapshot: DONE,
+    milestones: [{ number: 26, title: '[WSH] Assets', open_issues: 1, description: 'x. Marker issue: #894.' }],
+    reviews: [REVIEW('Assets')],
+    issues: { 894: { state: 'open' } },
+  })
+  await boardSync(deps)
+  assert.deepEqual(closes, ['issue 894', 'milestone 26'])
+})
+
+test('the close check runs when the board has nothing to sync and when the budget is low', async () => {
+  const milestones = [{ number: 26, title: '[WSH] Assets', open_issues: 0 }]
+  const quiet = make({ snapshot: DONE, milestones, reviews: [REVIEW('Assets')] })
+  assert.match((await boardSync(quiet.deps)).output, /nothing to sync/)
+  assert.deepEqual(quiet.closes, ['milestone 26'])
+  const low = make({ points: 10, milestones, reviews: [REVIEW('Assets')] })
+  assert.match((await boardSync(low.deps)).output, /GraphQL points left/)
+  assert.deepEqual(low.closes, ['milestone 26'])
+})
+
+test('a failed read of the milestones gives a line and exit code 1, and the board sync still runs', async () => {
+  const { deps, calls } = make({ board: { 11: { id: 'A', status: 'todo' }, 12: { id: 'B', status: 'todo' } } })
+  deps.readMilestones = () => {
+    throw new Error('gh: HTTP 502')
+  }
+  const result = await boardSync(deps)
+  assert.equal(calls.length, 2)
+  assert.match(result.output, /close-milestones: failed: gh: HTTP 502/)
+  assert.equal(result.code, 1)
+})

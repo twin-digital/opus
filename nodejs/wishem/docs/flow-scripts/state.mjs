@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readControl } from './milestone-control.mjs'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
@@ -148,29 +149,18 @@ for (const tree of worktrees) {
   }
 }
 
-section('Held milestones (the issue of the milestone has no label autonomous:ready)')
-const MILESTONE_ISSUES = {
-  'M1 Core model': 479,
-  'M2 Agent access': 480,
-  'M3 Behavior prompts': 481,
-  'M4 Asset prompts': 482,
-  'M5 Expectations': 483,
-  'M6 Tools': 484,
-  'M7 Other engines': 485,
-  'A1-A6 Architecture': 522,
-}
+section('Open milestones (released or held by control/milestones.json)')
 const milestones = readList('milestones', `repos/${REPO}/milestones?state=open&per_page=100`)
-for (const milestone of milestones) {
-  const marker = /Marker issue: #(\d+)/.exec(milestone.description ?? '')
-  if (marker) MILESTONE_ISSUES[milestone.title] = Number(marker[1])
+let control = { released: [], paused: {} }
+try {
+  control = readControl()
+} catch (error) {
+  unknown('read of control/milestones.json', error.message)
 }
-for (const [name, number] of Object.entries(MILESTONE_ISSUES)) {
-  const labels = json('gh', ['api', `repos/${REPO}/issues/${number}`, '--jq', '[.labels[].name]']).value
-  const state =
-    !Array.isArray(labels) ? 'unknown'
-    : labels.includes('autonomous:ready') ? 'released'
-    : 'held'
-  console.log(`- ${state}: #${number} ${name}`)
+for (const milestone of milestones) {
+  const state = control.released.includes(milestone.number) ? 'released' : 'held'
+  const paused = control.paused[String(milestone.number)] ? ' (paused)' : ''
+  console.log(`- ${state}: M${milestone.number} ${milestone.title}${paused}`)
 }
 
 section('Issues that wait for the owner')

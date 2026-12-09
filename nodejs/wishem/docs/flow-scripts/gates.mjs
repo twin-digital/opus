@@ -2,6 +2,7 @@
 // G1 and G2 are in flow-hook.mjs and review-gate.mjs, G3 is in land.mjs, and G4 is in flow-hook.mjs.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readControl } from './milestone-control.mjs'
 import { heavySlotCount, limitsFile, loadLimits } from './limits.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -56,6 +57,17 @@ const raw = (read) => {
   }
 }
 
+const heldMilestoneLine = () => {
+  const head = 'held-milestone (state.mjs, work-state.mjs): control/milestones.json'
+  try {
+    const { released, paused } = readControl()
+    const list = (numbers) => (numbers.length ? [...numbers].sort((a, b) => a - b).join(', ') : 'none')
+    return `${head} (released: ${list(released)}; paused: ${list(Object.keys(paused).map(Number))}); switch: the file, which only the owner changes`
+  } catch (error) {
+    return `${head}: FAULT ${error.message} (the lead starts no new work until the owner fixes the file); switch: the file`
+  }
+}
+
 /** Returns the lines of `control.mjs gates`: one line for each gate, with its values and its switch. */
 export const gateLines = () => {
   const { limits, faults } = loadLimits()
@@ -77,7 +89,7 @@ export const gateLines = () => {
     'finisher (finish-change.mjs): merge of main, archive, checks; switch: none',
     'merge (land.mjs, merge-when-green.mjs): the required checks of GitHub; switch: none',
     'main-state (main-health.mjs): the last 10 runs of main set the slot split of dispatch; switch: none',
-    'held-milestone (state.mjs): the label autonomous:ready; switch: the label, which only the owner sets',
+    heldMilestoneLine(),
     `hold (flow-hook.mjs): refuses each dispatch; switch control/hold: ${file('hold')}`,
     `hook (flow-hook.mjs): the role, the model, and the rules of a dispatch, and G1, G2, and G4; switch control/hook-off: ${file('hook-off')}`,
     `G1 (review-gate.mjs, flow-hook.mjs): a final-review dispatch needs a gate record "pass" for the head commit; ${gate('G1')}`,

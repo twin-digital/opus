@@ -58,8 +58,12 @@ const defaults = {
   'issues/521/comments': [[]],
 }
 
-const state = ({ pages = {}, board = { items: [] } } = {}) => {
+const state = ({ pages = {}, board = { items: [] }, milestones } = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
+  if (milestones) {
+    mkdirSync(join(bin, 'control'), { recursive: true })
+    writeFileSync(join(bin, 'control/milestones.json'), JSON.stringify(milestones))
+  }
   const files = { gh: fakeGh({ pages: { ...defaults, ...pages }, board }), git: '#!/bin/sh\n', pgrep: '#!/bin/sh\n' }
   for (const [name, text] of Object.entries(files)) {
     writeFileSync(join(bin, name), text)
@@ -75,7 +79,7 @@ const state = ({ pages = {}, board = { items: [] } } = {}) => {
 test('reads each page of each REST list', () => {
   const out = state({
     pages: {
-      'milestones?': [[], [{ title: 'Page two milestone', description: 'Marker issue: #901' }]],
+      'milestones?': [[], [{ number: 5, title: 'Page two milestone', description: 'Marker issue: #901' }]],
       'assignee=': [[], [{ number: 902, title: 'Page two question' }]],
       'milestone=33': [[], [{ number: 903, title: 'Page two break-test' }]],
       'pulls?': [[], [pull(904, 'aaa')]],
@@ -83,7 +87,7 @@ test('reads each page of each REST list', () => {
       'commits/aaa/status': [{ statuses: [] }, { statuses: [{ context: 'three', state: 'error' }] }],
     },
   })
-  assert.match(out, /held: #901 Page two milestone/)
+  assert.match(out, /held: M5 Page two milestone/)
   assert.match(out, /- #902 \[no type\] Page two question/)
   assert.match(out, /- #903 Page two break-test/)
   assert.match(out, /- #904 .* checks failed: two, three$/m)
@@ -159,4 +163,27 @@ test('prints a line in place of the retrospective time when the read of Process 
   const out = state({ pages: { 'issues/521/comments': 'gh: Server Error (HTTP 502)' } })
   assert.match(out, /^unknown: the read of Process notes failed/m)
   assert.doesNotMatch(out, /RETROSPECTIVE DUE/)
+})
+
+test('gives each open milestone as released or held from control/milestones.json, with no read of a label', () => {
+  const open = [
+    { number: 45, title: '[WSH] Work' },
+    { number: 23, title: '[WSH] Sprites', description: 'Marker issue: #901' },
+    { number: 7, title: 'Wishem: Tools' },
+  ]
+  const out = state({
+    pages: { 'milestones?': [open] },
+    milestones: { released: [45], order: [45], paused: { 45: { since: 'x', by: 'owner' } } },
+  })
+  assert.match(out, /^- released: M45 \[WSH\] Work \(paused\)$/m)
+  assert.match(out, /^- held: M23 \[WSH\] Sprites$/m)
+  assert.match(out, /^- held: M7 Wishem: Tools$/m)
+  assert.doesNotMatch(out, /autonomous:ready/)
+  assert.doesNotMatch(out, /#901/)
+})
+
+test('holds each milestone and names the fault when control/milestones.json has a fault', () => {
+  const out = state({ pages: { 'milestones?': [[{ number: 45, title: '[WSH] Work' }]] }, milestones: { order: 'x' } })
+  assert.match(out, /unknown: the read of control\/milestones\.json failed \(milestones\.json: /)
+  assert.match(out, /^- held: M45 \[WSH\] Work$/m)
 })

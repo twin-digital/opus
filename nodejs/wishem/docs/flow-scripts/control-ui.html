@@ -1539,8 +1539,6 @@
       // ---- work tab ----
       let workData = null
       let workLoading = null
-      let showComplete = false
-      let showUnmarked = false
       let dragging = null
       const loadWork = () =>
         (workLoading ??= getJson('/api/work')
@@ -1653,10 +1651,8 @@
 
       const milestoneTable = (w) => {
         const ranked = w.milestones.filter((m) => m.priority != null)
-        const held = w.milestones.filter((m) => !m.released && m.marker)
-        const unmarked = w.milestones.filter((m) => !m.released && !m.marker)
-        const review = w.milestones.filter((m) => m.released && m.priority == null && m.markerOpen)
-        const complete = w.milestones.filter((m) => m.released && m.priority == null && !m.markerOpen)
+        const held = w.milestones.filter((m) => !m.released)
+        const review = w.milestones.filter((m) => m.released && m.priority == null)
         const progress = (m) =>
           h(
             'td',
@@ -1697,15 +1693,7 @@
             )
           : null
         const name = (m) =>
-          h(
-            'td',
-            {},
-            link(m.url, short(m.title)),
-            ' ',
-            h('span', { class: 'meta' }, `M${m.number}`),
-            h('div', { class: 'sub' }, m.marker ? ['Marker ', link(m.markerUrl, `#${m.marker}`)] : 'No marker issue'),
-            issueList(m),
-          )
+          h('td', {}, link(m.url, short(m.title)), ' ', h('span', { class: 'meta' }, `M${m.number}`), issueList(m))
         const state = (m) =>
           h(
             'td',
@@ -1717,12 +1705,12 @@
                 'paused',
               )
             : null,
-            m.state === 'complete' && m.markerOpen ?
+            m.state === 'complete' ?
               h(
                 'span',
                 {
                   class: 'tag now',
-                  title: 'Each work issue is closed. The marker issue stays open until you check the milestone.',
+                  title: 'Each work issue is closed. The milestone stays open until you close its review issue.',
                 },
                 'done; check it',
               )
@@ -1783,9 +1771,8 @@
                 'button',
                 {
                   class: 'sm act',
-                  disabled: !token || !m.marker,
-                  title:
-                    none ?? (m.marker ? `Add autonomous:ready to #${m.marker}` : 'This milestone has no marker issue'),
+                  disabled: !token,
+                  title: none ?? 'Add the milestone to released in milestones.json',
                   onclick: (event) => workPost(event.currentTarget, 'milestone-release', { number: m.number }),
                 },
                 'Release',
@@ -1800,53 +1787,11 @@
             ranked.map(rankedRow),
             review.length ?
               [
-                group(`Done; the marker issue waits for your check (${review.length})`),
+                group(`Done; the review waits for your check (${review.length})`),
                 review.map((m) => h('tr', {}, h('td', {}), name(m), state(m), progress(m), h('td', {}))),
               ]
             : null,
             held.length ? [group(`Not released (${held.length})`), held.map(heldRow)] : null,
-            unmarked.length ?
-              [
-                group(
-                  `No marker issue (${unmarked.length}): add "Marker issue: #n" to the description to release one`,
-                  h(
-                    'button',
-                    {
-                      class: 'sm plain',
-                      onclick: () => {
-                        showUnmarked = !showUnmarked
-                        render()
-                      },
-                    },
-                    showUnmarked ? 'Hide' : 'Show',
-                  ),
-                ),
-                showUnmarked ? unmarked.map(heldRow) : null,
-              ]
-            : null,
-            complete.length ?
-              [
-                group(
-                  `All closed (${complete.length})`,
-                  h(
-                    'button',
-                    {
-                      class: 'sm plain',
-                      onclick: () => {
-                        showComplete = !showComplete
-                        render()
-                      },
-                    },
-                    showComplete ? 'Hide' : 'Show',
-                  ),
-                ),
-                showComplete ?
-                  complete.map((m) =>
-                    h('tr', { class: 'dim' }, h('td', {}), name(m), state(m), progress(m), h('td', {})),
-                  )
-                : null,
-              ]
-            : null,
           ],
         )
       }
@@ -1978,7 +1923,7 @@
             h(
               'p',
               { class: 'meta' },
-              'The lead starts new work in the first released milestone that is not paused. Pause: running work finishes, and no new work starts. Release adds autonomous:ready to the marker issue. Each change goes to the lead by mail (rule R-029).',
+              'The lead starts new work in the first released milestone that is not paused. Pause: running work finishes, and no new work starts. Release adds the milestone to released in milestones.json. Each change goes to the lead by mail (rule R-029).',
             ),
             milestoneTable(w),
           ),

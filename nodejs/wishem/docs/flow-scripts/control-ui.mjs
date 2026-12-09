@@ -10,8 +10,8 @@ import { pathToFileURL } from 'node:url'
 import * as lib from './control-lib.mjs'
 import { makeMetrics } from './metrics-lib.mjs'
 import * as mail from './mail-lib.mjs'
-import { applyControl, orderLine, readControl, setOrder, setPaused } from './milestone-control.mjs'
-import { makeWork, readSnapshot, refetchGithub, REPO } from './work-lib.mjs'
+import { applyControl, orderLine, readControl, setOrder, setPaused, setReleased } from './milestone-control.mjs'
+import { makeWork, readSnapshot } from './work-lib.mjs'
 
 let metrics = null
 const getMetrics = () => (metrics ??= makeMetrics(lib.STATE_DIR))
@@ -119,7 +119,9 @@ export const state = () => ({
 })
 
 const findMilestone = (number) => {
-  const milestone = readSnapshot()?.milestones?.find((item) => item.number === Number(number))
+  const milestone = applyControl(readSnapshot()?.milestones ?? [], readControl()).find(
+    (item) => item.number === Number(number),
+  )
   if (!milestone) throw new Error(`no open milestone ${number} in the work snapshot`)
   return milestone
 }
@@ -194,18 +196,10 @@ export const actions = {
   },
   'milestone-release': ({ number }) => {
     const milestone = findMilestone(number)
-    if (!milestone.marker) throw new Error(`milestone ${milestone.number} has no marker issue`)
     if (milestone.released) throw new Error(`milestone ${milestone.number} is already released`)
-    const result = spawnSync(
-      'gh',
-      ['api', '-X', 'POST', `repos/${REPO}/issues/${milestone.marker}/labels`, '-f', 'labels[]=autonomous:ready'],
-      { encoding: 'utf8', timeout: 30_000, env: { ...process.env, GH_ORG: 'twin-digital' } },
-    )
-    if (result.status !== 0)
-      throw new Error(`gh: ${(result.stderr || result.error?.message || 'failed').trim().split('\n')[0]}`)
-    refetchGithub()
-    const what = `milestone ${milestone.number} released: autonomous:ready on #${milestone.marker}`
-    return `${what}; ${tellLead(`The owner released milestone ${milestone.number} (${milestone.title}) on the page: autonomous:ready is on #${milestone.marker}.`)}; note ${lib.commit(WHO, what)}`
+    setReleased(milestone.number, true)
+    const what = `milestone ${milestone.number} released`
+    return `${what}; ${tellLead(`The owner released milestone ${milestone.number} (${milestone.title}) on the page. It is in "released" of milestones.json.`)}; note ${lib.commit(WHO, `${what}: ${milestone.title}`)}`
   },
   switch: ({ name, on }) => {
     lib.setSwitch(name, Boolean(on), WHO)

@@ -66,7 +66,6 @@ test('work: an issue with a worktree is in work, and its milestone counts it', a
       { number: 1648, title: 'plan', draft: true, head: '1638-view-problems', body: '' },
       { number: 216, title: 'x', head: '149-preview', body: '' },
     ],
-    ready: [1634, 1072],
     worktrees: [
       {
         name: '1636-problems-panel',
@@ -92,11 +91,11 @@ test('work: an issue with a worktree is in work, and its milestone counts it', a
     [1648],
   )
   assert.deepEqual(
-    work.milestones.map((m) => [m.number, m.state, m.done, m.progress, m.todo]),
+    work.milestones.map((m) => [m.number, m.done, m.progress, m.todo]),
     [
-      [43, 'progress', 2, 2, 1],
-      [39, 'held', 0, 0, 1],
-      [32, 'complete', 4, 0, 0],
+      [43, 2, 2, 1],
+      [39, 0, 0, 1],
+      [32, 4, 0, 0],
     ],
   )
   assert.deepEqual(
@@ -121,7 +120,6 @@ test('work: the open issues of a milestone are in build order', async () => {
     milestones: [m],
     openIssues: [issue(100), issue(5, { blockedBy: 1 }), issue(7), issue(8, { blocking: 2 }), issue(6)],
     worktrees: [{ name: '0006-x', branch: '0006-x', commitMs: 1, changes: [] }],
-    ready: [100],
   })
   assert.deepEqual(
     work.milestones[0].issues.map((item) => item.number),
@@ -153,10 +151,10 @@ test('work: the flags of an issue, and the snapshot lines', async () => {
   assert.deepEqual(flagsFor({ ...issue(done, hours(1), null), mergedPulls: [{ number: 1566 }] }, now), [])
   assert.deepEqual(flagsFor({ ...issue(open, hours(7), open[0]), mergedPulls: [{ number: 1566 }] }, now), [])
   const flagged = { ...issue(done, hours(7), null), flags: ['DONE-NOT-LANDED'], active: false }
-  const milestones = [{ number: 45, title: 'Work', released: true, state: 'todo' }]
+  const milestones = [{ number: 45, title: 'Work', open: 1 }]
   const lines = snapshotLines(
     { at: now, current: [flagged, { ...flagged, number: 976, flags: [] }], leftovers: ['old'], milestones },
-    { now, max: 5, control: { order: [], paused: { 45: {} } } },
+    { now, max: 5, control: { released: [45], order: [], paused: { 45: {} } } },
   )
   assert.match(lines[0], /2 issues in work, 0 active, 1 flagged, 1 worktrees with no open issue/)
   assert.equal(lines[1], 'Milestone order: M45 Work (paused: M45)')
@@ -201,7 +199,6 @@ test('work: a build writes the snapshot, uses the GitHub cache, and lists leftov
       openIssues: [{ number: 1636, title: 'Panel', milestone: null }],
       closedIssues: [],
       pulls: [],
-      ready: [],
     }
   }
   const first = await buildSnapshot({ dir, repoDir, fetchGithub })
@@ -279,7 +276,7 @@ test('work: the GitHub data is cached for 10 minutes', async () => {
 test('work: the counts of a milestone leave out a closed marker issue', async () => {
   const { buildWork } = await import('./work-lib.mjs')
   const milestone = { number: 43, title: 'M', description: 'Marker issue: #1634', open_issues: 1, closed_issues: 3 }
-  const base = { now: Date.now(), milestones: [milestone], ready: [], pulls: [], worktrees: [] }
+  const base = { now: Date.now(), milestones: [milestone], pulls: [], worktrees: [] }
   const issue = (number) => ({ number, title: 'T', milestone: { number: 43, title: 'M' } })
   const closed = buildWork({ ...base, openIssues: [issue(1700)], closedIssues: [issue(1634)] })
   assert.equal(closed.milestones[0].done, 2)
@@ -340,7 +337,11 @@ test('work: GitHub is read with REST only', async () => {
     .split('\n')
     .map((line) => JSON.parse(line))
   rmSync(dir, { recursive: true, force: true })
-  assert.equal(calls.length, 6)
+  assert.equal(calls.length, 5)
+  assert.equal(
+    calls.some((args) => args.join(' ').includes('autonomous:ready')),
+    false,
+  )
   for (const args of calls) {
     assert.equal(args[0], 'api')
     assert.ok(args.includes('-X') && args[args.indexOf('-X') + 1] === 'GET', args.join(' '))
@@ -350,4 +351,19 @@ test('work: GitHub is read with REST only', async () => {
       false,
     )
   }
+})
+
+test('work: a milestone has no release of its own; the counts do not depend on a marker issue', async () => {
+  const { buildWork } = await import('./work-lib.mjs')
+  const milestone = { number: 44, title: 'M', description: '', open_issues: 2, closed_issues: 1 }
+  const issue = (number) => ({ number, title: 'T', milestone: { number: 44, title: 'M' } })
+  const work = buildWork({
+    now: Date.now(),
+    milestones: [milestone],
+    openIssues: [issue(1), issue(2)],
+    pulls: [],
+    worktrees: [],
+  })
+  assert.deepEqual([work.milestones[0].open, work.milestones[0].done, work.milestones[0].marker], [2, 1, null])
+  assert.equal('released' in work.milestones[0], false)
 })

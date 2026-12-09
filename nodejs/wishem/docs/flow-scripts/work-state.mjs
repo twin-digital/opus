@@ -4,7 +4,7 @@
 //   lines [--max <n>]     the summary line and one line for each flagged issue (default: 7, so at most 10 lines with the line "Milestone order")
 //   json                  print the snapshot
 // The snapshot comes from the worktrees, and from GitHub: the milestones, the open and closed issues, the open
-// pull requests, and the label autonomous:ready. GitHub: REST only.
+// pull requests, and the merged pull requests. GitHub: REST only.
 import { buildSnapshot, readSnapshot, snapshotLines } from './work-lib.mjs'
 
 const [command, ...rest] = process.argv.slice(2)

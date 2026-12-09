@@ -7,6 +7,10 @@
 // The run is skipped when fewer than 500 GraphQL points are left.
 // A failed GitHub call gives one line `board-sync: skipped: <error>`, exit code 1, and no change of the synced file.
 // A closed issue with the reason `not_planned` is not set to `done`.
+// Then the run closes each open milestone that has no open issue (the old marker issue does not count) and whose review
+// issue ("Review: the milestone <name>" in the milestone [WSH] Review) is closed. It closes the open marker issue first.
+// It makes one REST read of the open milestones and one of the closed review issues. The line `close-milestones: closed M<n>`
+// names the milestones that it closed. A failed step gives the line `close-milestones: failed: <error>` and exit code 1.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,6 +20,7 @@ import { readSnapshot, WORK_DIR } from './work-lib.mjs'
 export const MIN_POINTS = 500
 const ORG = 'twin-digital'
 const PROJECT = 6
+const REVIEW_MILESTONE = 13
 const STATUS_FIELD = 451429469
 const OPTIONS = { todo: 'd9fe5c0f', progress: 'f04b0216', blocked: '6e1cb228', done: 'f27ade21' }
 const NAMES = Object.fromEntries(Object.entries(OPTIONS).map(([name, id]) => [id, name]))
@@ -37,7 +42,27 @@ export const wantedStatuses = (snapshot) => {
   return wanted
 }
 
+const restLines = (path, jq) =>
+  gh(['api', '--paginate', '-X', 'GET', path, '--jq', jq])
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+
 const defaults = () => ({
+  readMilestones: () =>
+    restLines(
+      'repos/twin-digital/opus/milestones?state=open&per_page=100',
+      '.[] | {number, title, description, open_issues} | @json',
+    ),
+  readClosedReviews: () =>
+    restLines(
+      `repos/twin-digital/opus/issues?state=closed&milestone=${REVIEW_MILESTONE}&per_page=100`,
+      '.[] | select(.pull_request | not) | {number, title} | @json',
+    ),
+  readIssue: (number) => JSON.parse(gh(['api', `repos/twin-digital/opus/issues/${number}`, '--jq', '{state}'])),
+  closeIssue: (number) => gh(['api', '-X', 'PATCH', `repos/twin-digital/opus/issues/${number}`, '-f', 'state=closed']),
+  closeMilestone: (number) =>
+    gh(['api', '-X', 'PATCH', `repos/twin-digital/opus/milestones/${number}`, '-f', 'state=closed']),
   dir: WORK_DIR,
   readSnapshot: () => readSnapshot(),
   readPoints: () => Number(JSON.parse(gh(['api', 'rate_limit', '--jq', '.resources.graphql.remaining']))),
@@ -86,6 +111,38 @@ export const boardSync = async (overrides = {}) => {
 
 const run = async (overrides) => {
   const deps = { ...defaults(), ...overrides }
+  const board = await syncBoard(deps)
+  const closing = await closeMilestones(deps)
+  return { output: [board.output, closing.output].filter(Boolean).join('\n'), code: board.code || closing.code }
+}
+
+const MARKER = /Marker issue: #(\d+)/
+
+/** Closes each open milestone whose issues are closed and whose review issue is closed. */
+const closeMilestones = async (deps) => {
+  try {
+    const milestones = await deps.readMilestones()
+    const reviews = new Set((await deps.readClosedReviews()).map((issue) => issue.title))
+    const closed = []
+    for (const milestone of milestones) {
+      const name = milestone.title.replace(/^\[\w+\] /, '')
+      if (!reviews.has(`Review: the milestone ${name}`)) continue
+      const marker = Number(MARKER.exec(milestone.description ?? '')?.[1]) || null
+      let markerOpen = false
+      if (milestone.open_issues === 1 && marker) markerOpen = (await deps.readIssue(marker)).state === 'open'
+      if (milestone.open_issues - Number(markerOpen) !== 0) continue
+      if (markerOpen) await deps.closeIssue(marker)
+      await deps.closeMilestone(milestone.number)
+      closed.push(`M${milestone.number}`)
+    }
+    return { output: closed.length ? `close-milestones: closed ${closed.join(', ')}` : '', code: 0 }
+  } catch (error) {
+    const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ').slice(0, 300)
+    return { output: `close-milestones: failed: ${why}`, code: 1 }
+  }
+}
+
+const syncBoard = async (deps) => {
   const snapshot = deps.readSnapshot()
   if (!snapshot) return { output: 'board-sync: no snapshot yet (node work-state.mjs build)', code: 1 }
   const path = join(deps.dir, 'board-synced.json')
