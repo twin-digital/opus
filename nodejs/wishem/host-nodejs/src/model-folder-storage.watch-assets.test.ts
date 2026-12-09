@@ -226,6 +226,7 @@ describe('the storage subsystem watches the asset files', () => {
     const firstBytes: ModelBytes = {
       entries,
       files: new Map(assets.length > 0 && !restore ? [[PATH1, assets[0][1]]] : []),
+      existing: new Set(),
       byteFiles: new Map(),
       map: restore ? [] : map,
       edits,

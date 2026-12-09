@@ -187,7 +187,9 @@ describe('ProductTool, the import', () => {
     const label = Array.from(view.container.querySelectorAll('label')).find((l) => l.textContent === 'Model')
     pressElement(label?.control as HTMLButtonElement)
     pressElement(
-      Array.from(document.querySelectorAll('[role="option"]')).find((o) => o.textContent === 'Workbench') as Element,
+      Array.from(document.querySelectorAll('[role="option"]')).find(
+        (o) => o.textContent === 'Workbench (tools)',
+      ) as Element,
     )
     expect(view.container.textContent).toContain('An import adds an asset to the product.')
     drop([png()])

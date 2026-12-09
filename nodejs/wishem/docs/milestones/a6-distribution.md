@@ -298,10 +298,10 @@ wishem new my-game
    wishem: workbench at http://127.0.0.1:5173/
    ```
 
-2. Open `http://127.0.0.1:5173/`. Result: the tab title is `Wishem workbench`. The app bar has the title button `Wishem.`. The panel ENTITIES says `No entities yet.`. The INSPECTOR says `Select an entity to change it.`. The run area says `PRODUCT NOT RUNNING` and has the buttons Run, Pause, Step, and Step back. The stage says `Not running. Press Run to start the product.` The script printed:
+2. Open `http://127.0.0.1:5173/`. Result: the tab title is `Wishem workbench`. The app bar has the title button `Wishem.`. The panel ENTITIES says `No entities yet.`. The INSPECTOR says `Select an entity to change it.`. The run area says `PRODUCT STOPPED` and has the buttons Run, Pause, Step, and Step back. The stage says `Stopped. Press Run to start the product.` The script printed:
 
    ```text
-   {"title":"Wishem workbench","text":"wishem. ENTITIES No entities yet. INSPECTOR Select an entity to change it. PRODUCT NOT RUNNING Run Pause Step Step back STAGE Not running. Press Run to start the product.", ...}
+   {"title":"Wishem workbench","text":"wishem. ENTITIES No entities yet. INSPECTOR Select an entity to change it. PRODUCT STOPPED Run Pause Step Step back STAGE Stopped. Press Run to start the product.", ...}
    ```
 
 3. Select the title button, replace the text with `Ana's game`, and press Enter. Result: the app bar shows `Ana's game.`. `workbench/model/state.json` now has the entity with the field value `Ana's game`.

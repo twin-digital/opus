@@ -19,7 +19,7 @@ export interface ReferenceOption {
 export interface ComponentOption {
   id: Id
   /**
-   * For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`.
+   * For example `Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c`.
    */
   text: string
 }

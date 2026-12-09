@@ -1,11 +1,14 @@
 import { createTime } from '@thrashplay/wishem-clock'
 import { createByteIndex, createStore, type ByteEntry, type Model } from '@thrashplay/wishem-core'
 import { createHub, hubInputs, type HubRecord, type ModelSubsystem } from '@thrashplay/wishem-hub'
-import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
+import { task, type Handler, type LoadedScript, type PropValue, type TaskContext } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
+import { createImageCache, type ImageCache } from './each-image.js'
 import { createScriptLibrary } from './library.js'
 import { TASKS_ID, TASKS_RESULT } from './names.js'
 import type { UpdatePart } from './part.js'
+import { runTask } from './run-task.js'
+import { attachTaskRunner } from './task-runner.js'
 import { createTasks, type TasksPart } from './tasks.js'
 import { UPDATE_ID, UPDATE_SEND, UPDATE_START, createUpdate } from './update.js'
 
@@ -126,5 +129,139 @@ describe('the replay of a task', () => {
       (first.hub.read()[UPDATE_ID] as UpdatePart).marks,
     )
     expect(replayRan).toEqual([])
+  })
+})
+
+describe('the replay of a task that called eachImage', () => {
+  const SNAP = 'ct_44444444-4444-4444-8444-444444444444'
+  const SINK = 'ct_55555555-5555-4555-8555-555555555555'
+  const LIST = 'fld_66666666-6666-4666-8666-666666666666'
+  const TARGET = 'fld_88888888-8888-4888-8888-888888888888'
+  const SINK_LIST = 'fld_99999999-9999-4999-8999-999999999999'
+  const C2 = 'c_22222222-2222-4222-8222-222222222222'
+
+  const snapModel: Model = {
+    assets: [],
+    definitions: [
+      {
+        id: SNAP,
+        label: 'Snap',
+        fields: [
+          { id: LIST, label: 'images', type: 'image-list' },
+          { id: TARGET, label: 'target', type: 'component', requires: [{ name: 'images', type: 'image-list' }] },
+        ],
+      },
+      { id: SINK, label: 'Sink', fields: [{ id: SINK_LIST, label: 'images', type: 'image-list' }] },
+    ],
+    entities: [
+      {
+        id: 'e_11111111-1111-4111-8111-111111111111',
+        enabled: true,
+        components: [
+          { id: C1, type: SNAP, enabled: true, fields: { [LIST]: [{ image: H1, notes: {} }], [TARGET]: C2 } },
+          { id: C2, type: SINK, enabled: true, fields: { [SINK_LIST]: [{ image: H2, notes: {} }] } },
+        ],
+      },
+    ],
+  }
+
+  /**
+   * A hub with a task runner. `calls` holds the calls of the executor, of the function of `eachImage`, and of the cache.
+   */
+  const openSnap = (record?: HubRecord) => {
+    const calls: string[] = []
+    const kept = createImageCache()
+    const cache: ImageCache = {
+      get: (key) => {
+        calls.push('get')
+        return kept.get(key)
+      },
+      set: (key, value) => {
+        calls.push('set')
+        kept.set(key, value)
+      },
+    }
+    const script: LoadedScript = {
+      name: 'Snap',
+      componentType: SNAP,
+      props: { images: LIST, target: TARGET },
+      handlers: {
+        generate: asTask(async (props, context) => {
+          const { eachImage } = context as unknown as TaskContext
+          const images = await eachImage((props as { images: [] }).images, () => {
+            calls.push('fn')
+            return { notes: { seen: true } }
+          })
+          return { through: { target: { images } } }
+        }),
+      },
+    }
+    const store = createStore({ model: snapModel, byteIndex: 'bytes' })
+    const [update, wrapped] = createUpdate({
+      store,
+      library: createScriptLibrary({ scripts: [script], digests: {}, digest: 'd1' }),
+      byteIndex: 'bytes',
+    })
+    const hub = createHub({
+      subsystems: [
+        createTime(),
+        createByteIndex({ id: 'bytes', entries: { [H1]: PNG, [H2]: PNG } }),
+        update,
+        wrapped,
+        createTasks({ inputs: update.inputs }),
+      ],
+      checkpointInterval: 1000,
+      ...(record === undefined ? {} : { record }),
+    })
+    const lines: string[] = []
+    let ended: () => void = () => undefined
+    const done = new Promise<void>((resolve) => {
+      ended = resolve
+    })
+    attachTaskRunner(hub, {
+      execute: (request, signal, progress) => {
+        calls.push('execute')
+        return runTask(script, request, {
+          bytes: { put: () => Promise.resolve(H1), get: () => Promise.resolve(new Uint8Array([1])) },
+          fetch: () => Promise.reject(new Error('no network in this test')),
+          signal,
+          progress,
+          images: { cache, version: 'd1' },
+        })
+      },
+      onLine: (line) => {
+        lines.push(line)
+        if (!line.endsWith('started')) {
+          ended()
+        }
+      },
+    })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    const target = () => (hub.read().store as Model).entities[0]?.components[1]?.fields[SINK_LIST]
+    return { hub, input, calls, lines, done, target }
+  }
+
+  it('starts no task and uses no cache in a rewind and a replay, and gives the recorded fields', async () => {
+    const first = openSnap()
+    await first.input.submit({ type: UPDATE_START })
+    const sent = await first.input.submit({ type: UPDATE_SEND, payload: { component: C1, name: 'generate' } })
+    const mark = sent.ok ? sent.seq : -1
+    await first.done
+    expect(first.lines[1]).toBe(`the task generate of ${C1} ended (eachImage: 1 run, 0 from the cache)`)
+    expect(first.calls).toEqual(['execute', 'get', 'fn', 'set'])
+    const made = [{ image: H1, notes: { seen: true } }]
+    expect(first.target()).toEqual(made)
+    const after = await first.input.submit({ type: 'time/advance', payload: { ms: 16 } })
+
+    expect(await first.input.submit(hubInputs.rewind(mark - 1))).toMatchObject({ ok: true })
+    expect(first.target()).toEqual([{ image: H2, notes: {} }])
+    expect(await first.input.submit(hubInputs.rewind(after.ok ? after.seq : -1))).toMatchObject({ ok: true })
+    expect(first.target()).toEqual(made)
+    expect(first.calls).toEqual(['execute', 'get', 'fn', 'set'])
+
+    const replay = openSnap(recordOf(first.hub))
+    expect(replay.target()).toEqual(made)
+    expect(replay.calls).toEqual([])
   })
 })

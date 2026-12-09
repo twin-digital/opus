@@ -167,4 +167,18 @@ describe('EntityList', () => {
       'e_99969ed3',
     ])
   })
+
+  it('shows the badge Script waits after the badge Script error, and in the accessible name', () => {
+    draw({ items: [{ ...items[0], scriptError: true, scriptWaits: true }, items[1]] })
+    const [first, second] = buttons()
+    expect(leaves(first).map((span) => span.textContent)).toEqual([
+      'Color, Counter',
+      'Script error',
+      'Script waits',
+      'e_99969ed3',
+    ])
+    expect(first.textContent).toContain('Script waits')
+    expect(leaves(first)[2].classList.contains('text-warning-text')).toBe(true)
+    expect(second.textContent).not.toContain('Script waits')
+  })
 })

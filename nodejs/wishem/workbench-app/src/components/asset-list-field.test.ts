@@ -98,3 +98,17 @@ describe('assetListView', () => {
     expect(view.assets[0] && 'initial' in view.assets[0]).toBe(false)
   })
 })
+
+describe('assetListView with asset files', () => {
+  it('gives each option the stem of its asset file, and the labels with no path', () => {
+    const view = assetListView(
+      model([
+        { id: A1, enabled: true, components: [part(IMAGE, 0)] },
+        { id: A2, enabled: true, components: [part(IMAGE, 1)] },
+      ]),
+      requiring,
+      { [A1]: ['assets/first.png'] },
+    )
+    expect(view.assets.map((option) => option.text)).toEqual(['first · a_5f0e1d2c', 'Image · a_77aa12bc'])
+  })
+})

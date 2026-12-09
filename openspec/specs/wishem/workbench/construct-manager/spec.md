@@ -1222,3 +1222,79 @@ A launch with the option `playTest` SHALL start a product construct with no cloc
 
 - **WHEN** `childProcessLauncher` starts a construct with `playTest`
 - **THEN** the construct runs in a product construct process with the permission model, and `close()` ends the process
+
+### Requirement: A product construct prints the wait of a script
+
+A product construct with product scripts SHALL print one line for each new item of `waiting` of its part `update`, through the same output as the line of a fault: `the script <name> waits for the field <field> of the prop "<prop>"`. For more missing fields, the clauses `the field <field> of the prop "<prop>"` SHALL follow in the order of `missing`, joined with `, `. The wait SHALL NOT pause the time.
+
+#### Scenario: A sidecar that names a missing field
+
+- **WHEN** `play` starts in a product construct process, and the sidecar of `Color` maps the prop `phase` to `fld_22222222-2222-4222-8222-222222222222`, which the type `Color` does not have
+- **THEN** the output of the process holds one line `the script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase"`, no fault line, and the part `time` of `play` keeps `running` `true` while the ticks go on
+
+#### Scenario: The field is added
+
+- **WHEN** the script `Color` of `play` waits for the field of `phase`, and the construct manager sends `store/replace-definitions` that adds that field to `Color`
+- **THEN** `waiting` of `play` is `[]`, and the next tick runs the handler of `Color`
+
+### Requirement: The workbench prints the wait of a workbench script
+
+The workbench SHALL print one line for each new item of `waiting` of its part `update`: the prefix `wishem: ` and the line of a product construct.
+
+#### Scenario: A workbench sidecar that names a missing field
+
+- **WHEN** the sidecar of a workbench script maps a prop to a field that its component type does not have, and the workbench starts
+- **THEN** the terminal shows one wait line for that script and no fault line
+
+### Requirement: An undo of a wish with a new field keeps the product running
+
+When a rewind of the workbench removes a field and the script code that uses it, the running product construct SHALL get no fault, in each order of the removal of the field and of the reload of the code.
+
+#### Scenario: The code comes after the field removal
+
+- **WHEN** `play` runs a script `Color` that writes the new field `phase` at each tick, the write of the code of a rewind of the workbench is held, the rewind removes `phase`, and a tick comes before the held write is released
+- **THEN** after that tick, `fault` of `play` is `null`, `waiting` names `Color` and `phase`, and the record of `play` holds no `time/set-running`
+
+#### Scenario: The code comes after the release
+
+- **WHEN** the held write of the scenario before is released, and the reload of the old code applies
+- **THEN** `waiting` of `play` is `[]`, `fault` is `null`, and the next tick runs the old handler of `Color`
+
+### Requirement: A task process keeps one cache of eachImage for its life
+
+A task process SHALL make one cache with `createImageCache()` at its start and SHALL give it to each run, with the digest of the script of the mark. The `done` message SHALL carry `images` of the outcome. Each relay of a task outcome to a product construct SHALL pass `images` unchanged.
+
+#### Scenario: The cache of a run
+
+- **WHEN** a task process runs a task
+- **THEN** the run gets the cache with `digests[<name>]` of the loaded set, or no cache when the set has no digest for that name; the cache lives in the memory of the process only
+
+#### Scenario: The counts at the parent
+
+- **WHEN** the parent gets `done` with a success outcome
+- **THEN** it keeps `images` when it holds two integers `run` and `cached` of 0 or more, and drops it otherwise. The guard drops `images` when it holds the value of a secret.
+
+#### Scenario: Two runs in one process
+
+- **WHEN** one task process runs a task of `Snap` that calls `eachImage` on `[H1, H2]`, and then a task of `Snap` with the same option fields on `[H1, H2, H3]`
+- **THEN** the second run sends `bytes-get` only for `H3`, and its outcome holds `images` `{ run: 1, cached: 2 }`
+
+#### Scenario: A new process
+
+- **WHEN** the task process ended after the first run, and the parent starts a new one for the second run
+- **THEN** the second run sends `bytes-get` for `H1`, `H2`, and `H3`, and its outcome holds `images` `{ run: 3, cached: 0 }`
+
+#### Scenario: A set with no digests
+
+- **WHEN** the set of a build (no digests) runs the same two tasks in one process
+- **THEN** each run calls the function of `eachImage` for each item
+
+#### Scenario: A task of a product construct
+
+- **WHEN** the task of a product construct calls `eachImage` and ends with `images` `{ run: 2, cached: 0 }`
+- **THEN** the product construct gets the outcome with the same `images`, and its runner prints the line with the counts
+
+#### Scenario: A malformed count
+
+- **WHEN** a task process sends `done` with `images` `{ run: -1, cached: 'x' }` and a valid result
+- **THEN** the parent gives the result with no `images`

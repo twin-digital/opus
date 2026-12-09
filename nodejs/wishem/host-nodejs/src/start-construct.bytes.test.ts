@@ -196,8 +196,22 @@ describe('startConstruct gives each store a byte index', () => {
       const started = await start()
       const link = await open(started, 'page-a')
 
-      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product'])
-      expect(Object.keys(link.ports['page-a'].read())).toEqual(['bytes', 'store', 'product-bytes', 'product'])
+      expect(Object.keys(started.hub.read())).toEqual([
+        'bytes',
+        'store',
+        'asset-files',
+        'product-bytes',
+        'product',
+        'product-asset-files',
+      ])
+      expect(Object.keys(link.ports['page-a'].read())).toEqual([
+        'bytes',
+        'store',
+        'asset-files',
+        'product-bytes',
+        'product',
+        'product-asset-files',
+      ])
       expect(started.hub.read().bytes).toEqual({})
       expect(started.hub.read()['product-bytes']).toEqual({ [RING_HASH]: describeBytes(RING) })
     })
@@ -205,7 +219,7 @@ describe('startConstruct gives each store a byte index', () => {
     it('gives an empty byte index to a construct with no product', async () => {
       const started = await start({ product: undefined })
 
-      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'asset-files'])
       expect(started.hub.read().bytes).toEqual({})
     })
 
@@ -215,7 +229,15 @@ describe('startConstruct gives each store a byte index', () => {
 
       const started = await start({ subsystems: [extra] })
 
-      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product', 'extra'])
+      expect(Object.keys(started.hub.read())).toEqual([
+        'bytes',
+        'store',
+        'asset-files',
+        'product-bytes',
+        'product',
+        'product-asset-files',
+        'extra',
+      ])
     })
 
     it('writes no assets folder, no map, and no hidden store for a model with no bytes value', async () => {

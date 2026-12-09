@@ -10,11 +10,13 @@ import { changedScripts, errorText, taskWarnings } from '@thrashplay/wishem-scri
 import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { handleScriptErrors, inLoadedScript, outOfScript } from '@thrashplay/wishem-scripts/script-errors'
-import { createScriptLibrary, createUpdateSubsystem } from '@thrashplay/wishem-update'
-import type { ReloadResult, ScriptsPort } from '@thrashplay/wishem-update'
+import { createRestartLibrary, createScriptLibrary, createUpdateSubsystem } from '@thrashplay/wishem-update'
+import type { ReloadResult, ScriptDigests, ScriptLibrary } from '@thrashplay/wishem-update'
 import type { ModelSubsystem } from '@thrashplay/wishem-hub'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { watchProductScripts } from '../watch-product-scripts.js'
+import type { WatchPort } from '../watch-product-scripts.js'
+import { changedDigests } from './digests.js'
 import type { ApplyRequest, HostReply, HostRequest } from './protocol.js'
 
 const send = (message: HostReply): void => {
@@ -41,6 +43,8 @@ let update: ModelSubsystem<UpdatePart> | undefined
 let byteIndex: string | undefined
 let targets: readonly string[] = []
 let watch: { close(): void } | undefined
+let startWatch: (() => Promise<void>) | undefined
+let loaded: ScriptLibrary | undefined
 let scanCount = 0
 const scans = new Map<number, (result: ReloadResult | SubmitResult) => void>()
 
@@ -59,20 +63,37 @@ const refusedReload = (message: string): ReloadResult => ({
 
 /**
  * The scripts port of the watch: it asks the workbench process to submit each scan.
+ * `first` is the loaded set and its version, which is lower than `library.latest` after some restarts.
  */
-const makePort = (library: ReturnType<typeof createScriptLibrary>): ScriptsPort => ({
-  onFault: () => () => undefined,
-  reload: async (set: ScriptSet) => {
-    const changed = changedScripts(library.get(library.latest) as ScriptSet, set)
-    const version = changed.length === 0 ? library.latest : library.add(set)
-    const digest = (library.get(version) as ScriptSet).digest
-    sendTaskWarnings(set)
-    return (await ask({ version, digest, changed })) as ReloadResult
-  },
-  reloaded: () => Promise.resolve(refusedReload('The script process cannot send a reloaded version.')),
-  reloadFailed: async (message) => (await ask({ changed: [], error: message })) as SubmitResult,
-  close: () => undefined,
-})
+const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: number }): WatchPort => {
+  let current = first
+  return {
+    onFault: () => () => undefined,
+    onWait: () => () => undefined,
+    reload: async (set: ScriptSet) => {
+      const changed = changedScripts(current.set, set)
+      if (changed.length > 0) {
+        current = { set, version: library.add(set) }
+      }
+      sendTaskWarnings(set)
+      const { version } = current
+      return (await ask({ version, digest: current.set.digest, changed })) as ReloadResult
+    },
+    reloaded: () => Promise.resolve(refusedReload('The script process cannot send a reloaded version.')),
+    reloadFailed: async (message) => (await ask({ changed: [], error: message })) as SubmitResult,
+    close: () => undefined,
+    unchanged: () => ask({ changed: [] }),
+  }
+}
+
+/**
+ * The digests of each version of the library.
+ */
+const versionsOf = (library: ScriptLibrary): [number, ScriptDigests][] =>
+  Array.from({ length: library.latest }, (_, index) => index + 1).flatMap((version) => {
+    const held = library.digestsOf?.(version) ?? library.get(version)
+    return held === undefined ? [] : [[version, { digest: held.digest, digests: held.digests }]]
+  })
 
 /**
  * One `line` message for each script that runs a task at each tick of `time/advance`.
@@ -86,8 +107,14 @@ const sendTaskWarnings = (set: ScriptSet): void => {
 const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promise<void> => {
   try {
     const set = await loadScriptSet(message.folder)
-    const library = createScriptLibrary(set)
-    sendTaskWarnings(set)
+    const earlier = message.earlier === undefined ? undefined : new Map(message.earlier)
+    const library = earlier === undefined ? createScriptLibrary(set) : createRestartLibrary(earlier, set)
+    // A restart library holds one set, which can be below `latest`.
+    let version = library.latest
+    while (library.get(version) === undefined) {
+      version -= 1
+    }
+    loaded = library
     byteIndex = message.byteIndex
     targets = message.targets
     update = createUpdateSubsystem({
@@ -98,14 +125,37 @@ const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promis
       invalidReference: 'refuse',
       ...(byteIndex === undefined ? {} : { byteIndex }),
     })
-    send({ type: 'ready', initial: update.initial, inputs: update.inputs, pid: process.pid })
-    watch = await watchProductScripts(message.folder, makePort(library), set, {
-      onLine: (text) => {
-        send({ type: 'watch-line', text })
-      },
-      ...(message.quietMs === undefined ? {} : { quietMs: message.quietMs }),
-      ...(message.warnEvery === undefined ? {} : { warnEvery: message.warnEvery }),
+    if (earlier === undefined) {
+      sendTaskWarnings(set)
+    }
+    send({
+      type: 'ready',
+      initial: update.initial,
+      inputs: update.inputs,
+      pid: process.pid,
+      version,
+      digest: set.digest,
+      digests: set.digests,
+      changed: changedDigests(message.from === undefined ? undefined : earlier?.get(message.from), set),
     })
+    startWatch = async () => {
+      // A restart prints the warnings only when the host keeps the process.
+      if (earlier !== undefined) {
+        sendTaskWarnings(set)
+      }
+      watch = await watchProductScripts(message.folder, makePort(library, { set, version }), set, {
+        onLine: (text) => {
+          send({ type: 'watch-line', text })
+        },
+        reportUnchanged: true,
+        ...(version === 1 ? {} : { firstVersion: version }),
+        ...(message.quietMs === undefined ? {} : { quietMs: message.quietMs }),
+        ...(message.warnEvery === undefined ? {} : { warnEvery: message.warnEvery }),
+      })
+    }
+    if (earlier === undefined) {
+      await startWatch()
+    }
   } catch (error) {
     send({ type: 'start-failed', message: errorText(error) })
     setTimeout(() => process.exit(1), 50)
@@ -160,6 +210,12 @@ process.on('message', (message: HostRequest) => {
       break
     case 'apply':
       onApply(message)
+      break
+    case 'versions':
+      send({ id: message.id, type: 'versions', versions: loaded === undefined ? [] : versionsOf(loaded) })
+      break
+    case 'watch':
+      void startWatch?.()
       break
     case 'scanned':
       scans.get(message.scan)?.(message.result)

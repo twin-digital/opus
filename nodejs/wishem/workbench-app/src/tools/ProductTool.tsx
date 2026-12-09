@@ -1,12 +1,27 @@
-import type { Id, Model } from '@thrashplay/wishem-core'
+import {
+  ASSET_FILES_ID,
+  PRODUCT_ASSET_FILES_ID,
+  readAssetFilesPart,
+  type Id,
+  type Model,
+} from '@thrashplay/wishem-core'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
-import { faultText, useScriptFault } from './script-fault.js'
+import { faultText, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { usePart } from './use-part.js'
@@ -53,12 +68,29 @@ const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the
 export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
+  const workbenchPaths = usePart(port, ASSET_FILES_ID)
+  const productPaths = usePart(port, PRODUCT_ASSET_FILES_ID)
+  const files = useMemo(
+    () => ({ store: readAssetFilesPart(workbenchPaths), product: readAssetFilesPart(productPaths) }),
+    [workbenchPaths, productPaths],
+  )
   const rawFault = useScriptFault(stage)
+  const rawWaiting = useWaiting(stage)
   const [selected, setSelected] = useState<Id>()
   const [source, setSource] = useState<PanelModel>('product')
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
+  const waiting =
+    source === 'product' ?
+      rawWaiting.map((item) => ({
+        componentType: item.componentType,
+        text: waitText(
+          item,
+          product?.definitions.find((definition) => definition.id === item.componentType)?.label ?? item.componentType,
+        ),
+      }))
+    : undefined
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
@@ -122,6 +154,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
     >
       <ProductPanel
         model={model}
+        files={files}
         bytesUrl={bytesUrl}
         imports={imported.controls}
         scope={
@@ -139,6 +172,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
         }}
         selected={exists ? selected : undefined}
         fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
+        waiting={waiting}
         onSelect={setSelected}
         onOpenType={
           onOpenType &&

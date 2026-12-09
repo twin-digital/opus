@@ -310,9 +310,9 @@ export const generate = (page: Page) => generator(page).getByRole('button', { na
 /**
  * Selects the model and the one entity of a type in the product panel.
  */
-export const inspect = async (page: Page, model: 'Workbench' | 'Product', type: 'Generator' | 'Shot' | 'Trim') => {
+export const inspect = async (page: Page, model: 'Workbench (tools)' | 'Game', type: 'Generator' | 'Shot' | 'Trim') => {
   await page.getByRole('combobox', { name: 'Model' }).click()
-  await page.getByRole('option', { name: model }).click()
+  await page.getByRole('option', { name: model, exact: true }).click()
   await page.getByRole('button', { name: new RegExp(`^${type}`) }).click()
 }
 

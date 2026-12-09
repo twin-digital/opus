@@ -12,15 +12,17 @@ export {
   installedVersions,
   isStorePackageFolder,
   linkWarning,
+  missingPackages,
   outsideLinks,
   packageFolderOf,
   packageNameOf,
   packageReadPaths,
   packagesStamp,
+  READ_PATHS_LIMIT,
   scriptPackages,
   sidePackageFolders,
 } from './packages.js'
-export type { PackageLink, ScriptPackages, ScriptSide } from './packages.js'
+export type { PackageLink, ScriptPackages, ScriptSide, SideReadPaths } from './packages.js'
 export { watchScripts } from './watch.js'
 export type { ScriptsWatch, WatchScriptsOptions } from './watch.js'
 

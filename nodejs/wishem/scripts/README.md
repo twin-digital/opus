@@ -171,7 +171,7 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, and `newId`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, `TaskSignal`, `EachImage`, `EachImageOptions`, `ImageListItem`, and `ImageResult`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, `newId`, and `eachImage` (see "The images of a list"). `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
 - A task uses the network with `context.fetch` (`TaskFetch`). The input is a string or a `URL`. The options are `TaskRequestInit`: `method`, `headers`, `body`, and `signal`. The result is a promise of `TaskResponse`: the global `Response` in a project that declares it, else an object with `ok`, `status`, `statusText`, `url`, `arrayBuffer()`, `json()`, and `text()`. A stop, the time limit, a rewind that ends the run, and the `signal` of the call abort the request. After the task ends, a call rejects and sends no request. A pure handler has no `fetch`.
 - A helper file that sends a request gets the `fetch` of the task as a parameter of the type `TaskFetch`.
@@ -201,9 +201,48 @@ generate: task(async (props, { bytes, newId }) => {
 - `context.newId(kind)` gives a new ID. `kind` is `'asset'` or `'component'`. A pure handler has no `newId`.
 - The result refers to a new asset or component by its ID, in its props and in `through`.
 
+### The images of a list
+
+`context.eachImage(items, fn, options?)` applies `fn` to each image of an `image-list` value and gives the new list. A pure handler has no `eachImage`.
+
+```ts
+changed: task(async ({ images }, { eachImage }) => ({
+  through: {
+    target: {
+      images: await eachImage(images, (image) =>
+        image.byteLength > 100_000 ? { drop: 'too large' } : { notes: { size: image.byteLength } },
+      ),
+    },
+  },
+}))
+```
+
+- `items`: a list of `ImageListItem` (`{ image, candidate?, notes }`), or `undefined`, which is the same as `[]`. `ImageListItem` is the item type of the generated `Props` of an `image-list` field.
+- `fn(image)` gets the bytes of one item. It can be `async`. It gives an `ImageResult`: `image` (the bytes of a new image), `notes` (notes to add), and `drop` (the reason to drop the item). `{}` keeps the item.
+- `options.mediaType`: the media type of each new image. The default is `image/png`.
+- The result has the order of `items`. Each item keeps `candidate`. A note of the result replaces the input note of the same name. With `drop`, the item keeps its image and gets the note `dropped` with the reason. With `image`, the item gets the hash of the new bytes.
+- An input item with the note `dropped` goes into the result with no change and no call of `fn`.
+- `eachImage` works on one item at a time, in order.
+
+`eachImage` rejects with a `TypeError` for these results of `fn`:
+
+| Result                                                           | Text                                                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| not an object                                                    | `The function of eachImage gave a value that is not an object.`                       |
+| `image` that is not a `Uint8Array`                               | `The image of a result of eachImage is not a Uint8Array.`                             |
+| `drop` that is not a string of at least one character            | `The drop of a result of eachImage is not a text.`                                    |
+| both `image` and `drop`                                          | `A result of eachImage gives image or drop, not both.`                                |
+| `notes` that is not a plain object                               | `The notes of a result of eachImage are not an object.`                               |
+| a note with the name `dropped`                                   | `The note "dropped" is reserved. Give drop to drop an image.`                         |
+| a note value that is not a string, a finite number, or a boolean | `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` |
+
+It also rejects with `The bytes of the image <hash> are not in the store.`, with `The task was stopped.` before the next item of a stopped task, and with the error of `fn` or of `bytes.put`.
+
+A task process can keep the results of `eachImage` in a cache. For an item in the cache, `eachImage` does not call `fn`. The key of the cache holds the script, its digest, the event, the position of the call in the run, the media type, the image, and each prop that is not an `image-list` or a `component` field. Thus the result of `fn` must depend only on the image and these props. `fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`.
+
 ## The context
 
-The context holds `event`, `self`, `random`, `ref`, and five lookups.
+The context of a pure handler holds `event`, `self`, `random`, `ref`, and five lookups. For the context of a task, see "The tasks".
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.
@@ -256,7 +295,20 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
 - A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
-- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`. The `ScriptError` has `packageFolder`: the real folder of the first package that the side of the folder links in the frames of the stack (else in the message), or `undefined`. The loader takes the project root and the side from the path `<root>/<side>/scripts` and reads only `<side>/node_modules` and `node_modules/.pnpm`. A path of Wishem never gives a folder.
+- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>` (for a new workbench package, see below). The `ScriptError` has `packageFolder`: the real folder of the first package that the side of the folder links in the frames of the stack (else in the message), or `undefined`. The loader takes the project root and the side from the path `<root>/<side>/scripts` and reads only `<side>/node_modules` and `node_modules/.pnpm`. A path of Wishem never gives a folder.
+
+A workbench script process with the slot read paths cannot read a package that an install adds after its start. In place of `<errorText>`, the message then has this text:
+
+`The package <name> was installed after the start of the workbench scripts. Restart the workbench to load <name>.`
+
+The loader gives this text only when all of these conditions are true:
+
+- The scripts folder is `<root>/workbench/scripts`.
+- `deniedPackage(error)` gives `<name>`.
+- The refused access is a read (`permission` is `FileSystemRead`). A refused write does not have this text.
+- The links of `workbench/node_modules`, and of each slot that the process reads, reach the refused package folder.
+
+Else the message has `<errorText>`. Thus a read of a package of the product, also of another version of a workbench package, gives `ERR_ACCESS_DENIED: <message>`. To find the folders, the loader reads links only. It reads no file of a refused folder.
 
 ### The packages of a project
 
@@ -264,13 +316,18 @@ The entry `node` also gives the lookups for the packages of a project (`src/pack
 
 - `scriptPackages(scriptsFolder)` gives `ScriptPackages` (the lists `dependencies` and `devDependencies` of the side, and the names of the other side), or `undefined`. A `package.json` that is not valid JSON gives empty lists.
 - `outsideLinks(root)` lists each `PackageLink` at any depth in the real folders below `<side>/node_modules` and `node_modules/.pnpm` (a walk that follows no link) whose real path is not below `node_modules/.pnpm`. It also lists `<side>/node_modules`, `node_modules`, and `node_modules/.pnpm` when they are links (a link at `node_modules` has no side), at any target (also inside the project), and it does not walk below them. `linkWarning(link)` gives the warning line for it.
-- `sidePackageFolders(root, side)` gives the real folders of the packages of a side: the folders that the links in `<side>/node_modules` (also in `@scope` folders) lead to, and the folders that the links in the `node_modules` folder of each such package lead to, again for each added folder. A folder is a package only when `isStorePackageFolder(root, folder)` holds: it is strictly below `node_modules/.pnpm/<slot>/node_modules/` and holds a `package.json`. The walk follows no link out of `.pnpm`.
+- `sidePackageFolders(root, side)` gives the real folders of the packages of a side: the folders that the links in `<side>/node_modules` (also in `@scope` folders) lead to, and the folders that the links in the `node_modules` folder of each such package lead to, again for each added folder. A folder is a package only when `isStorePackageFolder(root, folder)` holds: it is strictly below `node_modules/.pnpm/<slot>/node_modules/` and holds a `package.json`. The walk follows no link out of `.pnpm`. In a process that cannot read `node_modules/.pnpm`, `isStorePackageFolder` finds the store from the real path of `<side>/node_modules`.
 - `packageFolderOf(path)` gives the part of a path up to the segment after the last `node_modules` segment (two segments for a scope). A `file://` URL gives a path. A path with no `node_modules` segment gives `undefined`.
-- `packageReadPaths(packages, links?)` gives the real paths of `<side>/node_modules` and `node_modules/.pnpm` for `--allow-fs-read`. It gives none when `outsideLinks` lists a link for the side or in `.pnpm`, or a path leads to the root, to `product/model`, or to `workbench/`. `links` is a result of `outsideLinks(root)` that one start keeps. With no `links`, the call walks the folders.
-- `ensurePackageFolders(root)` makes the three folders of the read paths when they do not exist. It makes no folder through a link, and no `.pnpm` below a link at `node_modules`.
+- `packageReadPaths(packages, links?, { limit?, all? })` gives `SideReadPaths` for `--allow-fs-read`. `paths` holds the real path of `<side>/node_modules` and then the sorted slot folders `.pnpm/<slot>/node_modules` of the packages of `sidePackageFolders`. `slots` is the set of these slot folders. `packageReadPaths` gives no path when `outsideLinks` lists a link for the side or in `.pnpm`, or a path leads to the root, to `product/model`, or to `workbench/`. `links` is a result of `outsideLinks(root)` that one start keeps. With no `links`, the call walks the folders.
+- With the option `all`, `paths` holds `<side>/node_modules` and the whole `node_modules/.pnpm`, `slots` is empty, and `all` is `true`. A process with these paths reads each package of both sides by its path.
+- When the flags `--allow-fs-read=<slot>`, with one space between them, have more characters than `limit` (default `READ_PATHS_LIMIT`, 24000), the result is that of `all`, with a `warning` line to print.
+- `missingPackages(packages, readPaths)` gives the sorted names of the packages of the side whose slot folder `readPaths.slots` does not hold, for example after an install that adds a package or changes a version. With `readPaths.all`, it gives none. Call `outsideLinks` first.
+- `ensurePackageFolders(root)` makes `<side>/node_modules` of each side and `node_modules/.pnpm` when they do not exist. `ensurePackageFolders` makes no folder through a link, and no `.pnpm` below a link at `node_modules`. After this call, a process with the option `all` reads a package that a later install adds. A process with slot folders reads only the slots of its start.
 - `installedVersions(root)` gives the version of each package in `<side>/node_modules` of each side (`InstalledVersions`). It lists the entries and the `@scope` folders, skips each name that `packageNameProblem` refuses and each entry that is not a package folder of the virtual store, and reads only `<side>/node_modules/<name>/package.json`. No name comes from a `package.json`.
 - `packagesStamp(packages)` gives a text that changes with each install, or `undefined`.
 - `packageNameOf(specifier)` gives the package name of a bare specifier (two segments for `@scope/name`). The root entry and `node` give it.
+
+The root entry gives `deniedPackage(error)`: the package name when the error, or its `cause`, has the code `ERR_ACCESS_DENIED` and a `resource` below `node_modules/.pnpm/<slot>/node_modules/`. Else it gives `undefined`.
 
 The root entry gives `packageImports(code)`: the sorted package names that a script text imports (static imports, type-only imports, re-exports, `import '<x>'`, and `import('<literal>')`). It reads the text as code: a comment or a string that holds `from 'x'` is not an import, and a relative path, a `node:` specifier, a specifier with `:`, and a `#` import give no name.
 

@@ -156,7 +156,7 @@ export interface InProcessLauncherOptions {
    */
   readBytes?: ReadBytes
   /**
-   * Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch.
+   * Default: no script. The fault lines and the wait lines of a construct go to `onLine` of the hooks of the launch.
    */
   scripts?: readonly LoadedScript[]
   /**
@@ -634,6 +634,7 @@ export const checkProductScripts = async (
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
   const { execArgv, env } = scriptProcessOptions(folder, {
     link: false,
+    slots: true,
     ...(options.links === undefined ? {} : { links: options.links }),
   })
   const child = fork(PROCESS_FILE, [], {

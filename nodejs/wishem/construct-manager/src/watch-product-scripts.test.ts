@@ -85,6 +85,7 @@ describe('watchProductScripts', () => {
 
   const port: ScriptsPort = {
     onFault: () => () => undefined,
+    onWait: () => () => undefined,
     reload: (set) => {
       reloads.push(set)
       return reload(set)
@@ -214,6 +215,53 @@ describe('watchProductScripts', () => {
       hoisted.watches[0]?.options.onError(new Error('gone'))
       expect(error).toHaveBeenLastCalledWith(expect.stringContaining('the scripts cannot be watched'))
       expect(log).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('gives the version after firstVersion to the first new version', { timeout: TEST_TIMEOUT }, async () => {
+    const watch = await watchProductScripts(folder, port, current, {
+      firstVersion: 4,
+      onLine: (line: string) => lines.push(line),
+      onScan: (scan) => scans.push(scan),
+    })
+    closers.push(() => {
+      watch.close()
+    })
+    await eventually(() => scans.length >= 1, 'first scan')
+    const scan = await change(2)
+    expect(scan.version).toBe(5)
+  })
+
+  it(
+    'sends one scan for a save with the same text only with reportUnchanged, and none at the start',
+    { timeout: TEST_TIMEOUT },
+    async () => {
+      for (const reportUnchanged of [false, true]) {
+        const sent = { count: 0 }
+        const watching = {
+          ...port,
+          unchanged: () => {
+            sent.count += 1
+            return Promise.resolve()
+          },
+        }
+        hoisted.watches.length = 0
+        scans = []
+        const watch = await watchProductScripts(folder, watching, current, {
+          onLine: (line: string) => lines.push(line),
+          onScan: (scan) => scans.push(scan),
+          ...(reportUnchanged ? { reportUnchanged } : {}),
+        })
+        closers.push(() => {
+          watch.close()
+        })
+        await eventually(() => scans.length >= 1, 'first scan')
+        expect(sent.count).toBe(0)
+        expect(await burst()).toEqual({ changed: [] })
+        expect(sent.count).toBe(reportUnchanged ? 1 : 0)
+        expect(reloads).toEqual([])
+        expect(lines).toEqual([])
+      }
     },
   )
 

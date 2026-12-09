@@ -39,7 +39,7 @@ test('does the commit of a and the step 3: the stage shows the image that a writ
   const { stage, control } = runArea(page)
 
   await page.goto('/')
-  await selectModel(page, 'Workbench')
+  await selectModel(page, 'Workbench (tools)')
   await page.getByRole('button', { name: /^Generator/ }).click()
   await settled(async () => {
     await expect(promptBox(page)).toHaveValue('', NOW)
