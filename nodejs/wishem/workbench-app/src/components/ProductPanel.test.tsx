@@ -1020,4 +1020,48 @@ describe('ProductPanel', () => {
       expect(container.textContent).not.toContain('Script waits')
     })
   })
+
+  describe('the form of a new component type', () => {
+    const newType = () => container.querySelector<HTMLButtonElement>('button[data-new-type]')
+
+    it('shows the button New component type below the select Model, in the same block', () => {
+      draw({ onMakeType: () => Promise.resolve({ saved: true }) })
+      const button = newType()
+      expect(button?.textContent).toBe('New component type')
+      const block = container.querySelector('[role="combobox"], select')?.closest('div.border-b')
+      expect(block?.contains(button ?? null)).toBe(true)
+      expect(button?.disabled).toBe(false)
+    })
+
+    it('disables the button with no onMakeType', () => {
+      draw()
+      expect(newType()?.disabled).toBe(true)
+    })
+
+    it('sends the trimmed label to onMakeType, and gives the labels of the types of the model', async () => {
+      const onMakeType = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ onMakeType })
+      pressElement(newType() as HTMLElement)
+      const input = container.querySelector<HTMLInputElement>('form input')
+      expect(input).not.toBeNull()
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        set?.call(input, ' Color ')
+        input?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const make = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Make')
+      pressElement(make as HTMLElement)
+      expect(onMakeType).not.toHaveBeenCalled()
+      expect(container.textContent).toContain('A component type has the label "Color".')
+      act(() => {
+        set?.call(input, ' Door ')
+        input?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      pressElement(make as HTMLElement)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onMakeType).toHaveBeenCalledExactlyOnceWith('Door')
+    })
+  })
 })

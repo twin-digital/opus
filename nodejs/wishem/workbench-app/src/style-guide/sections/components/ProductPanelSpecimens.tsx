@@ -696,6 +696,7 @@ export const ProductPanelSpecimens = () => (
           onSelect={select}
           onChange={keep}
           onClear={keep}
+          onMakeType={keep}
         />
       </div>
     </Specimen>

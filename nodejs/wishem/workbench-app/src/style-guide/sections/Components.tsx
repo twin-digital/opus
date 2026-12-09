@@ -7,6 +7,7 @@ import { Content } from './components/Content.js'
 import { Controls } from './components/Controls.js'
 import { LongListSpecimens } from './components/LongListSpecimens.js'
 import { Narrow } from './components/Narrow.js'
+import { NewComponentTypeSpecimens } from './components/NewComponentTypeSpecimens.js'
 import { Panels } from './components/Panels.js'
 import { PackagesSpecimens } from './components/PackagesSpecimens.js'
 import { ProductPanelSpecimens } from './components/ProductPanelSpecimens.js'
@@ -42,6 +43,7 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='product'>
       <ProductPanelSpecimens />
+      <NewComponentTypeSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='assets'>
       <AssetSpecimens />

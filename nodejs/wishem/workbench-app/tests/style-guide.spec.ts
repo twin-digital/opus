@@ -2088,6 +2088,58 @@ test.describe('package request specimens', only('components-wish-box'), () => {
   }
 })
 
+test.describe('new component type specimens', only('components-product'), () => {
+  const names = [
+    'New component type',
+    'New component type, form',
+    'New component type, label exists',
+    'New component type, refused',
+    'New component type, saving',
+    'New component type, disabled',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-product-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the six specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the closed specimen has an enabled button and the disabled specimen a disabled one`, async ({
+      page,
+    }) => {
+      await expect(
+        specimen(page, 'New component type').getByRole('button', { name: 'New component type' }),
+      ).toBeEnabled()
+      await expect(
+        specimen(page, 'New component type, disabled').getByRole('button', { name: 'New component type' }),
+      ).toBeDisabled()
+    })
+
+    test(`${theme}: the form states show Make, and the error states show an alert`, async ({ page }) => {
+      await expect(specimen(page, 'New component type, form').getByRole('button', { name: 'Make' })).toBeEnabled()
+      await expect(specimen(page, 'New component type, label exists').getByRole('alert')).toHaveText(
+        'A component type has the label "Player".',
+      )
+      await expect(specimen(page, 'New component type, refused').getByRole('alert')).toHaveText(
+        'The workbench failed to apply the change.',
+      )
+      await expect(specimen(page, 'New component type, saving').locator('button[data-loading]')).toHaveCount(1)
+    })
+
+    test(`${theme}: the product panel has the button New component type below the select Model`, async ({ page }) => {
+      const panel = specimen(page, 'Product panel')
+      const model = panel.getByRole('combobox', { name: 'Model' })
+      const button = panel.getByRole('button', { name: 'New component type' })
+      await expect(button).toBeEnabled()
+      expect((await button.boundingBox())?.y ?? 0).toBeGreaterThan((await model.boundingBox())?.y ?? 0)
+    })
+  }
+})
+
 test.describe('secrets specimens', only('components-secrets'), () => {
   const names = [
     'Secret key form',

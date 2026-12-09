@@ -18,6 +18,7 @@ import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
+import { NewComponentTypeForm } from './NewComponentTypeForm.js'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import { WorkbenchModelCallout } from './WorkbenchModelCallout.js'
 
@@ -84,6 +85,10 @@ export interface ProductPanelProps {
    * With a value, the label of a component type in the inspector opens that type.
    */
   onOpenType?: (component: Id, type: Id) => void
+  /**
+   * Makes a component type with the label. With no value, the button `New component type` is disabled.
+   */
+  onMakeType?: (label: string) => Promise<ChangeOutcome>
 }
 
 /**
@@ -104,6 +109,7 @@ export const ProductPanel = ({
   fault,
   waiting = [],
   onOpenType,
+  onMakeType,
 }: ProductPanelProps) => {
   const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
@@ -168,6 +174,14 @@ export const ProductPanel = ({
               }}
             />
           </Field>
+          <div className='mt-2'>
+            <NewComponentTypeForm
+              key={source}
+              takenLabels={model.definitions.map((definition) => definition.label)}
+              disabled={onMakeType === undefined}
+              onMake={onMakeType ?? (() => Promise.resolve({ saved: false, reason: '' }))}
+            />
+          </div>
         </div>
         <EntityList items={items} selected={entity?.id} onSelect={onSelect} />
         <section aria-label='Assets' data-assets className='border-t border-line'>
