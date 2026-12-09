@@ -18,3 +18,8 @@ A process with the slot read paths SHALL read only the slot folders of its start
 
 - **WHEN** a play-test launch loads a product script `Count.ts` that imports `noise`, and the read paths of the launch do not include the package folder of `noise`
 - **THEN** the launch fails with the message `Count.ts: the code file cannot be loaded: The package noise was installed after the start of the play-test. Start the play-test again to load noise.`, and the message does not contain `Play starts again`
+
+#### Scenario: A product script and a new package in the check of the product scripts
+
+- **WHEN** the check of the product scripts loads a product script `Count.ts` that imports `noise`, and the read paths of the check do not include the package folder of `noise`
+- **THEN** the check gives `reason: 'scripts'` with the message `Count.ts: the code file cannot be loaded: The package noise was installed after the start of the check. Check the scripts again to load noise.`, and the message does not contain `Play starts again`
