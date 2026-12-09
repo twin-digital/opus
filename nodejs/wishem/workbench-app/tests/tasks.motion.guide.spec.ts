@@ -14,8 +14,10 @@ test.use({ actionTimeout: QUICK_MS })
 
 const READ_MS = 1000
 const READ_LIMIT_MS = 5000
-const SETTLE_MS = 2000
-const EDIT_MS = 6000
+// Expected: the file watcher applies a hand edit in 1 s. Each wait is at least 3 times its expected time.
+const EDIT_EXPECTED_MS = 1000
+const SETTLE_MS = 3 * EDIT_EXPECTED_MS
+const EDIT_MS = 6 * EDIT_EXPECTED_MS
 // The field `x` of `Ball` in the fixture `motion`.
 const X_FIELD = 'fld_b597e73c-a192-4313-b72f-39d0b6981cf5'
 
@@ -25,7 +27,7 @@ interface Drawn {
    */
   values: (string | null)[]
   /**
-   * The ticks of the controls between the start and the end of the read.
+   * The changes of the tick readout that the read sees. The readout can appear during the read.
    */
   ticks: number
 }
@@ -37,20 +39,26 @@ const read = (page: Page, ms = READ_MS): Promise<Drawn> =>
   page.evaluate(
     ({ ms, limit }) =>
       new Promise<Drawn>((resolve) => {
-        const tick = () => Number(/Tick (\d+)/.exec(document.body.innerText)?.[1] ?? NaN)
+        const tick = () => /Tick (\d+)/.exec(document.body.innerText)?.[1] ?? null
         const seen: (string | null)[] = []
-        const t0 = tick()
+        let ticks = 0
+        let last = tick()
         const start = performance.now()
         const frame = () => {
           const value = document.querySelector('[data-ball]')?.getAttribute('data-x') ?? null
           if (!seen.includes(value)) {
             seen.push(value)
           }
+          const now = tick()
+          if (now !== null && last !== null && now !== last) {
+            ticks += 1
+          }
+          last = now ?? last
           const elapsed = performance.now() - start
           if (elapsed < ms && elapsed < limit) {
             requestAnimationFrame(frame)
           } else {
-            resolve({ values: seen, ticks: tick() - t0 })
+            resolve({ values: seen, ticks })
           }
         }
         requestAnimationFrame(frame)
@@ -158,6 +166,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   await expect(state).toHaveText('Paused')
   await expect(ball).toHaveAttribute('data-x', await modelX.inputValue(), { timeout: SETTLE_MS * 3 })
   const oldValue = (await read(page)).values[0]
+  expect(oldValue).not.toBe('150')
   const edit = read(page, SETTLE_MS)
   const file = JSON.parse(readFileSync(stateFile, 'utf8')) as {
     entities: { components: { fields: Record<string, number> }[] }[]
@@ -174,7 +183,8 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   // Step 7: after `Stop` and `Run`, the first picture is the value of the model.
   await control('Resume').click()
   await expect(state).toHaveText('Running')
-  await expect.poll(async () => Number(await ball.getAttribute('data-x')), { timeout: EDIT_MS }).toBeGreaterThan(30)
+  // The ball moves away from 150 (expected 1 s).
+  await expect.poll(async () => (await ball.getAttribute('data-x')) ?? '150', { timeout: EDIT_MS }).not.toBe('150')
   await control('Stop').click()
   await expect(state).toHaveText('Stopped')
   const again = read(page)
