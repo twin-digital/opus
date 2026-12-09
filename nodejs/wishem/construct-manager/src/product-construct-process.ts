@@ -178,7 +178,7 @@ const openHub = (message: StartMessage, from?: Checkpoint): Hub => {
 }
 
 /**
- * Watches the folder from the last set of the library. Each scan that loads sends `scanned`.
+ * Watches the folder from the last set of the library. Each scan that loads sends `scanned` with the result `loaded`.
  * With `silentFirstScan`, the first scan sends none. A closed watch changes nothing.
  */
 const startWatch = async (silentFirstScan: boolean): Promise<void> => {
@@ -206,12 +206,12 @@ const startWatch = async (silentFirstScan: boolean): Promise<void> => {
     library.get(library.latest) as ScriptSet,
     {
       firstVersion: library.latest,
-      onScan: ({ submitted }) => {
+      onScan: ({ submitted, error }) => {
         const skip = silent
         silent = false
         if (!skip && submitted !== undefined) {
           void submitted.then(
-            () => send({ t: 'scanned' }),
+            (result) => send({ t: 'scanned', loaded: error === undefined && (result as { ok: boolean }).ok }),
             () => undefined,
           )
         }

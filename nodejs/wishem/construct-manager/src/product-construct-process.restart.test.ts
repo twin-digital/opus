@@ -279,7 +279,7 @@ describe('a product construct process that starts again', () => {
    */
   const reload = async (process: Started, code: string) => {
     await save('Count.ts', code)
-    await process.next('scanned')
+    return process.next('scanned')
   }
 
   /**
@@ -335,12 +335,12 @@ describe('a product construct process that starts again', () => {
     await makeFolder()
     const old = await start()
 
-    await reload(old, countCode(2))
+    expect(await reload(old, countCode(2))).toEqual({ t: 'scanned', loaded: true })
     await until(() => {
       expect(updateOf(old.manager.read()).version).toBe(2)
     })
 
-    await reload(old, 'export default {')
+    expect(await reload(old, 'export default {')).toEqual({ t: 'scanned', loaded: false })
     await until(() => {
       expect(updateOf(old.manager.read()).reloadError?.message).toContain('Count.ts')
     })

@@ -73,7 +73,7 @@ const inputs = productChanges(before, after, 'product')
 
 ## The construct manager
 
-`attachConstructManager({ hub, launch, log })` is in the entry `node`. It reads the construct list of the workbench hub `hub` and starts or stops one product construct for each entry that wants `running`. The hub must have the parts `product` and `constructs`.
+`attachConstructManager({ hub, launch, log, onRestart, onLoaded })` is in the entry `node`. It reads the construct list of the workbench hub `hub` and starts or stops one product construct for each entry that wants `running`. The hub must have the parts `product` and `constructs`.
 
 The option `launch` is a `ProductConstructLauncher`. It starts one product construct and gives a `LaunchedConstruct`. The default is `childProcessLauncher()`: each product construct runs in a product construct process. The manager uses only the ports of the `LaunchedConstruct`. `running` holds the `LaunchedConstruct` of each live product construct, by ID.
 
@@ -148,9 +148,19 @@ Only the source `construct-manager` can rewind the hub of a product construct. T
 
 The link of a product construct refuses `tasks/restore` for each client with `not-permitted`. A product construct has no task storage: its part `tasks` starts empty.
 
+### The restart of a construct
+
+At `onRestartWanted` of a launch, the construct manager calls `restart()` of the construct between two handled inputs. It sends no input to the construct during the restart.
+
+- After a restart, `running` holds the new construct. The entry keeps `link`, `startSeq`, and the status `running`. The manager then calls `onRestart(id)`.
+- After a failed restart, the earlier process runs.
+- The manager calls `onLoaded(id)` for each `onLoaded` of the launch.
+
 ### Step back
 
 The input `constructs/rewind` has the payload `{ construct, ticks }`. The construct manager keeps a history of the ticks of each live product construct. It rewinds the product construct to the state before the tick that is `ticks` ticks back. When the history is shorter, it rewinds to the state before the first tick. An empty history gives the result `invalid` with the problem `The construct has no tick to step back.` at `payload.ticks`. The result is the `lastSend` of the entry, under the sequence number of the `constructs/rewind`.
+
+The history starts again at a restart of the construct, so a step back goes back at most to the restart.
 
 A step back keeps the `running` value that the product construct had before it. It keeps the changes of the product model that the construct manager sent after the target. The construct manager sends the rewind and these inputs in one turn, so no tick comes between them. A rewind or a replay of the workbench does not step the construct back again.
 
@@ -173,6 +183,8 @@ The construct manager writes these log lines:
 - `wishem: construct <id>: <line>` for each line that the construct writes to the standard output or the standard error
 - `wishem: construct <id> stopped`
 - `wishem: construct <id> failed: <message>`
+- `wishem: construct <id> started again in the process <pid> to load <names>.`
+- `wishem: construct <id> did not start again: <message>. The earlier process runs.`
 - `wishem: construct <id>: the change of the product was refused: <message>`
 
 ## The product construct process
@@ -218,6 +230,8 @@ The launcher calls `onRestartWanted(names)` when names wait and each condition i
 
 The launcher checks at each `scanned`, at the end of each task, and at each change of the part `tasks` or `update`. It calls the hook at most one time until `restart()` ends. An install alone makes no call: the call needs a load of the scripts.
 
+The launcher calls `onLoaded()` after a `scanned` of a load that succeeded, when no name needs a new process and each condition is true. A play-test launch makes no call.
+
 `restart()` forks a new process (N), moves the state of the earlier process (O) to it, and closes O. It never rejects.
 
 | Result                         | Cause                                                     | Effect                                                                                                   |
@@ -229,7 +243,7 @@ The launcher checks at each `scanned`, at the end of each task, and at each chan
 - The limit `processStartMs` applies to N until `starting`. The limit `startMs` then applies until `serving`, also to the answer of O to `freeze`.
 - No tick runs and no client of the link is connected from `freeze` until a process serves.
 - After a failure that follows `freeze`, the launcher sends `thaw` to O. O serves the same port again. The launcher kills an O that does not answer `serving` in `startMs`, and `ended` of O gives the message.
-- N gets new package read paths. The restart calls `onLine` and `onRestartWanted` of the launch, not `onProcess`.
+- N gets new package read paths. The restart calls `onLine`, `onRestartWanted`, and `onLoaded` of the launch, not `onProcess`.
 - A play-test launch has no `restart`.
 
 The options `holdFreeze` and `holdRestart` are for tests.
@@ -249,7 +263,7 @@ The parent of a product construct process can move its state to a second process
 
 - `versions` holds each version of the scripts with its digests.
 - When the scripts of N differ from the version of the part `update`, N sends `update/reload` at the next version before `ready`, and prints `the scripts are loaded again (version <n>): <names>`. Else N sends no reload, and prints `the scripts are loaded again (version <n>)`.
-- The process sends `scanned` after each scan of its watch that loaded the folder, also when the load failed. The first scan after `thaw` or `busy` sends no `scanned`.
+- The process sends `scanned { loaded }` after each scan of its watch that loaded the folder. `loaded` is `false` when the load failed. The first scan after `thaw` or `busy` sends no `scanned`.
 - A failure of a step gives `failed { message }`, and the process ends.
 - `start` with `holdFreeze: true` is for tests. `freeze` answers `freeze-held` after the clock and the watch stop, and waits for `freeze-release` before the check. `thaw` also ends this wait.
 

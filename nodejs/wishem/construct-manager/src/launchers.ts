@@ -103,6 +103,11 @@ export interface LaunchHooks {
    * Called when a restart can load the packages `names`: no task runs and no fault is held. Not for a play-test launch.
    */
   onRestartWanted?: (names: readonly string[]) => void
+  /**
+   * Called after a load of the scripts that needs no restart, when no task runs and no fault is held.
+   * Not for a play-test launch.
+   */
+  onLoaded?: () => void
 }
 
 export type ProductConstructLauncher = (start: ProductConstructStart, hooks?: LaunchHooks) => Promise<LaunchedConstruct>
@@ -559,13 +564,15 @@ type ConstructProcess = ReturnType<typeof forkConstruct>
  */
 const createRestartWatch = (options: ChildProcessLauncherOptions, start: ProductConstructStart) => {
   let check: () => void = () => undefined
+  let loaded: () => void = () => undefined
   const watch = {
     pending: [] as readonly string[],
     check: () => {
       check()
     },
-    onCheck: (next: () => void) => {
-      check = next
+    activate: (nextCheck: () => void, nextLoaded: () => void) => {
+      check = nextCheck
+      loaded = nextLoaded
     },
     /**
      * Reads the packages at each `scanned` of the process.
@@ -576,7 +583,8 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
         return
       }
       child.on('message', (message: unknown) => {
-        if (objectOf(message).t !== 'scanned') {
+        const scan = objectOf(message)
+        if (scan.t !== 'scanned') {
           return
         }
         const packages = scriptPackages(folder)
@@ -588,6 +596,8 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
         watch.pending = names
         if (names.length > 0) {
           check()
+        } else if (scan.loaded === true) {
+          loaded()
         }
       })
     },
@@ -726,6 +736,12 @@ const servingConstruct = (
     if (idle && scans.pending.length > 0 && conditionsHold()) {
       asked = true
       hooks.onRestartWanted?.(scans.pending)
+    }
+  }
+
+  const reportLoaded = () => {
+    if (!closeCalled && !proc.finished && conditionsHold()) {
+      hooks.onLoaded?.()
     }
   }
 
@@ -880,7 +896,7 @@ const servingConstruct = (
     },
     activate: () => {
       active = true
-      scans.onCheck(check)
+      scans.activate(check, reportLoaded)
       // The caller gets the construct before the first call of the hook.
       setImmediate(check)
     },

@@ -1168,7 +1168,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       })
     )
   try {
-    manager = launch === undefined ? undefined : attachConstructManager({ hub: construct.hub, launch, log })
+    const productLoaded = () => {
+      void construct.packageStorage?.loaded('product')
+    }
+    manager =
+      launch === undefined ? undefined : (
+        attachConstructManager({ hub: construct.hub, launch, log, onRestart: productLoaded, onLoaded: productLoaded })
+      )
   } catch (error) {
     await closeConstruct()
     await closeScripts().catch(() => undefined)

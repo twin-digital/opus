@@ -284,10 +284,11 @@ export default {
 
   const open = async (options: ChildProcessLauncherOptions = {}) => {
     const calls: (readonly string[])[] = []
+    let loads = 0
     const construct = await within(
       childProcessLauncher({ productScripts: scripts, ...options })(
         { id: 'play', model, running: false, bytes: {} },
-        { onProcess: (pid) => pids.push(pid), onRestartWanted: (names) => calls.push(names) },
+        { onProcess: (pid) => pids.push(pid), onRestartWanted: (names) => calls.push(names), onLoaded: () => loads++ },
       ),
       'the start',
       SLOW_RESTART_MS,
@@ -299,7 +300,7 @@ export default {
         applied.push(event.input.type)
       }
     })
-    return { construct, calls, applied }
+    return { construct, calls, applied, loads: () => loads }
   }
 
   const restart = async (construct: LaunchedConstruct, limit = WAIT_MS): Promise<RestartResult> => {
@@ -415,6 +416,47 @@ export default {
     await barrier(opened.construct)
 
     expect(opened.calls).toEqual([])
+  })
+
+  it('calls onLoaded only for a load with no task, fault, or package to load', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const opened = await open()
+    const { construct, applied } = opened
+    const loadsAfter = async (type: string, count: number) => {
+      await until(() => {
+        expect(applied.filter((item) => item === type)).toHaveLength(count)
+      })
+      await barrier(construct)
+      return opened.loads()
+    }
+
+    await save('Count.ts', `// 2\n${COUNT_PLAIN}`)
+    expect(await loadsAfter('update/reload', 1)).toBe(1)
+
+    await save('Count.ts', 'export default {')
+    expect(await loadsAfter('update/reload-failed', 1)).toBe(1)
+
+    await setCount(construct, 99)
+    await advance(construct)
+    await save('Count.ts', `// 3\n${COUNT_PLAIN}`)
+    expect(await loadsAfter('update/reload', 2)).toBe(1)
+    await submit(construct, { type: 'update/resume', payload: {} })
+
+    const task = gate.arm('task')
+    await send(construct, 'go')
+    await task.reached()
+    await save('Count.ts', `// 4\n${COUNT_PLAIN}`)
+    expect(await loadsAfter('update/reload', 3)).toBe(1)
+    task.release()
+    await until(() => {
+      expect(colorOf(construct)).toBe('done')
+    })
+
+    // Only a new process has the installed version.
+    await install({ ...grain, version: '2.0.0' })
+    await save('Count.ts', `// 5\n${COUNT_PLAIN}`)
+    expect(await loadsAfter('update/reload', 4)).toBe(1)
+    expect(opened.calls).toEqual([['grain']])
   })
 
   it('waits for the end of a task, and then calls with no save', { timeout: TEST_MS }, async () => {

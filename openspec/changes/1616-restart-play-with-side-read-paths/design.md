@@ -148,7 +148,7 @@ type FromChild =
   | { t: 'frozen'; seq: number; state: JoinedState; versions: [number, ScriptDigests][] }
   | { t: 'busy' } // O does not freeze (D4 step 3)
   | { t: 'freeze-held' } // test hold point `holdFreeze`
-  | { t: 'scanned' }
+  | { t: 'scanned'; loaded: boolean }
   | { t: 'ready' }
   | { t: 'serving'; linkUrl: string }
   | { t: 'failed'; message: string }
