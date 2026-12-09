@@ -133,6 +133,8 @@ test('it refuses a Check line with an option that the hook gives, and a line tha
   const usage = hook(dir, review('--delegation'))
   assert.equal(usage.decision, 'deny')
   assert.match(usage.reason, /dispatch check: the line Check is not valid\. usage: node dispatch-check\.mjs/)
+  assert.doesNotMatch(usage.reason, /\n/)
+  assert.match(usage.reason, /"<row>"\] roles: /)
 })
 
 test('the hook gives the agent, the role, the model, the owner rule, and the issue to the check', () => {
@@ -171,6 +173,25 @@ test('the check reads the labels of the issue of the brief for a work role', () 
   assert.equal(result.decision, 'deny')
   assert.match(result.reason, /DISPATCH no: #1805 has the label agent:fable/)
   assert.match(readFileSync(join(dir, 'gh-calls.txt'), 'utf8'), /^api repos\/twin-digital\/opus\/issues\/1805 /)
+})
+
+test('a label read that does not end refuses the dispatch before the time limit of the hook', () => {
+  const dir = state()
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexec sleep 30\n')
+  chmodSync(join(bin, 'gh'), 0o755)
+  const call = {
+    subagent_type: 'implementer',
+    model: 'sonnet',
+    description: 'task 1',
+    prompt: 'Role: implementer\nIssue: #1805\nCheck: --implementers 0 --total 0 --stability\n\nDo task 1.\n',
+  }
+  const start = Date.now()
+  const result = hook(dir, call, {}, { PATH: `${bin}${delimiter}${process.env.PATH}` })
+  assert.ok(Date.now() - start < 9000, `the hook ran ${Date.now() - start} ms`)
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: the labels of #1805 are not readable/)
 })
 
 test('with no Issue line, the issue of the check is the first #<number> of the description', () => {

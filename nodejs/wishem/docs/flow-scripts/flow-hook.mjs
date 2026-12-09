@@ -200,7 +200,10 @@ const dispatchCheck = async (call, role, models) => {
   const { output, code } = (await import('./dispatch-check.mjs')).dispatch(argv)
   if (code === 0) return { line: `dispatch check: ${output}` }
   return {
-    refused: code === 2 ? `dispatch check: the line Check is not valid. ${output}` : `dispatch check: ${output}`,
+    refused:
+      code === 2 ?
+        `dispatch check: the line Check is not valid. ${output.replace(/\s*\n\s*/g, ' ')}`
+      : `dispatch check: ${output}`,
   }
 }
 
