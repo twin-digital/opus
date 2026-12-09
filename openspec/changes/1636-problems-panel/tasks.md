@@ -63,7 +63,7 @@ Interfaces: consumes the panel of Task 4 and the model source of Task 2.
 
 - [x] 5.1 Add the fixture, the mode `--problems`, and the project `problems`. Write `tests/problems.guide.spec.ts` with steps 1 to 9 of step 3 of the test guide. Each step restores the fixture files at its end, also on a failure. Run it on the code of Task 4 with `problems: true` removed once, and show the failing run; then restore it.
 - [x] 5.2 Run the project `problems` five times (3 plain, 2 with `under-load.mjs`) and give the result lines.
-- [ ] 5.3 Add the section `The problems panel` to the guide of the milestone, and the text of the designer guide. Do each step of the guide on the branch, and write the real result after each step. Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run lint and test of `@thrashplay/wishem-workbench-app` and test of `@thrashplay/wishem-docs-check` with `heavy.mjs`.
+- [x] 5.3 Add the section `The problems panel` to the guide of the milestone, and the text of the designer guide. Do each step of the guide on the branch, and write the real result after each step. Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run lint and test of `@thrashplay/wishem-workbench-app` and test of `@thrashplay/wishem-docs-check` with `heavy.mjs`.
 
 ## Workflow follow-up
 
