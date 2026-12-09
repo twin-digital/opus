@@ -22,3 +22,8 @@ T5-M2 | M | build test has no failing run before code | deferred | follow-up: D9
 T6-M1 | M | replaced flag of keepPlayTest uses a snapshot from before the run | deferred | follow-up: only a change during the run matters
 T6-M2 | M | keepPlayTest sends an input when the file text is unchanged, no test | deferred | follow-up: spec is silent
 T7-M1 | M | no test for busy refusal, launch error item, or duplicate names | deferred | follow-up: paths are small
+T8-I1 | I | test task of workbench-app lacks ^build and scripts inputs | fixed | already set in turbo.json (workbench-app#test); verified by dry run and re-review
+T8-I2 | I | e2e test does not check that dist/cli.js exists | fixed | beforeAll check added in 244bfd020; re-review clean
+T8-I3 | I | one failed combined run not analysed | fixed | three forced combined runs pass (T8-fixer.txt); cause of the one failure unknown, risk noted
+T8-M1 | M | vitest config prefix 20- shared, scripts tests untracked in package inputs | deferred | follow-up: works as is
+T8-M2 | M | human look at packages svg not done | deferred | follow-up: UI run needed
