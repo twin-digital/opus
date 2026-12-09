@@ -1,0 +1,39 @@
+{
+  "id": "ct_6d2f9a13-4b7e-4c58-9e21-a8f3c0d5b746",
+  "label": "Generator",
+  "fields": [
+    {
+      "id": "fld_0c7b5e29-d314-4a8f-b260-9e1a4f8c3d57",
+      "label": "prompt",
+      "type": "string"
+    },
+    {
+      "id": "fld_93e1a6d4-2f08-4c7b-a5e9-4d8b1c6f0a32",
+      "label": "service",
+      "type": "string"
+    },
+    {
+      "id": "fld_5a4d8f13-b6c2-4e90-87af-1f3e9d2c7b64",
+      "label": "target",
+      "type": "component",
+      "requires": [
+        {
+          "name": "bytes",
+          "type": "bytes",
+          "accept": "image/*"
+        }
+      ]
+    },
+    {
+      "id": "fld_c82f1b9e-7d45-4036-9c1b-6a0e5f4d8a29",
+      "label": "outputs",
+      "type": "asset-list",
+      "requires": "ct_b19c4e72-8a05-4d36-bf14-2c7e9a6d3f80"
+    },
+    {
+      "id": "fld_2e6a9c04-f1b8-4d57-b3e6-8c5a0d7f1e93",
+      "label": "picked",
+      "type": "asset"
+    }
+  ]
+}

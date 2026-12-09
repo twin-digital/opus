@@ -1,10 +1,11 @@
 import { readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
-import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import { webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Page } from '@playwright/test'
 import { RING2, WAIT_MS, within } from './bytes-support.js'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 export { H1, H2, RING, RING2, WAIT_MS, until, within } from './bytes-support.js'
 
@@ -34,7 +35,7 @@ export const assetFiles = (prefix: string) => readdirSync(IMPORT_ASSETS).filter(
  */
 export const openImportWorkbench = async () => {
   const socket = new WebSocket(IMPORT_LINK)
-  const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))
+  const opening = webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'guide', kind: 'input' }]))
   try {
     const link = await within('open of the workbench', opening)
     return { link, port: link.ports.guide }

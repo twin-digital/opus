@@ -689,4 +689,54 @@ describe('attachPackageStorage', { timeout: 60_000 }, () => {
       expect(calls).toHaveLength(1)
     })
   })
+
+  describe('loaded', () => {
+    const VERSIONS: InstalledVersions = { workbench: { png: '2.0.0' }, product: { noise: '2.0.0' } }
+    const noise = { side: 'product', name: 'noise' } as const
+    const png = { side: 'workbench', name: 'png' } as const
+
+    const installed = async (restart: InstallOutcome['restart']) => {
+      start()
+      await person.submit(packagesInputs.install())
+      await until(() => calls.length === 1, 'the install call')
+      calls[0].finish({ installed: VERSIONS, restart })
+      await until(() => part().install.status === 'installed' && jobs.length === 1, 'the end of the job')
+    }
+    const lastReport = () => hub.record().at(-1)?.payload
+
+    it('submits packages/report with no restart entry of the side and the same installed versions', async () => {
+      await installed([noise, png])
+      const count = types().length
+      await storage?.loaded('workbench')
+      expect(types().slice(count)).toEqual(['packages/report'])
+      expect(lastReport()).toEqual({ install: { status: 'installed', restart: [noise] }, installed: VERSIONS })
+      expect(part().install).toEqual({ status: 'installed', restart: [noise] })
+    })
+
+    it('submits a report with no restart when no entry stays', async () => {
+      await installed([png])
+      await storage?.loaded('workbench')
+      expect(lastReport()).toEqual({ install: { status: 'installed' }, installed: VERSIONS })
+      expect(part().install).toEqual({ status: 'installed' })
+    })
+
+    it('submits nothing with no entry of the side', async () => {
+      await installed([noise])
+      const count = types().length
+      await storage?.loaded('workbench')
+      expect(types()).toHaveLength(count)
+    })
+
+    it('submits nothing for a status that is not installed', async () => {
+      start()
+      await storage?.loaded('workbench')
+      await person.submit(packagesInputs.install())
+      await until(() => calls.length === 1, 'the install call')
+      const count = types().length
+      await storage?.loaded('workbench')
+      expect(types()).toHaveLength(count)
+      calls[0].finish()
+      await until(() => jobs.length === 1, 'the end of the job')
+    })
+  })
 })

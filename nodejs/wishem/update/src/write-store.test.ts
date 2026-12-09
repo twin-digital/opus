@@ -3,7 +3,7 @@ import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type HubRecord, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
-import type { UpdatePart } from './part.js'
+import type { StoreWrite, UpdatePart } from './part.js'
 import { UPDATE_ID, createUpdateSubsystem, createWritesStore } from './update.js'
 import { writeInput } from './write-store.js'
 
@@ -116,6 +116,19 @@ describe('writeInput', () => {
   })
 })
 
+describe('writeInput for a new asset', () => {
+  it('gives the add-asset input of the store', () => {
+    const store = createStore({ id: 'product', model: product })
+    const recorded: RecordedInput = { type: 'tasks/result', payload: {}, source: 'task-runner', seq: 7 }
+    const asset = { id: 'a_11111111-1111-4111-8111-111111111111', components: [] }
+    expect(writeInput(store, recorded, { type: 'add-asset', payload: { asset }, script: 'Generator' })).toEqual({
+      ...recorded,
+      type: 'product/add-asset',
+      payload: { asset },
+    })
+  })
+})
+
 describe('review: an input of the target store that update does not handle', () => {
   it('does not apply the writes of an earlier input again', async () => {
     const { hub, input, image } = open()
@@ -200,5 +213,175 @@ describe('a write through a reference that two components make in one input', ()
     await input.submit({ type: 'update/start' })
     const components = (hub.read().store as Model).entities.flatMap((entity) => entity.components)
     expect(components.map((component) => component.fields[PROMPT])).toEqual(['none', H1])
+  })
+})
+
+describe('the writes of one input as one input', () => {
+  const COUNTER = 'ct_44444444-4444-4444-8444-444444444444'
+  const X = 'fld_44444444-4444-4444-8444-444444444441'
+  const Y = 'fld_44444444-4444-4444-8444-444444444442'
+  const Z = 'fld_44444444-4444-4444-8444-444444444443'
+  const C_COUNTER = 'c_44444444-4444-4444-8444-444444444444'
+  const counters: Model = {
+    assets: [],
+    definitions: [
+      {
+        id: COUNTER,
+        label: 'Counter',
+        fields: [
+          { id: X, label: 'x', type: 'number' },
+          { id: Y, label: 'y', type: 'number' },
+          { id: Z, label: 'z', type: 'number' },
+        ],
+      },
+    ],
+    entities: [
+      {
+        id: 'e_44444444-4444-4444-8444-444444444444',
+        enabled: true,
+        components: [{ id: C_COUNTER, type: COUNTER, enabled: true, fields: {} }],
+      },
+    ],
+  }
+
+  const spyOn = (store: ModelSubsystem<Model>) => {
+    const given: RecordedInput[] = []
+    const spy: ModelSubsystem<Model> = {
+      ...store,
+      apply: (part, input, context) => {
+        given.push(input)
+        return store.apply(part, input, context)
+      },
+    }
+    return { spy, given }
+  }
+
+  const tick = async (result: Record<string, number> | undefined) => {
+    const store = createStore({ model: counters })
+    const { spy, given } = spyOn(store)
+    const counter: LoadedScript = {
+      name: 'Counter',
+      componentType: COUNTER,
+      props: { x: X, y: Y, z: Z },
+      handlers: { 'time/advance': () => result },
+    }
+    const update = createUpdateSubsystem({ store, scripts: [counter] })
+    const hub = createHub({ subsystems: [createTime(), update, createWritesStore(spy)], checkpointInterval: 1000 })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    await input.submit({ type: 'update/start' })
+    await input.submit(timeInputs.advance(50))
+    return given
+  }
+
+  /**
+   * Applies one input to a wrapped store whose part `update` holds `writes`.
+   */
+  const applyWrites = (spy: ModelSubsystem<Model>, writes: readonly StoreWrite[]) =>
+    createWritesStore(spy, { inputs: ['time/advance'] }).apply(
+      counters,
+      { seq: 3, source: 'input', type: 'time/advance', payload: { ms: 50 } },
+      { read: () => ({ update: { writes } }) },
+    )
+
+  it('gives the store one write-fields input with the three writes of a tick', async () => {
+    const given = await tick({ x: 1, y: 2, z: 3 })
+    expect(given.map(({ type, payload }) => ({ type, payload }))).toStrictEqual([
+      {
+        type: 'store/write-fields',
+        payload: {
+          writes: [
+            { type: 'set-field', payload: { component: C_COUNTER, field: X, value: 1 } },
+            { type: 'set-field', payload: { component: C_COUNTER, field: Y, value: 2 } },
+            { type: 'set-field', payload: { component: C_COUNTER, field: Z, value: 3 } },
+          ],
+        },
+      },
+    ])
+  })
+
+  it('gives the store no input for a tick with no write', async () => {
+    expect(await tick(undefined)).toEqual([])
+  })
+
+  it('gives a store with no write-fields input one input for each write', () => {
+    const store = createStore({ model: counters })
+    const { spy, given } = spyOn({ ...store, inputs: store.inputs.filter((type) => type !== 'store/write-fields') })
+    const set = { component: C_COUNTER, field: X, value: 1 }
+    const clear = { component: C_COUNTER, field: X }
+    applyWrites(spy, [
+      { type: 'set-field', payload: set, script: 'Counter' },
+      { type: 'clear-field', payload: clear, script: 'Counter' },
+    ])
+    expect(given).toStrictEqual([
+      { seq: 3, source: 'input', ...storeInputs('store').setField(set) },
+      { seq: 3, source: 'input', ...storeInputs('store').clearField(clear) },
+    ])
+  })
+
+  it('keeps the order of an add-asset write between two field writes', () => {
+    const { spy, given } = spyOn(createStore({ model: counters }))
+    const asset = { id: 'a_44444444-4444-4444-8444-444444444444', components: [] }
+    const before = { component: C_COUNTER, field: X, value: 1 }
+    const after = { component: C_COUNTER, field: Y, value: 2 }
+    applyWrites(spy, [
+      { type: 'set-field', payload: before, script: 'Counter' },
+      { type: 'add-asset', payload: { asset }, script: 'Counter' },
+      { type: 'set-field', payload: after, script: 'Counter' },
+    ])
+    expect(given).toStrictEqual([
+      {
+        seq: 3,
+        source: 'input',
+        ...storeInputs('store').writeFields({ writes: [{ type: 'set-field', payload: before }] }),
+      },
+      { seq: 3, source: 'input', ...storeInputs('store').addAsset(asset) },
+      {
+        seq: 3,
+        source: 'input',
+        ...storeInputs('store').writeFields({ writes: [{ type: 'set-field', payload: after }] }),
+      },
+    ])
+  })
+
+  it('gives the write-fields input no script key and no store key', () => {
+    const { spy, given } = spyOn(createStore({ model: counters }))
+    const payload = { component: C_COUNTER, field: X, value: 1 }
+    applyWrites(spy, [{ type: 'set-field', payload, script: 'Counter', store: 'store' }])
+    expect(given).toStrictEqual([
+      {
+        seq: 3,
+        source: 'input',
+        ...storeInputs('store').writeFields({ writes: [{ type: 'set-field', payload }] }),
+      },
+    ])
+  })
+
+  it('An add-asset write before field writes', () => {
+    const { spy, given } = spyOn(createStore({ model: counters }))
+    const asset = {
+      id: 'a_44444444-4444-4444-8444-444444444444',
+      components: [{ id: 'c_55555555-5555-4555-8555-555555555555', type: COUNTER, enabled: true, fields: {} }],
+    }
+    const first = { component: 'c_55555555-5555-4555-8555-555555555555', field: X, value: 1 }
+    const second = { component: 'c_55555555-5555-4555-8555-555555555555', field: Y, value: 2 }
+    applyWrites(spy, [
+      { type: 'add-asset', payload: { asset }, script: 'Counter' },
+      { type: 'set-field', payload: first, script: 'Counter' },
+      { type: 'set-field', payload: second, script: 'Counter' },
+    ])
+    expect(given).toStrictEqual([
+      { seq: 3, source: 'input', ...storeInputs('store').addAsset(asset) },
+      {
+        seq: 3,
+        source: 'input',
+        ...storeInputs('store').writeFields({
+          writes: [
+            { type: 'set-field', payload: first },
+            { type: 'set-field', payload: second },
+          ],
+        }),
+      },
+    ])
   })
 })

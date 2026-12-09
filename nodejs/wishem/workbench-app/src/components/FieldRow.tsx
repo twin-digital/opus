@@ -19,7 +19,7 @@ export interface ReferenceOption {
 export interface ComponentOption {
   id: Id
   /**
-   * For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`.
+   * For example `Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c`.
    */
   text: string
 }
@@ -96,7 +96,15 @@ export interface FieldRowProps {
   /**
    * The first state, for the style guide and the tests.
    */
-  initial?: { state: 'saving' | 'not-saved' | 'not-cleared'; draft?: string | boolean; reason?: string }
+  initial?: {
+    state: 'saving' | 'not-saved' | 'not-cleared'
+    draft?: string | boolean
+    /**
+     * The text that is not saved, in a text field that the focus left.
+     */
+    refused?: string
+    reason?: string
+  }
   /**
    * The first state of the control of a long list: all items shown. For the style guide and the tests.
    */
@@ -177,6 +185,9 @@ export const FieldRow = ({
   )
   const [draft, setDraft] = useState<string | boolean | undefined>(initial?.draft)
   const [reason, setReason] = useState(initial?.reason ?? '')
+  const [refused, setRefused] = useState(initial?.refused)
+  // True after the focus left the text field.
+  const left = useRef(false)
   const [failed, setFailed] = useState<Act>(initial?.state === 'not-cleared' ? 'clear' : 'save')
   // The phase as a ref, so that a handler sees a change before the next render.
   const phaseRef = useRef<Phase>(phase)
@@ -188,11 +199,23 @@ export const FieldRow = ({
   const clearButton = useRef<HTMLButtonElement>(null)
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
   const clearFocus = useRef(false)
+  // The check box or the select of a value.
+  const choiceControl = useRef<HTMLInputElement & HTMLSelectElement>(null)
+  const choiceFocus = useRef(false)
+  const focusListener = useRef<(event: FocusEvent) => void>(undefined)
+
+  const unwatchFocus = () => {
+    if (focusListener.current) {
+      document.removeEventListener('focusin', focusListener.current)
+      focusListener.current = undefined
+    }
+  }
 
   useEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
+      unwatchFocus()
     }
   }, [])
 
@@ -203,11 +226,19 @@ export const FieldRow = ({
 
   const end = () => {
     setDraft(undefined)
+    setRefused(undefined)
     setReason('')
     go('idle')
   }
 
-  const reject = (message: string, act: Act) => {
+  /**
+   * A choice shows the value again. A text field shows it only without the focus, and the alert names the text.
+   */
+  const reject = (message: string, act: Act, text?: string) => {
+    if (text === undefined || left.current) {
+      setDraft(undefined)
+      setRefused(text)
+    }
     setReason(message)
     setFailed(act)
     go('not-saved')
@@ -216,13 +247,14 @@ export const FieldRow = ({
   /**
    * Calls the change or the clear, and shows the outcome.
    */
-  const run = (act: Act, call: () => Promise<ChangeOutcome>) => {
+  const run = (act: Act, call: () => Promise<ChangeOutcome>, text?: string) => {
+    setRefused(undefined)
     setReason('')
     go('saving')
     const fail = (error: unknown) => {
       console.error(error)
       if (mounted.current) {
-        reject(FAILED, act)
+        reject(FAILED, act, text)
       }
     }
     let sent: Promise<ChangeOutcome>
@@ -239,14 +271,14 @@ export const FieldRow = ({
       if (outcome.saved) {
         end()
       } else {
-        reject(outcome.reason, act)
+        reject(outcome.reason, act, text)
       }
     }, fail)
   }
 
-  const send = (next: FieldValue) => {
+  const send = (next: FieldValue, text?: string) => {
     if (onChange) {
-      run('save', () => onChange(next))
+      run('save', () => onChange(next), text)
     }
   }
 
@@ -269,14 +301,14 @@ export const FieldRow = ({
       }
       const number = Number(text)
       if (text.trim() === '' || !Number.isFinite(number)) {
-        reject(NOT_A_NUMBER, 'save')
+        reject(NOT_A_NUMBER, 'save', text)
         return
       }
       if (number === value) {
         end()
         return
       }
-      send(number)
+      send(number, text)
       return
     }
     const current = value === undefined ? '' : textOf(value)
@@ -285,7 +317,7 @@ export const FieldRow = ({
       end()
       return
     }
-    send(current.includes('\r\n') ? next.replace(/\n/g, '\r\n') : next)
+    send(current.includes('\r\n') ? next.replace(/\n/g, '\r\n') : next, text)
   }
 
   const commitChoice = (next: FieldValue) => {
@@ -296,12 +328,20 @@ export const FieldRow = ({
       end()
       return
     }
+    choiceFocus.current = document.activeElement === choiceControl.current
+    if (choiceFocus.current) {
+      focusListener.current = (event) => {
+        if (event.target !== choiceControl.current) {
+          choiceFocus.current = false
+        }
+      }
+      document.addEventListener('focusin', focusListener.current)
+    }
     setDraft(typeof next === 'boolean' ? next : textOf(next))
     send(next)
   }
 
   const saving = phase === 'saving'
-  const holdsDraft = saving || phase === 'not-saved'
   const busy = saving ? true : undefined
   const disabled = !onChange || saving
   const items = Array.isArray(value) ? (value as readonly Id[]) : []
@@ -356,6 +396,16 @@ export const FieldRow = ({
       clearFocus.current = false
       clearButton.current?.focus()
     }
+    // A disabled control loses the focus. It returns only if no other element took it.
+    if (phaseRef.current !== 'saving') {
+      unwatchFocus()
+      if (choiceFocus.current) {
+        choiceFocus.current = false
+        if (document.activeElement === document.body) {
+          choiceControl.current?.focus()
+        }
+      }
+    }
     const current = plan.current
     if (!current?.accepted || phaseRef.current === 'saving') {
       return
@@ -400,7 +450,20 @@ export const FieldRow = ({
     }
   }
 
+  const onFocus = () => {
+    left.current = false
+  }
+
+  const onEdit = (text: string) => {
+    // An edit removes the alert of a text that the field no longer holds.
+    if (refused !== undefined) {
+      end()
+    }
+    setDraft(text)
+  }
+
   const onBlur = () => {
+    left.current = true
     // Enter has ended the draft; a blur after it has nothing to commit.
     if (typeof draft === 'string' && phaseRef.current !== 'saving') {
       commitText(draft)
@@ -412,6 +475,7 @@ export const FieldRow = ({
     control = (
       <input
         id={id}
+        ref={choiceControl}
         type='checkbox'
         checked={typeof draft === 'boolean' ? draft : value === true}
         disabled={disabled}
@@ -621,9 +685,9 @@ export const FieldRow = ({
     )
   } else if (field.type === 'component' || field.type === 'asset') {
     const isAsset = field.type === 'asset'
-    // The state of the reference describes the stored value, not a draft that is saved or not saved.
+    // The state of the reference describes the stored value, not a draft.
     const known =
-      holdsDraft && typeof draft === 'string' ? draft
+      typeof draft === 'string' ? draft
       : typeof value === 'string' ? value
       : ''
     const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
@@ -632,6 +696,7 @@ export const FieldRow = ({
     control = (
       <select
         id={id}
+        ref={choiceControl}
         value={selected}
         disabled={disabled}
         aria-busy={busy}
@@ -640,7 +705,7 @@ export const FieldRow = ({
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
-        className={`${controlClass} w-full aria-invalid:border-danger-text`}
+        className={`${controlClass} w-full aria-invalid:border-danger-text${isAsset ? ' truncate' : ''}`}
       >
         {selected === '' && (
           <option value='' disabled>
@@ -682,6 +747,7 @@ export const FieldRow = ({
     control = (
       <select
         id={id}
+        ref={choiceControl}
         value={selected}
         disabled={disabled}
         aria-busy={busy}
@@ -713,9 +779,10 @@ export const FieldRow = ({
           readOnly={saving}
           aria-busy={busy}
           onChange={(event) => {
-            setDraft(event.target.value)
+            onEdit(event.target.value)
           }}
           onKeyDown={onKeyDown}
+          onFocus={onFocus}
           onBlur={onBlur}
         />
       </div>
@@ -731,9 +798,10 @@ export const FieldRow = ({
         readOnly={saving}
         aria-busy={busy}
         onChange={(event) => {
-          setDraft(event.target.value)
+          onEdit(event.target.value)
         }}
         onKeyDown={onKeyDown}
+        onFocus={onFocus}
         onBlur={onBlur}
         className={`${controlClass} w-full caret-maker`}
       />
@@ -772,14 +840,20 @@ export const FieldRow = ({
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
-        {reference?.problem !== undefined && (!holdsDraft || typeof draft !== 'string' || draft === value) && (
+        {reference?.problem !== undefined && (typeof draft !== 'string' || draft === value) && (
           <p id={`${id}-problem`} className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
             {reference.problem}
           </p>
         )}
         {phase === 'not-saved' && (
-          <p role='alert' className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
-            The value is not {failed === 'clear' ? 'cleared' : 'saved'}. {reason}
+          <p
+            role='alert'
+            className='col-span-2 min-w-0 text-ui break-words whitespace-pre-wrap text-danger-text @lg:col-span-1 @lg:col-start-3'
+          >
+            {refused === undefined ?
+              `The value is not ${failed === 'clear' ? 'cleared' : 'saved'}.`
+            : `"${refused.replace(/["\\]/g, '\\$&')}" is not saved.`}{' '}
+            {reason}
           </p>
         )}
       </div>

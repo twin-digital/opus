@@ -40,7 +40,7 @@ const cards = ['e_2a3b4c5d', 'e_3b4c5d6e']
 const SPRITE_ID = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 const COLOR_COMPONENT_ID = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
 const MISSING_ID = 'c_00000000-0000-4000-8000-000000000000'
-const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c'
 const COLOR_COMPONENT_TEXT = 'Color · c_1a2b3c4d in Counter, Color · e_99969ed3'
 const componentField: FieldDefinition = { id: 'f_target', label: 'target', type: 'component' }
 const componentGroups: ComponentOptionGroup[] = [
@@ -129,6 +129,11 @@ const listItems: EntityListItem[] = [
 ]
 const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
 const scriptFaultItems: EntityListItem[] = [{ ...listItems[0], scriptError: true }, listItems[1]]
+const scriptWaitItems: EntityListItem[] = [{ ...listItems[0], scriptWaits: true }, listItems[1]]
+const colorWaits = {
+  [COLOR_COMPONENT]:
+    'The script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.',
+}
 const colorFault = {
   component: COLOR_COMPONENT,
   text: 'The script Color failed at the event time/advance: boom',
@@ -206,6 +211,8 @@ const assetGroups = [
     ],
   },
 ]
+const LONG_ASSET_TEXT = 'Portrait of the old king of the northern ring · a_5f0e1d2c'
+const longAssetGroups = [{ options: [{ id: RING_ASSET, text: LONG_ASSET_TEXT }] }]
 const THIRD_ASSET = 'a_99bb34de-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const BARE_ASSET = 'a_aa11cc22-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const NOT_SHOWN_ASSET = 'a_bb22dd33-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
@@ -261,6 +268,11 @@ export const ProductPanelSpecimens = () => (
         <EntityList items={scriptFaultItems} onSelect={select} />
       </div>
     </Specimen>
+    <Specimen label='Entity list, script waits'>
+      <div className='w-[288px]'>
+        <EntityList items={scriptWaitItems} onSelect={select} />
+      </div>
+    </Specimen>
     <Specimen label='Field row, string'>
       <FieldRow field={field('color', 'string')} value='#1d4ed8' onChange={keep} onClear={keep} />
     </Specimen>
@@ -305,6 +317,15 @@ export const ProductPanelSpecimens = () => (
           draft: '#b91c1c',
           reason: 'The workbench does not run. Start it, and try again.',
         }}
+      />
+    </Specimen>
+    <Specimen label='Field row, not saved, focus left'>
+      <FieldRow
+        field={field('count', 'number')}
+        value={0}
+        onChange={keep}
+        onClear={keep}
+        initial={{ state: 'not-saved', refused: 'abc', reason: 'Type a number.' }}
       />
     </Specimen>
     <Specimen label='Field row, not cleared'>
@@ -419,11 +440,7 @@ export const ProductPanelSpecimens = () => (
         reference={{ text: COLOR_COMPONENT_TEXT }}
         onChange={keep}
         onClear={keep}
-        initial={{
-          state: 'not-saved',
-          draft: SPRITE_ID,
-          reason: 'The workbench does not run. Start it, and try again.',
-        }}
+        initial={{ state: 'not-saved', reason: 'The workbench does not run. Start it, and try again.' }}
       />
     </Specimen>
     <Specimen label='Field row, component, no input port'>
@@ -438,6 +455,18 @@ export const ProductPanelSpecimens = () => (
         onChange={keep}
         onClear={keep}
       />
+    </Specimen>
+    <Specimen label='Field row, asset, long name'>
+      <div className='w-48 max-w-full'>
+        <FieldRow
+          field={assetField}
+          value={RING_ASSET}
+          groups={longAssetGroups}
+          reference={{ text: LONG_ASSET_TEXT }}
+          onChange={keep}
+          onClear={keep}
+        />
+      </div>
     </Specimen>
     <Specimen label='Field row, asset, no value'>
       <FieldRow field={assetField} value={undefined} groups={assetGroups} onChange={keep} onClear={keep} />
@@ -460,7 +489,7 @@ export const ProductPanelSpecimens = () => (
         reference={{ text: RING_TEXT }}
         onChange={keep}
         onClear={keep}
-        initial={{ state: 'not-saved', draft: SECOND_ASSET, reason: reject }}
+        initial={{ state: 'not-saved', reason: reject }}
       />
     </Specimen>
     <Specimen label='Field row, asset list'>
@@ -608,6 +637,17 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         fault={colorFault}
+      />
+    </Specimen>
+    <Specimen label='Inspector, script waits'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        waits={colorWaits}
       />
     </Specimen>
     <Specimen label='Inspector, reference fault'>

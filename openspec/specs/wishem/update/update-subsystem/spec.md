@@ -257,12 +257,12 @@ When an input other than `time/advance` changes a field of a started, enabled co
 
 ### Requirement: The part update holds the state of the scripts
 
-The part `update` SHALL hold `begun` (`true` after `update/start`), `started` (the component IDs with `start`, in model order), `fault` and `missed` (the fault and its held state or `null`), and `writes`, `marks`, and `taskResult` (the store inputs of the handlers, the task marks, and the task outcome or `null` of the last input). `started` SHALL hold each live component with `start`, also of a type with no script. The update subsystem SHALL come after `time` and before the wrapped store.
+The part `update` SHALL hold `begun` (`true` after `update/start`), `started` (the component IDs with `start`, in model order), `fault` and `missed` (the fault and its held state or `null`), `waiting`, and `writes`, `marks`, and `taskResult` (the store inputs, task marks, and task outcome or `null` of the last input). `started` SHALL hold each live component with `start`, also with no script. The update subsystem SHALL come after `time` and before the wrapped store.
 
 #### Scenario: The first part
 
 - **WHEN** a hub has the update and has applied no input
-- **THEN** the part `update` is `{ "begun": false, "started": [], "fault": null, "missed": null, "writes": [], "marks": [], "taskResult": null, "version": 1, "digest": "", "reloadError": null }`
+- **THEN** the part `update` is `{ "begun": false, "started": [], "fault": null, "missed": null, "waiting": [], "writes": [], "marks": [], "taskResult": null, "version": 1, "digest": "", "reloadError": null }`
 
 #### Scenario: After the start
 
@@ -822,7 +822,7 @@ After each rewind that leaves `begun` `false` and no fault in the part `update`,
 
 ### Requirement: scriptWrites gives the script of each write
 
-`scriptWrites(part, store)` of `@thrashplay/wishem-update` SHALL give one item for each item of `writes` of the part `update`, in the order of `writes`, with `script`, `component`, `field`, and `value` (`undefined` for a `clear-field`), and `store`: the `store` of the write, or the argument `store` (default `store`) for a write with no `store`. It SHALL give an empty list for a part with no write.
+`scriptWrites(part, store)` of `@thrashplay/wishem-update` SHALL give one item for each `set-field` and `clear-field` item of `writes` of the part `update`, in the order of `writes`, with `script`, `component`, `field`, and `value` (`undefined` for a `clear-field`), and `store`: the `store` of the write, or the argument `store` (default `store`) for a write with no `store`. It SHALL give no item for an `add-asset` write. It SHALL give an empty list for a part with no write of a field.
 
 #### Scenario: A write of a script
 
@@ -843,6 +843,11 @@ After each rewind that leaves `begun` `false` and no fault in the part `update`,
 
 - **WHEN** the part `update` has one write with no `store`, and the caller gives no argument `store`
 - **THEN** the item of `scriptWrites` has `store: 'store'`
+
+#### Scenario: A new asset
+
+- **WHEN** the part `update` has one `add-asset` write and one `set-field` write
+- **THEN** `scriptWrites` gives one item, for the `set-field` write
 
 ### Requirement: The update subsystem can read a byte index
 
@@ -1049,6 +1054,15 @@ When a rewind changes the digest of the code of the state, each earlier digest o
 - **WHEN** after that rewind a load with a digest ends that the code of the state never had
 - **THEN** the port sends `update/reload` with that load
 
+### Requirement: A load of a process that does not run is not the last load
+
+A host can tell the scripts port whether the process of a load runs after that load. When it does not run, the port SHALL keep the earlier last load.
+
+#### Scenario: A restart with no switch
+
+- **WHEN** a port has the last load of the version 2, a restart gives a load of the version 3, the hub does not apply it, the new process does not run, and a client rewinds
+- **THEN** the port sends no `update/reload` with the version 3
+
 ### Requirement: A library can hold chosen versions
 
 The package `update` SHALL make a library from a map of versions and sets. The library SHALL give no set for a version that the map does not have, also when a later version exists. The version of an added set SHALL be one more than the last version.
@@ -1100,3 +1114,108 @@ The update subsystem SHALL refuse an `update/send` whose values are not correct 
 
 - **WHEN** an input `update/send` has values with 17 keys
 - **THEN** the result is `invalid`, and the problem names the limit of 16
+
+### Requirement: A script waits while its prop map names a missing field
+
+The part `update` SHALL hold `waiting`. After each applied input, it SHALL hold one item for each script of the current version whose component type is in the model and whose prop map names a field ID that the definition of that type does not have. An item SHALL hold `script`, `componentType`, and `missing` (`{ prop, field }` for each such prop, in the order of the prop map). The items SHALL be in the order of the script names. A part with the same items SHALL keep the same `waiting` object.
+
+#### Scenario: The undo removes the field
+
+- **WHEN** the script `Color` maps the prop `phase` to the field `F`, and `store/replace-definitions` removes `F` from the type `Color`
+- **THEN** `waiting` is `[{ "script": "Color", "componentType": "<ID of Color>", "missing": [{ "prop": "phase", "field": "F" }] }]`
+
+#### Scenario: The field comes back
+
+- **WHEN** `Color` waits for `F`, and `store/replace-definitions` adds `F` to the type `Color` again
+- **THEN** `waiting` is `[]`, and the next tick runs the handler of `time/advance` of `Color`
+
+#### Scenario: A reload ends the wait
+
+- **WHEN** `Color` waits for `F`, and `update/reload` gives a version whose script `Color` does not map `F`
+- **THEN** `waiting` is `[]`, and the components of `Color` get `reload` in that input
+
+#### Scenario: A type that is not in the model
+
+- **WHEN** a script names the component type `T`, and the model does not define `T`
+- **THEN** `waiting` holds no item for that script
+
+#### Scenario: A rewind and a replay
+
+- **WHEN** a rewind returns to the input before the removal of `F`, and a replay of the record runs again to its end
+- **THEN** after the rewind `waiting` is `[]`, and after the replay each part `update` is equal to the part of the first run
+
+### Requirement: A waiting script gets no event
+
+The update subsystem SHALL run no handler of a waiting script, and SHALL make no task mark for it. Each event of the components of its type SHALL be dropped, also `start`, `reload`, a held event at the clear of a fault, and the custom name of `update/send`. A dropped event SHALL NOT be a fault, SHALL NOT be held, and SHALL NOT come again when the wait ends. A component that gets `start` while its script waits SHALL count as started. The handlers of the other scripts SHALL run.
+
+#### Scenario: A tick while the script waits
+
+- **WHEN** `Color` waits for `F`, the type `Count` has a script with no missing field, and a tick comes
+- **THEN** the handler of `Color` does not run, the handler of `Count` runs, `fault` is `null`, and the part `time` keeps `running` `true`
+
+#### Scenario: A send to a waiting script
+
+- **WHEN** `Color` waits for `F`, and an input `update/send` names the `Color` component and the custom name `shuffle` of its script
+- **THEN** the input is accepted, no handler runs, and `writes` is `[]`
+
+#### Scenario: A change while the script waits
+
+- **WHEN** `Color` waits for `F`, an input changes the field `color` of the `Color` component, and then `F` comes back
+- **THEN** no `changed` event runs for that input or for the return of `F`
+
+### Requirement: The scripts port tells each new wait
+
+`attachScripts(hub, options)` SHALL take the option `onWait`, and the port SHALL have the method `onWait(listener)`. After each applied input or rewind, the port SHALL call each listener one time for each item of `waiting` that the part `update` before did not hold with the same `missing`. The listener SHALL get the item.
+
+#### Scenario: One call for one wait
+
+- **WHEN** a removal of `F` makes `Color` wait, and three ticks come
+- **THEN** the listener gets one call with the item of `Color`
+
+#### Scenario: A new wait after the end of a wait
+
+- **WHEN** `F` comes back, and a later input removes `F` again
+- **THEN** the listener gets a second call
+
+### Requirement: The wrapped store applies the writes of one input as one input
+
+When its store declares the input type `<id>/write-fields`, the wrapped store SHALL apply the items of `writes` of the part `update` whose store is its own store as one `write-fields` input for each run of `set-field` and `clear-field` items, in the order of `writes`. It SHALL apply each `add-asset` item as its own input at its place in that order. When that list is empty, it SHALL apply no input. When the store does not declare that type, the wrapped store SHALL apply one input for each item.
+
+#### Scenario: One input for the writes of a tick
+
+- **WHEN** the handlers of one tick make three writes to the store `store`, and a spy records the inputs that the wrapped store gives to the store
+- **THEN** the spy records one `store/write-fields` input with the three writes in their order, with no `script` and no `store` key
+
+#### Scenario: A tick with no write
+
+- **WHEN** no handler writes in a tick
+- **THEN** the wrapped store gives the store no `write-fields` input
+
+#### Scenario: A store with no write-fields input
+
+- **WHEN** the wrapped store wraps a stand-in store that declares `set-field` and `clear-field` but not `write-fields`, and the part `update` holds two writes
+- **THEN** the wrapped store gives the stand-in two inputs, one for each write
+
+#### Scenario: An add-asset write before field writes
+
+- **WHEN** the part `update` holds an `add-asset` write and then two field writes to the store `store`
+- **THEN** the spy records one `store/add-asset` input and then one `store/write-fields` input with the two field writes
+
+### Requirement: A reload from a version that the process knows only by its digests
+
+A library can hold a version only by its digests (the digest of the set and the digest of each script). When the part `update` has such a version, the update subsystem SHALL apply `update/reload` of a loaded version, with the changed scripts that the digests give. It SHALL refuse each other input, and a reload while the part holds a fault, with `The version <n> of the scripts is not loaded in this process.`
+
+#### Scenario: A reload from a version of digests
+
+- **WHEN** the library holds the version 3 by its digests and the version 4 with its code, the part `update` has the version 3, and an input subsystem sends `update/reload` with the version 4
+- **THEN** the part has the version 4, and only the components of the scripts whose digests differ get `reload`
+
+#### Scenario: Another input at a version of digests
+
+- **WHEN** the library holds the version 3 by its digests, the part `update` has the version 3, and an input subsystem sends `time/advance`
+- **THEN** the result is `invalid`, a problem says `The version 3 of the scripts is not loaded in this process.`, and the part `update` does not change
+
+#### Scenario: A digest that differs
+
+- **WHEN** the library holds the version 3 by its digests, and the part `update` has the version 3 with another digest
+- **THEN** `update/reload` is `invalid` with `The version 3 of the scripts in this process is not the version of the record.`

@@ -1,12 +1,16 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
+  ASSET_FILES_ID,
+  createAssetFilesPart,
   createByteIndex,
   createCode,
   createPackages,
   createStore,
   ModelError,
   packagesInputs,
+  PRODUCT_ASSET_FILES_ID,
+  setAssetFilesType,
   setFilesType,
   TASKS_RESTORE,
   validateModel,
@@ -14,6 +18,7 @@ import {
 import type { ByteIndexPart, CodeRole, Model, Problem } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
+import { firstAssetPaths } from './asset-files.js'
 import { withBytes } from './bytes-handler.js'
 import type { BytesSource } from './bytes-handler.js'
 import { createByteStore } from './byte-store.js'
@@ -131,6 +136,10 @@ export interface Construct {
    * The bytes API of each store: `store`, and `product` when a product is mounted.
    */
   readonly bytes: Readonly<Record<string, StoredBytes>>
+  /**
+   * The package storage, with the option `packages`.
+   */
+  readonly packageStorage?: Pick<PackageStorage, 'loaded'>
   /**
    * Stops the hub, waits for a running read or write, and closes the servers and the watch. Gives the same promise on each call.
    */
@@ -323,9 +332,17 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     subsystems: [
       createByteIndex({ id: BYTES_ID, entries: initial.bytes.entries }),
       ...(options.wrapStore?.(store) ?? [store]),
-      ...(mountedProduct === undefined || productInitial?.bytes === undefined ?
+      createAssetFilesPart({ id: ASSET_FILES_ID, paths: firstAssetPaths(first, initial.bytes) }),
+      ...(mountedProduct === undefined || productFirst === undefined || productInitial?.bytes === undefined ?
         []
-      : [createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }), mountedProduct]),
+      : [
+          createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }),
+          mountedProduct,
+          createAssetFilesPart({
+            id: PRODUCT_ASSET_FILES_ID,
+            paths: firstAssetPaths(productFirst, productInitial.bytes),
+          }),
+        ]),
       ...codeTargets.map((target) => createCode({ id: target.id, files: codeReads.get(target.id)?.files })),
       ...(packagesOptions === undefined ?
         []
@@ -352,6 +369,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       targets: options.product === undefined ? undefined : () => [hub.read()[PRODUCT_ID] as Model],
       byteIndex: BYTES_ID,
       firstBytes: initial.bytes,
+      assetFilesPart: ASSET_FILES_ID,
       onAssetScan: (scan) => options.onAssetScan?.(STORE_ID, scan),
       onAssetWrite: (write) => options.onAssetWrite?.(STORE_ID, write),
       onIdle: () => options.onStorageIdle?.(STORE_ID),
@@ -377,6 +395,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
           absoluteSources: true,
           byteIndex: PRODUCT_BYTES_ID,
           firstBytes: productInitial.bytes,
+          assetFilesPart: PRODUCT_ASSET_FILES_ID,
           onAssetScan: (scan) => options.onAssetScan?.(PRODUCT_ID, scan),
           onAssetWrite: (write) => options.onAssetWrite?.(PRODUCT_ID, write),
           onIdle: () => options.onStorageIdle?.(PRODUCT_ID),
@@ -433,6 +452,8 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
   const refusedInputs = [
     TASKS_RESTORE,
+    setAssetFilesType(ASSET_FILES_ID),
+    ...(options.product === undefined ? [] : [setAssetFilesType(PRODUCT_ASSET_FILES_ID)]),
     ...codeTargets.map((target) => setFilesType(target.id)),
     ...(packagesOptions === undefined ?
       []
@@ -492,6 +513,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     url: server.url,
     linkUrl: server.linkUrl,
     hub,
+    ...(packageStorages.length === 0 ? {} : { packageStorage: packageStorages[0] }),
     bytes: Object.fromEntries(
       storages.flatMap((storage, index) =>
         storage.bytes === undefined ? [] : [[index === 0 ? STORE_ID : PRODUCT_ID, storage.bytes] as const],

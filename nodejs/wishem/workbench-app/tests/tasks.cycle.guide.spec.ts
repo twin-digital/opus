@@ -27,7 +27,7 @@ test('steps 6 to 9: a rewind, the secret guard, the chain, and the cycle', async
   const generate = generator.getByRole('button', { name: 'Generate' })
 
   // Step 6: two results, so that the rewind restores values that differ.
-  await inspect(page, 'Workbench', 'Generator')
+  await inspect(page, 'Workbench (tools)', 'Generator')
   await setField(page, 'Generator', 'service', url)
   await generate.click()
   await expect(trim).toContainText('Seen 1')
@@ -68,7 +68,7 @@ test('steps 6 to 9: a rewind, the secret guard, the chain, and the cycle', async
   await expect(generator).toContainText('Target: idle')
 
   // Step 9: the reference back to `Generator` makes a cycle.
-  await inspect(page, 'Workbench', 'Trim')
+  await inspect(page, 'Workbench (tools)', 'Trim')
   const next = page.getByRole('group', { name: 'Trim' }).getByRole('combobox', { name: 'next' })
   await next.selectOption(G)
   await quickExpect(next).toHaveValue(G)

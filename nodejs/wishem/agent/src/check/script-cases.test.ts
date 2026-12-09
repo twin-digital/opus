@@ -107,6 +107,18 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
     },
   },
   {
+    title: 'the prompt of an asset',
+    sidecar: { componentType: `ct_${ID('5')}`, props: { picked: `fld_${ID('a')}`, prompt: `fld_${ID('b')}` } },
+    definition: {
+      id: `ct_${ID('5')}`,
+      label: 'Picked',
+      fields: [
+        { id: `fld_${ID('a')}`, label: 'picked', type: 'asset' },
+        { id: `fld_${ID('b')}`, label: 'prompt', type: 'string' },
+      ],
+    },
+  },
+  {
     title: 'a total and a seed',
     sidecar: { componentType: `ct_${ID('2')}`, props: { total: `fld_${ID('2')}`, seed: `fld_${ID('3')}` } },
     definition: {
@@ -132,7 +144,10 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
   },
   {
     title: 'a push of an image into a list',
-    sidecar: { componentType: `ct_${ID('7')}`, props: { target: `fld_${ID('7')}`, image: `fld_${ID('8')}` } },
+    sidecar: {
+      componentType: `ct_${ID('7')}`,
+      props: { target: `fld_${ID('7')}`, image: `fld_${ID('8')}`, images: `fld_${ID('c')}` },
+    },
     definition: {
       id: `ct_${ID('7')}`,
       label: 'Push',
@@ -144,6 +159,7 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
           requires: [{ name: 'images', type: 'image-list' }],
         },
         { id: `fld_${ID('8')}`, label: 'image', type: 'string' },
+        { id: `fld_${ID('c')}`, label: 'images', type: 'image-list' },
       ],
     },
   },
@@ -331,6 +347,128 @@ describe('a global fetch in a script', () => {
     async () => {
       const code = pureOf('    const fetch = (n: number) => n + 1\n    void fetch(1)')
       expect((await checkTaskScript(code)).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+})
+
+const checkNamed = (name: string, code: string): Promise<CodeCheck> =>
+  runCheck(
+    {
+      kind: 'script',
+      name,
+      code,
+      sidecar: JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD } }),
+      definitions: [{ id: COLOR, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] }],
+      folder: '/virtual/assets',
+      root: '/virtual/assets',
+      others: [],
+    },
+    () => Promise.resolve(null),
+  )
+
+const newAssetsProblem = (handler: string): string =>
+  `The handler "${handler}" returns "newAssets", but only a task can add assets.`
+
+describe('new assets in a script', () => {
+  it.each([
+    ['with no annotation', "export default { 'time/advance': () => ({ newAssets: [] }) }\n"],
+    [
+      'with satisfies Handlers',
+      "import type { Handlers } from './Color.script.gen.ts'\nexport default { 'time/advance': () => ({ color: 'a', newAssets: [] }) } satisfies Handlers\n",
+    ],
+    [
+      'in one of two returns',
+      "export default { 'time/advance': (props: { color?: string }) => (props.color ? { color: props.color } : { newAssets: [] }) }\n",
+    ],
+    [
+      'in a result with an index signature',
+      "export default { 'time/advance': () => ({ newAssets: [] }) as Record<string, never[]> & { newAssets: never[] } }\n",
+    ],
+  ])(
+    'gives one problem for a pure handler %s',
+    async (_title, code) => {
+      const { problems } = await checkNamed('Color', code)
+      expect(problems.map((problem) => problem.message)).toEqual([newAssetsProblem('time/advance')])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'accepts a task with newAssets',
+    async () => {
+      const code =
+        "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Generator.script.gen.ts'\nexport default {\n  generate: task(async (_props, { newId }) => ({ newAssets: [{ id: newId('asset'), components: [] }] })),\n} satisfies Handlers<'generate'>\n"
+      expect((await checkNamed('Generator', code)).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  const typed =
+    "import { task, type Script } from '@thrashplay/wishem-scripts'\ntype P = { readonly color: string | undefined }\n"
+  const body = "() => ({ color: 'a', newAssets: [] })"
+  const literal = `{ 'time/advance': ${body} }`
+  const taskLiteral = "{ 'time/advance': task(async () => ({ color: 'a', newAssets: [] })) }"
+  const annotated = (initializer: string): string =>
+    `${typed}const script: Script<P> = ${initializer}\nexport default script\n`
+
+  it.each([
+    ['an arrow function', annotated(literal)],
+    ['a function expression', annotated("{ 'time/advance': function () { return { color: 'a', newAssets: [] } } }")],
+    ['a method', annotated("{ 'time/advance'() { return { color: 'a', newAssets: [] } } }")],
+    ['a computed name', annotated(`{ ['time/advance']: ${body} }`)],
+    [
+      'one of two returns',
+      annotated("{ 'time/advance': (props) => (props.color ? { color: 'b' } : { color: 'a', newAssets: [] }) }"),
+    ],
+    ['parentheses around the literal', annotated(`(${literal})`)],
+    ['satisfies around the literal', annotated(`${literal} satisfies Script<P>`)],
+    ['as around the literal', `${typed}const script = ${literal} as Script<P>\nexport default script\n`],
+    ['each wrapper around the literal', annotated(`((${literal}) satisfies Script<P>) as Script<P>`)],
+    ['an export list', `${typed}const script: Script<P> = ${literal}\nexport { script as default }\n`],
+    ['the annotation any', `const script: any = ${literal}\nexport default script\n`],
+    ['no annotation', `const script = ${literal}\nexport default script\n`],
+  ])(
+    'gives one problem for a variable with %s',
+    async (_title, code) => {
+      const { problems } = await checkNamed('Color', code)
+      expect(problems.map((problem) => problem.message)).toEqual([newAssetsProblem('time/advance')])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives one problem for each pure handler of a variable, and none for a task',
+    async () => {
+      const code = annotated(
+        `{ 'time/advance': ${body}, enable: ${body}, start: task(async () => ({ color: 'a', newAssets: [] })) }`,
+      )
+      const { problems } = await checkNamed('Color', code)
+      expect(problems.map((problem) => problem.message)).toEqual([
+        newAssetsProblem('time/advance'),
+        newAssetsProblem('enable'),
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ['the type Script', annotated(taskLiteral)],
+    ['as around the literal', `${typed}const script = ${taskLiteral} as Script<P>\nexport default script\n`],
+  ])(
+    'accepts a task with newAssets in a variable with %s',
+    async (_title, code) => {
+      expect((await checkNamed('Color', code)).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'accepts the handlers and the tasks of a script with the type Script',
+    async () => {
+      const code =
+        "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\nconst script: Script<{ readonly color: string | undefined }> = {\n  'time/advance': () => undefined,\n  start: task(async () => undefined),\n}\nexport default script\n"
+      expect((await checkNamed('Color', code)).problems).toEqual([])
     },
     TIMEOUT,
   )

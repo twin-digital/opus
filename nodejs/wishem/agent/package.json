@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-agent",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The tool server of the Wishem agent: an MCP endpoint on the loopback address through which the agent reads and changes the project, and the guide that the agent reads.",
   "type": "module",
   "exports": {
@@ -72,6 +72,7 @@
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
+    "fast-png": "catalog:",
     "globals": "catalog:",
     "image-size": "catalog:",
     "pngjs": "catalog:",

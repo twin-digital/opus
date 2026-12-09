@@ -228,7 +228,7 @@ A write of a handler of a workbench script into its own store SHALL change the p
 
 ### Requirement: The source of a change by a handler is its script
 
-The record SHALL hold the input of the event with its own source, and the part `update` after it SHALL hold each write of a handler with the name of its script. `scriptWrites(part)` SHALL give each write with its script, component, field, and value, so that the script is the source of the change. The workbench SHALL print one line for each write, and no line after a rewind.
+The record SHALL hold the input of the event with its own source, and the part `update` after it SHALL hold each write of a handler with the name of its script. `scriptWrites(part)` SHALL give each write of a field with its script, component, field, and value, so that the script is the source of the change. The workbench SHALL print one line for each write (for a new asset, the line of "The terminal shows the assets that a task result adds"), and no line after a rewind.
 
 #### Scenario: The source of a rename
 
@@ -508,11 +508,16 @@ In `update/start` of the workbench, an error of a write through a reference that
 
 ### Requirement: The terminal shows the writes into the product and the refused writes
 
-The line of a write of a handler into the product SHALL be `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`, or `cleared` for a cleared field. `<label>` SHALL be the label of the field of the target. For each input that the script process refuses for a write through a reference, the terminal SHALL show `wishem: <problem> The input <type> is refused.`
+The line of a write of a handler into the product SHALL be `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`, or `cleared` for a cleared field. `<label>` SHALL be the label of the field of the target, also when the target is a component of an asset. For each input that the script process refuses for a write through a reference, the terminal SHALL show `wishem: <problem> The input <type> is refused.`
 
 #### Scenario: The line of a write into the product
 
 - **WHEN** the script `Generator` writes `image` of `c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b` after the input 4 of the type `store/set-field`
+- **THEN** the terminal shows `wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input 4, store/set-field)`
+
+#### Scenario: The line of a write into a product asset
+
+- **WHEN** `c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b` is a component of an asset of the product, and the script `Generator` writes its field `image` after the input 4 of the type `store/set-field`
 - **THEN** the terminal shows `wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input 4, store/set-field)`
 
 #### Scenario: The line of a refused write
@@ -560,3 +565,86 @@ When the task process of the script host goes down while a task works, the runne
 
 - **WHEN** a task works, and the task process ends with a signal
 - **THEN** the entry of the task is `failed`, its error names the end of the task process, and `fault` of the part `update` is `null`
+
+### Requirement: The terminal shows the assets that a task result adds
+
+For each new asset of a task result, the terminal SHALL show `wishem: the script <name> added the asset <asset ID> (input <seq>, <type>)`, with ` in the product` after the asset ID for a new asset of the product. No line SHALL show after `hub/rewind`.
+
+#### Scenario: A candidate and a product asset
+
+- **WHEN** the result of the task `generate` of `Generator` (input 9) adds `a_1` to the workbench and `a_p` to the product
+- **THEN** the terminal shows `wishem: the script Generator added the asset a_1 (input 9, tasks/result)` and then `wishem: the script Generator added the asset a_p in the product (input 9, tasks/result)`
+
+### Requirement: A workbench task adds assets to the workbench and to the product
+
+A task of a workbench script SHALL be able to add a candidate asset to the workbench model and a new asset to the product, and to refer to them in the same result. The storage subsystems SHALL write both models, and the construct manager SHALL send the new product asset to each running product construct. A rewind and a replay SHALL add no new asset, make no new ID, and send no request.
+
+#### Scenario: The first and the second result
+
+- **WHEN** the generator has no `target`, and the designer sends `generate` two times to the fake image service with `--sequence`
+- **THEN** the workbench has two candidates, `outputs` lists both, `picked` is the second, the product has one new asset whose field `bytes` holds the second hash, the construct `play` holds that asset, and the service logged two requests
+
+#### Scenario: A rewind and a replay
+
+- **WHEN** the designer rewinds the workbench to the input before the second `generate`, and a new hub replays the record
+- **THEN** after the rewind the workbench has the first candidate only, with its first ID, and the field `bytes` of the product asset holds the first hash; the replay gives the models of the first hub with the same IDs; the service logged no new request
+
+### Requirement: The workbench script process starts again after an install
+
+At a load of the scripts, the workbench SHALL start a new workbench script process and a new task process when its side has a package whose slot folder the read paths of the process do not hold, or a package that `workbench/node_modules` links and whose installed version changed after the start of the process, no task of the task process runs, and the part `update` holds no fault. The hub, its record, and its parts SHALL stay. The workbench SHALL print `wishem: the workbench scripts started again in the process <pid> to load <names>.`
+
+When a restart ends with no switch of the process, the scripts port SHALL keep the last load of the process that runs. When the port sends no reload of the new process because its code is undone, the workbench SHALL answer the scan with the version of the earlier process.
+
+#### Scenario: A package added to the workbench
+
+- **WHEN** the workbench runs with the version 3 of the scripts, the add of `png` ends, and a person changes `AppBar.ts` to import `bonus` of `png`
+- **THEN** the terminal shows the line with the new process id and `png`, the record gets one `update/reload` with the version 4, the part `update` has the version 4, and the next rename adds `bonus`
+
+#### Scenario: The next change after the restart
+
+- **WHEN** a person then changes `AppBar.ts` again
+- **THEN** the record gets `update/reload` with the version 5, and the process id does not change
+
+#### Scenario: A changed version of a workbench package
+
+- **WHEN** the workbench script process loaded `png` 1.0.0 at its start, an install changes `png` to 2.0.0, and a person then saves `AppBar.ts`
+- **THEN** the workbench script process has a new process id, the terminal shows the line with `png`, and the scripts import `png` 2.0.0
+
+#### Scenario: A changed version in a slot that the process reads
+
+- **WHEN** the read paths of the process hold the slot of `png` 2.0.0 or `node_modules/.pnpm`, the process loaded `png` 1.0.0, an install changes `png` to 2.0.0, and a person then saves `AppBar.ts`
+- **THEN** the workbench script process has a new process id, the terminal shows the line with `png`, and the scripts import `png` 2.0.0
+
+#### Scenario: A task runs at the load
+
+- **WHEN** a task of the task process runs, the add of `png` ends, and a person changes `AppBar.ts` to import `png`
+- **THEN** the process id does not change, and the part `update` holds `reloadError` with `AppBar.ts: the code file cannot be loaded: The package png was installed after the start of the workbench scripts. Restart the workbench to load png.`
+
+#### Scenario: The first load after the task
+
+- **WHEN** the task then ends, and a person saves `AppBar.ts` again
+- **THEN** the workbench script process has a new process id, and the next rename adds `bonus`
+
+#### Scenario: The new process does not load the scripts
+
+- **WHEN** the add of `png` ends, and a person changes `AppBar.ts` to a text that is not correct TypeScript
+- **THEN** the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.`, the process id does not change, and the part `update` holds `reloadError`
+
+### Requirement: A rewind across a restart of the workbench script process
+
+After a restart, the proxy SHALL give the kept answer for each replayed input from before the restart, and SHALL refuse a replayed input with no kept answer, so that the hub keeps its state. An input at a version of the earlier process SHALL go to the new process, which applies only `update/reload` at such a version (see `wishem/update/update-subsystem`). When an input leaves the part `update` at such a version, the workbench SHALL submit `update/reload` of the set of the new process.
+
+#### Scenario: An undo across the restart
+
+- **WHEN** the restart gave the version 4, a rename gives `renames` `12`, and a client rewinds to the position before the change of `AppBar.ts`
+- **THEN** `renames` has the value of that position, the part `update` has the version 3 and then the version 4 of the reload of the set of the new process, the code storage writes the earlier `AppBar.ts`, and the reload of that code gives the version 5
+
+#### Scenario: An input before the reload of the restored code
+
+- **WHEN** after that rewind, and before the reload of the set of the new process, a client renames the title
+- **THEN** the result is `invalid` with the problem `The version 3 of the scripts is not loaded in this process.`, and the parts do not change
+
+#### Scenario: A rewind to a position with the code of the disk
+
+- **WHEN** a task ran at the load of `AppBar.ts` with the import of `png` (the part `update` holds `reloadError` at the version 3), the task ended, a save of `AppBar.ts` gave the restart and the version 4, a rename gives `renames` `12`, and a client rewinds to a position between the failed load and the restart
+- **THEN** `renames` has the value of that position, the code storage writes no file, the record gets `update/reload` with the version 4 of the set of the new process, and the next rename applies and adds `bonus`

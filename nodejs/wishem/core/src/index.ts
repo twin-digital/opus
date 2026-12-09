@@ -41,6 +41,16 @@ export type {
   ByteIndexPart,
   ModelHash,
 } from './byte-index.js'
+export {
+  ASSET_FILES_ID,
+  PRODUCT_ASSET_FILES_ID,
+  assetFilesInputs,
+  assetFilesProblems,
+  createAssetFilesPart,
+  readAssetFilesPart,
+  setAssetFilesType,
+} from './asset-files-part.js'
+export type { AssetFilesPart, SetAssetFilesPayload } from './asset-files-part.js'
 export { createStore, storeInputs } from './store.js'
 export type {
   AddAssetPayload,
@@ -49,6 +59,8 @@ export type {
   AddEntityPayload,
   AddFieldPayload,
   ClearFieldPayload,
+  FieldWrite,
+  WriteFieldsPayload,
   ReferencePayload,
   NewAsset,
   NewComponent,

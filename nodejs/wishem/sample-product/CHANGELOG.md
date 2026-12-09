@@ -1,5 +1,11 @@
 # @thrashplay/wishem-sample-product
 
+## 0.2.2
+
+### Patch Changes
+
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+
 ## 0.2.1
 
 ### Patch Changes

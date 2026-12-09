@@ -149,7 +149,7 @@ A handler writes into the target with the key `through` of its result: `{ throug
 
 A script uses the names of the requirement and never the IDs of the fields of the target. The map `props` of `checkComponentReference` gives the field ID of each name.
 
-The writes of one input apply in the order in which the handlers run. In one result, the own props come first, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target. The `changed` comes in the input of the task result. A task handler of the target gets a mark, and the mark holds the path of the chain: the path of the task result and then the target.
+The writes of one input apply in the order in which the handlers run. In one result, the new assets of a task result come first, then the own props, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target. The `changed` comes in the input of the task result. A task handler of the target gets a mark, and the mark holds the path of the chain: the path of the task result and then the target.
 
 A write through a reference that is not valid is an error of the handler: the field has no value, no component has the ID, or the target does not meet the requirement. In a product construct, the error is a fault with `reference`, the name of the prop. The scripts port pauses the time.
 
@@ -291,6 +291,8 @@ The control of an I/O subsystem is also state. That state is in a part of the jo
 
 What an output subsystem holds is derived from the live state and can be built again from it at any time.
 
+The **player input subsystem** is an input subsystem of a page. `renderer-react` provides it. It reads the keys while its element has the focus. When a key changes a value of an **input map**, it sends `update/send` with the values of the map to each enabled component of the component type. When the focus leaves, it sends the released values. The record holds these inputs and no key. See the [README of `renderer-react`](../renderer-react/README.md).
+
 ## Inputs and the record
 
 An **input** is data: a type and a payload. The type has the form `<subsystem>/<name>`. Examples: `store/set-field` and `time/advance`. (**Proposed**)
@@ -431,7 +433,7 @@ The accumulator keeps the time of the construct near the real time. When the tim
 
 - **Interpolation.** No renderer draws a frame between two ticks.
 - **A step length that changes.** The step length is set when the clock starts. A product cannot ask for a different rate while it runs.
-- **The cost of a tick.** Each tick is an input in the record and goes to each listener and through each link. The cost for each tick of each listener is not measured. The [report of 2026-12-08](milestones/smooth-motion-measurement.md) gives the time of a whole tick of the model of the full size, with one link client and with none. The record has a limit ([#533](https://github.com/twin-digital/opus/issues/533)).
+- **The cost of a tick.** Each tick is an input in the record and goes to each listener and through each link. The cost for each tick of each listener is not measured. The [report of 2026-12-08](milestones/smooth-motion-measurement.md) gives the time of a whole tick of the model of the full size, with one link client and with none. In that report, the 95th percentile of the tick time at the step of 16 ms with one link client is 1.58 ms. The record has a limit ([#533](https://github.com/twin-digital/opus/issues/533)).
 
 ### Decision: the update subsystem (**Agreed**)
 
@@ -458,6 +460,8 @@ A task puts bytes with `bytes.put(data, mediaType)`. The data is at most 32 MiB.
 A task gets the secrets that the sidecar of its script declares, in `context.secrets`. The mark holds the declared names. The parent of the task process reads the secret store at each run and gives the values only to the task process. The parent has a secret guard, which refuses or masks a value that comes back from the task process. See "Secrets".
 
 A task result can write into the target of a `component` field with the key `through`. A write that changes a field of the target sends `changed` to the target, in the input of the task result. The task handler of the target gets a mark. Thus tasks form a chain: the result of one task starts the task of its target.
+
+A task result can also add assets with the key `newAssets`. A new asset goes into the model of the task component, or, with `product: true`, into the product. The new assets apply first, so an own prop and a write `through` of the same result can name them. A new component gets no event. The record holds the IDs, so a rewind and a replay add the same assets.
 
 Each mark has a path. The path is the list of the components of the chain, from the first task to the component of the mark. A mark that no task result made has the path of its own component. The mark of a target has the path of the task result and then the target. The runner copies the path of the entry into `tasks/result`, so the record holds the path of each result.
 

@@ -1,6 +1,7 @@
 import { parentPort } from 'node:worker_threads'
 import { resolvePackage, startCheck } from './check-program.js'
 import type { FromWorker, ToProcess } from './messages.js'
+import type { FileAnswer } from './problems.js'
 
 const MAX_ROUNDS = 1000
 
@@ -9,7 +10,7 @@ if (port === null) {
   throw new Error('The code check worker runs in a worker thread.')
 }
 
-const waiting = new Map<number, (files: Record<string, string | true | null>) => void>()
+const waiting = new Map<number, (files: Record<string, FileAnswer>) => void>()
 
 const send = (message: FromWorker): void => {
   port.postMessage(message)
@@ -28,7 +29,7 @@ const run = async (message: Extract<ToProcess, { kind: 'check' }>): Promise<void
       if (round >= MAX_ROUNDS) {
         throw new Error('The check asks for too many files.')
       }
-      const answered = new Promise<Record<string, string | true | null>>((resolve) => {
+      const answered = new Promise<Record<string, FileAnswer>>((resolve) => {
         waiting.set(id, resolve)
       })
       send({ kind: 'need', id, paths })

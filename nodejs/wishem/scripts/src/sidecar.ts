@@ -11,7 +11,7 @@ const isPropMap = (value: unknown): value is PropMap =>
 /**
  * The names that a script prop map cannot hold.
  */
-export const SCRIPT_RESERVED_PROP_NAMES = ['through'] as const
+export const SCRIPT_RESERVED_PROP_NAMES = ['through', 'newAssets'] as const
 
 /**
  * `file` is the name of the sidecar file, for the error text.

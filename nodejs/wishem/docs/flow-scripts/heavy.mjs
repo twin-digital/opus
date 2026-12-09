@@ -8,7 +8,7 @@
 // the IDs of the outer runs, so the sweep of an outer run also ends the leftovers of an inner run.
 // The number of slots is in /workspace/.agent/wishem/heavy-slots (default 2, at most 4).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
-// Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1, if it is not set.
+// Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1 and at most 8, if it is not set.
 // A command with --maxWorkers or --no-file-parallelism gets no limit from this script.
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
@@ -180,12 +180,15 @@ const runInSlot = (slot, env) =>
     child.on('exit', (code) => void finish(code))
   })
 
+const MAX_WORKERS = 8
 const slots = ALL_SLOTS.slice(0, slotCount())
 const env = { ...process.env, TURBO_CONCURRENCY: process.env.TURBO_CONCURRENCY ?? turboConcurrency() }
 // VITEST_MAX_WORKERS overrides the options of vitest, so a command with its own limit gets no variable.
 const ownLimit = command.some((arg) => /^--(max-?workers|(no-)?file-?parallelism)(=|$)/i.test(arg))
 if (!ownLimit) {
-  env.VITEST_MAX_WORKERS ??= String(Math.max(1, Math.floor(availableParallelism() / slots.length)))
+  env.VITEST_MAX_WORKERS ??= String(
+    Math.min(MAX_WORKERS, Math.max(1, Math.floor(availableParallelism() / slots.length))),
+  )
   // turbo strips VITEST_MAX_WORKERS in its strict mode, but passes NODE_OPTIONS, which sets it again.
   if (/^\d+$/.test(env.VITEST_MAX_WORKERS)) {
     const restore = `--import=data:text/javascript,process.env.VITEST_MAX_WORKERS??=${env.VITEST_MAX_WORKERS}`

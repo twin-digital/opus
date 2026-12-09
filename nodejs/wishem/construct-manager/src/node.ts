@@ -1,6 +1,6 @@
 export { attachConstructManager } from './construct-manager.js'
 export type { ConstructManager, ConstructManagerOptions } from './construct-manager.js'
-export { startProductConstruct } from './product-construct.js'
+export { startProductConstruct, waitLine } from './product-construct.js'
 export type { ProductConstruct, ProductConstructOptions, ReadBytes } from './product-construct.js'
 export { checkProductScripts, childProcessLauncher, inProcessLauncher } from './launchers.js'
 export type {
@@ -13,6 +13,7 @@ export type {
   ProductConstructLauncher,
   ProductConstructStart,
   ProductScriptsCheck,
+  RestartResult,
 } from './launchers.js'
 export { startReaper } from './reaper.js'
 export { projectLinks, scriptProcessOptions } from './script-process.js'
@@ -20,7 +21,14 @@ export type { ScriptProcessContext, ScriptProcessOptions } from './script-proces
 export { watchProductScripts } from './watch-product-scripts.js'
 export type { ScriptsScan, WatchProductScriptsOptions } from './watch-product-scripts.js'
 export { startScriptHost } from './script-host/host.js'
-export type { HostScan, HostScanMessage, ScriptHost, ScriptHostOptions } from './script-host/host.js'
+export type {
+  HostReload,
+  HostRestart,
+  HostScan,
+  HostScanMessage,
+  ScriptHost,
+  ScriptHostOptions,
+} from './script-host/host.js'
 export { codeVersions, recordedLibrary } from './recorded-library.js'
 export type { RecordedLibraryOptions } from './recorded-library.js'
 export { attachScriptHost } from './script-host/attach.js'

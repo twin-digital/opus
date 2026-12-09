@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { readLive } from './read-live.js'
 import { join } from 'node:path'
-import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
   COLOR_COMPONENT,
   COLOR_FIELD,
@@ -14,6 +14,7 @@ import {
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-product')
 const statePath = join(productFolder, 'state.json')
@@ -55,7 +56,7 @@ const countInFile = async (): Promise<unknown> => {
  * Opens a link whose input port records each input that the hub applies.
  */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('product'))), [
+  const link = await openTestLink(await webSocketChannel(new WebSocket(e2eLink('product'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']
@@ -242,6 +243,10 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
     await countField(page).fill('ten')
     await countField(page).press('Enter')
     await expect(page.getByRole('alert')).toContainText('Type a number.')
+    await expect(countField(page)).toHaveValue('ten')
+    await countField(page).blur()
+    await expect(countField(page)).toHaveValue('0')
+    await expect(page.getByRole('alert')).toHaveText('"ten" is not saved. Type a number.')
     // Waits so that a wrong input has time to arrive.
     // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await page.waitForTimeout(500)
@@ -336,14 +341,25 @@ test('a rewind of the workbench is an undo of a change of a flag', async ({ page
   }
 })
 
-test('the select Model shows Product above the list, in a viewport 1280 and 390 pixels wide', async ({ page }) => {
+test('the select Model shows Game above the list, in a viewport 1280 and 390 pixels wide', async ({ page }) => {
   const model = page.getByRole('combobox', { name: 'Model' })
-  await expect(model).toHaveText('Product')
+  await expect(model).toHaveText('Game')
   const list = page.getByRole('navigation', { name: 'Entities' })
   expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
   await page.setViewportSize({ width: 390, height: 844 })
   expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
   expect((await model.boundingBox())?.width ?? 0).toBeGreaterThan(300)
+})
+
+test('after a reload, the select Model shows Game and the panel shows no callout', async ({ page }) => {
+  const model = page.getByRole('combobox', { name: 'Model' })
+  const callout = page.getByText('These are the entities of the workbench itself.')
+  await model.click()
+  await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click()
+  await expect(callout).toBeVisible()
+  await page.reload()
+  await expect(model).toHaveText('Game')
+  await expect(callout).toHaveCount(0)
 })
 
 test('at 1280 by 720 the region Wishes is at most 360 pixels high and the product panel is in view', async ({

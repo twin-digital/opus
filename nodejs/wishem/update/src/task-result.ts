@@ -5,10 +5,11 @@ import {
   type FieldValue,
   type Id,
   type Model,
+  type NewAsset,
   type ReferenceScope,
 } from '@thrashplay/wishem-core'
 import type { ApplyContext, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
-import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import type { LoadedScript, ResultAsset, ResultAssetComponent } from '@thrashplay/wishem-scripts'
 import type { StoreWrite, TaskEntry, TaskMade } from './part.js'
 import { propsHash } from './props-hash.js'
 import { throughWrites } from './through.js'
@@ -95,11 +96,98 @@ export const createWriteSession = (options: WriteSessionOptions): WriteSession =
   return session
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isFlag = (value: unknown): boolean => value === undefined || typeof value === 'boolean'
+
+const isAssetComponent = (value: unknown): value is ResultAssetComponent =>
+  isObject(value) &&
+  typeof value.id === 'string' &&
+  typeof value.type === 'string' &&
+  isFlag(value.enabled) &&
+  isObject(value.fields)
+
+const isAsset = (value: unknown): value is ResultAsset =>
+  isObject(value) &&
+  typeof value.id === 'string' &&
+  isFlag(value.product) &&
+  isFlag(value.enabled) &&
+  Array.isArray(value.components)
+
+const readNewAssets = (value: unknown): readonly ResultAsset[] => {
+  if (!Array.isArray(value)) {
+    throw new TypeError('The value of "newAssets" is not a list.')
+  }
+  return value.map((item: unknown, index) => {
+    if (!isAsset(item)) {
+      throw new TypeError(
+        `The item ${String(index)} of "newAssets" is not an asset: it needs a string "id" and a list "components".`,
+      )
+    }
+    const bad = item.components.findIndex((component) => !isAssetComponent(component))
+    if (bad >= 0) {
+      throw new TypeError(
+        `The component ${String(bad)} of the new asset ${item.id} needs a string "id", a string "type", and an object "fields".`,
+      )
+    }
+    return item
+  })
+}
+
+const checkNewIds = (scope: ReferenceScope, assets: readonly ResultAsset[]): void => {
+  const taken = new Set(
+    scope.flatMap(({ model }) =>
+      [...model.entities, ...model.assets].flatMap((owner) => [owner.id, ...owner.components.map((c) => c.id)]),
+    ),
+  )
+  for (const id of assets.flatMap((asset) => [asset.id, ...asset.components.map((c) => c.id)])) {
+    if (taken.has(id)) {
+      throw new TypeError(`The ID ${id} of a new asset or component is already in use.`)
+    }
+    taken.add(id)
+  }
+}
+
+const copyOf = (value: unknown): unknown =>
+  Array.isArray(value) ? value.map(copyOf)
+  : isObject(value) ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyOf(item)]))
+  : value
+
+const addAssets = (session: WriteSession, value: unknown, script: string): void => {
+  const assets = readNewAssets(value)
+  checkNewIds(session.scope(), assets)
+  // The scope holds the own store, and then each target.
+  const target = session.scope().at(1)?.store
+  for (const { product, ...item } of assets) {
+    if (product === true && target === undefined) {
+      throw new TypeError(
+        `The new asset ${item.id} cannot go into the product: only a task of a workbench with a product can do this.`,
+      )
+    }
+    session.apply({
+      type: 'add-asset',
+      payload: { asset: copyOf(item) as NewAsset },
+      script,
+      ...(product === true ? { store: target } : {}),
+    })
+  }
+}
+
+export interface WriteResultOptions {
+  /**
+   * `true` for a task result: the result can hold the key `newAssets`.
+   */
+  readonly newAssets?: boolean
+}
+
 /**
- * Converts the result of a handler or a task to writes and applies them to the session: the own props in the order of
- * the keys, and then `through`. Throws a `TypeError` for a prop that is not in the prop map or has a value that is not
- * a prop value, and `ReferenceWriteError` for a write through a reference that is not valid. With `path` (the path of
- * a task result), it throws `TaskCycleError` for a write that changes a field of a component on the path.
+ * Converts the result of a handler or a task to writes and applies them to the session: the new assets of a task
+ * result, then the own props in the order of the keys, and then `through`. Throws a `TypeError` for a new asset that
+ * breaks a rule, for the key `newAssets` without the option `newAssets`, and for a prop that is not in the prop map or
+ * has a value that is not a prop value. It throws `ReferenceWriteError` for a write through a reference that is not
+ * valid. With `path` (the path of a task result), it throws `TaskCycleError` for a write that changes a field of a
+ * component on the path.
  */
 export const writeResult = (
   session: WriteSession,
@@ -109,9 +197,16 @@ export const writeResult = (
   current: Component,
   definition: ComponentTypeDefinition,
   path?: readonly Id[],
+  options: WriteResultOptions = {},
 ): void => {
+  if (Object.hasOwn(result, 'newAssets')) {
+    if (options.newAssets !== true) {
+      throw new TypeError('The key "newAssets" is only for the result of a task.')
+    }
+    addAssets(session, result.newAssets, script.name)
+  }
   for (const [name, value] of Object.entries(result)) {
-    if (name === 'through') {
+    if (name === 'through' || name === 'newAssets') {
       continue
     }
     const field = Object.hasOwn(script.props, name) ? script.props[name] : undefined

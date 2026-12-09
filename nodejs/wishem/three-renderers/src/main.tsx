@@ -1,4 +1,4 @@
-import { collectViews } from '@thrashplay/wishem-renderer-react'
+import { collectViews, reportUnguarded } from '@thrashplay/wishem-renderer-react'
 import { createRoot } from 'react-dom/client'
 import { ReactPage } from './ReactPage.js'
 
@@ -14,5 +14,7 @@ const views = collectViews(
 
 const root = document.getElementById('root')
 if (root) {
-  createRoot(root).render(<ReactPage url={linkUrl()} createSocket={createSocket} views={views} />)
+  createRoot(root, { onCaughtError: reportUnguarded }).render(
+    <ReactPage url={linkUrl()} createSocket={createSocket} views={views} />,
+  )
 }

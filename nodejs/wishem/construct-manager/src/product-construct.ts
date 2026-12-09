@@ -6,11 +6,26 @@ import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { withBytes } from '@thrashplay/wishem-host-nodejs/bytes-handler'
 import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { createHub } from '@thrashplay/wishem-hub'
-import type { Hub } from '@thrashplay/wishem-hub'
+import type { Checkpoint, Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
-import { attachScripts, attachTaskRunner, createTasks, createUpdate } from '@thrashplay/wishem-update'
-import type { ScriptFault, ScriptLibrary, ScriptsPort, TaskExecutor, TaskRunner } from '@thrashplay/wishem-update'
+import {
+  attachScripts,
+  attachTaskRunner,
+  createTasks,
+  createUpdate,
+  UPDATE_ID,
+  UPDATE_START,
+} from '@thrashplay/wishem-update'
+import type {
+  ScriptFault,
+  ScriptLibrary,
+  ScriptsPort,
+  TaskExecutor,
+  TaskRunner,
+  UpdatePart,
+  WaitingScript,
+} from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
 
 const DEFAULT_STEP_MS = 50
@@ -44,7 +59,7 @@ export interface ProductConstructOptions {
    */
   holdScriptsStart?: Promise<void>
   /**
-   * Gets each fault line. Default: `console.error`.
+   * Gets each fault line and each wait line. Default: `console.error`.
    */
   onFaultLine?: (line: string) => void
   /**
@@ -126,6 +141,11 @@ export interface ProductHubOptions {
   bytes?: ByteIndexPart
   stepMs?: number
   onError?: (error: unknown) => void
+  /**
+   * The hub starts with this state and sequence number, and replays nothing.
+   * The state has one key for each part. The record starts here.
+   */
+  from?: Checkpoint
 }
 
 export interface ProductClockOptions {
@@ -155,6 +175,7 @@ export const createProductHub = (options: ProductHubOptions): Hub => {
       createTasks({ inputs: update[0].inputs }),
     ],
     rewindSources: [CONSTRUCT_MANAGER_ID],
+    ...(options.from === undefined ? {} : { record: { start: options.from, inputs: [] } }),
     ...(options.onError === undefined ? {} : { onError: options.onError }),
   })
 }
@@ -166,16 +187,46 @@ export const faultLine = (fault: ScriptFault): string =>
   `the script ${fault.script} failed at the event ${fault.event}: ${fault.message}`
 
 /**
- * Sends `update/start`, and gives each fault to `onLine`. Pauses the time while a fault is held.
+ * The line of a wait, for example `the script Color waits for the field fld_1 of the prop "phase"`.
+ */
+export const waitLine = (item: WaitingScript): string =>
+  `the script ${item.script} waits for ${item.missing
+    .map(({ prop, field }) => `the field ${field} of the prop "${prop}"`)
+    .join(', ')}`
+
+/**
+ * Gives a hub whose ports do not send `update/start` to a part `update` that has begun.
+ */
+const withoutSecondStart = (hub: Hub): Hub => {
+  const wrapped = Object.create(hub) as Hub
+  wrapped.attach = (subsystem) => {
+    const port = hub.attach(subsystem)
+    const submit = port.submit.bind(port)
+    port.submit = (input) =>
+      input.type === UPDATE_START && (hub.read()[UPDATE_ID] as UpdatePart).begun ?
+        Promise.resolve({ ok: true, seq: hub.seq })
+      : submit(input)
+    return port
+  }
+  return wrapped
+}
+
+/**
+ * Sends `update/start`, and gives each fault and each new wait to `onLine`. Pauses the time while a fault is held.
+ * With `resumed`, a part `update` that has begun gets no `update/start`.
  */
 export const attachScriptsWithLines = (
   hub: Hub,
   onLine: (line: string) => void,
   library?: ScriptLibrary,
+  options: { resumed?: boolean } = {},
 ): ScriptsPort => {
-  return attachScripts(hub, {
+  return attachScripts(options.resumed === true ? withoutSecondStart(hub) : hub, {
     onFault: (fault) => {
       onLine(faultLine(fault))
+    },
+    onWait: (item) => {
+      onLine(waitLine(item))
     },
     ...(library === undefined ? {} : { library }),
   })
@@ -238,6 +289,7 @@ const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promis
 /**
  * Starts a hub with the parts `time`, `update`, `store`, and `tasks`, and `bytes` after `time` with the option `bytes`. The update subsystem runs the scripts.
  * With `scripts`, `update/start` is the first input, and a fault gives one line to `onFaultLine` and pauses the time.
+ * A new wait of a script gives one line to `onFaultLine` and does not pause the time.
  * Serves the link on the port `port` (default: a port that the system selects), and starts a clock unless `clock` is `false`.
  * Only the source `construct-manager` can rewind the hub.
  * Rejects with the error of a step, and then holds no port and no timer.

@@ -1,7 +1,10 @@
 import type { Model } from '@thrashplay/wishem-core'
 import {
   task,
+  type EachImage,
   type Handler,
+  type ImageListItem,
+  type ImageResult,
   type LoadedScript,
   type PropValue,
   type TaskContext,
@@ -9,6 +12,7 @@ import {
   type TaskResponse,
 } from '@thrashplay/wishem-scripts'
 import { describe, expect, it, vi } from 'vitest'
+import { createImageCache, type ImageCache } from './each-image.js'
 import type { TaskEntry } from './part.js'
 import { SECRET_MISSING, TASK_ENDED, runTask, type TaskRequest, type TaskServices } from './run-task.js'
 
@@ -166,6 +170,35 @@ describe('runTask and the declared secrets', () => {
 })
 
 describe('runTask', () => {
+  it('reads the Image of an asset of its workbench model with assetComponent', async () => {
+    const IMAGE_TYPE = 'ct_44444444-4444-4444-8444-444444444444'
+    const BYTES = 'fld_66666666-6666-4666-8666-666666666666'
+    const A = 'a_11111111-1111-4111-8111-111111111111'
+    const withAsset: Model = {
+      ...workbench,
+      definitions: [
+        ...workbench.definitions,
+        { id: IMAGE_TYPE, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      assets: [
+        { id: A, enabled: true, components: [{ id: 'c_i', type: IMAGE_TYPE, enabled: true, fields: { [BYTES]: H1 } }] },
+      ],
+    }
+    let seen: unknown
+    const outcome = await runTask(
+      scriptOf(
+        asTask((_props, context) => {
+          seen = context.assetComponent(A, IMAGE_TYPE)
+          return Promise.resolve(undefined)
+        }),
+      ),
+      { ...request, state: { store: withAsset, product } },
+      servicesOf(),
+    )
+    expect(outcome).toEqual({ result: undefined })
+    expect(seen).toEqual({ id: 'c_i', asset: A, componentType: IMAGE_TYPE, fields: { bytes: H1 } })
+  })
+
   it('gives the context keys of a task and no handle on the hub', async () => {
     let keys: string[] = []
     await run(
@@ -176,13 +209,16 @@ describe('runTask', () => {
     )
     expect(keys).toEqual(
       [
+        'assetComponent',
         'bytes',
         'component',
         'components',
+        'eachImage',
         'entitiesWith',
         'entity',
         'event',
         'fetch',
+        'newId',
         'progress',
         'ref',
         'secrets',
@@ -193,6 +229,29 @@ describe('runTask', () => {
     expect(keys).not.toContain('submit')
     expect(keys).not.toContain('read')
     expect(keys).not.toContain('random')
+  })
+
+  it('gives a new random ID of each kind with newId', async () => {
+    let ids: string[] = []
+    await run(
+      asTask((_props, { newId }) => {
+        ids = [newId('asset'), newId('asset'), newId('component'), newId('component')]
+        return Promise.resolve(undefined)
+      }),
+    )
+    expect(ids[0]).toMatch(/^a_[0-9a-f-]{36}$/u)
+    expect(ids[1]).toMatch(/^a_[0-9a-f-]{36}$/u)
+    expect(ids[2]).toMatch(/^c_[0-9a-f-]{36}$/u)
+    expect(ids[3]).toMatch(/^c_[0-9a-f-]{36}$/u)
+    expect(new Set(ids).size).toBe(4)
+  })
+
+  it.each([
+    ['a Map', new Map()],
+    ['a function', () => 1],
+  ])('refuses a result whose newAssets holds %s', async (_name, held) => {
+    const outcome = await run(asTask(() => Promise.resolve({ newAssets: [held] } as never)))
+    expect(outcome).toEqual({ error: 'The task gives a value that is not JSON data.' })
   })
 
   it('reads the props of the mark, the event, the self, and the state of the mark', async () => {
@@ -556,5 +615,421 @@ describe('the fetch of a task', () => {
     })
     expect(outcome).toEqual({ result: undefined })
     expect(made).toBeInstanceOf(Promise)
+  })
+})
+
+const SNAP = 'ct_44444444-4444-4444-8444-444444444444'
+const LIST = 'fld_66666666-6666-4666-8666-666666666666'
+const PALETTE = 'fld_77777777-7777-4777-8777-777777777777'
+const SNAP_TARGET = 'fld_88888888-8888-4888-8888-888888888888'
+const A1 = 'a_11111111-1111-4111-8111-111111111111'
+
+const item = (image: string, notes: ImageListItem['notes'] = {}): ImageListItem => ({ image, notes })
+const list = (...hashes: string[]) => hashes.map((hash) => item(hash))
+
+const bytesOf = (text: string) => new TextEncoder().encode(text)
+const textOf = (data: Uint8Array) => new TextDecoder().decode(data)
+
+/**
+ * A byte store that holds the bytes `<hash>` for each of four hashes. The hash of a put is `sha-<text of the bytes>`.
+ */
+const storeOf = () => {
+  const get = vi.fn((hash: string) =>
+    Promise.resolve(['H1', 'H2', 'H3', 'H4'].includes(hash) ? bytesOf(hash) : undefined),
+  )
+  const put = vi.fn((data: Uint8Array, _mediaType: string) => Promise.resolve(`sha-${textOf(data)}`))
+  return { get, put }
+}
+
+interface SnapRun {
+  readonly bytes: ReturnType<typeof storeOf>
+  readonly cache?: ImageCache
+  readonly version?: string
+  readonly signal?: AbortSignal
+  readonly props?: Record<string, PropValue>
+  readonly event?: string
+  readonly name?: string
+}
+
+/**
+ * Runs `body` as a task of a `Snap` component, with the fields `images` (an `image-list`), `palette`, and `target`.
+ */
+const snap = async (body: (eachImage: EachImage) => Promise<unknown>, options: SnapRun) => {
+  const event = options.event ?? 'changed'
+  const script: LoadedScript = {
+    name: options.name ?? 'Snap',
+    componentType: SNAP,
+    props: { images: LIST, palette: PALETTE, target: SNAP_TARGET },
+    handlers: {
+      [event]: asTask(async (_props, context) => {
+        await body((context as unknown as TaskContext).eachImage)
+        return undefined
+      }),
+    },
+  }
+  const model: Model = {
+    assets: [],
+    definitions: [
+      {
+        id: SNAP,
+        label: 'Snap',
+        fields: [
+          { id: LIST, label: 'images', type: 'image-list' },
+          { id: PALETTE, label: 'palette', type: 'string' },
+          { id: SNAP_TARGET, label: 'target', type: 'component', requires: [IMAGE_ITEM] },
+        ],
+      },
+    ],
+    entities: [{ id: E1, enabled: true, components: [{ id: C1, type: SNAP, enabled: true, fields: {} }] }],
+  }
+  const mark: TaskEntry = {
+    ...entry,
+    script: script.name,
+    event: { type: event, values: {} },
+    props: options.props ?? { images: [], palette: '#000000', target: C_SPRITE },
+  }
+  return runTask(
+    script,
+    { component: C1, mark, state: { store: model } },
+    {
+      ...servicesOf(),
+      bytes: options.bytes,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      ...(options.cache === undefined ? {} : { images: { cache: options.cache, version: options.version ?? 'd1' } }),
+    },
+  )
+}
+
+/**
+ * Runs one call of `eachImage`, and gives the list and the outcome.
+ */
+const mapped = async (
+  items: readonly ImageListItem[] | undefined,
+  fn: (image: Uint8Array) => ImageResult | Promise<ImageResult>,
+  options: SnapRun,
+  mediaType?: string,
+) => {
+  let made: ImageListItem[] | undefined
+  const outcome = await snap(async (eachImage) => {
+    made = await eachImage(items, fn, mediaType === undefined ? undefined : { mediaType })
+  }, options)
+  return { list: made, outcome }
+}
+
+describe('eachImage of a task', () => {
+  it('repairs two images, in order', async () => {
+    const bytes = storeOf()
+    const seen: string[] = []
+    const made = await mapped(
+      [{ image: 'H1', candidate: A1, notes: { round: 1 } }, item('H2')],
+      (image) => {
+        seen.push(textOf(image))
+        return textOf(image) === 'H1' ? { image: bytesOf('png'), notes: { snapped: 3 } } : { notes: { snapped: 0 } }
+      },
+      { bytes },
+    )
+    expect(made.list).toStrictEqual([
+      { image: 'sha-png', candidate: A1, notes: { round: 1, snapped: 3 } },
+      item('H2', { snapped: 0 }),
+    ])
+    expect(seen).toEqual(['H1', 'H2'])
+    expect(bytes.put.mock.calls).toEqual([[bytesOf('png'), 'image/png']])
+  })
+
+  it('replaces a note of the same name', async () => {
+    const made = await mapped([item('H1', { round: 1, ok: false })], () => ({ notes: { round: 2 } }), {
+      bytes: storeOf(),
+    })
+    expect(made.list).toStrictEqual([item('H1', { round: 2, ok: false })])
+  })
+
+  it('keeps an item for the result {}', async () => {
+    const made = await mapped([item('H2', { round: 1 })], () => Promise.resolve({}), { bytes: storeOf() })
+    expect(made.list).toStrictEqual([item('H2', { round: 1 })])
+  })
+
+  it('puts a new image with the media type of the options', async () => {
+    const bytes = storeOf()
+    await mapped(list('H1'), () => ({ image: bytesOf('jpg') }), { bytes }, 'image/jpeg')
+    expect(bytes.put.mock.calls).toEqual([[bytesOf('jpg'), 'image/jpeg']])
+  })
+
+  it.each([undefined, []])('gives an empty list for %j', async (items) => {
+    const fn = vi.fn(() => ({}))
+    const made = await mapped(items, fn, { bytes: storeOf() })
+    expect(made.list).toEqual([])
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('drops an item, with no put', async () => {
+    const bytes = storeOf()
+    const made = await mapped(list('H1'), () => ({ drop: 'fill 25 % is below 60 %', notes: { fill: 25 } }), { bytes })
+    expect(made.list).toStrictEqual([item('H1', { fill: 25, dropped: 'fill 25 % is below 60 %' })])
+    expect(bytes.put).not.toHaveBeenCalled()
+  })
+
+  it('passes a dropped item with no get and no call', async () => {
+    const bytes = storeOf()
+    const dropped = item('H1', { dropped: 'too small' })
+    const fn = vi.fn(() => ({ notes: { seen: true } }))
+    const made = await mapped([dropped, item('H2')], fn, { bytes, cache: createImageCache() })
+    expect(made.list).toStrictEqual([dropped, item('H2', { seen: true })])
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(bytes.get.mock.calls).toEqual([['H2']])
+  })
+
+  const NOT_OBJECT = 'The function of eachImage gave a value that is not an object.'
+  const NOT_DROP = 'The drop of a result of eachImage is not a text.'
+  const noteText = (name: string) =>
+    `The note "${name}" of a result of eachImage is not a string, a number, or a boolean.`
+
+  it.each<[string, unknown, string]>([
+    ['a value that is not an object', 'text', NOT_OBJECT],
+    ['no value', undefined, NOT_OBJECT],
+    ['null', null, NOT_OBJECT],
+    ['a list', [], NOT_OBJECT],
+    ['an image that is a hash', { image: 'H1' }, 'The image of a result of eachImage is not a Uint8Array.'],
+    ['an empty drop', { drop: '' }, NOT_DROP],
+    ['a drop that is a number', { drop: 1 }, NOT_DROP],
+    [
+      'both image and drop',
+      { image: new Uint8Array(), drop: 'x' },
+      'A result of eachImage gives image or drop, not both.',
+    ],
+    ['the note dropped', { notes: { dropped: 'x' } }, 'The note "dropped" is reserved. Give drop to drop an image.'],
+    ['a note that is a list', { notes: { size: [1] } }, noteText('size')],
+    ['a note that is not finite', { notes: { fill: Number.NaN } }, noteText('fill')],
+  ])('rejects %s with a TypeError, and the task fails', async (_name, result, text) => {
+    const bytes = storeOf()
+    let thrown: unknown
+    const outcome = await snap(
+      async (eachImage) => {
+        try {
+          await eachImage(list('H1'), () => result as ImageResult)
+        } catch (error) {
+          thrown = error
+          throw error
+        }
+      },
+      { bytes },
+    )
+    expect(thrown).toBeInstanceOf(TypeError)
+    expect(outcome).toEqual({ error: text })
+    expect(bytes.put).not.toHaveBeenCalled()
+  })
+
+  it('rejects bytes that are not in the store', async () => {
+    const fn = vi.fn(() => ({}))
+    const made = await mapped(list('H9'), fn, { bytes: storeOf() })
+    expect(made.outcome).toEqual({ error: 'The bytes of the image H9 are not in the store.' })
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('rejects with the error of fn', async () => {
+    const made = await mapped(list('H1'), () => Promise.reject(new Error('bad PNG')), { bytes: storeOf() })
+    expect(made.outcome).toEqual({ error: 'bad PNG' })
+  })
+
+  it('rejects with the error of bytes.put', async () => {
+    const bytes = storeOf()
+    bytes.put.mockImplementation(() => Promise.reject(new Error('the store refused')))
+    const made = await mapped(list('H1'), () => ({ image: bytesOf('png') }), { bytes })
+    expect(made.outcome).toEqual({ error: 'the store refused' })
+  })
+
+  it('stops before the next item when the signal of the task is aborted', async () => {
+    const controller = new AbortController()
+    const fn = vi.fn(() => {
+      controller.abort()
+      return {}
+    })
+    const bytes = storeOf()
+    const made = await mapped(list('H1', 'H2'), fn, { bytes, signal: controller.signal })
+    expect(made.outcome).toEqual({ error: 'The task was stopped.' })
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(bytes.get.mock.calls).toEqual([['H1']])
+  })
+})
+
+describe('the cache of eachImage', () => {
+  /**
+   * A function that gives a new image `new-<hash>` for `H1` and `H3`, and a note for each other image.
+   */
+  const repair = () =>
+    vi.fn((image: Uint8Array): ImageResult => {
+      const hash = textOf(image)
+      return hash === 'H1' || hash === 'H3' ? { image: bytesOf(`new-${hash}`) } : { notes: { seen: hash } }
+    })
+
+  const base: Record<string, PropValue> = { images: [], palette: '#000000', target: C_SPRITE }
+
+  it('runs only the new images of a second run with another list and another target', async () => {
+    const cache = createImageCache()
+    const first = await mapped(list('H1', 'H2'), repair(), {
+      bytes: storeOf(),
+      cache,
+      props: { ...base, images: list('H1', 'H2') },
+    })
+    const bytes = storeOf()
+    const fn = repair()
+    const second = await mapped(list('H1', 'H2', 'H3', 'H4'), fn, {
+      bytes,
+      cache,
+      props: { ...base, images: list('H1', 'H2', 'H3', 'H4'), target: C1 },
+    })
+    expect(fn.mock.calls.map(([image]) => textOf(image))).toEqual(['H3', 'H4'])
+    expect(bytes.get.mock.calls).toEqual([['H3'], ['H4']])
+    expect(second.list?.slice(0, 2)).toStrictEqual(first.list)
+  })
+
+  it('puts the cached bytes at a hit with a new image, and calls nothing at a hit with no new image', async () => {
+    const cache = createImageCache()
+    const buffer = bytesOf('png')
+    await mapped(list('H1', 'H2'), (image) => (textOf(image) === 'H1' ? { image: buffer } : { drop: 'no' }), {
+      bytes: storeOf(),
+      cache,
+    })
+    // The cache holds its own copy of the bytes.
+    buffer.fill(0)
+    const bytes = storeOf()
+    bytes.put.mockImplementation(() => Promise.resolve('sha-again'))
+    const fn = vi.fn(() => ({}))
+    const items = [{ image: 'H1', candidate: A1, notes: { round: 2 } }, item('H2')]
+    const second = await mapped(items, fn, { bytes, cache })
+    expect(second.list).toStrictEqual([
+      { image: 'sha-again', candidate: A1, notes: { round: 2 } },
+      item('H2', { dropped: 'no' }),
+    ])
+    expect(bytes.put.mock.calls).toEqual([[bytesOf('png'), 'image/png']])
+    expect(bytes.get).not.toHaveBeenCalled()
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, Partial<SnapRun>]>([
+    ['an option field', { props: { ...base, palette: '#ffffff' } }],
+    ['the script name', { name: 'Fill' }],
+    ['the digest', { version: 'd2' }],
+    ['the event type', { event: 'generate' }],
+  ])('misses after a change of %s', async (_name, change) => {
+    const cache = createImageCache()
+    await mapped(list('H1', 'H2'), repair(), { bytes: storeOf(), cache, props: base })
+    const fn = repair()
+    await mapped(list('H1', 'H2'), fn, { bytes: storeOf(), cache, props: base, ...change })
+    expect(fn).toHaveBeenCalledTimes(2)
+  })
+
+  it('misses after a change of the media type', async () => {
+    const cache = createImageCache()
+    await mapped(list('H1'), repair(), { bytes: storeOf(), cache })
+    const fn = repair()
+    await mapped(list('H1'), fn, { bytes: storeOf(), cache }, 'image/webp')
+    expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('hits for the same option fields in another order', async () => {
+    const cache = createImageCache()
+    await mapped(list('H1'), repair(), { bytes: storeOf(), cache, props: { palette: '#000000', size: 8 } })
+    const fn = repair()
+    await mapped(list('H1'), fn, { bytes: storeOf(), cache, props: { size: 8, palette: '#000000' } })
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('keeps the results of two calls of one run apart, and hits each call in the next run', async () => {
+    const cache = createImageCache()
+    const one = vi.fn(() => ({ notes: { call: 1 } }))
+    const two = vi.fn(() => ({ notes: { call: 2 } }))
+    const lists: ImageListItem[][] = []
+    const body = async (eachImage: EachImage) => {
+      lists.push(await eachImage(list('H1'), one), await eachImage(list('H1'), two))
+    }
+    await snap(body, { bytes: storeOf(), cache })
+    await snap(body, { bytes: storeOf(), cache })
+    const first = [item('H1', { call: 1 })]
+    const second = [item('H1', { call: 2 })]
+    expect(lists).toStrictEqual([first, second, first, second])
+    expect(one).toHaveBeenCalledTimes(1)
+    expect(two).toHaveBeenCalledTimes(1)
+  })
+
+  it('stores each item that is done, and nothing for the item that failed', async () => {
+    const cache = createImageCache()
+    const failing = await mapped(list('H1', 'H2'), (image) => (textOf(image) === 'H2' ? { drop: '' } : {}), {
+      bytes: storeOf(),
+      cache,
+    })
+    expect(failing.outcome).toEqual({ error: 'The drop of a result of eachImage is not a text.' })
+    const fn = repair()
+    await mapped(list('H1', 'H2'), fn, { bytes: storeOf(), cache })
+    expect(fn.mock.calls.map(([image]) => textOf(image))).toEqual(['H2'])
+  })
+
+  it('stores nothing for an item whose put failed', async () => {
+    const cache = createImageCache()
+    const bytes = storeOf()
+    bytes.put.mockImplementation(() => Promise.reject(new Error('the store refused')))
+    await mapped(list('H1'), repair(), { bytes, cache })
+    const fn = repair()
+    await mapped(list('H1'), fn, { bytes: storeOf(), cache })
+    expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('calls fn for each item in each run with no images service', async () => {
+    const fn = repair()
+    const items = [...list('H1', 'H2'), item('H3', { dropped: 'x' })]
+    await mapped(items, fn, { bytes: storeOf() })
+    await mapped(items, fn, { bytes: storeOf() })
+    expect(fn).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('the counts of eachImage', () => {
+  const note = () => ({ notes: { seen: true } })
+
+  it('counts the calls of fn and the hits over all calls of a run, and not a dropped item', async () => {
+    const cache = createImageCache()
+    const body = (hashes: string[]) => async (eachImage: EachImage) => {
+      await eachImage([...list(...hashes), item('H9', { dropped: 'x' })], note)
+      await eachImage(list('H1'), note)
+    }
+    expect(await snap(body(['H1', 'H2']), { bytes: storeOf(), cache })).toStrictEqual({
+      result: undefined,
+      images: { run: 3, cached: 0 },
+    })
+    expect(await snap(body(['H1', 'H2', 'H3', 'H4']), { bytes: storeOf(), cache })).toStrictEqual({
+      result: undefined,
+      images: { run: 2, cached: 3 },
+    })
+  })
+
+  it('counts the calls of fn with no cache', async () => {
+    const made = await mapped(list('H1', 'H2'), note, { bytes: storeOf() })
+    expect(made.outcome).toStrictEqual({ result: undefined, images: { run: 2, cached: 0 } })
+  })
+
+  it('gives counts of 0 for a call on an empty list', async () => {
+    const made = await mapped([], note, { bytes: storeOf() })
+    expect(made.outcome).toStrictEqual({ result: undefined, images: { run: 0, cached: 0 } })
+  })
+
+  it('gives no images for a run that did not call eachImage', async () => {
+    expect(await snap(() => Promise.resolve(), { bytes: storeOf() })).toStrictEqual({ result: undefined })
+  })
+
+  it('gives no images for a run that failed', async () => {
+    const thrown = await snap(
+      async (eachImage) => {
+        await eachImage(list('H1'), note)
+        throw new Error('later')
+      },
+      { bytes: storeOf() },
+    )
+    expect(thrown).toStrictEqual({ error: 'later' })
+    const notJson = await run(
+      asTask(async (_props, context) => {
+        await (context as unknown as TaskContext).eachImage([], note)
+        return { image: Number.NaN }
+      }),
+    )
+    expect(notJson).toStrictEqual({ error: 'The task gives a value that is not JSON data.' })
   })
 })

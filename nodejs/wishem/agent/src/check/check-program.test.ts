@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createCheckSession, startCheck } from './check-program.js'
+import { createCheckSession, GLOBAL_FETCH_PROBLEM, startCheck } from './check-program.js'
 import { nodeFs, type HostFs } from './host.js'
 import { installPackage, makeProject, touchLock } from './packages-test-support.js'
 import type { CodeCheck, CodeRequest } from './problems.js'
@@ -239,6 +239,52 @@ describe('startCheck', () => {
     TIMEOUT,
   )
 
+  it.each<[string, Record<string, string>]>([
+    ['./k.cjs', { 'k.cjs': 'exports.v = 1\n' }],
+    ['./k', { 'k.js': 'exports.v = 1\n' }],
+    ['./k', { 'k.json': '{"v":1}' }],
+    ['./d', { 'd/index.js': 'exports.v = 1\n' }],
+    ['./d', { 'd/package.json': '{"main":"m.js"}', 'd/m.js': 'exports.v = 1\n' }],
+  ])(
+    'passes a require of %s that Node.js loads, with the files %o',
+    (specifier, targets) => {
+      const files = { 'h.js': `exports.v = require('${specifier}').v\n`, ...targets }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a require that Node.js cannot load',
+    () => {
+      const files = { 'h.js': "require('./gone')\n" }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems.map((problem) => problem.message)).toEqual([
+        "Cannot find module './gone' or its corresponding type declarations.",
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each(["import { v } from './k.cjs'\nexport { v }\n", "export { v } from './k.cjs'\n"])(
+    'passes a helper with %j that Node.js loads',
+    (text) => {
+      const files = { 'h.js': text, 'k.cjs': 'exports.v = 1\n' }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses an import that Node.js cannot load',
+    () => {
+      const files = { 'h.js': "import './gone.cjs'\n" }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems.map((problem) => problem.message)).toEqual([
+        "Cannot find module './gone.cjs' or its corresponding type declarations.",
+      ])
+    },
+    TIMEOUT,
+  )
+
   it(
     'passes a JavaScript helper that imports a file of the folder and the value task',
     () => {
@@ -247,6 +293,88 @@ describe('startCheck', () => {
         'i.mjs': 'export const v = 1\n',
       }
       expect(check(`import { v } from './h.js'\nvoid v\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it.each(['h.js', 'h.mjs'])(
+    'reports the global fetch and the global process in the helper %s',
+    (helper) => {
+      const files = {
+        [helper]:
+          "export const a = () => fetch('u')\nexport const b = () => globalThis.fetch('u')\nexport const c = () => process.getBuiltinModule('node:fs')\nexport const d = () => globalThis.process.getBuiltinModule('node:fs')\n",
+      }
+      const { problems } = check(`import './${helper}'\n${GOOD}`, files)
+      expect(
+        problems.map(({ file, line, column, code, message }) => [file, line, column, code, message.split('.')[0]]),
+      ).toEqual([
+        [helper, 1, 24, 'TS2304', 'fetch is not a global of a script'],
+        [helper, 2, 35, 'TS7017', 'fetch is not a global of a script'],
+        [helper, 3, 24, 'TS2591', "Cannot find name 'process'"],
+        [helper, 4, 35, 'TS7017', expect.stringContaining('globalThis')],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reports the global fetch in a file that TypeScript does not read for the path that Node.js loads',
+    () => {
+      const files = { x: "fetch('u')\n", 'x.ts': 'export {}\n', 'h.js': "import './x'\n" }
+      const { problems } = check(`import './h.js'\n${GOOD}`, files)
+      expect(problems).toContainEqual({ file: 'x', line: 1, column: 1, code: 'TS2304', message: GLOBAL_FETCH_PROBLEM })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reports the global fetch and process with brackets in a JavaScript helper',
+    () => {
+      const files = { 'h.js': "export const a = globalThis['fetch']\nexport const b = globalThis['process']\n" }
+      const { problems } = check(`import './h.js'\n${GOOD}`, files)
+      expect(problems.map(({ line, code }) => [line, code])).toEqual([
+        [1, 'TS7053'],
+        [2, 'TS7053'],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ["global.fetch('u')", 'TS2304'],
+    ['global.process', 'TS2304'],
+    ["global['fe' + 'tch']", 'TS2304'],
+    ['const { fetch: f } = global', 'TS2304'],
+    ['export const o = { global }', 'TS18004'],
+    ['globalThis.global', 'TS7017'],
+    ["globalThis['fe' + 'tch']('u')", 'TS7053'],
+    ['export const a = (k) => globalThis[k]', 'TS7053'],
+    ["globalThis['global']", 'TS7053'],
+    ['const { process: p } = globalThis', 'TS2339'],
+    ['const { global: g } = globalThis', 'TS2339'],
+    ["const { [`fe${'tch'}`]: f } = globalThis", 'TS2339'],
+    ["const { ['fe' + 'tch']: f } = globalThis", 'TS2537'],
+    ['export const a = (k) => { const { [k]: v } = globalThis; return v }', 'TS2538'],
+    ['export const a = (k) => { let v; ({ [k]: v } = globalThis); return v }', 'TS2538'],
+    ['const { ...r } = globalThis; r.fetch', 'TS2339'],
+    ["const { ...r } = globalThis; r['fe' + 'tch']", 'TS7053'],
+  ])(
+    'refuses a way to a refused global in a JavaScript helper: %s',
+    (line, code) => {
+      const { problems } = check(`import './h.js'\n${GOOD}`, { 'h.js': `${line}\nexport {}\n` })
+      expect(problems.map((problem) => [problem.file, problem.line, problem.code])).toEqual([['h.js', 1, code]])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives a JavaScript helper no other type problem',
+    () => {
+      const files = {
+        'h.js':
+          'export const download = (fetch, url) => fetch(url)\nconst process = { a: 1 }\nexport const n = process.a\nexport const o = process.fetch\nexport const p = missing + Math.nope\nconst global = {}\nexport const g = global.fetch\nexport const q = (k) => { const { [k]: v } = { a: 1 }; return v }\n',
+      }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems).toEqual([])
     },
     TIMEOUT,
   )
@@ -629,6 +757,156 @@ describe('the packages of the side of a script', () => {
       installPackage(root, 'product', 'fs')
       const { problems } = checkIn(root, importOf('fs', "fs('a')"))
       expect(problems[0].message).toContain('The module "fs" cannot be imported.')
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the handlers of a check', () => {
+  const custom = (object: string) => `${HEAD}export default ${object} satisfies Handlers<'player-input' | 'jump'>\n`
+
+  it(
+    'gives the keys of the default export of a script, in the order of the code',
+    () => {
+      const code = custom("{ 'player-input': () => ({}), 'time/advance': () => ({}), start: () => ({}) }")
+      expect(check(code).handlers).toEqual(['player-input', 'time/advance', 'start'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives them for a script with a type problem',
+    () => {
+      const result = check(custom('{ jump: () => ({ color: 1 }) }'))
+      expect(result.problems).not.toEqual([])
+      expect(result.handlers).toEqual(['jump'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives them for a default export of the type any, and with a sidecar problem',
+    () => {
+      expect(check('export default { jump: () => undefined } as any\n').handlers).toEqual(['jump'])
+      expect(check('export default { jump: () => undefined }\n', {}, { sidecar: '{' }).handlers).toEqual(['jump'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives an empty list for a default export that is not an object of handlers',
+    () => {
+      expect(check('export default [1]\n').handlers).toEqual([])
+      expect(check('export const x = 1\n').handlers).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  const TYPED = "Handlers<'player-input' | 'jump'>"
+  const WITHOUT = "{ 'time/advance': () => ({}) }"
+  const WITH = "{ 'player-input': () => ({}), 'time/advance': () => ({}) }"
+  const typed = (code: string) => check(`${HEAD}${code}\n`).handlers
+
+  it.each([
+    ['an inline literal', (o: string) => `export default ${o}`],
+    ['a variable with a type annotation', (o: string) => `const h: ${TYPED} = ${o}\nexport default h`],
+    ['as', (o: string) => `export default ${o} as ${TYPED}`],
+    ['a variable with as', (o: string) => `const h = ${o} as ${TYPED}\nexport default h`],
+    ['as of a variable', (o: string) => `const h = ${o}\nexport default h as ${TYPED}`],
+    ['satisfies', (o: string) => `export default ${o} satisfies ${TYPED}`],
+    ['parentheses', (o: string) => `export default ((${o}) as ${TYPED})`],
+    ['an export specifier', (o: string) => `const h: ${TYPED} = ${o}\nexport { h as default }`],
+    ['a chain of variables', (o: string) => `const a: ${TYPED} = ${o}\nconst b: ${TYPED} = a\nexport default b`],
+  ])(
+    'takes the keys of the code, not of a type: %s',
+    (_, code) => {
+      expect(typed(code(WITHOUT))).toEqual(['time/advance'])
+      expect(typed(code(WITH))).toEqual(['player-input', 'time/advance'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes the keys of a literal of a helper file',
+    () => {
+      const files = { 'h.ts': 'const h: Record<string, () => void> = { jump: () => {} }\nexport default h\n' }
+      expect(check("import h from './h.ts'\nexport default h\n", files).handlers).toEqual(['jump'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'puts the keys of a spread at the place of the spread',
+    () => {
+      const code = [
+        `const base: ${TYPED} = { jump: () => ({}) }`,
+        `export default { start: () => ({}), ...base, 'time/advance': () => ({}) } satisfies ${TYPED}`,
+      ]
+      expect(typed(code.join('\n'))).toEqual(['start', 'jump', 'time/advance'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes no optional key of the type of a spread with no literal',
+    () => {
+      const code = `const make = (): ${TYPED} => ({})\nexport default { ...make(), start: () => ({}) }`
+      expect(typed(code)).toEqual(['start'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes a shorthand and a method property',
+    () => {
+      const code = "const jump = () => ({})\nexport default { 'player-input'() { return {} }, jump }"
+      expect(typed(code)).toEqual(['player-input', 'jump'])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ['a call that declares optional handlers', `const make = (): ${TYPED} => ({})\nexport default make()`, []],
+    ['a declared constant', `declare const h: ${TYPED}\nexport default h`, []],
+    ['as of a call', `const make = () => ({ jump: () => ({}) })\nexport default make() as ${TYPED}`, ['jump']],
+    [
+      'a call with an inferred type',
+      "export default Object.freeze({ jump: () => ({}), 'time/advance': () => ({}) })",
+      ['jump', 'time/advance'],
+    ],
+  ])(
+    'takes the required keys of the value when there is no literal: %s',
+    (_, code, names) => {
+      expect(typed(code)).toEqual(names)
+    },
+    TIMEOUT,
+  )
+
+  const F = '() => object'
+  const FLAG = 'declare const flag: boolean\nconst f = () => ({})\n'
+
+  it.each([
+    ['a conditional with an empty object', `${FLAG}export default flag ? { 'player-input': f } : {}`, []],
+    ['two types with different names', `declare const h: { jump: ${F} } | { start: ${F} }\nexport default h`, []],
+    ['a spread of a condition', `${FLAG}export default { ...(flag && { 'player-input': f }) }`, []],
+    [
+      'two types with one name in common',
+      `declare const h: { jump: ${F}; start: ${F} } | { jump: ${F} }\nexport default h`,
+      ['jump'],
+    ],
+  ])(
+    'takes only the keys that each member of a union requires: %s',
+    (_, code, names) => {
+      expect(typed(code)).toEqual(names)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives no value for a view',
+    () => {
+      const sidecar = JSON.stringify({ kind: 'react', componentType: COLOR, props: { color: COLOR_FIELD } })
+      expect(check('export default () => null\n', {}, { kind: 'view', sidecar })).not.toHaveProperty('handlers')
     },
     TIMEOUT,
   )

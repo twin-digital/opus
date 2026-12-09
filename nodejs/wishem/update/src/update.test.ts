@@ -129,6 +129,7 @@ describe('createUpdate: the store', () => {
       'product/add-component',
       'product/remove-component',
       'product/replace-definitions',
+      'product/write-fields',
       'time/advance',
       'time/set-running',
       'update/start',
@@ -246,6 +247,7 @@ describe('createUpdate: scripts', () => {
         reloadError: null,
         marks: [],
         taskResult: null,
+        waiting: [],
       })
     })
 
@@ -354,6 +356,7 @@ describe('createUpdate: scripts', () => {
         reloadError: null,
         marks: [],
         taskResult: null,
+        waiting: [],
       }
       for (const payload of [{}, undefined, null, { ms: 'x' }]) {
         update.apply(started, { ...tickInput, payload }, timeContext)
@@ -383,6 +386,7 @@ describe('createUpdate: scripts', () => {
         reloadError: null,
         marks: [],
         taskResult: null,
+        waiting: [],
       }
       const current = model(7)
       const next = update.apply(started, tickInput, {
@@ -670,6 +674,24 @@ describe('createUpdate: scripts', () => {
       expect(Object.isFrozen(event.props)).toBe(true)
     })
 
+    it('gives a changed handler the frozen component of an asset from assetComponent', async () => {
+      const A = 'a_11111111-1111-4111-8111-111111111111'
+      const seen: { result: unknown; frozen: boolean }[] = []
+      const script = counterScript({
+        changed: (_props, context) => {
+          const result = context.assetComponent(A, OTHER)
+          seen.push({ result, frozen: Object.isFrozen(result) && Object.isFrozen(result?.fields) })
+        },
+      })
+      const start: Model = {
+        ...counters([E1, [[C1, 1]]]),
+        assets: [{ id: A, enabled: true, components: [component(C3, OTHER, { [COUNT]: 5 })] }],
+      }
+      const { input } = await begin([script], start)
+      await input.submit(storeInputs().setField({ component: C1, field: COUNT, value: 8 }))
+      expect(seen).toEqual([{ result: { id: C3, asset: A, componentType: OTHER, fields: { count: 5 } }, frozen: true }])
+    })
+
     it('runs no changed for the same value', async () => {
       const { events, scripts } = watch()
       const { input } = await begin(scripts, counters([E1, [[C1, 1]]]))
@@ -952,6 +974,8 @@ describe('the exports of the package', () => {
       'UPDATE_START',
       'attachScripts',
       'attachTaskRunner',
+      'createImageCache',
+      'createRestartLibrary',
       'createScriptLibrary',
       'createTasks',
       'createUpdate',
@@ -961,6 +985,7 @@ describe('the exports of the package', () => {
       'propsHash',
       'runTask',
       'scriptWrites',
+      'waitingScripts',
     ])
   })
 })

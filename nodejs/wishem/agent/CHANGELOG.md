@@ -1,5 +1,30 @@
 # @thrashplay/wishem-agent
 
+## 0.4.0
+
+### Minor Changes
+
+- 7493d98: The code check of a script gives a problem for a handler that is not a task and returns `newAssets`.
+- 7493d98: The guide topics `tasks` and `script-api` describe how a task adds new assets with `newAssets`.
+
+### Patch Changes
+
+- dd3084c: The agent guide shows how a task reads a declared secret, with an example that calls PixelLab.
+- dd3084c: The guide topic `tasks` gives the rules of a chain of tasks.
+- dd3084c: The guide topic `tasks` gives the status of a task in a view, with "out of date".
+- 31359a1: The code check reports a use of the global `fetch` or `process` in a JavaScript helper file of a script.
+- 527a524: The code check applies the import rules of a script to each JavaScript file of the folder that the code imports or that Node.js loads.
+- 0b92169: The agent asks for a known npm package in place of its own code. The guide says that a new script in a running product gets `reload` and not `start`, that no tool writes a `.d.ts` file, and that an added package had the approval of the designer.
+- 1e88702: The `assets` topic of the agent guide tells the agent to add a use type and its React view when no type has an `asset` field, and defines the settings that an asset holds.
+- 5fb522f: The code check refuses a `@ts-ignore` or `@ts-expect-error` comment.
+- 5fb522f: The code check refuses the import of a declaration file of the folder.
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-renderer-react@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes

@@ -70,7 +70,7 @@ While the entry of a component has the status `working`, the update subsystem SH
 
 ### Requirement: A task result applies the returned writes with the usual checks
 
-The input `tasks/result` with `{ component, seq, result, path }` SHALL apply the own props and the writes `through` of `result` with the rules of the result of a pure handler: the prop map, the prop values, the rules of a write through a reference, and the checks of the store. The writes SHALL apply as the writes of one input. The entry SHALL become `idle`. A task result SHALL send `changed` only to the targets of its writes `through`, as "A task result sends changed to its targets" says.
+The input `tasks/result` with `{ component, seq, result, path }` SHALL apply `newAssets` of `result` first. It SHALL then apply the own props and the writes `through` of `result` with the rules of the result of a pure handler: the prop map, the prop values, the rules of a write through a reference, and the checks of the store. The writes SHALL apply as the writes of one input. The entry SHALL become `idle`.
 
 #### Scenario: A result with an image
 
@@ -86,6 +86,11 @@ The input `tasks/result` with `{ component, seq, result, path }` SHALL apply the
 
 - **WHEN** the result of the task of `C` writes `image` of `C`, and the script of `C` has a handler of `changed` that maps `image`
 - **THEN** the handler of `changed` of `C` does not run for that input
+
+#### Scenario: Changed only to the targets
+
+- **WHEN** a task result writes own props and writes `through` a reference
+- **THEN** it sends `changed` only to the targets of its writes `through`, as "A task result sends changed to its targets" says
 
 ### Requirement: A write problem of a task result fails the task
 
@@ -207,7 +212,7 @@ The task runner SHALL attach the input subsystem `task-runner` and the output su
 
 ### Requirement: The context of a task
 
-The context SHALL hold `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state after the input of the mark, and `bytes`, `signal`, and `progress`. For a promoted pending mark, the joined state SHALL be the state after the input of the promotion, and `event` and the props SHALL be those of the mark. `bytes.put(data, mediaType)` SHALL give the hash after the bytes are stored and the byte index holds the entry. `bytes.get(hash)` SHALL give the bytes, or no value.
+The context SHALL hold `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, `assetComponent`, and `ref`, which read the joined state after the input of the mark, and `bytes`, `signal`, and `progress`. For a promoted pending mark, the joined state SHALL be the state after the input of the promotion, and `event` and the props SHALL be those of the mark. `bytes.put(data, mediaType)` SHALL give the hash after the bytes are stored and the byte index holds the entry. `bytes.get(hash)` SHALL give the bytes, or no value.
 
 #### Scenario: A task stores a PNG
 
@@ -566,3 +571,253 @@ After `runTask` has the outcome of the handler of a task, a call of the `fetch` 
 
 - **WHEN** a task keeps its context, returns, and later calls `fetch(url)` of that context
 - **THEN** the call rejects with `The task ended, so it cannot use the network.`, and the service gets no request
+
+### Requirement: The context of a task gives newId
+
+The context of a task SHALL hold `newId(kind)`. `newId('asset')` SHALL give `a_` and a new random UUID, and `newId('component')` SHALL give `c_` and a new random UUID. The context of a pure handler SHALL NOT hold `newId`.
+
+#### Scenario: Two new IDs
+
+- **WHEN** a task calls `newId('asset')` and `newId('component')` two times each
+- **THEN** each value matches `^a_[0-9a-f-]{36}$` or `^c_[0-9a-f-]{36}$`, and the four values differ
+
+### Requirement: A task result refers to its new assets
+
+A task result SHALL apply the new assets of `newAssets` first, then the own props, then the writes `through`, as the writes of one input. An own prop and a write `through` SHALL be able to name a new asset or a new component of the same result.
+
+#### Scenario: A result that refers to its new assets
+
+- **WHEN** the result is `{ newAssets: [A1, A2], outputs: [...outputs, A1.id], picked: A1.id, target: <the ID of the component of A2>, through: { target: { bytes: H } } }`, and `A2` has `product: true`
+- **THEN** `A1` is the last asset of the own model, `A2` is the last asset of the product, `outputs`, `picked`, and `target` hold the new IDs, the field `bytes` of the component of `A2` holds `H`, and the entry is `idle`
+
+### Requirement: A task result adds new assets
+
+The key `newAssets` of a task result SHALL be a list of new assets: `{ id, product?, enabled?, components }`, each component `{ id, type, enabled?, fields }`, with field IDs as keys. Each new asset SHALL go to the end of the assets of the own model, or, with `product: true`, of the first target store. The update subsystem SHALL apply them as `add-asset` writes in the order of the list, with copies of the values.
+
+#### Scenario: A candidate in the own model
+
+- **WHEN** the task of `G` in the workbench returns `{ newAssets: [{ id: 'a_1', components: [{ id: 'c_1', type: IMAGE, fields: { [F_IMAGE]: H } }] }] }`
+- **THEN** the workbench model has the asset `a_1` last, with the component `c_1` enabled, and `writes` of the part `update` holds `{ type: 'add-asset', payload: { asset }, script: 'Generator' }`
+
+#### Scenario: A new asset of the product
+
+- **WHEN** a new asset of a workbench task has `product: true`
+- **THEN** the product model has the asset last, and its write in `writes` has `store: 'product'`
+
+#### Scenario: The value is a copy
+
+- **WHEN** the task returns a new asset whose field holds a list, and the code of the script changes the list after the result
+- **THEN** the asset in the model holds the list as it was in the result
+
+#### Scenario: No event for a new asset
+
+- **WHEN** a new asset has a component of a type with a script
+- **THEN** no handler of that script runs for the new component
+
+### Requirement: The refusals of a new asset
+
+A new asset that breaks a rule SHALL fail the task with no write of the result, as "A write problem of a task result fails the task" says. A refusal of the store SHALL give the text of the store.
+
+#### Scenario: A value that is not a list
+
+- **WHEN** `newAssets` is an object
+- **THEN** the entry is `failed` with `The value of "newAssets" is not a list.`
+
+#### Scenario: An item that is not an asset
+
+- **WHEN** the item 1 of `newAssets` has no `components`
+- **THEN** the entry is `failed` with `The item 1 of "newAssets" is not an asset: it needs a string "id" and a list "components".`
+
+#### Scenario: A component that is not correct
+
+- **WHEN** the component 0 of the new asset `a_1` has no `type`
+- **THEN** the entry is `failed` with `The component 0 of the new asset a_1 needs a string "id", a string "type", and an object "fields".`
+
+#### Scenario: A taken ID
+
+- **WHEN** a new asset has the ID of an entity, of an asset, or of a component of the own model or of a target, or of an earlier item of the same list
+- **THEN** the entry is `failed` with `The ID <id> of a new asset or component is already in use.`
+
+#### Scenario: The product in a product construct
+
+- **WHEN** a task of a product construct returns a new asset with `product: true`
+- **THEN** the entry is `failed` with `The new asset <id> cannot go into the product: only a task of a workbench with a product can do this.`
+
+#### Scenario: A workbench with no product
+
+- **WHEN** a task of a workbench that has no product returns a new asset with `product: true`
+- **THEN** the entry is `failed` with `The new asset <id> cannot go into the product: only a task of a workbench with a product can do this.`, and the workbench model has no new asset
+
+#### Scenario: A type that the model does not hold
+
+- **WHEN** the second new asset has a component of a type that the product does not define, and the result also writes `outputs` and `through`
+- **THEN** the entry is `failed` with the text of the refusal of the store, no asset is added (also not the first), `outputs` and the target keep their values, and `writes` of the part `update` is empty
+
+#### Scenario: A result that is not JSON data
+
+- **WHEN** `newAssets` holds a `Map` or a function
+- **THEN** the entry is `failed` with `The task gives a value that is not JSON data.`
+
+### Requirement: Only a task result adds assets
+
+The result of a pure handler SHALL NOT add assets. A pure handler that returns the key `newAssets` SHALL be a fault of the handler with the message `The key "newAssets" is only for the result of a task.`, and no write of that handler SHALL apply.
+
+#### Scenario: A pure handler with newAssets
+
+- **WHEN** the `time/advance` handler of `Color` returns `{ newAssets: [] }`
+- **THEN** `fault` of the part `update` holds the message `The key "newAssets" is only for the result of a task.`, and the model has no new asset
+
+### Requirement: A rewind and a replay keep the IDs of the new assets
+
+The record SHALL hold the new assets with their IDs in the payload of `tasks/result`. A rewind and a replay SHALL add the same assets with the same IDs, and SHALL run no task, make no new ID, and send no request.
+
+#### Scenario: A rewind between two results
+
+- **WHEN** a first result added the candidate `a_1` and the product asset `a_p`, a second result added `a_2` and wrote the hash `H2` through `target`, and the construct rewinds to the input before the mark of the second task
+- **THEN** the assets of the workbench end with `a_1`, `outputs` is `[a_1]`, `picked` is `a_1`, the product asset `a_p` holds `H1`, and the runner starts no task
+
+#### Scenario: A replay
+
+- **WHEN** a new hub replays the full record
+- **THEN** its models equal the models of the first hub, with the same IDs, and the executor runs no task
+
+### Requirement: The context of a task gives eachImage
+
+The context of a task SHALL hold `eachImage(items, fn, options?)`. It SHALL work on the items one at a time, in order, and SHALL give a new list in the same order. A pure handler SHALL have no `eachImage`.
+
+#### Scenario: The input
+
+- **WHEN** a task calls `eachImage`
+- **THEN** `items` is a list of image items, or no value, which is the same as `[]`; `eachImage` puts an item with the note `dropped` in the result as it is, with no call of `fn`
+
+#### Scenario: A new item
+
+- **WHEN** `eachImage` works on an item with no note `dropped`
+- **THEN** it gets the bytes of `image` with `bytes.get`, calls `fn` with them, and gives an item with `candidate` of the input, the notes of the input with the notes of the result over them, the note `dropped` with the text of `drop` when the result has `drop`, and the hash that `bytes.put(image, mediaType)` gives when the result has `image`; `mediaType` is `options.mediaType`, with the default `image/png`
+
+#### Scenario: A result that is not correct
+
+- **WHEN** `fn` gives a result that is not correct
+- **THEN** `eachImage` rejects with a `TypeError` with one of these texts: `The function of eachImage gave a value that is not an object.`, `The image of a result of eachImage is not a Uint8Array.`, `The drop of a result of eachImage is not a text.` (not a string of at least one character), `A result of eachImage gives image or drop, not both.`, `The notes of a result of eachImage are not an object.` (`notes` that is not a plain object), `The note "dropped" is reserved. Give drop to drop an image.`, or `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` (also for a number that is not finite)
+
+#### Scenario: A failure of a service
+
+- **WHEN** `fn` or `bytes.put` fails
+- **THEN** `eachImage` rejects with that error
+
+#### Scenario: A repair of two images
+
+- **WHEN** a task calls `eachImage([{ image: H1, candidate: A1, notes: { round: 1 } }, { image: H2, notes: {} }], fn)`, and `fn` gives `{ image: png, notes: { snapped: 3 } }` for the bytes of `H1` and `{ notes: { snapped: 0 } }` for the bytes of `H2`
+- **THEN** the result is `[{ image: <hash of png>, candidate: A1, notes: { round: 1, snapped: 3 } }, { image: H2, notes: { snapped: 0 } }]`, and `bytes.put` was called one time, with `png` and `image/png`
+
+#### Scenario: A drop
+
+- **WHEN** `fn` gives `{ drop: 'fill 25 % is below 60 %', notes: { fill: 25 } }` for the item `{ image: H1, notes: {} }`
+- **THEN** the item of the result is `{ image: H1, notes: { fill: 25, dropped: 'fill 25 % is below 60 %' } }`, and `bytes.put` was not called
+
+#### Scenario: A dropped item passes
+
+- **WHEN** an item of the input has the note `dropped`
+- **THEN** `fn` is not called for it, `bytes.get` is not called for its hash, and the result holds the same item at the same place
+
+#### Scenario: A reserved note
+
+- **WHEN** `fn` gives `{ notes: { dropped: 'x' } }`
+- **THEN** `eachImage` rejects with the `TypeError` `The note "dropped" is reserved. Give drop to drop an image.`, and the task is `failed` with that text and writes nothing
+
+#### Scenario: Bytes that are not in the store
+
+- **WHEN** `bytes.get` gives no bytes for `H9`
+- **THEN** `eachImage` rejects with `The bytes of the image H9 are not in the store.`
+
+#### Scenario: A stop between two items
+
+- **WHEN** the signal of the task is aborted while `fn` works on the first of two items
+- **THEN** `eachImage` rejects with `The task was stopped.`, and `fn` is not called for the second item
+
+### Requirement: eachImage keeps a cache of results
+
+When the services of a run hold `images` (a cache and the digest of the script), `eachImage` SHALL look up each item that it does not pass in the cache. A hit SHALL NOT call `bytes.get` and SHALL NOT call `fn`. A miss SHALL call `fn` and SHALL store the result after the item is done.
+
+#### Scenario: The key
+
+- **WHEN** `eachImage` makes the key of an item
+- **THEN** the key is the exact JSON text of the script name, the digest, the event type of the mark, the index of the call of `eachImage` in the run, the media type, the hash of the input image, and the pairs of a prop name and its value, sorted by name, of each prop of the mark whose field is not of the type `image-list` and not of the type `component`
+
+#### Scenario: The calls of a hit
+
+- **WHEN** an item hits
+- **THEN** with a new image, `bytes.put` is called with the cached bytes; with no new image, no service is called
+
+#### Scenario: A call that rejects
+
+- **WHEN** an item fails
+- **THEN** the cache stores nothing for that item
+
+#### Scenario: The defaults of createImageCache
+
+- **WHEN** a caller makes a cache with `createImageCache()`
+- **THEN** it keeps at most 4096 values and 64 MiB of bytes, makes a value the most recent at each hit, removes the least recent values when a limit is passed, and does not keep a value whose bytes are larger than the byte limit
+
+#### Scenario: A second run with more images
+
+- **WHEN** a run of `Snap` called `fn` for `H1` and `H2`, and a later run of `Snap` with the same props, except a list `[H1, H2, H3, H4]` and a different `target`, calls `eachImage`
+- **THEN** `fn` and `bytes.get` are called only for `H3` and `H4`, and the result for `H1` and `H2` is the same as in the first run
+
+#### Scenario: A change of an option field
+
+- **WHEN** `palette` of the mark differs from the run that filled the cache
+- **THEN** each item misses, and `fn` is called for each item
+
+#### Scenario: Two calls in one run
+
+- **WHEN** one run calls `eachImage` two times on the same list with two different functions
+- **THEN** the second call does not get the results of the first call
+
+#### Scenario: A hit that puts the cached bytes
+
+- **WHEN** an item hits a value with a new image
+- **THEN** `bytes.put` is called with the cached bytes and the media type, and the item gets the hash that the put gives
+
+#### Scenario: No digest
+
+- **WHEN** the services of a run hold no `images`
+- **THEN** `fn` is called for each item that is not dropped, in each run
+
+#### Scenario: The limits
+
+- **WHEN** a cache with the limit of 2 values gets the values `K1`, `K2`, a hit of `K1`, and then `K3`
+- **THEN** the cache holds `K1` and `K3`, and not `K2`
+
+### Requirement: A replay never uses the cache of eachImage
+
+A rewind and a replay SHALL run no task, so they SHALL NOT call `fn` and SHALL NOT read or fill a cache of `eachImage`. They SHALL apply the recorded task results.
+
+#### Scenario: A rewind and a replay of a chain
+
+- **WHEN** a task of `Snap` that called `eachImage` ended, and a person rewinds the construct to before its mark and replays it to the input after its result
+- **THEN** no task starts, `fn` is not called, and the fields of the target are the fields after the recorded result
+
+### Requirement: The line of a run gives the counts of eachImage
+
+`runTask` SHALL count, over all calls of `eachImage` of a run, the calls of `fn` (`run`) and the hits (`cached`). A successful outcome of a run that called `eachImage` SHALL hold `images: { run, cached }`, and the task runner SHALL print these counts. The counts SHALL NOT be in the record or in the part `tasks`.
+
+#### Scenario: The form of the line
+
+- **WHEN** a run that called `eachImage` ends with success
+- **THEN** the runner prints `the task <event> of <component> ended (eachImage: <run> run, <cached> from the cache)` in place of `the task <event> of <component> ended`
+
+#### Scenario: A failed run
+
+- **WHEN** a run that called `eachImage` fails
+- **THEN** the runner prints the line with no counts
+
+#### Scenario: A run with hits
+
+- **WHEN** a task of `Snap` calls `eachImage` on 4 items, 2 of them hit, and its result applies
+- **THEN** the runner prints `the task changed of <Snap> ended (eachImage: 2 run, 2 from the cache)`, and the payload of `tasks/result` has no key `images`
+
+#### Scenario: A run with no eachImage
+
+- **WHEN** a task that does not call `eachImage` ends
+- **THEN** the runner prints `the task <event> of <component> ended`

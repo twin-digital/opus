@@ -8,21 +8,21 @@ Defines the product panel: the tool of the workbench page that lists the entitie
 
 ### Requirement: The page shows the product panel when a product is mounted
 
-When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. With no part `product`, the page SHALL NOT show it. The product panel SHALL read the parts `product` and `store` only, and SHALL NOT read the parts `constructs`, `bytes`, and `product-bytes`. It SHALL read `store` only for the model `Workbench` of the select `Model` and for the options of a `component` field of the workbench.
+When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. With no part `product`, the page SHALL NOT show it.
 
 #### Scenario: A workbench with the sample product
 
 - **WHEN** the workbench runs with the sample product mounted, and a web browser opens the page
-- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Product`, one entity in the list, and the assets section with `No assets yet.`
+- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Game`, one entity in the list, and the assets section with `No assets yet.`
 
 #### Scenario: A workbench with no product
 
 - **WHEN** the workbench runs with no product, and a web browser opens the page
-- **THEN** the page shows the app bar and the zero state, and no product panel
+- **THEN** the page shows the app bar and the zero state, and no product panel and no callout
 
 ### Requirement: The list shows each entity of the product
 
-The product panel SHALL show one item for each entity of the model of the panel, in the order of the entities. Each item SHALL show the name of the entity and the short form of its ID. The name SHALL be the labels of the component types of its components, in the order of the components, with a comma and a space between them. An entity with no component SHALL have the name `No components`. The short form SHALL be the first 10 characters of the ID.
+The product panel SHALL show one item for each entity of the model of the panel, in the order of the entities. Each item SHALL show the name of the entity (see "The name of an entity and the text of an asset") and the short form of its ID. The short form SHALL be the first 10 characters of the ID.
 
 #### Scenario: The sample entity
 
@@ -141,16 +141,26 @@ A commit in the text field of a `number` field SHALL send the value as a JSON nu
 #### Scenario: Text that is not a number
 
 - **WHEN** the designer types `ten` in the row `count` and presses Enter
-- **THEN** the page sends no input, the row shows `The value is not saved. Type a number.`, and the text field holds `ten`
+- **THEN** the page sends no input, the row shows `The value is not saved. Type a number.`, and the text field with the focus holds `ten`
 
 ### Requirement: A row shows the state of its change
 
-While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL keep the value of the designer and SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. After an accepted change, the row SHALL show the value of the model of the panel.
+While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. A text field SHALL keep the text of the designer. A text field with no focus is the exception. A check box and a select of a value SHALL show the value of the model of the panel. After an accepted change, the row SHALL show the value of the model of the panel. When a check box or a select of a value had the focus at the change, the focus SHALL return to it after the outcome. The focus SHALL stay on a different element that took it while the change waited.
 
 #### Scenario: The workbench does not run
 
-- **WHEN** the process of the workbench stopped, and the designer commits a new count
+- **WHEN** the process of the workbench stopped, and the designer types a new count and presses Enter
 - **THEN** the row shows `The value is not saved. The workbench does not run. Start it, and try again.`, and the text field keeps the new count
+
+#### Scenario: A refused check box
+
+- **WHEN** the check box of a `boolean` field is not checked, the designer checks it, and the workbench refuses the change
+- **THEN** the check box is not checked, and the row shows `The value is not saved.` and the reason
+
+#### Scenario: The focus after a refused choice
+
+- **WHEN** a select of a value has the focus, the designer selects a different option, and the workbench refuses the change
+- **THEN** the focus is on the select
 
 ### Requirement: Escape restores the value
 
@@ -387,44 +397,59 @@ While the part `update` of the stage link of `play` holds a fault, the item of t
 
 ### Requirement: The model of the panel and its store
 
-The model of the panel SHALL be the part `product` when the select `Model` is `Product`, and the part `store` when the select is `Workbench`. The store of the panel SHALL be `product` with `Product`, and `store` with `Workbench`. The model folder of the panel SHALL be the product folder with `Product`, and the model folder of the workbench with `Workbench`. In each requirement of the product panel, `<store>/<operation>` SHALL be the input of that operation to the store of the panel.
+The model of the panel SHALL be the part `product` when the select `Model` is `Game`, and the part `store` when the select is `Workbench (tools)`. The store of the panel SHALL be `product` with `Game`, and `store` with `Workbench (tools)`. The model folder of the panel SHALL be the product folder with `Game`, and the model folder of the workbench with `Workbench (tools)`. In each requirement of the product panel, `<store>/<operation>` SHALL be the input of that operation to the store of the panel.
 
 #### Scenario: A clear in the workbench model
 
-- **WHEN** the select `Model` is `Workbench`, and the designer presses the button `Clear target` of the `Generator` entity
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer presses the button `Clear target` of the `Generator` entity
 - **THEN** the page sends one `store/clear-field` input, and no `product/clear-field` input
 
 #### Scenario: A clear in the product model
 
-- **WHEN** the select `Model` is `Product`, and the designer presses the button `Clear count` of the sample entity
+- **WHEN** the select `Model` is `Game`, and the designer presses the button `Clear count` of the sample entity
 - **THEN** the page sends one `product/clear-field` input, and no `store/clear-field` input
 
 ### Requirement: The select Model selects the model of the panel
 
-The product panel SHALL show the select `Model` above the entity list, with the options `Product` and `Workbench`. The first value SHALL be `Product`. With `Product`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench`, they SHALL show the part `store`. A change of the select SHALL clear the selection of the entity.
+The product panel SHALL show the select `Model` above the entity list, with the options `Game` and `Workbench (tools)`. The first value SHALL be `Game`, also after a reload of the page. With `Game`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench (tools)`, they SHALL show the part `store`, and the panel SHALL show at its top a callout of the variant `warning` with the text `These are the entities of the workbench itself. A change here changes the tool and not the game.` With `Game`, the panel SHALL NOT show the callout. A change of the select SHALL clear the selection of the entity.
 
 #### Scenario: The workbench model
 
-- **WHEN** the designer selects `Workbench` in the select `Model`
+- **WHEN** the designer selects `Workbench (tools)` in the select `Model`
 - **THEN** the list shows each entity of the part `store`, and the inspector shows the zero state
 
 #### Scenario: Back to the product
 
-- **WHEN** an entity of the workbench is selected, and the designer selects `Product`
+- **WHEN** an entity of the workbench is selected, and the designer selects `Game`
 - **THEN** the list shows the entities of the part `product`, and no entity is selected
+
+#### Scenario: The callout of the workbench model
+
+- **WHEN** the designer selects `Workbench (tools)` in the select `Model`
+- **THEN** the panel shows at its top the callout `These are the entities of the workbench itself. A change here changes the tool and not the game.`
+
+#### Scenario: No callout with the model Game
+
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer selects `Game`
+- **THEN** the panel shows no callout
+
+#### Scenario: A reload of the page
+
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer reloads the page
+- **THEN** the select `Model` is `Game`, and the panel shows no callout
 
 #### Scenario: The assets of the workbench model
 
-- **WHEN** the workbench model has no asset, the product has one asset, and the designer selects `Workbench`
-- **THEN** the assets section shows `No assets yet.`, and after a change back to `Product` it shows the asset of the product
+- **WHEN** the workbench model has no asset, the product has one asset, and the designer selects `Workbench (tools)`
+- **THEN** the assets section shows `No assets yet.`, and after a change back to `Game` it shows the asset of the product
 
 ### Requirement: A change of the workbench model goes to the store store
 
-With the model `Workbench`, each change of the panel, other than an import of a file, SHALL send the input of the same operation to the store `store`: `store/set-field`, `store/clear-field`, `store/add-reference`, `store/remove-reference`, `store/set-entity-enabled`, or `store/set-component-enabled`. The hub SHALL record the input with the source of the input subsystem of the page, and a rewind of the workbench construct to the sequence number before it SHALL restore the value.
+With the model `Workbench (tools)`, each change of the panel, other than an import of a file, SHALL send the input of the same operation to the store `store`: `store/set-field`, `store/clear-field`, `store/add-reference`, `store/remove-reference`, `store/set-entity-enabled`, or `store/set-component-enabled`. The hub SHALL record the input with the source of the input subsystem of the page, and a rewind of the workbench construct to the sequence number before it SHALL restore the value.
 
 #### Scenario: A commit in the workbench model
 
-- **WHEN** the model is `Workbench`, and the designer commits a new value in a row
+- **WHEN** the model is `Workbench (tools)`, and the designer commits a new value in a row
 - **THEN** the page sends one `store/set-field` input, and no `product/set-field` input
 
 #### Scenario: An undo of a change of the workbench model
@@ -439,12 +464,12 @@ With the model `Workbench`, each change of the panel, other than an import of a 
 
 ### Requirement: A component field has a select of the components that meet its requirement
 
-A `component` field SHALL have a select with one option for each component that meets the requirement of the field: of the part `product` for a field of the product, and of the parts `store` and `product` for a field of the workbench, in two groups `Workbench` and `Product`. An option SHALL give the label of the component type, the short ID of the component, and its owner. A group with no option SHALL NOT show. A change of the select SHALL commit.
+A `component` field SHALL have a select with one option for each component that meets its requirement: of the part `product` for a field of the product, and of the parts `store` and `product` for a field of the workbench, in the groups `Workbench` and `Product`. An option SHALL give the component type label, the component short ID, and the owner: `in asset <asset text>`, or `in <entity name> · <entity short ID>`. A group with no option SHALL NOT show. A change of the select SHALL commit.
 
 #### Scenario: Only the components that meet the requirement
 
-- **WHEN** a field of the workbench requires `[{ "name": "image", "type": "bytes", "accept": "image/*" }]`, and the product has a `Sprite` component of an asset with an image field and a `Caption` component with a string field `image`
-- **THEN** the group `Product` of the select holds the option `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`, and no option of `Caption`, `Counter`, or `Color`
+- **WHEN** a field of the workbench requires `[{ "name": "image", "type": "bytes", "accept": "image/*" }]`, the product has a `Sprite` component of an asset with an image field and a `Caption` component with a string field `image`, and the part `product-asset-files` has no key for the asset
+- **THEN** the group `Product` of the select holds the option `Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c`, and no option of `Caption`, `Counter`, or `Color`
 
 #### Scenario: The row of a component field
 
@@ -496,7 +521,7 @@ When the panel shows the workbench model, and the hub refuses a change of the pa
 
 #### Scenario: A change of the prompt
 
-- **WHEN** the select `Model` is at `Workbench`, the target of `target` of the `Generator` component is gone, and the designer commits `c` in the row `prompt`
+- **WHEN** the select `Model` is at `Workbench (tools)`, the target of `target` of the `Generator` component is gone, and the designer commits `c` in the row `prompt`
 - **THEN** the row `prompt` shows the line `The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b.`, and the row `target` shows its reason line
 
 #### Scenario: The next change
@@ -529,7 +554,7 @@ A row of a `bytes` field SHALL have a text field of one line. A commit SHALL sen
 
 ### Requirement: An asset field has a select of the assets that meet its requirement
 
-The select of an `asset` field SHALL have one option for each asset of the model of the panel that has a component of the type `requires`, in the order of the model. With no `requires`, each asset SHALL be an option. The flag `enabled` SHALL NOT remove an option. The text of an option SHALL be the labels of the components of the asset, `·`, and the short ID of the asset. A selection SHALL send one `<store>/set-field` input with the ID of the asset.
+The select of an `asset` field SHALL have one option for each asset of the model of the panel that has a component of the type `requires`, in the order of the model. With no `requires`, each asset SHALL be an option. The flag `enabled` SHALL NOT remove an option. The text of an option SHALL be the text of the asset (see "The name of an entity and the text of an asset"). A selection SHALL send one `<store>/set-field` input with the ID of the asset.
 
 #### Scenario: A requirement
 
@@ -549,7 +574,7 @@ The select of an `asset` field SHALL have one option for each asset of the model
 #### Scenario: A refused selection
 
 - **WHEN** a different client removes the asset before the store applies the selection
-- **THEN** the row shows `The value is not saved.` and the problem of the store, the value of the field does not change, and the selected option of the select is disabled and shows the short ID of the removed asset
+- **THEN** the row shows `The value is not saved.` and the problem of the store, the value of the field does not change, and the select shows the value of the model of the panel
 
 #### Scenario: A choice after a refused selection
 
@@ -568,11 +593,11 @@ The select of an `asset` field SHALL have one option for each asset of the model
 
 ### Requirement: The assets section shows each asset of the model
 
-The product panel SHALL show an assets section below the entity list. The section SHALL show the assets of the model of the panel, in the order of the model, with the labels of its components, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
+The product panel SHALL show an assets section below the entity list. The section SHALL show the assets of the model of the panel, in the order of the model, with the label of the asset, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
 
 #### Scenario: One asset with two uses
 
-- **WHEN** two entities name the asset `ring` in an `asset` field
+- **WHEN** two entities name the asset `ring` in an `asset` field, and `ring` has only an `Image` component, no name, and no key in the part of the asset files
 - **THEN** the section shows one item with `Image`, the short ID of `ring`, its thumbnail, and `2 uses`
 
 #### Scenario: An asset that an asset names
@@ -602,7 +627,7 @@ The product panel SHALL show an assets section below the entity list. The sectio
 
 #### Scenario: The assets of the workbench with their images
 
-- **WHEN** the workbench model has two assets with an `Image` component, a client of the link sends `store/add-asset` for a third one, and the designer selects `Workbench`
+- **WHEN** the workbench model has two assets with an `Image` component, a client of the link sends `store/add-asset` for a third one, and the designer selects `Workbench (tools)`
 - **THEN** the section shows three items with a thumbnail each, in the order of the part `store`, with no reload
 
 #### Scenario: A candidate of two items
@@ -655,12 +680,12 @@ In the legend of each group of the inspector, the label of the component type SH
 
 #### Scenario: The workbench model
 
-- **WHEN** the select `Model` is `Workbench`, and the designer presses the label of a component type of the workbench in the inspector
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer presses the label of a component type of the workbench in the inspector
 - **THEN** the component type panel shows that type of the workbench
 
 ### Requirement: A list of assets has the list control of assets
 
-The list control of assets SHALL show one item for each shown ID of the value, in the order of the value, with the thumbnail of the asset, the labels of its components, its short ID, and a button `Remove`. Below the items, it SHALL show a select of the assets of the model of the panel that meet `requires` and that the list does not hold, and a button `Add`. An empty list SHALL show `empty list`, and an omitted field SHALL show `no value`. The flag `enabled` SHALL NOT remove an option.
+The list control of assets SHALL show one item for each shown ID of the value, in the order of the value, with the thumbnail of the asset, the text of the asset, and a button `Remove`. Below the items, it SHALL show a select of the assets of the model of the panel that meet `requires` and that the list does not hold, and a button `Add`. An empty list SHALL show `empty list`, and an omitted field SHALL show `no value`. The flag `enabled` SHALL NOT remove an option.
 
 #### Scenario: An asset-list field
 
@@ -688,7 +713,7 @@ The button `Add` of the list control of assets SHALL send one `<store>/add-refer
 
 #### Scenario: A candidate is added in the workbench model
 
-- **WHEN** the select `Model` is `Workbench`, and the designer selects `third` in the row `outputs` and activates `Add`
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer selects `third` in the row `outputs` and activates `Add`
 - **THEN** the hub applies one `store/add-reference` input with the ID of `third`, its source is `page-<hex>-input`, the row shows three items with `third` last, and the `state.json` of the model folder of the workbench holds the three IDs in that order
 
 #### Scenario: An add that the store refuses
@@ -707,12 +732,12 @@ A rewind of the workbench construct to the sequence number before a list input S
 
 ### Requirement: A list of images shows its images and notes
 
-The row of an `image-list` field SHALL show one item for each shown item of the value, in the order of the value. Each item SHALL show the image of its hash, the labels and the short ID of its candidate or `no candidate`, and each note as its name and its value, in the order of the names, or `no notes`. An empty list SHALL show `empty list`, and an omitted field SHALL show `no value`.
+The row of an `image-list` field SHALL show one item for each shown item of the value, in the order of the value. Each item SHALL show the image of its hash, the label and the short ID of its candidate (see "The label of an asset") or `no candidate`, and each note as its name and its value, in the order of the names, or `no notes`. An empty list SHALL show `empty list`, and an omitted field SHALL show `no value`.
 
 #### Scenario: Two items
 
 - **WHEN** the selected entity has the field `images` with two items: `H1` with the candidate `first` and no notes, and `H2` with no candidate and the notes `{ "dropped": "fills 40 %", "changed": 12 }`
-- **THEN** the row shows two items, the first with the image of `H1`, `Image · ` and the short ID of `first`, and `no notes`, and the second with the image of `H2`, `no candidate`, `changed 12`, and then `dropped fills 40 %`
+- **THEN** the row shows two items, the first with the image of `H1`, the label of `first` (`first`, the stem of its asset file `assets/first.png`), `·`, and the short ID of `first`, and `no notes`, and the second with the image of `H2`, `no candidate`, `changed 12`, and then `dropped fills 40 %`
 
 #### Scenario: An empty list
 
@@ -814,7 +839,7 @@ When the model of the panel holds more than `LIST_LIMIT` (8) assets, the assets 
 
 #### Scenario: Twenty-three assets
 
-- **WHEN** the workbench model holds 23 assets, and the designer selects `Workbench`
+- **WHEN** the workbench model holds 23 assets, and the designer selects `Workbench (tools)`
 - **THEN** the section shows the assets 16 to 23, the header number `23`, the text `8 of 23 shown`, and the button `Show all 23`
 
 #### Scenario: Eight assets
@@ -857,7 +882,7 @@ The assets section SHALL keep the state "all shown" or "last 8 shown" while the 
 
 #### Scenario: A change of the select Model
 
-- **WHEN** the section shows all 23 assets of the workbench model, and the designer selects `Product` and then `Workbench` again
+- **WHEN** the section shows all 23 assets of the workbench model, and the designer selects `Game` and then `Workbench (tools)` again
 - **THEN** the section shows the last 8 assets and `Show all 23`
 
 ### Requirement: The focus when the button of the assets section goes away
@@ -868,3 +893,143 @@ When the button of the long list of the assets section goes away while it has th
 
 - **WHEN** the button `Show the last 8 assets` has the focus, the button `Import PNG` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
 - **THEN** the section shows the 3 items and no button of a long list, and the focus is on the button `Import PNG`
+
+### Requirement: The inspector shows a waiting script on its component
+
+While `waiting` of the part `update` of the stage link of `play` holds an item, and the select `Model` is `Game`, each group of a component of the type of that item SHALL show a callout of the variant `warning` with the title `Script waits` and the text of the wait. The callout SHALL come after the checkbox `Enabled` of the group, and after the callout `Script error` when the group has both. With no stage link, no group SHALL show it.
+
+#### Scenario: The text of the wait
+
+- **WHEN** the script `Color` waits for the field `fld_22222222-2222-4222-8222-222222222222` of the prop `phase`, and the designer selects the sample entity
+- **THEN** the group of the `Color` component shows the callout `Script waits` with the text `The script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.`, and the group of the `Counter` component shows no callout
+
+#### Scenario: Two missing fields
+
+- **WHEN** the item of `Color` has the props `phase` and `speed` in `missing`
+- **THEN** the text names both clauses, joined with `, `, and the second sentence is `The component type Color does not have them.`
+
+#### Scenario: The wait ends
+
+- **WHEN** the callout shows, and a reload gives a prop map with no missing field
+- **THEN** the callout goes with no reload of the page
+
+### Requirement: The list marks the entity of a waiting script
+
+While `waiting` of the part `update` of the stage link of `play` holds an item, and the select `Model` is `Game`, the item of each entity with a component of the type of that item SHALL show the badge `Script waits` of the variant `warning`, after the name and after the badge `Script error` when the entity has both. The accessible name of the item SHALL hold the text of the badge.
+
+#### Scenario: The sample entity
+
+- **WHEN** the script `Color` waits
+- **THEN** the item `Counter, Color` shows the badge `SCRIPT WAITS`, and the accessible name of the item holds `Script waits`
+
+#### Scenario: The workbench model
+
+- **WHEN** the script `Color` waits, and the select `Model` is `Workbench (tools)`
+- **THEN** no item shows the badge `Script waits`
+
+### Requirement: The name field of an entity and of an asset
+
+The name field of an entity or of an asset SHALL be the first field, in the order of the components and then of the fields of each component type, that has the type `string`, the label `Name` (the case and the spaces at the ends of the label are ignored), and a value that is not empty after the spaces at its ends are removed. A disabled component SHALL count. The name SHALL be the value of the name field with no spaces at its ends.
+
+#### Scenario: A name of only spaces
+
+- **WHEN** the `Name` field of a `Room` component holds `   `
+- **THEN** the entity has the name `Room`
+
+#### Scenario: The label of the name field
+
+- **WHEN** a component type has a `string` field with the label `name` and a value `Hall`, and a `number` field with the label `Name`
+- **THEN** the name of the entity is `Hall`
+
+### Requirement: The name of an entity and the text of an asset
+
+The name of an entity SHALL be its name, or else the labels of the component types of its components, in the order of the components, with a comma and a space between them, or else `No components`. The text of an asset SHALL be its label, `·`, and its short ID, for example `iron-ring · a_5f0e1d2c`. A change of a field value or of the part of the asset files SHALL change the name and the text with no reload.
+
+#### Scenario: No name and no file
+
+- **WHEN** an entity has only a `Door` component with no name field, and an asset has only a `Palette` component with no `bytes` field
+- **THEN** the list shows the entity as `Door`, and the assets section shows the asset as `Palette`
+
+### Requirement: The label of an asset
+
+The label of an asset SHALL be its name, or else the stem of its first path in the part of the asset files of its store (`asset-files` for `store`, `product-asset-files` for `product`), or else the labels of the component types of its components, in their order, with a comma and a space between them, or else `Asset`. The stem SHALL be the file name of the path with no folder and no last extension, for example `iron-ring` for `assets/iron-ring.png`.
+
+#### Scenario: An imported picture
+
+- **WHEN** the designer imports `Gold Ring.png`, the import type has no value of a name field, and the storage subsystem writes `assets/gold-ring.png`
+- **THEN** the assets section shows the new asset with the label `gold-ring`, and the select of an `asset` field shows its option `gold-ring · <short ID>`
+
+#### Scenario: A rename of the asset file
+
+- **WHEN** the workbench stops, a person renames `assets/gold-ring.png` of the product to `assets/bridge.png` and changes its path in `asset-files.json`, and the workbench starts again
+- **THEN** the assets section shows the asset with the label `bridge`
+
+#### Scenario: A name wins over the file
+
+- **WHEN** a hand edit of `state.json` sets the `Name` field of the `Image` component of the asset of `assets/ring.png` to `Bright ring`
+- **THEN** the assets section shows `Bright ring` for the asset, and after a hand edit that removes the value, it shows `ring` again
+
+### Requirement: The places that show the name of an entity
+
+The panel SHALL use the name of an entity in the entity list, in the heading of the inspector, in the items and the options of a `reference-list` field, in the options of a `reference` field, and in the owner of an option of a `component` field.
+
+#### Scenario: Two rooms with names
+
+- **WHEN** the product has two entities with a `Room` component whose `Name` field holds `First room` and `Second room`
+- **THEN** the list shows the items `First room` and `Second room`, each with its short ID, and the inspector of the second shows the heading `Second room` and the group `Room`
+
+### Requirement: The places that show the label or the text of an asset
+
+The panel SHALL use the label or the text of an asset in the assets section, in the options of an `asset` field, in the items and the options of an `asset-list` field, in the candidate of an item of an `image-list` field, and in the owner of an option of a `component` field.
+
+#### Scenario: An asset as the owner of a component
+
+- **WHEN** an option of a `component` field is the `Sprite` component `c_9d8c7b6a` of the asset `a_5f0e1d2c` with the asset file `assets/hero.png`
+- **THEN** the option is `Sprite · c_9d8c7b6a in asset hero · a_5f0e1d2c`
+
+#### Scenario: The model Workbench (tools)
+
+- **WHEN** the designer selects `Workbench (tools)` in the select `Model`, and the workbench model has an asset with the asset file `assets/moon.png`
+- **THEN** the assets section shows the asset with the label `moon`
+
+### Requirement: The Remove buttons and the labels of component types
+
+The accessible name of each button `Remove` SHALL hold the same name or text as its item. The label of a component type SHALL stay in the legend of each group of the inspector, in the accessible name of each check box `Enabled` of a component, and at the start of each option of a `component` field.
+
+#### Scenario: The Remove button of a list of references
+
+- **WHEN** a `reference-list` field holds the ID of the room `First room`
+- **THEN** its button `Remove` has the accessible name `Remove First room · <short ID>`
+
+### Requirement: The parts that the product panel reads
+
+The product panel SHALL read the parts `product`, `store`, `product-asset-files`, and `asset-files` only, and SHALL NOT read the parts `constructs`, `bytes`, and `product-bytes`. It SHALL read `store` and `asset-files` only for the model `Workbench (tools)` of the select `Model` and for the options of a `component` field of the workbench. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
+
+#### Scenario: A part of the asset files that is not valid
+
+- **WHEN** the part `product-asset-files` is not valid, and an asset of the product has no name and only an `Image` component
+- **THEN** the assets section shows the asset with the label `Image`
+
+### Requirement: A text field with no focus shows the value of the model
+
+This requirement applies to the text field of each field type that takes text: `string`, `number`, and `bytes`. When a text is not saved, and the field does not have the focus, the field SHALL show the value of the model of the panel. The row SHALL then show `"<text>" is not saved.` and the reason, in an element with the role `alert`, where `<text>` is the text that is not saved, with a `\` before each `"` and each `\`. The alert SHALL stay until the next edit of the field or Escape in the field.
+
+#### Scenario: The focus leaves a text that is not a number
+
+- **WHEN** the row `count` holds `0`, and the designer types `abc` and clicks out of the field
+- **THEN** the text field shows `0`, the row shows `"abc" is not saved. Type a number.`, and the page sends no input
+
+#### Scenario: A refusal after the focus left
+
+- **WHEN** the designer types `ring.png` in the row of a `bytes` field, moves the focus out of the field, and the store refuses the text
+- **THEN** the text field shows the value of the model, and the row shows `"ring.png" is not saved.` and the problem of the store
+
+#### Scenario: Escape after the focus left
+
+- **WHEN** the row shows `"abc" is not saved. Type a number.`, and the designer presses Escape in the field
+- **THEN** the text field shows the value of the model, and the alert leaves
+
+#### Scenario: The next edit
+
+- **WHEN** the row shows `"abc" is not saved. Type a number.`, and the designer types `7` and presses Enter
+- **THEN** the alert leaves, and the page sends one `set-field` input with the number `7`

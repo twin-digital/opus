@@ -1,0 +1,10 @@
+{
+  "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+  "event": "player-input",
+  "actions": {
+    "move": {
+      "direction": { "left": ["ArrowLeft"], "right": ["ArrowRight"], "up": ["ArrowUp"], "down": ["ArrowDown"] }
+    },
+    "sword": { "button": ["Space"] }
+  }
+}

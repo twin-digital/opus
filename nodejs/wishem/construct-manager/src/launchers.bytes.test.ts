@@ -286,7 +286,7 @@ export default {
 
   it('answers 503 for a read that does not end, and frees its place', { timeout: TEST_MS }, async () => {
     const hold = makeHold()
-    const construct = await run({ readBytes: hold.readBytes, answerMs: 1500 })
+    const construct = await run({ readBytes: hold.readBytes, answerMs: 1500, pingMs: TEST_MS })
     const stuck = [get(construct, H1), get(construct, H1), get(construct, H1), get(construct, H1)]
     await hold.calls(4)
     for (const response of stuck) {
@@ -347,7 +347,7 @@ export default {
   it('answers a read that does not end with an error, and ignores its later end', { timeout: TEST_MS }, async () => {
     const hold = makeHold()
     const sends = Array.from({ length: 5 }, (_unused, index) => ({ request: index + 1, hash: hashOf(index + 1) }))
-    await run({ readBytes: hold.readBytes, answerMs: 1500, productScripts: await writeScripts(sends) })
+    await run({ readBytes: hold.readBytes, answerMs: 1500, pingMs: TEST_MS, productScripts: await writeScripts(sends) })
     await lineWhere(answerLine(1))
     expect(lines.find(answerLine(1))).toBe('ANSWER {"t":"bytes-answer","request":1,"error":true}')
     await hold.calls(5)

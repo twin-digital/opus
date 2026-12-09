@@ -114,6 +114,8 @@ Terms in each group are in alphabetical order.
 
 **Use**: A component of an entity or of an asset with an `asset` field that names an asset, with an `asset-list` field that names the asset in one of its items, or with an `image-list` field that names the asset as the `candidate` of one of its items. Each item of the list is one use, and each candidate of an item is one use. The assets section shows the number of uses of each asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
+**Waiting script** (**Agreed**, #1567): A script whose prop map names a field that its component type does not have. The components of that type get no event until the field comes back or a reload gives a prop map with no missing field. A wait is not a fault, and it does not pause the time. The part `update` holds the waiting scripts.
+
 ## Time
 
 **Bookmark**: A named point in a record. Rewind and replay use it as their target.
@@ -162,7 +164,17 @@ Terms in each group are in alphabetical order.
 
 ## Generated things
 
+**Batch size** (**Agreed**, the owner, 2026-11-29, #492): The number of images that one **Generate** of a **generator** makes, an integer from 1 to 8. The default is 1.
+
+**Candidate** (**Agreed**, the owner, 2026-11-29, #954): One result of a generator: a workbench asset with an image component and a **Generation component**. The generator keeps each candidate.
+
+**Generation component** (**Agreed**, the owner, 2026-11-29, #954): The component of a candidate that records how the image was made: the prompt, the settings, the service, the time, and the seed when the service gives one.
+
+**Generator** (**Agreed**, the owner, 2026-11-29, #954): A component of the workbench that asks an outside service for images, keeps each result as a **candidate**, and pushes a list into the next step. The product does not refer to the generator.
+
 **Hand edit**: A direct change by the designer to a generated thing, such as a drag. A save of a code file in a text editor is also a hand edit. The code storage sends it as an input.
+
+**List setting** (**Agreed**, the owner, 2026-11-29, #492): The setting of a **generator** that selects the list that it pushes into the next step: `this batch` or `all`. The default is `all`.
 
 **Managed execution** (**Proposed**): The work that the agent does around a run of an asset prompt: select the kind of reapply, find what the run affects, keep IDs, and report errors.
 
@@ -175,6 +187,8 @@ Terms in each group are in alphabetical order.
 **Regenerate** (**Proposed**): A reapply that makes the result again from the start.
 
 **Run**: One time that the agent carries out an asset prompt. A run produces things.
+
+**Select step** (**Agreed**, the owner, 2026-11-29, #492): A step that takes one image of a list and pushes it into an image.
 
 ## Checking
 
@@ -240,6 +254,8 @@ Terms in each group are in alphabetical order.
 
 **Input** (**Proposed**): Data that a subsystem sends to the hub to change state: a type and a payload. The type has the form `<subsystem>/<name>`, such as `store/set-field` or `time/advance`. The hub gives each input a sequence number and records its source.
 
+**Input map**: The file `<Name>.input.json` of a product views folder. It names one component type, one event, and the actions: which keys give which values of the event.
+
 **Input subsystem**: A subsystem that sends inputs to the hub. Only an input subsystem can send an input (**Proposed**). Examples: gamepad, keyboard, the clock.
 
 **Install state**: The field `install` of the part `packages`. Its status is `pending`, `running`, `installed`, `needed`, or `failed`. A change of a package or a request for an install sets `pending`. A hand edit of a package file sets `needed`. The package storage reports `running`, `installed`, and `failed`.
@@ -261,6 +277,8 @@ Terms in each group are in alphabetical order.
 **Path of a task** (**Proposed**, #1264): The list of the components of a chain of tasks, from the first task to the component of a task mark. The mark of a target that a **task result** wrote into has the path of that result and then the target. A mark of a different kind has its own component as its path. A path holds a component one time. A write into a component of the path is a cycle, and the entry of the task becomes `failed`.
 
 **PixiJS view** (**Proposed**): The kind of view that the PixiJS renderer runs: a file with a default export of `create` and `update`, and a sidecar of the kind `pixi`. A PixiJS view makes one display object for each component of its component type.
+
+**Player input subsystem**: The input subsystem of a page that reads the keys of the input maps and sends their values with `update/send`. `attachPlayerInput` of `renderer-react` provides it.
 
 **Port** (**Proposed**): The interface that an I/O subsystem uses to communicate with the hub. A port has three operations: `submit(input)` sends an input, `read()` gets the joined state, and `subscribe(listener)` gets the hub events. Only an input subsystem can use `submit`. A model subsystem gets no port. In the process of the hub, a port is direct calls.
 
@@ -292,7 +310,7 @@ Terms in each group are in alphabetical order.
 
 **Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access, and a task uses it with the `fetch` of its context. On Node.js 26, the workbench script process has no network. On Node.js 24, the permission model does not limit the network. The parent of the task process gives it the values of the declared secrets with each run, and applies the **secret guard** to its messages.
 
-**Task result** (**Proposed**, #949): The outcome of a task: the writes that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
+**Task result** (**Proposed**, #949): The outcome of a task: the writes and the new assets that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
 
 **Task runner** (**Proposed**, #949): The input and output subsystems that attach to a hub (`attachTaskRunner` of `update`). The runner starts each new task in a **task process**, passes the progress, enforces the time limit, and sends the **task result**. Each place attaches it before `update/start`: the script host in the workbench, `startProductConstruct` in a product construct, and `construct.mjs` in a build.
 
@@ -311,6 +329,8 @@ Terms in each group are in alphabetical order.
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
 
 **Play-test** (**Proposed**): A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
+
+**Read of the game** (**Proposed**): A call of the tool `readGame` of the agent. It gives the time, the values of the listed components, the held fault, and the waiting scripts of the product construct `play`, from one state. It sends no input.
 
 **Stored wish**: The text of the wish that made the script of a component type. It is in the key `wish` of the script sidecar, with the key `by` (`designer` or `agent`). The key `wishCode` of the sidecar holds the code mark: the hash of the stored wish and the code. The status of the script is `From wish` when the code mark agrees with the stored wish and the code, and `Hand-written` when it does not.
 

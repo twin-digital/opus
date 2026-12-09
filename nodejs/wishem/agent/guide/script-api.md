@@ -1,6 +1,6 @@
 # The script API
 
-A script is code that runs in a running product. A script has handlers. A handler runs for an event of a component, reads the props of the component, and returns the props that it changes. This topic gives the files of a script, the handlers, the context, the events, and the fault.
+A script is code that runs in a running product. A script has handlers. A handler runs for an event of a component, reads the props of the component, and returns the props that it changes. This topic gives the files of a script, the handlers, the context, the events, the fault, and the wait.
 
 ## The files of a script
 
@@ -66,13 +66,13 @@ Correct each problem of a check, and call `checkScript` again. Tell the designer
 - Keep no state at module level. Keep state in a field of the component.
 - A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
 - A script uses only the JavaScript APIs that Node.js 24 has. For example, it cannot use `Temporal`, `Uint8Array.fromBase64`, `Uint8Array.prototype.toBase64`, or `Map.prototype.getOrInsert`.
-- A script imports only files of its folder, types of `@thrashplay/wishem-scripts`, the value `task` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`). A package of `devDependencies` gives types only. To add a package, see the topic `packages`. A script imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. A `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, `// @ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, and the import of a declaration file (`.d.ts`) are problems. The rules for packages, Node.js modules, and paths out of the folder also apply to each JavaScript file of the folder (for example `.js`, `.mjs`, or `.cjs`) that the code imports or that Node.js loads for the code. The check reads the file that Node.js loads, for example `colors.js` beside `colors.ts`. The rules for the `.ts` path and for `with { type: 'json' }` apply only to the code file `<Name>.ts`. An import that loads a `.wasm` or `.node` file is a problem.
+- A script imports only files of its folder, types of `@thrashplay/wishem-scripts`, the value `task` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`). A package of `devDependencies` gives types only. To add a package, see the topic `packages`. A script imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. An `import` of a `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, `// @ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, and the import of a declaration file (`.d.ts`) are problems. The rules for packages, Node.js modules, and paths out of the folder also apply to each JavaScript file of the folder (for example `.js`, `.mjs`, or `.cjs`) that the code imports or that Node.js loads for the code. In each file of the folder, a value import of a `.js` path with a `.ts` file beside it (for example `./colors.js` with `colors.js` and `colors.ts`) is a problem: import the `.ts` path, or remove one of the two files. In a helper file, a value import or a `require` of a path that Node.js cannot load is also a problem, for example `./colors.js` with only `colors.ts`. In a helper file, a `require` that loads one file while the check reads the types of a different file is also a problem, for example `require('./colors')` with `colors.js` and `colors.ts`. An import that reaches a `node_modules` folder in the scripts folder is a problem: a script imports a package only from the `package.json` of its side. A link in the scripts folder is a problem. An import that loads a `.wasm` or `.node` file is a problem.
 - The generated types come from `./<Name>.script.gen.js` with `import type`. The check makes this file in memory, so it passes even when the file is not on the disk yet.
 - A script can read the files of its scripts folder, of the Wishem packages that it imports, and of the packages of its side. A script cannot write a file, start a process or a worker, or read the environment. Each of these attempts is a fault with the text `ERR_ACCESS_DENIED`.
 
 ## The events
 
-A script handles these events. A component gets at most one event for each input.
+A script handles these events. A component gets at most one event for each input. A component of a type whose script waits gets no event (see "A wait"). This exception applies to each statement in this topic that a component gets an event.
 
 | Event          | The handler runs when                                                                                                                                                 | `event`                                           |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -115,7 +115,7 @@ export default {
 
 ## The context
 
-The context has `event`, `self`, `random`, `ref`, and five lookups.
+The context has `event`, `self`, `random`, `ref`, and six lookups.
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends on the input and on the component, so a replay gives the same values.
@@ -125,8 +125,34 @@ The context has `event`, `self`, `random`, `ref`, and five lookups.
 - `components(entity, componentType)`: the components of one type of an entity, in order.
 - `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
 - `bytes(hash)`: the entry of the bytes of a content hash, or `undefined` when there is no entry. An entry has `mediaType`, `size`, and for an image `width` and `height`. For example, `context.bytes(props.image)?.width`.
+- `assetComponent(asset, componentType)`: the first enabled component of the type in the enabled asset with the ID, as `{ id, asset, componentType, fields }`, or `undefined`. `fields` holds the value of each field by its label. With two fields of one label, the first field gives the value. A field with no value has no key. It gives `undefined` for an asset that does not exist, is disabled, has no enabled component of the type, or is in a different model.
 
-The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
+`entity`, `component`, `components`, and `entitiesWith` give disabled entities and disabled components with their flag `enabled`. Each result of a lookup is frozen.
+
+This script copies the prompt of the image of an asset:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const IMAGE = 'ct_33333333-3333-4333-8333-333333333333'
+
+interface Props {
+  readonly picked: string | undefined
+  readonly prompt: string | undefined
+}
+
+const script: Script<Props> = {
+  changed: ({ picked }, { event, assetComponent }) => {
+    if (!event.props.includes('picked') || picked === undefined) {
+      return undefined
+    }
+    const value = assetComponent(picked, IMAGE)?.fields.prompt
+    return typeof value === 'string' ? { prompt: value } : undefined
+  },
+}
+
+export default script
+```
 
 This script counts the components of a type and starts with a random value:
 
@@ -154,7 +180,7 @@ A `component` field of a component names a target component. A requirement of th
 
 - `ref('target')` gives the props of the target, for example `{ image }`. It gives `undefined` when the field has no value or the reference is not valid. It reads the model after the writes of the handlers before it. `ref` with a prop that is not a `component` field is a fault.
 - The key `through` of the result writes into the target. It holds one object for each `component` prop, with one value for each name of the requirement. A value of `undefined` clears the field of the target. A handler can write only into the target of its own `component` props, and never into a different component. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`
-- `through` is a reserved name. A prop map cannot have a prop with the name `through`.
+- `through` and `newAssets` are each a reserved name. A prop map cannot have a prop with one of these names. Only the result of a task can hold the key `newAssets` (see the topic `tasks`). A handler that is not a task and returns it is a fault: `The key "newAssets" is only for the result of a task.`
 
 ```ts
 import type { Script } from '@thrashplay/wishem-scripts'
@@ -184,7 +210,7 @@ const script: Script<Props, never, Refs> = {
 export default script
 ```
 
-A write through a reference to an `image-list` field replaces the whole list of the target. To add an item, read the list with `ref` and write the old items and the new item. A requirement item of the type `image-list` matches only an `image-list` field. A list cannot go into a `bytes` field, and one image cannot go into a list. To fill a field of one image from a list, a select step must choose one item first.
+A write through a reference to an `image-list` field replaces the whole list of the target. To add an item, a script keeps its list in its own field, adds the new item to that list, and writes the list. It does not read the list of the target with `ref`. A requirement item of the type `image-list` matches only an `image-list` field. A list cannot go into a `bytes` field, and one image cannot go into a list. To fill a field of one image from a list, a select step must choose one item first.
 
 ```ts
 import type { Script } from '@thrashplay/wishem-scripts'
@@ -192,6 +218,7 @@ import type { Script } from '@thrashplay/wishem-scripts'
 interface Props {
   readonly target: string | undefined
   readonly image: string | undefined
+  readonly images: readonly Item[] | undefined
 }
 
 interface Item {
@@ -205,19 +232,20 @@ interface Refs {
 }
 
 const script: Script<Props, never, Refs> = {
-  changed: ({ image }, { event, ref }) => {
+  changed: ({ image, images }, { event }) => {
     if (!event.props.includes('image') || image === undefined) {
       return undefined
     }
     const push: Item = { image, notes: {} }
-    return { through: { target: { images: [...(ref('target')?.images ?? []), push] } } }
+    const all = [...(images ?? []), push]
+    return { images: all, through: { target: { images: all } } }
   },
 }
 
 export default script
 ```
 
-The writes of one input apply in the order of the handlers. In one result, the own props apply first, and then `through`, in the order of its keys. When two writes change one field, the last write gives the value. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target, in the input of the task result, with the names of the changed props in the order of the prop map. A task handler of the target gets a mark with the path of the chain: the path of the task result and then the target.
+The writes of one input apply in the order of the handlers. In one result, the own props apply first, and then `through`, in the order of its keys. The new assets of a task result apply before the own props (see the topic `tasks`). When two writes change one field, the last write gives the value. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target, in the input of the task result, with the names of the changed props in the order of the prop map. A task handler of the target gets a mark with the path of the chain: the path of the task result and then the target.
 
 A write through a reference that is not valid is an error of the handler. A reference is not valid when the field has no value, the target does not exist, or the target has no field for a name of the requirement.
 
@@ -226,15 +254,15 @@ A write through a reference that is not valid is an error of the handler. A refe
 
 ## The events that a change tool causes
 
-A change of the target `product` goes to the running product construct. The construct gives these events:
+A change of the target `product` goes to the running product construct. A component of a type whose script waits gets no event, in each case of this section (see "A wait"). For each other component, the construct gives these events:
 
-- `addEntity` and `addComponent`: `start` for each new component that is live. A new component that is disabled gets `start` when it is live the first time.
+- `addEntity` and `addComponent`: `start` for each new component that is live. A new component that is disabled gets `start` when it is live the first time. A component of a type whose script waits gets no `start` (see "A wait").
 - `addComponentType` and `addField`: no event for a component. The product construct gets the new definitions. A kept component gets `changed` only for a mapped prop whose value changed.
 - `removeEntity` and `removeComponent`: no event for a removed component.
 - `removeComponentType`: no event. The store refuses the removal while a component has the type, so no component of the type remains. The sidecar of its script stays.
-- `removeField`: the store clears the value of the removed field in each component of the type. A started live component that had a value gets `changed` for the prop that a sidecar maps to the removed field. The prop has no value then. The sidecar stays. The tool gives a warning for each sidecar that maps a prop to the removed field.
+- `removeField`: the store clears the value of the removed field in each component of the type. A script whose prop map names the removed field waits, so its components get no `changed` (see "A wait"). The sidecar stays. The tool gives a warning for each sidecar that maps a prop to the removed field.
 - `setField` and `clearField`: `changed` for a mapped prop, for a started live component. A field that no sidecar maps causes no event.
-- `setEnabled`: `enable` or `disable` for a started component, or `start` for a component that is live the first time.
+- `setEnabled`: `enable` or `disable` for a started component, or `start` for a component that is live the first time. A component of a type whose script waits gets no `start`, `enable`, or `disable`.
 - A component of an asset gets no event. An asset is not live.
 - `addAsset`, `removeAsset`, and a change of a component of an asset: no event, because an asset is not live.
 
@@ -261,3 +289,13 @@ A handler of `start` can fault in `update/start`. Resume then clears the fault, 
 A refused `update/start` shows as a fault too. The hub refuses `update/start` while a fault is held. The fault then has the event `update/start`, the script `update`, no entity, no component, and the text of the refusal as the message.
 
 Say a fault to the designer in plain words. Give the name of the script and the text of the message.
+
+## A wait
+
+A script waits while its prop map names a field that its component type does not have. For example, an undo can remove a field before it removes the code that uses the field. A wait is not a fault: the clock runs, and the other scripts run.
+
+- The product drops each event of the components of the type, also `start`, `reload`, a custom name, and an event that a fault held. It starts no task of the script. A dropped event does not come again.
+- The wait ends when the type has each mapped field again, or when a load gives a script whose prop map names no missing field.
+- The product construct prints one line for each new wait: `the script <name> waits for the field <field> of the prop "<prop>"`. For more missing fields, the clauses `the field <field> of the prop "<prop>"` follow, joined with `, `. The workbench prints this line for a workbench script.
+
+A component can get no `start`: a component that is added or enabled while the script waits, and each component of the type when the product starts. Such a component counts as started. `Stop` and `Run` do not help while the field is missing. The return of the field sends no `reload`. Follow the rule of "A new script in a running product": set the value in `reload` too, or let `time/advance` use a default for a missing value.

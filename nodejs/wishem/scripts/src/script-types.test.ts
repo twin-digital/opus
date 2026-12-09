@@ -389,6 +389,17 @@ export interface Refs {
       expect(existsSync(join(folder, 'Pipe.script.gen.ts'))).toBe(false)
     })
 
+    it('gives an error for a label that gives the reserved name of the new assets', async () => {
+      sidecar('Pipe', COUNTER)
+      const before = text('Pipe.script.json')
+      const result = await run([counter('New assets')])
+      expect(result.errors).toEqual([
+        `Pipe.script.json: the label of the field ${COUNT_FIELD} of the component type ${COUNTER} gives the reserved name "newAssets"`,
+      ])
+      expect(text('Pipe.script.json')).toBe(before)
+      expect(existsSync(join(folder, 'Pipe.script.gen.ts'))).toBe(false)
+    })
+
     it('gives an error for a label with no usable name, and writes no map and no file', async () => {
       sidecar('Count', COUNTER)
       const before = text('Count.script.json')

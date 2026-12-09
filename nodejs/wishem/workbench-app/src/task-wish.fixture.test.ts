@@ -8,12 +8,12 @@ import type { WishBoxScripts } from '../tests/wish-box-agent.js'
 const wishes = join(import.meta.dirname, '..', 'tests', 'fixtures', 'task-wish', 'wishes.json')
 
 describe('the fixture task-wish', () => {
-  it('writes the example of the topic tasks as its script', async () => {
-    const examples = [...(await readGuideTopic('tasks')).matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1])
+  it('writes the first example of the topic tasks as its script', async () => {
+    const example = /^```ts\n([\s\S]*?)^```$/m.exec(await readGuideTopic('tasks'))?.[1]
     const scripts = JSON.parse(readFileSync(wishes, 'utf8')) as WishBoxScripts
     const written = scripts['make a picture maker'].calls.filter((call) => call.tool === 'writeScript')
 
-    expect(examples).toHaveLength(1)
-    expect(written.map((call) => call.arguments.code)).toEqual(examples)
+    expect(example).toBeDefined()
+    expect(written.map((call) => call.arguments.code)).toEqual([example])
   })
 })

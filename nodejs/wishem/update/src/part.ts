@@ -1,4 +1,4 @@
-import type { ClearFieldPayload, Id, SetFieldPayload } from '@thrashplay/wishem-core'
+import type { ClearFieldPayload, Id, NewAsset, SetFieldPayload } from '@thrashplay/wishem-core'
 import type { CustomEvent, PropValue, ScriptEvent } from '@thrashplay/wishem-scripts'
 
 /**
@@ -29,6 +29,7 @@ export interface ScriptFault {
 export type StoreWrite = (
   | { readonly type: 'set-field'; readonly payload: SetFieldPayload }
   | { readonly type: 'clear-field'; readonly payload: ClearFieldPayload }
+  | { readonly type: 'add-asset'; readonly payload: { readonly asset: NewAsset } }
 ) & {
   /**
    * The name of the script of the handler that made the write.
@@ -74,6 +75,29 @@ export interface ReloadError {
 }
 
 /**
+ * One prop whose field the definition of the component type does not have.
+ */
+export interface MissingField {
+  readonly prop: string
+  readonly field: Id
+}
+
+/**
+ * A script that waits: its prop map names a field that its component type does not have. It gets no event.
+ */
+export interface WaitingScript {
+  /**
+   * The name of the script.
+   */
+  readonly script: string
+  readonly componentType: Id
+  /**
+   * In the order of the prop map.
+   */
+  readonly missing: readonly MissingField[]
+}
+
+/**
  * The part `update`.
  */
 export interface UpdatePart {
@@ -114,6 +138,10 @@ export interface UpdatePart {
    * The outcome of the task result of the last input, or `null`. `error` is `null` when the result applied.
    */
   readonly taskResult: TaskOutcomeRecord | null
+  /**
+   * The scripts that wait for a missing field, in the order of the script names.
+   */
+  readonly waiting: readonly WaitingScript[]
 }
 
 /**

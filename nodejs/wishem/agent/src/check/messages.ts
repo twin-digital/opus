@@ -1,4 +1,4 @@
-import type { CodeCheck, CodeRequest, ResolveRequest } from './problems.js'
+import type { CodeCheck, CodeRequest, FileAnswer, ResolveRequest } from './problems.js'
 
 /**
  * What the parent sends to the code check process, and what the main thread sends to its worker.
@@ -6,7 +6,7 @@ import type { CodeCheck, CodeRequest, ResolveRequest } from './problems.js'
 export type ToProcess =
   | { kind: 'check'; id: number; request: CodeRequest }
   | { kind: 'resolve'; id: number; request: ResolveRequest }
-  | { kind: 'files'; id: number; files: Record<string, string | true | null> }
+  | { kind: 'files'; id: number; files: Record<string, FileAnswer> }
 
 /**
  * What the worker sends to the main thread.

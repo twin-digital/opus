@@ -59,7 +59,7 @@ describe('RunBar', () => {
   })
 
   it('shows Run and Pause when the status is not Running or Paused', () => {
-    draw({ state: state({ status: 'Not running', readout: undefined }) })
+    draw({ state: state({ status: 'Stopped', readout: undefined }) })
     expect(labels()).toEqual(['Run', 'Pause', 'Step', 'Step back'])
   })
 
@@ -69,7 +69,7 @@ describe('RunBar', () => {
   })
 
   it('draws Run and Resume as maker buttons, and the others as neutral buttons', () => {
-    draw({ state: state({ status: 'Not running' }) })
+    draw({ state: state({ status: 'Stopped' }) })
     expect(buttons()[0]?.classList.contains('bg-maker')).toBe(true)
     draw()
     expect(buttons()[1]?.classList.contains('bg-maker')).toBe(true)
@@ -89,7 +89,6 @@ describe('RunBar', () => {
     ['Running', 'text-success-text'],
     ['Paused', 'text-warning-text'],
     ['Failed', 'text-danger-text'],
-    ['Not running', 'text-fg-muted'],
     ['Starting', 'text-fg-muted'],
     ['Stopped', 'text-fg-muted'],
   ] as const)('shows the status %s in %s', (status, name) => {

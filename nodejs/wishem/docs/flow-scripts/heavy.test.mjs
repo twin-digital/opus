@@ -368,8 +368,21 @@ const workerLimit = async (slots, { env = {}, args = [], prefix = [], strip = []
 
 test('the worker limit is the CPU count divided by the number of heavy slots, rounded down', async () => {
   for (const slots of [1, 3, 4]) {
-    assert.equal(await workerLimit(slots), String(Math.max(1, Math.floor(availableParallelism() / slots))))
+    assert.equal(await workerLimit(slots), String(Math.min(8, Math.max(1, Math.floor(availableParallelism() / slots)))))
   }
+})
+
+test('the worker limit is at most 8', async (t) => {
+  const list = /Cpus_allowed_list:\s*(\S+)/.exec(readFileSync('/proc/self/status', 'utf8'))[1]
+  const cpus = list.split(',').flatMap((range) => {
+    const [from, to = from] = range.split('-').map(Number)
+    return Array.from({ length: to - from + 1 }, (_, index) => from + index)
+  })
+  if (cpus.length < 24) return t.skip('needs 24 CPUs')
+  const prefix = ['taskset', '-c', cpus.slice(0, 24).join(',')]
+  assert.equal(await workerLimit(2, { prefix }), '8')
+  assert.equal(await workerLimit(3, { prefix }), '8')
+  assert.equal(await workerLimit(4, { prefix }), '6')
 })
 
 test('a division with a remainder rounds the worker limit down', async (t) => {
@@ -388,7 +401,7 @@ test('the worker limit is at least 1', async () => {
 })
 
 test('a node process that loses the variable gets the limit again, as under the strict mode of turbo', async () => {
-  const limit = String(Math.max(1, Math.floor(availableParallelism() / 3)))
+  const limit = String(Math.min(8, Math.max(1, Math.floor(availableParallelism() / 3))))
   const strip = ['env', '-u', 'VITEST_MAX_WORKERS']
   assert.equal(await workerLimit(3, { strip }), limit)
   assert.equal(await workerLimit(3, { strip, env: { VITEST_MAX_WORKERS: '2' } }), '2')

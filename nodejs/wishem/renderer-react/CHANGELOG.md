@@ -1,5 +1,15 @@
 # @thrashplay/wishem-renderer-react
 
+## 0.3.1
+
+### Patch Changes
+
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

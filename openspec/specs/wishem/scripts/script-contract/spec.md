@@ -29,7 +29,7 @@ A script SHALL be two files in one folder: the code file `<Name>.ts` and the sid
 
 ### Requirement: The sidecar of a script holds its component type and its prop map
 
-A script sidecar SHALL be a JSON object with the text `componentType` and the prop map `props`, in the form of the prop map of a view sidecar: each name matches `^[A-Za-z][A-Za-z0-9]*$`, and each value is the text of a field ID. A sidecar with no `props` SHALL be an error that tells the person to run the generator. Other keys, except `secrets`, SHALL be ignored. The name `through` SHALL be reserved: a prop map that holds it SHALL be an error.
+A script sidecar SHALL be a JSON object with the text `componentType` and the prop map `props`, in the form of the prop map of a view sidecar: each name matches `^[A-Za-z][A-Za-z0-9]*$`, and each value is the text of a field ID. A sidecar with no `props` SHALL be an error that tells the person to run the generator. Other keys, except `secrets`, SHALL be ignored. The names `through` and `newAssets` SHALL be reserved: a prop map that holds one of them SHALL be an error.
 
 #### Scenario: A correct sidecar
 
@@ -50,6 +50,11 @@ A script sidecar SHALL be a JSON object with the text `componentType` and the pr
 
 - **WHEN** the prop map of `Color.script.json` holds the name `through`
 - **THEN** the load fails with the error `Color.script.json: the prop map has the reserved name "through"`
+
+#### Scenario: The reserved name of the new assets
+
+- **WHEN** the prop map of `Color.script.json` holds the name `newAssets`
+- **THEN** the load fails with the error `Color.script.json: the prop map has the reserved name "newAssets"`
 
 ### Requirement: A component type has one script or none
 
@@ -370,7 +375,7 @@ The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API. The tes
 
 ### Requirement: The generator writes the prop map of a new script sidecar
 
-When a script sidecar has no `props` and its component type has a definition, the generator SHALL write the prop map from the labels of the fields, with the rule of the view sidecars, and SHALL keep the other keys of the sidecar. It SHALL NOT change a prop map that exists. A label that gives no usable name SHALL be an error, and the generator SHALL write no map for that sidecar. A label that gives the reserved name `through` SHALL be a label that gives no usable name.
+When a script sidecar has no `props` and its component type has a definition, the generator SHALL write the prop map from the labels of the fields, with the rule of the view sidecars, and SHALL keep the other keys of the sidecar. It SHALL NOT change a prop map that exists. A label that gives no usable name SHALL be an error, and the generator SHALL write no map for that sidecar. A label that gives the reserved name `through` or `newAssets` SHALL be a label that gives no usable name.
 
 #### Scenario: A new sidecar
 
@@ -386,6 +391,11 @@ When a script sidecar has no `props` and its component type has a definition, th
 
 - **WHEN** `Pipe.script.json` holds only its component type, and its definition has a field with the label `Through`
 - **THEN** the generator writes no map for `Pipe.script.json`, and the result gives the error that the label of that field gives the reserved name `through`
+
+#### Scenario: A label that gives the reserved name of the new assets
+
+- **WHEN** `Pipe.script.json` holds only its component type, and its definition has a field with the label `New assets`
+- **THEN** the generator writes no map for `Pipe.script.json`, and the result gives the error that the label of that field gives the reserved name `newAssets`
 
 ### Requirement: The generate script of the workbench writes the types of the scripts of a folder
 
@@ -1204,3 +1214,85 @@ The types of a task SHALL give the `fetch` of its context as `TaskFetch`: the in
 
 - **WHEN** a pure handler calls `context.fetch(url)`
 - **THEN** the type check gives a problem for `fetch`
+
+### Requirement: The types of a task result give new assets
+
+The result of a task SHALL be able to hold `newAssets` beside its props and `through` (see `wishem/update/tasks`). The root entry of `@thrashplay/wishem-scripts` SHALL export the types `TaskResult`, `ResultAsset`, and `ResultAssetComponent`. A task SHALL return `TaskResult<P, R>`: `HandlerResult<P, R>` with the optional key `newAssets`. `HandlerResult` SHALL NOT have the key `newAssets`. `TaskContext` SHALL have `newId(kind: 'asset' | 'component'): string`, and `ScriptContext` SHALL NOT have it.
+
+#### Scenario: A task with a new asset
+
+- **WHEN** a script has `generate: task(async (props, { newId }) => ({ newAssets: [{ id: newId('asset'), components: [{ id: newId('component'), type: IMAGE, fields: { [F_IMAGE]: hash } }] }] }))` with `satisfies Handlers<'generate'>`
+- **THEN** the type check passes
+
+#### Scenario: A task of a script with untyped props
+
+- **WHEN** a script of the type `Script` with no type parameter for its props has a task that returns `{ newAssets: [{ id: newId('asset'), components: [] }] }`
+- **THEN** the type check passes
+
+#### Scenario: A pure handler with a new asset
+
+- **WHEN** a script has `const result: HandlerResult<Props> = { newAssets: [] }`
+- **THEN** the type check fails
+
+#### Scenario: A wrong form of a new asset
+
+- **WHEN** a task returns a new asset with no `components`, or with `product: 'yes'`
+- **THEN** the type check fails
+
+### Requirement: The types of eachImage
+
+`@thrashplay/wishem-scripts` SHALL export the types `ImageListItem`, `ImageResult`, `EachImageOptions`, and `EachImage` of the design. `TaskContext` SHALL have the member `eachImage` of the type `EachImage`. `ImageListItem` SHALL be the item type of the generated `Props` of an `image-list` field, so a prop of that type is a valid first argument, and the result is a valid value of an `image-list` field in a write through a reference. The context of a pure handler SHALL have no `eachImage`.
+
+#### Scenario: A task that pushes a list
+
+- **WHEN** a script has `changed: task(async ({ images }, { eachImage }) => ({ through: { target: { images: await eachImage(images, () => ({ notes: { seen: true } })) } } }))` with `Script<Props, never, Refs>`, where `images` and `target.images` have the list type of the items
+- **THEN** the type check passes
+
+#### Scenario: A result with a hash for an image
+
+- **WHEN** the function of `eachImage` returns `{ image: 'H1' }`
+- **THEN** the type check fails
+
+#### Scenario: A pure handler
+
+- **WHEN** a handler that is not a task reads `eachImage` of its context
+- **THEN** the type check fails
+
+### Requirement: The context gives a component of an asset
+
+The context of a handler and of a task SHALL give the lookup `assetComponent(asset, componentType)`. It SHALL give the first enabled component of that type in the enabled asset with that ID, from the assets of the model of the store of the script, with the writes of the earlier handlers of the same input. The result SHALL be frozen and SHALL hold `id`, `asset`, `componentType`, and `fields`: the value of each field by its label, with the first field of each label.
+
+#### Scenario: The image of a candidate
+
+- **WHEN** the workbench has the asset `A` with an `Image` component `C` whose field `bytes` holds `H1` and whose field `prompt` holds `a small red fox`, and a task of the workbench calls `assetComponent(A, <Image>)`
+- **THEN** the result is `{ id: C, asset: A, componentType: <Image>, fields: { bytes: H1, prompt: 'a small red fox' } }`, and the result and its `fields` are frozen
+
+#### Scenario: A pure handler reads a component of an asset
+
+- **WHEN** a `changed` handler calls `assetComponent` with the ID of an asset of its model that has an enabled component of the type
+- **THEN** the handler gets the frozen result
+
+#### Scenario: A field with no value
+
+- **WHEN** the `Image` type has the field `prompt`, and the component of the asset has no value for it
+- **THEN** `fields` has no key `prompt`
+
+#### Scenario: No value
+
+- **WHEN** a handler calls `assetComponent` with the ID of no asset, of a disabled asset, or of an asset with no enabled component of the type
+- **THEN** the result is `undefined`, and the lookup throws no error
+
+#### Scenario: Two fields with one label
+
+- **WHEN** the type has two fields with the label `prompt`
+- **THEN** `fields.prompt` is the value of the first of them
+
+#### Scenario: An asset of a different model
+
+- **WHEN** a task of the workbench calls `assetComponent` with the ID of an asset of the product
+- **THEN** the result is `undefined`
+
+#### Scenario: A candidate of an earlier task result
+
+- **WHEN** a task result adds the asset `A`, and a later task of the workbench calls `assetComponent(A, <Image>)`
+- **THEN** the result gives the component of `A`

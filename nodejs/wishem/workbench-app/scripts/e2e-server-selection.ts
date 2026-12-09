@@ -1,4 +1,5 @@
 // Selects the e2e servers that a run of the browser tests starts. `playwright.config.ts` calls `serverNames`.
+import { execFileSync } from 'node:child_process'
 
 /**
  * A Playwright project and the names of the servers that its tests use.
@@ -43,16 +44,66 @@ const agrees = (filter: string, name: string) =>
   ).test(name)
 
 /**
+ * The project names in the output of `playwright test --list`.
+ *
+ * @example
+ * listedProjects('Listing tests:\n  [run] › run.guide.spec.ts:1:1 › x\n') // ['run']
+ */
+export const listedProjects = (output: string): string[] => [
+  ...new Set([...output.matchAll(/^\s+\[([^\]]+)\] › /gm)].map((match) => match[1])),
+]
+
+/**
+ * The output of a Node.js process that lists tests, or `undefined` when the process fails. Throws, and kills the process,
+ * when it does not end in `timeoutMs`.
+ *
+ * @example
+ * listOutput(['cli.js', 'test', '--list'], process.env, 30_000)
+ */
+export const listOutput = (args: readonly string[], env: NodeJS.ProcessEnv, timeoutMs: number): string | undefined => {
+  try {
+    return execFileSync(process.execPath, args, {
+      encoding: 'utf8',
+      env,
+      killSignal: 'SIGKILL',
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: timeoutMs,
+    })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+      throw new Error(`the list of the tests did not end in ${String(timeoutMs)} ms`, { cause: error })
+    }
+    return undefined
+  }
+}
+
+/**
+ * Tells if a command selects tests with a shard, a file, a title, or an earlier result. A command in UI mode does not,
+ * because it cannot list.
+ */
+const selectsTests = (argv: readonly string[]) => {
+  const at = argv.indexOf('test')
+  const args = at === -1 ? [] : argv.slice(at + 1)
+  return (
+    !args.some((arg) => arg.startsWith('--ui')) &&
+    args.some((arg) => !arg.startsWith('--') || /^--(shard|grep|last-failed|only-changed)(=|$)/.test(arg))
+  )
+}
+
+/**
  * The names of the servers of a run, or `undefined` for each server.
  *
  * - `WISHEM_E2E_SERVERS` (names separated by commas) gives the exact list.
+ * - A command that selects tests gets the servers of the projects that `list` gives: the projects of those tests.
  * - A command with `--project` gets the servers of the projects that the option selects.
+ * - An empty list counts as no list, unless the command has `--list`.
  * - Each other command gets each server.
  */
 export const serverNames = (
   argv: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
   projects: readonly ProjectServers[],
+  list?: () => readonly string[] | undefined,
 ): readonly string[] | undefined => {
   const named = (env.WISHEM_E2E_SERVERS ?? '')
     .split(',')
@@ -61,10 +112,14 @@ export const serverNames = (
   if (named.length > 0) {
     return named
   }
+  const found = selectsTests(argv) ? list?.() : undefined
+  const listed = found?.length === 0 && !argv.includes('--list') ? undefined : found
   const filters = projectFilters(argv)
-  if (filters.length === 0) {
+  if (listed === undefined && filters.length === 0) {
     return undefined
   }
-  const selected = projects.filter((project) => filters.some((filter) => agrees(filter, project.name)))
+  const selected = projects.filter((project) =>
+    listed ? listed.includes(project.name) : filters.some((filter) => agrees(filter, project.name)),
+  )
   return [...new Set(selected.flatMap((project) => project.servers))]
 }

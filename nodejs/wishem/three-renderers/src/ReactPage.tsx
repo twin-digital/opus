@@ -1,9 +1,9 @@
 import type { WebSocketLike } from '@thrashplay/wishem-hub'
 import { connectLink } from '@thrashplay/wishem-hub'
 import type { Port } from '@thrashplay/wishem-hub'
-import { Renderer } from '@thrashplay/wishem-renderer-react'
+import { guardViews, Renderer } from '@thrashplay/wishem-renderer-react'
 import type { ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { statusText } from './status.js'
 import type { LinkStatus } from './status.js'
 
@@ -38,6 +38,8 @@ interface PageState {
 export const ReactPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs }: ReactPageProps) => {
   const [state, setState] = useState<PageState>({ status: { state: 'connecting' }, port: undefined })
 
+  const guarded = useMemo(() => guardViews(views), [views])
+
   useEffect(() => {
     let link = 0
     const client = connectLink({
@@ -67,8 +69,8 @@ export const ReactPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs }
 
   return (
     <>
-      <div id='box' role='img' aria-label='The color of the construct'>
-        {state.port && <Renderer port={state.port} views={views} />}
+      <div id='box' role='group' aria-label='The color of the construct'>
+        {state.port && <Renderer port={state.port} views={guarded} />}
       </div>
       <p id='status' role='status'>
         {statusText(state.status)}

@@ -1,5 +1,24 @@
 # @thrashplay/wishem-bench
 
+## 0.1.1
+
+### Patch Changes
+
+- 7493d98: The tick case and the frame case read the writes of fields only.
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-update@0.4.0
+  - @thrashplay/wishem-construct-manager@0.4.0
+  - @thrashplay/wishem-renderer-react@0.3.1
+
 ## 0.1.0
 
 ### Minor Changes

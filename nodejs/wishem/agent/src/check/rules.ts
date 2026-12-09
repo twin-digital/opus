@@ -4,6 +4,7 @@ import { packageNameOf, type ScriptPackages } from '@thrashplay/wishem-scripts/n
 import ts from 'typescript'
 import { isAssetPath } from './assets.js'
 import { findNoCheck, PERMITTED_PACKAGES } from './host.js'
+import { targetOf } from './node-load.js'
 import type { CodeKind, CodeProblem } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
 
@@ -231,6 +232,80 @@ const relativeSpecifier = (from: string, path: string): string => {
  */
 export const isDeclarationPath = (path: string): boolean => /\.d\.(?:[cm]ts|(?:[^/]*\.)?ts)$/.test(path)
 
+const exists = (path: string, lookup: (path: string) => Answer): boolean => {
+  const answer = lookup(path)
+  return typeof answer === 'string' || answer === true
+}
+
+const twinOf = (stem: string, lookup: (path: string) => Answer): string | undefined =>
+  [`${stem}.ts`, `${stem}.tsx`].find((path) => exists(path, lookup))
+
+/**
+ * The text for a value import of a `.js` or `.jsx` file that has a `.ts` or `.tsx` file beside it.
+ */
+const twinMessage = (specifier: string, from: string, lookup: (path: string) => Answer): string | undefined => {
+  const named = posix.normalize(posix.join(posix.dirname(from), specifier))
+  const stem = /^(.*)\.jsx?$/.exec(named)?.[1]
+  const twin = stem !== undefined && exists(named, lookup) ? twinOf(stem, lookup) : undefined
+  if (twin === undefined) {
+    return undefined
+  }
+  const other = relativeSpecifier(from, twin)
+  return `"${specifier}" has the file "${other}" beside it: Node.js loads "${specifier}", and the check reads the types of "${other}". Import "${other}", or remove one of the two files.`
+}
+
+/**
+ * The text for a value import of a helper file that Node.js does not load as the check reads it.
+ */
+const helperMessage = (
+  { specifier, isRequire, hasJsonAttribute }: Site,
+  from: string,
+  lookup: (path: string) => Answer,
+): string | undefined => {
+  const twin = twinMessage(specifier, from, lookup)
+  if (twin !== undefined) {
+    return twin
+  }
+  const read = resolveRelative(specifier, from, 'script', lookup)
+  if (read.kind !== 'found' || isDeclarationPath(read.path)) {
+    return undefined
+  }
+  const target = targetOf({ specifier, isRequire }, from, lookup)
+  // An `import` names one file, so only a `require` can load another one.
+  if (target.kind === 'none' || (!isRequire && target.kind === 'file')) {
+    return loadMessage(specifier, from, read.path, lookup, hasJsonAttribute)
+  }
+  if (target.kind !== 'file' || target.path === read.path) {
+    return undefined
+  }
+  const loaded = relativeSpecifier(from, target.path)
+  const other = relativeSpecifier(from, read.path)
+  return `"${specifier}" loads "${loaded}", and the check reads the types of "${other}". Import "${other}", or remove one of the two files.`
+}
+
+/**
+ * The problems of the value imports of a helper file of a script for the load of Node.js.
+ */
+export const helperLoadProblems = (
+  lookup: (path: string) => Answer,
+  path: string,
+  shown: string,
+  text: string,
+): CodeProblem[] => {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, false)
+  return sitesOf(file).flatMap((site) => {
+    if (!site.isValue || !isRelativeSpecifier(site.specifier)) {
+      return []
+    }
+    const message = helperMessage(site, path, lookup)
+    if (message === undefined) {
+      return []
+    }
+    const { line, character } = file.getLineAndCharacterOfPosition(site.literal.getStart(file))
+    return [{ file: shown, message, line: line + 1, column: character + 1 }]
+  })
+}
+
 /**
  * The comments that TypeScript obeys as `@ts-ignore` or `@ts-expect-error` (`commentDirectives` is not in the public
  * types).
@@ -361,7 +436,10 @@ export const javaScriptProblems = (
       return problem(`The file "${specifier}" is out of the folder.`)
     }
     if (isRelative) {
-      return result?.kind === 'missing' ? notFound() : []
+      // Node.js can load a file that has no types.
+      const target = targetOf(site, path, input.lookup)
+      const isLoaded = target.kind === 'file' && (site.isRequire === true || /\.[cm]?js$/.test(target.path))
+      return result?.kind === 'missing' && !isLoaded ? notFound() : []
     }
     const broken = rule.problemOf(site)
     if (broken) {
@@ -480,6 +558,10 @@ const loadMessage = (
   lookup: (path: string) => Answer,
   hasJsonAttribute: boolean,
 ): string | undefined => {
+  const twin = twinMessage(specifier, from, lookup)
+  if (twin !== undefined) {
+    return twin
+  }
   const named = posix.normalize(posix.join(posix.dirname(from), specifier))
   const namedAnswer = lookup(named)
   const target = typeof namedAnswer === 'string' && named !== resolved ? named : resolved

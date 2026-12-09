@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import * as api from './index.js'
+import type { ResultAsset, ResultAssetComponent, TaskResult } from './index.js'
 
 describe('the root entry', () => {
   it('gives the values of the contract of a script', () => {
@@ -18,6 +19,7 @@ describe('the root entry', () => {
         'createLookups',
         'codeMark',
         'createRandom',
+        'deniedPackage',
         'errorText',
         'eventValuesProblem',
         'isCustomEventName',
@@ -37,6 +39,13 @@ describe('the root entry', () => {
   })
 
   it('gives the reserved prop names', () => {
-    expect([...api.SCRIPT_RESERVED_PROP_NAMES]).toEqual(['through'])
+    expect([...api.SCRIPT_RESERVED_PROP_NAMES]).toEqual(['through', 'newAssets'])
+  })
+
+  it('gives the types of a task result', () => {
+    expectTypeOf<ResultAsset['components']>().toEqualTypeOf<readonly ResultAssetComponent[]>()
+    expectTypeOf<TaskResult<{ readonly title: string }>['newAssets']>().toEqualTypeOf<
+      readonly ResultAsset[] | undefined
+    >()
   })
 })
