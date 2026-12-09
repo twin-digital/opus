@@ -121,6 +121,18 @@ describe('checkProductScripts', () => {
     },
   )
 
+  it('applies answerMs to a child process that loads a code file', { timeout: 30000 }, async () => {
+    const folder = await write({
+      'Thing.script.json': SIDECAR,
+      'Thing.ts': 'await new Promise(() => undefined)\nexport default {}\n',
+    })
+    expect(await within(checkProductScripts(folder, { answerMs: 1000 }))).toEqual({
+      ok: false,
+      reason: 'load',
+      message: 'The check did not end in 1 second.',
+    })
+  })
+
   it(
     'gives each output line of the child to onLine, from a process that is not the test',
     {

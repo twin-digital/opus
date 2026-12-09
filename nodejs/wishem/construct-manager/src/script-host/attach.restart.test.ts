@@ -126,7 +126,11 @@ describe('the restart of the workbench script process', () => {
   /**
    * Starts a workbench whose scripts folder is in a project with the packages.
    */
-  const open = async (first: string, packages: readonly LayoutPackage[] = [], options: { code?: boolean } = {}) => {
+  const open = async (
+    first: string,
+    packages: readonly LayoutPackage[] = [],
+    options: { code?: boolean; readPathsLimit?: number } = {},
+  ) => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-attach-restart-')))
     roots.push(root)
     await makeLayout(root, packages)
@@ -143,6 +147,7 @@ describe('the restart of the workbench script process', () => {
     const released = deferred()
     releases.push(released.resolve)
     let restarts = 0
+    let loads = 0
     // The mirror stands for the code storage: it writes the files of the part `code` to the disk.
     const files: CodePart = { 'scripts/AppBar.script.json': SIDECAR, 'scripts/AppBar.ts': first }
     const written: string[] = []
@@ -181,6 +186,7 @@ describe('the restart of the workbench script process', () => {
       tasks: true,
       host: {
         startTimeoutMs: START_MS,
+        ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
         taskBytes: () =>
           Promise.resolve({
             put: async () => {
@@ -200,6 +206,9 @@ describe('the restart of the workbench script process', () => {
         },
         onRestart: () => {
           restarts += 1
+        },
+        onLoaded: () => {
+          loads += 1
         },
       },
     })
@@ -262,6 +271,7 @@ describe('the restart of the workbench script process', () => {
       reloads,
       scanAfter,
       restarts: () => restarts,
+      loads: () => loads,
       written,
       /**
        * Changes the code in the state, which the mirror writes, and waits for the line of the load of the version.
@@ -367,6 +377,71 @@ describe('the restart of the workbench script process', () => {
   )
 
   it(
+    'starts a new process for a changed version when the process reads each package of the store',
+    async () => {
+      const text = pngCode('bonus()')
+      const run = await open(text, [PNG], { readPathsLimit: 1 })
+      const { host } = run
+      expect(await run.rename()).toBe(7)
+      const old = host.pid
+      await rm(join(run.root, 'workbench', 'node_modules', 'png'))
+      await addPackage(run.root, { ...PNG, version: '2.0.0', code: 'export const bonus = () => 20\n' })
+      await run.write(text)
+
+      await run.lines.until((line) => line === 'wishem: the scripts are loaded again (version 1)')
+      expect(host.pid).not.toBe(old)
+      expect(restartLines(run.lines.items)).toEqual([`${RESTARTED}${String(host.pid)} to load png.`])
+      expect(run.restarts()).toBe(1)
+      expect(await run.rename()).toBe(20)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'keeps the process and reports the load for a version that an install returns to that of the process',
+    async () => {
+      const text = pngCode('bonus()')
+      const run = await open(text, [PNG])
+      const { host } = run
+      const old = host.pid
+      const link = join(run.root, 'workbench', 'node_modules', 'png')
+      await rm(link)
+      await addPackage(run.root, { ...PNG, version: '2.0.0', code: 'export const bonus = () => 20\n' })
+      await rm(link)
+      await addPackage(run.root, PNG)
+      const count = run.scans.items.length
+      await run.write(text)
+
+      await run.scanAfter(count, unchangedScan)
+      expect(host.pid).toBe(old)
+      expect(restartLines(run.lines.items)).toEqual([])
+      expect(run.restarts()).toBe(0)
+      expect(run.loads()).toBe(1)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'reports no load while a task runs, and reports the first load after the task',
+    async () => {
+      const run = await open(code('1'))
+      await run.task.start()
+      const during = run.scans.items.length
+      await run.write(code('2'))
+
+      await run.scanAfter(during, (scan) => scan.version === 2)
+      expect(run.loads()).toBe(0)
+
+      await run.task.release()
+      const after = run.scans.items.length
+      await run.write(code('3'))
+      await run.scanAfter(after, (scan) => scan.version === 3)
+      expect(run.loads()).toBe(1)
+    },
+    TEST_MS,
+  )
+
+  it(
     'keeps the process, submits nothing, and writes no line for a save with the same text',
     async () => {
       const run = await open(code('1'), [PNG])
@@ -436,6 +511,7 @@ describe('the restart of the workbench script process', () => {
       // No restart is tried.
       expect(run.lines.items.filter((line) => line.startsWith(FAILED))).toEqual([])
       expect(run.restarts()).toBe(0)
+      expect(run.loads()).toBe(0)
     },
     TEST_MS,
   )

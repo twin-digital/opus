@@ -192,7 +192,7 @@ The option `--product-scripts <folder>` SHALL name the folder of the scripts of 
 
 ### Requirement: The start script checks the product scripts in a child process
 
-The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. The script SHALL print each line that the child process writes to its standard output or its standard error, after the text `wishem: check: `. A check that gives no answer in 5 seconds SHALL fail, and its child process SHALL end.
+The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. The script SHALL print each line that the child process writes to its standard output or its standard error, after the text `wishem: check: `. A check SHALL fail when the child process does not start to load the scripts in 20 seconds, or gives no answer in 5 seconds after it starts to load them. The child process of a failed check SHALL end.
 
 #### Scenario: The script does not load a script
 
@@ -202,7 +202,7 @@ The `start` script SHALL load and check the scripts of `--product-scripts` in a 
 #### Scenario: A script that does not end at the check
 
 - **WHEN** a person runs the script with `--product-scripts` and a folder with a script that does not end when it loads
-- **THEN** at most 7 seconds later the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
+- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
 
 ### Requirement: The start script serves the tool server
 
@@ -449,17 +449,22 @@ With `--product`, the `start` script SHALL give the tool server the launcher of 
 
 ### Requirement: The script call-tools sends the calls of a guide topic
 
-The script `call-tools.ts` SHALL take `--topic <name>` with `--service <url>` in place of `--calls`. It SHALL send the calls of the section `The calls` of that guide topic, with each value from an earlier result as a reference, the code blocks of the topic in place of their placeholders, and the address of the fake image service replaced by `--service`.
+The script `call-tools.ts` SHALL take `--topic <name>` with `--service <url>` in place of `--calls`. It SHALL send the calls of the section `The calls` of that guide topic, with each value from an earlier result as a reference, each code block of the topic in place of the placeholder that names its section, and the address of the fake image service replaced by `--service`.
 
 #### Scenario: The calls of a topic
 
 - **WHEN** a person runs `call-tools.ts --topic generators --service http://127.0.0.1:5383/v2/create-image-pixen` with a product that has no image type
-- **THEN** the command prints 7 result lines, each with `: ok `, the workbench shows the generator, and its `service` field holds the URL of the option
+- **THEN** the command prints 10 result lines, each with `: ok `, the workbench shows the generator and the select step `Latest`, and the `service` field of the generator holds the URL of the option
 
 #### Scenario: A topic with no calls
 
 - **WHEN** a person runs `call-tools.ts --topic assets`, or gives `--topic` and `--calls` together, or `--topic` with no `--service`
 - **THEN** the command prints one line that names the problem, starts no workbench, and stops with exit code 1
+
+#### Scenario: A placeholder of a section with no block
+
+- **WHEN** a placeholder of the calls names a section that the topic does not have, or a section with no block of that language
+- **THEN** the command prints one line that names the placeholder, starts no workbench, and stops with exit code 1
 
 ### Requirement: The tool server of the start script reads the game
 

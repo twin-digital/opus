@@ -1,23 +1,24 @@
 // @vitest-environment node
 /**
- * Runs steps 4 to 9 of the test guide of the change 1258-guide-generators with real processes and the in-process fake
- * image service. The calls of the topic `generators` go to the tool server, the clicks and the rewinds are link inputs,
- * and a new hub replays the record.
- * Limits: the start 24 s (expected 8 s), 8 calls of 4 s (under 1 s), the reload 6 s (2 s), 2 task waits of 8 s (2 s),
- * out of date 4 s (1 s), 2 rewinds of 4 s (1 s), the replay 12 s (3 s), the stop 15 s (3 s), and no process 10 s (1 s).
- * The sum is 127 s, and the test timeout is 150 s.
- * Each `guide.until` in a `within` has a shorter limit (6 s or 3 s), so that a hang shows the last terminal lines.
+ * Runs steps 4 to 15 of the test guide of the change 974-generator-batch-and-list with real processes and the in-process
+ * fake image service. The calls of the topic `generators` go to the tool server, the clicks, the dropped items, and the
+ * rewinds are link inputs, a new hub replays the record, and the workbench stops and starts again.
+ * Limits: the start 24 s (expected 8 s), 11 calls of 4 s (under 1 s), the reload 6 s (2 s), 6 field writes of 4 s (1 s),
+ * 4 ends of `generate` of 8 s (2 s), 6 tasks of `Latest` of 8 s (2 s), 2 failed `generate` of 8 s (2 s), out of
+ * date 4 s (1 s), 2 rewinds of 4 s (1 s), the replay 12 s (3 s), the stop before the restart 15 s (3 s), the restart
+ * 24 s (8 s), the product state file 4 s (1 s), the last stop 15 s (3 s), and no process 10 s (1 s).
+ * The sum is 286 s, and the test timeout is 360 s.
+ * Each `guide.until` in a `within` has a shorter limit, so that a hang shows the last terminal lines.
  */
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId, readGuideTopic } from '@thrashplay/wishem-agent'
-import { storeInputs, type Model } from '@thrashplay/wishem-core'
-import { FAKE_IMAGE_PATH, FAKE_PNGS, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
+import { storeInputs, type FieldValue, type Model } from '@thrashplay/wishem-core'
+import { FAKE_IMAGE_PATH, FAKE_PNG_HASHES, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { hubInputs, type Hub, type HubRecord } from '@thrashplay/wishem-hub'
 import type { TasksPart } from '@thrashplay/wishem-update'
@@ -44,6 +45,7 @@ vi.mock('@thrashplay/wishem-host-nodejs', async (importActual) => {
 const START_MS = 24_000
 const CALL_MS = 4000
 const RELOAD_MS = 6000
+const WRITE_MS = 4000
 const TASK_MS = 8000
 const TASK_UNTIL_MS = 6000
 const OUT_OF_DATE_MS = 4000
@@ -51,21 +53,26 @@ const OUT_OF_DATE_UNTIL_MS = 3000
 const REWIND_MS = 4000
 const REWIND_UNTIL_MS = 3000
 const REPLAY_MS = 12_000
+const STATE_FILE_MS = 4000
+const STATE_FILE_UNTIL_MS = 3000
 const STOP_MS = 15_000
 const NO_PROCESS_MS = 10_000
-const TEST_MS = 150_000
+const TEST_MS = 360_000
 const HOOK_MS = 60_000
 
 const KEY = 'fake-key-5f2c'
 const FIXTURE = join(import.meta.dirname, '..', 'tests', 'fixtures', 'generators')
 const REPLAY_PROGRAM = join(import.meta.dirname, 'test', 'replay-record.ts')
 
-const hashOf = (png: Uint8Array | undefined) =>
-  `sha256-${createHash('sha256')
-    .update(png ?? new Uint8Array())
-    .digest('hex')}`
-const H1 = hashOf(FAKE_PNGS[0])
-const H2 = hashOf(FAKE_PNGS[1])
+const [H1, H2, H3, H4, H5, H6, H7, H8] = FAKE_PNG_HASHES
+const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
+const BATCH_NOT_VALID = 'The batch size is not an integer from 1 to 8.'
+
+interface Item {
+  image: string
+  candidate?: string
+  notes: Record<string, string>
+}
 
 const within = <T>(promise: Promise<T>, ms: number, what: string) => {
   let timer: NodeJS.Timeout | undefined
@@ -192,19 +199,24 @@ describe('the test guide: the example of the topic generators', () => {
     return folders
   }
 
+  const openWorkbench = async (folders: GuideFolders) => {
+    starting = startGuide(folders)
+    const guide = await starting
+    return { guide, link: await guide.connect(guide.pageLink) }
+  }
+
   it(
-    'steps 4 to 9: builds the generator, generates twice, rewinds, replays, and keeps the key out of the files',
+    'steps 4 to 15: builds the generator and the select step, generates, drops, rewinds, replays, and starts again',
     { timeout: TEST_MS },
     async () => {
       const folders = makeFolders()
 
-      const { fake, guide, link, tools } = await within(
+      const opened = await within(
         (async () => {
           const fake = await startFakeImageService({ key: KEY, port: 0, images: 'sequence' })
           service = fake
-          starting = startGuide(folders)
-          const guide = await starting
-          const session = guide.workbench.tools.openSession(newWishId())
+          const workbench = await openWorkbench(folders)
+          const session = workbench.guide.workbench.tools.openSession(newWishId())
           const tools = new Client({ name: 'generators-guide', version: '1.0.0' })
           clients.push(tools)
           await tools.connect(
@@ -212,31 +224,37 @@ describe('the test guide: the example of the topic generators', () => {
               requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
             }),
           )
-          return { fake, guide, link: await guide.connect(guide.pageLink), tools }
+          return { fake, tools, ...workbench }
         })(),
         START_MS,
         'the start of the workbench',
       )
+      const { fake, tools } = opened
+      let { guide, link } = opened
       const workbenchHub = hostModule.hubs[0] as Hub
       const address = `${fake.url}${FAKE_IMAGE_PATH}`
 
-      // Step 4: the calls of the topic. Call 5 with no `wish` is refused first.
+      // Step 4: the calls of the topic. The first `writeScript` is sent with no `wish` first, and is refused.
       const calls = topicCalls(await readGuideTopic('generators'), address)
       expect(calls.map((call) => call.tool)).toEqual([
         'addComponentType',
         'addComponentType',
         'addComponentType',
         'addComponentType',
+        'addComponentType',
         'writeScript',
         'writeView',
+        'writeScript',
+        'addEntity',
         'addEntity',
       ])
       const results: Results = new Map()
       const send = (tool: string, args: Record<string, unknown>) =>
         within(tools.callTool({ name: tool, arguments: args }), CALL_MS, `the call of ${tool}`)
+      const firstScript = calls.findIndex((call) => call.tool === 'writeScript')
       for (const [index, call] of calls.entries()) {
         const args = resolveArguments(call.arguments, index + 1, results)
-        if (call.tool === 'writeScript') {
+        if (index === firstScript) {
           const { wish, ...rest } = args
           expect(wish).toBeTypeOf('string')
           const refused = await send(call.tool, rest)
@@ -247,43 +265,85 @@ describe('the test guide: the example of the topic generators', () => {
         expect(result.isError ?? false, `${call.tool}: ${JSON.stringify(result.content)}`).toBe(false)
         results.set(index + 1, result.structuredContent)
       }
-      await guide.until(
-        () => guide.lines.some((line) => /the scripts are loaded again \(version \d+\).*\bGenerator\b/.test(line)),
-        'the reload line of Generator',
-        RELOAD_MS,
-      )
+      const reloaded = (name: string) =>
+        guide.lines.some(
+          (line) => /the scripts are loaded again \(version \d+\)/.test(line) && new RegExp(`\\b${name}\\b`).test(line),
+        )
+      await guide.until(() => reloaded('Generator') && reloaded('Latest'), 'the reload lines', RELOAD_MS)
 
       const idsOf = (call: number) => results.get(call) as { componentType: string; fields: string[] }
       const [F_PRODUCT_BYTES = ''] = idsOf(1).fields
       const [F_BYTES = ''] = idsOf(2).fields
       const [F_GEN_PROMPT = '', F_SETTINGS = '', F_GEN_SERVICE = '', F_TIME = ''] = idsOf(3).fields
-      const [F_PROMPT = '', , , , , F_TARGET = '', F_OUTPUTS = '', F_PICKED = ''] = idsOf(4).fields
-      const [G = ''] = (results.get(7) as { components: string[] }).components
+      const [F_LATEST_IMAGES = '', F_LATEST_TARGET = ''] = idsOf(4).fields
+      const [, , , , , F_BATCH = '', F_LIST = '', F_TARGET = '', F_OUTPUTS = '', F_PICKED = '', F_IMAGES = ''] =
+        idsOf(5).fields
+      const [L = ''] = (results.get(9) as { components: string[] }).components
+      const [G = ''] = (results.get(10) as { components: string[] }).components
 
       const storeOf = () => link.output.read().store as Model
       const productOf = () => link.output.read().product as Model
-      const entry = () => (link.output.read().tasks as Partial<TasksPart>)[G]
-      const fieldsOf = () =>
+      const entryOf = (component: string) => (link.output.read().tasks as Partial<TasksPart>)[component]
+      const fieldsOf = (component: string) =>
         storeOf()
           .entities.flatMap((entity) => entity.components)
-          .find((component) => component.id === G)?.fields ?? {}
+          .find((item) => item.id === component)?.fields ?? {}
+      const outputs = () => (fieldsOf(G)[F_OUTPUTS] ?? []) as string[]
+      const selected = () => (fieldsOf(L)[F_LATEST_IMAGES] ?? []) as Item[]
       const productBytes = (id: string) => componentsOf(productOf(), id)[0]?.fields[F_PRODUCT_BYTES]
-      const linesStarting = (start: string) => guide.lines.filter((line) => line.startsWith(start))
-      const added = () => linesStarting('wishem: the script Generator added the asset ')
-      const addedToProduct = () => added().filter((line) => line.includes(' in the product'))
-      const taskLines = (end: string) => guide.lines.filter((line) => line.endsWith(`of ${G} ${end}`)).length
+      const endsWith = (end: string) => guide.lines.filter((line) => line.endsWith(end)).length
+      const latestLines = (verb: string) =>
+        guide.lines.filter((line) => line.startsWith(`wishem: the script Latest ${verb} `))
+      const startedTasks = () => guide.lines.filter((line) => line.includes('the task ') && line.endsWith(' started'))
+      const requests = (count: number) => {
+        expect(fake.requests()).toHaveLength(count)
+        expect(fake.requests().filter((request) => request.auth === 'ok' && request.status === 200)).toHaveLength(count)
+      }
+      /**
+       * The items of the candidates `from` to `to` (1 is the first candidate), with no notes.
+       */
+      const items = (from: number, to: number): Item[] =>
+        FAKE_PNG_HASHES.slice(from - 1, to).map((image, index) => ({
+          image,
+          candidate: outputs()[from - 1 + index],
+          notes: {},
+        }))
 
       /**
-       * Sends `generate`, and waits for the end of the run. Gives the number of the input, which is the task mark.
+       * Waits for the end of a task of `Latest` that an input after `after` marked. `runs` counts the ends of its kind.
        */
-      const generate = (run: number) =>
+      const latest = (after: number, end: string, runs: number) =>
+        within(
+          guide.until(
+            () => {
+              const entry = entryOf(L)
+              return (
+                entry !== undefined &&
+                entry.seq > after &&
+                entry.status !== 'working' &&
+                endsWith(`the task changed of ${L} ${end}`) === runs
+              )
+            },
+            `the task of Latest ${end}`,
+            TASK_UNTIL_MS,
+          ),
+          TASK_MS,
+          'the task of Latest',
+        )
+      /**
+       * Sends `generate`, and waits for its end. Gives the number of the input, which is the task mark.
+       */
+      const generate = (end: string, runs: number) =>
         within(
           (async () => {
             const sent = await link.input.submit({ type: 'update/send', payload: { component: G, name: 'generate' } })
             expect(sent).toMatchObject({ ok: true })
             const seq = sent.ok ? sent.seq : -1
             await guide.until(
-              () => entry()?.seq === seq && entry()?.status !== 'working' && taskLines('ended') === run,
+              () =>
+                entryOf(G)?.seq === seq &&
+                entryOf(G)?.status !== 'working' &&
+                endsWith(`the task generate of ${G} ${end}`) === runs,
               'the end of generate',
               TASK_UNTIL_MS,
             )
@@ -292,93 +352,165 @@ describe('the test guide: the example of the topic generators', () => {
           TASK_MS,
           'generate',
         )
+      const setField = async (component: string, field: string, value: FieldValue) => {
+        const set = storeInputs().setField({ component, field, value })
+        const sent = await within(link.input.submit(set), WRITE_MS, 'the field write')
+        expect(sent).toMatchObject({ ok: true })
+        return sent.ok ? sent.seq : -1
+      }
 
-      // Step 5: the first `generate` adds a candidate and the product asset.
-      expect(entry()?.status ?? 'idle').toBe('idle')
-      await generate(1)
-      expect(entry()).toMatchObject({ status: 'idle', error: null, outOfDate: false })
-      expect(taskLines('started')).toBe(1)
-      expect(assetIds(storeOf())).toHaveLength(1)
+      // Step 5: a batch of 4 with the list setting `all`. `Latest` adds the product asset.
+      expect(entryOf(G)?.status ?? 'idle').toBe('idle')
+      const first = await generate('ended', 1)
+      await latest(first, 'ended', 1)
+      requests(4)
+      expect(entryOf(G)).toMatchObject({ status: 'idle', error: null, outOfDate: false })
+      expect(entryOf(L)).toMatchObject({ status: 'idle', error: null })
+      expect(outputs()).toHaveLength(4)
+      expect(assetIds(storeOf())).toEqual(outputs())
+      expect(fieldsOf(G)[F_PICKED]).toBe(outputs()[3])
+      expect(fieldsOf(G)[F_IMAGES]).toEqual(items(1, 4))
+      expect(selected()).toEqual(items(1, 4))
       expect(assetIds(productOf())).toHaveLength(1)
-      const [A1 = ''] = assetIds(storeOf())
       const [P = ''] = assetIds(productOf())
       const part = componentsOf(productOf(), P)[0]?.id ?? ''
-      expect(added()).toHaveLength(2)
-      expect(added()[0]).toContain(`added the asset ${A1} (`)
-      expect(added()[1]).toContain(`added the asset ${P} in the product`)
-      expect(linesStarting('wishem: the script Generator set ').filter((line) => line.includes(part))).toEqual([
-        expect.stringMatching(
-          new RegExp(`^wishem: the script Generator set bytes of ${part} in the product \\(input \\d+, [\\w/-]+\\)$`),
-        ),
-      ])
-      expect(fake.requests()).toMatchObject([{ auth: 'ok', status: 200 }])
-      expect(fieldsOf()).toMatchObject({ [F_OUTPUTS]: [A1], [F_PICKED]: A1, [F_TARGET]: part })
-      expect(productBytes(P)).toBe(H1)
-      const [image, generation] = componentsOf(storeOf(), A1)
-      expect(image).toMatchObject({ type: idsOf(2).componentType, fields: { [F_BYTES]: H1 } })
-      expect(generation).toMatchObject({ type: idsOf(3).componentType })
-      expect(generation.fields).toEqual({
-        [F_GEN_PROMPT]: 'a small red fox',
-        [F_SETTINGS]: '{"image_size":{"width":64,"height":64},"no_background":true}',
-        [F_GEN_SERVICE]: address,
-        [F_TIME]: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) as unknown,
+      expect(fieldsOf(L)[F_LATEST_TARGET]).toBe(part)
+      expect(fieldsOf(G)[F_TARGET]).toBe(L)
+      expect(productBytes(P)).toBe(H4)
+      const order = guide.lines.flatMap((line) => {
+        if (line.startsWith('wishem: the script Generator added the asset ')) {
+          return [line.includes(' in the product') ? line : 'candidate']
+        }
+        if (line.startsWith('wishem: the script Latest added the asset ')) {
+          return [line.startsWith(`wishem: the script Latest added the asset ${P} in the product`) ? 'asset' : line]
+        }
+        const state = line.slice(line.lastIndexOf(' ') + 1)
+        if (line.includes(`the task generate of ${G} `)) {
+          return [`generate ${state}`]
+        }
+        return line.includes(`the task changed of ${L} `) ? [`changed ${state}`] : []
       })
+      expect(order).toEqual([
+        'generate started',
+        'candidate',
+        'candidate',
+        'candidate',
+        'candidate',
+        'generate ended',
+        'changed started',
+        'asset',
+        'changed ended',
+      ])
+      expect(latestLines('set').filter((line) => line.includes(`${part} in the product`))).toHaveLength(1)
 
-      // Step 6: a change of the prompt makes the generator out of date, and changes nothing in the product.
+      // The candidate: its image, and the Generation with no seed.
+      for (const [index, candidate] of outputs().entries()) {
+        const [image, generation] = componentsOf(storeOf(), candidate)
+        expect(image).toMatchObject({ type: idsOf(2).componentType, fields: { [F_BYTES]: FAKE_PNG_HASHES[index] } })
+        expect(generation).toMatchObject({ type: idsOf(3).componentType })
+        expect(generation.fields).toEqual({
+          [F_GEN_PROMPT]: 'a small red fox',
+          [F_SETTINGS]: '{"image_size":{"width":64,"height":64},"no_background":true}',
+          [F_GEN_SERVICE]: address,
+          [F_TIME]: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) as unknown,
+        })
+      }
+
+      // Step 6: a change of the batch size makes the generator out of date, and changes nothing in the product.
       const product = productOf()
+      await setField(G, F_BATCH, 1)
       await within(
-        (async () => {
-          const set = storeInputs().setField({ component: G, field: F_PROMPT, value: 'a small blue fox' })
-          expect(await link.input.submit(set)).toMatchObject({ ok: true })
-          await guide.until(() => entry()?.outOfDate === true, 'out of date', OUT_OF_DATE_UNTIL_MS)
-        })(),
+        guide.until(() => entryOf(G)?.outOfDate === true, 'out of date', OUT_OF_DATE_UNTIL_MS),
         OUT_OF_DATE_MS,
-        'the change of the prompt',
+        'out of date',
       )
       expect(productOf()).toEqual(product)
-      expect(fake.requests()).toHaveLength(1)
+      requests(4)
 
-      // Step 7: the second `generate` pushes into the same product asset.
-      const mark = await generate(2)
-      expect(entry()).toMatchObject({ status: 'idle', error: null, outOfDate: false })
-      const [, A2 = ''] = assetIds(storeOf())
-      expect(assetIds(storeOf())).toEqual([A1, A2])
+      // Step 7: a batch of 1 pushes into the same product asset.
+      const second = await generate('ended', 2)
+      await latest(second, 'ended', 2)
+      requests(5)
+      expect(entryOf(G)).toMatchObject({ status: 'idle', error: null, outOfDate: false })
+      expect(outputs()).toHaveLength(5)
+      expect(fieldsOf(G)[F_PICKED]).toBe(outputs()[4])
+      expect(selected()).toEqual(items(1, 5))
       expect(assetIds(productOf())).toEqual([P])
-      expect(added()).toHaveLength(3)
-      expect(added()[2]).toContain(`added the asset ${A2} (`)
-      expect(addedToProduct()).toHaveLength(1)
-      expect(fake.requests()).toMatchObject([
-        { auth: 'ok', status: 200 },
-        { auth: 'ok', status: 200 },
-      ])
-      expect(fieldsOf()).toMatchObject({ [F_OUTPUTS]: [A1, A2], [F_PICKED]: A2, [F_TARGET]: part })
-      expect(productBytes(P)).toBe(H2)
+      expect(latestLines('added')).toHaveLength(1)
+      expect(productBytes(P)).toBe(H5)
 
-      // Step 8: the rewind to the input before the mark of the second `generate`, and back.
+      // Step 8: a dropped item. `Latest` pushes the image before it.
+      const dropLast = selected().map((item, index) =>
+        index === 4 ? { ...item, notes: { dropped: 'by hand' } } : item,
+      )
+      const dropped = await setField(L, F_LATEST_IMAGES, dropLast)
+      await latest(dropped - 1, 'ended', 3)
+      expect(selected()).toEqual(dropLast)
+      expect(productBytes(P)).toBe(H4)
+      requests(5)
+
+      // Step 9: each item dropped. The task fails, and the product keeps its image.
+      const dropEach = selected().map((item) => ({ ...item, notes: { dropped: 'by hand' } }))
+      const droppedEach = await setField(L, F_LATEST_IMAGES, dropEach)
+      await latest(droppedEach - 1, `failed: ${NO_IMAGE}`, 1)
+      expect(entryOf(L)).toMatchObject({ status: 'failed', error: NO_IMAGE })
+      expect(productBytes(P)).toBe(H4)
+      requests(5)
+
+      // Step 10: a `generate` after the hand edit gives the list with no notes.
+      const third = await generate('ended', 3)
+      await latest(third, 'ended', 4)
+      requests(6)
+      expect(outputs()).toHaveLength(6)
+      expect(selected()).toEqual(items(1, 6))
+      expect(assetIds(productOf())).toEqual([P])
+      expect(productBytes(P)).toBe(H6)
+
+      // Step 11: the list setting `this batch`.
+      await setField(G, F_BATCH, 2)
+      await setField(G, F_LIST, 'this batch')
+      const mark = await generate('ended', 4)
+      await latest(mark, 'ended', 5)
+      requests(8)
+      const all = outputs()
+      const batchItems = items(7, 8)
+      expect(all).toHaveLength(8)
+      expect(assetIds(storeOf())).toEqual(all)
+      expect(fieldsOf(G)[F_PICKED]).toBe(all[7])
+      expect(fieldsOf(G)[F_IMAGES]).toEqual(items(1, 8))
+      expect(batchItems.map((item) => item.image)).toEqual([H7, H8])
+      expect(selected()).toEqual(batchItems)
+      expect(assetIds(productOf())).toEqual([P])
+      expect(productBytes(P)).toBe(H8)
+      const startedBefore = startedTasks().length
+
+      // Step 12: the rewind to the input before the mark of that `generate`, and back.
       let rewound = 0
       await within(
         (async () => {
           const result = await link.input.submit(hubInputs.rewind(mark - 1))
           expect(result).toMatchObject({ ok: true })
           rewound = result.ok ? result.seq : -1
-          await guide.until(() => productBytes(P) === H1, 'the rewind', REWIND_UNTIL_MS)
+          await guide.until(() => productBytes(P) === H6, 'the rewind', REWIND_UNTIL_MS)
         })(),
         REWIND_MS,
         'the rewind',
       )
-      expect(assetIds(storeOf())).toEqual([A1])
-      expect(fieldsOf()).toMatchObject({ [F_OUTPUTS]: [A1], [F_PICKED]: A1 })
+      expect(outputs()).toEqual(all.slice(0, 6))
+      expect(assetIds(storeOf())).toEqual(all.slice(0, 6))
+      expect(fieldsOf(G)[F_PICKED]).toBe(all[5])
+      expect(selected().map((item) => item.image)).toEqual([H1, H2, H3, H4, H5, H6])
       await within(
         (async () => {
           expect(await link.input.submit(hubInputs.rewind(rewound - 1))).toMatchObject({ ok: true })
-          await guide.until(() => productBytes(P) === H2, 'the rewind back', REWIND_UNTIL_MS)
+          await guide.until(() => productBytes(P) === H8, 'the rewind back', REWIND_UNTIL_MS)
         })(),
         REWIND_MS,
         'the rewind back',
       )
-      expect(assetIds(storeOf())).toEqual([A1, A2])
-      expect(fieldsOf()).toMatchObject({ [F_OUTPUTS]: [A1, A2], [F_PICKED]: A2 })
-      expect(taskLines('started')).toBe(2)
+      expect(outputs()).toEqual(all)
+      expect(selected()).toEqual(batchItems)
+      expect(startedTasks()).toHaveLength(startedBefore)
 
       // The replay: a new hub gives the same models, and the service gets no request.
       const record: HubRecord = { start: workbenchHub.recordStart(), inputs: workbenchHub.record() }
@@ -386,21 +518,66 @@ describe('the test guide: the example of the topic generators', () => {
       const replayed = await within(replayOf(record, join(root, 'record.json')), REPLAY_MS, 'the replay')
       expect(replayed.store).toEqual(live.store)
       expect(replayed.product).toEqual(live.product)
-      expect(assetIds(replayed.store as Model)).toEqual([A1, A2])
+      expect(assetIds(replayed.store as Model)).toEqual(all)
       expect(assetIds(replayed.product as Model)).toEqual([P])
-      expect(fake.requests()).toHaveLength(2)
+      requests(8)
 
-      // Step 9: the stop. No file of the workbench or of the product and no line holds the key.
+      // Step 13: a batch size that is not valid fails before a request, and writes nothing.
+      await setField(G, F_BATCH, 9)
+      const state = () => ({
+        generator: fieldsOf(G),
+        latest: fieldsOf(L),
+        product: productOf(),
+        assets: assetIds(storeOf()),
+      })
+      const before = state()
+      await generate(`failed: ${BATCH_NOT_VALID}`, 1)
+      expect(entryOf(G)).toMatchObject({ status: 'failed', error: BATCH_NOT_VALID })
+      expect(state()).toEqual(before)
+      requests(8)
+      // This `generate` bounds the rewinds: its task is the one task that started after them.
+      expect(startedTasks()).toHaveLength(startedBefore + 1)
+
+      // Step 14: the stop, and the start with the same folders. No task starts.
+      const firstLines = guide.lines
       await within(guide.close(), STOP_MS, 'the close of the workbench')
+      starting = undefined
+      ;({ guide, link } = await within(openWorkbench(folders), START_MS, 'the restart of the workbench'))
+      await within(
+        guide.until(
+          () => readFileSync(join(folders.model, 'state.json'), 'utf8').includes(H8),
+          'the hash in the product state file',
+          STATE_FILE_UNTIL_MS,
+        ),
+        STATE_FILE_MS,
+        'the product state file',
+      )
+      expect(state()).toEqual(before)
+      expect(productBytes(P)).toBe(H8)
+      expect(startedTasks()).toEqual([])
+      expect([entryOf(G), entryOf(L)].filter((entry) => entry?.status === 'working')).toEqual([])
+      requests(8)
+      // A later `generate` bounds the check: its task is the one task of the new workbench.
+      await generate(`failed: ${BATCH_NOT_VALID}`, 1)
+      expect(startedTasks()).toEqual([expect.stringContaining(`the task generate of ${G} started`)])
+      expect(state()).toEqual(before)
+      requests(8)
+
+      // Step 15: the last stop. No file of the workbench or of the product and no line holds the key.
+      await within(guide.close(), STOP_MS, 'the last close of the workbench')
       starting = undefined
       const files = [folders.wb, folders.wbs, folders.wbv, folders.model].flatMap(filesUnder)
       expect(files).toEqual(
-        expect.arrayContaining([join(folders.wbs, 'Generator.ts'), join(folders.wbv, 'Generator.tsx')]),
+        expect.arrayContaining([
+          join(folders.wbs, 'Generator.ts'),
+          join(folders.wbs, 'Latest.ts'),
+          join(folders.wbv, 'Generator.tsx'),
+        ]),
       )
       for (const file of files) {
         expect(readFileSync(file).includes(KEY), `${file} holds the key`).toBe(false)
       }
-      expect(guide.lines.filter((line) => line.includes(KEY))).toEqual([])
+      expect([...firstLines, ...guide.lines].filter((line) => line.includes(KEY))).toEqual([])
       expect(readFileSync(storeFile, 'utf8')).toContain(KEY)
     },
   )

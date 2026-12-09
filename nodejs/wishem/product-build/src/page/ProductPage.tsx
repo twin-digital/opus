@@ -1,7 +1,7 @@
 import { connectLink } from '@thrashplay/wishem-hub'
 import type { Port, WebSocketLike } from '@thrashplay/wishem-hub'
-import { Renderer } from '@thrashplay/wishem-renderer-react'
-import type { ViewTable } from '@thrashplay/wishem-renderer-react'
+import { Renderer, usePlayerInput } from '@thrashplay/wishem-renderer-react'
+import type { InputMap, ViewTable } from '@thrashplay/wishem-renderer-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { PAGE_INPUT_SUFFIX, PAGE_PREFIX, PAGE_VIEW_SUFFIX } from '../link-ids.js'
@@ -13,6 +13,10 @@ export interface ProductPageProps {
   url: string
   createSocket: (url: string) => WebSocketLike
   views: ViewTable
+  /**
+   * Default: no map. Keep the same list while the maps do not change.
+   */
+  inputMaps?: readonly InputMap[]
   /**
    * Default 500.
    */
@@ -36,6 +40,8 @@ const STATUS_TEXT = {
   linked: '',
   down: 'No link. The page tries again.',
 } as const
+
+const NO_MAPS: readonly InputMap[] = []
 
 const FAULT_TEXT = 'The game stopped because a script failed. See the terminal of run.mjs.'
 
@@ -71,15 +77,22 @@ const hasFault = (joined: Record<string, unknown>) =>
 const refusalText = (reason: string) => `The game did not start: ${reason}`
 
 /**
- * Draws the part `store` of the hub with the views of the product, shows the state of the link, and shows the start control while the time is paused.
+ * Draws the part `store` of the hub with the views of the product, shows the state of the link, and shows the start control while the time is paused. The element of the views takes the keys of the input maps.
  */
-export const ProductPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs }: ProductPageProps) => {
+export const ProductPage = ({
+  url,
+  createSocket,
+  views,
+  inputMaps = NO_MAPS,
+  firstDelayMs,
+  maxDelayMs,
+}: ProductPageProps) => {
   const [state, setState] = useState<PageState>({ status: 'connecting', ports: undefined })
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState('')
   const sending = useRef(false)
   const startButton = useRef<HTMLButtonElement>(null)
-  const rootViews = useRef<HTMLDivElement>(null)
+  const [rootViews, setRootViews] = useState<HTMLDivElement | null>(null)
   const covered = useRef(false)
 
   useEffect(() => {
@@ -120,10 +133,12 @@ export const ProductPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs
     if (showCover) {
       startButton.current?.focus()
     } else if (covered.current && (document.activeElement === document.body || document.activeElement === null)) {
-      rootViews.current?.focus()
+      rootViews?.focus()
     }
     covered.current = showCover
-  }, [showCover])
+  }, [showCover, rootViews])
+
+  usePlayerInput(rootViews, inputMaps, state.ports?.output, state.ports?.input)
 
   useEffect(() => {
     if (running !== false) {
@@ -186,7 +201,7 @@ export const ProductPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs
             </button>
           </div>
         )}
-        <div id='root-views' ref={rootViews} tabIndex={-1} inert={showCover}>
+        <div id='root-views' ref={setRootViews} tabIndex={-1} inert={showCover}>
           {state.ports && <Renderer port={state.ports.output} views={views} input={state.ports.input} />}
         </div>
       </div>

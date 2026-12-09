@@ -135,7 +135,7 @@ Only tests set these environment variables of the `start` script: `WISHEM_TEST_H
 
 With `--product`, the script adds the construct list (the model subsystem `constructs`) to the construct of the workbench and attaches the construct manager. The `welcome` message of the link then has the parts `store`, `product`, and `constructs`. A client of the link starts a product construct with the input `constructs/start`. Each product construct runs in a product construct process, a child process of the script, with its own link on a port that the system selects. The script prints `wishem: construct <id> runs in the process <pid>` and then `wishem: construct <id> runs, link at <address>`. The script prints each line that the child writes to its output as `wishem: construct <id>: <line>`. A product construct process that ends or does not answer gives the status `failed` and the line `wishem: construct <id> failed: <message>`. When the script ends, each product construct process ends. The construct manager gives the product construct each later change of the product model. When the script stops, it stops the product constructs first.
 
-The option `--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts and runs them in its update subsystem. A new start of a product construct loads the current files. Before the workbench starts, the script checks the folder in a child process: the script process never loads a script. The script prints each line that the child process writes as `wishem: check: <line>`. The script stops with exit code 1 and a message when the folder does not exist, when the scripts are not correct, when a script cannot be loaded, or when the check does not end in 5 seconds. A relative path starts from the folder where you run the command. The script prints `wishem: product scripts <absolute path>` after the product line. The option needs `--product`. With no option, a product construct has no script.
+The option `--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts and runs them in its update subsystem. A new start of a product construct loads the current files. Before the workbench starts, the script checks the folder in a child process: the script process never loads a script. The script prints each line that the child process writes as `wishem: check: <line>`. The script stops with exit code 1 and a message when the folder does not exist, when the scripts are not correct, when a script cannot be loaded, when the child process does not start the check in 20 seconds, or when the check does not end in 5 seconds after that. A relative path starts from the folder where you run the command. The script prints `wishem: product scripts <absolute path>` after the product line. The option needs `--product`. With no option, a product construct has no script.
 
 To start the workbench with the sample product and its scripts, from the root of the repository:
 
@@ -221,6 +221,19 @@ The run bar has the attribute `data-scripts-version` with `version` of the part 
 The page opens the stage link one time, in `Content` of `src/Page.tsx`, and gives it as `stage` (`StageState`) to `RunTool` and to `ProductTool`. The stage opens a link at `/constructs/play/link` while `play` runs. The link has one output subsystem `page-<hex>-stage`. The stage draws the part `store` of that link with the React views of the product, and it gives the views the stage input port (see below). The stage shows a zero state when it has no picture: `play` does not run, the link connects, the page has no views of the product, or the views are not correct. When the link is down, the stage keeps the last picture and shows a note. The page loads the views of the product with `GET /@wishem/product-views.json` (see `--product-views`).
 
 The stage gives its `Renderer` an input port (`createStageInput` in `src/tools/stage-input.ts`). The port accepts only `update/send` and `tasks/stop` (the call `wishem.stopTask()`). It sends the input to `play` as `constructs/send` through the input port of the page, waits for `lastSend` of `play` with `waitForSend`, and gives the result of the product construct (accepted, or the rejection with its problems). Each other input type gives `not-permitted`, and the component `StageRefusal` shows the message `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` below the stage (`createStageInput` calls `onRefused` for each refusal; `RunTool` keeps the start of the run of the first refusal, so the message stays the same element for the next refusals of that run, and a stop or a new start removes it). The link of the stage keeps no input subsystem, so a button of a product view that calls `wishem.send('reset')` reaches the handler `reset` of its script, and the record of the workbench holds one `constructs/send` for each call. The port sends an `update/send` with values as it is, so `wishem.send('add', { by: 5 })` gives the handler `add` the value `by`. The product construct checks the values: values that are not correct give the rejection `invalid` with its problem. `lastSendOf`, `waitForSend`, and `reasonOf` are in `src/tools/stage-input.ts`, and the run controls use the same copy.
+
+#### The keys of the stage
+
+The stage takes the keys of the input maps of the product. The files are `views/<Name>.input.json` of the part `product-code` (see "The input map" in the README of `@thrashplay/wishem-renderer-react`). A write of the agent or a hand edit applies with no reload of the page.
+
+- With a correct map and a picture on the stage, the stage frame has `tabIndex` `0`. A click or the Tab key gives it the focus, and it shows the focus look of a text control.
+- While the stage frame has the focus, a key of a map sends `update/send` through the stage input port. The key does not scroll the stage. Each other key, such as PageDown, scrolls it.
+- The keys also work while the time is paused.
+- When the focus leaves the stage, the stage sends the released values. A key that a person types in the wish box sends nothing.
+- A map that is not correct sends nothing. A note below the picture shows `The input map <Name> is not correct: <first problem>`. The other maps work.
+- With no map, the focus behaviour of the stage does not change.
+
+`StageFrame` takes `takesKeys`, `frameRef`, and `notes` (the lines below the picture).
 
 ### The tool server
 
@@ -328,10 +341,10 @@ The test `src/call-tools.guide.test.ts` runs this script as a child process with
 `--topic <name>` with `--service <url>` replaces `--calls`. The script reads the guide topic of `@thrashplay/wishem-agent` and sends the calls of its section `The calls` (`topicCalls` in `scripts/topic-calls.ts`):
 
 - Each placeholder `<path of call n>` becomes the reference `$n.path`.
-- The `ts` and `tsx` blocks of the topic replace the code placeholders. Each ID in a block becomes a reference to the call that its comment names.
+- A placeholder `<the ts block of the section: <heading>>` becomes the first `ts` block between `## <heading>` and the next `## ` heading. A `tsx` placeholder takes a `tsx` block. Each ID in the block becomes a reference to the call that its comment names.
 - `--service` replaces the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service.
 
-The topic `generators` has such a section. Its calls build an image generator in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
+The topic `generators` has such a section. Its calls build an image generator and its select step in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
 
 ```sh
 W=$(mktemp -d)
@@ -348,7 +361,8 @@ The script prints one line that names the problem, starts no workbench, and ends
 - `--topic` is given together with `--calls`, or with no `--service`;
 - `--service` is given with no `--topic`;
 - no topic has the name;
-- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`.
+- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`;
+- a placeholder names a section that the topic does not have, or a section with no block of that language: `wishem: the topic <name> has no <lang> block in the section "<heading>"`.
 
 ### Change the picture by hand
 
@@ -681,9 +695,16 @@ pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-f
 
 ## Test the generator example
 
-The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The calls of the guide topic `generators` build the example generator in them (see "Send the calls of a guide topic").
+The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 10 calls of the guide topic `generators` build the example generator and its select step `Latest` in them (see "Send the calls of a guide topic"). One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product.
 
-The automated test `src/start.generators.guide.test.ts` does steps 4 to 9 of the test guide of the change `1258-guide-generators`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. It sends the calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks and of `link-rewind.ts`. It checks two generations, out of date, a rewind, and a replay of the record in a new hub. At the end, it checks that no file of the project folders and no terminal line holds the key.
+The automated test `src/start.generators.guide.test.ts` does steps 4 to 15 of the test guide of the change `974-generator-batch-and-list`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. The test sends the 10 calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks, of the dropped items, and of `link-rewind.ts`. It checks these items:
+
+- the generations with each list setting
+- out of date, and a batch size that is not valid
+- the dropped items
+- a rewind, and a replay of the record in a new hub
+- a stop and a start of the workbench
+- that no file of the project folders and no terminal line holds the key
 
 ```sh
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts
@@ -728,7 +749,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has thirty-four projects:
+`playwright.config.ts` has thirty-five projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench of the server `workbench`.
@@ -744,6 +765,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `write-tools` runs `tests/write-tools.guide.spec.ts` on the server `scripts/e2e-server.ts --write-tools` (with the folders `.e2e-write-tools-model/`, `.e2e-write-tools-product-<id>/`, `.e2e-write-tools-scripts-<id>/`, and `.e2e-write-tools-views-<id>/`; each start makes new folders for the product, the scripts, and the views). After the start, the server sends the calls of `tests/fixtures/write-tools/write.json` (`writeScript` and `writeView`) through a client of the tool server, and the path `/__write-tools-seqs` answers the `seq` of call 1. The test runs `play`, checks that the stage shows `Total`, rewinds to the position before call 1, runs `play` again, and checks that the stage shows the first text of the view. The guide steps with real files and processes are in `src/start.write-tools.guide.test.ts`.
 - `wish-box` runs `tests/wish-box.guide.spec.ts` on the server `scripts/e2e-server.ts --wish-box`, which runs a scripted adapter. The file runs two tests in serial mode: the steps 1 to 7 and 9 of the test guide of the change 877, and a long conversation with an undo check at 1280 by 720 pixels.
 - `stage-fit` runs `tests/stage-fit.guide.spec.ts` on the server `scripts/e2e-server.ts --stage-fit` (with the folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`, as for `--wish-box`) in a window of 1500 by 950 pixels. The first test writes a view of 900 by 480 pixels over the view `Count`, sends the wish `make a long reply` three times, and checks the limits of the dock and of the stage, the scroll of the stage in both directions, and a key of the game. The second test checks that a view of 150 pixels keeps the stage at the height of its content. The third test checks that a view with no focusable element gives the stage `tabindex` 0, and that the arrow keys scroll it.
+- `input-map` runs `tests/input-map.guide.spec.ts` on the server `scripts/e2e-server.ts --input-map` (with the folders `.e2e-input-map-{model,product,scripts,views}-<id>/`, and the routes of `--wish-box`). The product is a copy of the fixture `input-map` of the sample product with no input map. The scripted adapter writes the map for the wish `add the keys of the runner` (`tests/fixtures/input-map/scripts.json`). The file runs three tests in serial mode: a product with no input map, the steps 2 to 11 of the test guide of the change `1572-keyboard-input-map`, and the keys of a stage that overflows.
 - `type-panel` runs `tests/type-panel.guide.spec.ts` on the server `scripts/e2e-server.ts --type-panel`. The file runs four tests in serial mode: the steps 1 to 6 (the stored wish of `Color`, a hand edit, and the undo), the steps 7 to 9 (a type with no script, a stored wish of the agent, and one wish at a time), the steps 10 and 11 (a stored wish with HTML, and an error of the handler), and a check at 320 by 720 pixels.
 - `image-list` runs `tests/image-list.guide.spec.ts` and `tests/image-list.limit.guide.spec.ts` on the server `scripts/e2e-server.ts --image-list`. Each file runs one test. The first file runs the steps 7 to 9 (the row of a list of images, a `set-field` and a rewind, `Clear`, and a page 320 pixels wide). The second file runs the steps 1 to 4 of the change `1354-image-list-limit` (20 items show the last 8, the keyboard, a rewind to a short list, and a page 320 pixels wide).
 - `asset-list` runs `tests/asset-list.guide.spec.ts`, `tests/asset-list.limit.guide.spec.ts`, and `tests/assets-section.limit.guide.spec.ts` on the server `scripts/e2e-server.ts --asset-list`. Each file runs one test. The first file runs the steps 8 to 11 (the row of a list of assets, `Add`, `Remove` and a rewind, a refused removal of an asset, and a page 320 pixels wide). The second file runs the steps 5 to 7 of the change `1354-image-list-limit` (20 assets show the last 8, `Remove` of the first shown item, `Show all 19`, and a rewind). The third file runs the steps 1 to 5 of the change `1355-recent-assets` (23 assets show the last 8, `Show all` with the keyboard, a new asset, a change of the select `Model`, and a rewind that moves the focus to `Import PNG`).
@@ -769,7 +791,7 @@ A run starts only the servers that it needs (`scripts/e2e-server-selection.ts`).
 
 Each server stops when the Playwright test runner ends (`scripts/runner-watch.ts`). Thus a run that a person or a time limit cuts leaves no server.
 
-The environment variable `WISHEM_E2E_SERVERS` gives the exact list of the servers in place of this selection. It is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `scripts`, `stage-send`, `refs`, `refs-write`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `image-list`, `stage-fit`, `packages`, `agent-packages`, `secrets`, `project-views`). A name that no server has (`none`) starts no server. Turbo does not pass `WISHEM_E2E_SERVERS` to the script. To use it from the root of the repository, run `WISHEM_E2E_SERVERS=<names> pnpm --dir nodejs/wishem/workbench-app run test:ui`.
+The environment variable `WISHEM_E2E_SERVERS` gives the exact list of the servers in place of this selection. It is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `scripts`, `stage-send`, `refs`, `refs-write`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `image-list`, `stage-fit`, `input-map`, `packages`, `agent-packages`, `secrets`, `project-views`). A name that no server has (`none`) starts no server. Turbo does not pass `WISHEM_E2E_SERVERS` to the script. To use it from the root of the repository, run `WISHEM_E2E_SERVERS=<names> pnpm --dir nodejs/wishem/workbench-app run test:ui`.
 
 Each run selects a free port for each server (`runPorts` in `playwright.config.ts`), so two worktrees can run the tests at the same time. A spec file reads the address of a server with `e2eUrl` or `e2eLink` of `tests/e2e-urls.ts`.
 

@@ -324,13 +324,14 @@ await host.close()
 
 ### The scripts port
 
-`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart, onRestart })` (entry `node`) connects the host to a running hub. It attaches the task runner and then `attachScripts(hub, { onFault, onWait })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
+`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart, onRestart, onLoaded })` (entry `node`) connects the host to a running hub. It attaches the task runner and then `attachScripts(hub, { onFault, onWait })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
 
 Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => [host.update, createWritesStore(store)]` and `subsystems: [createTasks({ inputs: host.update.inputs })]`. The link then serves after `update/start`.
 
 - Each `scan` message of the script process becomes `port.reloaded(version, digest, changed)` or `port.reloadFailed(message)`. A scan with no `version` and no `error` (a save that changed no script) sends no input and prints no line. `attachScriptHost` answers each scan with `host.scanned`. `onScan` of the options gets the scan, with the promise `submitted` of its input, before the input is applied. A scan that arrives while the start is held is submitted after `update/start`.
 - A rewind sends `update/reload` for the last load, because the port of the workbench has no library.
 - At each scan, `attachScriptHost` restarts the script process when `missingPackages()` gives a name, no task runs, and the part `update` holds no fault (see "The restart of the script process"). It submits the reload of the new process in place of the input of the scan, and prints `the workbench scripts started again in the process <pid> to load <names>.` and `the scripts are loaded again (version <n>): <names>`. Then it calls the option `onRestart`. A scan that arrives during a restart waits for its end.
+- At a scan with no task, no fault, and no name from `missingPackages()`, `attachScriptHost` calls the option `onLoaded` after the hub applies the input of the scan.
 - When the restart fails, `attachScriptHost` prints `the workbench scripts did not start again: <message>. The earlier process runs.` and submits the input of the scan. The next scan tries again.
 - When an applied input leaves the part `update` at a version that the process holds only by digests, `attachScriptHost` submits `update/reload` of the set of the process (`reloadFromDigests`).
 - The option `codeDigest` of `attachScriptHost` goes to `attachScripts`. It gives the digest of the scripts of the part `code`, for example `() => codeDigests(hub.read().code).digest`. With it, a rewind runs no `reload` handler of the undone code, and a scan of undone code gets success with no input (see `attachScripts` in `update`).
@@ -361,9 +362,9 @@ A forged answer of a script process can also write into the product. The permiss
 
 ### The restart of the script process
 
-A running process does not read a package that an install adds after its start. A restart gives a new script process and a new task process with new read paths. The hub, its record, and the subsystem `update` stay. `attachScriptHost` does the restart at a load of the scripts. The calls below are the contract of the host.
+A running process does not read a package that an install adds after its start. It also keeps the version of a package that it imported, because Node.js keeps the real path of the package link. A restart gives a new script process and a new task process with new read paths. The hub, its record, and the subsystem `update` stay. `attachScriptHost` does the restart at a load of the scripts. The calls below are the contract of the host.
 
-`missingPackages()` gives the names of the packages of the side whose slot folder the current process does not read. A changed version of a package is a new slot. The result is `[]` for a folder that is not in a project, for a process that reads `node_modules/.pnpm`, and for a project with a link out of the project.
+`missingPackages()` gives the names of the packages of the side that need a new process: each package whose slot folder the current process does not read, and each package whose installed version changed after the start of the process. A process that reads `node_modules/.pnpm` reads each slot. The result is `[]` for a folder that is not in a project and for a project with a link out of the project.
 
 ```ts
 const reload = await host.restart(part.version)
@@ -486,7 +487,7 @@ await tasks.close()
 
 ## The check of the product scripts
 
-`checkProductScripts(folder, { onLine, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader, with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, or the check did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
+`checkProductScripts(folder, { onLine, startMs, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader, with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
 
 `inProcessLauncher({ scripts })` gives the scripts to the construct. The fault lines and the wait lines of a construct go to `onLine` of the hooks of the launch.
 

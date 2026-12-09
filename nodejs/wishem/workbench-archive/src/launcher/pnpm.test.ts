@@ -89,10 +89,11 @@ const closedPort = (): Promise<number> =>
   })
 
 /**
- * No test calls the npm registry: the store is in a temporary folder and the registry is a closed port.
+ * No test calls the npm registry: the store and the cache are temporary folders and the registry is a closed port.
  */
 beforeEach(async () => {
   vi.stubEnv('pnpm_config_store_dir', await temp())
+  vi.stubEnv('pnpm_config_cache_dir', await temp())
   vi.stubEnv('pnpm_config_registry', `http://127.0.0.1:${String(await closedPort())}/`)
 })
 

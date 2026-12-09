@@ -144,7 +144,7 @@ Each control SHALL be reachable with Tab in this order: `Reinstall all`, `Instal
 
 ### Requirement: The workbench entries of the callout New versions
 
-The line of the workbench entries of the callout `New versions` SHALL be `Save a workbench script to load <it|them> in the workbench scripts.` A restart of the workbench script process SHALL remove the entries of the workbench from `restart` of the install status. The callout then shows only the line of the product, or no callout when no entry stays.
+The line of the workbench entries of the callout `New versions` SHALL be `Save a workbench script to load <it|them> in the workbench scripts.` A restart of the workbench script process SHALL remove the entries of the workbench from `restart` of the install status. A load of the workbench scripts with no restart SHALL also remove them when no task of the task process runs, the part `update` holds no fault, and the process has the installed version of each package of the workbench. The callout then shows only the line of the product, or no callout when no entry stays.
 
 #### Scenario: A changed version of the workbench
 
@@ -160,3 +160,8 @@ The line of the workbench entries of the callout `New versions` SHALL be `Save a
 
 - **WHEN** the part has `restart` `[{ side: 'workbench', name: 'png' }]`, and the workbench script process starts again
 - **THEN** the install status is `installed` with no `restart`, and the panel shows no callout `New versions`
+
+#### Scenario: An install that returns a package to the version of the process
+
+- **WHEN** the workbench script process started with `png` 1.0.0, an install changes `png` to 2.0.0, a second install changes `png` back to 1.0.0, and a person then saves `AppBar.ts`
+- **THEN** the process id does not change, and the install status has no `restart`
