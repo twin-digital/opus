@@ -12,6 +12,9 @@ import { connect, modelOf, startFixture, wishemPath, within } from '../test-supp
 import type { Connection, Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 
+/**
+ * Measured (plain run): the fight 0.3 s, the two random() runs 0.6 s. Each limit is at least 3 times the measured time. Each wait has its own limit, below the test timeout.
+ */
 const TEST_MS = 120_000
 const START_MS = 15_000
 const CALL_MS = 40_000

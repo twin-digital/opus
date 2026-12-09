@@ -20,7 +20,7 @@ The `wishem` command SHALL have three subcommands: `start`, `build`, and `test`.
 
 ### Requirement: wishem test runs each kept play-test
 
-`wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]` SHALL run each file `*.playtest.json` of the tests folder (default: the folder `tests` next to the product model folder), in the order of the names, one after the other. Each run SHALL use a new product construct with no clock and the product scripts. The command SHALL print one line for each play-test and one count line.
+`wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]` SHALL run each file `*.playtest.json` of the tests folder (default: the folder `tests` next to the product model folder), in the order of the names, one after the other. Each run SHALL use a new product construct with no clock and the product scripts. The command SHALL print one `pass` line for each play-test that passes, one `FAIL` line for each failure of a play-test that fails, and one count line.
 
 #### Scenario: A kept play-test that passes
 
@@ -64,6 +64,11 @@ When the tests folder holds no file `*.playtest.json`, or does not exist, `wishe
 
 - **WHEN** a workbench runs the construct `play` of the project, paused, and the designer runs `wishem test`
 - **THEN** the record and the values of `play` are the same before and after the run
+
+#### Scenario: Ctrl+C during a run
+
+- **WHEN** the designer presses Ctrl+C while a kept play-test runs
+- **THEN** each construct process of the command ends, no `pass` line, no `FAIL` line, and no count line shows for the run that stopped, no file of the project changes, and the exit code is 130
 
 ### Requirement: wishem test refuses a usage that is not correct
 

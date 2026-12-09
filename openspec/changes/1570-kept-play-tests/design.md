@@ -67,14 +67,13 @@ The lead agent kept #1570 as one change of 9 tasks (rule 3 of "The size of a pla
 - `agent` gets `@thrashplay/wishem-construct-manager` as a dependency (it was a development dependency). Task 1 runs the render script of the package dependency view.
 - The current tests of `playTest` stay in `agent` and stay green. They are the test of the move.
 
-### D5: The form and the check in the root entry of `construct-manager`
+### D5: The form and the check in the subpath export `./kept-play-test` of `construct-manager`
 
 - `parseKeptPlayTest(name, text, model)` checks D2 with `zod` (catalog) and the references of the model. It gives a `KeptPlayTest` or a list of problems. Each problem has a path (for example `expect[0].component`) and a text.
 - `checkExpectations(test, result, model)` gives the failures of a `PlayTestResult`: one for each fault, one for a stop, and one for each item of `expect` whose value is not equal (`isEqual` of `core`) to the value after its step. A component that is not in the values of the step (a removed component) is a failure with the value `undefined`.
 - `describeFailure(failure)` gives one line for a person, for example `step 1: Counter (c_3b9f…) field Count (fld_8e2a…): expected 3, got 6`.
 - The run reads the components of `expect`, so `read` of the run is the list of the different `expect[i].component`.
-- The root entry uses no Node.js API, so the page could use the form later.
-- The page imports the root entry. Task 2.3 checks that the build of the `workbench-app` page has no new chunk of `zod`. If it has one, the form moves to the subpath export `./kept-play-test`.
+- The subpath export `./kept-play-test` uses no Node.js API. The root entry does not export it, so `zod` does not enter the bundle of the workbench page.
 
 ### D6: The tools of the agent
 
@@ -92,7 +91,7 @@ The lead agent kept #1570 as one change of 9 tasks (rule 3 of "The size of a pla
 - Steps: read the product model with `readModelFolder` (problems: exit 1); read the byte index and the bytes reader of the product as `wishem start` does, with no write; list the files `*.playtest.json` of the tests folder (no file or no folder: the line of no play-test, exit 0); for each file in the order of the names: `parseKeptPlayTest`; on success, `runPlayTest` with `childProcessLauncher({ productScripts, links, readBytes })` and the start `{ id: 'test-<n>', model, running: false, bytes, playTest: { input: 'wishem-test' } }`; `checkExpectations`; print one line.
 - A launch error (for example a script that cannot load) is a failure of that play-test with the message.
 - No `writeBytes`, no secret reader, no hub port, no page. The launcher of a play-test runs no task.
-- Exit code: `0` when each play-test passes, `1` when one fails or a file is not correct, `2` for a usage error.
+- Exit code: `0` when each play-test passes, `1` when one fails or a file is not correct, `2` for a usage error, `130` after an interrupt signal (Ctrl+C).
 
 ### D8: The installed command and the project
 
@@ -128,7 +127,7 @@ export const runPlayTest: (
 export type { PlayTestConstruct, PlayTestLauncher, PlayTestResult, PlayTestValue }
 ```
 
-`construct-manager` (root entry):
+`construct-manager` (subpath `./kept-play-test`):
 
 ```ts
 export type PlayTestStep =
@@ -276,6 +275,7 @@ A call of `keepPlayTest` and its result:
 
 - #1761: not fixed here. Task 5 runs `build` of `@thrashplay/wishem` before its `lint` (two commands).
 - #1775: not fixed here. `wishem test` adds no package during a run, so the text "Play starts again" does not show. The fix stays in #1775.
+- #1697, #1698: not fixed here. `wishem test` runs the product scripts in the same product construct process, with the same permission model, as `play` and `playTest`. The fix stays in those issues.
 
 ## The test guide
 

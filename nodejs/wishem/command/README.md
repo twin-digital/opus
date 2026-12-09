@@ -122,7 +122,7 @@ The command runs each kept play-test of the tests folder, one after the other, i
 - Each run uses a new product construct process with no clock, and runs no task. Two runs of the same file give the same result, also when a script uses `random()`.
 - The command changes no file, starts no browser, and serves no port. It runs when no workbench runs.
 
-The command prints one line for each play-test. A failure line starts with `FAIL`, and names the step, the component, the field, the expected value, and the value of the run. A fault of a script gives its message. A refused step gives the problem of the hub. A file that is not correct gives its file name and its problem, and the other play-tests run.
+The command prints one `pass` line for each play-test that passes, and one `FAIL` line for each failure of a play-test that fails. A failure line starts with `FAIL`, and names the step, the component, the field, the expected value, and the value of the run. A fault of a script gives its message. A refused step gives the problem of the hub. A file that is not correct gives its file name and its problem, and the other play-tests run.
 
 ```
 wishem: 2 kept play-tests in /home/ana/my-game/tests
@@ -139,6 +139,8 @@ With no file `*.playtest.json`, the command prints `wishem: no kept play-test in
 | 1         | A play-test fails, a file is not correct, or the product model is not correct. |
 | 2         | The usage is not correct, or the product model folder does not exist.          |
 | 130       | The command got an interrupt signal (Ctrl+C). It stops each construct process. |
+
+The environment variable `WISHEM_TEST_PROCESS_LINES=1` is for tests only. It prints `wishem: test: construct process <pid>` for each construct process and `wishem: test: output: <line>` for each output line of a construct process.
 
 ## Product constructs
 

@@ -114,7 +114,10 @@ export const parseKeptPlayTest = (
   try {
     json = JSON.parse(text)
   } catch (error) {
-    problems.push({ path: '', text: `The file is not JSON: ${error instanceof Error ? error.message : String(error)}` })
+    problems.push({
+      path: '',
+      text: `The file is not JSON: ${(error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ')}`,
+    })
     return { ok: false, problems }
   }
   const parsed = fileSchema.safeParse(json)

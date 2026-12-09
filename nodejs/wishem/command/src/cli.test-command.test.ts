@@ -148,7 +148,7 @@ describe('wishem test (the real command)', { timeout: TEST_MS }, () => {
 
   it('names the file and the problem of a file that is not correct, and runs the other play-tests', async () => {
     const project = await copyProject('sample-product')
-    await keep(project, 'a-not-json', '{ this is not json')
+    await keep(project, 'a-not-json', 'not json\n')
     await keep(project, 'b-unknown', {
       rule: 'a component that the product does not have',
       steps: [{ advance: { ticks: 1 } }],
@@ -160,6 +160,7 @@ describe('wishem test (the real command)', { timeout: TEST_MS }, () => {
 
     const fails = result.stdout.filter((line) => line.startsWith('FAIL '))
     expect(fails).toHaveLength(2)
+    expect(result.stdout.some((line) => line.includes('is not valid JSON') && !line.startsWith('FAIL'))).toBe(false)
     expect(fails[0]).toMatch(/^FAIL a-not-json\.playtest\.json: .*not JSON/)
     expect(fails[1]).toMatch(
       /^FAIL b-unknown\.playtest\.json: expect\[0\]\.component: .*c_00000000-0000-4000-8000-000000000000/,
