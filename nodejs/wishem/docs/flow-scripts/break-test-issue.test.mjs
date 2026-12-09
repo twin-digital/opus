@@ -329,7 +329,7 @@ describe('changeMode', () => {
     assert.match(result.output, /already lists #7/)
     assert.match(result.output, /repaired/)
   })
-  test('an add never adds the closed project 5', async () => {
+  test('an add to an issue that is already in project 6 adds no project item', async () => {
     const { deps, calls } = make({ files: [FILE], issues: [whole()] })
     await bt.changeMode({ pr: 7, dry: false }, deps)
     assert.deepEqual(

@@ -5,7 +5,7 @@
 // (board status Todo): it appends a block for the pull request to that issue, or it creates the issue.
 // An issue that is In Progress, Blocked, or Done does not wait, so the script creates a new one.
 // The issue has the title "Break-test: <package>", the type Review, the label app:wishem, the milestone 33 (`[WSH] Break-tests`), and the project 6.
-// A rerun for the same pull request appends nothing. It repairs the type, the projects, and a missing status of an open issue.
+// A rerun for the same pull request appends nothing. It repairs the type, the project 6, and a missing status of an open issue.
 // With --dry, the script prints what it would do and writes nothing. Exit code: 0 done, 1 an error or an unmerged pull request, 2 usage.
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
