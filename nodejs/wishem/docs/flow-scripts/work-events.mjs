@@ -133,13 +133,13 @@ export const takeHandOff = (state, issue, role, now = new Date()) => {
 
 /** Returns the number of the first `PR <n>` or `PR #<n>` of a text, or `undefined`. */
 export const textPr = (text) => {
-  const found = /\bPR[ \t]*#?(\d+)\b/i.exec(text ?? '')
+  const found = /\b(?:PRs?|pull request)[ \t:]*#?(\d+)\b/i.exec(text ?? '')
   return found === null ? undefined : Number(found[1])
 }
 
 /** Returns the first `#<n>` of a text that is not the number of a `PR <n>`, or `undefined`. */
 export const textIssue = (text) => {
-  const found = /(?<!\bPR[ \t]*)#(\d+)\b/i.exec(text ?? '')
+  const found = /(?<!\b(?:PRs?|pull request)[ \t:]*)#(\d+)\b/i.exec(text ?? '')
   return found === null ? undefined : Number(found[1])
 }
 
@@ -156,9 +156,10 @@ export const cachedMilestone = (state, issue, tokenUse = false) => {
   } catch {
     return undefined
   }
-  const found = [...(data?.openIssues ?? []), ...(data?.closedIssues ?? [])].find((entry) => entry.number === issue)
+  const list = (value) => (Array.isArray(value) ? value : [])
+  const found = [...list(data?.openIssues), ...list(data?.closedIssues)].find((entry) => entry?.number === issue)
   const number = found?.milestone?.number
   if (Number.isInteger(number)) return number
-  const title = (data?.milestones ?? []).find((entry) => entry.title === TOKEN_USE_TITLE)
+  const title = list(data?.milestones).find((entry) => entry?.title === TOKEN_USE_TITLE)
   return tokenUse && Number.isInteger(title?.number) ? title.number : undefined
 }

@@ -24,7 +24,9 @@
 // `gates.G1`, `gates.G2`, and `gates.G4` of `control/limits.json` turn one gate off with the value `false`.
 // Work events (work-events.mjs): after an allowed or refused dispatch it writes `dispatched` or `dispatch-refused`.
 // A `PostToolUse` input for `Agent` writes `dispatched` again, with the agent id. The issue is the line `Issue: #<n>` of the brief,
-// else the first `#<number>` of the description. A brief with no `Issue:` line gets a warning in `additionalContext`.
+// else the first `#<number>` of the description that is not after `PR`. A brief with no `Issue:` line gets a warning in `additionalContext`.
+// When it finds no number, it writes a `dispatched` event with no `issue`, and no `dispatch-refused` event.
+// The `dispatched` event has slot, milestone, parent, and session (see flow/scripts.md).
 // An allowed PreToolUse dispatch takes the file `work/next/<issue>-<role>.json` of dispatch-check once (not older than 15 minutes) as `next`.
 // A dispatch of an issue that the snapshot (`work/state.json`) shows as merged, with a running agent, or paused adds one line to `additionalContext`.
 // A fault of an event write goes to `control/hook-errors.log` and does not change the answer.
@@ -167,6 +169,9 @@ const checkWords = (text) => {
   return words
 }
 
+// The milestone that the issue read of the dispatch check gave, or undefined.
+let checkedMilestone
+
 /** The dispatch check. Returns `{ refused }` with the reason that the dispatch is refused, or `{ line }` with the answer of the check. */
 const dispatchCheck = async (call, role, models) => {
   const brief = briefText(call.prompt)
@@ -187,7 +192,7 @@ const dispatchCheck = async (call, role, models) => {
     return {
       refused: `dispatch check: the line Check has ${given}. The hook gives ${HOOK_OPTIONS.slice(1).join(', ')}. Remove it.`,
     }
-  const issue = briefIssue(brief) ?? (Number(/#(\d+)\b/.exec(call.description ?? '')?.[1]) || undefined)
+  const issue = briefIssue(brief) ?? textIssue(call.description)
   const ownerRule = (await import('./role.mjs')).briefOwnerRule(call.prompt)
   const argv = [
     ...words,
@@ -199,7 +204,8 @@ const dispatchCheck = async (call, role, models) => {
     ...(issue === undefined ? [] : ['--issue-number', String(issue)]),
     ...(issue !== undefined && words.includes('--row') ? ['--issue', String(issue)] : []),
   ]
-  const { output, code } = (await import('./dispatch-check.mjs')).dispatch(argv)
+  const { output, code, milestone } = (await import('./dispatch-check.mjs')).dispatch(argv)
+  checkedMilestone = milestone
   if (code === 0) return { line: `dispatch check: ${output}` }
   return {
     refused:
@@ -320,10 +326,13 @@ const agentIdOf = (response) => {
 
 const GH_TIMEOUT_MS = 3000
 
-/** Returns the milestone number of an issue: from the cache of GitHub data, else from one REST call. `undefined` when unknown. */
-const milestoneOf = (issue, tokenUse) => {
-  const cached = cachedMilestone(STATE, issue, tokenUse)
-  if (cached !== undefined || issue === undefined || process.env.WISHEM_NO_GITHUB) return cached
+/**
+ * Returns the milestone number of an issue: from the issue read of the dispatch check, else from the cache of GitHub data,
+ * else (only on `PostToolUse`) from one REST call. `undefined` when unknown.
+ */
+const milestoneOf = (issue, tokenUse, post) => {
+  const cached = checkedMilestone ?? cachedMilestone(STATE, issue, tokenUse)
+  if (cached !== undefined || !post || issue === undefined || process.env.WISHEM_NO_GITHUB) return cached
   try {
     const out = execFileSync(
       'gh',
@@ -384,7 +393,7 @@ const noteDispatch = async (input, result) => {
         ev: refused ? 'dispatch-refused' : 'dispatched',
         issue,
         pr: textPr(call.description),
-        milestone: issue === undefined && !modes.forTokenUse ? undefined : milestoneOf(issue, modes.forTokenUse),
+        milestone: issue === undefined && !modes.forTokenUse ? undefined : milestoneOf(issue, modes.forTokenUse, post),
         slot: slotKind({ role, parent, ...modes }),
         agent,
         parent,

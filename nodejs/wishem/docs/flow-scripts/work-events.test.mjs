@@ -5,7 +5,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { appendEvent, briefIssue, eventFile, eventLine, takeHandOff, writeHandOff } from './work-events.mjs'
+import {
+  appendEvent,
+  briefIssue,
+  cachedMilestone,
+  eventFile,
+  eventLine,
+  takeHandOff,
+  textIssue,
+  textPr,
+  writeHandOff,
+} from './work-events.mjs'
 
 const dir = () => {
   mkdirSync('.superpowers', { recursive: true })
@@ -200,4 +210,27 @@ test('eventLine refuses a wrong slot, milestone, parent, or session', () => {
 test('a dispatched event needs no issue, and a dispatch-refused event needs one', () => {
   assert.equal(eventLine({ ev: 'dispatched', by: 'flow-hook', slot: 'none' }, NOW).slot, 'none')
   assert.throws(() => eventLine({ ev: 'dispatch-refused', by: 'flow-hook' }, NOW), /issue/)
+})
+
+test('textIssue and textPr: a PR number is not the issue', () => {
+  assert.deepEqual([textIssue('PR #1826'), textPr('PR #1826')], [undefined, 1826])
+  assert.deepEqual([textIssue('PR #1826 for #1805'), textPr('PR #1826 for #1805')], [1805, 1826])
+  assert.deepEqual([textIssue('#1805 fix of PR 1826'), textPr('#1805 fix of PR 1826')], [1805, 1826])
+  assert.deepEqual([textIssue('pull request #1826'), textPr('pull request #1826')], [undefined, 1826])
+  assert.deepEqual([textIssue('PRs #1826'), textPr('PRs #1826')], [undefined, 1826])
+  assert.deepEqual([textIssue('PR: #1826'), textPr('PR: 1826')], [undefined, 1826])
+})
+
+test('cachedMilestone: a github.json with a field that is not an array does not throw', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wishem-cache-'))
+  try {
+    mkdirSync(join(dir, 'work'))
+    writeFileSync(
+      join(dir, 'work/github.json'),
+      JSON.stringify({ data: { openIssues: { a: 1 }, closedIssues: 5, milestones: 'x' } }),
+    )
+    assert.equal(cachedMilestone(dir, 1805, true), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

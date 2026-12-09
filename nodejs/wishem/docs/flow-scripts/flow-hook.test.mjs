@@ -810,12 +810,32 @@ test('an issue that the cache does not know gets its milestone from one REST cal
   writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> "${join(dir, 'gh-calls.txt')}"\necho 77\n`)
   chmodSync(join(bin, 'gh'), 0o755)
   noCheck(dir)
-  const input = JSON.stringify({ tool_name: 'Agent', tool_input: CALL2 })
-  const result = run(dir, 'flow-hook.mjs', [], input, {
-    WISHEM_NO_GITHUB: '',
-    PATH: `${bin}:${process.env.PATH}`,
+  const env = { WISHEM_NO_GITHUB: '', PATH: `${bin}:${process.env.PATH}` }
+  const pre = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: 'Agent', tool_input: CALL2 }), env)
+  assert.equal(pre.code, 0)
+  assert.ok(!('milestone' in events(dir)[0]))
+  assert.ok(!existsSync(join(dir, 'gh-calls.txt')))
+  const input = JSON.stringify({
+    hook_event_name: 'PostToolUse',
+    tool_name: 'Agent',
+    tool_input: CALL2,
+    tool_response: { agentId: 'aa33' },
   })
-  assert.equal(result.code, 0)
-  assert.equal(events(dir)[0].milestone, 77)
+  assert.equal(run(dir, 'flow-hook.mjs', [], input, env).code, 0)
+  assert.equal(events(dir)[1].milestone, 77)
   assert.match(readFileSync(join(dir, 'gh-calls.txt'), 'utf8'), /^api repos\/twin-digital\/opus\/issues\/1805 /)
+})
+test('a PR number after "PR #" in the description is never the issue', () => {
+  const dir = state()
+  hook(dir, { ...CALL2, description: 'fix of PR #1826', prompt: 'Role: implementer\nText' })
+  const [event] = events(dir)
+  assert.deepEqual([event.issue, event.pr], [undefined, 1826])
+})
+test('the Token use slot with no issue and no # takes the milestone of Token use', () => {
+  const dir = state()
+  github(dir, [], [{ number: 33, title: '[WSH] Token use' }])
+  const prompt = 'Role: implementer\nCheck: --for-token-use --milestone-slot 0\n'
+  hook(dir, { ...CALL2, description: 'token use', prompt })
+  const [event] = events(dir)
+  assert.deepEqual([event.slot, event.milestone, event.issue], ['milestone', 33, undefined])
 })
