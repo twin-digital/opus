@@ -19,6 +19,10 @@ const make = (over = {}) => {
         code: 0,
       }
     },
+    watch: async (run) => {
+      calls.push(['watch', run])
+      return { state: 'green', jobs: [], lines: [] }
+    },
     writeLog: (pr, text) => log.push([pr, text]),
     logPath: (pr) => `/state/land/${pr}.log`,
     ...over,
@@ -30,10 +34,11 @@ const ARGS = ['7', '--issue', '12', '--worktree', '/w/x', '--row', 'a1']
 test('merges, runs the steps after the merge with the same arguments, and prints one line', async () => {
   const { deps, calls, log } = make()
   const result = await land(ARGS, deps)
-  assert.deepEqual(result, { output: 'LAND 7 merged; after-merge ok; run 555; log /state/land/7.log', code: 0 })
+  assert.deepEqual(result, { output: 'LAND 7 merged; after-merge ok; run 555 green; log /state/land/7.log', code: 0 })
   assert.deepEqual(calls, [
     ['merge', '7'],
     ['after', ...ARGS],
+    ['watch', '555'],
   ])
   assert.match(log[0][1], /auto-merge on\n[\s\S]*#12 done/)
 })
@@ -63,7 +68,7 @@ test('names the first line of a step after the merge that failed', async () => {
   assert.equal(result.code, 1)
   assert.equal(
     result.output,
-    'LAND 7 merged; after-merge FAILED: no board item for #12 | worktree kept: it is locked; run 555; log /state/land/7.log',
+    'LAND 7 merged; after-merge FAILED: no board item for #12 | worktree kept: it is locked; run 555 green; log /state/land/7.log',
   )
 })
 
@@ -99,7 +104,7 @@ test('the line names a rerun of a failed check', async () => {
   const result = await land(ARGS, deps)
   assert.equal(
     result.output,
-    'LAND 7 merged; rerun 1: ui-tests, lint-build-test; after-merge ok; run 555; log /state/land/7.log',
+    'LAND 7 merged; rerun 1: ui-tests, lint-build-test; after-merge ok; run 555 green; log /state/land/7.log',
   )
   const failed = make({
     merge: async (pr, { log }) => {
@@ -109,4 +114,59 @@ test('the line names a rerun of a failed check', async () => {
     },
   })
   assert.match((await land(ARGS, failed.deps)).output, /^LAND 7 NOT merged; rerun 1: ui-tests: /)
+})
+
+test('a failed run of main gives exit code 1 and the folder of the logs', async () => {
+  const { deps, log } = make({
+    watch: async () => ({
+      state: 'failed',
+      jobs: ['ui-tests', 'lint-build-test'],
+      dir: '/state/land/ci/555',
+      lines: ['--- ui-tests (/state/land/ci/555/ui-tests.log)', 'FAIL a.test.ts > one'],
+    }),
+  })
+  const result = await land(ARGS, deps)
+  assert.deepEqual(result, {
+    output:
+      'LAND 7 merged; after-merge ok; run 555 FAILED: ui-tests, lint-build-test; ci log /state/land/ci/555; log /state/land/7.log',
+    code: 1,
+  })
+  assert.match(log[0][1], /FAIL a\.test\.ts > one/)
+})
+
+test('a run of main that does not end, or a watch that throws, gives exit code 1', async () => {
+  const late = make({ watch: async () => ({ state: 'not finished', jobs: [], lines: [] }) })
+  assert.deepEqual(await land(ARGS, late.deps), {
+    output: 'LAND 7 merged; after-merge ok; run 555 not finished; log /state/land/7.log',
+    code: 1,
+  })
+  const broken = make({
+    watch: async () => {
+      throw new Error('gh broke\nmore')
+    },
+  })
+  assert.deepEqual(await land(ARGS, broken.deps), {
+    output: 'LAND 7 merged; after-merge ok; run 555 watch failed: gh broke more; log /state/land/7.log',
+    code: 1,
+  })
+})
+
+test('does not watch when the steps after the merge give no run, or with --no-issue', async () => {
+  const { deps, calls } = make({
+    after: async () => ({ output: 'pull request 7 merged abc\nno run of main within 60 s', code: 1 }),
+  })
+  const result = await land(ARGS, deps)
+  assert.equal(result.output, 'LAND 7 merged; after-merge FAILED: no run of main within 60 s; log /state/land/7.log')
+  assert.deepEqual(calls, [['merge', '7']])
+  const none = make()
+  await land(['7', '--no-issue'], none.deps)
+  assert.deepEqual(none.calls, [['merge', '7']])
+})
+
+test('a cancelled run of main gives exit code 0', async () => {
+  const { deps } = make({ watch: async () => ({ state: 'cancelled', jobs: [], lines: [] }) })
+  assert.deepEqual(await land(ARGS, deps), {
+    output: 'LAND 7 merged; after-merge ok; run 555 cancelled; log /state/land/7.log',
+    code: 0,
+  })
 })

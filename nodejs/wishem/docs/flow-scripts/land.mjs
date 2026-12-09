@@ -1,8 +1,11 @@
 // Usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]
 // Run it in the background, one time for each pull request that is ready. It does `merge-when-green.mjs <pr>`,
 // then `after-merge.mjs` with the same arguments (board, run of `main`, sheet row, worktree, break-test issues).
-// It prints one line: `LAND <pr> merged[; rerun <n>: <checks>]; after-merge ok; run <id>; log <path>` (exit 0), or a line with
-// `NOT merged` or `after-merge FAILED` (exit 1). The full output is in /workspace/.agent/wishem/land/<pr>.log.
+// Then it waits until the run of `main` ends.
+// It prints one line: `LAND <pr> merged[; rerun <n>: <checks>]; after-merge ok; run <id> <green|cancelled>; log <path>` (exit 0), or a line
+// with `NOT merged`, `after-merge FAILED`, `run <id> FAILED: <jobs>; ci log <folder>`, `run <id> not finished`, or
+// `run <id> watch failed` (exit 1). The full output is in /workspace/.agent/wishem/land/<pr>.log.
+// The folder /workspace/.agent/wishem/land/ci/<run>/ holds the log of each failed job of the run of `main`.
 // --no-issue: the pull request has no issue with a board item. Only the merge runs.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,6 +13,7 @@ import { pathToFileURL } from 'node:url'
 import { afterMerge } from './after-merge.mjs'
 import { mergeWhenGreen } from './merge-when-green.mjs'
 import { STATE_DIR } from './state-dir.mjs'
+import { watchRun } from './watch-run.mjs'
 
 const USAGE =
   'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]'
@@ -20,6 +24,7 @@ const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim()
 const defaults = () => ({
   merge: mergeWhenGreen,
   after: afterMerge,
+  watch: watchRun,
   logPath: (pr) => join(STATE_DIR, 'land', `${pr}.log`),
   writeLog: (pr, text) => {
     mkdirSync(join(STATE_DIR, 'land'), { recursive: true })
@@ -27,7 +32,27 @@ const defaults = () => ({
   },
 })
 
-/** Returns `{ output, code }` with one output line. The overrides replace the merge, the steps after it, and the log. */
+// Returns `{ text, ok }` for the run of `main`: the part of the output line, and false when the run is a failure.
+const watchMain = async (run, deps, log) => {
+  let result
+  try {
+    result = await deps.watch(run)
+  } catch (error) {
+    result = { state: 'watch failed', jobs: [oneLine(String(error.stderr ?? error.message))], lines: [] }
+  }
+  log.push(`run ${run} ${result.state}`, ...result.lines)
+  if (result.state === 'green' || result.state === 'cancelled')
+    return { text: `; run ${run} ${result.state}`, ok: true }
+  if (result.state === 'not finished') return { text: `; run ${run} not finished`, ok: false }
+  const where = result.dir === undefined ? '' : `; ci log ${result.dir}`
+  const state = result.state === 'failed' ? 'FAILED' : result.state
+  return { text: `; run ${run} ${state}: ${result.jobs.join(', ')}${where}`, ok: false }
+}
+
+/**
+ * Returns `{ output, code }` with one output line.
+ * The overrides replace the merge, the steps after it, the watch of the run of `main`, and the log.
+ */
 export const land = async (argv, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
   const [pr, ...rest] = argv
@@ -61,9 +86,10 @@ export const land = async (argv, overrides = {}) => {
   }
   const lines = after.output.split('\n').filter((line) => line !== '')
   log.push(...lines)
-  const run = lines.find((line) => /^run \d+$/.test(line))
-  const tail = run === undefined ? '' : `; ${run}`
-  if (after.code === 0) return finish(`merged${rerun}; after-merge ok${tail}`, 0)
+  const run = lines.find((line) => /^run \d+$/.test(line))?.slice(4)
+  const main = run === undefined ? { text: '', ok: true } : await watchMain(run, deps, log)
+  const tail = main.text
+  if (after.code === 0) return finish(`merged${rerun}; after-merge ok${tail}`, main.ok ? 0 : 1)
   const failed = lines.filter((line) => FAILED_STEP.test(line)).map((line) => line.replace(/^after-merge: /, ''))
   const why = failed.length > 0 ? failed.join(' | ') : `exit code ${after.code}`
   return finish(`merged${rerun}; after-merge FAILED: ${why}${tail}`, 1)
