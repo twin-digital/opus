@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, symlinkSync } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +22,21 @@ vi.mock('@thrashplay/wishem-agent', async (importActual) => {
   return { ...actual, startToolServer: agentModule.startToolServer, attachAgent: agentModule.attachAgent }
 })
 
+// `limit` is the test option `readPathsLimit` of the script host.
+const readPaths = vi.hoisted((): { limit?: number } => ({}))
+
+vi.mock('@thrashplay/wishem-construct-manager/node', async (importActual) => {
+  const actual = await importActual<typeof import('@thrashplay/wishem-construct-manager/node')>()
+  return {
+    ...actual,
+    startScriptHost: (options: Parameters<typeof actual.startScriptHost>[0]) =>
+      actual.startScriptHost({
+        ...options,
+        ...(readPaths.limit === undefined ? {} : { readPathsLimit: readPaths.limit }),
+      }),
+  }
+})
+
 vi.mock('vite', async (importActual) => {
   const actual = await importActual<typeof import('vite')>()
   return { searchForWorkspaceRoot: actual.searchForWorkspaceRoot, createServer: vite.createServer }
@@ -38,6 +53,8 @@ const startScript = join(here, '..', 'scripts', 'start.ts')
 const WORKSPACE_TEXT = 'packages:\n  - workbench\n  - product\n'
 const WAIT_MS = 15_000
 const TEST_MS = 60_000
+// Below WAIT_MS, so the host closes its process before the wait ends.
+const HOST_START_MS = 12_000
 const STOP_LINE =
   'wishem: a package links out of the project after the install. The workbench stops. Remove the package, then start the workbench again.'
 
@@ -109,13 +126,13 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       }),
   })
 
-  const run = async (packages?: ProjectPackages) => {
+  const run = async (packages?: ProjectPackages, options: { scripts?: string; startTimeoutMs?: number } = {}) => {
     workbench = await startWorkbench({
       model,
       viewTypes: false,
       port: 0,
       hubPort: 0,
-      noScripts: true,
+      ...(options.scripts === undefined ? { noScripts: true } : options),
       log: (line) => {
         lines.push(line)
         notify()
@@ -159,12 +176,33 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs()
+    delete readPaths.limit
     try {
       await workbench?.close()
     } finally {
       workbench = undefined
       await rm(folder, { recursive: true, force: true })
     }
+  })
+
+  it('prints the warning of too many read paths with no other prefix', async () => {
+    readPaths.limit = 1
+    workbench = await within(
+      'start of the workbench',
+      startWorkbench({
+        model,
+        scripts: join(project, 'workbench', 'scripts'),
+        startTimeoutMs: HOST_START_MS,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: (line) => lines.push(line),
+      }),
+    )
+    expect(lines.filter((line) => line.includes('read paths'))).toEqual([
+      'wishem: warning: the scripts of workbench/ use 1 packages, which are too many read paths for the command line. ' +
+        'They read each package of node_modules/.pnpm.',
+    ])
   })
 
   it('has no part packages for a workbench with no packages', async () => {
@@ -271,6 +309,43 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       await until(() => partOf(construct)?.install.status === 'installed', 'the installed report')
       expect(partOf(construct)?.install).toEqual({ status: 'installed', restart: [{ side: 'product', name: 'noise' }] })
       expect(partOf(construct)?.installed.product).toEqual({ noise: '2.0.0' })
+    } finally {
+      link.close()
+    }
+  })
+
+  it('removes the workbench entry of restart after the restart of the workbench script process', async () => {
+    const scripts = join(project, 'workbench', 'scripts')
+    const script = join(scripts, 'Probe.ts')
+    const code = 'export default {}\n'
+    await writeFile(
+      join(scripts, 'Probe.script.json'),
+      JSON.stringify({ componentType: 'ct_11111111-1111-4111-8111-111111111111', props: {} }),
+    )
+    await writeFile(script, code)
+    const construct = await run(
+      fakePackages({ ok: true }, async () => {
+        await rm(join(project, 'workbench', 'node_modules', 'png'), { recursive: true, force: true })
+        await addPackage(project, { ...PNG, version: '2.0.0' })
+      }),
+      { scripts, startTimeoutMs: HOST_START_MS },
+    )
+    const link = await client(workbench as Workbench)
+    try {
+      await link.ports['page-input'].submit(packagesInputs.install())
+      await until(() => calls.length === 1, 'the install call')
+      calls[0]?.finish()
+      await until(() => partOf(construct)?.install.status === 'installed', 'the installed report')
+      expect(partOf(construct)?.install).toEqual({ status: 'installed', restart: [{ side: 'workbench', name: 'png' }] })
+
+      await writeFile(script, code)
+
+      await until(() => {
+        const install = partOf(construct)?.install
+        return install?.status === 'installed' && install.restart === undefined
+      }, 'the report with no restart')
+      expect(partOf(construct)?.installed.workbench).toEqual({ png: '2.0.0' })
+      expect(lines.filter((line) => line.startsWith('wishem: the workbench scripts started again'))).toHaveLength(1)
     } finally {
       link.close()
     }

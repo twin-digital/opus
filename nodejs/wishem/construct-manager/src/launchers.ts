@@ -634,6 +634,7 @@ export const checkProductScripts = async (
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
   const { execArgv, env } = scriptProcessOptions(folder, {
     link: false,
+    slots: true,
     ...(options.links === undefined ? {} : { links: options.links }),
   })
   const child = fork(PROCESS_FILE, [], {

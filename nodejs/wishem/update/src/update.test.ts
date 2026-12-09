@@ -957,6 +957,7 @@ describe('the exports of the package', () => {
       'attachScripts',
       'attachTaskRunner',
       'createImageCache',
+      'createRestartLibrary',
       'createScriptLibrary',
       'createTasks',
       'createUpdate',
