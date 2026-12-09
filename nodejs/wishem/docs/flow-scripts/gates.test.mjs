@@ -55,3 +55,10 @@ test('the line of G4 names each tool that the gate refuses', () => {
   const line = gates.gateLines().find((entry) => entry.startsWith('G4 '))
   assert.match(line, /refuses an Edit, a Write, a MultiEdit, or a NotebookEdit in the control folder/)
 })
+test('the line hook-check gives the switch gates.hookCheck', () => {
+  const line = () => gates.gateLines().find((entry) => entry.startsWith('hook-check '))
+  assert.match(line(), /^hook-check \(flow-hook\.mjs\): .*dispatch-check\.mjs.*; switch gates\.hookCheck: on$/)
+  mkdirSync(join(dir, 'control'), { recursive: true })
+  writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ gates: { hookCheck: false } }))
+  assert.match(line(), /; switch gates\.hookCheck: OFF$/)
+})

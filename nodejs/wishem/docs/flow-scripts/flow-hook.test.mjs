@@ -38,8 +38,21 @@ const state = () => {
   }
   return dir
 }
-/** Runs the hook with one `Agent` call. Returns `{ code, out, decision, reason, input, context }`. */
+/** Turns the dispatch check of the hook off in a `limits.json` that parses. flow-hook-check.test.mjs tests the check. */
+const noCheck = (dir) => {
+  const file = join(dir, 'control/limits.json')
+  let limits
+  try {
+    limits = JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return
+  }
+  if (limits.gates?.hookCheck === false) return
+  writeFileSync(file, JSON.stringify({ ...limits, gates: { ...limits.gates, hookCheck: false } }))
+}
+/** Runs the hook with one `Agent` call and no dispatch check. Returns `{ code, out, decision, reason, input, context }`. */
 const hook = (dir, call, extra = {}) => {
+  noCheck(dir)
   const result = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra }))
   const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
   return {

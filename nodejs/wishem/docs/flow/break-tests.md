@@ -31,7 +31,7 @@ No break-test starts at this time (owner decision of 2026-12-07). These rules ap
 - A break-test does not delay the start of a planned change. When a break-test of a package conflicts with a planned change, the lead agent takes another package.
 - One break-test runs at one time, in parallel with one implementation agent. It does not count in the cap for the implementation of changes, and it does not count in the one-agent limit of the throttle. It counts in the total of subagents (see [Limits on agents](../autonomous-flow.md#limits-on-agents)).
 - A break-test runs on sonnet.
-- Before each dispatch, run `dispatch-check.mjs --delegation --total <n> --role break-test --model sonnet`. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
+- Give each brief the line `Check: --delegation --total <n>`, with the role `break-test` and the model sonnet. The dispatch hook runs `dispatch-check.mjs` with it. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
 - Before each dispatch, run the token guard from a worktree: `node /workspace/.agent/wishem/bt-guard.mjs`. See [The token limits of break-tests](../break-test-rules.md#the-dispatch-and-the-token-limits).
 - The pace limit of the throttle (`pace.mjs`) applies to break-tests while it is in force.
 
