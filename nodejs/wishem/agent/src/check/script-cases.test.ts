@@ -107,6 +107,18 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
     },
   },
   {
+    title: 'the prompt of an asset',
+    sidecar: { componentType: `ct_${ID('5')}`, props: { picked: `fld_${ID('a')}`, prompt: `fld_${ID('b')}` } },
+    definition: {
+      id: `ct_${ID('5')}`,
+      label: 'Picked',
+      fields: [
+        { id: `fld_${ID('a')}`, label: 'picked', type: 'asset' },
+        { id: `fld_${ID('b')}`, label: 'prompt', type: 'string' },
+      ],
+    },
+  },
+  {
     title: 'a total and a seed',
     sidecar: { componentType: `ct_${ID('2')}`, props: { total: `fld_${ID('2')}`, seed: `fld_${ID('3')}` } },
     definition: {

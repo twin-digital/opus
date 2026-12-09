@@ -252,9 +252,9 @@ The context of a pure handler holds `event`, `self`, `random`, `ref`, and six lo
 - `components(entity, componentType)`: the components of one type, in order.
 - `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
 - `bytes(hash)`: the frozen entry of a content hash (`mediaType`, `size`, and for an image `width` and `height`), or `undefined` when the byte index has no entry or the construct has no byte index. For example, `context.bytes(props.image)?.width`.
-- `assetComponent(asset, componentType)`: the first enabled component of the type in the enabled asset of the model, as `{ id, asset, componentType, fields }`, or `undefined`. `fields` holds the value of each field by its label. With two fields of one label, the first field gives the value. A field with no value has no key. For example, `context.assetComponent(item.candidate, IMAGE)?.fields.prompt`.
+- `assetComponent(asset, componentType)`: the first enabled component of the type in the enabled asset of the model, as `{ id, asset, componentType, fields }`, or `undefined`. `fields` holds the value of each field by its label. With two fields of one label, the first field gives the value. A field with no value has no key. For example, `item.candidate === undefined ? undefined : context.assetComponent(item.candidate, IMAGE)?.fields.prompt`.
 
-The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
+`entity`, `component`, `components`, and `entitiesWith` give disabled entities and disabled components with their flag `enabled`. Each result of a lookup is frozen.
 
 `createLookups(model, propMapOf, byteIndex?)` makes the lookups of a model. `byteIndex` is a part of a byte index (`ByteIndexPart`) for `bytes`. `createRandom(seq, component)` makes a new generator.
 

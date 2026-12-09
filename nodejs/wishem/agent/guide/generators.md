@@ -26,7 +26,7 @@ Push:
 - The generator pushes a list of items into `images` of `target` with `through`. An item holds the hash, the candidate, and the notes.
 - A select step takes one image of the list and pushes it into an asset of the product. It adds that asset with `product: true` when it has none.
 - The rule of the push of one image: The push writes the bytes and each other field of the image component of the result that the target component also has, with the same name and type.
-- An item of a list holds only the hash, so the push of a list and the push of a select step write only `bytes`.
+- An item of a list holds only the hash, so the push of a list writes only the items. A select step reads the image component of the candidate of its item, and pushes the other fields.
 - The product does not refer to the generator.
 
 History:
@@ -57,10 +57,10 @@ A list cannot go into the image of a product asset, so a select step is necessar
 
 | Type         | Model     | Fields                                                                                                                                                                                                                                                                     |
 | ------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Image`      | product   | `bytes` (`bytes`, accepts `image/*`)                                                                                                                                                                                                                                       |
-| `Image`      | workbench | `bytes` (`bytes`, accepts `image/png`)                                                                                                                                                                                                                                     |
+| `Image`      | product   | `bytes` (`bytes`, accepts `image/*`); `prompt` (`string`)                                                                                                                                                                                                                  |
+| `Image`      | workbench | `bytes` (`bytes`, accepts `image/png`); `prompt` (`string`)                                                                                                                                                                                                                |
 | `Generation` | workbench | `prompt`, `settings`, `service`, `time` (`string`); `seed` (`number`)                                                                                                                                                                                                      |
-| `Latest`     | workbench | `images` (`image-list`); `target` (`component`, requires `bytes` of the type `bytes` that accepts `image/*`)                                                                                                                                                               |
+| `Latest`     | workbench | `images` (`image-list`); `target` (`component`, requires `bytes` of the type `bytes` that accepts `image/*`, and `prompt` of the type `string`)                                                                                                                            |
 | `Generator`  | workbench | `prompt`, `service`, `list` (`string`); `width`, `height`, `batch` (`number`); `transparent` (`boolean`); `target` (`component`, requires `images` of the type `image-list`); `outputs` (`asset-list`, requires `Generation`); `picked` (`asset`); `images` (`image-list`) |
 
 - `settings` is the JSON text of the request keys other than `description`, for example `{"image_size":{"width":64,"height":64},"no_background":true}`. It holds exactly what the service got.
@@ -71,7 +71,7 @@ A list cannot go into the image of a product asset, so a select step is necessar
 
 These calls build the example generator and its select step. A text such as `<componentType of call 3>` is a value that you read from the result of a call, as in the topic `assets`. Replace each such text with the real value. Replace the three code texts with the blocks of the sections that they name.
 
-- Call `query` first. Skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*`. Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png`. Use the IDs of that type and of its field `bytes` in each place that names the skipped call.
+- Call `query` first. Skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*` and a field `prompt` of the type `string`. Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png` and a field `prompt` of the type `string`. Use the IDs of that type and of its fields `bytes` and `prompt` in each place that names the skipped call.
 - The address in call 10 is the address of a fake image service for a test. For a real generator, replace it with the address of the service. The topic `pixellab` gives the address of PixelLab.
 
 ```json
@@ -81,7 +81,10 @@ These calls build the example generator and its select step. A text such as `<co
     "arguments": {
       "target": "product",
       "label": "Image",
-      "fields": [{ "label": "bytes", "type": "bytes", "accept": ["image/*"] }]
+      "fields": [
+        { "label": "bytes", "type": "bytes", "accept": ["image/*"] },
+        { "label": "prompt", "type": "string" }
+      ]
     }
   },
   {
@@ -89,7 +92,10 @@ These calls build the example generator and its select step. A text such as `<co
     "arguments": {
       "target": "workbench",
       "label": "Image",
-      "fields": [{ "label": "bytes", "type": "bytes", "accept": ["image/png"] }]
+      "fields": [
+        { "label": "bytes", "type": "bytes", "accept": ["image/png"] },
+        { "label": "prompt", "type": "string" }
+      ]
     }
   },
   {
@@ -116,7 +122,10 @@ These calls build the example generator and its select step. A text such as `<co
         {
           "label": "target",
           "type": "component",
-          "requires": [{ "name": "bytes", "type": "bytes", "accept": "image/*" }]
+          "requires": [
+            { "name": "bytes", "type": "bytes", "accept": "image/*" },
+            { "name": "prompt", "type": "string" }
+          ]
         }
       ]
     }
@@ -167,7 +176,7 @@ These calls build the example generator and its select step. A text such as `<co
       "name": "Latest",
       "code": "<the ts block of the section: The select step>",
       "sidecar": { "componentType": "<componentType of call 4>" },
-      "wish": "The select step keeps the latest image of its list and pushes it into the image of the product."
+      "wish": "The select step keeps the latest image of its list and pushes it, with its prompt, into the image of the product."
     }
   },
   {
@@ -211,6 +220,7 @@ import type { Script, TaskFetch } from '@thrashplay/wishem-scripts'
 
 const IMAGE = 'ct_00000000-0000-4000-8000-000000000002' // componentType of call 2
 const IMAGE_BYTES = 'fld_00000000-0000-4000-8000-000000000021' // fields.0 of call 2
+const IMAGE_PROMPT = 'fld_00000000-0000-4000-8000-000000000022' // fields.1 of call 2
 const GENERATION = 'ct_00000000-0000-4000-8000-000000000003' // componentType of call 3
 const PROMPT = 'fld_00000000-0000-4000-8000-000000000031' // fields.0 of call 3
 const SETTINGS = 'fld_00000000-0000-4000-8000-000000000032' // fields.1 of call 3
@@ -307,7 +317,7 @@ export default {
         const candidate = {
           id: newId('asset'),
           components: [
-            { id: newId('component'), type: IMAGE, fields: { [IMAGE_BYTES]: hash } },
+            { id: newId('component'), type: IMAGE, fields: { [IMAGE_BYTES]: hash, [IMAGE_PROMPT]: prompt } },
             { id: newId('component'), type: GENERATION, fields: generation },
           ],
         }
@@ -389,8 +399,11 @@ A select step takes one image of a list and pushes it into an asset of the produ
 The script of `Latest` is a task on `changed`. It runs when `images` or `target` changes:
 
 - It takes the last item of `images` with no note `dropped`.
-- With no `target`, it adds a product asset with an image component, sets `target`, and writes the image of the item through it.
-- With a `target`, it writes only the image of the item.
+- With no `target`, it adds a product asset with an image component, sets `target`, and writes through it.
+- With a `target`, it only writes through it.
+- It writes the image of the item. It also writes each shared field of the image component of the candidate of the item.
+
+The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds the same names. Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`. An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes`. The target keeps its other fields, because a task cannot clear a field.
 
 With no item that has no note `dropped`, also for an empty list or no value, the task fails with `No image to select: the list has no image that is not dropped.` The product asset keeps its image.
 
@@ -401,6 +414,8 @@ import { task } from '@thrashplay/wishem-scripts'
 import type { Script } from '@thrashplay/wishem-scripts'
 
 const PRODUCT_IMAGE = 'ct_00000000-0000-4000-8000-000000000001' // componentType of call 1
+const IMAGE = 'ct_00000000-0000-4000-8000-000000000002' // componentType of call 2
+const PUSHED = ['prompt'] as const
 
 interface Item {
   readonly image: string
@@ -414,11 +429,11 @@ interface Props {
 }
 
 interface Refs {
-  readonly target: { readonly bytes: string | undefined }
+  readonly target: { readonly bytes: string | undefined; readonly prompt: string | undefined }
 }
 
 export default {
-  changed: task(async ({ images, target }, { event, newId }) => {
+  changed: task(async ({ images, target }, { event, newId, assetComponent }) => {
     if (!event.props.includes('images') && !event.props.includes('target')) {
       return undefined
     }
@@ -426,7 +441,17 @@ export default {
     if (item === undefined) {
       throw new Error('No image to select: the list has no image that is not dropped.')
     }
-    const through = { target: { bytes: item.image } }
+    const image = item.candidate === undefined ? undefined : assetComponent(item.candidate, IMAGE)
+    const push: { bytes: string } & Partial<Record<(typeof PUSHED)[number], string>> = { bytes: item.image }
+    if (image?.fields.bytes === item.image) {
+      for (const name of PUSHED) {
+        const value = image.fields[name]
+        if (typeof value === 'string') {
+          push[name] = value
+        }
+      }
+    }
+    const through = { target: push }
     if (target !== undefined) {
       return { through }
     }
