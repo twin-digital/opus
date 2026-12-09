@@ -17,9 +17,9 @@ export const fresh = () => {
   return dir
 }
 
-/** Runs one script of this folder with the state folder `dir`. `input` is the text of stdin. */
-export const run = (dir, script, args, input) => {
-  const env = { ...process.env, ...ENV, WISHEM_STATE_DIR: dir, WISHEM_REPO_DIR: join(dir, 'no-repo') }
+/** Runs one script of this folder with the state folder `dir`. `input` is the text of stdin. `extra` adds variables of the environment. */
+export const run = (dir, script, args, input, extra = {}) => {
+  const env = { ...process.env, ...ENV, WISHEM_STATE_DIR: dir, WISHEM_REPO_DIR: join(dir, 'no-repo'), ...extra }
   const result = spawnSync(process.execPath, [join(here, script), ...args], { encoding: 'utf8', env, input })
   return { code: result.status, out: result.stdout.trim(), err: result.stderr.trim() }
 }

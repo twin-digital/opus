@@ -316,11 +316,12 @@
       }
       .bar {
         display: flex;
-        height: 0.55rem;
+        height: 0.6rem;
         border-radius: 3px;
         overflow: hidden;
         background: var(--line);
-        min-width: 6rem;
+        width: 7.5rem;
+        flex: none;
       }
       .bar i {
         display: block;
@@ -335,44 +336,6 @@
       .bar .t {
         background: var(--line);
       }
-      .wrow {
-        display: grid;
-        grid-template-columns: 6.5rem minmax(0, 1fr) 9rem 11rem;
-        gap: 0.2rem 0.7rem;
-        align-items: center;
-        padding: 0.35rem 0;
-        border-top: 1px solid var(--line);
-      }
-      .wrow:first-of-type {
-        border-top: none;
-      }
-      .wrow .counts {
-        color: var(--dim);
-        font-size: 0.8rem;
-        font-variant-numeric: tabular-nums;
-      }
-      .wrow.dim {
-        opacity: 0.65;
-      }
-      .issue {
-        padding: 0.5rem 0;
-        border-top: 1px solid var(--line);
-      }
-      .issue:first-of-type {
-        border-top: none;
-      }
-      .issue .line2 {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.3rem 0.8rem;
-        align-items: center;
-        margin-top: 0.2rem;
-        font-size: 0.85rem;
-        color: var(--dim);
-      }
-      .issue .line2 .bar {
-        width: 8rem;
-      }
       a {
         color: var(--accent);
       }
@@ -383,9 +346,201 @@
       .tag.held {
         color: var(--dim);
       }
-      @media (max-width: 40rem) {
-        .wrow {
-          grid-template-columns: 1fr;
+      body.wide main {
+        max-width: 86rem;
+      }
+      #work {
+        font-size: 16px;
+      }
+      #work .card {
+        padding: 1.1rem 1.3rem;
+        margin-bottom: 1.4rem;
+      }
+      #work .card h3 {
+        font-size: 1.15rem;
+        margin: 0 0 0.25rem;
+      }
+      #work .card > .meta {
+        margin: 0 0 0.8rem;
+        max-width: 90ch;
+      }
+      #work .tiles {
+        margin-bottom: 1.4rem;
+      }
+      #work .tag {
+        font-size: 0.8rem;
+        padding: 0.05rem 0.4rem;
+      }
+      table.w {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      table.w th {
+        text-align: left;
+        font-weight: 600;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--dim);
+        padding: 0.45rem 0.7rem;
+        border-bottom: 2px solid var(--line);
+        white-space: nowrap;
+      }
+      table.w td {
+        padding: 0.7rem 0.7rem;
+        border-top: 1px solid var(--line);
+        vertical-align: top;
+      }
+      table.w tr.group td {
+        padding: 1rem 0.7rem 0.4rem;
+        border-top: none;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--dim);
+      }
+      table.w tr.group button {
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: 400;
+        margin-left: 0.6rem;
+      }
+      table.w td.n {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      table.w .sub {
+        color: var(--dim);
+        font-size: 0.86rem;
+        margin-top: 0.2rem;
+      }
+      table.w .cell {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        white-space: nowrap;
+      }
+      table.w .counts {
+        color: var(--dim);
+        font-size: 0.86rem;
+        font-variant-numeric: tabular-nums;
+      }
+      table.w tr.dim td {
+        color: var(--dim);
+      }
+      table.w tr.paused td {
+        background: color-mix(in srgb, var(--warn) 7%, transparent);
+      }
+      table.w tr[draggable='true'] .grip {
+        cursor: grab;
+      }
+      table.w tr.dragging {
+        opacity: 0.35;
+      }
+      .ilist {
+        list-style: none;
+        margin: 0.5rem 0 0;
+        padding: 0;
+        font-size: 0.9rem;
+      }
+      .ilist li {
+        display: flex;
+        gap: 0.5rem;
+        align-items: baseline;
+        padding: 0.12rem 0;
+      }
+      .ilist .ico {
+        flex: none;
+        width: 1rem;
+        text-align: center;
+      }
+      .ilist .ico.p {
+        color: var(--s4);
+      }
+      .ilist .ico.t {
+        color: var(--dim);
+      }
+      .ilist a {
+        flex: none;
+        font-variant-numeric: tabular-nums;
+      }
+      .ilist .t {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      table.w tr.dim .ilist {
+        color: var(--dim);
+      }
+      .grip {
+        color: var(--dim);
+        user-select: none;
+        font-size: 1.1rem;
+        line-height: 1;
+        padding-right: 0.2rem;
+      }
+      .prio {
+        display: inline-grid;
+        place-items: center;
+        min-width: 1.6rem;
+        height: 1.6rem;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--card);
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+      .moves button {
+        border: none;
+        background: none;
+        color: var(--dim);
+        cursor: pointer;
+        padding: 0 0.15rem;
+        font: inherit;
+      }
+      .moves button:hover:not(:disabled) {
+        color: var(--accent);
+      }
+      .moves button:disabled {
+        opacity: 0.25;
+        cursor: default;
+      }
+      button.sm {
+        margin: 0;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.88rem;
+        white-space: nowrap;
+      }
+      button.sm:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .dot {
+        display: inline-block;
+        width: 0.6rem;
+        height: 0.6rem;
+        border-radius: 50%;
+        background: var(--ok);
+        margin-right: 0.45rem;
+      }
+      .dot.idle {
+        background: var(--line);
+      }
+      @media (max-width: 46rem) {
+        table.w thead {
+          display: none;
+        }
+        table.w tr {
+          display: block;
+          border-top: 1px solid var(--line);
+          padding: 0.5rem 0;
+        }
+        table.w td {
+          display: block;
+          border: none;
+          padding: 0.2rem 0.3rem;
         }
       }
       .tip {
@@ -1384,6 +1539,9 @@
       // ---- work tab ----
       let workData = null
       let workLoading = null
+      let showComplete = false
+      let showUnmarked = false
+      let dragging = null
       const loadWork = () =>
         (workLoading ??= getJson('/api/work')
           .then((value) => {
@@ -1394,12 +1552,11 @@
           }))
       const STATES = {
         progress: ['in progress', 'prog'],
-        paused: ['paused', ''],
+        paused: ['waiting', ''],
         todo: ['not started', ''],
         complete: ['all closed', 'ok'],
         held: ['not released', 'held'],
       }
-      const ORDER = Object.keys(STATES)
       const ago = (ms) => {
         if (!ms) return 'no commit'
         const m = Math.round((Date.now() - ms) / 60_000)
@@ -1420,72 +1577,411 @@
         )
       }
       const link = (url, text) => h('a', { href: url, target: '_blank', rel: 'noopener' }, text)
+      const short = (title) => title.replace(/^\[\w+\] /, '')
+      const table = (heads, rows) =>
+        h(
+          'table',
+          { class: 'w' },
+          h(
+            'thead',
+            {},
+            h(
+              'tr',
+              {},
+              heads.map((head) => h('th', {}, head)),
+            ),
+          ),
+          h('tbody', {}, rows.flat(Infinity)),
+        )
+      const FLAG_HINT = {
+        'DONE-NOT-LANDED':
+          'Each task is done, and no commit came for 6 hours. An open pull request does not change this.',
+        STALE: 'A task is open and no commit came for 24 hours.',
+        'MERGED-OPEN':
+          'A pull request is merged, no task is open, no pull request is open, and no commit came for 6 hours.',
+      }
+
+      // A milestone write: disable the button, post, then show the new state.
+      const workPost = async (button, name, body) => {
+        if (button) button.disabled = true
+        try {
+          if (await post(name, body)) await loadWork()
+        } finally {
+          render()
+        }
+      }
+      const released = () => workData.milestones.filter((m) => m.priority != null)
+      const sendOrder = (order) => {
+        const now = released().map((m) => m.number)
+        if (order.join() !== now.join()) workPost(null, 'milestone-order', { order })
+      }
+      const move = (number, step) => {
+        const order = released().map((m) => m.number)
+        const at = order.indexOf(number)
+        order.splice(at, 1)
+        order.splice(Math.max(0, Math.min(order.length, at + step)), 0, number)
+        sendOrder(order)
+      }
+      const dragProps = (m) =>
+        !token ?
+          {}
+        : {
+            draggable: 'true',
+            ondragstart: (event) => {
+              dragging = m.number
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', String(m.number))
+              event.currentTarget.classList.add('dragging')
+            },
+            ondragover: (event) => {
+              if (dragging == null) return
+              event.preventDefault()
+              const row = event.currentTarget,
+                moving = row.parentNode.querySelector('tr.dragging')
+              if (!moving || moving === row) return
+              const { top, height } = row.getBoundingClientRect()
+              row.parentNode.insertBefore(moving, event.clientY < top + height / 2 ? row : row.nextSibling)
+            },
+            ondrop: (event) => event.preventDefault(),
+            ondragend: (event) => {
+              const body = event.currentTarget.parentNode
+              event.currentTarget.classList.remove('dragging')
+              dragging = null
+              sendOrder([...body.querySelectorAll('tr[data-n]')].map((row) => Number(row.dataset.n)))
+            },
+          }
+
+      const milestoneTable = (w) => {
+        const ranked = w.milestones.filter((m) => m.priority != null)
+        const held = w.milestones.filter((m) => !m.released && m.marker)
+        const unmarked = w.milestones.filter((m) => !m.released && !m.marker)
+        const review = w.milestones.filter((m) => m.released && m.priority == null && m.markerOpen)
+        const complete = w.milestones.filter((m) => m.released && m.priority == null && !m.markerOpen)
+        const progress = (m) =>
+          h(
+            'td',
+            {},
+            h(
+              'div',
+              { class: 'cell' },
+              bar(m.done, m.progress, m.todo),
+              h('span', { class: 'counts' }, `${m.done}/${m.done + m.open} done`),
+            ),
+            h('div', { class: 'sub' }, `${m.progress} in work · ${m.todo} not started`),
+          )
+        const issueList = (m) =>
+          m.issues?.length ?
+            h(
+              'ul',
+              { class: 'ilist' },
+              m.issues.map((i) =>
+                h(
+                  'li',
+                  {},
+                  h(
+                    'span',
+                    {
+                      class: `ico ${i.state === 'progress' ? 'p' : 't'}`,
+                      title: i.state === 'progress' ? 'In progress' : 'Waiting',
+                    },
+                    i.state === 'progress' ? '▶' : '○',
+                  ),
+                  link(i.url, `#${i.number}`),
+                  h('span', { class: 't', title: i.title }, i.title),
+                  i.blockedBy ?
+                    h('span', { class: 'tag held', title: `Blocked by ${i.blockedBy} open issue(s)` }, 'blocked')
+                  : null,
+                  i.type === 'Bug' ? h('span', { class: 'tag' }, 'bug') : null,
+                ),
+              ),
+            )
+          : null
+        const name = (m) =>
+          h(
+            'td',
+            {},
+            link(m.url, short(m.title)),
+            ' ',
+            h('span', { class: 'meta' }, `M${m.number}`),
+            h('div', { class: 'sub' }, m.marker ? ['Marker ', link(m.markerUrl, `#${m.marker}`)] : 'No marker issue'),
+            issueList(m),
+          )
+        const state = (m) =>
+          h(
+            'td',
+            {},
+            m.paused ?
+              h(
+                'span',
+                { class: 'tag due', title: 'You paused it. Running work finishes; no new work starts.' },
+                'paused',
+              )
+            : null,
+            m.state === 'complete' && m.markerOpen ?
+              h(
+                'span',
+                {
+                  class: 'tag now',
+                  title: 'Each work issue is closed. The marker issue stays open until you check the milestone.',
+                },
+                'done; check it',
+              )
+            : h('span', { class: `tag ${STATES[m.state][1]}` }, STATES[m.state][0]),
+          )
+        const none = !token ? 'Open the address with the token to change this.' : null
+        const rankedRow = (m, index) =>
+          h(
+            'tr',
+            { 'data-n': m.number, class: m.paused ? 'paused' : '', ...dragProps(m) },
+            h(
+              'td',
+              { class: 'n' },
+              h('span', { class: 'grip', title: 'Drag to set the order' }, '⠿'),
+              h('span', { class: 'prio' }, String(m.priority)),
+              h(
+                'span',
+                { class: 'moves' },
+                h('button', { title: 'Up', disabled: index === 0 || !token, onclick: () => move(m.number, -1) }, '↑'),
+                h(
+                  'button',
+                  { title: 'Down', disabled: index === ranked.length - 1 || !token, onclick: () => move(m.number, 1) },
+                  '↓',
+                ),
+              ),
+            ),
+            name(m),
+            state(m),
+            progress(m),
+            h(
+              'td',
+              {},
+              h(
+                'button',
+                {
+                  class: `sm ${m.paused ? 'act' : 'plain'}`,
+                  disabled: !token,
+                  title: none ?? (m.paused ? 'Let the lead schedule it again' : 'The lead starts no new work in it'),
+                  onclick: (event) =>
+                    workPost(event.currentTarget, 'milestone-pause', { number: m.number, paused: !m.paused }),
+                },
+                m.paused ? 'Resume' : 'Pause',
+              ),
+            ),
+          )
+        const heldRow = (m) =>
+          h(
+            'tr',
+            { class: 'dim' },
+            h('td', {}),
+            name(m),
+            state(m),
+            progress(m),
+            h(
+              'td',
+              {},
+              h(
+                'button',
+                {
+                  class: 'sm act',
+                  disabled: !token || !m.marker,
+                  title:
+                    none ?? (m.marker ? `Add autonomous:ready to #${m.marker}` : 'This milestone has no marker issue'),
+                  onclick: (event) => workPost(event.currentTarget, 'milestone-release', { number: m.number }),
+                },
+                'Release',
+              ),
+            ),
+          )
+        const group = (text, extra) => h('tr', { class: 'group' }, h('td', { colspan: 5 }, text, extra))
+        return table(
+          ['Order', 'Milestone', 'State', 'Progress', ''],
+          [
+            group(`Released (${ranked.length}): drag or use the arrows to set the order`),
+            ranked.map(rankedRow),
+            review.length ?
+              [
+                group(`Done; the marker issue waits for your check (${review.length})`),
+                review.map((m) => h('tr', {}, h('td', {}), name(m), state(m), progress(m), h('td', {}))),
+              ]
+            : null,
+            held.length ? [group(`Not released (${held.length})`), held.map(heldRow)] : null,
+            unmarked.length ?
+              [
+                group(
+                  `No marker issue (${unmarked.length}): add "Marker issue: #n" to the description to release one`,
+                  h(
+                    'button',
+                    {
+                      class: 'sm plain',
+                      onclick: () => {
+                        showUnmarked = !showUnmarked
+                        render()
+                      },
+                    },
+                    showUnmarked ? 'Hide' : 'Show',
+                  ),
+                ),
+                showUnmarked ? unmarked.map(heldRow) : null,
+              ]
+            : null,
+            complete.length ?
+              [
+                group(
+                  `All closed (${complete.length})`,
+                  h(
+                    'button',
+                    {
+                      class: 'sm plain',
+                      onclick: () => {
+                        showComplete = !showComplete
+                        render()
+                      },
+                    },
+                    showComplete ? 'Hide' : 'Show',
+                  ),
+                ),
+                showComplete ?
+                  complete.map((m) =>
+                    h('tr', { class: 'dim' }, h('td', {}), name(m), state(m), progress(m), h('td', {})),
+                  )
+                : null,
+              ]
+            : null,
+          ],
+        )
+      }
+
+      const issueTable = (w) =>
+        table(
+          ['Issue', 'Milestone', 'Tasks', 'Last commit', 'Pull requests'],
+          w.current.map((i) => {
+            const s = i.summary,
+              cur = s?.current
+            return h(
+              'tr',
+              {},
+              h(
+                'td',
+                {},
+                link(i.url, `#${i.number}`),
+                ' ',
+                i.title,
+                ' ',
+                (i.flags ?? []).map((flag) => h('span', { class: 'tag due', title: FLAG_HINT[flag] ?? '' }, flag)),
+                h(
+                  'div',
+                  { class: 'sub' },
+                  s ?
+                    cur ? `Now: Task ${cur.n}, ${cur.title} (${cur.done}/${cur.total} steps)`
+                    : 'All tasks done'
+                  : i.worktrees ? 'No tasks.md in the worktree'
+                  : 'No worktree; pull request only',
+                ),
+              ),
+              h(
+                'td',
+                {},
+                i.milestone ?
+                  h('span', { title: i.milestone.title }, short(i.milestone.title))
+                : h('span', { class: 'meta' }, 'none'),
+              ),
+              h(
+                'td',
+                {},
+                s ?
+                  [
+                    h(
+                      'div',
+                      { class: 'cell' },
+                      bar(s.done, s.progress, s.todo),
+                      h('span', { class: 'counts' }, `${s.done}/${i.tasks.length}`),
+                    ),
+                  ]
+                : h('span', { class: 'meta' }, '—'),
+              ),
+              h(
+                'td',
+                { class: 'n' },
+                h('span', {
+                  class: `dot${i.active ? '' : ' idle'}`,
+                  title: i.active ? 'Active: a commit in the last 6 hours' : 'Idle',
+                }),
+                ago(i.lastMs),
+              ),
+              h(
+                'td',
+                {},
+                [
+                  ...i.pulls.map((p) =>
+                    h('div', {}, link(p.url, `#${p.number}`), p.draft ? h('span', { class: 'meta' }, ' draft') : null),
+                  ),
+                  ...(i.mergedPulls ?? []).map((p) =>
+                    h('div', {}, link(p.url, `#${p.number}`), h('span', { class: 'meta' }, ' merged')),
+                  ),
+                ].slice(0, 4),
+              ),
+            )
+          }),
+        )
+
+      const closedTable = (w) =>
+        table(
+          ['Issue', 'Milestone', 'Result', 'Closed'],
+          w.closed.map((i) =>
+            h(
+              'tr',
+              {},
+              h('td', {}, link(i.url, `#${i.number}`), ' ', i.title),
+              h('td', {}, i.milestone ? short(i.milestone.title) : h('span', { class: 'meta' }, 'none')),
+              h(
+                'td',
+                {},
+                h(
+                  'span',
+                  { class: `tag ${i.reason === 'completed' ? 'ok' : 'held'}` },
+                  i.reason === 'not_planned' ? 'not planned' : (i.reason ?? 'closed'),
+                ),
+              ),
+              h('td', { class: 'n' }, ago(i.closedMs)),
+            ),
+          ),
+        )
+
       const workView = () => {
         const w = workData
         if (!w) return [h('p', { class: 'meta' }, 'Loading the work.')]
-        const milestones = w.milestones
-          .slice()
-          .sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.number - a.number)
-        const mrow = (m) =>
-          h(
-            'div',
-            { class: `wrow${m.state === 'held' ? ' dim' : ''}` },
-            h('span', {}, h('span', { class: `tag ${STATES[m.state][1]}` }, STATES[m.state][0])),
-            h(
-              'span',
-              {},
-              link(m.url, `#${m.number} ${m.title}`),
-              ' ',
-              m.marker ?
-                h('span', { class: 'meta' }, '(issue ', link(m.markerUrl, `#${m.marker}`), ')')
-              : h('span', { class: 'meta' }, '(no marker issue)'),
-            ),
-            bar(m.done, m.progress, m.todo),
-            h('span', { class: 'counts' }, `${m.done} done · ${m.progress} in work · ${m.todo} not started`),
-          )
-        const issue = (i) => {
-          const s = i.summary
-          const cur = s?.current
-          return h(
-            'div',
-            { class: 'issue' },
-            h(
-              'div',
-              {},
-              link(i.url, `#${i.number} ${i.title}`),
-              ' ',
-              h('span', { class: `tag ${i.active ? 'prog' : 'held'}` }, i.active ? 'active' : 'idle'),
-              (i.flags ?? []).map((flag) => h('span', { class: 'tag due' }, flag)),
-              i.milestone ? h('span', { class: 'tag' }, i.milestone.title) : null,
-              i.pulls.map((p) =>
-                h('span', { class: 'tag' }, link(p.url, `PR #${p.number}${p.draft ? ' (draft)' : ''}`)),
-              ),
-            ),
-            h(
-              'div',
-              { class: 'line2' },
-              s ?
-                [
-                  bar(s.done, s.progress, s.todo),
-                  h('span', {}, `Tasks: ${s.done} done · ${s.progress} in progress · ${s.todo} not started`),
-                  h(
-                    'span',
-                    {},
-                    cur ? `Now: Task ${cur.n} ${cur.title} (${cur.done}/${cur.total} steps)` : 'All tasks done',
-                  ),
-                ]
-              : h('span', {}, i.worktrees ? 'No tasks.md' : 'No worktree; pull request only'),
-              h('span', {}, `Last commit ${ago(i.lastMs)}`),
-            ),
-          )
-        }
+        const flagged = w.current.filter((i) => i.flags?.length).length
+        const tiles = [
+          ['In work', w.current.length],
+          ['Active (6 h)', w.current.filter((i) => i.active).length],
+          ['Flagged', flagged],
+          ['Released milestones', w.milestones.filter((m) => m.priority != null).length],
+          ['Paused by you', w.milestones.filter((m) => m.paused).length],
+        ]
         const errors = [
           w.githubError && `GitHub: ${w.githubError}`,
           w.localError && `Worktrees: ${w.localError}`,
           w.buildError && `Build: ${w.buildError}`,
+          w.controlError && `Milestone control: ${w.controlError}`,
         ].filter(Boolean)
         return [
           errors.length ? h('div', { class: 'card' }, h('h3', {}, 'Errors'), h('pre', {}, errors.join('\n'))) : null,
+          h(
+            'div',
+            { class: 'tiles' },
+            tiles.map(([label, value]) => h('div', { class: 'tile' }, h('b', {}, String(value)), h('span', {}, label))),
+          ),
+          h(
+            'div',
+            { class: 'card' },
+            h('h3', {}, 'Milestones'),
+            h(
+              'p',
+              { class: 'meta' },
+              'The lead starts new work in the first released milestone that is not paused. Pause: running work finishes, and no new work starts. Release adds autonomous:ready to the marker issue. Each change goes to the lead by mail (rule R-029).',
+            ),
+            milestoneTable(w),
+          ),
           h(
             'div',
             { class: 'card' },
@@ -1493,50 +1989,20 @@
             h(
               'p',
               { class: 'meta' },
-              'An open issue with a worktree or an open pull request. Active: a commit in the last 6 hours. The tasks come from tasks.md of the change in the worktree. DONE-NOT-LANDED: each task done, no commit for 6 hours. STALE: no commit for 24 hours.',
+              'Open issues with a worktree, or with an open pull request in a milestone. The tasks come from tasks.md of the change. Hover a flag to see what it means.',
             ),
             w.current.length ?
-              w.current.map(issue)
+              issueTable(w)
             : h('p', { class: 'meta' }, w.loading ? 'Loading the GitHub data.' : 'No issue is in work.'),
           ),
-          h(
-            'div',
-            { class: 'card' },
-            h('h3', {}, 'Milestones'),
-            milestones.map(mrow),
-            h(
-              'p',
-              { class: 'meta' },
-              'Not released: the issue of the milestone has no label autonomous:ready. Paused: released, some issues done, none in work.',
-            ),
-          ),
-          h(
-            'div',
-            { class: 'card' },
-            h('h3', {}, 'Closed recently'),
-            w.closed.map((i) =>
-              h(
-                'div',
-                { class: 'issue' },
-                link(i.url, `#${i.number} ${i.title}`),
-                ' ',
-                h(
-                  'span',
-                  { class: `tag ${i.reason === 'completed' ? 'ok' : 'held'}` },
-                  i.reason === 'not_planned' ? 'not planned' : (i.reason ?? 'closed'),
-                ),
-                i.milestone ? h('span', { class: 'tag' }, i.milestone.title) : null,
-                h('span', { class: 'meta' }, fmtT(i.closedMs, true)),
-              ),
-            ),
-          ),
+          h('div', { class: 'card' }, h('h3', {}, 'Closed recently'), closedTable(w)),
           w.leftovers?.length ?
             h('p', { class: 'meta' }, `Worktrees with no open issue (${w.leftovers.length}): ${w.leftovers.join(', ')}`)
           : null,
           h(
             'p',
             { class: 'meta' },
-            `GitHub data from ${w.githubAt ? fmtT(w.githubAt, true) : 'never'} (REST only, each 10 minutes). Snapshot from ${w.localAt ? fmtT(w.localAt, true) : 'never'} (node work-state.mjs).`,
+            `GitHub data from ${w.githubAt ? fmtT(w.githubAt, true) : 'never'} (REST only, each 10 minutes). Snapshot from ${w.localAt ? fmtT(w.localAt, true) : 'never'}.`,
           ),
         ]
       }
@@ -1565,6 +2031,7 @@
         )
       const render = () => {
         renderNav()
+        document.body.classList.toggle('wide', tab === 'work')
         for (const name of TABS) {
           $(name).className = name === tab ? 'on' : ''
           if (name === tab) $(name).replaceChildren(...views[name]().filter(Boolean))
@@ -1596,7 +2063,7 @@
         const section = $(tab),
           active = document.activeElement
         if (section.contains(active) && active.matches('input, textarea, select')) return true
-        if (section.querySelector('details[open]')) return true
+        if (section.querySelector('details[open]') || dragging != null) return true
         return [...section.querySelectorAll('input, textarea, select')].some((node) =>
           node.type === 'checkbox' ? node.checked !== node.defaultChecked
           : node.tagName === 'SELECT' ? [...node.options].some((option) => option.selected !== option.defaultSelected)

@@ -10,7 +10,8 @@ import { pathToFileURL } from 'node:url'
 import * as lib from './control-lib.mjs'
 import { makeMetrics } from './metrics-lib.mjs'
 import * as mail from './mail-lib.mjs'
-import { makeWork } from './work-lib.mjs'
+import { applyControl, orderLine, readControl, setOrder, setPaused } from './milestone-control.mjs'
+import { makeWork, readSnapshot, refetchGithub, REPO } from './work-lib.mjs'
 
 let metrics = null
 const getMetrics = () => (metrics ??= makeMetrics(lib.STATE_DIR))
@@ -46,6 +47,9 @@ export const LIMIT_HINTS = {
   'pace.slotUpBelow': 'Below this pace, the lead uses one implementation slot more, inside the caps.',
   'pace.weekEnd': 'The time (UTC) at which the weekly token limit must be used up.',
   'notify.mailToOwner': 'true: each mail to the concierge also sends a notice to your phone.',
+  'notify.minIntervalMinutes':
+    'The shortest time between two mail notices, in minutes. The next notice gives the count of all mail that waits.',
+  'notify.urgentBypass': 'true: a mail with the priority now sends its notice at once, also inside the interval.',
   'ui.port': 'The port of this page. A change applies at the next start of the page.',
   'gates.G1': 'true: a final-review dispatch needs a gate record "pass" of review-gate.mjs for the head commit.',
   'gates.G2':
@@ -114,6 +118,28 @@ export const state = () => ({
   faults: lib.checkControl(),
 })
 
+const findMilestone = (number) => {
+  const milestone = readSnapshot()?.milestones?.find((item) => item.number === Number(number))
+  if (!milestone) throw new Error(`no open milestone ${number} in the work snapshot`)
+  return milestone
+}
+const MILESTONE_RULE = 'R-029'
+const tellLead = (body) =>
+  `mail ${mail.send({ from: 'concierge', to: 'lead', kind: 'rule', ref: MILESTONE_RULE, body: `${body} The owner did this on the page; see ${MILESTONE_RULE} and control/milestones.json.` })}`
+
+// A series of order changes gives one log line, one note, and one mail.
+const orderQuiet = () => Number(process.env.WISHEM_ORDER_QUIET_MS ?? 30_000)
+let orderTimer = null
+const sendOrder = () => {
+  try {
+    const line = orderLine(applyControl(readSnapshot()?.milestones ?? [], readControl()))
+    tellLead(`The owner changed the priority order. ${line}`)
+    lib.commit(WHO, `milestone order: ${readControl().order.join(', ')}`)
+  } catch (error) {
+    console.error(`order mail failed: ${error.message}`)
+  }
+}
+
 /** The writes of the page. Each one returns a short text for the owner. */
 export const actions = {
   limit: ({ path, value }) => {
@@ -153,6 +179,33 @@ export const actions = {
   'mail-ack': ({ id, note }) => {
     mail.ack(id, 'concierge', note ?? 'acked by the owner on the page')
     return `acked ${id}`
+  },
+  'milestone-pause': ({ number, paused }) => {
+    const milestone = findMilestone(number)
+    setPaused(milestone.number, Boolean(paused), WHO)
+    const what = `milestone ${milestone.number} ${paused ? 'paused' : 'resumed'}`
+    return `${what}; ${tellLead(`${what} (${milestone.title}). ${paused ? 'Start no new task, issue, or change in it. Let running work finish.' : 'Schedule it again in its order.'}`)}; note ${lib.commit(WHO, what)}`
+  },
+  'milestone-order': ({ order }) => {
+    setOrder((order ?? []).map(Number))
+    clearTimeout(orderTimer)
+    orderTimer = setTimeout(sendOrder, orderQuiet())
+    return `order saved; the lead gets it ${orderQuiet() / 1000} s after your last change`
+  },
+  'milestone-release': ({ number }) => {
+    const milestone = findMilestone(number)
+    if (!milestone.marker) throw new Error(`milestone ${milestone.number} has no marker issue`)
+    if (milestone.released) throw new Error(`milestone ${milestone.number} is already released`)
+    const result = spawnSync(
+      'gh',
+      ['api', '-X', 'POST', `repos/${REPO}/issues/${milestone.marker}/labels`, '-f', 'labels[]=autonomous:ready'],
+      { encoding: 'utf8', timeout: 30_000, env: { ...process.env, GH_ORG: 'twin-digital' } },
+    )
+    if (result.status !== 0)
+      throw new Error(`gh: ${(result.stderr || result.error?.message || 'failed').trim().split('\n')[0]}`)
+    refetchGithub()
+    const what = `milestone ${milestone.number} released: autonomous:ready on #${milestone.marker}`
+    return `${what}; ${tellLead(`The owner released milestone ${milestone.number} (${milestone.title}) on the page: autonomous:ready is on #${milestone.marker}.`)}; note ${lib.commit(WHO, what)}`
   },
   switch: ({ name, on }) => {
     lib.setSwitch(name, Boolean(on), WHO)

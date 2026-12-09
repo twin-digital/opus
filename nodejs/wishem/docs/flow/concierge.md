@@ -150,7 +150,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 - The resume hook prints one line when mail waits, at the start of a session and after each compact: `MAIL <n> for the lead[, <n> now] (oldest <n> min): run node <path>/mail.mjs read --as lead; apply each message, then ack it`.
 - When a hook prints that line, run the command of the line.
 - The resume hook also prints the due items that are due and the rules of the control folder for the lead agent.
-- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, and at most 8 lines of flagged issues (see `work-state.mjs` in [scripts](scripts.md)).
+- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, the line `Milestone order`, and at most 8 lines of flagged issues (see `work-state.mjs` in [scripts](scripts.md)).
 
 ### The ack rule
 
@@ -186,7 +186,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 
 ## The status of the concierge
 
-A `UserPromptSubmit` hook of the concierge runs `concierge-status.mjs` at each request of the owner. The script prints at most about 40 lines: the process of the lead agent, the block "Lead now" and the running agents of the lead sheet, the due items, the mail with no ack in each direction, the last changes of the control folder, the experiments, the last line of the resource log, the last usage report, the state word of each file in `/creds/status/`, the count of the notes that wait, and the switches.
+A `UserPromptSubmit` hook of the concierge runs `concierge-status.mjs` at each request of the owner. The script prints one summary line and then alert lines. The summary line starts with `WISHEM <time>Z` and gives the state of the lead process, the count of the mail for the owner, the count of the mail for the lead (`LATE` after 30 minutes), the due items, the switches that are on, the notes that wait, and the alerts `MEMORY`, `CREDENTIALS`, and `HOOK ERRORS`. A credential shows only when its state is not `ok`. Each alert line gives one mail for the owner, or one flagged issue of the work snapshot (at most 5). The script prints no other part.
 
 ## How the owner starts the concierge
 
@@ -212,6 +212,6 @@ node nodejs/wishem/docs/flow-scripts/control-ui.mjs [--port <n>]
 - The owner starts it and stops it. The lead agent and the concierge do not need it.
 - The server listens only on `127.0.0.1`. The port is `ui.port` of `limits.json` (default 4790).
 - The start prints the address with a token. Each write needs the token.
-- A write of the page uses the functions of `control.mjs` and `mail.mjs`. Thus it gets the same format check, the same line in `changes.log`, and the same note. The writer of such a change is `owner (page)`.
-- The page has the tabs Work and Metrics. The tab Work reads `/api/work`: the snapshot of the issues in work, from the worktrees and from GitHub (`gh api`, REST only, at most one read in 10 minutes). The tab Metrics reads `/api/metrics`: the series from the transcripts of the agents, the files of the state folder, and GitHub (REST only, one read in 10 minutes).
-- The page sets no label, changes no settings file, and shows no secret file.
+- A write of the page uses the functions of `control.mjs`, `mail.mjs`, and `milestone-control.mjs`. Thus it gets the same format check, the same line in `changes.log`, and the same note. The writer of such a change is `owner (page)`.
+- The page has the tabs Work and Metrics. The tab Work reads `/api/work`: the snapshot of the issues in work, from the worktrees and from GitHub (`gh api`, REST only, at most one read in 10 minutes, and one more read after a release of a milestone). The tab Metrics reads `/api/metrics`: the series from the transcripts of the agents, the files of the state folder, and GitHub (REST only, one read in 10 minutes).
+- The page sets one label: `autonomous:ready` on the marker issue, with the Release button of a milestone. It sets no other label, changes no settings file, and shows no secret file.
