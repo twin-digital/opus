@@ -11,21 +11,30 @@
 //     A line `No-ruling: <reason>` of the brief permits the dispatch and writes one row to `control/ruling-skips.csv`.
 // The change of G1 and G2 is the first `#<number>` of the description of the call. The brief of G2 is the prompt and each
 // file of the folder `briefs/` of the state folder that the prompt names.
+// The dispatch check: for a dispatch of the lead agent that no rule above refuses, it runs the check of dispatch-check.mjs.
+// The brief (the prompt, then each brief file that the prompt names) gives the counts in one line:
+//   Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> [--row "<row>"]
+// The line holds the options of dispatch-check.mjs. In a row, write `\"` for a `"`. The hook gives --role, --model, --owner-rule,
+// --issue-number, and, with --row, --issue. It refuses the dispatch with the reasons on `DISPATCH no`, with a brief that has no
+// such line, and with a line that is not valid. On `DISPATCH yes` the check adds the sheet row and writes the hand-off file.
+// A subagent that starts an agent gets no check. `gates.hookCheck` of `control/limits.json` turns the check off with the value `false`.
 // Else it permits the dispatch. It adds the rules of the role (`control/rules/`) to the end of the prompt with `updatedInput`,
-// and returns `additionalContext`: the IDs of the rules, and, for the lead agent, the due lines and the mail line.
+// and returns `additionalContext`: the answer of the dispatch check, the IDs of the rules, and, for the lead agent, the due lines and the mail line.
 // Gate G4: it refuses a call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.
 // `gates.G1`, `gates.G2`, and `gates.G4` of `control/limits.json` turn one gate off with the value `false`.
 // Work events (work-events.mjs): after an allowed or refused dispatch it writes `dispatched` or `dispatch-refused`.
 // A `PostToolUse` input for `Agent` writes `dispatched` again, with the agent id. The issue is the line `Issue: #<n>` of the brief,
 // else the first `#<number>` of the description. A brief with no `Issue:` line gets a warning in `additionalContext`.
 // An allowed PreToolUse dispatch takes the file `work/next/<issue>-<role>.json` of dispatch-check once (not older than 15 minutes) as `next`.
+// A dispatch of an issue that the snapshot (`work/state.json`) shows as merged, with a running agent, or paused adds one line to `additionalContext`.
 // A fault of an event write goes to `control/hook-errors.log` and does not change the answer.
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
-// permits the call, with one exception: a gate that did not decide refuses the call.
+// permits the call, with one exception: a gate or a dispatch check that did not decide refuses the call.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { appendEvent, briefIssue, takeHandOff } from './work-events.mjs'
+import { dispatchNote } from './work-fold.mjs'
 
 const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
 const CONTROL = join(STATE, 'control')
@@ -135,6 +144,71 @@ const fixerFault = (call, input, gates) => {
   return null
 }
 
+const HOOK_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue-number', '--issue']
+
+/** Returns the words of a `Check:` line. A word in `"` can have spaces, and `\"` in it is a `"`. Throws on a `"` with no end. */
+const checkWords = (text) => {
+  const words = []
+  let word = null
+  let quoted = false
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at]
+    if (quoted && char === '\\' && (text[at + 1] === '"' || text[at + 1] === '\\')) word += text[(at += 1)]
+    else if (char === '"') {
+      quoted = !quoted
+      word ??= ''
+    } else if (!quoted && /\s/.test(char)) {
+      if (word !== null) words.push(word)
+      word = null
+    } else word = (word ?? '') + char
+  }
+  if (quoted) throw new Error('quote')
+  if (word !== null) words.push(word)
+  return words
+}
+
+/** The dispatch check. Returns `{ refused }` with the reason that the dispatch is refused, or `{ line }` with the answer of the check. */
+const dispatchCheck = async (call, role, models) => {
+  const brief = briefText(call.prompt)
+  const found = /^[ \t]*Check:[ \t]*(.*)$/m.exec(brief)
+  if (found === null)
+    return {
+      refused:
+        'dispatch check: the brief has no line `Check: <counts>`. Give the options of dispatch-check.mjs for this dispatch in that line, for example `Check: --implementers 1 --total 4 --stability-running 0 --stability-ready 0 --row "<row>"`.',
+    }
+  let words
+  try {
+    words = checkWords(found[1])
+  } catch {
+    return { refused: 'dispatch check: the line Check has a `"` with no end.' }
+  }
+  const given = HOOK_OPTIONS.find((name) => words.includes(name))
+  if (given !== undefined)
+    return {
+      refused: `dispatch check: the line Check has ${given}. The hook gives ${HOOK_OPTIONS.slice(1).join(', ')}. Remove it.`,
+    }
+  const issue = briefIssue(brief) ?? (Number(/#(\d+)\b/.exec(call.description ?? '')?.[1]) || undefined)
+  const ownerRule = (await import('./role.mjs')).briefOwnerRule(call.prompt)
+  const argv = [
+    ...words,
+    '--role',
+    role,
+    '--model',
+    call.model === undefined ? models[0] : String(call.model),
+    ...(ownerRule === undefined || ownerRule === null ? [] : ['--owner-rule', ownerRule]),
+    ...(issue === undefined ? [] : ['--issue-number', String(issue)]),
+    ...(issue !== undefined && words.includes('--row') ? ['--issue', String(issue)] : []),
+  ]
+  const { output, code } = (await import('./dispatch-check.mjs')).dispatch(argv)
+  if (code === 0) return { line: `dispatch check: ${output}` }
+  return {
+    refused:
+      code === 2 ?
+        `dispatch check: the line Check is not valid. ${output.replace(/\s*\n\s*/g, ' ')}`
+      : `dispatch check: ${output}`,
+  }
+}
+
 // The gate that must decide the current call. A crash while it is set refuses the call.
 let pending = null
 /** Returns the gate of a call before the hook knows the role: G4 for a write tool, and G1 or G2 by the agent or the `Role:` line. */
@@ -186,10 +260,20 @@ const decide = async (input) => {
     if (refused !== null) return deny(refused)
   }
   pending = null
+  // The check is the last step that can refuse: it adds the sheet row.
+  let checked = null
+  if (input.agent_id === undefined && (await import('./limits.mjs')).gateOn('hookCheck')) {
+    pending = 'hookCheck'
+    const result = await dispatchCheck(call, role, ROLE_MODELS[role])
+    if (result.refused !== undefined) return deny(result.refused)
+    checked = result.line
+    pending = null
+  }
   const block = lib.briefBlock(role)
   const ids = lib.rulesFor('brief', role).map((rule) => rule.meta.id)
   const prompt = block === '' || call.prompt.includes(block) ? call.prompt : `${call.prompt.trimEnd()}\n\n${block}\n`
   const lines = [
+    ...(checked === null ? [] : [checked]),
     ids.length === 0 ?
       `rules added for the role ${role}: none`
     : `rules added for the role ${role}: ${ids.join(' ')} (${Buffer.byteLength(block)} bytes)`,
@@ -271,12 +355,20 @@ const noteDispatch = async (input, result) => {
         by: 'flow-hook',
       })
     }
-    if (named !== undefined || result === null) return result
+    if (result === null) return result
+    let note = null
+    if (!post && decision === 'allow' && issue !== undefined) {
+      try {
+        note = dispatchNote(JSON.parse(readFileSync(join(STATE, 'work', 'state.json'), 'utf8')), issue)
+      } catch {}
+    }
+    const warning = named === undefined ? NO_ISSUE_WARNING : null
+    if (note === null && warning === null) return result
     const output = result.hookSpecificOutput
     return {
       hookSpecificOutput: {
         ...output,
-        additionalContext: [output.additionalContext, NO_ISSUE_WARNING].filter(Boolean).join('\n'),
+        additionalContext: [output.additionalContext, note, warning].filter(Boolean).join('\n'),
       },
     }
   } catch (error) {

@@ -25,7 +25,7 @@ When the lead agent is not sure that a decision is a ruling, it is a ruling.
 ## How the lead agent asks for a ruling
 
 1. Collect the questions of one event (one review, one diagnosis, one escalation) in one brief. One ruling agent answers all of them. Do not start one agent for each question.
-2. Run `dispatch-check.mjs --delegation --total <n> --role ruling --model opus`.
+2. Give the brief the line `Check: --delegation --total <n>`. The dispatch hook runs `dispatch-check.mjs` with it.
 3. Start one agent `ruling` (`subagent_type`; the agent holds the model opus) with the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
 4. On its return, write each ruling as a `Ruling:` line in the ledger of the change, and apply it. The fixer dispatch that applies a ruling passes the gate G2 because the rulings file exists. The lead agent does not change a ruling. When a ruling cannot be applied, ask for a new ruling with the reason.
 

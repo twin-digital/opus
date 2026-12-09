@@ -68,6 +68,9 @@ const logReasons = (csv, now, stops) => {
   return reasons
 }
 
+// The time limit of the label read. It is less than the time limit of the dispatch hook (10 s).
+const LABELS_TIMEOUT_MS = 5000
+
 const defaults = () => ({
   now: () => Date.now(),
   readLog: () => {
@@ -93,6 +96,8 @@ const defaults = () => ({
         env: { ...process.env, GH_ORG: 'twin-digital' },
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: LABELS_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
       }),
     ),
 })

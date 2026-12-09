@@ -145,9 +145,9 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 ## The first steps of the lead agent
 
 1. Read `<state>/main/autonomous-flow.md`, then [subagents](subagents.md), [briefs-and-reviews](briefs-and-reviews.md), and [rulings](rulings.md).
-2. Start `resource-log.mjs` in the background, and run `state.mjs`.
+2. Start `resource-log.mjs` and `work-state.mjs watch` in the background (each when it does not run), and run `state.mjs`.
 3. Do the open steps of the block "Lead now" of the lead sheet.
 4. At each session start (new session, resume, and compact), create the two crons. A cron of a session ends with the session.
    - A pace-check cron each 4 hours. It runs `token-log.mjs`.
-   - A heartbeat cron each hour. It reads the mail and runs `due.mjs lines`. It does each item in the words of its file, except an item whose file says `For the concierge only`. It then runs `due.mjs done <id>` for each item that it did. Then it corrects each row of the lead sheet that is not true. For an agent that is not running, it follows the step "The agents of an earlier session" in [`autonomous-flow.md`](../autonomous-flow.md). Then it counts the running agents with `ListAgents`, and dispatches into each free slot under the caps and the pace, with `dispatch-check.mjs` first.
+   - A heartbeat cron each hour. It reads the mail and runs `due.mjs lines`. It does each item in the words of its file, except an item whose file says `For the concierge only`. It then runs `due.mjs done <id>` for each item that it did. Then it corrects each row of the lead sheet that is not true. For an agent that is not running, it follows the step "The agents of an earlier session" in [`autonomous-flow.md`](../autonomous-flow.md). Then it counts the running agents with `ListAgents`, and dispatches into each free slot under the caps and the pace, with `dispatch-check.mjs` first. It gives each brief the line `Check:`, and the dispatch hook runs `dispatch-check.mjs` with that line.
 5. End a turn only when a cron, a `ScheduleWakeup`, or a running background job will wake the lead.

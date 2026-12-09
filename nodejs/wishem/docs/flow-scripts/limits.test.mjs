@@ -28,7 +28,7 @@ test('a value of the file replaces the default, and each other value stays', () 
   assert.deepEqual(limits.caps, { ...DEFAULT_LIMITS.caps, total: 7 })
   assert.deepEqual(limits.stops, { ...DEFAULT_LIMITS.stops, minFreeGb: 4 })
   assert.equal(limits.heavySlots, 3)
-  assert.deepEqual(limits.gates, { G1: true, G2: false, G3: true, G4: true })
+  assert.deepEqual(limits.gates, { G1: true, G2: false, G3: true, G4: true, hookCheck: true })
 })
 test('a value that is not valid gives a fault, and the default stays', () => {
   const { limits, faults } = loadLimits(

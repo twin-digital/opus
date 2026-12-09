@@ -38,8 +38,21 @@ const state = () => {
   }
   return dir
 }
-/** Runs the hook with one `Agent` call. Returns `{ code, out, decision, reason, input, context }`. */
+/** Turns the dispatch check of the hook off in a `limits.json` that parses. flow-hook-check.test.mjs tests the check. */
+const noCheck = (dir) => {
+  const file = join(dir, 'control/limits.json')
+  let limits
+  try {
+    limits = JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return
+  }
+  if (limits.gates?.hookCheck === false) return
+  writeFileSync(file, JSON.stringify({ ...limits, gates: { ...limits.gates, hookCheck: false } }))
+}
+/** Runs the hook with one `Agent` call and no dispatch check. Returns `{ code, out, decision, reason, input, context }`. */
 const hook = (dir, call, extra = {}) => {
+  noCheck(dir)
   const result = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra }))
   const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
   return {
@@ -695,4 +708,29 @@ test('a PostToolUse input with control/hook-off writes no event', () => {
   const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
   assert.equal(post(dir, call, { agentId: 'dd44ee55' }).code, 0)
   assert.ok(!existsSync(join(dir, 'work')))
+})
+
+const snapshotOf = (dir, current) => {
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  writeFileSync(join(dir, 'work/state.json'), JSON.stringify({ at: Date.now(), current }))
+}
+
+test('an allowed dispatch for a paused issue, a merged issue, or an issue with a running agent adds one context line', () => {
+  const dir = state()
+  snapshotOf(dir, [{ number: 1805, stage: 'paused', agents: [{ role: 'implementer' }], paused: { why: 'owner' } }])
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.match(result.context, /Work snapshot: #1805 has 1 running agent: implementer; is paused: owner\./)
+  snapshotOf(dir, [{ number: 1805, stage: 'build', agents: [], paused: null }])
+  assert.doesNotMatch(hook(dir, CALL).context, /Work snapshot/)
+})
+
+test('a missing or broken snapshot adds no line and does not change the answer', () => {
+  const dir = state()
+  assert.equal(hook(dir, CALL).decision, 'allow')
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  writeFileSync(join(dir, 'work/state.json'), 'not json')
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.doesNotMatch(result.context, /Work snapshot/)
 })
