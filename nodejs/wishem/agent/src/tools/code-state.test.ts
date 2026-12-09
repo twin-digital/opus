@@ -1,6 +1,6 @@
 import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
-import { argumentSidecar, lastCodeChange, readCodeSidecars } from './code-state.js'
+import { argumentSidecar, codeTexts, lastCodeChange, readCodeSidecars } from './code-state.js'
 
 const WISH = 'wish-3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 
@@ -78,6 +78,28 @@ describe('lastCodeChange', () => {
       setFiles(3, 'code-storage', 'product-code', 'scripts/Other.ts'),
     ]
     expect(lastCodeChange(record, 'product-code', PATHS)).toEqual({ changedBy: 'wish', seq: 1 })
+  })
+})
+
+describe('the readers of a code part with an entry of tests/', () => {
+  const TEST_PATH = 'tests/count-adds-one.playtest.json'
+
+  it('codeTexts gives only the files of its own role', () => {
+    const part = { 'scripts/Count.ts': 'a', 'views/Count.tsx': 'b', [TEST_PATH]: '{}' }
+    expect(codeTexts(part, 'scripts')).toEqual({ 'Count.ts': 'a' })
+    expect(codeTexts(part, 'views')).toEqual({ 'Count.tsx': 'b' })
+    expect(codeTexts(part, 'tests')).toEqual({ 'count-adds-one.playtest.json': '{}' })
+  })
+
+  it('readCodeSidecars gives the same scripts, views, and warnings with an entry of tests/', () => {
+    const part = {
+      'scripts/Count.script.json': JSON.stringify({ componentType: 'ct_a', props: {} }),
+      'views/Count.view.json': JSON.stringify({ kind: 'react', componentType: 'ct_a' }),
+    }
+    const expected = readCodeSidecars(part)
+    expect(expected.scripts).toHaveLength(1)
+    expect(readCodeSidecars({ ...part, [TEST_PATH]: '{"componentType":"ct_a"}' })).toEqual(expected)
+    expect(readCodeSidecars({ ...part, [TEST_PATH]: 'not JSON' }).warnings).toEqual([])
   })
 })
 
