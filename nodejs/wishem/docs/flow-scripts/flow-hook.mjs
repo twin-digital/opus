@@ -30,10 +30,10 @@
 // A fault of an event write goes to `control/hook-errors.log` and does not change the answer.
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
 // permits the call, with one exception: a gate or a dispatch check that did not decide refuses the call.
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { appendEvent, briefIssue, takeHandOff } from './work-events.mjs'
+import { appendEvent, briefIssue, cachedMilestone, takeHandOff, textIssue, textPr } from './work-events.mjs'
 import { dispatchNote } from './work-fold.mjs'
 
 const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
@@ -318,6 +318,40 @@ const agentIdOf = (response) => {
   return undefined
 }
 
+const GH_TIMEOUT_MS = 3000
+
+/** Returns the milestone number of an issue: from the cache of GitHub data, else from one REST call. `undefined` when unknown. */
+const milestoneOf = (issue, tokenUse) => {
+  const cached = cachedMilestone(STATE, issue, tokenUse)
+  if (cached !== undefined || issue === undefined || process.env.WISHEM_NO_GITHUB) return cached
+  try {
+    const out = execFileSync(
+      'gh',
+      ['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '.milestone.number // empty'],
+      {
+        env: { ...process.env, GH_ORG: 'twin-digital' },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: GH_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+      },
+    )
+    return /^\d+$/.test(out.trim()) ? Number(out.trim()) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Returns the modes of the line `Check:` of a brief that give the slot: `{ forTokenUse, delegation }`. */
+const checkModes = (brief) => {
+  const found = /^[ \t]*Check:[ \t]*(.*)$/m.exec(brief)
+  let words = []
+  try {
+    words = found === null ? [] : checkWords(found[1])
+  } catch {}
+  return { forTokenUse: words.includes('--for-token-use'), delegation: words.includes('--delegation') }
+}
+
 /** Writes the work event of the hook input, and adds the warning to the answer. Never throws: a fault goes to the log. */
 const noteDispatch = async (input, result) => {
   try {
@@ -329,14 +363,17 @@ const noteDispatch = async (input, result) => {
     if (!post && decision !== 'allow' && decision !== 'deny') return result
     const brief = briefText(call.prompt)
     const named = briefIssue(brief)
-    const issue = named ?? (Number(/#(\d+)\b/.exec(call.description ?? '')?.[1]) || undefined)
+    const issue = named ?? textIssue(call.description)
     const agent = post ? agentIdOf(input.tool_response) : undefined
     if (post && agent === undefined) throw new Error('the PostToolUse input has no agent id')
-    if (issue !== undefined) {
-      const { dispatchRole } = await import('./role.mjs')
+    const refused = decision === 'deny'
+    if (issue !== undefined || !refused) {
+      const { dispatchRole, slotKind } = await import('./role.mjs')
       const role = dispatchRole({ agent: call.subagent_type, brief: call.prompt })
+      const parent = typeof input.agent_id === 'string' && input.agent_id !== '' ? input.agent_id : null
+      const modes = checkModes(brief)
       let next
-      if (!post && decision === 'allow') {
+      if (!post && decision === 'allow' && issue !== undefined) {
         try {
           next = takeHandOff(STATE, issue, role)
         } catch (error) {
@@ -344,14 +381,19 @@ const noteDispatch = async (input, result) => {
         }
       }
       appendEvent(STATE, {
-        ev: decision === 'deny' ? 'dispatch-refused' : 'dispatched',
+        ev: refused ? 'dispatch-refused' : 'dispatched',
         issue,
+        pr: textPr(call.description),
+        milestone: issue === undefined && !modes.forTokenUse ? undefined : milestoneOf(issue, modes.forTokenUse),
+        slot: slotKind({ role, parent, ...modes }),
         agent,
+        parent,
+        session: typeof input.session_id === 'string' && input.session_id !== '' ? input.session_id : undefined,
         tool_use_id: typeof input.tool_use_id === 'string' && input.tool_use_id !== '' ? input.tool_use_id : undefined,
         role,
         model: call.model === undefined ? undefined : String(call.model),
         next,
-        why: decision === 'deny' ? result.hookSpecificOutput.permissionDecisionReason : undefined,
+        why: refused ? result.hookSpecificOutput.permissionDecisionReason : undefined,
         by: 'flow-hook',
       })
     }

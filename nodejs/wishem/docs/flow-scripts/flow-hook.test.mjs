@@ -507,6 +507,8 @@ test('an allowed dispatch writes a dispatched event with the issue, the role, an
   assert.deepEqual(bare(event), {
     ev: 'dispatched',
     issue: 1805,
+    slot: 'implementation',
+    parent: null,
     role: 'implementer',
     model: 'sonnet',
     by: 'flow-hook',
@@ -601,7 +603,7 @@ test('a brief with no Issue line gives a warning, and the issue of the descripti
   assert.equal(events(dir)[0].issue, 1805)
 })
 
-test('with no issue in the brief and in the description, it writes no event and warns', () => {
+test('with no issue in the brief and in the description, it writes an event with no issue and warns', () => {
   const dir = state()
   const result = hook(dir, {
     subagent_type: 'implementer',
@@ -611,7 +613,7 @@ test('with no issue in the brief and in the description, it writes no event and 
   })
   assert.equal(result.decision, 'allow')
   assert.equal(result.warning, true)
-  assert.ok(!existsSync(join(dir, 'work')))
+  assert.equal(events(dir)[0].issue, undefined)
 })
 
 test('a failure of the event write does not change the answer', () => {
@@ -638,7 +640,9 @@ test('a PostToolUse input adds the agent id in a dispatched event, and prints no
   assert.deepEqual(bare(events(dir)[0]), {
     ev: 'dispatched',
     issue: 1805,
+    slot: 'implementation',
     agent: 'aa70fd89',
+    parent: null,
     role: 'implementer',
     model: 'sonnet',
     by: 'flow-hook',
@@ -733,4 +737,85 @@ test('a missing or broken snapshot adds no line and does not change the answer',
   const result = hook(dir, CALL)
   assert.equal(result.decision, 'allow')
   assert.doesNotMatch(result.context, /Work snapshot/)
+})
+
+// --- slot record (#1835) ---
+const github = (dir, issues, milestones = []) => {
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  writeFileSync(
+    join(dir, 'work/github.json'),
+    JSON.stringify({ at: Date.now(), data: { openIssues: issues, closedIssues: [], milestones } }),
+  )
+}
+const CALL2 = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+
+test('a dispatched event has slot, parent, session, and the milestone of the issue', () => {
+  const dir = state()
+  github(dir, [{ number: 1805, milestone: { number: 45, title: 'x' } }])
+  hook(dir, CALL2, { session_id: 's-lead' })
+  post(dir, CALL2, { agentId: 'aa11' }, { session_id: 's-lead' })
+  for (const event of events(dir).map(bare)) {
+    assert.equal(event.slot, 'implementation')
+    assert.equal(event.milestone, 45)
+    assert.equal(event.parent, null)
+    assert.equal(event.session, 's-lead')
+  }
+})
+test('an issue with no milestone in the cache gives an event with no milestone', () => {
+  const dir = state()
+  github(dir, [{ number: 1805, milestone: null }])
+  hook(dir, CALL2, { session_id: 's' })
+  assert.ok(!('milestone' in events(dir)[0]))
+})
+test('a call of a sublead gives parent and the slot none', () => {
+  const dir = state()
+  hook(dir, CALL2, { session_id: 's', agent_id: 'asub1' })
+  assert.deepEqual([events(dir)[0].parent, events(dir)[0].slot], ['asub1', 'none'])
+})
+test('the Check line decides the slot: Token use is milestone, delegation is none', () => {
+  const dir = state()
+  github(dir, [], [{ number: 33, title: '[WSH] Token use' }])
+  const brief = (check) => `Role: implementer\nIssue: #1805\n${check}\n`
+  hook(dir, { ...CALL2, prompt: brief('Check: --for-token-use --milestone-slot 0') })
+  hook(dir, { ...CALL2, prompt: brief('Check: --delegation --total 1') })
+  const [token, delegation] = events(dir)
+  assert.equal(token.slot, 'milestone')
+  assert.equal(token.milestone, 33)
+  assert.equal(delegation.slot, 'none')
+})
+test('a call with no issue writes a dispatched event with no issue, also from PostToolUse', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: 'task', prompt: 'Role: implementer\nText', model: 'sonnet' }
+  hook(dir, call, { session_id: 's' })
+  post(dir, call, { agentId: 'aa22' }, { session_id: 's' })
+  const [pre, after] = events(dir)
+  assert.deepEqual([pre.ev, pre.issue, pre.slot, pre.agent], ['dispatched', undefined, 'implementation', undefined])
+  assert.deepEqual([after.ev, after.issue, after.agent], ['dispatched', undefined, 'aa22'])
+  assert.ok(!('milestone' in pre))
+})
+test('the number after PR in the description is pr, and it is not the issue', () => {
+  const dir = state()
+  const call = { ...CALL2, description: 're-review of PR 1826', prompt: 'Role: implementer\nText' }
+  hook(dir, call)
+  hook(dir, { ...call, description: '#1805 fix of PR #1826', prompt: 'Role: implementer\nText' })
+  const [first, second] = events(dir)
+  assert.deepEqual([first.issue, first.pr], [undefined, 1826])
+  assert.deepEqual([second.issue, second.pr], [1805, 1826])
+})
+
+test('an issue that the cache does not know gets its milestone from one REST call', () => {
+  const dir = state()
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> "${join(dir, 'gh-calls.txt')}"\necho 77\n`)
+  chmodSync(join(bin, 'gh'), 0o755)
+  noCheck(dir)
+  const input = JSON.stringify({ tool_name: 'Agent', tool_input: CALL2 })
+  const result = run(dir, 'flow-hook.mjs', [], input, {
+    WISHEM_NO_GITHUB: '',
+    PATH: `${bin}:${process.env.PATH}`,
+  })
+  assert.equal(result.code, 0)
+  assert.equal(events(dir)[0].milestone, 77)
+  assert.match(readFileSync(join(dir, 'gh-calls.txt'), 'utf8'), /^api repos\/twin-digital\/opus\/issues\/1805 /)
 })

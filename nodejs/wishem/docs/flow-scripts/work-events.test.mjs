@@ -33,7 +33,7 @@ test('eventLine takes the time from the clock and keeps the fields in order', ()
 test('eventLine refuses a bad event', () => {
   assert.throws(() => eventLine({ by: 'x', issue: 1 }, NOW), /ev/)
   assert.throws(() => eventLine({ ev: 'dispatched', issue: 1 }, NOW), /by/)
-  assert.throws(() => eventLine({ ev: 'dispatched', by: 'x' }, NOW), /issue/)
+  assert.throws(() => eventLine({ ev: 'dispatch-refused', by: 'x' }, NOW), /issue/)
   assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 'abc' }, NOW), /issue/)
   assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 1, color: 'red' }, NOW), /color/)
   assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 1, t: 'now' }, NOW), /t/)
@@ -160,3 +160,44 @@ test('takeHandOff throws for a file that is not valid JSON', () =>
     writeFileSync(join(state, 'work/next/51-implementer.json'), '{')
     assert.throws(() => takeHandOff(state, 51, 'implementer', NOW))
   }))
+
+test('eventLine keeps the slot record fields in order, and parent can be null', () => {
+  const line = eventLine(
+    {
+      ev: 'dispatched',
+      by: 'flow-hook',
+      session: '96f18be3',
+      parent: null,
+      agent: 'a31ebe72',
+      slot: 'implementation',
+      milestone: 30,
+      issue: 1775,
+      role: 'implementer',
+    },
+    NOW,
+  )
+  assert.deepEqual(Object.keys(line), [
+    't',
+    'ev',
+    'issue',
+    'milestone',
+    'slot',
+    'agent',
+    'parent',
+    'session',
+    'role',
+    'by',
+  ])
+  assert.equal(line.parent, null)
+})
+test('eventLine refuses a wrong slot, milestone, parent, or session', () => {
+  const base = { ev: 'dispatched', by: 'flow-hook', issue: 1 }
+  assert.throws(() => eventLine({ ...base, slot: 'big' }, NOW), /slot/)
+  assert.throws(() => eventLine({ ...base, milestone: 0 }, NOW), /milestone/)
+  assert.throws(() => eventLine({ ...base, parent: 5 }, NOW), /parent/)
+  assert.throws(() => eventLine({ ...base, session: '' }, NOW), /session/)
+})
+test('a dispatched event needs no issue, and a dispatch-refused event needs one', () => {
+  assert.equal(eventLine({ ev: 'dispatched', by: 'flow-hook', slot: 'none' }, NOW).slot, 'none')
+  assert.throws(() => eventLine({ ev: 'dispatch-refused', by: 'flow-hook' }, NOW), /issue/)
+})
