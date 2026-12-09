@@ -122,14 +122,14 @@ No workbench component and no design token changes. The style guide does not cha
 
 ## Package Impact
 
-| Package                                | Published | Bump  | Why                                                    |
-| -------------------------------------- | --------- | ----- | ------------------------------------------------------ |
-| `@thrashplay/wishem-core`              | private   | minor | `positionOf` and the ID constants                      |
-| `@thrashplay/wishem-renderer-react`    | private   | minor | the placement                                          |
-| `@thrashplay/wishem-agent`             | private   | patch | the guide topics `view-api` and `model-contract`       |
-| `@thrashplay/wishem-workbench-archive` | private   | minor | `wishem new` writes the type `Position`                |
-| `@thrashplay/wishem-product-build`     | private   | patch | the containing block of the page, a fixture, a UI test |
-| `@thrashplay/wishem-workbench-app`     | private   | patch | a UI test of the stage                                 |
+| Package                             | Published | Bump  | Why                                                    |
+| ----------------------------------- | --------- | ----- | ------------------------------------------------------ |
+| `@thrashplay/wishem-core`           | private   | minor | `positionOf` and the ID constants                      |
+| `@thrashplay/wishem-renderer-react` | private   | minor | the placement                                          |
+| `@thrashplay/wishem-agent`          | private   | patch | the guide topics `view-api` and `model-contract`       |
+| `@thrashplay/wishem`                | private   | minor | `wishem new` writes the type `Position`                |
+| `@thrashplay/wishem-product-build`  | private   | patch | the containing block of the page, a fixture, a UI test |
+| `@thrashplay/wishem-workbench-app`  | private   | patch | a UI test of the stage                                 |
 
 ## Rules of the tests
 
