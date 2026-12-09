@@ -133,6 +133,7 @@
         "src/**",
         "behavior_pack/**",
         "$TURBO_ROOT$/nodejs/wishem/workbench/model/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench-app/tests/fixtures/refs/**",
         "package.json",
         "vitest.config.ts",
         "vitest.config.d/**",
