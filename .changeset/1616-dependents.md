@@ -12,6 +12,7 @@
 '@thrashplay/wishem-renderer-react': patch
 '@thrashplay/wishem-sample-product': patch
 '@thrashplay/wishem-three-renderers': patch
+'@thrashplay/wishem-ui': patch
 '@thrashplay/wishem-update': patch
 '@thrashplay/wishem-workbench': patch
 ---
