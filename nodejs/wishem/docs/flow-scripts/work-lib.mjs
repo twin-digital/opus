@@ -1,0 +1,458 @@
+// Work for the control page: the milestones, the issues, and the tasks of each change.
+// Issues in work and their tasks come from the worktrees of the repository (no GitHub call).
+// GitHub data comes from the REST API only (no GraphQL), at most one refresh each 10 minutes.
+import { execFile, spawn, spawnSync } from 'node:child_process'
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { STATE_DIR } from './control-lib.mjs'
+
+export const REPO = 'twin-digital/opus'
+export const REPO_DIR = process.env.WISHEM_REPO_DIR ?? '/workspace/opus'
+const URL = `https://github.com/${REPO}`
+const GITHUB_EVERY = 600_000
+const LOCAL_EVERY = 60_000
+const ACTIVE_HOURS = 6
+const CLOSED_SHOWN = 12
+const DONE_IDLE_HOURS = 6
+const STALE_HOURS = 24
+const LOCK_STALE = 180_000
+export const SNAPSHOT_EVERY = 300_000
+
+/** Issues of milestones that have no line `Marker issue: #<n>` (the same table as state.mjs). */
+export const MILESTONE_ISSUES = {
+  'M1 Core model': 479,
+  'M2 Agent access': 480,
+  'M3 Behavior prompts': 481,
+  'M4 Asset prompts': 482,
+  'M5 Expectations': 483,
+  'M6 Tools': 484,
+  'M7 Other engines': 485,
+  'A1-A6 Architecture': 522,
+}
+
+/**
+ * Reads the `## Task <n>` sections of a `tasks.md`. A task with all boxes checked is `done`,
+ * a task with some boxes checked is `progress`, and a task with no box checked is `todo`.
+ */
+export const parseTasks = (text) => {
+  const tasks = []
+  let task = null
+  for (const line of text.split('\n')) {
+    const heading = /^##\s+(.*)$/.exec(line)
+    if (heading) {
+      const match = /^Task\s+(\w+)\s*[:.]?\s*(.*)$/.exec(heading[1])
+      task = match ? { n: match[1], title: match[2].trim(), done: 0, total: 0 } : null
+      if (task) tasks.push(task)
+      continue
+    }
+    const box = /^\s*[-*]\s+\[( |x|X)\]/.exec(line)
+    if (task && box) {
+      task.total++
+      if (box[1] !== ' ') task.done++
+    }
+  }
+  return tasks.map((item) => ({
+    ...item,
+    state:
+      item.total && item.done === item.total ? 'done'
+      : item.done ? 'progress'
+      : 'todo',
+  }))
+}
+
+/** Counts the tasks by state, and gives the first task that is not done. */
+export const taskSummary = (tasks) => ({
+  done: tasks.filter((task) => task.state === 'done').length,
+  progress: tasks.filter((task) => task.state === 'progress').length,
+  todo: tasks.filter((task) => task.state === 'todo').length,
+  current: tasks.find((task) => task.state !== 'done') ?? null,
+})
+
+/** The issue numbers in a branch or folder name: a group of 3 to 5 digits between `-`, `/`, or the ends. */
+export const issueNumbers = (name = '') =>
+  [...name.matchAll(/(?:^|[-/_])(\d{3,5})(?=[-/_]|$)/g)].map((match) => Number(match[1]))
+
+/** The issue numbers that a pull request names: its branch, and each `closes #<n>` of its body. */
+export const pullIssues = ({ head = '', body = '' }) => [
+  ...new Set([
+    ...issueNumbers(head),
+    ...[...String(body ?? '').matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)].map((match) =>
+      Number(match[1]),
+    ),
+  ]),
+]
+
+/** Lists each worktree of `.claude/worktrees` with its branch, its last commit time, and the tasks of each change. */
+export const scanWorktrees = (repoDir = REPO_DIR) => {
+  const list = spawnSync('git', ['-C', repoDir, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' })
+  if (list.status !== 0) throw new Error(`git worktree list: ${list.stderr.trim()}`)
+  const trees = []
+  for (const block of list.stdout.split('\n\n')) {
+    const path = /^worktree (.*)$/m.exec(block)?.[1]
+    if (!path || !path.includes('/.claude/worktrees/')) continue
+    trees.push({
+      path,
+      name: path.split('/').pop(),
+      head: /^HEAD (\w+)$/m.exec(block)?.[1],
+      branch: /^branch refs\/heads\/(.*)$/m.exec(block)?.[1] ?? null,
+    })
+  }
+  const heads = [...new Set(trees.map((tree) => tree.head).filter(Boolean))]
+  const times = new Map()
+  if (heads.length) {
+    const log = spawnSync('git', ['-C', repoDir, 'log', '--no-walk=unsorted', '--format=%H %ct', ...heads], {
+      encoding: 'utf8',
+    })
+    for (const line of log.stdout.split('\n')) {
+      const [sha, seconds] = line.split(' ')
+      if (sha) times.set(sha, Number(seconds) * 1000)
+    }
+  }
+  return trees.map((tree) => {
+    const folder = join(tree.path, 'openspec', 'changes')
+    const changes =
+      existsSync(folder) ?
+        readdirSync(folder, { withFileTypes: true })
+          .filter(
+            (entry) =>
+              entry.isDirectory() && entry.name !== 'archive' && existsSync(join(folder, entry.name, 'tasks.md')),
+          )
+          .map((entry) => ({
+            name: entry.name,
+            tasks: parseTasks(readFileSync(join(folder, entry.name, 'tasks.md'), 'utf8')),
+          }))
+      : []
+    return { ...tree, commitMs: times.get(tree.head) ?? null, changes }
+  })
+}
+
+/**
+ * The state of a milestone: `progress` when an issue is in work, else `held` when its issue has no
+ * label `autonomous:ready`, else `complete` when no issue is open, `paused` when some issues are done,
+ * and `todo` when no issue is done.
+ */
+export const milestoneState = ({ released, done, progress, open }) =>
+  progress ? 'progress'
+  : !released ? 'held'
+  : !open ? 'complete'
+  : done ? 'paused'
+  : 'todo'
+
+/**
+ * The flags of an issue in work. DONE-NOT-LANDED: each task is done and no commit came for 6 hours.
+ * STALE: a task is not done and no commit came for 24 hours.
+ */
+export const flagsFor = (issue, now = Date.now()) => {
+  const hours = issue.lastMs ? (now - issue.lastMs) / 3_600_000 : null
+  if (hours == null) return []
+  if (issue.tasks.length && !issue.summary?.current && hours >= DONE_IDLE_HOURS) return ['DONE-NOT-LANDED']
+  if (hours >= STALE_HOURS) return ['STALE']
+  return []
+}
+
+/** Joins the GitHub data and the worktrees into the data of the work tab. */
+export const buildWork = ({
+  milestones = [],
+  openIssues = [],
+  closedIssues = [],
+  pulls = [],
+  ready = [],
+  worktrees = [],
+  now = Date.now(),
+}) => {
+  const open = new Map(openIssues.map((issue) => [issue.number, issue]))
+  const readySet = new Set(ready)
+  const pullsOf = new Map()
+  for (const pull of pulls)
+    for (const number of pullIssues(pull)) {
+      if (!pullsOf.has(number)) pullsOf.set(number, [])
+      pullsOf
+        .get(number)
+        .push({ number: pull.number, title: pull.title, draft: pull.draft, url: `${URL}/pull/${pull.number}` })
+    }
+  const treesOf = new Map()
+  for (const tree of worktrees) {
+    const named = new Set([...issueNumbers(tree.branch ?? ''), ...issueNumbers(tree.name)])
+    const all = new Set([...named, ...tree.changes.flatMap((change) => issueNumbers(change.name))])
+    for (const number of all) {
+      if (!open.has(number)) continue
+      if (!treesOf.has(number)) treesOf.set(number, [])
+      treesOf.get(number).push({ ...tree, named: named.has(number) })
+    }
+  }
+  // An issue with only a pull request counts when it is in a milestone.
+  const withPull = [...pullsOf.keys()].filter((number) => open.get(number)?.milestone)
+  const current = [...new Set([...treesOf.keys(), ...withPull])]
+    .map((number) => {
+      const issue = open.get(number)
+      const trees = (treesOf.get(number) ?? []).sort(
+        (a, b) => Number(b.named) - Number(a.named) || (b.commitMs ?? 0) - (a.commitMs ?? 0),
+      )
+      const lastMs = Math.max(0, ...trees.map((tree) => tree.commitMs ?? 0)) || null
+      let change = null
+      for (const tree of trees) {
+        change = tree.changes.find((item) => issueNumbers(item.name)[0] === number)
+        if (change) break
+      }
+      return {
+        number,
+        title: issue.title,
+        url: `${URL}/issues/${number}`,
+        type: issue.type ?? null,
+        milestone: issue.milestone ?? null,
+        pulls: pullsOf.get(number) ?? [],
+        worktrees: trees.length,
+        lastMs,
+        active: Boolean(lastMs && now - lastMs < ACTIVE_HOURS * 3_600_000),
+        change: change?.name ?? null,
+        tasks: change?.tasks ?? [],
+        summary: change ? taskSummary(change.tasks) : null,
+      }
+    })
+    .sort((a, b) => (b.lastMs ?? 0) - (a.lastMs ?? 0) || b.number - a.number)
+  const inWork = new Set(current.map((issue) => issue.number))
+  const shown = milestones.map((milestone) => {
+    const marker =
+      Number(/Marker issue: #(\d+)/.exec(milestone.description ?? '')?.[1]) || MILESTONE_ISSUES[milestone.title] || null
+    const progress = openIssues.filter(
+      (issue) => issue.milestone?.number === milestone.number && inWork.has(issue.number),
+    ).length
+    const counts = {
+      done: milestone.closed_issues,
+      progress,
+      todo: Math.max(0, milestone.open_issues - progress),
+      open: milestone.open_issues,
+    }
+    const released = marker != null && readySet.has(marker)
+    return {
+      number: milestone.number,
+      title: milestone.title,
+      url: `${URL}/milestone/${milestone.number}`,
+      marker,
+      markerUrl: marker ? `${URL}/issues/${marker}` : null,
+      released,
+      state: milestoneState({ released, ...counts }),
+      ...counts,
+    }
+  })
+  const closed = closedIssues
+    .slice()
+    .sort((a, b) => Date.parse(b.closed_at) - Date.parse(a.closed_at))
+    .slice(0, CLOSED_SHOWN)
+    .map((issue) => ({
+      number: issue.number,
+      title: issue.title,
+      url: `${URL}/issues/${issue.number}`,
+      closedMs: Date.parse(issue.closed_at),
+      reason: issue.state_reason ?? null,
+      milestone: issue.milestone ?? null,
+      type: issue.type ?? null,
+    }))
+  const leftovers = worktrees
+    .filter((tree) => {
+      const numbers = [
+        ...issueNumbers(tree.branch ?? ''),
+        ...issueNumbers(tree.name),
+        ...tree.changes.flatMap((change) => issueNumbers(change.name)),
+      ]
+      return numbers.length && !numbers.some((number) => open.has(number))
+    })
+    .map((tree) => tree.name)
+  for (const issue of current) issue.flags = flagsFor(issue, now)
+  return { milestones: shown, current, closed, leftovers }
+}
+
+const ghLines = async (path, jq, paginate) => {
+  const args = ['api', ...(paginate ? ['--paginate'] : []), '-X', 'GET', path, '--jq', jq]
+  const { stdout } = await promisify(execFile)('gh', args, {
+    encoding: 'utf8',
+    timeout: 120_000,
+    maxBuffer: 32 * 1024 * 1024,
+    env: { ...process.env, GH_ORG: 'twin-digital' },
+  })
+  return stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+}
+
+const ISSUE =
+  '{number, title, state_reason, closed_at, type: .type.name, milestone: (if .milestone then {number: .milestone.number, title: .milestone.title} else null end)}'
+
+/** Reads GitHub with REST only: about 8 calls in all. */
+export const githubWork = async () => {
+  if (process.env.WISHEM_NO_GITHUB) return { milestones: [], openIssues: [], closedIssues: [], pulls: [], ready: [] }
+  const [milestones, openIssues, closedIssues, pulls, ready] = await Promise.all([
+    ghLines(
+      `repos/${REPO}/milestones?state=open&per_page=100`,
+      '.[] | {number, title, description, open_issues, closed_issues}',
+      true,
+    ),
+    ghLines(`repos/${REPO}/issues?state=open&per_page=100`, `.[] | select(.pull_request | not) | ${ISSUE}`, true),
+    ghLines(
+      `repos/${REPO}/issues?state=closed&sort=updated&direction=desc&per_page=50`,
+      `.[] | select(.pull_request | not) | ${ISSUE}`,
+      false,
+    ),
+    ghLines(
+      `repos/${REPO}/pulls?state=open&per_page=100`,
+      '.[] | {number, title, draft, head: .head.ref, body: ((.body // "") | .[0:1500])}',
+      true,
+    ),
+    ghLines(`repos/${REPO}/issues?labels=autonomous:ready&state=all&per_page=100`, '.[] | .number', true),
+  ])
+  return { milestones, openIssues, closedIssues, pulls, ready }
+}
+
+export const WORK_DIR = join(STATE_DIR, 'work')
+const writeJson = (path, value) => {
+  const temp = `${path}.${process.pid}.tmp`
+  writeFileSync(temp, JSON.stringify(value))
+  renameSync(temp, path)
+}
+const readJson = (path) => {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** Runs `run` while it holds the build lock. Returns null when a different build holds it. */
+const withLock = async (dir, run) => {
+  const lock = join(dir, 'build.lock')
+  try {
+    if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE) unlinkSync(lock)
+  } catch {}
+  let fd
+  try {
+    fd = openSync(lock, 'wx')
+  } catch {
+    return null
+  }
+  try {
+    return await run()
+  } finally {
+    closeSync(fd)
+    try {
+      unlinkSync(lock)
+    } catch {}
+  }
+}
+
+/**
+ * Builds the snapshot `work/state.json`: the GitHub data (from the cache `work/github.json` when it is
+ * younger than `githubMaxAgeMs`) and the worktrees. Returns the snapshot, or null when a different build runs.
+ */
+export const buildSnapshot = async ({
+  dir = WORK_DIR,
+  repoDir = REPO_DIR,
+  githubMaxAgeMs = GITHUB_EVERY,
+  fetchGithub = githubWork,
+  now = Date.now(),
+} = {}) => {
+  mkdirSync(dir, { recursive: true })
+  return withLock(dir, async () => {
+    const cachePath = join(dir, 'github.json')
+    let cache = readJson(cachePath)
+    let githubError = null
+    if (!cache || now - cache.at > githubMaxAgeMs) {
+      try {
+        cache = { at: now, data: await fetchGithub() }
+        writeJson(cachePath, cache)
+      } catch (error) {
+        githubError = String(error.message).split('\n')[0]
+      }
+    }
+    let worktrees = [],
+      localError = null
+    try {
+      worktrees = scanWorktrees(repoDir)
+    } catch (error) {
+      localError = error.message
+    }
+    const snapshot = {
+      at: now,
+      githubAt: cache?.at ?? 0,
+      githubError,
+      localError,
+      ...buildWork({ ...(cache?.data ?? {}), worktrees, now }),
+    }
+    writeJson(join(dir, 'state.json'), snapshot)
+    return snapshot
+  })
+}
+
+/** Reads the snapshot, or null. */
+export const readSnapshot = (dir = WORK_DIR) => readJson(join(dir, 'state.json'))
+
+/** Starts a build in the background when the snapshot is older than `maxAgeMs`. It does not wait. */
+export const refreshInBackground = (dir = WORK_DIR, maxAgeMs = SNAPSHOT_EVERY) => {
+  const snapshot = readSnapshot(dir)
+  if (snapshot && Date.now() - snapshot.at < maxAgeMs) return false
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'work-state.mjs'), 'build'], {
+    detached: true,
+    stdio: 'ignore',
+    env: process.env,
+  })
+  child.unref()
+  return true
+}
+
+const hoursAgo = (ms, now) => (ms ? `${Math.round((now - ms) / 3_600_000)} h` : 'no commit')
+
+/** One summary line and one line for each flagged issue, at most `max` flagged lines. */
+export const snapshotLines = (snapshot, { max = 10, now = Date.now() } = {}) => {
+  if (!snapshot) return ['WORK: no snapshot yet (node work-state.mjs build)']
+  const flagged = snapshot.current.filter((issue) => issue.flags?.length)
+  const age = Math.round((now - snapshot.at) / 60_000)
+  const lines = [
+    `WORK (${age} min old): ${snapshot.current.length} issues in work, ${snapshot.current.filter((issue) => issue.active).length} active, ${flagged.length} flagged, ${snapshot.leftovers?.length ?? 0} worktrees with no open issue${snapshot.githubError ? `; GitHub: ${snapshot.githubError}` : ''}`,
+  ]
+  for (const issue of flagged.slice(0, max)) {
+    const tasks = issue.summary ? `tasks ${issue.summary.done}/${issue.tasks.length}` : 'no tasks.md'
+    lines.push(
+      `- ${issue.flags.join(',')} #${issue.number} ${issue.title.slice(0, 70)} (${tasks}, last commit ${hoursAgo(issue.lastMs, now)}${issue.pulls.length ? `, PR ${issue.pulls.map((pull) => `#${pull.number}`).join(' ')}` : ', no PR'})`,
+    )
+  }
+  if (flagged.length > max) lines.push(`- ${flagged.length - max} more flagged: node work-state.mjs lines --max 100`)
+  return lines
+}
+
+/** Keeps the snapshot fresh while the page runs: one build each minute (GitHub from the cache, at most each 10 minutes). */
+export const makeWork = (dir = WORK_DIR) => {
+  let error = null
+  const build = () =>
+    buildSnapshot({ dir }).then(
+      () => {
+        error = null
+      },
+      (failure) => {
+        error = failure.message
+      },
+    )
+  const timer = setInterval(build, LOCAL_EVERY)
+  timer.unref()
+  return {
+    start: () => {
+      setTimeout(build, 0).unref()
+    },
+    get: () => {
+      const snapshot = readSnapshot(dir)
+      if (!snapshot) return { milestones: [], current: [], closed: [], leftovers: [], loading: true, buildError: error }
+      return { ...snapshot, localAt: snapshot.at, loading: false, buildError: error }
+    },
+  }
+}
