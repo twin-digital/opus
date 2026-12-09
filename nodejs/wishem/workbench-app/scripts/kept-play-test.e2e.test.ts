@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { agentInputs, newWishId, type AdapterResult, type AgentAdapter, type AgentPart } from '@thrashplay/wishem-agent'
 import { COUNT_FIELD, COUNTER_COMPONENT } from '@thrashplay/wishem-sample-product'
@@ -120,6 +120,14 @@ describe('a wish keeps a play-test', () => {
   let folders: GuideFolders
   let tests = ''
   let guide: Guide | undefined
+
+  beforeAll(() => {
+    if (!existsSync(command)) {
+      throw new Error(
+        `${command} is missing: build @thrashplay/wishem-command first (pnpm turbo build --filter @thrashplay/wishem-command).`,
+      )
+    }
+  })
 
   beforeEach(() => {
     folders = makeGuideFolders()
