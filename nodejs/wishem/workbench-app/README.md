@@ -865,7 +865,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 ## Components
 
-`src/components/` holds the parts of the page. The general components (`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`) come from `@thrashplay/wishem-ui`, and the style guide shows them. Each component takes all its content as props.
+`src/components/` holds the parts of the page. The general components (`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`) come from `@thrashplay/wishem-ui`, and the style guide shows them. Each component takes all its content as props.
 
 - `AppBar` (`title`, `onRename`, `onResetTitle`, `initialReset`, `initial`): the night bar, 48 pixels high. It shows the title in lowercase in the display typeface, with a full stop in the `maker` color. A title that is too long ends with an ellipsis. With `onRename`, the title is a button. `initial` sets the first state of the edit, for the style guide and the tests. With `onResetTitle`, the bar shows the `night` button `Reset title` at its end (see "The button Reset title"). `initialReset` sets the first state of that button (`saving` or `not-reset`), for the style guide.
 - `ZeroState` (`label`, `message`): a mono label and one line of text in the center of the space that it gets. Both texts use `fg-muted`.

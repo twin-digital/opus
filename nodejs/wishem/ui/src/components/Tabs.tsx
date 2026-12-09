@@ -7,6 +7,10 @@ export interface TabItem {
    * Dims the tab. It takes no focus and no press, and the arrow keys skip it.
    */
   disabled?: boolean
+  /**
+   * Shows after the label, inside the tab. Its text is a part of the name of the tab.
+   */
+  after?: ReactNode
 }
 
 export interface TabsProps {
@@ -21,9 +25,13 @@ export interface TabsProps {
   selected: string
   onSelect: (id: string) => void
   /**
-   * The panel of the selected tab.
+   * The panel of the selected tab. Not used with `panels`.
    */
-  children: ReactNode
+  children?: ReactNode
+  /**
+   * One panel for each item. Each panel stays mounted, and each panel of a tab that is not selected is hidden.
+   */
+  panels?: Readonly<Record<string, ReactNode>>
 }
 
 const tabClass = [
@@ -32,16 +40,17 @@ const tabClass = [
 ].join(' ')
 
 /**
- * A tab list and the panel of the selected tab. Only the panel of the selected tab renders.
+ * A tab list and the panel of the selected tab. With no `panels`, only the panel of the selected tab renders. With
+`panels`, each panel renders, and each tab has `aria-controls` of its own panel.
  *
  * Left and Right move the focus to the previous and the next enabled tab and select it. They wrap at the ends. Home and
  * End move to the first and the last enabled tab. Only the selected tab is in the focus order.
  */
-export const Tabs = ({ label, items, selected, onSelect, children }: TabsProps) => {
+export const Tabs = ({ label, items, selected, onSelect, children, panels }: TabsProps) => {
   const base = useId()
   const refs = useRef(new Map<string, HTMLButtonElement>())
   const tabId = (id: string) => `${base}-tab-${id}`
-  const panelId = `${base}-panel`
+  const panelId = (id: string) => (panels ? `${base}-panel-${id}` : `${base}-panel`)
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, from: string) => {
     const enabled = items.filter((item) => !item.disabled)
@@ -82,7 +91,7 @@ export const Tabs = ({ label, items, selected, onSelect, children }: TabsProps) 
               role='tab'
               id={tabId(item.id)}
               aria-selected={isSelected}
-              aria-controls={isSelected ? panelId : undefined}
+              aria-controls={panels || isSelected ? panelId(item.id) : undefined}
               tabIndex={isSelected ? 0 : -1}
               disabled={item.disabled}
               onClick={() => {
@@ -97,14 +106,34 @@ export const Tabs = ({ label, items, selected, onSelect, children }: TabsProps) 
                 : 'border-transparent text-fg-muted st-hover:text-fg'
               } ${item.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
             >
-              {item.label}
+              {item.after === undefined ?
+                item.label
+              : <span className='inline-flex flex-wrap items-center gap-1.5'>
+                  {item.label}
+                  {item.after}
+                </span>
+              }
             </button>
           )
         })}
       </div>
-      <div role='tabpanel' id={panelId} aria-labelledby={tabId(selected)} className='pt-3'>
-        {children}
-      </div>
+      {panels ?
+        items.map((item) => (
+          <div
+            key={item.id}
+            role='tabpanel'
+            id={panelId(item.id)}
+            aria-labelledby={tabId(item.id)}
+            hidden={item.id !== selected}
+            className='pt-3'
+          >
+            {panels[item.id]}
+          </div>
+        ))
+      : <div role='tabpanel' id={panelId(selected)} aria-labelledby={tabId(selected)} className='pt-3'>
+          {children}
+        </div>
+      }
     </div>
   )
 }

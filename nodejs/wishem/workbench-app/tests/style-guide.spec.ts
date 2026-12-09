@@ -13,6 +13,7 @@ const groups = [
   'long-lists',
   'run',
   'tabs',
+  'tables',
   'type-panel',
   'packages',
   'secrets',
@@ -1716,13 +1717,14 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     'Tabs, focus',
     'Tabs, disabled tab',
     'Tabs, narrow',
+    'Tabs, content after a label',
   ] as const
 
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the six specimens show`, async ({ page }) => {
+    test(`${theme}: the seven specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1800,6 +1802,57 @@ test.describe('tabs specimens', only('components-tabs'), () => {
       await expect(tabs.nth(0)).toHaveAttribute('tabindex', '-1')
       await expect(tabs.nth(1)).toHaveAttribute('tabindex', '0')
       expect((await scope(page).getByTestId('tabs-narrow').boundingBox())?.width).toBe(320)
+    })
+
+    test(`${theme}: the counts are in the name of the tab, and the panels stay mounted`, async ({ page }) => {
+      const box = specimen(page, 'Tabs, content after a label')
+      const tabs = box.getByRole('tab')
+      await expect(tabs.nth(1)).toHaveAccessibleName(/Problems.*2 errors.*1 warning/)
+      const field = box.getByRole('textbox', { name: 'Wish text' })
+      await field.fill('kept text')
+      await tabs.nth(1).click()
+      await expect(field).toBeHidden()
+      await tabs.nth(0).click()
+      await expect(field).toHaveValue('kept text')
+      await expect(box.getByRole('tabpanel')).toHaveCount(1)
+      await expect(box.getByRole('tabpanel', { includeHidden: true })).toHaveCount(2)
+      await expect(tabs.nth(0)).toHaveAttribute('aria-controls', /.+/)
+      await expect(tabs.nth(1)).toHaveAttribute('aria-controls', /.+/)
+    })
+  }
+})
+
+test.describe('tables specimens', only('components-tables'), () => {
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the four specimens show, and the empty one has no table`, async ({ page }) => {
+      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow']) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+      await expect(specimen(page, 'Table').getByRole('table', { name: 'Sample table' })).toBeVisible()
+      await expect(specimen(page, 'Table').getByRole('row')).toHaveCount(4)
+      await expect(specimen(page, 'Table, empty').getByRole('table')).toHaveCount(0)
+      await expect(specimen(page, 'Table, empty').getByText('No problems.')).toBeVisible()
+    })
+
+    test(`${theme}: Right in the region of the narrow table scrolls it`, async ({ page }) => {
+      const box = specimen(page, 'Table, narrow')
+      expect((await scope(page).getByTestId('table-narrow').boundingBox())?.width).toBe(320)
+      const region = box.getByRole('region', { name: 'Sample table, narrow' })
+      await expect(region).toHaveAttribute('tabindex', '0')
+      await region.focus()
+      await expect(region).toBeFocused()
+      expect(await region.evaluate((e) => e.scrollLeft)).toBe(0)
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(async () => region.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0)
+    })
+
+    test(`${theme}: a long text wraps in its cell`, async ({ page }) => {
+      const cell = specimen(page, 'Table, long text').getByRole('cell').nth(1)
+      const lineHeight = await cell.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await cell.boundingBox())?.height).toBeGreaterThan(lineHeight * 2)
     })
   }
 })
