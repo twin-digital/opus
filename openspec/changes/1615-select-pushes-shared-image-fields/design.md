@@ -94,17 +94,18 @@ sequenceDiagram
 
 ## Examples
 
-The terminal of the workbench after the first `Generate` of "The test guide" (step 5):
+The terminal of the workbench after the first `Generate` of "The test guide" (step 4):
 
 ```text
 wishem: the task changed of c_7d1… started
-wishem: the script Latest added the asset a_51e… in the product (input 41, task/result)
-wishem: the script Latest set bytes of c_93a… in the product (input 41, task/result)
-wishem: the script Latest set prompt of c_93a… in the product (input 41, task/result)
+wishem: the script Latest added the asset a_51e… in the product (input 41, tasks/result)
+wishem: the script Latest set target of c_7d1… (input 41, tasks/result)
+wishem: the script Latest set bytes of c_93a… in the product (input 41, tasks/result)
+wishem: the script Latest set prompt of c_93a… in the product (input 41, tasks/result)
 wishem: the task changed of c_7d1… ended
 ```
 
-After the item with no candidate (step 7): one line, `... set bytes of c_93a… in the product`. Until #1588 is fixed, a line names the field ID in place of the label.
+After the item with no candidate (step 7): one line, `... set bytes of c_93a… in the product`.
 
 ## Failure Modes
 
@@ -176,14 +177,14 @@ The results are the results after the change. Use Node.js 26 and the root of the
 13. Do steps 13 to 15 of #974. The results are the same. After the restart of step 14, `SHOW` prints `{"bytes":"<hash of PNG 8>","prompt":"a small green fox"}`.
 14. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts`. It gives `1 passed`. A run on Node.js 24 is `not run: not installed`.
 
-Automated test: `start.generators.guide.test.ts` of #974, changed. It does the steps above with link inputs and checks the scenarios of "The example of the topic generators runs in the workbench" with `FAKE_PNG_HASHES`. After the rewind it reads the product image of the rewound state: PNG 6 and "a small blue fox". These differ from the head (PNG 8, "a small green fox"). Limits: the table of #974, with 3 more field writes (4 s each, expected 1 s: the `prompt` of step 5, the hand edit `plain` of step 7, and the `prompt` of step 11), 1 more tool call for the hand edit `other` of step 8 (4 s, expected under 1 s), and 3 more tasks of `Latest` (8 s each, expected 2 s): the sum is 318 s; the test timeout is 360 s. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start.
+Automated test: `start.generators.guide.test.ts` of #974, changed. It does the steps above with link inputs and checks the scenarios of "The example of the topic generators runs in the workbench" with `FAKE_PNG_HASHES`. After the rewind it reads the product image of the rewound state: PNG 6 and "a small blue fox". These differ from the head (PNG 8, "a small green fox"). Limits: the table of #974, with 4 more field writes (4 s each, expected 1 s: the `prompt` of step 5, the hand edit `plain` of step 7, the hand edit `other` of step 8, and the `prompt` of step 11), and 2 more tasks of `Latest` (8 s each, expected 2 s): the sum is 318 s; the test timeout is 360 s. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start.
 
 ## Other work and open bugs
 
 - #974 (PR #1611, plan) and #1258 (PR #1601): this change needs both merged. Each MODIFIED requirement copies the text of the delta of #974. Compare them with `main` before the archive.
 - #975 (PR #1566): it changes `update/src/run-task.ts`, `scripts/README.md`, and `guide-check.test.ts`. Text and test merges; `eachImage` does not change the lookups.
 - #1567 (PR #1581): it changes `agent/guide/script-api.md` and `workbench-app/README.md`. Text merges.
-- Bug #1588 (PR #1625): a write into a field of a product asset prints the field ID. The lines `set` of steps 4 and 7 name the field ID until it is merged. This change does not fix it.
+- Bug #1588 (PR #1625): a write into a field of a product asset prints the field ID. This change does not fix it.
 - #1633 (a task result can clear a field): until it is done, the target keeps the earlier value of a field with no pushed value.
 - Bug #1058 (a list value with `toJSON` or a `Proxy` in a handler result ends the process): `fields` holds frozen plain values. This change does not fix it.
 
