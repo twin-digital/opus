@@ -788,6 +788,7 @@ describe('the start script of the workbench', () => {
             'bytes',
             'code',
             'constructs',
+            'problems',
             'product',
             'product-asset-files',
             'product-bytes',
@@ -972,6 +973,7 @@ describe('the start script of the workbench', () => {
             'bytes',
             'code',
             'constructs',
+            'problems',
             'product',
             'product-asset-files',
             'product-bytes',
@@ -1012,6 +1014,38 @@ describe('the start script of the workbench', () => {
       viewer.link.close()
       workbenchLink.close()
     })
+
+    it('gives the welcome of a started workbench the part problems as {}', { timeout: 30000 }, async () => {
+      const workbench = await startWorkbench({ ...base(), log: () => undefined })
+      const { link, reader } = await openTestLink(workbench.linkUrl)
+      try {
+        expect(reader.read().problems).toEqual({})
+        expect(workbench.hub.read().problems).toEqual({})
+      } finally {
+        link.close()
+        await workbench.close()
+      }
+    })
+
+    it(
+      'prints the line of onRefused when the problem list refuses the problems of a key',
+      { timeout: 30000 },
+      async () => {
+        const lines: string[] = []
+        const workbench = await startWorkbench({ ...base(), log: (line: string) => lines.push(line) })
+        try {
+          const construct = (await hostModule.startConstruct.mock.results.at(-1)?.value) as Awaited<
+            ReturnType<typeof startConstruct>
+          >
+          await construct.problems?.set('probe', [{ severity: 'bogus', message: 'x', source: 'model' } as never])
+          expect(lines.filter((line) => line.startsWith('wishem: the problems panel refused'))).toEqual([
+            'wishem: the problems panel refused the problems of probe: The severity is not error, warning, or message.',
+          ])
+        } finally {
+          await workbench.close()
+        }
+      },
+    )
 
     it('gives the link no part constructs when no product is mounted', { timeout: 30000 }, async () => {
       const workbench = await startWorkbench({ ...base(), log: () => undefined })
@@ -1680,6 +1714,7 @@ describe('the start script of the workbench', () => {
           'bytes',
           'code',
           'constructs',
+          'problems',
           'product',
           'product-asset-files',
           'product-bytes',

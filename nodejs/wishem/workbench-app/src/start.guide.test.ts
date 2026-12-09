@@ -187,6 +187,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       'bytes',
       'code',
       'constructs',
+      'problems',
       'product',
       'product-asset-files',
       'product-bytes',
