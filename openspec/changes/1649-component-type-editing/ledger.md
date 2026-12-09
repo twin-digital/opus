@@ -5,7 +5,7 @@ Branch 1649-plan. Base commit b5a184e6d. Sublead scope: tasks 1 to 5. No UI run 
 ## Tasks
 
 - T1: done (review: 1 Minor, fixed)
-- T2: pending (step 2.3 baselines: UI run needed)
+- T2: done (2 Minor deferred); step 2.3 baselines: UI run needed (components-product-light/dark.png and the six new specimens)
 - T3: pending (step 3.3 baselines: UI run needed)
 - T4: pending (step 4.3 baselines: UI run needed)
 - T5: pending
