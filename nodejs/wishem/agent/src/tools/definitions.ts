@@ -16,6 +16,7 @@ const toField = (field: NewFieldArgs): FieldDefinition => ({
   label: field.label,
   type: field.type,
   ...(field.accept === undefined ? {} : { accept: field.accept }),
+  ...(field.smooth === undefined ? {} : { smooth: field.smooth }),
   ...(field.requires === undefined ? {} : { requires: field.requires }),
 })
 

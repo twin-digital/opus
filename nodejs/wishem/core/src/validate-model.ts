@@ -332,6 +332,21 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
           } else if (rawField.accept !== undefined) {
             error([...fieldPath, 'accept'], `${fieldThing} has \`accept\`, but only a field of the type "bytes" has it`)
           }
+          if (rawField.smooth !== undefined) {
+            if (rawField.type !== 'number') {
+              error(
+                [...fieldPath, 'smooth'],
+                `${fieldThing} has \`smooth\`, but only a field of the type "number" has it`,
+              )
+            } else if (typeof rawField.smooth !== 'boolean') {
+              error(
+                [...fieldPath, 'smooth'],
+                `${fieldThing} has \`smooth\` ${describeValue(rawField.smooth)}, which is not true or false`,
+              )
+            } else if (rawField.smooth) {
+              definition.smooth = true
+            }
+          }
           if (rawField.type === 'asset' || rawField.type === 'asset-list') {
             if (rawField.requires !== undefined) {
               requiresChecks.push({ value: rawField.requires, path: [...fieldPath, 'requires'], thing: fieldThing })

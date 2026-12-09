@@ -1,7 +1,11 @@
 // Usage: node --test dispatch-check.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fresh, run as runScript } from './control-fixture.mjs'
 import { CAPS, dispatch } from './dispatch-check.mjs'
+import { DEFAULT_LIMITS } from './limits.mjs'
 
 const HEADER =
   'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,mem_psi_some60'
@@ -23,6 +27,7 @@ const make = (over = {}) => {
     addRow: (row) => calls.push(['row', row]),
     mainHealth: () => MAIN('stable'),
     labels: () => [],
+    limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
     ...over,
   }
   return { deps, calls }
@@ -656,4 +661,87 @@ test('--agent and --role that are not permitted together refuse the dispatch', (
 test('--agent with a role that is not a role prints the usage', () => {
   assert.equal(exact(agentArgs('--agent', 'general-purpose', '--role', 'bogus')).code, 2)
   assert.equal(exact(['--agent', '--model', 'sonnet', '--delegation', '--total', '3']).code, 2)
+})
+
+/** The limits of the code with the given values of `caps` and `stops`. */
+const limitsOf = ({ caps = {}, stops = {} }, faults = []) => ({
+  limits: () => ({
+    limits: {
+      ...DEFAULT_LIMITS,
+      caps: { ...DEFAULT_LIMITS.caps, ...caps },
+      stops: { ...DEFAULT_LIMITS.stops, ...stops },
+    },
+    faults,
+  }),
+})
+test('the caps of limits.json replace the caps of the code', () => {
+  assert.equal(
+    run(['--implementers', '1', '--total', '3'], limitsOf({ caps: { implementers: 1 } })).output,
+    'DISPATCH no: implementers 1 (cap 1)',
+  )
+  assert.equal(
+    run(['--implementers', '0', '--total', '4'], limitsOf({ caps: { total: 4 } })).output,
+    'DISPATCH no: total 4 (cap 4)',
+  )
+  assert.equal(
+    run(['--implementers', '3', '--total', '9'], limitsOf({ caps: { implementers: 4, total: 10 } })).output,
+    'DISPATCH yes',
+  )
+  const token = ['--for-token-use', '--milestone-slot', '1', '--role', 'diagnosis', '--model', 'sonnet']
+  assert.equal(run(token, limitsOf({ caps: { milestoneSlot: 2 } })).output, 'DISPATCH yes')
+  const fable = [
+    '--role',
+    'fable-slot',
+    '--model',
+    'fable',
+    '--total',
+    '0',
+    '--fable-running',
+    '1',
+    '--issue-number',
+    '7',
+  ]
+  const labels = () => ['agent:fable']
+  assert.equal(
+    run(fable, { labels, ...limitsOf({ caps: { fableSlots: 1 } }) }).output,
+    'DISPATCH no: fable slots 1 (cap 1)',
+  )
+})
+test('the resource stops of limits.json replace the stops of the code', () => {
+  assert.equal(run(base, limitsOf({ stops: { anonPct: 50 } })).output, 'DISPATCH no: anon memory 50.5 %')
+  assert.equal(run(base, limitsOf({ stops: { minFreeGb: 60 } })).output, 'DISPATCH no: less than 60 GB free in /tmp')
+  assert.equal(run(base, limitsOf({ stops: { maxLogAgeMinutes: 0.5 } })).output, 'DISPATCH no: log is 1 min old')
+  const pressure = { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 5, 4)) }
+  assert.equal(run(base, pressure).output, 'DISPATCH yes')
+  assert.equal(
+    run(base, { ...pressure, ...limitsOf({ stops: { memoryPsi: 4 } }) }).output,
+    'DISPATCH no: memory pressure 4',
+  )
+})
+test('the implementers cap of limits.json sets the slots of the slot split', () => {
+  const args = ['--implementers', '1', '--total', '3', '--role', 'implementer', '--model', 'sonnet']
+  const split = [...args, '--stability-running', '0', '--stability-ready', '1', '--issue-number', '51']
+  const mainHealth = () => MAIN('stable')
+  assert.match(run(split, { mainHealth, ...limitsOf({ caps: { implementers: 2 } }) }).output, /1 slot is reserved/)
+  assert.equal(run(split, { mainHealth }).output, 'DISPATCH yes')
+})
+test('a limits.json with a fault refuses the dispatch', () => {
+  const result = run(base, limitsOf({}, ['caps.total is not a number of 0 or more', 'gates.G1 is not true or false']))
+  assert.equal(result.code, 1)
+  assert.equal(
+    result.output,
+    'DISPATCH no: control/limits.json: caps.total is not a number of 0 or more; gates.G1 is not true or false. Send a request mail to the concierge.',
+  )
+})
+test('the command reads control/limits.json of the state folder', () => {
+  const dir = fresh()
+  const args = ['--delegation', '--total', '1', '--role', 'ruling', '--model', 'opus']
+  assert.equal(runScript(dir, 'dispatch-check.mjs', args).out, 'DISPATCH yes')
+  writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ caps: { total: 1 } }))
+  assert.equal(runScript(dir, 'dispatch-check.mjs', args).out, 'DISPATCH no: total 1 (cap 1)')
+  writeFileSync(join(dir, 'control/limits.json'), '{')
+  assert.match(
+    runScript(dir, 'dispatch-check.mjs', args).out,
+    /^DISPATCH no: control\/limits\.json: the file is not a JSON object.*\. Send a request mail to the concierge\.$/,
+  )
 })

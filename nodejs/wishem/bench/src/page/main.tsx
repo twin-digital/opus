@@ -1,8 +1,10 @@
-import { collectViews } from '@thrashplay/wishem-renderer-react'
+import { browserFrames, collectViews } from '@thrashplay/wishem-renderer-react'
 import { createRoot } from 'react-dom/client'
 import { fullSizeIds, fullSizeModel } from '../full-size.ts'
 import { BenchPage } from './BenchPage.tsx'
 import type { PageData } from './check-commit.ts'
+import { startMotionProbe } from './motion-probe.ts'
+import { createFrameStarts, stampFrames } from './stamp-frames.ts'
 import { moverPath, stampSocket } from './stamp-socket.ts'
 
 declare global {
@@ -19,15 +21,21 @@ const data: PageData & { dev: boolean } = {
   arrivals: [],
   commits: {},
   drawnBeforeProbe: 0,
+  frameCommits: [],
+  positions: [],
 }
 window.__wishemBench = data
 
 const mover = fullSizeIds.movers[0]
-const path = moverPath(fullSizeModel(), mover, fullSizeIds.fields.mover.x)
+const path = moverPath(fullSizeModel(), mover, fullSizeIds.fields.mover.frame)
 const createSocket = (url: string) =>
   stampSocket(new WebSocket(url), path, (stamp) => {
     data.arrivals.push(stamp)
   })
+
+const starts = createFrameStarts()
+const frames = stampFrames(browserFrames, starts.start)
+startMotionProbe(data, mover)
 
 const views = collectViews(
   import.meta.glob('../views/*.view.json', { eager: true }),
@@ -38,5 +46,15 @@ const views = collectViews(
 const url = new URLSearchParams(location.search).get('link')
 const root = document.getElementById('root')
 if (root && url !== null) {
-  createRoot(root).render(<BenchPage url={url} createSocket={createSocket} views={views} mover={mover} data={data} />)
+  createRoot(root).render(
+    <BenchPage
+      url={url}
+      createSocket={createSocket}
+      views={views}
+      mover={mover}
+      data={data}
+      frames={frames}
+      starts={starts}
+    />,
+  )
 }
