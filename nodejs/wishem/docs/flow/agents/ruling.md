@@ -25,4 +25,4 @@ Do: <the exact step for the lead agent, a fixer, or the finisher>
 - A question that only the owner can answer gets `Ruling R1: ask the owner`, with the text of the Question issue.
 - Decide by the rules of the flow and the rules of the owner at the end of the brief. When a rule decides the question, name the rule.
 - Your report to the lead agent has at most 15 lines: one line for each ruling, and the path of the file.
-- Do no background work. Do not start a command with `run_in_background`, `&`, or a monitor. Give each wait loop a time limit. Never run a command that reads stdin with no input. Stop each shell that you started before your turn ends.
+- Do no background work. Do not use `run_in_background`, `&`, `nohup`, or the Monitor tool. Give each wait loop a time limit. Never run a command that reads stdin with no input. Before your turn ends, stop each shell that you started.

@@ -17,8 +17,11 @@ Rules for the children:
 - End your turn while a child works. The notification of the child wakes you. Do not poll, and do not use a wait loop.
 - Start a new agent for each fix. Give it the report file of the earlier agent. Never send a message to an agent that stopped.
 - The children start no agent.
-- Do no background work, except the start of your children (see above). Do not start a command with `run_in_background`, `&`, or a monitor. Give each wait loop a time limit. Never run a command that reads stdin with no input. Stop each shell that you started before your turn ends.
 - When the dispatch hook refuses a start, read its reason. Correct the call, or stop and report the reason.
+
+Rules for you:
+
+- Do no background work. The one exception: you end your turn while a child works, and the notification of the child wakes you. Do not start a command with `run_in_background`, `&`, or `nohup`, and do not use the Monitor tool. Use no wait loop for a child, and give each other wait loop a time limit. Never run a command that reads stdin with no input. Before your turn ends, stop each shell that you started.
 
 You end after 4 tasks, when the tasks are done, or at a stop: a plan fault, a design choice, work outside the scope, a Critical finding, an Important finding that is open after two fix rounds, a blocked task, or resources over the limit. Before you end, run `triage-check.mjs` as `sublead.md` says, and commit the ledger and the triage file.
 

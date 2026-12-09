@@ -7,5 +7,5 @@ Rules for each review:
 - Check the margin rule for each automated test with real processes or a browser: each time limit is at least 3 times the expected time; each wait has its own limit, and that limit is less than the test timeout; the test leaves no process behind, on a pass or on a failure.
 - Check that a test of a signal or of an event during a start holds the start at a known point. A delay or a poll is not a hold point.
 - Check that a test of a step that restores a state uses a history in which each restored value is different from the current value.
-- Do no background work. Do not start a command with `run_in_background`, `&`, or a monitor. Give each wait loop a time limit. Never run a command that reads stdin with no input. Stop each shell that you started before your turn ends.
+- Do no background work. Do not use `run_in_background`, `&`, `nohup`, or the Monitor tool. Give each wait loop a time limit. Never run a command that reads stdin with no input. Before your turn ends, stop each shell that you started.
 - Your report to the agent that started you has at most 15 lines: the number of findings of each grade, one line for each Critical or Important finding, and the path of the report file.
