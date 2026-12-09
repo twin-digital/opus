@@ -73,6 +73,10 @@ const views: ViewTable = new Map([
 ])
 const withViews: ProductViews = { views }
 const noViews: ProductViews = { views: new Map() }
+const NO_VIEWS =
+  'The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.'
+const NO_TYPE =
+  'The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.'
 
 const time = (ticks: number, running: boolean, stepMs?: number) => ({
   now: ticks * 50,
@@ -357,9 +361,21 @@ describe('RunTool', () => {
     await welcome(time(0, false))
     expect(stage()?.textContent).toContain('Color #1d4ed8')
     draw(input, noViews)
-    expect(stage()?.textContent).toContain('The product has no React views.')
+    expect(stage()?.textContent).toContain(NO_VIEWS)
     draw(input, { views, error: 'The views of the product are not correct.' })
     expect(stage()?.textContent).toContain('The views of the product are not correct.')
+  })
+
+  it('shows the no-type line for a product with no component type', async () => {
+    hub = createHub({ subsystems: [createStore(), createStore({ id: 'product' }), createConstructList()] })
+    hub.start()
+    output = hub.attach({ id: 'screen', kind: 'output' })
+    input = hub.attach({ id: 'screen-input', kind: 'input' })
+    manager = hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+    draw(input, noViews)
+    await running()
+    await welcome(time(0, false))
+    expect(stage()?.textContent).toContain(NO_TYPE)
   })
 
   it('shows connecting, not the no-views line, while the product views are not loaded', async () => {

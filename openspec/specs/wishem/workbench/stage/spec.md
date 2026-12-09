@@ -41,12 +41,22 @@ A change of the part `product` of the workbench SHALL show on the stage after th
 
 ### Requirement: The stage shows a state when it has no picture
 
-The stage SHALL show a zero state with the label `Stage` when it has no picture: `Stopped. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and `The product has no React views.` when the page has no React views of the product. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
+The stage SHALL show a zero state with the label `Stage` when it has no picture: `Stopped. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and, when the page has no React views of the product, `The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.` When the product also has no component type, the zero state SHALL show `The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.` in its place. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
 
 #### Scenario: No product views
 
 - **WHEN** the workbench runs with a product and no `--product-views`, and `play` runs
-- **THEN** the stage shows `The product has no React views.`, and the controls show the tick
+- **THEN** the stage shows `The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.`, and the controls show the tick
+
+#### Scenario: No component type
+
+- **WHEN** the workbench runs with a product that has no component type and no view, and `play` runs
+- **THEN** the stage shows `The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.`
+
+#### Scenario: The first view
+
+- **WHEN** the stage shows that the product has no React views, and a person adds the first view and its sidecar to the folder of `--product-views`
+- **THEN** the stage shows the picture with no reload by hand
 
 #### Scenario: Before a run
 

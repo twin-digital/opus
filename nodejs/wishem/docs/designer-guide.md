@@ -33,7 +33,7 @@ This is the path of a first game. Each step has its own section.
 1. Make a project: `wishem new my-game` (see "Make a project").
 2. Start the workbench: `cd my-game && wishem workbench`. Open the address after `workbench at` in a web browser (see "Start the workbench").
 3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
-4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage shows `The product has no React views.`
+4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage says so and tells how to make one.
 5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
 6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
 7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
