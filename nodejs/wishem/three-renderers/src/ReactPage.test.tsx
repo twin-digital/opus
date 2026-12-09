@@ -94,13 +94,13 @@ describe('ReactPage', () => {
     container.remove()
   })
 
-  const draw = async () => {
+  const draw = async (table = views) => {
     await act(async () => {
       root.render(
         <ReactPage
           url='ws://example.test/link'
           createSocket={(address) => new FakeWebSocket(address)}
-          views={views}
+          views={table}
           firstDelayMs={1}
           maxDelayMs={1}
         />,
@@ -137,6 +137,25 @@ describe('ReactPage', () => {
 
   const status = () => container.querySelector('[role="status"]')?.textContent
   const fill = () => container.querySelector<HTMLElement>('[data-wishem-entity] > div')
+
+  it('shows an error box in the place of a view that throws, and keeps the status line', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const Broken = (): never => {
+      throw new Error('The color is broken.')
+    }
+    const table = collectViews(
+      { './views/ClearColor.view.json': { default: sidecar } },
+      { './views/ClearColor.tsx': { default: Broken } },
+    )
+    await draw(table)
+
+    await welcome(0, '#1d4ed8')
+
+    const box = container.querySelector('[role="group"]')
+    expect(box?.getAttribute('aria-label')).toBe('The view ClearColor.tsx cannot be drawn.')
+    expect(box?.textContent).toContain('The color is broken.')
+    expect(status()).toBe('Connected (link 1).')
+  })
 
   it('has a box with the role img and a label, and a status line with the role status', async () => {
     await draw()

@@ -7,7 +7,7 @@ import { reloadOnRestore } from './reload-on-restore.js'
 import type { PagePort } from './tools/page-port.js'
 import { loadProductViews, type ProductViews } from './tools/product-views.js'
 import { loadProjectViews } from './tools/project-views.js'
-import { guardViews, isGuardedError, mergeViews } from './view-guard.js'
+import { guardViews, mergeViews, reportUnguarded } from './view-guard.js'
 import { collectAppViews } from './views.js'
 import '@thrashplay/wishem-ui/theme.css'
 
@@ -32,13 +32,7 @@ if (root) {
   let views = guardViews(builtIn)
   let failed: ReadonlySet<string> = new Set()
   let drawQueued = false
-  const page = createRoot(root, {
-    onCaughtError: (error, info) => {
-      if (!isGuardedError(error)) {
-        console.error(error, info.componentStack)
-      }
-    },
-  })
+  const page = createRoot(root, { onCaughtError: reportUnguarded })
   let productViews: ProductViews | undefined
   let ports: { output: PagePort; input: InputPort } | undefined
   const draw = () => {

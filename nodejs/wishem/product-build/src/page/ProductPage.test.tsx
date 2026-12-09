@@ -211,6 +211,34 @@ describe('ProductPage', () => {
   const status = () => container.querySelector('[role="status"]')?.textContent
   const button = () => container.querySelector('button')
 
+  it('shows an error box in the place of a view that throws, and keeps the other views', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const Broken = ({ count }: CountProps) => {
+      if (count === 13) {
+        throw new Error('The count is broken.')
+      }
+      return <button type='button'>Count {count}</button>
+    }
+    const table = collectViews(
+      { './Broken.view.json': { default: { kind: 'react', componentType: typeId, props: { count: fieldId } } } },
+      { './Broken.tsx': { default: Broken } },
+    )
+    const component = (id: string, count: number) => ({ id, type: typeId, enabled: true, fields: { [fieldId]: count } })
+    const components = [component(componentId, 13), component('c_00000000-0000-4000-8000-000000000002', 2)]
+    await draw(table)
+
+    await act(async () => {
+      socket(0).welcome({ definitions: [definition], entities: [{ id: entityId, enabled: true, components }] })
+      await Promise.resolve()
+    })
+
+    const box = container.querySelector('[role="group"]')
+    expect(box?.getAttribute('aria-label')).toBe('The view Broken.tsx cannot be drawn.')
+    expect(box?.textContent).toContain('The count is broken.')
+    expect(button()?.textContent).toBe('Count 2')
+    expect(container.querySelector('#status')).not.toBeNull()
+  })
+
   it('shows Connecting before the first welcome and draws nothing', async () => {
     await draw()
 
