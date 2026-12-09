@@ -6,7 +6,7 @@
 //   watch [--every <seconds>]  build now and each 300 seconds (the same method as resource-log.mjs: start it in the background)
 //   json                  print the snapshot
 // The snapshot comes from the worktrees, and from GitHub: the milestones, the open and closed issues, the open
-// pull requests, and the label autonomous:ready. GitHub: REST only.
+// pull requests, and the merged pull requests. GitHub: REST only.
 import { buildSnapshot, readSnapshot, snapshotLines, watchBuild } from './work-lib.mjs'
 
 const [command, ...rest] = process.argv.slice(2)

@@ -219,11 +219,15 @@ test('gates prints each gate with its values and its switch', () => {
 
 test('check finds the faults of milestones.json', () => {
   const dir = fresh()
-  writeFileSync(join(dir, 'control/milestones.json'), JSON.stringify({ order: [1, 1, 'x'], paused: { a: {} } }))
+  writeFileSync(
+    join(dir, 'control/milestones.json'),
+    JSON.stringify({ released: [2, 2], order: [1, 1, 'x'], paused: { a: {} } }),
+  )
   const check = control(dir, 'check')
   assert.equal(check.code, 1)
+  assert.match(check.out, /milestones\.json: released: 2 is twice/)
   assert.match(check.out, /milestones\.json: order: 1 is twice/)
   assert.match(check.out, /milestones\.json: paused: a is not a milestone number/)
-  writeFileSync(join(dir, 'control/milestones.json'), JSON.stringify({ order: [3, 2], paused: {} }))
+  writeFileSync(join(dir, 'control/milestones.json'), JSON.stringify({ released: [3], order: [3, 2], paused: {} }))
   assert.equal(control(dir, 'check').out, 'CONTROL ok')
 })
