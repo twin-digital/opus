@@ -115,6 +115,7 @@ const makeLiveChild = (options: LiveChildOptions = {}) => {
   }
   inside.on('message', (message: { t: string; model?: never; running?: boolean }) => {
     if (message.t === 'start') {
+      child.emit('message', { t: 'starting' })
       const made = createProductHub({ model: message.model as never, running: message.running ?? false })
       hub = made
       made.start()
@@ -300,15 +301,64 @@ describe('childProcessLauncher on the start', () => {
     await launched.close()
   })
 
-  it('kills a child that is not ready after 10 seconds, and not before', async () => {
+  const startingChild = () =>
+    makeChild((message, _callback, self) => {
+      if (message.t === 'start') {
+        queueMicrotask(() => self.emit('message', { t: 'starting' }))
+      }
+    })
+
+  it('kills a child that is not ready 10 seconds after it starts the construct, and not before', async () => {
     vi.useFakeTimers()
-    const child = makeChild(() => undefined)
+    const child = startingChild()
     const result = childProcessLauncher()(start).catch((caught: unknown) => caught)
     await vi.advanceTimersByTimeAsync(9999)
     expect(child.kill).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(2)
     expect(child.kill).toHaveBeenCalledWith('SIGKILL')
     expect(await result).toMatchObject({ message: 'The construct did not start in 10 seconds.' })
+  })
+
+  it('does not count the start of the process in startMs', async () => {
+    vi.useFakeTimers()
+    const child = makeChild(() => undefined)
+    const result = childProcessLauncher()(start).catch((caught: unknown) => caught)
+    await vi.advanceTimersByTimeAsync(19_999)
+    expect(child.kill).not.toHaveBeenCalled()
+    child.emit('message', { t: 'starting' })
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(child.kill).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await result).toMatchObject({ message: 'The construct did not start in 10 seconds.' })
+  })
+
+  it('kills a child whose process does not start in 20 seconds', async () => {
+    vi.useFakeTimers()
+    const child = makeChild(() => undefined)
+    const result = childProcessLauncher()(start).catch((caught: unknown) => caught)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL')
+    expect(await result).toMatchObject({ message: 'The process of the construct did not start in 20 seconds.' })
+    expect(child.listenerCount('message')).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('applies processStartMs to the start of the process', async () => {
+    vi.useFakeTimers()
+    makeChild(() => undefined)
+    const result = childProcessLauncher({ processStartMs: 1000 })(start).catch((caught: unknown) => caught)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await result).toMatchObject({ message: 'The process of the construct did not start in 1 second.' })
+  })
+
+  it('starts the limit of the construct only one time', async () => {
+    vi.useFakeTimers()
+    const child = startingChild()
+    const result = childProcessLauncher({ startMs: 2000 })(start).catch((caught: unknown) => caught)
+    await vi.advanceTimersByTimeAsync(1999)
+    child.emit('message', { t: 'starting' })
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await result).toMatchObject({ message: 'The construct did not start in 2 seconds.' })
   })
 })
 

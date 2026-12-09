@@ -181,7 +181,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The message holds `id`, `model`, `running`, and, when `ProductConstructStart` has them, `bytes`, `stepMs`, and `productScripts`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
+1. The launcher forks the process and sends `start`. The message holds `id`, `model`, `running`, and, when `ProductConstructStart` has them, `bytes`, `stepMs`, and `productScripts`. The child sends `starting` when its modules are loaded. Then it loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 
@@ -253,13 +253,14 @@ The reaper has no permission model, and it runs no script code. `startReaper` (`
 
 Each fault gives `ended` a message, and the manager reports `failed`. The launcher does not start the construct again.
 
-| Fault                                                                                  | Result                                                                                                |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The process ends                                                                       | `The process of the construct ended with the exit code <code>.` or `... with the signal <signal>.`    |
-| No `serving` in `startMs` (default 10000)                                              | The launch rejects with `The construct did not start in <n> seconds.` The launcher kills the process. |
-| No `pong` in `answerMs` (default 5000) after a ping, sent each `pingMs` (default 1000) | `ended` resolves with `The construct did not answer in <n> seconds.` The launcher kills the process.  |
-| No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                |
-| The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                         |
+| Fault                                                                                  | Result                                                                                                               |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| The process ends                                                                       | `The process of the construct ended with the exit code <code>.` or `... with the signal <signal>.`                   |
+| No `starting` in `processStartMs` (default 20000)                                      | The launch rejects with `The process of the construct did not start in <n> seconds.` The launcher kills the process. |
+| No `serving` in `startMs` (default 10000) after `starting`                             | The launch rejects with `The construct did not start in <n> seconds.` The launcher kills the process.                |
+| No `pong` in `answerMs` (default 5000) after a ping, sent each `pingMs` (default 1000) | `ended` resolves with `The construct did not answer in <n> seconds.` The launcher kills the process.                 |
+| No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                               |
+| The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                                        |
 
 A new process loads the current product scripts. A running process loads them again when a file changes (see "The reload of the product scripts"). The process writes the fault line and the wait line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>` and `wishem: construct <id>: the script <name> waits for the field <field> of the prop "<prop>"`. A script that cannot be loaded rejects the launch with a message that names its file.
 
