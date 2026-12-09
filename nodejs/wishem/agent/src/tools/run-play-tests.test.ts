@@ -1,0 +1,145 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { inProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
+import {
+  connect,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  sampleProductModel,
+  startFixture,
+  wishemPath,
+  within,
+} from '../test-support.js'
+import type { Connection, Fixture } from '../test-support.js'
+import { newWishId } from '../wish-id.js'
+
+const TEST_MS = 60_000
+const WAIT_MS = 4000
+const HOOK_MS = 15_000
+const SCRIPTS = wishemPath('sample-product/scripts')
+
+const advance = (ticks: number) => ({ advance: { ticks } })
+const expectCount = (step: number, value: number) => ({
+  step,
+  component: COUNTER_COMPONENT,
+  field: COUNT_FIELD,
+  value,
+})
+const fileOf = (rule: string, steps: unknown[], expected: unknown[]) =>
+  `${JSON.stringify({ rule, steps, expect: expected }, null, 2)}\n`
+
+const PASSES = fileOf('three ticks add 3', [advance(3)], [expectCount(1, 3)])
+const FAILS = fileOf('three ticks add 4', [advance(3)], [expectCount(1, 4)])
+
+let fixture: Fixture | undefined
+let connection: Connection | undefined
+let tests: string | undefined
+
+afterEach(async () => {
+  try {
+    if (connection !== undefined) {
+      await within(connection.close(), WAIT_MS).catch(() => undefined)
+    }
+    await within(fixture?.stop() ?? Promise.resolve(), WAIT_MS)
+  } finally {
+    connection = undefined
+    fixture = undefined
+    await rm(tests ?? '', { recursive: true, force: true })
+    tests = undefined
+  }
+}, HOOK_MS)
+
+interface Item {
+  name: string
+  pass: boolean
+  failures: string[]
+}
+
+const open = async (files: Record<string, string>) => {
+  const folder = await mkdtemp(join(tmpdir(), 'wishem-run-play-tests-'))
+  tests = folder
+  for (const [file, text] of Object.entries(files)) {
+    await writeFile(join(folder, file), text)
+  }
+  fixture = await within(
+    startFixture({
+      product: await sampleProductModel(),
+      folders: { product: { scripts: SCRIPTS, tests: folder } },
+      playTest: { launch: inProcessLauncher({ productScripts: SCRIPTS }) },
+    }),
+    WAIT_MS,
+  )
+  connection = await within(connect(fixture.server.openSession(newWishId())), WAIT_MS)
+  const { client } = connection
+  return async (args: Record<string, unknown> = {}) => {
+    const result = await within(client.callTool({ name: 'runPlayTests', arguments: args }), TEST_MS)
+    return {
+      isError: result.isError === true,
+      text: (result.content as { text: string }[])[0]?.text ?? '',
+      results: (result.structuredContent as { results?: Item[] } | undefined)?.results,
+    }
+  }
+}
+
+describe('runPlayTests', () => {
+  it(
+    'gives one item for each kept play-test, in the order of the names',
+    async () => {
+      const run = await open({ 'b-fails.playtest.json': FAILS, 'a-passes.playtest.json': PASSES })
+      const result = await run()
+      expect(result.isError).toBe(false)
+      expect(result.results).toHaveLength(2)
+      expect(result.results?.[0]).toEqual({ name: 'a-passes', pass: true, failures: [] })
+      expect(result.results?.[1]?.name).toBe('b-fails')
+      expect(result.results?.[1]?.pass).toBe(false)
+      expect(result.results?.[1]?.failures).toHaveLength(1)
+      expect(result.results?.[1]?.failures[0]).toContain('step 1:')
+      expect(result.results?.[1]?.failures[0]).toContain('expected 4, got 3')
+    },
+    TEST_MS,
+  )
+
+  it(
+    'runs only the named play-tests, and fails a name that is not kept',
+    async () => {
+      const run = await open({ 'b-fails.playtest.json': FAILS, 'a-passes.playtest.json': PASSES })
+      const one = await run({ names: ['b-fails'] })
+      expect(one.results?.map((item) => [item.name, item.pass])).toEqual([['b-fails', false]])
+      const missing = await run({ names: ['a-passes', 'nope'] })
+      expect(missing.results).toEqual([
+        { name: 'a-passes', pass: true, failures: [] },
+        { name: 'nope', pass: false, failures: ['No kept play-test has this name.'] },
+      ])
+    },
+    TEST_MS,
+  )
+
+  it(
+    'gives the problem of a file that is not correct, and runs the others',
+    async () => {
+      const run = await open({
+        'a-broken.playtest.json': '{ "rule": 1 }',
+        'b-passes.playtest.json': PASSES,
+      })
+      const result = await run()
+      expect(result.results?.[0]?.name).toBe('a-broken')
+      expect(result.results?.[0]?.pass).toBe(false)
+      expect(result.results?.[0]?.failures[0]).toContain('rule')
+      expect(result.results?.[1]).toEqual({ name: 'b-passes', pass: true, failures: [] })
+    },
+    TEST_MS,
+  )
+
+  it(
+    'gives an empty list when no play-test is kept, and writes nothing',
+    async () => {
+      const run = await open({})
+      const before = fixture?.hub.seq
+      expect((await run()).results).toEqual([])
+      expect(fixture?.hub.seq).toBe(before)
+    },
+    TEST_MS,
+  )
+})

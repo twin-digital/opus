@@ -173,7 +173,7 @@ export const actions = {
   },
   'due-done': ({ id }) => {
     if (!lib.dueStatus().some((item) => item.id === id)) throw new Error(`no due item ${id}`)
-    lib.dueEvent(id, 'done', WHO)
+    lib.finishDue(id, WHO)
     return `${id} done`
   },
   'mail-send': ({ kind, priority, ref, body }) =>

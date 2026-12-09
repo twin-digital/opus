@@ -246,7 +246,7 @@ The places:
 - The tasks, their status, milestones, and blockers: the project and the relations of the issues. An order between two changes that the relations do not show: a "blocked by" relation, which the lead agent removes when the order is met.
 - A product question or a review for the owner: an issue of the type `Question` or `Review`, with the owner as assignee.
 - A message between the lead agent and the owner that waits, and each question about operation: the mailbox, `/workspace/.agent/wishem/mail`. A message with no ack is in `to-lead/` or `to-concierge/`. `log.csv` holds each send and each ack.
-- The short standing rules of the owner, the due items, the numbers of the owner, and the state of each experiment: the control folder, `/workspace/.agent/wishem/control`. The owner and the concierge write it. The lead agent reads it and changes no file of it by hand. `due.mjs done <id>` writes the stamp of a due item.
+- The short standing rules of the owner, the due items, the numbers of the owner, and the state of each experiment: the control folder, `/workspace/.agent/wishem/control`. The owner and the concierge write it. The lead agent reads it and changes no file of it by hand. `due.mjs done <id>` writes the stamp of a due item. An item with `at` moves to `due/done/`. A second `done` on a moved item exits with code 1.
 - A decision of the owner about the process: this file. About the product: `rules.md`, or the specification that it changes.
 - A change in work (the task, the base commits, the rulings, the findings that wait): its ledger.
 - A fact for the next retrospective: [Process notes](https://github.com/twin-digital/opus/issues/521).

@@ -501,6 +501,55 @@ test('an allowed dispatch writes a dispatched event with the issue, the role, an
   assert.equal(result.warning, false)
 })
 
+const handOff = (dir, role, next, t = new Date()) => {
+  mkdirSync(join(dir, 'work/next'), { recursive: true })
+  writeFileSync(join(dir, 'work/next', `1805-${role}.json`), `${JSON.stringify({ t: t.toISOString(), next })}\n`)
+}
+const CALL = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+
+test('an allowed dispatch gives the hand-off text as next, one time, and deletes the file', () => {
+  const dir = state()
+  handOff(dir, 'implementer', 'a1 | run [implementer sonnet]')
+  handOff(dir, 'fixer', 'other row')
+  hook(dir, CALL)
+  hook(dir, CALL)
+  const [first, second] = events(dir)
+  assert.equal(first.next, 'a1 | run [implementer sonnet]')
+  assert.equal(second.next, undefined)
+  assert.ok(!existsSync(join(dir, 'work/next/1805-implementer.json')))
+  assert.ok(existsSync(join(dir, 'work/next/1805-fixer.json')))
+})
+
+test('a hand-off file older than 15 minutes gives no next', () => {
+  const dir = state()
+  handOff(dir, 'implementer', 'old row', new Date(Date.now() - 16 * 60_000))
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.equal(events(dir)[0].next, undefined)
+})
+
+test('a refused dispatch and a PostToolUse input leave the hand-off file and give no next', () => {
+  const dir = state()
+  handOff(dir, 'implementer', 'a1 | run')
+  hook(dir, { ...CALL, model: 'opus' })
+  post(dir, CALL, { agentId: 'cc33dd44' })
+  assert.deepEqual(
+    events(dir).map((event) => event.next),
+    [undefined, undefined],
+  )
+  assert.ok(existsSync(join(dir, 'work/next/1805-implementer.json')))
+})
+
+test('a hand-off file that is not valid does not change the answer or the event', () => {
+  const dir = state()
+  mkdirSync(join(dir, 'work/next'), { recursive: true })
+  writeFileSync(join(dir, 'work/next/1805-implementer.json'), '{')
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.equal(events(dir)[0].ev, 'dispatched')
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: /)
+})
+
 test('the issue comes from a brief file that the prompt names', () => {
   const dir = state()
   mkdirSync(join(dir, 'briefs'))

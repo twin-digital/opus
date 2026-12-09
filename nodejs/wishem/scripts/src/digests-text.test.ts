@@ -87,6 +87,16 @@ describe('the digests of texts', () => {
     expect(digestScriptFiles(files)).toEqual(expected)
   })
 
+  it('ignore an entry of tests/, also a name that is a script file name in another role', () => {
+    const part: Record<string, string> = {
+      'scripts/Count.script.json': sidecar('Count'),
+      'scripts/Count.ts': 'export default {}\n',
+    }
+    const expected = codeDigests(part)
+    expect(codeDigests({ ...part, 'tests/count-adds-one.playtest.json': '{"rule":"x"}\n' })).toEqual(expected)
+    expect(codeDigests({ ...part, 'tests/count-adds-one.playtest.json': '{"rule":"y"}\n' })).toEqual(expected)
+  })
+
   it('hash a Uint8Array like the text with the same bytes', () => {
     const text = '\uFEFFexport default {}\r\n世'
     expect(digestScriptFiles({ ...count, 'Count.ts': new TextEncoder().encode(text) })).toEqual(

@@ -539,3 +539,12 @@ The builder SHALL check each input map of the views folder with the rules of an 
 
 - **WHEN** the views folder holds only `player-input.input.json` with the content of the fixture map
 - **THEN** the command prints `wishem: the input map player-input is not correct: The name "player-input" is not a valid name.`, writes no file, and ends with exit code 1
+
+### Requirement: The product build holds no kept play-test
+
+A product build SHALL NOT hold a kept play-test, and no file of the folder `product/tests` of the project.
+
+#### Scenario: A project with a kept play-test
+
+- **WHEN** the designer builds a project whose `product/tests/` holds `count-adds-three.playtest.json`
+- **THEN** no file of the build has the name `count-adds-three.playtest.json` or holds the text of its `rule`
