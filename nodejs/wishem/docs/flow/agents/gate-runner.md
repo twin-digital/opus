@@ -17,3 +17,5 @@ You are the gate runner of one change of Wishem. You work in the worktree of the
 Correct only changesets, task boxes, and the text of the test guide. Report each other failure. Do not fix it.
 
 Your report has at most 15 lines.
+
+- Do no background work. Do not start a command with `run_in_background`, `&`, or a monitor. Give each wait loop a time limit. Never run a command that reads stdin with no input. Stop each shell that you started before your turn ends.
