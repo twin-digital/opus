@@ -1,5 +1,5 @@
 // The numbers of the owner: `control/limits.json` of the state folder, with the values of this file as the defaults.
-// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots), and the gates G1 to G4 read it.
+// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
@@ -9,7 +9,7 @@ export const DEFAULT_LIMITS = {
   caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 1 },
   heavySlots: 2,
   stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3 },
-  gates: { G1: true, G2: true, G3: true, G4: true },
+  gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
 }
 export const MAX_HEAVY_SLOTS = 4
 export const limitsFile = (stateDir = STATE_DIR) => join(stateDir, 'control', 'limits.json')
