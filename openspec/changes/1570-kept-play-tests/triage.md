@@ -1,0 +1,3 @@
+T1-M1 | M | no construct-manager test for stopped reasons ended, limit, faults | deferred | follow-up: agent tests cover them; add in a later task
+T1-M2 | M | runPlayTest returns ok false when launch rejects after abort | deferred | follow-up: contract wording versus behavior
+T1-M3 | M | JSDoc of Stop ends on one line with stray spaces | deferred | follow-up: text only, Prettier-level

@@ -355,6 +355,32 @@ The process, the permission model, `update/start`, the byte index, the bytes, th
 
 For a play-test launch, these differences replace the statements above on the input ID, the clock, the watch, and the tasks. The ID `construct-manager` is free: a link client can attach it, and that client can send `hub/rewind`.
 
+### The run of a play-test
+
+`runPlayTest(options)` is in the entry `node`. It starts one play-test construct with `options.launch`, runs the steps, and closes the construct. The type `PlayTestStep` is in the root entry.
+
+```ts
+const run = await runPlayTest({
+  launch: inProcessLauncher({ productScripts }),
+  start: { id: 'play-test-1', model, input: 'wish-1' },
+  steps: [{ advance: { ticks: 3 } }],
+  read: [counterComponent],
+})
+if (run.ok) {
+  console.log(run.result.steps)
+}
+```
+
+- `launch` is a `PlayTestLauncher`. `ProductConstructLauncher` meets it.
+- `start` has the construct ID, the model, the ID of the input port, and optional `bytes`.
+- `steps` are `{ set }`, `{ send }`, and `{ advance }` steps. `read` lists the component IDs whose values the result gives.
+- `limitMs` (default 60000) limits the run from the end of the launch. `stepWaitMs` (default 5000) limits the wait for one input.
+- `onLine` gets each output line of the construct.
+- The result is `{ ok: true, result }` with a `PlayTestResult`, or `{ ok: false, text }` for a launch error. A refused step, 20 faults, the limit, and the end of the construct give a `result` with `stopped`.
+- An abort of `signal` rejects the run with the reason of the signal. The construct is closed in each case.
+
+`valuesOf(model, read)` gives the `PlayTestValue` items of the listed components.
+
 ## The script host
 
 `startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.

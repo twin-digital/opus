@@ -3247,6 +3247,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.4.0
+      '@thrashplay/wishem-construct-manager':
+        specifier: workspace:*
+        version: link:../construct-manager
       '@thrashplay/wishem-core':
         specifier: workspace:*
         version: link:../core
@@ -3272,9 +3275,6 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.4.0
-      '@thrashplay/wishem-construct-manager':
-        specifier: workspace:*
-        version: link:../construct-manager
       '@thrashplay/wishem-fake-image-service':
         specifier: workspace:*
         version: link:../fake-image-service
