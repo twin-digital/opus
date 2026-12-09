@@ -7,7 +7,7 @@ import { ENV, fresh } from './control-fixture.mjs'
 
 let first
 
-test('the resume block of the lead holds the mail rule and at most 25 work lines, one for each issue', async () => {
+test('the resume block of the lead holds the mail rule and at most 25 work lines', async () => {
   const dir = (first = fresh())
   Object.assign(process.env, ENV, { WISHEM_STATE_DIR: dir })
   const flagged = (number) => ({
@@ -31,11 +31,12 @@ test('the resume block of the lead holds the mail rule and at most 25 work lines
   assert.ok(at > 0)
   assert.match(lines[at], /work-state\.mjs lines; derived, not a record that you write\):$/)
   const work = lines.slice(at + 1)
-  assert.equal(work.length, 28)
+  assert.ok(work.length <= 25, `${work.length} lines`)
   assert.match(work[0], /^WORK \(0 min old\): 30 issues in work/)
   assert.equal(work[1], 'Milestone order: none')
-  assert.equal(work.filter((line) => line.startsWith('- STALE #')).length, 25)
-  assert.equal(work[27], '- 5 more: node work-state.mjs lines --all --max 100')
+  assert.equal(work.filter((line) => line.startsWith('- STALE #')).length, 8)
+  assert.match(work.join(' '), /#9 -! #10 -!/)
+  assert.equal(work.at(-1), '- 5 more: node work-state.mjs lines --all --max 100')
 })
 
 test('the resume block of the lead gives a line when no snapshot exists', async () => {

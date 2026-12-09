@@ -433,69 +433,79 @@ test('work: a bad event file gives eventsError and still builds the snapshot', a
   assert.ok(snapshot.current.length > 0)
 })
 
-test('work: lines with `all` list the flagged first, then the others, at most 25, and warn about an old snapshot', async () => {
+const rowIssue = (number, flags, now) => ({
+  number,
+  title: 'A long title of an issue that goes on and on, and on, and on, and on',
+  flags,
+  stage: 'build',
+  agents: [{ role: 'implementer' }],
+  next: 'opus final review, then land the pull request',
+  tasks: [{}, {}],
+  summary: { done: 1, current: {} },
+  lastMs: now - 7 * 3_600_000,
+  pulls: [{ number: 5 }],
+})
+
+test('work: lines with `all` give a full row to at most 8 flagged issues, a token to each other issue, and warn about an old snapshot', async () => {
   const { snapshotLines } = await import('./work-lib.mjs')
   const now = Date.parse('2026-12-09T12:00:00Z')
-  const issue = (number, flags) => ({
-    number,
-    title: 'A long title of an issue that goes on and on',
-    flags,
-    stage: 'build',
-    agents: [{ role: 'implementer' }],
-    next: 'opus final review, then land the pull request',
-    tasks: [{}, {}],
-    summary: { done: 1, current: {} },
-    lastMs: now,
-    pulls: [{ number: 5 }],
-  })
-  const current = Array.from({ length: 30 }, (_, i) => issue(i + 1, i === 29 ? ['STALE'] : []))
+  const current = Array.from({ length: 40 }, (_, i) => rowIssue(i + 1, i >= 28 ? ['STALE'] : [], now))
   const control = { order: [], paused: {} }
   const lines = snapshotLines({ at: now - 20 * 60_000, current, leftovers: [] }, { all: true, max: 25, now, control })
   assert.match(lines[0], /^WARNING: the snapshot is 20 min old/)
-  const rows = lines.filter((line) => line.startsWith('- '))
-  assert.equal(rows.length, 26)
-  assert.match(rows[0], /^- STALE #30 build/)
-  assert.ok(rows.slice(0, 25).every((row) => row.length <= 80))
-  assert.equal(rows[25], '- 5 more: node work-state.mjs lines --all --max 100')
+  assert.ok(lines.length <= 25, `${lines.length} lines`)
+  const rows = lines.filter((line) => line.startsWith('- STALE #'))
+  assert.equal(rows.length, 8)
+  assert.ok(rows.every((row) => row.length <= 80))
+  const tokens = lines.filter((line) => line.startsWith('- #'))
+  assert.ok(
+    tokens.every((line) => line.length <= 100),
+    'packed lines have at most 100 characters',
+  )
+  assert.match(tokens.join(' '), /#1 build #2 build/)
+  assert.doesNotMatch(tokens.join(' '), /A long title/)
+  assert.equal(lines.at(-1), '- 15 more: node work-state.mjs lines --all --max 100')
   const fresh = snapshotLines({ at: now, current, leftovers: [] }, { all: true, max: 25, now, control })
   assert.doesNotMatch(fresh[0], /WARNING/)
 })
 
-test('work: the lines of the resume hook add at most 1 KB to the old lines', async () => {
+test('work: the lines of the resume hook add at most 900 bytes to the old lines', async () => {
   const { snapshotLines } = await import('./work-lib.mjs')
   const now = Date.parse('2026-12-09T12:00:00Z')
-  const issue = (number) => ({
-    number,
-    title: 'A long title of an issue that goes on and on, and on, and on, and on',
-    flags: ['DONE-NOT-LANDED'],
-    stage: 'gate',
-    agents: [{ role: 'gate-runner' }],
-    next: 'opus final review, then land the pull request',
-    tasks: [{}, {}],
-    summary: { done: 2, current: null },
-    lastMs: now - 7 * 3_600_000,
-    pulls: [{ number: 5 }],
-  })
-  const snapshot = { at: now, current: Array.from({ length: 40 }, (_, i) => issue(i + 1)), leftovers: [] }
   const control = { order: [], paused: {} }
   const size = (lines) => Buffer.byteLength(lines.join('\n'))
-  const before = size(snapshotLines(snapshot, { max: 8, now, control }))
-  const after = size(snapshotLines(snapshot, { all: true, max: 25, now, control }))
-  assert.ok(after - before <= 1024, `grows by ${after - before} bytes`)
+  for (const [count, flagged] of [
+    [25, 0],
+    [25, 2],
+    [25, 8],
+    [40, 40],
+  ]) {
+    const current = Array.from({ length: count }, (_, i) =>
+      rowIssue(i + 1, i < flagged ? ['DONE-NOT-LANDED'] : [], now),
+    )
+    const snapshot = { at: now, current, leftovers: [] }
+    const before = size(snapshotLines(snapshot, { max: 8, now, control }))
+    const after = size(snapshotLines(snapshot, { all: true, max: 25, now, control }))
+    assert.ok(after - before <= 900, `${count} issues, ${flagged} flagged: grows by ${after - before} bytes`)
+  }
 })
 
-test('work: watchBuild runs the build at each interval until it stops, and a failing build does not stop it', async () => {
-  const { watchBuild } = await import('./work-lib.mjs')
-  let runs = 0
-  const stop = new AbortController()
-  await watchBuild(
-    async () => {
-      runs++
-      if (runs === 1) throw new Error('boom')
-      if (runs === 3) stop.abort()
-    },
-    5,
-    stop.signal,
-  )
-  assert.equal(runs, 3)
-})
+test(
+  'work: watchBuild runs the build at each interval until it stops, and a failing build does not stop it',
+  { timeout: 10_000 },
+  async () => {
+    const { watchBuild } = await import('./work-lib.mjs')
+    let runs = 0
+    const stop = new AbortController()
+    await watchBuild(
+      async () => {
+        runs++
+        if (runs === 1) throw new Error('boom')
+        if (runs === 3) stop.abort()
+      },
+      5,
+      stop.signal,
+    )
+    assert.equal(runs, 3)
+  },
+)

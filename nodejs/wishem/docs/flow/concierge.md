@@ -151,7 +151,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 - The resume hook prints one line when mail waits, at the start of a session and after each compact: `MAIL <n> for the lead[, <n> now] (oldest <n> min): run node <path>/mail.mjs read --as lead; apply each message, then ack it`.
 - When a hook prints that line, run the command of the line.
 - The resume hook also prints the due items that are due and the rules of the control folder for the lead agent.
-- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, the line `Milestone order`, and at most 8 lines of flagged issues (see `work-state.mjs` in [scripts](scripts.md)).
+- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, the line `Milestone order`, a full row for each of at most 8 flagged issues, the other issues in work as short tokens `#<n> <stage>`, and one line `N more` (see `work-state.mjs` in [scripts](scripts.md)).
 
 ### The ack rule
 

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 
 const DAY_MS = 86_400_000
 const LOST_MS = 2 * 3_600_000
-const NO_EVENT_WINDOW_MS = 2 * 3_600_000
+const NO_EVENT_GRACE_MS = 10 * 60_000
 export const ARCHIVE_DAYS = 14
 const FILE = /^events-(\d{4}-\d{2}-\d{2})\.jsonl$/
 
@@ -65,6 +65,7 @@ const issueOf = (state, number) =>
     landing: null,
     merged: null,
     lastDispatchMs: null,
+    lastReturnedAt: null,
   })
 
 const detail = (event) => ({ on: event.on ?? null, why: event.why ?? null, by: event.by, t: event.t })
@@ -101,6 +102,12 @@ export const foldEvents = (base, events) => {
       if (event.next !== undefined) issue.next = event.next
       issue.lastDispatchMs = ms
     } else if (event.ev === 'returned') {
+      const done = state.agents.find(
+        (agent) =>
+          (event.agent !== undefined && agent.id === event.agent) ||
+          (event.tool_use_id !== undefined && agent.tool_use_id === event.tool_use_id),
+      )
+      if (done) issueOf(state, done.issue).lastReturnedAt = ms
       state.agents = state.agents.filter(
         (agent) =>
           !(
@@ -195,9 +202,10 @@ export const stageOf = (issue, entry, agents) => {
   if (entry?.paused) return 'paused'
   if (entry?.blocked) return 'blocked'
   if (entry?.landing?.state === 'started') return 'landing'
+  if (roles.some((role) => /plan/.test(role))) return 'plan'
+  if (roles.some((role) => /finisher/.test(role))) return 'landing'
   if (roles.some((role) => /review/.test(role))) return 'review'
   if (roles.some((role) => /gate/.test(role))) return 'gate'
-  if (roles.some((role) => /plan/.test(role))) return 'plan'
   if (roles.some((role) => /implement|fixer|sublead/.test(role))) return 'build'
   if (!issue.summary) return 'plan'
   if (issue.summary.current) return 'build'
@@ -207,8 +215,9 @@ export const stageOf = (issue, entry, agents) => {
 /**
  * Adds `stage`, `agents`, `next`, `waiting_on`, `paused`, and `blocked` to each issue of `current`, and changes its flags.
  * AGENT-LOST: an agent that started more than 2 hours ago, has no `returned` event, and has a transcript
- * that is silent for more than 2 hours (or no transcript). NO-EVENT: the issue has commits, no running agent, and no
- * `dispatched` event in the 2 hours before the last commit (checked only when events exist, and not for a merged, paused, waiting, or blocked issue).
+ * that is silent for more than 2 hours (or no transcript). NO-EVENT: the issue has commits, no running agent, and either
+ * no `dispatched` event ever, or a last commit later than the last `returned` time plus 10 minutes with no `dispatched`
+ * event after that return (checked only when events exist, and not for a merged, paused, waiting, or blocked issue).
  * A `paused` or `waiting` event removes DONE-NOT-LANDED and STALE.
  */
 export const applyEvents = (current, { state, hasEvents }, { now = Date.now(), transcript = transcriptMs } = {}) => {
@@ -230,11 +239,15 @@ export const applyEvents = (current, { state, hasEvents }, { now = Date.now(), t
         flags = [...flags, 'AGENT-LOST']
     }
     const dispatchedAt = entry?.lastDispatchMs ?? null
+    const returnedAt = entry?.lastReturnedAt ?? null
+    const unexplained =
+      dispatchedAt === null ||
+      (returnedAt !== null && dispatchedAt <= returnedAt && issue.lastMs > returnedAt + NO_EVENT_GRACE_MS)
     if (
       hasEvents &&
       issue.lastMs &&
       agents.length === 0 &&
-      (dispatchedAt === null || dispatchedAt < issue.lastMs - NO_EVENT_WINDOW_MS) &&
+      unexplained &&
       issue.stage !== 'merged' &&
       !entry?.paused &&
       !entry?.waiting &&

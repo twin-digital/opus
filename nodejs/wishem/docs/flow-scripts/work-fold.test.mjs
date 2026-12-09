@@ -117,22 +117,12 @@ test('applyEvents: AGENT-LOST needs more than 2 hours with no return and a silen
   assert.equal(list[0].agents[0].id, 'old')
 })
 
-test('applyEvents: NO-EVENT for a commit with no dispatch event, not for a running agent or when no event exists', () => {
+test('applyEvents: NO-EVENT for a commit with no dispatch event ever, not for a running agent or when no event exists', () => {
   const state = foldEvents(emptyState(), [ev(0.5, { ev: 'dispatched', issue: 2, agent: 'a', role: 'implementer' })])
   const list = [issue({ number: 1 }), issue({ number: 2 })]
   applyEvents(list, { state, hasEvents: true }, { now: NOW, transcript: () => NOW })
   assert.ok(list[0].flags.includes('NO-EVENT'))
   assert.ok(!list[1].flags.includes('NO-EVENT'))
-  const returned = foldEvents(emptyState(), [
-    ev(6, { ev: 'dispatched', issue: 1, agent: 'a', role: 'implementer' }),
-    ev(5, { ev: 'returned', agent: 'a' }),
-    ev(2.5, { ev: 'dispatched', issue: 2, agent: 'b', role: 'implementer' }),
-    ev(2, { ev: 'returned', agent: 'b' }),
-  ])
-  const two = [issue({ number: 1 }), issue({ number: 2 })]
-  applyEvents(two, { state: returned, hasEvents: true }, { now: NOW })
-  assert.ok(two[0].flags.includes('NO-EVENT'))
-  assert.ok(!two[1].flags.includes('NO-EVENT'))
   const none = [issue({ number: 1 })]
   applyEvents(none, { state: emptyState(), hasEvents: false }, { now: NOW })
   assert.deepEqual(none[0].flags, [])
@@ -186,4 +176,48 @@ test('dispatchNote: a merged, running, or paused issue gives one line, others no
   assert.equal(dispatchNote(snap, 4), null)
   assert.equal(dispatchNote(snap, 99), null)
   assert.equal(dispatchNote(null, 1), null)
+})
+
+const noEvent = (events, lastMs) => {
+  const list = [issue({ number: 1, lastMs })]
+  applyEvents(list, { state: foldEvents(emptyState(), events), hasEvents: true }, { now: NOW })
+  return list[0].flags.includes('NO-EVENT')
+}
+const run = (extra = []) => [
+  ev(4, { ev: 'dispatched', issue: 1, agent: 'a', role: 'sublead' }),
+  ev(0.5, { ev: 'returned', agent: 'a' }),
+  ...extra,
+]
+
+test('applyEvents: NO-EVENT needs a commit later than the last return plus 10 minutes, with no dispatch after the return', () => {
+  assert.equal(noEvent(run(), NOW - (40 / 60) * H), false, 'a run of 4 hours with a commit inside the run')
+  assert.equal(noEvent(run(), NOW - (25 / 60) * H), false, 'a commit 5 minutes after the return')
+  assert.equal(noEvent(run(), NOW - (15 / 60) * H), true, 'a commit 15 minutes after the return')
+  assert.equal(
+    noEvent(run([ev(0.4, { ev: 'dispatched', issue: 1, agent: 'b' })]), NOW - 0.2 * H),
+    false,
+    'a dispatch after the return',
+  )
+})
+
+test('applyEvents: a running agent gives no NO-EVENT, and the last return time survives a fold', (t) => {
+  const running = [ev(4, { ev: 'dispatched', issue: 1, agent: 'a', role: 'sublead' })]
+  assert.equal(noEvent(running, NOW - 0.1 * H), false)
+  const d = dir(t)
+  writeDay(d, '2026-12-08', [
+    ev(30, { ev: 'dispatched', issue: 1, agent: 'a', role: 'implementer' }),
+    ev(29, { ev: 'returned', agent: 'a' }),
+  ])
+  foldDaily(d, NOW)
+  const { state } = loadFolded(d)
+  assert.equal(state.issues[1].lastReturnedAt, Date.parse(at(29)))
+})
+
+test('stageOf: plan-review gives plan, and finisher gives landing', () => {
+  assert.equal(stageOf(issue(), undefined, [{ role: 'plan-review' }]), 'plan')
+  assert.equal(
+    stageOf(issue({ pulls: [{ number: 5 }], summary: { current: null } }), undefined, [{ role: 'finisher' }]),
+    'landing',
+  )
+  assert.equal(stageOf(issue(), undefined, [{ role: 'opus-review' }]), 'review')
 })

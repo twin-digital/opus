@@ -1,7 +1,7 @@
 // Usage: node --test state.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
@@ -195,4 +195,29 @@ test('the worktree section lists each worktree and says so when there is no snap
   assert.match(out, /no snapshot: each worktree is listed/)
   assert.match(out, /misc-unlisted/)
   assert.match(out, /1556-draw-between-ticks/)
+})
+
+test('the worktree section treats a snapshot with no worktreeNames as no snapshot and warns', () => {
+  const snapshot = { at: Date.now(), current: [{ number: 1556, stage: 'gate' }], leftovers: [] }
+  const out = state({ git: fakeGit, snapshot })
+  assert.match(out, /^WARNING: work\/state\.json has the old format; the worktree section lists all worktrees\.$/m)
+  assert.match(out, /misc-unlisted/)
+})
+
+test('state.mjs runs from a folder that has only its own imports (the copy of the resume hook)', () => {
+  const copy = mkdtempSync(join(base, 'copy-'))
+  for (const name of ['state.mjs', 'state-dir.mjs', 'rate-limit.mjs'])
+    copyFileSync(join(import.meta.dirname, name), join(copy, name))
+  const bin = mkdtempSync(join(base, 'bin-'))
+  mkdirSync(join(bin, 'work'))
+  writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify({ at: Date.now(), current: [], leftovers: [] }))
+  for (const name of ['gh', 'git', 'pgrep']) {
+    writeFileSync(join(bin, name), name === 'gh' ? fakeGh({ pages: defaults, board: { items: [] } }) : '#!/bin/sh\n')
+    chmodSync(join(bin, name), 0o755)
+  }
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
+  delete env.WISHEM_LEAD_SHEET
+  const result = spawnSync(process.execPath, [join(copy, 'state.mjs')], { encoding: 'utf8', env, timeout: 60_000 })
+  assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND/)
+  assert.equal(result.status, 0, result.stderr)
 })

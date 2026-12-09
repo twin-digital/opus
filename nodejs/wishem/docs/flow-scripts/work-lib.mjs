@@ -504,9 +504,25 @@ const issueRow = (issue) => {
   return cut(`${head} ${cut(issue.title, 30)}${tasks}${agents}${pull}${waits}${next}`, 72)
 }
 
+const FULL_ROWS = 8
+const TOKEN_LINE = 100
+const token = (issue) => `#${issue.number} ${issue.stage ?? '-'}${issue.flags?.length ? '!' : ''}`
+
+/** Packs tokens into lines of at most 100 characters. */
+const packTokens = (tokens) => {
+  const out = []
+  for (const item of tokens) {
+    const last = out.at(-1)
+    if (last !== undefined && last.length + 1 + item.length <= TOKEN_LINE) out[out.length - 1] = `${last} ${item}`
+    else out.push(`- ${item}`)
+  }
+  return out
+}
+
 /**
- * One summary line and one line for each flagged issue, at most `max` flagged lines. With `all`, one line for each
- * issue in work, the flagged first, at most `max`. A snapshot older than 15 minutes gets a warning line first.
+ * One summary line and one line for each flagged issue, at most `max` flagged lines. With `all`, at most `max` issues
+ * in work, the flagged first: a full row for each of the first 8 flagged issues, and a token `#<n> <stage>` for each
+ * other issue (`!` marks a flagged issue), packed in lines of at most 100 characters. A snapshot older than 15 minutes gets a warning line first.
  */
 export const snapshotLines = (snapshot, { max = 10, all = false, now = Date.now(), control, controlError } = {}) => {
   if (!snapshot) return ['WORK: no snapshot yet (node work-state.mjs build)']
@@ -524,9 +540,17 @@ export const snapshotLines = (snapshot, { max = 10, all = false, now = Date.now(
     : orderLine(applyControl(snapshot.milestones ?? [], control)),
   )
   if (all) {
-    const rows = [...flagged, ...snapshot.current.filter((issue) => !issue.flags?.length)]
-    lines.push(...rows.slice(0, max).map(issueRow))
-    if (rows.length > max) lines.push(`- ${rows.length - max} more: node work-state.mjs lines --all --max 100`)
+    const rows = [...flagged, ...snapshot.current.filter((issue) => !issue.flags?.length)].slice(0, max)
+    lines.push(
+      ...rows
+        .slice(0, FULL_ROWS)
+        .filter((issue) => issue.flags?.length)
+        .map(issueRow),
+    )
+    const full = rows.filter((issue, at) => at < FULL_ROWS && issue.flags?.length)
+    lines.push(...packTokens(rows.filter((issue) => !full.includes(issue)).map(token)))
+    const total = snapshot.current.length
+    if (total > max) lines.push(`- ${total - max} more: node work-state.mjs lines --all --max 100`)
     return lines
   }
   for (const issue of flagged.slice(0, max)) {

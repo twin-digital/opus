@@ -7,7 +7,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
-import { readSnapshot } from './work-lib.mjs'
 
 if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('state')
 
@@ -123,13 +122,23 @@ section(
 )
 let snapshot = null
 try {
-  snapshot = readSnapshot()
+  snapshot = JSON.parse(readFileSync(join(STATE_DIR, 'work', 'state.json'), 'utf8'))
 } catch {}
+const oldFormat =
+  snapshot !== null && !Array.isArray(snapshot.current) ?
+    true
+  : snapshot !== null &&
+    snapshot.current.length > 0 &&
+    !snapshot.current.some((issue) => Array.isArray(issue.worktreeNames))
+if (oldFormat) {
+  console.log('WARNING: work/state.json has the old format; the worktree section lists all worktrees.')
+  snapshot = null
+}
 const stages = new Map()
 for (const issue of snapshot?.current ?? [])
   for (const name of issue.worktreeNames ?? []) stages.set(name, `#${issue.number} ${issue.stage ?? 'in work'}`)
 for (const name of snapshot?.leftovers ?? []) stages.set(name, 'no open issue')
-if (snapshot === null) console.log('no snapshot: each worktree is listed (node work-state.mjs build)')
+if (snapshot === null && !oldFormat) console.log('no snapshot: each worktree is listed (node work-state.mjs build)')
 const worktrees = run('git', ['worktree', 'list', '--porcelain'])
   .split('\n\n')
   .map((block) =>

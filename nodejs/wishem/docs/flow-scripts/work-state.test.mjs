@@ -103,7 +103,7 @@ test('work-state build writes the snapshot from the worktrees and exits 1 when t
   }
 })
 
-test('work-state lines --all: one line for each issue, at most 25 by default, the flagged first', () => {
+test('work-state lines --all: a full row for a flagged issue, a token for each other issue, at most 25 issues by default', () => {
   const dir = fresh()
   const issue = (number, flags) => ({ ...flagged(number), flags, stage: 'build', agents: [] })
   store(dir, {
@@ -114,10 +114,9 @@ test('work-state lines --all: one line for each issue, at most 25 by default, th
   const rows = run(dir, 'work-state.mjs', ['lines', '--all'])
     .out.split('\n')
     .filter((line) => line.startsWith('- '))
-  assert.equal(rows.length, 26)
   assert.match(rows[0], /^- STALE #30 build/)
-  assert.match(rows[1], /^- ok #1 build/)
-  assert.equal(rows[25], '- 5 more: node work-state.mjs lines --all --max 100')
+  assert.match(rows[1], /^- #1 build #2 build/)
+  assert.equal(rows.at(-1), '- 5 more: node work-state.mjs lines --all --max 100')
 })
 
 test('work-state watch: a wrong --every gives the usage line and exit code 2', () => {
