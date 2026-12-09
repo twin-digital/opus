@@ -1,6 +1,6 @@
 /**
  * Steps 8 and 9 of the test guide of the change 1556-draw-between-ticks: the page of a build draws a smooth value
- * between two ticks, and the first value of a new start at once.
+ * between two ticks, and shows the model value after a restart.
  */
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -101,7 +101,7 @@ const expectSmooth = (values: Values) => {
   expect(between.length).toBeGreaterThanOrEqual(3)
 }
 
-test('steps 8 and 9: the page draws a smooth value, and the first value of a new start at once', async ({ page }) => {
+test('steps 8 and 9: the page draws a smooth value, and shows 0 and Start after a restart', async ({ page }) => {
   test.setTimeout(300_000)
   const first = await launch()
   const port = new URL(first.page).port
@@ -113,12 +113,12 @@ test('steps 8 and 9: the page draws a smooth value, and the first value of a new
     const start = page.locator('#start')
     await expect(start).toBeVisible({ timeout: SHOW_MS })
 
-    // Step 8: more values than ticks, and some are not a multiple of 3.
+    // Step 8: at least 3 values that are not a multiple of 3.
     const running = within('the read', read(page, READ_MS, READ_LIMIT_MS), READ_LIMIT_MS + WAIT_MS)
     await start.click({ timeout: WAIT_MS })
     expectSmooth(await running)
 
-    // Step 9: a restart shows 0 first (the rewind jump: unit and Renderer.motion tests).
+    // Step 9: a restart shows 0 and Start (no-blend at a rewind: unit and Renderer.motion tests only).
     await expect
       .poll(async () => Number(await ball.getAttribute('data-x')), { timeout: WAIT_MS, message: 'the ball moved' })
       .toBeGreaterThan(FAR)
