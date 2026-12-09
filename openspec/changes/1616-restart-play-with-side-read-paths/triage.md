@@ -5,3 +5,10 @@ T3-M2 | M | No test restarts from a held reloadError | fixed | case added, re-re
 T3-M3 | M | No test covers a scan that runs at the freeze | fixed | two cases added, re-reviewed
 T3-M4 | M | Three strengthened assertions have no failing run | fixed | failing runs shown with broken code
 T3-M5 | M | A WebSocket open has no limit of its own | fixed | limits added, re-reviewed
+T4-I1 | I | A save during a failed restart gets no retry | escalated | needs a ruling on R2 and D3
+T4-I2 | I | No test fails without the check of D4 step 2 | fixed | test fails with the check removed, re-reviewed
+T4-M1 | M | ended of O can resolve after close during a restart | fixed | test added, re-reviewed
+T4-M2 | M | An empty scan result keeps the earlier pending names | escalated | same ruling on D3 as T4-I1
+T4-M3 | M | Two fetch calls in the test have no limit | fixed | limits added, re-reviewed
+T4-M4 | M | No test fails without the relay count of D3 | deferred | follow-up #1739
+T4-M5 | M | No test fails without the check at task-done | deferred | follow-up #1739

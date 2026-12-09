@@ -28,3 +28,9 @@ Plan of #1616, draft PR #1632.
 - Task 4: not started. No code and no commit.
 - Notes for Task 4, from a read of the code, not tested: N needs a new `outsideLinks` result. After `waiting: true`, check the conditions again, or a task that ended during the restart waits for a save. D4 does not say what occurs when O does not answer `freeze`. A task that starts in O after the save can fail when its task process did not load the old script set.
 - Merge of `main` after Task 3 checked: build, type check, lint, and tests of construct-manager pass. One restart test expected no `starting` message; corrected (5 runs pass). D4 step 1: `processStartMs` applies to N until `starting`, then `startMs`. Task 4 uses both limits for N.
+- Task 4: code done (a311ad19c, fix bcb959413). Re-review: the fixes are clean. T4-M4 and T4-M5 are follow-up #1739. T4-I1 and T4-M2 are escalated, so Task 4 is not closed.
+- Ruling needed (T4-I1): a `scanned` with names that comes during a restart that then fails is cleared by R2, so no retry starts until a further save. The spec says "The next load SHALL try again". Proposed: keep the names when such a `scanned` came after the start of the restart, and check again.
+- Ruling needed (T4-M2): a `scanned` with no names keeps the earlier pending names (literal D3). Proposed: set the pending names at each `scanned`.
+- Note for Task 5: `onProcess` is not called for the new process. Take the pid from `result.construct.pid`.
+- Note for Task 7.3: Task 4 added the changesets `1616-launcher-restart` and `1616-restart-wanted-hook`.
+- Seen in Task 4, not corrected: after a save that does not load, the first task of the old process gives no result.
