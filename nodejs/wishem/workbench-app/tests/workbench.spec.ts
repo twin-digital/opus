@@ -290,6 +290,17 @@ test('the region Wishes is at most 360 pixels high, and the page keeps its zero 
   await expect(dock.getByRole('textbox', { name: 'Wish' })).toBeInViewport()
 })
 
+test('a workbench with no product shows No problems. in the tab Problems', async ({ page }) => {
+  await page.goto('/')
+  const tab = page.getByRole('tab', { name: /^Problems/ })
+  await expect(tab).toContainText('0 errors')
+  await expect(tab).toContainText('0 warnings')
+  await tab.click()
+  const panel = page.getByRole('tabpanel', { name: /^Problems/ })
+  await expect(panel.getByText('No problems.')).toBeVisible()
+  await expect(panel.getByRole('table')).toHaveCount(0)
+})
+
 test('the mark does not change the layout', async ({ page }) => {
   const box = await page.locator('header').boundingBox()
   expect(box).toEqual({ x: 0, y: 0, width: 1280, height: 48 })
