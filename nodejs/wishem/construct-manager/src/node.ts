@@ -20,7 +20,14 @@ export type { ScriptProcessContext, ScriptProcessOptions } from './script-proces
 export { watchProductScripts } from './watch-product-scripts.js'
 export type { ScriptsScan, WatchProductScriptsOptions } from './watch-product-scripts.js'
 export { startScriptHost } from './script-host/host.js'
-export type { HostScan, HostScanMessage, ScriptHost, ScriptHostOptions } from './script-host/host.js'
+export type {
+  HostReload,
+  HostRestart,
+  HostScan,
+  HostScanMessage,
+  ScriptHost,
+  ScriptHostOptions,
+} from './script-host/host.js'
 export { codeVersions, recordedLibrary } from './recorded-library.js'
 export type { RecordedLibraryOptions } from './recorded-library.js'
 export { attachScriptHost } from './script-host/attach.js'

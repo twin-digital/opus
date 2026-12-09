@@ -60,3 +60,4 @@ export {
 } from './custom-event.js'
 export { packageImports } from './imports.js'
 export { packageNameOf } from './package-name.js'
+export { deniedPackage } from './denied-package.js'

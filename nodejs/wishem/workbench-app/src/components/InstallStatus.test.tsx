@@ -121,23 +121,24 @@ describe('InstallStatus', () => {
       draw(restart(['product', 'noise'], ['product', 'png']))
       expect(text()).toContain('noise (product), png (product) changed.')
       expect(text()).toContain('Press Stop and Run to load them in the product.')
-      expect(text()).not.toContain('Restart the workbench')
+      expect(text()).not.toContain('Save a workbench script')
     })
 
     it('names workbench packages only and has no product sentence', () => {
       draw(restart(['workbench', 'ws']))
       expect(text()).toContain('ws (workbench) changed.')
-      expect(text()).toContain('Restart the workbench to load it in the workbench scripts.')
+      expect(text()).toContain('Save a workbench script to load it in the workbench scripts.')
+      expect(text()).not.toContain('Restart the workbench')
       expect(text()).not.toContain('Stop and Run')
       draw(restart(['workbench', 'ws'], ['workbench', 'zod']))
-      expect(text()).toContain('Restart the workbench to load them in the workbench scripts.')
+      expect(text()).toContain('Save a workbench script to load them in the workbench scripts.')
     })
 
     it('has both sentences for both sides, each with the pronoun of its side', () => {
       draw(restart(['product', 'noise'], ['workbench', 'ws'], ['workbench', 'zod']))
       expect(text()).toContain('noise (product), ws (workbench), zod (workbench) changed.')
       expect(text()).toContain('Press Stop and Run to load it in the product.')
-      expect(text()).toContain('Restart the workbench to load them in the workbench scripts.')
+      expect(text()).toContain('Save a workbench script to load them in the workbench scripts.')
     })
 
     it('shows no callout for an empty or missing restart list', () => {

@@ -2,27 +2,11 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'static-server.ts')
-
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const probe = createServer()
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address()
-      probe.close(() => {
-        if (address && typeof address === 'object') {
-          resolve(address.port)
-        } else {
-          reject(new Error('no port'))
-        }
-      })
-    })
-  })
 
 const get = (port: number, path: string) =>
   new Promise<{ status: number; type: string | undefined }>((resolve, reject) => {
@@ -46,9 +30,20 @@ describe('static-server.ts', () => {
     writeFileSync(join(site, 'a.js'), 'export {}')
     writeFileSync(join(site, 'f.woff2'), 'font')
     writeFileSync(join(outer, 'secret.txt'), 'secret')
-    port = await freePort()
-    child = spawn('node', [script, site, String(port)], { stdio: 'ignore' })
-    await vi.waitFor(() => get(port, '/a.js'), { timeout: 5_000, interval: 100 })
+    const server = spawn('node', [script, site, '0'], { stdio: ['ignore', 'pipe', 'inherit'] })
+    child = server
+    let output = ''
+    server.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()))
+    port = await vi.waitFor(
+      () => {
+        const found = /^serving on port (\d+)$/m.exec(output)?.[1]
+        if (found === undefined) {
+          throw new Error('no start line')
+        }
+        return Number(found)
+      },
+      { timeout: 5_000, interval: 25 },
+    )
   })
 
   afterAll(() => {

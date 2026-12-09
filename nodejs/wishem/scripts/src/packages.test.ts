@@ -20,12 +20,15 @@ import {
   installedVersions,
   isStorePackageFolder,
   linkWarning,
+  missingPackages,
   outsideLinks,
   packageNameOf,
   packageReadPaths,
   packagesStamp,
   packageFolderOf,
+  READ_PATHS_LIMIT,
   scriptPackages,
+  linkedPackageFolders,
   sidePackageFolders,
 } from './packages.js'
 import type { ScriptPackages } from './packages.js'
@@ -410,7 +413,7 @@ describe('the packages of a project', () => {
         ensurePackageFolders(root)
         link(folder, 'evil', join(root, 'product/model'))
         const side = folder.startsWith('workbench') ? 'workbench' : 'product'
-        expect(packageReadPaths(packagesOf(side))).toEqual([])
+        expect(packageReadPaths(packagesOf(side), undefined, { all: true }).paths).toEqual([])
       })
 
       it('gives none for a link at that depth to a folder below .pnpm', () => {
@@ -516,16 +519,20 @@ describe('the packages of a project', () => {
         ensurePackageFolders(root)
         rmSync(join(root, folder), { recursive: true })
         symlinkSync(relative(dirname(join(root, folder)), join(root, 'product/other')), join(root, folder))
-        expect(packageReadPaths(packagesOf('product'))).toHaveLength(side === 'workbench' ? 2 : 0)
-        expect(packageReadPaths(packagesOf('workbench'))).toHaveLength(side === 'product' ? 2 : 0)
+        expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toHaveLength(
+          side === 'workbench' ? 2 : 0,
+        )
+        expect(packageReadPaths(packagesOf('workbench'), undefined, { all: true }).paths).toHaveLength(
+          side === 'product' ? 2 : 0,
+        )
       })
 
       it('reuses the links that the caller gives and walks nothing', () => {
         project()
         ensurePackageFolders(root)
         symlinkSync(outside, join(root, 'product/node_modules/x'))
-        expect(packageReadPaths(packagesOf('product'))).toEqual([])
-        expect(packageReadPaths(packagesOf('product'), [])).toHaveLength(2)
+        expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
+        expect(packageReadPaths(packagesOf('product'), [], { all: true }).paths).toHaveLength(2)
       })
     })
 
@@ -556,7 +563,7 @@ describe('the packages of a project', () => {
     it('gives the real paths of the side and of .pnpm', () => {
       project()
       install('product/node_modules', 'noise')
-      expect(packageReadPaths(packagesOf('product'))).toEqual([
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([
         join(root, 'product/node_modules'),
         join(root, 'node_modules/.pnpm'),
       ])
@@ -565,13 +572,15 @@ describe('the packages of a project', () => {
     it('gives only the paths that exist', () => {
       project()
       mkdirSync(join(root, 'node_modules/.pnpm'), { recursive: true })
-      expect(packageReadPaths(packagesOf('product'))).toEqual([join(root, 'node_modules/.pnpm')])
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([
+        join(root, 'node_modules/.pnpm'),
+      ])
     })
 
     it('gives the path of the side of the folder only', () => {
       project()
       ensurePackageFolders(root)
-      expect(packageReadPaths(packagesOf('workbench'))).toEqual([
+      expect(packageReadPaths(packagesOf('workbench'), undefined, { all: true }).paths).toEqual([
         join(root, 'workbench/node_modules'),
         join(root, 'node_modules/.pnpm'),
       ])
@@ -581,27 +590,27 @@ describe('the packages of a project', () => {
       project()
       ensurePackageFolders(root)
       link('product/node_modules', 'x', outside)
-      expect(packageReadPaths(packagesOf('product'))).toEqual([])
-      expect(packageReadPaths(packagesOf('workbench'))).toHaveLength(2)
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
+      expect(packageReadPaths(packagesOf('workbench'), undefined, { all: true }).paths).toHaveLength(2)
     })
 
     it('gives none for both sides with a link in .pnpm', () => {
       project()
       ensurePackageFolders(root)
       link('node_modules/.pnpm/node_modules', 'product', join(root, 'product'))
-      expect(packageReadPaths(packagesOf('product'))).toEqual([])
-      expect(packageReadPaths(packagesOf('workbench'))).toEqual([])
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
+      expect(packageReadPaths(packagesOf('workbench'), undefined, { all: true }).paths).toEqual([])
     })
 
     it('gives none for a link named .bin or a link at the level of a slot', () => {
       project()
       ensurePackageFolders(root)
       link('product/node_modules', '.bin', join(root, 'product/model'))
-      expect(packageReadPaths(packagesOf('product'))).toEqual([])
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
       rmSync(join(root, 'product/node_modules/.bin'))
-      expect(packageReadPaths(packagesOf('product'))).toHaveLength(2)
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toHaveLength(2)
       link('node_modules/.pnpm', 'evil', join(root, 'product'))
-      expect(packageReadPaths(packagesOf('product'))).toEqual([])
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
     })
 
     it('gives none when node_modules of the side is a link to the model, the root, or the workbench', () => {
@@ -611,7 +620,7 @@ describe('the packages of a project', () => {
       for (const target of [join(root, 'product/model'), root, join(root, 'workbench')]) {
         rmSync(join(root, 'product/node_modules'), { recursive: true, force: true })
         symlinkSync(target, join(root, 'product/node_modules'))
-        expect(packageReadPaths(packagesOf('product'))).toEqual([])
+        expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
         rmSync(join(root, 'product/node_modules'))
       }
     })
@@ -620,8 +629,8 @@ describe('the packages of a project', () => {
       project()
       mkdirSync(join(root, 'product/model/.pnpm'), { recursive: true })
       symlinkSync(join(root, 'product/model'), join(root, 'node_modules'))
-      expect(packageReadPaths(packagesOf('product'))).toEqual([])
-      expect(packageReadPaths(packagesOf('workbench'))).toEqual([])
+      expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
+      expect(packageReadPaths(packagesOf('workbench'), undefined, { all: true }).paths).toEqual([])
     })
 
     it('gives none when node_modules of a side is a real folder below the model through a linked side', () => {
@@ -634,7 +643,7 @@ describe('the packages of a project', () => {
       symlinkSync(join(root, 'product/model'), join(root, 'workbench'))
       file('product/model/package.json', '{}')
       expect(outsideLinks(root)).toEqual([])
-      expect(packageReadPaths(packagesOf('workbench'))).toEqual([])
+      expect(packageReadPaths(packagesOf('workbench'), undefined, { all: true }).paths).toEqual([])
     })
 
     it('gives none when .pnpm is a link to the model, the root, a parent of the root, or the workbench', () => {
@@ -644,7 +653,7 @@ describe('the packages of a project', () => {
       for (const target of [join(root, 'product/model'), root, dirname(root), join(root, 'workbench')]) {
         rmSync(join(root, 'node_modules/.pnpm'), { recursive: true, force: true })
         symlinkSync(target, join(root, 'node_modules/.pnpm'))
-        expect(packageReadPaths(packagesOf('product'))).toEqual([])
+        expect(packageReadPaths(packagesOf('product'), undefined, { all: true }).paths).toEqual([])
         rmSync(join(root, 'node_modules/.pnpm'))
       }
     })
@@ -834,6 +843,37 @@ describe('sidePackageFolders and packageFolderOf', () => {
     })
   })
 
+  describe('linkedPackageFolders', () => {
+    it('gives the folders that sidePackageFolders gives', () => {
+      makeTestLayout(root, [
+        { name: '@s/top', side: 'product', imports: ['noise'] },
+        { name: 'noise', imports: ['@s/top'] },
+        { name: 'png', side: 'workbench' },
+      ])
+
+      for (const side of ['product', 'workbench'] as const) {
+        expect(linkedPackageFolders(root, side)).toEqual(sidePackageFolders(root, side))
+      }
+      expect(linkedPackageFolders(root, 'product')).toEqual(new Set([folder('@s/top'), folder('noise')]))
+    })
+
+    it('gives a folder with no package.json that a link reaches', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product', imports: ['b'] }, { name: 'b' }])
+      rmSync(join(folder('b'), 'package.json'))
+
+      expect(linkedPackageFolders(root, 'product')).toEqual(new Set([folder('a'), folder('b')]))
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
+    })
+
+    it('gives no folder for a link that does not lead into a slot of the store', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product' }])
+      link(join(root, 'product', 'node_modules', 'store'), join(root, 'node_modules', '.pnpm'))
+      link(join(root, 'product', 'node_modules', 'out'), join(root, 'workbench', 'scripts'))
+
+      expect(linkedPackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
+    })
+  })
+
   describe('packageFolderOf', () => {
     it.each([
       [
@@ -854,4 +894,150 @@ describe('sidePackageFolders and packageFolderOf', () => {
       },
     )
   })
+})
+
+describe('the slot read paths of a side', () => {
+  let root = ''
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-slots-')))
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const packagesOf = (side: 'product' | 'workbench'): ScriptPackages => {
+    const found = scriptPackages(join(root, side, 'scripts'))
+    if (found === undefined) {
+      throw new Error('The scripts folder is not in a project.')
+    }
+    return found
+  }
+  const slot = (name: string, version = '1.0.0') =>
+    join(root, 'node_modules', '.pnpm', `${name.replace('/', '+')}@${version}`, 'node_modules')
+  const modules = (side: 'product' | 'workbench') => join(root, side, 'node_modules')
+  const store = () => join(root, 'node_modules', '.pnpm')
+
+  const layout = () => {
+    makeTestLayout(root, [
+      { name: 'png', side: 'workbench', imports: ['zlib'] },
+      { name: 'zlib' },
+      { name: 'noise', side: 'product' },
+    ])
+  }
+  const flagsLength = (slots: ReadonlySet<string>) =>
+    [...slots].map((folder) => `--allow-fs-read=${folder}`).join(' ').length
+
+  it('gives the side folder and the sorted slot folders of the closure', () => {
+    layout()
+
+    const result = packageReadPaths(packagesOf('workbench'))
+
+    expect(result).toEqual({
+      paths: [modules('workbench'), slot('png'), slot('zlib')],
+      slots: new Set([slot('png'), slot('zlib')]),
+      all: false,
+    })
+  })
+
+  it('gives no slot of a package of the other side', () => {
+    layout()
+
+    expect(packageReadPaths(packagesOf('product')).paths).toEqual([modules('product'), slot('noise')])
+  })
+
+  it('gives the folder two levels above a scoped package', () => {
+    makeTestLayout(root, [{ name: '@types/png', side: 'workbench' }])
+
+    expect(packageReadPaths(packagesOf('workbench')).slots).toEqual(new Set([slot('@types/png')]))
+  })
+
+  it('gives .pnpm and the warning when the slot flags are longer than the limit', () => {
+    makeTestLayout(root, [
+      { name: 'png', side: 'workbench', imports: ['zlib', 'crc'] },
+      { name: 'zlib' },
+      { name: 'crc' },
+    ])
+
+    expect(packageReadPaths(packagesOf('workbench'), undefined, { limit: 200 })).toEqual({
+      paths: [modules('workbench'), store()],
+      slots: new Set(),
+      all: true,
+      warning:
+        'wishem: warning: the scripts of workbench/ use 3 packages, which are too many read paths for the command line. ' +
+        'They read each package of node_modules/.pnpm.',
+    })
+  })
+
+  it('keeps the slots when the flags have exactly the limit of characters', () => {
+    layout()
+    const length = flagsLength(packageReadPaths(packagesOf('workbench')).slots)
+
+    expect(packageReadPaths(packagesOf('workbench'), undefined, { limit: length }).all).toBe(false)
+    expect(packageReadPaths(packagesOf('workbench'), undefined, { limit: length - 1 }).all).toBe(true)
+  })
+
+  it('has a limit of 24000 characters', () => {
+    expect(READ_PATHS_LIMIT).toBe(24_000)
+  })
+
+  it('gives the two paths of the side and of .pnpm with the option all', () => {
+    layout()
+
+    expect(packageReadPaths(packagesOf('workbench'), undefined, { all: true, limit: 1 })).toEqual({
+      paths: [modules('workbench'), store()],
+      slots: new Set(),
+      all: true,
+    })
+  })
+
+  it('gives no path and no slot for a link out of the project', () => {
+    layout()
+    link(join(modules('workbench'), 'out'), tmpdir())
+
+    expect(packageReadPaths(packagesOf('workbench'))).toEqual({ paths: [], slots: new Set(), all: false })
+  })
+
+  describe('missingPackages', () => {
+    it('gives none for the paths of the current packages', () => {
+      layout()
+      const packages = packagesOf('workbench')
+
+      expect(missingPackages(packages, packageReadPaths(packages))).toEqual([])
+    })
+
+    it('names a package whose slot an install adds after the first call', () => {
+      layout()
+      const packages = packagesOf('workbench')
+      const granted = packageReadPaths(packages)
+      makeFolder(join(slot('@types/png'), '@types', 'png'))
+      link(join(modules('workbench'), '@types', 'png'), join(slot('@types/png'), '@types', 'png'))
+
+      expect(missingPackages(packages, granted)).toEqual(['@types/png'])
+    })
+
+    it('names a package with a changed version', () => {
+      layout()
+      const packages = packagesOf('workbench')
+      const granted = packageReadPaths(packages)
+      makeFolder(join(slot('png', '2.0.0'), 'png'))
+      rmSync(join(modules('workbench'), 'png'))
+      link(join(modules('workbench'), 'png'), join(slot('png', '2.0.0'), 'png'))
+
+      expect(missingPackages(packages, granted)).toEqual(['png'])
+    })
+
+    it('gives none for read paths with all', () => {
+      layout()
+      const packages = packagesOf('workbench')
+
+      expect(missingPackages(packages, packageReadPaths(packages, undefined, { all: true }))).toEqual([])
+    })
+  })
+
+  const makeFolder = (folder: string) => {
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'package.json'), '{}')
+  }
 })

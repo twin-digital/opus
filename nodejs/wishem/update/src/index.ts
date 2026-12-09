@@ -15,8 +15,8 @@ export { scriptWrites } from './script-writes.js'
 export type { ScriptWrite } from './script-writes.js'
 export type { WritesStoreOptions } from './update.js'
 export type { ReloadFailedPayload, ReloadPayload, UpdateOptions } from './update.js'
-export { createScriptLibrary, createVersionLibrary } from './library.js'
-export type { ScriptLibrary } from './library.js'
+export { createRestartLibrary, createScriptLibrary, createVersionLibrary } from './library.js'
+export type { ScriptDigests, ScriptLibrary } from './library.js'
 export { waitingScripts } from './waiting.js'
 export type {
   MissedEvents,

@@ -504,7 +504,17 @@ To remove a package, press `Remove` on its row. The row shows a check with the s
 
 You can also change `workbench/package.json` or `product/package.json` with a text editor. The badge then shows `Needs install` and the panel shows `A package file changed on the disk.` Press `Install` to install the packages.
 
-When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Restart the workbench to load a new version in the workbench scripts.
+When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Save a workbench script to load a new version in the workbench scripts.
+
+After an install that adds a package to the workbench or changes a version, the next load of the workbench scripts starts them again in a new process. You do not restart the workbench, and the values stay. The terminal shows this line:
+
+```
+wishem: the workbench scripts started again in the process 4377 to load png.
+```
+
+Before this line, the terminal can show `wishem: the scripts cannot be loaded again: <file>: ... Restart the workbench to load <name>.` for the same save. When the line of the new process follows, you do nothing.
+
+The workbench does not start the scripts again while a task runs or while a workbench script has a fault. When a task ran at the install, save a workbench script after the task ends. When a script has a fault, correct it and save it, press `Resume`, and then save a workbench script again. When the correction imports the new package, `Resume` runs the earlier code, and the script can fail again. In that case, press Ctrl+C and start the workbench again. When the new process cannot load the scripts, the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.` Correct the script and save it.
 
 `Reinstall all` in the header installs each package again. It is disabled while an install runs.
 
@@ -592,7 +602,17 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 ### A link out of the project
 
-A script of a side reads the packages in `<side>/node_modules/` and in `node_modules/.pnpm/`. `node_modules/.pnpm/` holds the packages of both sides, so a script can read a file of a package of the other side by its path. The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
+A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read each package in `node_modules/.pnpm/` by its path, also a package of the workbench (until [#1616](https://github.com/twin-digital/opus/issues/1616)).
+
+A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages:
+
+```
+wishem: warning: the scripts of workbench/ use 180 packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.
+```
+
+The check of the product scripts prints no warning.
+
+The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
 
 ```
 wishem: warning: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. The scripts of product/ import no package.

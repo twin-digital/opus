@@ -79,6 +79,10 @@ The code of a script runs in a child process, the workbench script process. The 
 
 The child process runs with the permission model: it reads only the code of the workbench packages and the scripts folder, writes no file, starts no child process and no worker thread, and gets none of the variables of the workbench process. It has no network. The permission model is not a boundary against code that attacks. The reply of the child process is trusted: a handler can send a message that looks like the answer of the call, so it can write a different component or name a different script. The IPC channel to the workbench process is open to the code. See "The trust model of the script process" in `construct-manager/README.md`.
 
+#### The start again after an install
+
+The child process reads only the packages that the workbench side had at its start. After an install that adds a package or changes a version, the next save of a workbench script starts a new child process, also a save that changes no text. The hub, its record, and the state stay. The start waits for a later save while a task runs or the part `update` holds a fault. The callout `New versions` then drops the packages of the workbench.
+
 #### The facts of the task results
 
 With scripts, the workbench keeps in `.wishem/tasks.json` of the model folder what the last successful task result of each component was made from. After a restart, the entry of such a component in the part `tasks` is `idle`, and `outOfDate` is `true` when a prop of the result changed. The file is local and holds no value of a field. A file that is not valid prints `wishem: .wishem/tasks.json is not valid, so it is ignored`. A product construct keeps no such file. See "The task storage" in `construct-manager/README.md`.
@@ -120,6 +124,8 @@ The script prints these lines:
 | `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads                |
 | `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails                |
 | `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                         |
+| `wishem: the workbench scripts started again in the process <pid> to load <names>.`             | A save after an install                          |
+| `wishem: the workbench scripts did not start again: <message>. The earlier process runs.`       | The new child process failed                     |
 
 The standard output and the standard error of the child process go to the terminal as raw text. The stop closes the script host after the construct: a `close` message to the child process, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the child process ends, and a reaper kills it also when a handler blocks it.
 

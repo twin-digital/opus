@@ -33,7 +33,16 @@ vi.mock('./proxy.js', () => ({
   },
 }))
 
-const READY: HostReply = { type: 'ready', pid: 4242, initial: {} as never, inputs: [] }
+const READY: HostReply = {
+  type: 'ready',
+  pid: 4242,
+  initial: {} as never,
+  inputs: [],
+  version: 1,
+  digest: 'v1',
+  digests: {},
+  changed: [],
+}
 
 describe('startScriptHost with a fake bridge', () => {
   const hosts: ScriptHost[] = []
@@ -110,7 +119,7 @@ describe('startScriptHost with a fake bridge', () => {
 
   it('gives the folder and no link to the options of the script process, and starts the bridge with them', async () => {
     await open()
-    expect(hoisted.scriptProcessOptions.mock.calls[0]).toStrictEqual(['/scripts', { link: false }])
+    expect(hoisted.scriptProcessOptions.mock.calls[0]).toStrictEqual(['/scripts', { link: false, slots: true }])
     expect(hoisted.startBridge).toHaveBeenCalledWith(expect.objectContaining({ execArgv: ['--x'], env: { E: '1' } }))
   })
 
@@ -118,8 +127,37 @@ describe('startScriptHost with a fake bridge', () => {
     await open({ nodeVersion: 'v22.1.0', platform: 'win32' })
     expect(hoisted.scriptProcessOptions.mock.calls[0]).toStrictEqual([
       '/scripts',
-      { link: false, nodeVersion: 'v22.1.0', platform: 'win32' },
+      { link: false, slots: true, nodeVersion: 'v22.1.0', platform: 'win32' },
     ])
+  })
+
+  it('gives the slot read paths to the options of its task process', async () => {
+    const { host } = await open()
+    // The throw ends the task before a process starts.
+    hoisted.scriptProcessOptions.mockImplementationOnce(() => {
+      throw new Error('no process in this test')
+    })
+    await host.tasks.execute({ mark: {} } as never, new AbortController().signal, () => undefined)
+    expect(hoisted.scriptProcessOptions.mock.calls[1]).toStrictEqual([
+      '/scripts',
+      { link: false, net: true, slots: true },
+    ])
+  })
+
+  it('gives the warning of the read paths to onWarning at the start, and not to onLine', async () => {
+    hoisted.scriptProcessOptions.mockReturnValue({ execArgv: [], env: {}, readPaths: { warning: 'too many' } })
+    const warnings: string[] = []
+    const { lines } = await open({ onWarning: (line) => warnings.push(line) })
+    expect(warnings).toEqual(['too many'])
+    expect(lines).toEqual([])
+  })
+
+  it('writes the warning of the read paths with console.log when there is no onWarning', async () => {
+    hoisted.scriptProcessOptions.mockReturnValue({ execArgv: [], env: {}, readPaths: { warning: 'too many' } })
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { lines } = await open()
+    expect(log.mock.calls).toEqual([['too many']])
+    expect(lines).toEqual([])
   })
 
   it('gives the options of the watch in the start message, and no option that is not set', async () => {
