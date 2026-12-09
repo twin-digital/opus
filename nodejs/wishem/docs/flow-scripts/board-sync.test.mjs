@@ -197,7 +197,7 @@ test('keeps a milestone open when an issue that is not its marker issue is open'
       { number: 28, title: '[WSH] Tasks', open_issues: 1, description: 'Marker issue: #895.' },
     ],
     reviews: [REVIEW('Assets'), REVIEW('Tasks')],
-    issues: { 894: { state: 'open' }, 895: { state: 'closed' } },
+    issues: { 894: { state: 'open', milestone: 26 }, 895: { state: 'closed', milestone: 28 } },
   })
   await boardSync(deps)
   assert.deepEqual(closes, [])
@@ -208,7 +208,7 @@ test('closes the open marker issue, then the milestone, when only the marker iss
     snapshot: DONE,
     milestones: [{ number: 26, title: '[WSH] Assets', open_issues: 1, description: 'x. Marker issue: #894.' }],
     reviews: [REVIEW('Assets')],
-    issues: { 894: { state: 'open' } },
+    issues: { 894: { state: 'open', milestone: 26 } },
   })
   await boardSync(deps)
   assert.deepEqual(closes, ['issue 894', 'milestone 26'])
@@ -232,5 +232,43 @@ test('a failed read of the milestones gives a line and exit code 1, and the boar
   const result = await boardSync(deps)
   assert.equal(calls.length, 2)
   assert.match(result.output, /close-milestones: failed: gh: HTTP 502/)
+  assert.equal(result.code, 1)
+})
+
+test('a closed review issue with the reason not_planned does not count', async () => {
+  const { deps, closes } = make({
+    snapshot: DONE,
+    milestones: [{ number: 26, title: '[WSH] Assets', open_issues: 0 }],
+    reviews: [{ ...REVIEW('Assets'), state_reason: 'not_planned' }],
+  })
+  await boardSync(deps)
+  assert.deepEqual(closes, [])
+})
+
+test('a marker issue of another milestone does not count as the marker issue', async () => {
+  const { deps, closes } = make({
+    snapshot: DONE,
+    milestones: [{ number: 26, title: '[WSH] Assets', open_issues: 1, description: 'Marker issue: #894.' }],
+    reviews: [REVIEW('Assets')],
+    issues: { 894: { state: 'open', milestone: 28 } },
+  })
+  await boardSync(deps)
+  assert.deepEqual(closes, [])
+})
+
+test('a failed close names the milestones that the run already closed', async () => {
+  const { deps } = make({
+    snapshot: DONE,
+    milestones: [
+      { number: 26, title: '[WSH] Assets', open_issues: 0 },
+      { number: 32, title: '[WSH] Token use', open_issues: 0 },
+    ],
+    reviews: [REVIEW('Assets'), REVIEW('Token use')],
+  })
+  deps.closeMilestone = (number) => {
+    if (number === 32) throw new Error('gh: HTTP 502')
+  }
+  const result = await boardSync(deps)
+  assert.match(result.output, /close-milestones: closed M26; failed: gh: HTTP 502/)
   assert.equal(result.code, 1)
 })

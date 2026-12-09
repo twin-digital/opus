@@ -488,7 +488,7 @@ const safeControl = () => {
   try {
     return { control: readControl(), error: null }
   } catch (error) {
-    return { control: { order: [], paused: {} }, error: error.message }
+    return { control: { released: [], order: [], paused: {} }, error: error.message }
   }
 }
 

@@ -77,7 +77,7 @@ test('the page gives the work snapshot at /api/work and the metrics at /api/metr
 })
 
 test(
-  'page: pause, order, and release of a milestone write the file, mail the lead, and call gh once',
+  'page: pause, order, and release of a milestone write the file, mail the lead, and call gh no time',
   { timeout: 60_000 },
   async () => {
     const dir = process.env.WISHEM_STATE_DIR

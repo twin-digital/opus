@@ -155,7 +155,9 @@ let control = { released: [], paused: {} }
 try {
   control = readControl()
 } catch (error) {
-  unknown('read of control/milestones.json', error.message)
+  console.log(
+    `ALERT milestone order unknown: ${error.message}. Start no new work until the owner fixes control/milestones.json.`,
+  )
 }
 for (const milestone of milestones) {
   const state = control.released.includes(milestone.number) ? 'released' : 'held'
