@@ -27,6 +27,7 @@ export const E2E_SERVERS = [
   'tasks',
   'task-wish',
   'names',
+  'stage-restart',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]
