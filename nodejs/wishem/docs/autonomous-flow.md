@@ -124,7 +124,7 @@ The owner decided these rules on 2026-11-29. The reasons and the dates are in [`
 - **Fewer lead calls and fewer wakes.** Use `ship.mjs` for each push. The scripts write the lead sheet: `dispatch-check.mjs` adds the row, and `land.mjs` drops it. Use `sheet.mjs` only for a change that no script makes. Put independent calls in one batch. Start the agents whose results are needed together in one turn, and act when the last one returns.
 - **One line at the end of a turn.** The lead agent ends a turn with one line. It writes a status of at most 10 lines only when a change merges, when a stop occurs, or when the owner asks. The record is the board, the issues, and the lead sheet. The owner decided this on 2026-12-07.
 - **One watcher for each pull request or run.** For a pull request, run only `land.mjs <number> ...` in the background (see "How a change is made"). It also waits for the run of `main` after the merge. Start no second watcher (`gh pr checks --watch`, `gh run watch`, `ci-log.mjs --wait`) for the same thing. A rerun of a run of `main` starts after `land.mjs` ends, so `ci-log.mjs --run <id> --wait` is the one watcher of that rerun.
-- The weekly limit resets on Sunday at 01:00 UTC. The target is to use the full limit by Saturday 23:00 to 01:00 UTC, and not before.
+- The weekly limit resets each Saturday at 19:00 America/Chicago (CST and CDT). The target is to use the full limit by the reset, and not before.
 - Record each report of the owner with `usage-report.mjs add <percent>`. Run `usage-report.mjs status` at least every 4 hours of work. When it ends with exit code 3, follow [`flow/tokens.md`](flow/tokens.md).
 
 ## Where a change is permitted
