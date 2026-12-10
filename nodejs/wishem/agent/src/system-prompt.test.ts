@@ -140,6 +140,13 @@ describe('the system prompt', () => {
     expect(prompt).toContain('A generator is a component of the workbench')
   })
 
+  it('tells the agent to write a workbench view with the toolkit', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('@thrashplay/wishem-ui')
+    expect(prompt).toContain('`view-api`')
+    expect(prompt).toContain('The toolkit of a workbench view')
+  })
+
   it('says that only a PNG file can be imported, and that no other file gets an instruction to import it', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('The designer can import only PNG files')

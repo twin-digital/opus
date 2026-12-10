@@ -103,6 +103,11 @@ const Generator = ({ prompt, batch, outputs, picked, wishem }: Props) => {
           onBlur={(event) => {
             void wishem.setField('prompt', event.currentTarget.value)
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              void wishem.setField('prompt', event.currentTarget.value)
+            }
+          }}
         />
       </Field>
       <Field label='Batch size'>
@@ -188,7 +193,7 @@ Limits of `generators-view.guide.test.tsx` (expected time): the test imports the
 
 ## Other work and open bugs
 
-- #1843 (Bug): the example keeps the save on blur; #1843 changes it. This change does not fix #1843.
+- #1843 (Bug, closed by #1882): the prompt saves on Enter and on blur. The view example keeps the save on Enter.
 - #1850 (Bug): in a project that `wishem workbench` starts, the agent cannot write a workbench view; this change does not fix #1850.
 
 See `design-record.md`, "Other work and open bugs", for the other items: no new rule of the code check, no new toolkit component, and the place of the views on the page does not change.
