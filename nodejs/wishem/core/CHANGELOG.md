@@ -1,5 +1,24 @@
 # @thrashplay/wishem-core
 
+## 0.4.0
+
+### Minor Changes
+
+- 87f514b: Add the part of the asset files: the subsystem `createAssetFilesPart`, its input, its check, and the IDs `asset-files` and `product-asset-files`.
+- d792cd6: A `number` field can have the key `smooth`, which lets a renderer draw its value between two ticks.
+- 3311ae3: The code part has the role `tests` (`tests/<name>.playtest.json`).
+- f269512: The part `problems` and the problem list (`attachProblemList`) hold the present problems of the product.
+- f269512: `Problem` has the optional `line` and `column`.
+- 27d84d1: The store has the input `write-fields`, which applies a list of field writes as one input and refuses the whole list when one write is refused.
+
+### Patch Changes
+
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- 27d84d1: A write of a `string`, `number`, or `boolean` field with a value that agrees with the field type is faster, because the store does not check the whole model.
+- 27d84d1: The check of a model is faster for a model with many IDs.
+- Updated dependencies [0691377]
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

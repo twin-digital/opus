@@ -1,5 +1,55 @@
 # @thrashplay/wishem-update
 
+## 0.5.0
+
+### Minor Changes
+
+- fc7daed: The workbench scripts start again after an install, at the next load of the scripts.
+- 7df1742: A script whose prop map names a missing field waits and gets no event.
+- 7df1742: The part `update` holds the waiting scripts in `waiting`.
+- 7df1742: New function `waitingScripts` gives the scripts that wait for a model.
+- 7df1742: The scripts port has the option and the method `onWait`, which tell each new wait of a script.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 80ea38b: A task can call `eachImage` to change, annotate, or drop each image of a list.
+- 80ea38b: `createImageCache` and the task service `images` let `eachImage` use a kept result in place of a new call of its function.
+- 80ea38b: The line of a successful task that called `eachImage` gives the number of images that ran and that came from the cache.
+
+### Patch Changes
+
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- 857b47f: After a restart of the workbench script process with no switch, the scripts port keeps the last load of the process that runs.
+- 27d84d1: The wrapped store applies the field writes of one input to its store as `write-fields` inputs.
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [a988acb]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [80ea38b]
+- Updated dependencies [fa1baf8]
+  - @thrashplay/wishem-scripts@0.5.0
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-clock@0.1.3
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes
