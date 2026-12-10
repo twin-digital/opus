@@ -23,7 +23,7 @@ See proposal.md "Why". In `nodejs/wishem/construct-manager/src/launchers.ts`, `f
 
 **Non-Goals:**
 
-- No wait for the `close` event in `thaw()` or `move()`. Issue #1774 found a second window: `close` can come 60 s after a disconnect and a kill. A wait for `close` can then hold the restart.
+- No wait for the `close` event in `thaw()` or `move()`. Issue #1774 found a second window: `close` can come 60 s after a disconnect and a kill. A wait for `close` can then hold the restart. Open issue #1859 (close comes up to 60 s after a disconnect and a kill) stays open; this change does not touch it, and D1 does not depend on close.
 - No change of the reason that `ended` of the construct gives. It stays the `endReason` of the first `killFor`.
 
 ## Decisions
@@ -38,7 +38,12 @@ The early return in `restart()` (`proc.finished`) and the check `!proc.finished`
 
 ## Rules of the tests
 
-- The test goes in `construct-manager/src/launchers.restart.test.ts`, after the test "kills an old process that does not thaw in the start limit". Use the same `open` options and holds (`startMs: START_MS`, `answerMs: 60_000`, a held port at `serve`, `SIGSTOP` of the earlier process at `thaw`).
-- At the `thaw` hold, the test also replaces `earlier.kill` with a function that calls the original `kill` and then, at once, `earlier.emit('message', { t: 'serving' })`. This makes window 1 of "Context" happen each time, with no fixed wait.
-- Expect `{ ok: false, message: <contains EADDRINUSE>, ended: true }`, `old.ended` gives `The construct did not start again in 10 seconds.` (use `within`), and `untilNone(root, 9000)` gives `[]`.
+- The two tests go in `construct-manager/src/launchers.restart.test.ts`, after the test "kills an old process that does not thaw in the start limit". Each test uses the same `open` options and holds (`startMs: START_MS`, `answerMs: 60_000`, a held port at `serve`, `SIGSTOP` of the earlier process at `thaw`).
+- Test 1, "gives ended when the thaw start limit kills the old process before its close": at the `thaw` hold, the test also replaces `earlier.kill` with a function that calls the original `kill` and then, at once, `earlier.emit('message', { t: 'serving' })`. This makes window 1 of "Context" happen each time, with no fixed wait. Expect `{ ok: false, message: <contains EADDRINUSE>, ended: true }`, `old.ended` gives `The construct did not start again in 10 seconds.` (use `within`), and `untilNone(root, 9000)` gives `[]`.
+- Test 2, "gives ended when the old process answers thaw with failed before its close": at the `thaw` hold, the test also replaces `earlier.send` with a function that calls the original `send` and, when the message has `t === 'thaw'`, at once calls `earlier.emit('message', { t: 'failed', message: 'thaw failed' })`. This makes window 2 of "Context" happen each time. Expect `{ ok: false, message: <contains EADDRINUSE>, ended: true }`, `old.ended` gives `thaw failed` (use `within`), and `untilNone(root, 9000)` gives `[]`.
+- The terminal line `The earlier process ended.` and the `failed` state of the construct come from `result.ended`. The test "prints that the earlier process ended when it ends during a failed restart" of `construct-manager.restart.child.test.ts` covers that chain.
 - Each `await` of a promise that can hang has its own limit (`within`).
+
+## The test guide
+
+The change has no test guide, because the window needs a hold point that only a test can give.

@@ -13,3 +13,8 @@ When the earlier process ended before or during the restart, the construct manag
 
 - **WHEN** the earlier process does not serve again in the start limit after `thaw`, the construct manager kills it, and a `serving` message of the earlier process arrives before its end
 - **THEN** the result of the restart has `ended`, the terminal shows the line with `The earlier process ended.`, and the construct is `failed`
+
+#### Scenario: The earlier process answers thaw with failed
+
+- **WHEN** the earlier process answers `thaw` with `failed` after a new process fails, and the construct manager kills it
+- **THEN** the result of the restart has `ended`, the terminal shows the line with `The earlier process ended.`, and the construct is `failed`
