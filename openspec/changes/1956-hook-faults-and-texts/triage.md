@@ -4,3 +4,4 @@ T3-M1 | M | argvFaults refuses lines that the old dispatch accepted | fixed | ar
 T3-M2 | M | branch for dispatch exit code 2 in flow-hook is dead | deferred | follow-up: remove the dead branch; no change of a decision
 T4-M1 | M | no script test for the missing agents-lib.mjs | deferred | follow-up: the hook test injects a lib that throws
 T4-M2 | M | report shows a summary of the five runs, not each line | deferred | follow-up: the runs passed; review ran the file once, 10 of 10
+T5-M1 | M | lead-card The dispatch step 3 still says run dispatch-check by hand | deferred | follow-up: old text outside Task 5

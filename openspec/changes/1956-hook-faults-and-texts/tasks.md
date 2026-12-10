@@ -52,9 +52,9 @@ Read: design.md D3, "Examples", "Tests and fixtures", "The test guide"; spec `wi
 Files: `nodejs/wishem/docs/flow/lead-card.md`, `lead-card.test.mjs`, `nodejs/wishem/docs/autonomous-flow.md`
 Interfaces: consumes `briefHead()` of Task 3.
 
-- [ ] 5.1 In `lead-card.test.mjs`, add a test that the fenced block of the section "## The brief head" equals `briefHead()`. Show the failing run.
-- [ ] 5.3 In `autonomous-flow.md`, in the item "At a dispatch", add a link to `flow/lead-card.md#the-brief-head` as the one source of the first three lines of the brief, and add a test in `lead-card.test.mjs` that the item holds that link. Show the failing run first.
-- [ ] 5.2 In `lead-card.md`, add the section "## The brief head" after "## The dispatch": one sentence (the first three lines of each brief; the hooks show the same block) and the fenced block of design.md "Examples". Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`, then test guide steps 4 and 6.
+- [x] 5.1 In `lead-card.test.mjs`, add a test that the fenced block of the section "## The brief head" equals `briefHead()`. Show the failing run.
+- [x] 5.3 In `autonomous-flow.md`, in the item "At a dispatch", add a link to `flow/lead-card.md#the-brief-head` as the one source of the first three lines of the brief, and add a test in `lead-card.test.mjs` that the item holds that link. Show the failing run first.
+- [x] 5.2 In `lead-card.md`, add the section "## The brief head" after "## The dispatch": one sentence (the first three lines of each brief; the hooks show the same block) and the fenced block of design.md "Examples". Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`, then test guide steps 4 and 6.
 
 ## Workflow follow-up
 
