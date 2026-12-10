@@ -29,12 +29,12 @@ None.
 
 ### Modified Capabilities
 
-- `wishem/workbench/product-panel`: the filter of the entity list and of the asset list, the count, the clear controls, the selection behind a filter, and Ctrl+F.
-- `wishem/design-system/component-catalog`: the filter box of a list, and the style guide specimens of the two lists with a filter.
+- `wishem/workbench/product-panel`: the filter box of a list, the filter of the entity list and of the asset list, the count, the clear controls, the selection behind a filter, and Ctrl+F. The requirements of the entity list and of the assets section apply while the filter box is empty.
+- `wishem/design-system/component-catalog`: the style guide specimens of the two lists with a filter.
 
 ## Impact
 
 - `@thrashplay/wishem-workbench-app` (private): `src/components/list-filter.ts` (new), `ListFilter.tsx` (new), `EntityList.tsx`, `AssetList.tsx`, `ProductPanel.tsx`, their tests, the style guide sections `ProductPanelSpecimens.tsx` and `AssetSpecimens.tsx`, the screenshot baselines of the groups `product` and `assets`, `README.md`, and one browser test.
 - `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`: the steps of the filters.
 - No change of `core`, `ui`, the hub, or a renderer. No new dependency.
-- Order: after #713 (it changes the header of the entity list). #1905 and #1907 also change `AssetList` (see design.md "Other work").
+- Order: after #713 (it changes the header of the entity list). The code of Task 3 follows the plan of #713 that merges (`713-add-remove-entities-components` or `713-add-remove-entities-and-components`). #1905 and #1907 also change `AssetList` (see design.md "Other work").

@@ -14,7 +14,7 @@ Interfaces: produces `matchesFilter`, `entityTerms`, `assetTerms`. Tasks 3 and 4
 
 ## Task 2: The filter box
 
-Read: design.md "Context", D2, "Interfaces", "UI", "Tests and fixtures"; spec `wishem/design-system/component-catalog` ("The filter box of a list"); spec `wishem/workbench/product-panel` ("The filter text clears")
+Read: design.md "Context", D2, "Interfaces", "UI", "Tests and fixtures"; spec `wishem/workbench/product-panel` ("The product panel has a filter box for each list", "The filter text clears")
 
 Files: `workbench-app`: `src/components/ListFilter.tsx` (new), `src/components/ListFilter.test.tsx` (new), `src/style-guide/sections/components/ProductPanelSpecimens.tsx` ("List filter, empty", "List filter, text"), `tests/style-guide.spec.ts` (the specimen names, if the test lists them), the baselines `tests/__screenshots__/components-product-*.png`, `README.md` (a new entry for `ListFilter` next to `EntityList`)
 Interfaces: produces `ListFilter` and `ListFilterProps`. Tasks 3 and 4 use them.
@@ -25,24 +25,24 @@ Interfaces: produces `ListFilter` and `ListFilterProps`. Tasks 3 and 4 use them.
 
 ## Task 3: The filter of the entity list
 
-Read: design.md "Context", D1, D3, "Interfaces", "UI", "Tests and fixtures", "Other work"; spec `wishem/workbench/product-panel` ("The entity list has a filter box", "The filter shows its count", "The filter has a message when no row matches", "The filter text clears", "The filter keeps the selected entity"); spec `wishem/design-system/component-catalog` ("The style guide shows the lists with a filter")
+Read: design.md "Context", D1, D3, "Interfaces", "UI", "Tests and fixtures", "Other work"; spec `wishem/workbench/product-panel` ("The entity list has a filter box", "The filter shows its count", "The filter has a message when no row matches", "The filter text clears", "The filter keeps the selected entity", "The list shows each entity of the product"); spec `wishem/design-system/component-catalog` ("The style guide shows the lists with a filter")
 
-Files: `workbench-app`: `src/components/EntityList.tsx`, `src/components/EntityList.test.tsx`, `src/components/ProductPanel.tsx` (the terms, `key={source}`), `src/components/ProductPanel.test.tsx`, `src/style-guide/sections/components/ProductPanelSpecimens.tsx` ("Entity list, filter", "Entity list, filter, no match"), `tests/style-guide.spec.ts`, the baselines of the group `product` (and `product-*.png` if the header changes them), `README.md` (`EntityList`: `filterRef`, `initialFilter`, the filter); `.changeset/1917-02-entity-filter.md`
+Files: `workbench-app`: `src/components/EntityList.tsx`, `src/components/EntityList.test.tsx`, `src/components/ProductPanel.tsx` (the terms, `key={source}`), `src/components/ProductPanel.test.tsx`, `src/style-guide/sections/components/ProductPanelSpecimens.tsx` ("Entity list, filter", "Entity list, filter, no match"), `tests/style-guide.spec.ts`, the baselines of the group `product` and `tests/__screenshots__/product-*.png`, `README.md` (`EntityList`: `filterRef`, `initialFilter`, the filter); `.changeset/1917-02-entity-filter.md`
 Interfaces: consumes `matchesFilter`, `entityTerms` (Task 1) and `ListFilter` (Task 2). Produces `EntityListItem.terms`, `EntityListProps.filterRef`, and `EntityListProps.initialFilter`. Task 5 uses `filterRef`.
 
 - [ ] 3.1 Write the new cases of `EntityList.test.tsx` and `ProductPanel.test.tsx` of "Tests and fixtures" (not Ctrl+F) first, show the failing run, then change `EntityList.tsx` and `ProductPanel.tsx` (D3). Keep each control of #713 in the title row. Verify with `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/components/EntityList.test.tsx src/components/ProductPanel.test.tsx`.
-- [ ] 3.2 Add the specimens "Entity list, filter" (6 items, text `coin`, 3 matches, the selected item hidden) and "Entity list, filter, no match". Run the project `style-guide` with `--update-snapshots`, then with no update. Report each changed baseline and why.
+- [ ] 3.2 Add the specimens "Entity list, filter" (6 items, text `coin`, 3 matches, the selected item hidden) and "Entity list, filter, no match". Run the project `style-guide` with `--update-snapshots`, then with no update. Run `--project=product` with `--update-snapshots`, then with no update. Report each changed baseline and why.
 - [ ] 3.3 Update `README.md`. Add the changeset (minor of `@thrashplay/wishem-workbench-app`: "The entity list of the product panel has a filter box"). Run typecheck and lint of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 4: The filter of the asset list
 
-Read: design.md "Context", D1, D4, "Interfaces", "UI", "Tests and fixtures", "Other work"; spec `wishem/workbench/product-panel` ("The asset list has a filter box", "The filter shows its count", "The filter has a message when no row matches", "The filter text clears", "A filter of the assets shows each matched asset"); spec `wishem/design-system/component-catalog` ("The style guide shows the lists with a filter")
+Read: design.md "Context", D1, D4, "Interfaces", "UI", "Tests and fixtures", "Other work"; spec `wishem/workbench/product-panel` ("The asset list has a filter box", "The filter shows its count", "The filter has a message when no row matches", "The filter text clears", "A filter of the assets shows each matched asset", "The assets section shows each asset of the model", "The assets section shows its last assets"); spec `wishem/design-system/component-catalog` ("The style guide shows the lists with a filter")
 
 Files: `workbench-app`: `src/components/AssetList.tsx`, `src/components/AssetList.test.tsx`, `src/components/assets.ts` (`AssetItem.terms`, filled in `assetItems`), `src/components/assets.test.ts`, `src/style-guide/sections/components/AssetSpecimens.tsx` ("Asset list, filter", "Asset list, filter, no match"), `tests/style-guide.spec.ts`, the baselines of the groups `assets` and `product`, `README.md` (`AssetList`: `initialFilter`, the filter); `.changeset/1917-03-asset-filter.md`
 Interfaces: consumes `matchesFilter`, `assetTerms` (Task 1) and `ListFilter` (Task 2). Produces `AssetItem.terms` and `AssetListProps.initialFilter`.
 
 - [ ] 4.1 Write the new cases of `AssetList.test.tsx` and `assets.test.ts` of "Tests and fixtures" first, show the failing run, then change `AssetList.tsx` and `assets.ts` (D4). When #1905 is on `main`, filter the options of its listbox (design "Other work"). Verify with `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/components/AssetList.test.tsx src/components/assets.test.ts`.
-- [ ] 4.2 Run the existing browser tests of the assets section: `tests/asset-list.guide.spec.ts`, `tests/asset-list.limit.guide.spec.ts`, and `tests/assets-section.limit.guide.spec.ts`, one file for each run. Report each result line.
+- [ ] 4.2 Run the existing browser tests of the assets section: `tests/asset-list.guide.spec.ts`, `tests/asset-list.limit.guide.spec.ts`, and `tests/assets-section.limit.guide.spec.ts`, one file for each run. Run `--project=product` once with no update (the sample has no asset, so no baseline changes). Report each result line.
 - [ ] 4.3 Add the specimens "Asset list, filter" (a match on a file name with its extension) and "Asset list, filter, no match". Run the project `style-guide` with `--update-snapshots`, then with no update. Report each changed baseline.
 - [ ] 4.4 Update `README.md`. Add the changeset (minor of `@thrashplay/wishem-workbench-app`: "The asset list of the product panel has a filter box"). Run typecheck and lint of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
@@ -60,7 +60,7 @@ Interfaces: consumes `EntityListProps.filterRef` (Task 3).
 
 Read: design.md "The test guide", "Tests and fixtures"; spec `wishem/workbench/product-panel` ("The entity list has a filter box", "The asset list has a filter box", "The filter keeps the selected entity", "Ctrl+F in the product panel goes to the entity filter")
 
-Files: `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, `workbench-app`: `tests/list-filter.guide.spec.ts` (new), its fixture of 30 entities and assets with paths (in the fixture folder of `tests/asset-list.guide.spec.ts`), `playwright.config.ts` (only if a new project or port is needed)
+Files: `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, `workbench-app`: `tests/list-filter.guide.spec.ts` (new), its fixture `tests/fixtures/list-filter/model` (new: 30 entities and assets with paths), `playwright.config.ts` (only if a new project or port is needed)
 Interfaces: consumes the work of Tasks 3, 4, and 5.
 
 - [ ] 6.1 Write the section of "The test guide" in the milestone test guide. Each step names its result.

@@ -2,6 +2,20 @@
 
 ## ADDED Requirements
 
+### Requirement: The product panel has a filter box for each list
+
+The product panel SHALL have a filter box for each list, built from `TextInput` (type `search`) and `Button` (variant `quiet`) of the catalog, with no new token. The box SHALL have an accessible name and the same placeholder, the button `Clear filter` while it has text, and a status region that only a screen reader reads.
+
+#### Scenario: The parts of the box
+
+- **WHEN** the filter box has the name `Filter entities` and the text `coin`
+- **THEN** it has a `searchbox` with the name `Filter entities`, a button `Clear filter`, and one element with the role `status` that does not show
+
+#### Scenario: An empty box
+
+- **WHEN** the filter box has no text
+- **THEN** it shows no button `Clear filter`
+
 ### Requirement: The entity list has a filter box
 
 When the model of the panel has one or more entities, the header of the entity list SHALL show a search box with the name `Filter entities`, below the title row. A row SHALL show when the trimmed text of the box is empty, or is in its name, in the label of one of its component types, or in its ID. Upper case and lower case SHALL be equal. The filter SHALL change no value and send no input.
@@ -100,6 +114,11 @@ While the trimmed text of `Filter assets` is not empty, the assets section SHALL
 - **WHEN** the person clears the text `tile`
 - **THEN** the section shows the last 8 assets, `8 of 23 shown`, and `Show all 23`
 
+#### Scenario: The filter keeps Show all
+
+- **WHEN** the section shows all 23 assets, and the person types `tile` and clears it
+- **THEN** the section shows the 23 items, `23 of 23 shown`, and `Show the last 8`
+
 ### Requirement: Ctrl+F in the product panel goes to the entity filter
 
 When the focus is in the product panel and the filter box of the entity list shows, the key Ctrl+F (Cmd+F on macOS) SHALL put the focus in that box and select its text, in place of the find of the browser. With no filter box, the key SHALL do what the browser does.
@@ -107,4 +126,88 @@ When the focus is in the product panel and the filter box of the entity list sho
 #### Scenario: Ctrl+F from the inspector
 
 - **WHEN** the focus is on a field of the inspector, and the person presses Ctrl+F
-- **THEN** the focus is in `Filter entities`, and the browser opens no find bar
+- **THEN** the focus is in `Filter entities`, and the page prevents the default action of the key
+
+## MODIFIED Requirements
+
+### Requirement: The list shows each entity of the product
+
+While the trimmed text of the box `Filter entities` is empty, the product panel SHALL show one item for each entity of the model of the panel, in the order of the entities. While the box has text, the list SHALL show only the matched entities (see "The entity list has a filter box"). Each item SHALL show the name of the entity (see "The name of an entity and the text of an asset") and the short form of its ID. The short form SHALL be the first 10 characters of the ID.
+
+#### Scenario: The sample entity
+
+- **WHEN** the product panel shows the sample product
+- **THEN** the list has one item with the name `Counter, Color` and the short ID `e_99969ed3`
+
+#### Scenario: A product with no entity
+
+- **WHEN** the model of the panel has no entity
+- **THEN** the list shows the zero state with the text `No entities yet.`
+
+### Requirement: The assets section shows each asset of the model
+
+The product panel SHALL show an assets section below the entity list. The section SHALL show the matched assets of the model of the panel, in the order of the model, with the label of the asset, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
+
+#### Scenario: One asset with two uses
+
+- **WHEN** two entities name the asset `ring` in an `asset` field, and `ring` has only an `Image` component, no name, and no key in the part of the asset files
+- **THEN** the section shows one item with `Image`, the short ID of `ring`, its thumbnail, and `2 uses`
+
+#### Scenario: An asset that an asset names
+
+- **WHEN** one component of an asset names `ring`, and no entity does
+- **THEN** the item of `ring` shows `1 use`
+
+#### Scenario: No use
+
+- **WHEN** no value names `ring`
+- **THEN** the item of `ring` shows `0 uses`
+
+#### Scenario: No asset
+
+- **WHEN** the model of the panel has no asset
+- **THEN** the section shows `No assets yet.`
+
+#### Scenario: A different client adds an asset
+
+- **WHEN** a different client sends `product/add-asset`
+- **THEN** the section shows the new asset with no reload
+
+#### Scenario: An asset in a list
+
+- **WHEN** an `asset-list` field of one entity names `ring`, and an `asset` field of a different entity names `ring`
+- **THEN** the item of `ring` shows `2 uses`
+
+#### Scenario: The assets of the workbench with their images
+
+- **WHEN** the workbench model has two assets with an `Image` component, a client of the link sends `store/add-asset` for a third one, and the designer selects `Workbench (tools)`
+- **THEN** the section shows three items with a thumbnail each, in the order of the part `store`, with no reload
+
+#### Scenario: A candidate of two items
+
+- **WHEN** two items of the `images` of one entity name `first` as `candidate`, and an `asset-list` field of a different entity names `first`
+- **THEN** the item of `first` in the assets section shows `3 uses`
+
+### Requirement: The assets section shows its last assets
+
+When the model of the panel holds more than `LIST_LIMIT` (8) assets and `Filter assets` is empty, the assets section SHALL show the last 8 assets in the order of the model. A line above the items SHALL show the text `<shown> of <count> shown` and the button `Show all <count>`. With 8 assets or fewer, the section SHALL show each asset and no such line. With an empty filter, the header SHALL show the number of all assets of the model.
+
+#### Scenario: Twenty-three assets
+
+- **WHEN** the workbench model holds 23 assets, and the designer selects `Workbench (tools)`
+- **THEN** the section shows the assets 16 to 23, the header number `23`, the text `8 of 23 shown`, and the button `Show all 23`
+
+#### Scenario: Eight assets
+
+- **WHEN** the model of the panel holds 8 assets
+- **THEN** the section shows the 8 items, and no count text and no button `Show all`
+
+#### Scenario: Nine assets
+
+- **WHEN** the model of the panel holds 9 assets
+- **THEN** the section shows the assets 2 to 9, the text `8 of 9 shown`, and the button `Show all 9`
+
+#### Scenario: A new asset of a long model
+
+- **WHEN** the section shows the last 8 of 23 assets, and a client of the link sends `store/add-asset` for a new asset
+- **THEN** the section shows the new asset last, the first of the 8 earlier shown assets goes out of view, and the text is `8 of 24 shown`, with no reload

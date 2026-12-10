@@ -9,7 +9,7 @@ See proposal.md, "Why". The facts of the code on `main` (`0c8473de8`), in `nodej
 - `ProductPanel.tsx` builds the entity items from `model.entities` with `entityName` and `shortId` (`entity-name.ts`), and the asset items with `assetItems(model, modelFiles)`. `AssetList` has `key={source}`, so a change of the select `Model` resets its state. `EntityList` has no key.
 - `entity-name.ts` has `typeLabels(owner, definitions)` (the labels joined with `, `). `assets.ts` has `pathsOf(files, id)`.
 - `TextInput` of `@thrashplay/wishem-ui` spreads each native prop (React 19, so `ref` also) on the `input`. `main.tsx` uses a `role='status'` element with the class `sr-only`.
-- The plan of #713 (change `713-add-remove-entities-and-components`, PR #1800) puts `Create entity` at the end of the title row of the entity list (`ENTITIES  1  [Create entity]`), and in the zero state.
+- #713 has two plans: the change `713-add-remove-entities-components` on `main` (PR #1676: the prop `onCreate`, variant `maker`), and the change `713-add-remove-entities-and-components` (PR #1800, draft: the prop `action?: ReactNode`, variant `quiet`). Both put `Create entity` at the end of the title row of the entity list (`ENTITIES  1  [Create entity]`), and in the zero state.
 
 ## Goals / Non-Goals
 
@@ -30,7 +30,7 @@ See proposal.md, "Why". The facts of the code on `main` (`0c8473de8`), in `nodej
 
 ### D2: The component `ListFilter`
 
-`src/components/ListFilter.tsx` (in `workbench-app`, next to the lists that use it) draws one row: `TextInput` with `type='search'`, `aria-label` and `placeholder` equal to `label`, and, while `value` is not empty, the `Button` `Clear filter` (variant `quiet`). Below them it draws `<p role='status' className='sr-only'>{status}</p>`, which is always in the DOM, so a screen reader reads each change.
+`src/components/ListFilter.tsx` (in `workbench-app`, next to the lists that use it; spec "The product panel has a filter box for each list") draws one row: `TextInput` with `type='search'`, `aria-label` and `placeholder` equal to `label`, and, while `value` is not empty, the `Button` `Clear filter` (variant `quiet`). Below them it draws `<p role='status' className='sr-only'>{status}</p>`, which is always in the DOM, so a screen reader reads each change.
 
 - A change of the input calls `onChange` with the new text.
 - `Clear filter` calls `onChange('')` and moves the focus to the input.
@@ -103,14 +103,15 @@ export interface AssetItem {
 
 ## UI
 
-The option: the filter box is part of the header of each list, below the title row, so it stays next to `Create entity` of #713 and does not move the rows of the long list. The box uses the full width of the column (18rem on a wide screen).
+The option: the filter box is part of the header of each list, below the title row, so it stays next to `Create entity` of #713 and does not move the rows of the long list. The box uses the full width of the column (18rem on a wide screen). The title row is `flex flex-wrap`: the count and the button wrap below the label when the row is short, for example with the count `123 of 456`.
 
 ```text
 +-------------------------------+------------------------------------------+
 | Model [Game v]                | Player                                   |
 |-------------------------------| e_1a2b3c4d-...                           |
-| ENTITIES 3 of 30 [Create entity]| (the inspector keeps Player)             |
-| [coin_________] [Clear filter] |                                          |
+| ENTITIES 3 of 30              | (the inspector keeps Player)             |
+|           [Create entity]     |                                          |
+| [coin______] [Clear filter]   |                                          |
 | > Gold coin   e_0f12aa31      |                                          |
 |   Coin stack  e_77c0d1e2      |                                          |
 |   Lucky coin  e_9b44e810      |                                          |
@@ -125,9 +126,10 @@ The option: the filter box is part of the header of each list, below the title r
 No match:
 
 ```text
-| ENTITIES 0 of 30 [Create entity]|
-| [zzz__________] [Clear filter] |
-| No entity matches the filter.  |
+| ENTITIES 0 of 30              |
+|           [Create entity]     |
+| [zzz_______] [Clear filter]   |
+| No entity matches the filter. |
 ```
 
 - Components: `TextInput` (type `search`) and `Button` (variant `quiet`) of the catalog, the mono label classes of the header, `text-small text-fg-muted` for the message. `ListFilter` is new and is built only from catalog parts. No new token.
@@ -146,7 +148,7 @@ No breaking change. Changesets: `1917-01` (patch, the match function), `1917-02`
 
 ## Tests and fixtures
 
-- Unit tests (Vitest, `@testing-library/react`): `list-filter.test.ts` (empty and space-only text, case, a term in the middle, the ID, the file name with extension, a type label, no match); `ListFilter.test.tsx` (the name, the placeholder, `Clear filter` only with text, its focus move, Escape with and with no text, the status text); new cases in `EntityList.test.tsx` (30 items with 3 matches and the count `3 of 30`, the status text, no match, the clear, no box with no item, `aria-current` of a hidden then shown selected row), `AssetList.test.tsx` (the file name, no limit line with a filter, `showAll` kept after a clear, no match), and `ProductPanel.test.tsx` (the terms from a type label, the inspector keeps a hidden selected entity, `key={source}` clears the text, Ctrl+F and Cmd+F from the inspector, no `preventDefault` with no entity, no action with Shift or Alt).
+- Unit tests (Vitest, `@testing-library/react`): `list-filter.test.ts` (empty and space-only text, case, a term in the middle, the ID, the file name with extension, a type label, no match); `ListFilter.test.tsx` (the name, the placeholder, `Clear filter` only with text, its focus move, Escape with and with no text, the status text); new cases in `EntityList.test.tsx` (30 items with 3 matches and the count `3 of 30`, the status text, no match, the clear, no box with no item, `aria-current` of a hidden then shown selected row; the count follows the model: rerender with 31 items (one new `Coin 4`) while the text is `coin`, expect 4 rows and `4 of 31`), `AssetList.test.tsx` (the file name, no limit line with a filter, no match; `showAll` kept after a clear: 23 items, activate `Show all 23` (`showAll` true), type `tile`, clear: expect `23 of 23 shown` and `Show the last 8`), and `ProductPanel.test.tsx` (the terms from a type label, the inspector keeps a hidden selected entity, `key={source}` clears the text, Ctrl+F and Cmd+F from the inspector, no `preventDefault` with no entity, no action with Shift or Alt).
 - Style guide: each specimen of "UI" in light and dark, with the screenshot and axe tests of `tests/style-guide.spec.ts`.
 - Browser test (Task 6): `tests/list-filter.guide.spec.ts` follows the steps of the test guide on its own server, as `tests/asset-list.guide.spec.ts`.
 
@@ -154,7 +156,7 @@ No breaking change. Changesets: `1917-01` (patch, the match function), `1917-02`
 
 Task 6 adds the section "The filters of the entity list and the asset list" to `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, before "What the milestone did not build":
 
-1. Open a product with 30 entities, 3 of them with `coin` in the name or a type label. Type `coin` in `Filter entities`. Result: 3 rows and `3 of 30`.
+1. Make copies of the fixture `nodejs/wishem/workbench-app/tests/fixtures/list-filter/model` (30 entities, 3 of them with `coin` in the name or a type label, and assets with paths) and of the workbench model. Start the workbench on them with `pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/product" --no-view-types --port <port> --hub-port 0`, as in "The problems panel", and open the address. Type `coin` in `Filter entities`. Result: 3 rows and `3 of 30`.
 2. Press `Clear filter`. Result: 30 rows, the count `30`, and the focus in the box.
 3. Type the file name of an asset (with its extension) in `Filter assets`. Result: that asset shows.
 4. Type `zzz`. Result: `No asset matches the filter.`
@@ -165,6 +167,7 @@ Task 6 adds the section "The filters of the entity list and the asset list" to `
 
 - #713 (PR #1800, branch `713-plan`): it changes the title row of `EntityList`, `ProductPanel.tsx`, `ProductPanelSpecimens.tsx`, the baselines of the group `product`, and the spec `wishem/workbench/product-panel`. #1917 is blocked by #713. Task 3 keeps each control of #713 in the title row and puts the box below it. `main` also has the plan `713-add-remove-entities-components` (PR #1676) with the prop `onCreate`; Task 3 follows the code that merges.
 - #1905 (change `1905-select-asset-inspector`): `AssetList` becomes a listbox with a selected asset and a roving tab stop. When #1905 merges first, Task 4 filters the options of the listbox; the tab stop rule of #1905 applies to the shown options, and a hidden selected asset stays in the inspector, as D3. When #1917 merges first, #1905 keeps the filter.
+- #1693 (the 320 px scroll check of `asset-list.guide.spec.ts` cannot fail): the change does not fix it. `list-filter.guide.spec.ts` does not copy the 320 px check.
 - #1907 (rename, replace, and remove an asset row): it also changes `AssetList`. The change that merges second keeps the code of both and takes the shared baselines again.
 
 ## Risks / Trade-offs
