@@ -36,11 +36,11 @@ The model subsystem `build` is in the new browser-safe file `product-build/src/p
 
 `relativeLines` replaces each `root + sep` with nothing and each remaining `root` with `.`. No line of a report holds the root.
 
-At the attach, a part with the status `running` (from a restore) gets a `failed` report with `wishem: the workbench stopped during the build. Build again.` The runner runs one build at a time. The load check of `buildProduct` forks its own child, and the runner touches no construct, so the play construct stays (AC6). `close()` waits for a build that runs.
+At the attach, a part with the status `running` at the attach (a `build/start` before the attach) gets a `failed` report with `wishem: the workbench stopped during the build. Build again.` The runner runs one build at a time. The load check of `buildProduct` forks its own child, and the runner touches no construct, so the play construct stays (AC6). `close()` waits for a build that runs, with no limit. Thus a stop of the workbench during a build waits until the build ends (about the time of one build).
 
 ### D3: The option `project`
 
-`WorkbenchOptions` gets `project?: { root: string }`. `OPTION_SPEC` gets `project` (string), and `optionsFromValues` resolves it as the other folders. `--project` needs `--product` (else `Error('--project needs --product')`). With `project`, the start adds `createBuildState({ project: basename(root) })` to `subsystems` and attaches the runner after the construct manager, and closes it before the construct. Without `project`, nothing changes. `workbenchOptions` of the launcher adds `project: { root: project.root }`, and `ProjectWorkbenchOptions` gets the same key.
+`WorkbenchOptions` gets `project?: { root: string }`. `OPTION_SPEC` gets `project` (string), and `optionsFromValues` resolves it as the other folders. `--project` needs `--product`: in `startWorkbench`, as `--product-views`, `log('wishem: --project needs --product')` and `throw new StartError('--project needs --product')`. With `project`, the start adds `createBuildState({ project: basename(root) })` to `subsystems` and attaches the runner after the construct manager, and closes it before the construct. Without `project`, nothing changes. `workbenchOptions` of the launcher adds `project: { root: project.root }`, and `ProjectWorkbenchOptions` gets the same key.
 
 ### D4: The page context of the parts
 
@@ -82,7 +82,7 @@ Both groups go in `groups` of `tests/style-guide.spec.ts` (screenshot and axe in
 
 ### D9: The e2e server mode `--project-build`
 
-`scripts/e2e-server.ts` gets `--project-build` and `--build-root <folder>`. The mode copies the fixture `tests/fixtures/project-build/my-game` to `<build-root>/my-game` when the folder has no `product/model/state.json`, and starts the workbench with the paths of that project (`product/model`, `product/scripts`, `product/views/react`, `workbench/model`), `project: { root }`, and no workbench script. The fixture is a project with one component type, one entity, one product script, and one React view, so it builds. `playwright.config.ts` starts no server of this mode: the spec starts its own server on the port of `e2eUrl('project-build')`, as `names.guide.spec.ts`.
+`scripts/e2e-server.ts` gets `--project-build` and `--build-root <folder>`. The mode copies the fixture `tests/fixtures/project-build/my-game` to `<build-root>/my-game` when the folder has no `product/model/state.json`, and starts the workbench with the paths of that project (`product/model`, `product/scripts`, `product/views/react`, `workbench/model`), `project: { root }`, and no workbench script. The fixture is a project with one component type, one entity, one product script, and one React view, so it builds. `playwright.config.ts` starts no server of this mode: the spec starts its own server on the port of `e2eUrl('project-build')`, as `names.guide.spec.ts`. The mode also takes `--hold-build <file>`: the runner (its option `build`) waits until the file exists before it calls `buildProduct`.
 
 ## Interfaces
 
@@ -183,7 +183,7 @@ stateDiagram-v2
   running --> failed: build/report failed (same startSeq)
 ```
 
-`BuildPart` is new. No store and no persisted schema changes.
+`BuildPart` is new. The part is not persisted. No store and no persisted schema changes.
 
 ## Flow
 
@@ -266,16 +266,28 @@ The option chosen: the name and the menu button in the bar, the result line unde
 | `@thrashplay/wishem-workbench-app`     | private   | minor | The build runner, `--project`, the app bar, the style guide. |
 | `@thrashplay/wishem-workbench-archive` | private   | patch | The launcher gives the project root.                         |
 
-The gate runner adds the dependents at patch as `~/.claude/rules/changesets.md` says. Task 2 adds the dependency `workbench-app` → `product-build` and runs `node nodejs/wishem/docs/architecture/render.mjs`; `render.mjs --check` passes. No container and no store changes.
+The gate runner adds the dependents at patch as `~/.claude/rules/changesets.md` says. Task 2 adds the dependency `workbench-app` → `product-build`. No container and no store is new.
+
+Task 2 updates the architecture document `nodejs/wishem/docs/architecture/README.md`:
+
+- Row "Workbench process": "With --project, it writes the product build of the project with buildProduct (Vite, in its own process) and starts the construct process of a build with --check for the load check".
+- Row "Product build": "The folder that `wishem build` or a build from the workbench page writes".
+- Row "Page": the page imports `@thrashplay/wishem-product-build` (subpath `part`).
+
+Task 2 puts the same text in the containers description of `render.mjs`, and adds an edge workbench process → product build (writes) and an edge workbench process → construct process of a build (load check, child process, IPC). Then it runs `node nodejs/wishem/docs/architecture/render.mjs`; `render.mjs --check` passes.
 
 ## Rules of the tests
 
 - jsdom tests use `useRender` of `ui/src/test/render.ts` or the helpers of `workbench-app`. Node tests of the runner use a stub `build` and a real hub.
-- Each wait in a Playwright test has its own limit, less than the test timeout, and at least 3 times the expected time. A build takes about 20 seconds: `BUILD_MS = 120_000`. A menu opens in about 100 ms: `MENU_MS = 3000`.
+- Each wait in a Playwright test has its own limit, less than the test timeout, and at least 3 times the expected time. A build takes about 20 seconds: `BUILD_MS = 120_000`. A menu opens in about 100 ms: `MENU_MS = 3000`. The server start: `START_MS = 90_000`. Each `cli.js build` run: `COMMAND_MS = 120_000` (the `execFile` timeout). `TEST_MS` is the sum of each limit plus 20%, set with `test.setTimeout`, and is greater than each wait.
+- The server and each `cli.js` run start with `detached: true`. A `finally` block kills each process group (`SIGTERM`, then `SIGKILL` after 10 s), on a pass and on a failure, as `names.guide.spec.ts`.
+- A test of an event during a build holds the build at a hold point: the stub build returns a promise that the test resolves, or the e2e server mode waits for the file of `--hold-build`. No test relies on the duration of a build.
 - Each new Playwright test runs 5 times before the review: 3 plain runs and 2 runs with `under-load.mjs`. The report gives the result line of each run.
 - Only the agent that has the one UI test run runs `test:ui` and updates baselines. No test uses a port from 4771 to 4773 or a port of `docs/flow/ports.md`.
 
 ## The test guide
+
+The results below are the results after the change.
 
 ### Step 1: the part and the runner
 
@@ -298,5 +310,5 @@ The gate runner adds the dependents at patch as `~/.claude/rules/changesets.md` 
 
 - [The build writes in the project folder while the workbench watches it] → The guide test checks that the play construct keeps its `startSeq` and that the page does not reload during the build.
 - [A Vite build in the process of the Vite dev server] → Task 2 runs a real `buildProduct` in `start.project.test.ts` with the page server started; a conflict is a stop with a report.
-- [The bundle output is not the same in two runs] → The guide test compares file lists and bytes. A file that differs for a reason outside this change is reported, and the test compares that file by size only, with the reason in the report.
+- [The bundle output is not the same in two runs] → The guide test compares file lists and bytes. A file that differs stops the task with a report. The test has no size-only comparison without a ruling.
 - [The fixture script that throws at load also breaks the play construct] → The failure step runs after the checks of AC6.

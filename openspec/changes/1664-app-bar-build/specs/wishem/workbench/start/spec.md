@@ -12,4 +12,4 @@ The start script SHALL take the option `--project <folder>` (`project: { root }`
 #### Scenario: A project with no product
 
 - **WHEN** the start script runs with `--project my-game` and no `--product`
-- **THEN** it ends with the line `--project needs --product` and starts no server
+- **THEN** it prints `wishem: --project needs --product`, serves no page, and stops with a non-zero exit code

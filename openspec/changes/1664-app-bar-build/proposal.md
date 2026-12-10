@@ -34,6 +34,12 @@ Task 3 (MenuButton in ui) can merge alone. Rule 3 of 'The size of a plan': kept 
 
 The `Guide` item is in the follow-up issue #1921, because #1672 is open. This change keeps the optional prop `guideHref` of `AppBar` and the optional `href` of a `MenuButton` item. The workbench sets no value.
 
+### Open bugs
+
+- #1761: not fixed; Task 2.6 builds `workbench-archive` before its lint.
+- #1850: not changed; Task 2.4 adds only `project.root` to the launcher options.
+- #1660: not changed; the fixture view of Task 2 uses no global style.
+
 ## Capabilities
 
 ### New Capabilities
