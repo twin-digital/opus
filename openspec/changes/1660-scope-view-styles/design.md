@@ -15,8 +15,10 @@ See proposal.md "Why". The page of the workbench is one document. `StageFrame` (
 ### D1: The two scopes
 
 - The workbench scope is `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`. The limit is each child of the picture, so the picture element keeps its classes and the content of the views is out of scope.
-- A workbench island is an element in the picture with the attribute `data-stage-workbench`. The island is a scope root, and the limit is its ancestor, so its subtree is in the workbench scope. The outer `div` of `ViewError` is an island, so the error state of a view keeps the look of the workbench.
-- The view scope is `@scope ([data-stage-picture] > *)`. Each child of the picture is a scope root. The child of the picture is the wrapper `<div style="display: contents">` of `renderer-react` (`Renderer.tsx`), one for each view. A scope root is in its own scope, so `div { … }` of a view matches that wrapper and each `div` in the view, but not the picture element. `body`, `html`, and `:root` of a view match nothing.
+- In a `@scope` rule, a plain selector matches only the descendants of the scope root. It does not match the scope root itself. Only `:scope` matches the scope root. The probe of Task 1 checks this in the browser.
+- The root rules of the workbench CSS (the theme variables on `:root`, the `html` rule of the base layer) use `:scope` for the root. In the workbench text path, each selector of a list that is exactly `:root` becomes `:root:scope`, and each selector that is exactly `html` becomes `html:scope`. These match only the document root, not an island root. The other selectors do not change.
+- A workbench island is an element in the picture with the attribute `data-stage-workbench`. The island is a scope root, and the limit is its ancestor, so the descendants of the island are in the workbench scope. The island root itself matches no class of the workbench. `ViewError` has an outer `div` with `data-stage-workbench` and no class, and an inner `div` with its classes (`mx-4 my-2`). Thus the error state of a view keeps the look of the workbench.
+- The view scope is `@scope ([data-stage-picture] > *)`. Each child of the picture is a scope root. The child of the picture is the wrapper `<div style="display: contents">` of `renderer-react` (`Renderer.tsx`), one for each view. A plain selector of a view, for example `div { … }`, matches the elements in the wrapper, but not the wrapper and not the picture element. `:scope` of a view matches its wrapper. `body`, `html`, and `:root` of a view match nothing.
 - The scope adds no specificity, and each rule of one side has the same scope root, so the order of the rules in each side does not change.
 
 ### D2: One module for both paths
@@ -29,7 +31,7 @@ See proposal.md "Why". The page of the workbench is one document. `StageFrame` (
 
 ### D4: The workbench plugin
 
-`vite.config.d/55-stage-scope.js` adds a plugin `wishem-stage-scope` (no `enforce`). It imports `'../src/components/stage-scope.ts'` with the `.ts` extension. Its `transform` changes a module whose path (with no query, real path) is the real path of `@thrashplay/wishem-ui/theme.css`. It applies to `vite build`, to the style guide build, and to the server of `start.ts`. The project styles plugin of `start.ts` (`load`) adds `@source` lines before Tailwind, so the theme with the project views also gets the scope.
+`vite.config.d/55-stage-scope.js` adds a plugin `wishem-stage-scope` (no `enforce`). It imports `'../src/components/stage-scope.ts'` with the `.ts` extension. Its `transform` calls `scopeCssText(css, WORKBENCH_SCOPE, true)` for a module whose path (with no query, real path) is the real path of `@thrashplay/wishem-ui/theme.css`. It applies to `vite build`, to the style guide build, and to the server of `start.ts`. The project styles plugin of `start.ts` (`load`) adds `@source` lines before Tailwind, so the theme with the project views also gets the scope.
 
 ### D5: The page path (CSSOM)
 
@@ -77,7 +79,8 @@ export const VIEW_SCOPE = '@scope ([data-stage-picture] > *)'
 export const GLOBAL_AT_RULES: readonly string[] // the names of the spec, with no '@'
 /** True for a global at-rule of the spec. `hasBlock` is false for `@layer a, b;`. */
 export const isGlobalAtRule: (name: string, hasBlock: boolean) => boolean
-export const scopeCssText: (css: string, scope: string) => string
+/** With `rootRewrite`, each selector `:root` becomes `:root:scope` and each selector `html` becomes `html:scope` (D1). */
+export const scopeCssText: (css: string, scope: string, rootRewrite?: boolean) => string
 export interface RuleList {
   readonly cssRules: ArrayLike<{ readonly cssText: string; readonly cssRules?: ArrayLike<unknown> }>
   deleteRule(index: number): void
