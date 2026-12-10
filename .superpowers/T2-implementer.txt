@@ -1,6 +1,0 @@
-T2 RED RUN: vitest run src/launchers.restart.test.ts -t "after a disconnect before its close": 1 failed, "Error: timeout: the close" (20469 ms)
-GREEN: new test passed 5 of 5 (plain) after D2 in launchers.ts.
-GREEN: 'gives ended when the send of thaw fails' 1 passed; 'leaves no new process when the old process ends during a restart' 1 passed.
-launchers.fork.test.ts 10 passed; launcher-reaper.test.ts 1 passed; launchers.test.ts 38 passed after one test change (see below).
-DEVIATION: launchers.test.ts 'sends no stop and no kill for a child that ended before' emitted a fake 'close' and called close() at once. With childEnded, finished is set one microtask later, so the test failed (1 stop sent). Added `await pause(0)` after the emit.
-typecheck and lint pass. Changeset .changeset/1859-construct-close-after-disconnect.md already correct; not changed.
