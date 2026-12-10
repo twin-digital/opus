@@ -83,7 +83,7 @@ export const heavySlotCount = (stateDir = STATE_DIR) => {
 
 /** Where `autonomous-flow.md` gives each number: the path in the limits, and a pattern with the number as group 1. */
 export const FLOW_NUMBERS = [
-  ['caps.implementers', /At most (\d+) subagents work at one time on the implementation of changes/],
+  ['caps.implementers', /The owner set (\d+) implementation slots/],
   ['caps.total', /at one time, of each kind, is at most (\d+)/],
   ['caps.fableSlots', /(\d+) Fable slots are for these issues only/],
   ['caps.uiRuns', /(\d+) UI test run/],
