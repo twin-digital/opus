@@ -17,6 +17,7 @@
 // The line holds the options of dispatch-check.mjs. In a row, write `\"` for a `"`. The hook gives --role, --model, --owner-rule,
 // --issue-number, and, with --row, --issue. It refuses the dispatch with the reasons on `DISPATCH no`, with a brief that has no
 // such line, and with a line that is not valid. On `DISPATCH yes` the check adds the sheet row and writes the hand-off file.
+// Each refusal adds one row to `hook-faults.csv` of the state folder, with the class `usage`, `correct`, `gate`, or `crash` (hook-faults.mjs).
 // A subagent that starts an agent gets no check. `gates.hookCheck` of `control/limits.json` turns the check off with the value `false`.
 // Else it permits the dispatch. It adds the rules of the role (`control/rules/`) to the end of the prompt with `updatedInput`,
 // and returns `additionalContext`: the answer of the dispatch check, the IDs of the rules, and, for the lead agent, the due lines and the mail line.
@@ -36,6 +37,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { appendEvent, briefIssue, cachedMilestone, takeHandOff, textIssue, textPr } from './work-events.mjs'
+import { appendFault } from './hook-faults.mjs'
 import { dispatchNote } from './work-fold.mjs'
 
 const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
@@ -47,6 +49,13 @@ const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2' }
 const answer = (fields) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...fields } })
 const deny = (reason, what = 'dispatch') =>
   answer({ permissionDecision: 'deny', permissionDecisionReason: `flow-hook: ${what} refused: ${reason}` })
+// The refusal of the current call: `{ kind, reason }`. The main block writes its fault row after it prints the answer.
+let refusal = null
+/** Returns the answer of a refusal of the class `kind` and records it for the fault row. */
+const refuse = (kind, reason, what = 'dispatch') => {
+  refusal = { kind, reason }
+  return deny(reason, what)
+}
 const oneLine = (error) => (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
 
 /** Returns the real path of a path that does not have to exist: the real path of its deepest folder that exists, and the rest. */
@@ -73,7 +82,8 @@ const guardWrite = async (input) => {
     return rest === '' || (rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest))
   })
   if (!inside || !(await import('./limits.mjs')).gateOn('G4')) return null
-  return deny(
+  return refuse(
+    'gate',
     `gate G4: ${target} is in the control folder. The owner and the concierge write it. Send a \`request\` mail to the concierge. Use mail.mjs for mail and due.mjs for a due item.`,
     'write',
   )
@@ -178,6 +188,7 @@ const dispatchCheck = async (call, role, models) => {
   const found = /^[ \t]*Check:[ \t]*(.*)$/m.exec(brief)
   if (found === null)
     return {
+      kind: 'usage',
       refused:
         'dispatch check: the brief has no line `Check: <counts>`. Give the options of dispatch-check.mjs for this dispatch in that line, for example `Check: --implementers 1 --total 4 --stability-running 0 --stability-ready 0 --row "<row>"`.',
     }
@@ -185,11 +196,12 @@ const dispatchCheck = async (call, role, models) => {
   try {
     words = checkWords(found[1])
   } catch {
-    return { refused: 'dispatch check: the line Check has a `"` with no end.' }
+    return { kind: 'usage', refused: 'dispatch check: the line Check has a `"` with no end.' }
   }
   const given = HOOK_OPTIONS.find((name) => words.includes(name))
   if (given !== undefined)
     return {
+      kind: 'usage',
       refused: `dispatch check: the line Check has ${given}. The hook gives ${HOOK_OPTIONS.slice(1).join(', ')}. Remove it.`,
     }
   const issue = briefIssue(brief) ?? textIssue(call.description)
@@ -208,6 +220,7 @@ const dispatchCheck = async (call, role, models) => {
   checkedMilestone = milestone
   if (code === 0) return { line: `dispatch check: ${output}` }
   return {
+    kind: code === 2 ? 'usage' : 'correct',
     refused:
       code === 2 ?
         `dispatch check: the line Check is not valid. ${output.replace(/\s*\n\s*/g, ' ')}`
@@ -242,28 +255,32 @@ const decide = async (input) => {
   if (!TOOLS.includes(input.tool_name)) return null
   const lib = await import('./control-lib.mjs')
   if (lib.switchOn('hold'))
-    return deny('the file control/hold exists. Start no agent until the owner or the concierge removes the hold.')
+    return refuse(
+      'correct',
+      'the file control/hold exists. Start no agent until the owner or the concierge removes the hold.',
+    )
   const { AGENT_ROLES, ROLE_MODELS, briefOwnerRule, dispatchRole, modelFault, roleFault } = await import('./role.mjs')
   const call = input.tool_input
   if (typeof call?.prompt !== 'string') throw new Error('the tool input has no prompt')
   const who = { agent: call.subagent_type, brief: call.prompt }
   const fault = roleFault(who)
-  if (fault !== null) return deny(fault)
+  if (fault !== null) return refuse('usage', fault)
   const role = dispatchRole(who)
   if (call.model === undefined) {
     if (!AGENT_ROLES.includes(call.subagent_type))
-      return deny(
+      return refuse(
+        'usage',
         `the call gives no model. Give \`model\` on the Agent call (role ${role}: ${ROLE_MODELS[role].join(', ')}).`,
       )
   } else {
     const wrong = modelFault(role, String(call.model), briefOwnerRule(call.prompt))
-    if (wrong !== null) return deny(wrong)
+    if (wrong !== null) return refuse('usage', wrong)
   }
   pending = GATE_ROLES[role] ?? null
   if (pending !== null && (await import('./limits.mjs')).gateOn(pending)) {
     const gates = await import('./gates.mjs')
     const refused = pending === 'G1' ? finalReviewFault(call, gates) : fixerFault(call, input, gates)
-    if (refused !== null) return deny(refused)
+    if (refused !== null) return refuse(refused.endsWith(NO_CHANGE) ? 'usage' : 'gate', refused)
   }
   pending = null
   // The check is the last step that can refuse: it adds the sheet row.
@@ -274,7 +291,10 @@ const decide = async (input) => {
     pending = 'hookCheck'
     const result = await dispatchCheck(call, role, ROLE_MODELS[role])
     if (result.refused !== undefined)
-      return deny(logger === '' ? result.refused : `${result.refused}. ${logger} Dispatch again in about 10 s.`)
+      return refuse(
+        result.kind,
+        logger === '' ? result.refused : `${result.refused}. ${logger} Dispatch again in about 10 s.`,
+      )
     checked = result.line
     pending = null
   }
@@ -436,6 +456,7 @@ try {
   const input = JSON.parse(readFileSync(0, 'utf8'))
   const result = await noteDispatch(input, await decide(input))
   if (result !== null) console.log(JSON.stringify(result))
+  if (refusal !== null) appendFault(STATE, { hook: 'flow-hook', ...refusal })
 } catch (error) {
   logFault(error)
   if (pending !== null) {
@@ -444,6 +465,10 @@ try {
       on = (await import('./limits.mjs')).gateOn(pending)
     } catch {}
     const what = pending === 'G4' ? 'write' : 'dispatch'
-    if (on) console.log(JSON.stringify(deny(`gate ${pending} cannot decide: ${oneLine(error)}`, what)))
+    if (on) {
+      const reason = `gate ${pending} cannot decide: ${oneLine(error)}`
+      console.log(JSON.stringify(deny(reason, what)))
+      appendFault(STATE, { hook: 'flow-hook', kind: 'crash', reason })
+    }
   }
 }

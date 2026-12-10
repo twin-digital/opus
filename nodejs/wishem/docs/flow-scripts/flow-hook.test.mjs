@@ -839,3 +839,80 @@ test('the Token use slot with no issue and no # takes the milestone of Token use
   const [event] = events(dir)
   assert.deepEqual([event.slot, event.milestone, event.issue], ['milestone', 33, undefined])
 })
+
+// --- fault rows (#1956) ---
+/** Checks that the state folder has the header and exactly one fault row of the class `kind` with the reason of `result`. */
+const oneRow = (dir, kind, result) => {
+  const lines = readFileSync(join(dir, 'hook-faults.csv'), 'utf8').trimEnd().split('\n')
+  assert.deepEqual(lines.length, 2, lines.join('\n'))
+  assert.equal(lines[0], 'time,hook,class,reason')
+  const found = /^(\d{4}-\d\d-\d\dT[\d:.]+Z),flow-hook,(\w+),"(.*)"$/.exec(lines[1])
+  assert.ok(found, lines[1])
+  assert.equal(found[2], kind)
+  const text = result.reason.replace(/^flow-hook: \w+ refused: /, '')
+  assert.equal(found[3], text.replaceAll(/\s+/g, ' ').trim().slice(0, 160).replaceAll('"', '""'))
+}
+const GENERAL = { subagent_type: 'general-purpose', model: 'sonnet', prompt: 'Role: diagnosis\nFind it.' }
+const ROWS = [
+  [
+    'control/hold exists',
+    'correct',
+    (dir) => {
+      writeFileSync(join(dir, 'control/hold'), 'owner\n')
+      return hook(dir, { subagent_type: 'fixer', prompt: 'Fix it.' })
+    },
+  ],
+  ['roleFault', 'usage', (dir) => hook(dir, { subagent_type: 'fixer', prompt: 'Role: implementer\nDo task 2.' })],
+  ['no model', 'usage', (dir) => hook(dir, { prompt: 'Role: diagnosis\nFind it.' })],
+  ['modelFault', 'usage', (dir) => hook(dir, { subagent_type: 'sublead', model: 'opus', prompt: 'Run #897.' })],
+  ['G1 with no change in the description', 'usage', (dir) => hook(dir, { ...FINAL, description: 'final review' })],
+  ['G1 with no gate record', 'gate', (dir) => hook(dir, FINAL)],
+  [
+    'G1 cannot decide',
+    'crash',
+    (dir) => {
+      record(dir, '9', '{ not JSON')
+      return hook(dir, FINAL)
+    },
+  ],
+  ['G2 with no change in the description', 'usage', (dir) => hook(dir, { ...FIXER, description: 'T3 fixer' })],
+  ['G2 with no rulings file', 'gate', (dir) => hook(dir, FIXER)],
+  ['G4', 'gate', (dir) => write(dir, 'Write', { file_path: join(dir, 'control/limits.json'), content: '{}' })],
+  ['the catch block', 'crash', (dir) => write(dir, 'Agent', { subagent_type: 'fixer', prompt: 7 })],
+]
+for (const [name, kind, make] of ROWS) {
+  test(`a refusal of ${name} adds one row of the class ${kind}`, () => {
+    const dir = state()
+    const result = make(dir)
+    assert.equal(result.decision, 'deny')
+    assert.equal(result.code, 0)
+    oneRow(dir, kind, result)
+  })
+}
+test('an allowed dispatch, a PostToolUse input, and a call with hook-off add no fault row', () => {
+  const dir = state()
+  assert.equal(hook(dir, GENERAL).decision, 'allow')
+  const response = { agentId: 'a1' }
+  assert.equal(post(dir, GENERAL, response).code, 0)
+  writeFileSync(join(dir, 'control/hook-off'), 'owner\n')
+  assert.equal(hook(dir, { subagent_type: 'sublead', model: 'opus', prompt: 'Run #897.' }).out, '')
+  assert.ok(!existsSync(join(dir, 'hook-faults.csv')))
+})
+test('a refusal adds a row with no second header to a file that has rows', () => {
+  const dir = state()
+  hook(dir, { prompt: 'Role: diagnosis\nFind it.' })
+  hook(dir, { prompt: 'Role: diagnosis\nFind it.' })
+  const lines = readFileSync(join(dir, 'hook-faults.csv'), 'utf8').trimEnd().split('\n')
+  assert.deepEqual([lines.length, lines[0]], [3, 'time,hook,class,reason'])
+})
+test('a hook-faults.csv that is a folder gives the same deny and one line in hook-errors.log', () => {
+  const dir = state()
+  const plain = hook(state(), { prompt: 'Role: diagnosis\nFind it.' })
+  mkdirSync(join(dir, 'hook-faults.csv'))
+  const result = hook(dir, { prompt: 'Role: diagnosis\nFind it.' })
+  assert.equal(result.code, 0)
+  assert.equal(result.out, plain.out)
+  const lines = readFileSync(errors(dir), 'utf8').trimEnd().split('\n')
+  assert.equal(lines.length, 1)
+  assert.match(lines[0], /^\d{4}-\d\d-\d\dT[\d:.]+Z flow-hook: hook-faults: /)
+})

@@ -11,7 +11,7 @@ Apply of #1956 (worktree `.claude/worktrees/1956-apply`, branch `1956-apply`). S
 ## Tasks
 
 - [x] Task 1 (implementer, task-review: 0 C, 0 I, 2 M deferred; 12 tests pass; UI run: not run: UI run)
-- [ ] Task 2
+- [x] Task 2 (implementer, task-review: 0 findings; 96 tests pass; UI run: not run: UI run)
 - [ ] Task 3
 - [ ] Task 4
 - [ ] Task 5

@@ -319,3 +319,44 @@ test('a crash of the check refuses the dispatch and writes one line to hook-erro
   assert.equal(readFileSync(join(dir, 'control/hook-errors.log'), 'utf8').trim().split('\n').length, 1)
   assert.equal(hook(broken({ hookCheck: false }), review('--delegation --total 0')).decision, 'allow')
 })
+
+// --- fault rows (#1956) ---
+/** Checks that the state folder has the header and exactly one fault row of the class `kind` with the reason of `result`. */
+const oneRow = (dir, kind, result) => {
+  const lines = readFileSync(join(dir, 'hook-faults.csv'), 'utf8').trimEnd().split('\n')
+  assert.equal(lines.length, 2, lines.join('\n'))
+  assert.equal(lines[0], 'time,hook,class,reason')
+  const found = /^(\d{4}-\d\d-\d\dT[\d:.]+Z),flow-hook,(\w+),"(.*)"$/.exec(lines[1])
+  assert.ok(found, lines[1])
+  assert.equal(found[2], kind)
+  const text = result.reason.replace(/^flow-hook: \w+ refused: /, '')
+  assert.equal(found[3], text.replaceAll(/\s+/g, ' ').trim().slice(0, 160).replaceAll('"', '""'))
+}
+const ROWS = [
+  ['no Check line', 'usage', () => review(null)],
+  ['a `"` with no end', 'usage', () => review('--delegation --total 0 --row "| a7')],
+  ['an option that the hook gives', 'usage', () => review('--delegation --total 0 --role fixer')],
+  ['a line that is not valid', 'usage', () => review('--delegation')],
+  ['DISPATCH no', 'correct', () => review('--delegation --total 9')],
+]
+for (const [name, kind, call] of ROWS) {
+  test(`a refusal of the check for ${name} adds one row of the class ${kind}`, () => {
+    const dir = state()
+    const result = hook(dir, call())
+    assert.equal(result.decision, 'deny')
+    oneRow(dir, kind, result)
+  })
+}
+test('a crash of the check adds one row of the class crash', () => {
+  const dir = state()
+  rmSync(join(dir, 'resources.csv'))
+  mkdirSync(join(dir, 'resources.csv'))
+  const result = hook(dir, review('--delegation --total 0'))
+  assert.equal(result.decision, 'deny')
+  oneRow(dir, 'crash', result)
+})
+test('an allowed dispatch with the check adds no fault row', () => {
+  const dir = state()
+  assert.equal(hook(dir, review('--delegation --total 8')).decision, 'allow')
+  assert.ok(!existsSync(join(dir, 'hook-faults.csv')))
+})
