@@ -471,6 +471,33 @@ export default {
     await barrier(construct)
   }
 
+  it(
+    'calls onRestartWanted for a package that a load in a task added, and an install then changed',
+    { timeout: TEST_MS },
+    async () => {
+      await makeProject()
+      const opened = await open({ readPathsLimit: 1 })
+      const { construct, calls } = opened
+      const task = gate.arm('task')
+      await send(construct, 'go')
+      await task.reached()
+      await install(noiseOf('1.0.0', 2))
+      await loadIn(construct, countOfNoise())
+      task.release()
+      await until(() => {
+        expect(colorOf(construct)).toBe('done')
+      })
+      await barrier(construct)
+      expect(calls).toEqual([])
+
+      await install(noiseOf('2.0.0', 3))
+      await save('Count.ts', countOfNoise('again'))
+      await until(() => {
+        expect(calls).toEqual([['noise']])
+      })
+    },
+  )
+
   it('calls onLoaded for a load before the launch resolves', { timeout: TEST_MS }, async () => {
     await makeProject()
     const opened = await open({ holdServing: (construct) => loadIn(construct, `// early\n${COUNT_PLAIN}`) })

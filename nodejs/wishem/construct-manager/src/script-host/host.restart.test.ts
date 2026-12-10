@@ -239,6 +239,45 @@ describe('the restart of the script host', () => {
     TEST_MS,
   )
 
+  const CRC = { name: 'crc', side: 'workbench' as const, code: 'export default 1\n' }
+
+  /**
+   * Starts with `png`, so that the process reads each slot. Adds `crc` 1.0.0, takes the scan of a script change, and then changes `crc` to 2.0.0.
+   * The scan of the first change is the only point that records the base: no call of `missingPackages()` before.
+   */
+  const changeAfterScan = async () => {
+    const { root, folder, write } = await layout(code(1))
+    await addPackage(root, PNG)
+    const run = await open(folder, { readPathsLimit: 1 })
+    await addPackage(root, CRC)
+    await write(code(2))
+    await run.take(2)
+    await rm(join(root, 'workbench', 'node_modules', 'crc'))
+    await addPackage(root, { ...CRC, version: '2.0.0' })
+    return run
+  }
+
+  it(
+    'takes the base version of a package that an install added from the scan of the process',
+    async () => {
+      const { host } = await changeAfterScan()
+      expect(host.missingPackages()).toEqual(['crc'])
+    },
+    TEST_MS,
+  )
+
+  it(
+    'gives a new process its own base versions',
+    async () => {
+      const run = await changeAfterScan()
+      const next = await run.restart()
+      run.reload(next)
+      next.commit()
+      expect(run.host.missingPackages()).toEqual([])
+    },
+    TEST_MS,
+  )
+
   it(
     'names no missing package for a folder that is not in a project',
     async () => {
