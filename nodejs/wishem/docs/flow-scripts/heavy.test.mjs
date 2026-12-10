@@ -94,14 +94,16 @@ const runHeavy = (command, env = {}, onStart = () => {}, [file, ...lead] = [proc
   new Promise((resolve) => {
     const folder = mkdtempSync(join(base, 'run-'))
     const { WISHEM_UI_GATE: _gate, ...inherited } = process.env
+    const { cwd, ...extra } = env
     const child = spawn(file, [...lead, heavy, ...command], {
+      cwd,
       env: {
         ...inherited,
         WISHEM_LOCK_DIR: folder,
         WISHEM_STATE_DIR: join(folder, 'missing-state'),
         WISHEM_HEAVY_TIMEOUT_MS: '1500',
         WISHEM_HEAVY_KILL_MS: '500',
-        ...env,
+        ...extra,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -736,14 +738,35 @@ test('a timer that fires on time writes no stopped row', async () => {
 })
 
 /** Runs `echo <words>` through heavy.mjs with a limits.json. Gives the output and the exit code. */
-const withLimits = async (words, limits, env = {}) => {
+const cgroupAt = (percent) => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  writeFileSync(join(cgroup, 'memory.max'), '1000\n')
+  writeFileSync(join(cgroup, 'memory.stat'), `anon ${percent * 10}\nshmem 0\nfile 5000\n`)
+  return cgroup
+}
+
+const withLimits = async (words, limits, env = {}, run = ['echo']) => {
   const state = mkdtempSync(join(base, 'state-'))
   if (limits !== undefined) {
     mkdirSync(join(state, 'control'))
     writeFileSync(join(state, 'control/limits.json'), JSON.stringify(limits))
   }
-  const result = await runHeavy(['echo', ...words], { WISHEM_STATE_DIR: state, ...env })
+  const result = await runHeavy([...run, ...words], {
+    WISHEM_STATE_DIR: state,
+    WISHEM_CGROUP_DIR: cgroupAt(10),
+    ...env,
+  })
   return { ...result, state }
+}
+
+/** A folder with a root package.json and a fake `pnpm` that prints its arguments. */
+const rootFolder = () => {
+  const folder = mkdtempSync(join(base, 'root-'))
+  const scripts = { lint: 'turbo run lint', test: 'turbo run test', plain: 'vitest run' }
+  writeFileSync(join(folder, 'package.json'), JSON.stringify({ scripts }))
+  mkdirSync(join(folder, 'bin'))
+  writeFileSync(join(folder, 'bin/pnpm'), '#!/bin/sh\necho "$@"\n', { mode: 0o755 })
+  return { cwd: folder, PATH: `${join(folder, 'bin')}:${process.env.PATH}` }
 }
 
 test('a turbo command gets --concurrency from testWorkers, and 1 for lint and typecheck', async () => {
@@ -776,12 +799,12 @@ test('the flag of a turbo command stands before --', async () => {
   assert.match(output, /run test --concurrency=2 -- vitest --x/)
 })
 
-test('a slot run exits 75 while the anon share is at or above stops.anonPct, and runs below it', async () => {
+test('a slot run exits 75 while the anon memory is at or above stops.anonPct, and runs below it', async () => {
   const cgroup = mkdtempSync(join(base, 'cgroup-'))
   const attempt = async (anon, anonPct = 80) => {
     writeFileSync(join(cgroup, 'memory.max'), '1000\n')
     writeFileSync(join(cgroup, 'memory.stat'), `anon ${anon - 100}\nshmem 100\nfile 5000\n`)
-    return withLimits(['ran'], { stops: { anonPct } }, { WISHEM_CGROUP_DIR: cgroup })
+    return withLimits(['ran'], { stops: { anonPct } }, { WISHEM_CGROUP_DIR: cgroup, WISHEM_HEAVY_WAIT_MS: '600' })
   }
   const stopped = await attempt(800)
   assert.equal(stopped.code, 75, stopped.output)
@@ -793,4 +816,32 @@ test('a slot run exits 75 while the anon share is at or above stops.anonPct, and
   assert.equal(below.code, 0, below.output)
   assert.match(below.output, /^ran$/m)
   assert.equal((await attempt(850, 90)).code, 0)
+})
+
+test('a slot run waits for the anon memory to go below stops.anonPct, then runs', async () => {
+  const cgroup = cgroupAt(90)
+  const lower = setTimeout(() => {
+    writeFileSync(join(cgroup, 'memory.stat'), 'anon 100\nshmem 0\nfile 5000\n')
+  }, 1_000)
+  try {
+    const result = await withLimits(['ran'], { stops: { anonPct: 80 } }, { WISHEM_CGROUP_DIR: cgroup })
+    assert.equal(result.code, 0, result.output)
+    assert.match(result.output, /^ran$/m)
+  } finally {
+    clearTimeout(lower)
+  }
+})
+
+test('a root pnpm script that starts turbo gets --concurrency, a package script gets none', async () => {
+  const { cwd, PATH } = rootFolder()
+  const run = (words) => withLimits(words, { testWorkers: 3 }, { cwd, PATH }, ['pnpm'])
+  const lint = await run(['lint', '--filter', 'a', '--filter', 'b'])
+  assert.equal(lint.code, 0, lint.output)
+  assert.match(lint.output, /lint --filter a --filter b --concurrency=1/)
+  const test = await run(['run', 'test'])
+  assert.match(test.output, /run test --concurrency=3/)
+  const filtered = await run(['--filter', 'a', 'lint'])
+  assert.doesNotMatch(filtered.output, /--concurrency/)
+  const plain = await run(['plain'])
+  assert.doesNotMatch(plain.output, /--concurrency/)
 })

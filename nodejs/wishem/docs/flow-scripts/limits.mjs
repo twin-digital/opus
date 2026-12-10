@@ -1,5 +1,5 @@
 // The numbers of the owner: `control/limits.json` of the state folder, with the values of this file as the defaults.
-// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
+// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots, `stops.anonPct`, and `testWorkers`), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
