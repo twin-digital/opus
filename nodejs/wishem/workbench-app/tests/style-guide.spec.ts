@@ -13,6 +13,7 @@ const groups = [
   'long-lists',
   'run',
   'tabs',
+  'menu',
   'tables',
   'problems',
   'type-panel',
