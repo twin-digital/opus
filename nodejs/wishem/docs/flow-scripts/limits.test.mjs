@@ -109,7 +109,7 @@ test('a flow file that is not readable, or that has no number, gives one line', 
   assert.deepEqual(flowDifferences(DEFAULT_LIMITS, undefined), [
     'DIFFERS: autonomous-flow.md is not readable, and no number was compared',
   ])
-  const lines = flowDifferences(DEFAULT_LIMITS, 'At most 3 subagents work at one time on the implementation of changes')
+  const lines = flowDifferences(DEFAULT_LIMITS, 'The owner set 3 implementation slots')
   assert.equal(lines.length, FLOW_NUMBERS.length - 1)
   assert.equal(
     lines[0],

@@ -504,7 +504,7 @@ One call ends after about 240 seconds (`callLimitMs`). When the designer has not
 
 ## The tool playTest
 
-`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, and `stepWaitMs` are for tests.
+`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, `stepWaitMs`, and `runAllLimitMs` are for tests.
 
 The construct has the ID `play-test-<n>` (`n` counts from 1 for each tool server), the authored product model, the byte index of the product, no clock, and no task runner. The input port of the steps has the wish ID.
 
@@ -586,7 +586,7 @@ A kept play-test is the file `tests/<name>.playtest.json` of the code part of th
 - `removePlayTest { name }` sends one input with the value `null` and gives `{ name, removed: true }`. A name that is not kept gives an error that names it.
 - `listPlayTests {}` gives `{ tests: [{ name, rule }] }` in the order of the names. A file that is not correct gives `{ name, problem }`. It has `readOnlyHint: true`.
 - `readPlayTest { name }` gives `{ name, rule, steps, expect }`, or an error with the problems of the file. It has `readOnlyHint: true`.
-- `runPlayTests { names? }` runs each kept play-test, or each named one, one after the other in the order of the names, with the runner of `playTest` (the same busy error). It gives `{ results: [{ name, pass, failures }] }`. A name that is not kept gives `pass` `false` and the failure `No kept play-test has this name.` A file that is not correct gives `pass` `false` and its problems, and the others run. It has `readOnlyHint: true`.
+- `runPlayTests { names? }` runs each kept play-test, or each named one, one after the other in the order of the names, with the runner of `playTest` (the same busy error). It gives `{ results: [{ name, pass, failures }], notRun }`. One call has a total limit of 240 seconds (`RUN_PLAY_TESTS_LIMIT_MS`). The call always handles the first name. Before each next name, when the limit is reached, it starts no more runs, and `notRun` holds the names that it did not handle, in the order of the names. `notRun` is `[]` when the call handled each name. The agent calls again with `names` set to `notRun`. `runAllLimitMs` of `PlayTestOptions` sets the limit for tests. A name that is not kept gives `pass` `false` and the failure `No kept play-test has this name.` A file that is not correct gives `pass` `false` and its problems, and the others run. It has `readOnlyHint: true`.
 
 One undo of the wish restores the files of `tests/` that the wish changed.
 

@@ -3,11 +3,11 @@
  * Runs steps 2 to 13 of the test guide of the change 1615-select-pushes-shared-image-fields with real processes and the
  * in-process fake image service. The calls of the topic `generators` go to the tool server, the clicks, the dropped items, and the
  * rewinds are link inputs, a new hub replays the record, and the workbench stops and starts again.
- * Limits: the start 24 s (expected 8 s), 11 calls of 4 s (under 1 s), the reload 6 s (2 s), 10 field writes of 4 s (1 s),
- * 4 ends of `generate` of 8 s (2 s), 8 tasks of `Latest` of 8 s (2 s), 2 failed `generate` of 8 s (2 s), out of
+ * Limits: the start 24 s (expected 8 s), 11 calls of 4 s (under 1 s), the reload 6 s (2 s), 12 field writes of 4 s (1 s),
+ * 4 ends of `generate` of 8 s (2 s), 8 tasks of `Latest` of 8 s (2 s), 3 failed `generate` of 8 s (2 s), out of
  * date 4 s (1 s), 2 rewinds of 4 s (1 s), the replay 12 s (3 s), the stop before the restart 15 s (3 s), the restart
  * 24 s (8 s), the product state file 4 s (1 s), the last stop 15 s (3 s), and no process 10 s (1 s).
- * The sum is 318 s, and the test timeout is 360 s.
+ * The sum is 334 s, and the test timeout is 360 s.
  * Each `guide.until` in a `within` has a shorter limit, so that a hang shows the last terminal lines.
  */
 import { execFile } from 'node:child_process'
@@ -70,6 +70,7 @@ const BLUE = 'a small blue fox'
 const GREEN = 'a small green fox'
 const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
 const BATCH_NOT_VALID = 'The batch size is not an integer from 1 to 8.'
+const LIST_NOT_VALID = 'The list setting is not "this batch" or "all".'
 
 interface Item {
   image: string
@@ -574,21 +575,31 @@ describe('the test guide: the example of the topic generators', () => {
       expect(assetIds(replayed.product as Model)).toEqual([P])
       requests(8)
 
-      // Step 13: a batch size that is not valid fails before a request, and writes nothing.
-      await setField(G, F_BATCH, 9)
+      // Step 12b: a list setting that is not valid fails before a request, and writes nothing.
       const state = () => ({
         generator: fieldsOf(G),
         latest: fieldsOf(L),
         product: productOf(),
         assets: assetIds(storeOf()),
       })
+      await setField(G, F_LIST, 'some')
+      const beforeList = state()
+      await generate(`failed: ${LIST_NOT_VALID}`, 1)
+      expect(entryOf(G)).toMatchObject({ status: 'failed', error: LIST_NOT_VALID })
+      expect(state()).toEqual(beforeList)
+      requests(8)
+      await setField(G, F_LIST, 'this batch')
+      expect(fieldsOf(G)[F_LIST]).toBe('this batch')
+
+      // Step 13: a batch size that is not valid fails before a request, and writes nothing.
+      await setField(G, F_BATCH, 9)
       const before = state()
       await generate(`failed: ${BATCH_NOT_VALID}`, 1)
       expect(entryOf(G)).toMatchObject({ status: 'failed', error: BATCH_NOT_VALID })
       expect(state()).toEqual(before)
       requests(8)
-      // This `generate` bounds the rewinds: its task is the one task that started after them.
-      expect(startedTasks()).toHaveLength(startedBefore + 1)
+      // The two `generate` after the rewinds (the list setting `some` and the batch size 9) are the tasks that started after them.
+      expect(startedTasks()).toHaveLength(startedBefore + 2)
 
       // The stop, and the start with the same folders. No task starts.
       const firstLines = guide.lines
