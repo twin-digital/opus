@@ -415,6 +415,7 @@ const forkConstruct = (
   startReaper(child.pid)
   let finished = false
   let failedSend = false
+  let killed = false
   let endReason: string | undefined
   const closed = new Promise<string>((resolve) => {
     child.once('close', (code, signal) => {
@@ -458,6 +459,7 @@ const forkConstruct = (
   const killFor = (reason: string) => {
     endReason ??= reason
     if (!finished) {
+      killed = true
       child.kill('SIGKILL')
     }
   }
@@ -533,9 +535,9 @@ const forkConstruct = (
     get finished() {
       return finished
     },
-    // True from the end of the process, and from an error that kills it.
+    // True from the end of the process, and from a kill.
     get ended() {
-      return finished || failedSend
+      return finished || failedSend || killed
     },
     startMessage: (extra: { restart?: true } = {}) => ({
       t: 'start',
