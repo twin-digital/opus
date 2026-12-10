@@ -29,6 +29,7 @@ const stage = (page: Page) => run(page).getByRole('region', { name: 'Stage' })
 const status = (page: Page) => run(page).getByRole('status', { name: 'Run state' })
 const control = (page: Page, name: string) =>
   run(page).getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
+const ready = (page: Page, name: string) => expect(control(page, name)).not.toHaveAttribute('aria-disabled', 'true')
 const dock = (page: Page) => page.getByRole('complementary', { name: 'Wishes' })
 const wishBox = (page: Page) => dock(page).getByRole('textbox', { name: 'Wish' })
 const shown = (page: Page) => stage(page).locator('p', { hasText: /^x / })
@@ -100,6 +101,10 @@ test('the keys press the run controls at each place of the page', async ({ page 
   let presses = 0
   const ctrlP = async () => {
     presses += 1
+    // The control that Ctrl+P presses depends on the status.
+    const label = { Stopped: 'Run', Running: 'Pause', Paused: 'Resume' }[(await status(page).textContent()) ?? '']
+    expect(label).toBeDefined()
+    await ready(page, label ?? 'Run')
     await keyPress(page, 'Control+p')
   }
 
@@ -128,6 +133,7 @@ test('the keys press the run controls at each place of the page', async ({ page 
   await expect.poll(() => tickOf(page)).toBeGreaterThan(running)
 
   // AC 2: Ctrl+Shift+P stops the product.
+  await ready(page, 'Stop')
   await keyPress(page, 'Control+Shift+P')
   await expect(status(page)).toHaveText('Stopped')
   await expect(control(page, 'Run')).toBeVisible()
@@ -139,8 +145,10 @@ test('the keys press the run controls at each place of the page', async ({ page 
   await ctrlP()
   await expect(status(page)).toHaveText('Paused')
   const paused = await tickOf(page)
+  await ready(page, 'Step')
   await keyPress(page, 'F10')
   await expect.poll(() => tickOf(page)).toBe(paused + 1)
+  await ready(page, 'Step back')
   await keyPress(page, 'Control+F10')
   await expect.poll(() => tickOf(page)).toBe(paused)
 
@@ -186,6 +194,7 @@ test('the keys press the run controls at each place of the page', async ({ page 
 
   // A free place: Ctrl+Shift+P stops the product.
   await leaveFocus(page)
+  await ready(page, 'Stop')
   await keyPress(page, 'Control+Shift+P')
   await expect(status(page)).toHaveText('Stopped')
 
@@ -208,6 +217,7 @@ test('each button names its key', async ({ page }) => {
 
   await expect(status(page)).toHaveText('Stopped')
   await names('Run', 'Run (Ctrl+P)', 'Control+P')
+  await ready(page, 'Run')
   await keyPress(page, 'Control+p')
   await expect(status(page)).toHaveText('Running')
   await names('Pause', 'Pause (Ctrl+P)', 'Control+P')
@@ -215,6 +225,7 @@ test('each button names its key', async ({ page }) => {
   await expect(control(page, 'Step')).toHaveAttribute('aria-disabled', 'true')
   await names('Step', 'Step (F10)', 'F10')
   await names('Step back', 'Step back (Ctrl+F10)', 'Control+F10')
+  await ready(page, 'Pause')
   await keyPress(page, 'Control+p')
   await expect(status(page)).toHaveText('Paused')
   await expect(control(page, 'Step')).not.toHaveAttribute('aria-disabled', 'true')
@@ -222,6 +233,7 @@ test('each button names its key', async ({ page }) => {
   await names('Stop', 'Stop (Ctrl+Shift+P)', 'Control+Shift+P')
   await names('Step', 'Step (F10)', 'F10')
   await names('Step back', 'Step back (Ctrl+F10)', 'Control+F10')
+  await ready(page, 'Stop')
   await keyPress(page, 'Control+Shift+P')
   await expect(status(page)).toHaveText('Stopped')
 })
