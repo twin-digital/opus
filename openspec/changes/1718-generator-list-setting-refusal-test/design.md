@@ -44,7 +44,7 @@ The step cannot go after step 13. Step 13 leaves the batch size 9, and the scrip
 4. Call `generate` with the end `failed: <LIST_NOT_VALID>` and the run count 1. The new constant `LIST_NOT_VALID = 'The list setting is not "this batch" or "all".'` goes next to `BATCH_NOT_VALID`. The run count is 1: this is the first `failed: <list text>` line of the terminal.
 5. `expect(entryOf(G)).toMatchObject({ status: 'failed', error: LIST_NOT_VALID })`.
 6. `expect(state()).toEqual(beforeList)` and `requests(8)`.
-7. `await setField(G, F_LIST, 'this batch')`. Step 13 then has a valid list setting, so the batch size is the one value that is not valid in step 13.
+7. `await setField(G, F_LIST, 'this batch')` and `expect(fieldsOf(G)[F_LIST]).toBe('this batch')`. Step 13 then has a valid list setting, so the batch size is the one value that is not valid in step 13.
 
 ### D3: The count of the started tasks
 
@@ -56,9 +56,9 @@ The step adds 2 field writes of 4 s and 1 failed `generate` of 8 s. In the heade
 
 ## Rules of the tests
 
-- The implementer shows the failing run before the commit: remove the `if (list ...)` block from the `ts` block of `nodejs/wishem/agent/guide/generators.md`, run the test, and record the failure (the task of the generator ends `ended`, or the service logs a ninth request). Then put the block back. `git diff nodejs/wishem/agent` is empty at the commit.
+- The implementer shows the failing run before the commit: remove the `if (list ...)` block from the `ts` block of `nodejs/wishem/agent/guide/generators.md`, run the test, and record the failure (expected: `timeout: generate`, because the task ends `ended` and the service logs more requests). Then put the block back. `git diff nodejs/wishem/agent` is empty at the commit.
 - Run the test with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts`. The test starts real processes. It is not a `test:ui` test and runs no Playwright.
-- Run the test three times and report the three passes.
+- Run the test 5 times: 3 plain runs with the command above, and 2 runs with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node nodejs/wishem/docs/flow-scripts/under-load.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts`. Report the result line of each run.
 
 ## Package Impact
 
