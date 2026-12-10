@@ -12,6 +12,9 @@ Apply of #1904. Branch `1904-apply`. Sublead: sonnet.
 - [x] Task 1: done, review 0C 0I 2M (deferred), commit 88a9f835c
 - [x] Task 2: done, review 0 findings
 - [x] Task 3: done, review 0 findings
-- [ ] Task 4: not started
+- [x] Task 4: done, review 0C 0I 1M (deferred)
 
 ## Log
+
+- UI tests: not run: UI run (the gate runner runs them).
+- Draft pull request: #1960.
