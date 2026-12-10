@@ -204,7 +204,7 @@ A file of the product scripts with a fault does not stop the workbench. The tab 
 
 20. Open that address and select `Problems`, before a click on Run. Result: one row `Error`, the message `the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected`, the file `Count.ts`, and the thing `Script Count · Counter`. The tab shows `1 error`. No text holds `$D`. Branch result: the row has these fields (program, and the browser test, step 1).
 
-21. Press Run. Result: the run tool shows `Failed` and the message `Count.ts: the code file cannot be loaded: ...`. Select `Wishes`, then `Problems`: each tab works, and the app bar and the product panel take a click. The row stays. Branch result: `play` was `failed` with that message, the row stayed, and the two tabs worked (browser test, step 2). The click on the app bar and on the product panel was not run by a program.
+21. Press Run. Result: the run tool shows `Failed` and the message `Count.ts: the code file cannot be loaded: ...`. Select `Wishes`, then `Problems`: each tab works, and the app bar and the product panel take a click. The row stays. Branch result: `play` was `failed` with that message, the row stayed, and the two tabs worked (browser test, step 2). The browser test also clicked the app bar (the title opens its field and Enter closes it) and the product panel (the first entity becomes the current one).
 
 22. Correct the file in a second terminal, with the same `D`:
 

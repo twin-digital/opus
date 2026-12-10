@@ -43,11 +43,11 @@ test.afterEach(async () => {
   await reset()
 })
 
-// goto 4, 2 saves of 5, rows 5, run 3, status 3, tabs 3 + 3, count 3, beforeEach 11, afterEach 11: 60 seconds.
+// goto 4, 2 saves of 5, rows 5, run 3, status 3, tabs 3 + 3, title 3 + 3, entity 3 + 3, count 3, beforeEach 11, afterEach 11: 72 seconds.
 test('steps 1 to 3: a syntax error shows a row before Run, Run fails, and a correct file clears the panel', async ({
   page,
 }) => {
-  test.setTimeout(75_000)
+  test.setTimeout(90_000)
   const original = await readFile(ORIGINAL_COUNT, 'utf8')
   try {
     await page.goto('/')
@@ -73,6 +73,15 @@ test('steps 1 to 3: a syntax error shows a row before Run, Run fails, and a corr
     await open(page, 'Problems')
     await expect(rows(page)).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeVisible()
+    // The app bar takes a click: the title opens its field, and Enter with the same text closes it.
+    await page.getByRole('banner').getByRole('heading').click({ timeout: WAIT.timeout })
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeHidden()
+    // The product panel takes a click: the first entity is the current one.
+    const entity = page.getByRole('navigation', { name: 'Entities' }).getByRole('button').first()
+    await entity.click({ timeout: WAIT.timeout })
+    await expect(entity).toHaveAttribute('aria-current', 'true')
 
     // Step 3: a correct file clears the panel, with no reload.
     await page.evaluate(() => {
