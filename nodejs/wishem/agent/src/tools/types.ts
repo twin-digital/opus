@@ -163,6 +163,10 @@ export interface PlayTestOptions {
    * For tests only: the limit of the wait for one input, in ms. Default 5000.
    */
   stepWaitMs?: number
+  /**
+   * For tests only: the total limit of one call of `runPlayTests`, in ms from its start. Default 240000.
+   */
+  runAllLimitMs?: number
 }
 
 /**

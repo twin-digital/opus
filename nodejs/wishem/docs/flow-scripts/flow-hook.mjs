@@ -268,10 +268,13 @@ const decide = async (input) => {
   pending = null
   // The check is the last step that can refuse: it adds the sheet row.
   let checked = null
-  if (input.agent_id === undefined && (await import('./limits.mjs')).gateOn('hookCheck')) {
+  const isLead = input.agent_id === undefined
+  const logger = isLead ? (await import('./logger-check.mjs')).ensureLogger() : ''
+  if (isLead && (await import('./limits.mjs')).gateOn('hookCheck')) {
     pending = 'hookCheck'
     const result = await dispatchCheck(call, role, ROLE_MODELS[role])
-    if (result.refused !== undefined) return deny(result.refused)
+    if (result.refused !== undefined)
+      return deny(logger === '' ? result.refused : `${result.refused}. ${logger} Dispatch again in about 10 s.`)
     checked = result.line
     pending = null
   }
@@ -287,6 +290,7 @@ const decide = async (input) => {
   // The due lines and the mail are for the lead agent, not for a subagent that starts an agent.
   if (input.agent_id === undefined) {
     lines.push(...(await import('./due.mjs')).dueLines(true))
+    if (logger !== '') lines.push(logger)
     const mail = (await import('./mail-lib.mjs')).mailLine('lead')
     if (mail !== '') lines.push(mail)
   }

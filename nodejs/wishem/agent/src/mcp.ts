@@ -318,7 +318,7 @@ const TOOLS = [
   defineTool({
     name: 'runPlayTests',
     description:
-      'Runs the kept play-tests of the product, one after the other, in the order of the names, each in a new construct with no clock, and changes nothing in the project. Give names to run only some. Gives one result for each: name, pass, and failures. A name that is not kept, and a file that is not correct, give pass false.',
+      'Runs the kept play-tests of the product, one after the other, in the order of the names, each in a new construct with no clock, and changes nothing in the project. Give names to run only some. Gives one result for each: name, pass, and failures. A name that is not kept, and a file that is not correct, give pass false. One call ends after about 240 seconds: it starts no new play-test after that time. The result has notRun, the names that the call did not run. When notRun is not empty, call again with names set to notRun.',
     schema: runPlayTestsSchema,
     run: runPlayTests,
     readOnly: true,

@@ -1404,6 +1404,16 @@ When the earlier process ended before or during the restart, the construct manag
 - **WHEN** a test kills the earlier process after a new process fails
 - **THEN** the terminal shows the line with `The earlier process ended.`, and the construct is `failed`
 
+#### Scenario: The thaw start limit kills the earlier process
+
+- **WHEN** the earlier process does not serve again in the start limit after `thaw`, the construct manager kills it, and a `serving` message of the earlier process arrives before its end
+- **THEN** the result of the restart has `ended`, the terminal shows the line with `The earlier process ended.`, and the construct is `failed`
+
+#### Scenario: The earlier process answers thaw with failed
+
+- **WHEN** the earlier process answers `thaw` with `failed` after a new process fails, and the construct manager kills it
+- **THEN** the result of the restart has `ended`, the terminal shows the line with `The earlier process ended.`, and the construct is `failed`
+
 ### Requirement: A load after a failed restart of a product construct tries again
 
 A load from a save in the earlier process, after the restart starts or after it fails, SHALL try again. A save while the earlier process is frozen SHALL wait for the next save.

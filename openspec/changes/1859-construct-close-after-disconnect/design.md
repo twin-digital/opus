@@ -108,7 +108,7 @@ No dependent changes behavior: no production code calls `disconnect()`.
 - `src/task-process.ts` (fork with piped stdio and IPC) and `src/script-host/worker.ts` (fork with IPC) also wait for `close`. They have the same exposure if code calls `disconnect()` on their child. Not in scope (R-006); report only.
 - `nodejs/wishem/agent/tests/fake-claude.mjs` calls `child.disconnect()` on its child. It does not wait for `close`, so it is not affected.
 - The Node.js behavior is possibly an upstream bug. A report to Node.js is not in scope.
-- #1858 (Bug, open): not fixed by this change; `finished` still becomes true only at the end of the process, so the window stays. In this window, the start limit of `thaw` kills the earlier process, and `move()` can read `finished` as `false`.
+- #1858 (Bug, fixed in #1942): the restart gives `ended` when the start limit of `thaw` kills the earlier process. This change does not touch that path. The two tests of #1858 are in `src/launchers.restart.test.ts`.
 - A parent-side `kill()` followed by `disconnect()` also gives no `close`. `childEnded` covers this sequence too.
 - #1877 (open) and #1832 (open) name callers in `launchers.ts` (the restart base of a package version). Their behavior is different, and this change does not affect them.
 
