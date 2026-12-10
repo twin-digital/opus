@@ -504,7 +504,7 @@ One call ends after about 240 seconds (`callLimitMs`). When the designer has not
 
 ## The tool playTest
 
-`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, and `stepWaitMs` are for tests.
+`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, `stepWaitMs`, and `runAllLimitMs` are for tests.
 
 The construct has the ID `play-test-<n>` (`n` counts from 1 for each tool server), the authored product model, the byte index of the product, no clock, and no task runner. The input port of the steps has the wish ID.
 

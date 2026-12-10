@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { inProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
 import {
   connect,
@@ -13,6 +13,7 @@ import {
   within,
 } from '../test-support.js'
 import type { Connection, Fixture } from '../test-support.js'
+import { RUN_PLAY_TESTS_LIMIT_MS } from './kept-play-tests.js'
 import { newWishId } from '../wish-id.js'
 
 const TEST_MS = 60_000
@@ -39,6 +40,7 @@ let connection: Connection | undefined
 let tests: string | undefined
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   try {
     if (connection !== undefined) {
       await within(connection.close(), WAIT_MS).catch(() => undefined)
@@ -182,4 +184,48 @@ describe('runPlayTests', () => {
       { names: ['c-passes:true'], notRun: [] },
     ])
   }, 60_000)
+
+  it(
+    'stops when the time used equals the limit, and not before the default limit',
+    async () => {
+      const files = {
+        'a-passes.playtest.json': PASSES,
+        'b-passes.playtest.json': PASSES,
+      }
+      const names = (result: { results?: Item[] }) => (result.results ?? []).map((item) => item.name)
+      const equal = await open(files, 0)
+      vi.spyOn(performance, 'now').mockReturnValue(5000)
+      const stopped = await equal()
+      expect(names(stopped)).toEqual(['a-passes'])
+      expect(stopped.notRun).toEqual(['b-passes'])
+      vi.restoreAllMocks()
+      await connection?.close()
+      await fixture?.stop()
+      await rm(tests ?? '', { recursive: true, force: true })
+
+      const slow = await open(files)
+      const real = performance.now.bind(performance)
+      const clockOf = (extraMs: number) => {
+        let calls = 0
+        return () => {
+          if (!(new Error().stack ?? '').includes('kept-play-tests')) {
+            return real()
+          }
+          calls += 1
+          return real() + (calls === 1 ? 0 : extraMs)
+        }
+      }
+      expect(RUN_PLAY_TESTS_LIMIT_MS).toBe(240_000)
+      vi.spyOn(performance, 'now').mockImplementation(clockOf(RUN_PLAY_TESTS_LIMIT_MS - 5000))
+      const inside = await slow()
+      expect(names(inside)).toEqual(['a-passes', 'b-passes'])
+      expect(inside.notRun).toEqual([])
+      vi.restoreAllMocks()
+      vi.spyOn(performance, 'now').mockImplementation(clockOf(RUN_PLAY_TESTS_LIMIT_MS))
+      const outside = await slow()
+      expect(names(outside)).toEqual(['a-passes'])
+      expect(outside.notRun).toEqual(['b-passes'])
+    },
+    TEST_MS,
+  )
 })
