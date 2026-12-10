@@ -87,6 +87,8 @@ The test starts the page server and the sample construct, and opens the page in 
 
 The browser runs in the pinned Playwright image in Docker, so the test needs Docker. When `docker info` fails, the command ends with exit code 1 and a message about Docker. The pull request checks run the same test.
 
+With no `CI` variable, a run compares no screenshot with a baseline (`ignoreSnapshots` in `playwright.config.ts`). It still checks the behavior: the canvas after one step differs from the canvas before it, the canvas after the wait while paused equals the canvas after the step, and the canvas changes after the space key. With `CI` set (the pull request checks), the run also compares the canvas with `tick-0.png` and `tick-1.png`.
+
 | Command                                                     | Effect                              |
 | ----------------------------------------------------------- | ----------------------------------- |
 | `pnpm --filter @thrashplay/wishem-pixi-page test:ui`        | Runs the test against the baselines |
@@ -103,9 +105,9 @@ Each run selects the ports `<page>` and `<hub>` (`runPorts` in `playwright.confi
 The test does these steps:
 
 1. It opens the page and waits for `data-ready` on the canvas and for the status "Connected (link 1)".
-2. It compares the canvas with `tick-0.png` (blue).
-3. It presses the period key. The canvas must match `tick-1.png` (red), and must differ from tick 0.
-4. It waits 1500 milliseconds. The canvas must still match `tick-1.png`, because the time is paused.
+2. It waits until the canvas is stable. With `CI` set, it compares the canvas with `tick-0.png` (blue).
+3. It presses the period key. The canvas must differ from tick 0. With `CI` set, it must also match `tick-1.png` (red).
+4. It waits 1500 milliseconds. The canvas must still equal the canvas of step 3, because the time is paused. With `CI` set, it must also match `tick-1.png`.
 5. It presses the space key. The canvas must change.
 
 The reconnect test closes the construct and starts a new one on the same port. The status line must show "Connected (link 2)" with no reload of the page.
