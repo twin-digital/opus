@@ -1,6 +1,6 @@
 // Starts resource-log.mjs again when a state folder that has a resource log has no logger process.
 import { spawn } from 'node:child_process'
-import { appendFileSync, closeSync, existsSync, openSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, openSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { DEFAULT_STATE_DIR, STATE_DIR } from './state-dir.mjs'
 
@@ -21,8 +21,15 @@ export const loggerRuns = (stateDir = STATE_DIR) =>
     if (!/^\d+$/.test(pid) || Number(pid) === process.pid) return false
     const [, file] = readProc(pid, 'cmdline')
     if (file === undefined || basename(file) !== 'resource-log.mjs') return false
-    const own = readProc(pid, 'environ').find((entry) => entry.startsWith('WISHEM_STATE_DIR='))
-    return resolve(own?.slice('WISHEM_STATE_DIR='.length) ?? DEFAULT_STATE_DIR) === resolve(stateDir)
+    const environ = readProc(pid, 'environ')
+    if (environ.length === 0) return false
+    const own = environ.find((entry) => entry.startsWith('WISHEM_STATE_DIR='))
+    if (own === undefined) return resolve(DEFAULT_STATE_DIR) === resolve(stateDir)
+    try {
+      return resolve(readlinkSync(`/proc/${pid}/cwd`), own.slice('WISHEM_STATE_DIR='.length)) === resolve(stateDir)
+    } catch {
+      return false
+    }
   })
 
 const startLogger = (outFile) => {

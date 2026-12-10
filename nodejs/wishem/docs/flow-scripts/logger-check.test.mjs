@@ -84,6 +84,13 @@ test('a foreign process that holds the path does not hide a stopped logger', asy
   })
   children.push(runner)
   await once(runner, 'spawn')
+  // Same state folder in the environment, the path in a later argument.
+  const same = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)', 'x', `${dir}/resource-log.mjs`], {
+    env: { ...process.env, WISHEM_STATE_DIR: dir },
+    stdio: 'ignore',
+  })
+  children.push(same)
+  await once(same, 'spawn')
   await holder(other, 'resource-log.mjs', other)
   assert.equal(loggerRuns(dir), false)
   assert.equal(loggerRuns(other), true)
