@@ -6,7 +6,7 @@ Note: `design.md` named #1858 as open. #1942 fixed it. The line "Other work and 
 
 UI tests: not run: UI run (a later gate runner runs them). This change has none.
 
-| Task | Status | Notes |
-| ---- | ------ | ----- |
-| T1   | todo   |       |
-| T2   | todo   |       |
+| Task | Status | Notes                                        |
+| ---- | ------ | -------------------------------------------- |
+| T1   | done   | review 0 findings; commit of the implementer |
+| T2   | todo   |                                              |
