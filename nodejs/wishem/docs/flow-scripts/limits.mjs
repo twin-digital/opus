@@ -81,6 +81,16 @@ export const heavySlotCount = (stateDir = STATE_DIR) => {
   return Math.min(Math.max(base, 1), owner ?? MAX_HEAVY_SLOTS)
 }
 
+/** Returns `testWorkers` of `limits.json` (a whole number of 1 or more), or undefined when it gives none. */
+export const testWorkerCount = (stateDir = STATE_DIR) => {
+  try {
+    const value = JSON.parse(readFileSync(limitsFile(stateDir), 'utf8'))?.testWorkers
+    return Number.isInteger(value) && value >= 1 ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Where `autonomous-flow.md` gives each number: the path in the limits, and a pattern with the number as group 1. */
 export const FLOW_NUMBERS = [
   ['caps.implementers', /At most (\d+) subagents work at one time on the implementation of changes/],

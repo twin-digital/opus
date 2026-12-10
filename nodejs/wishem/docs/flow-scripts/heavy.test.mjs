@@ -734,3 +734,63 @@ test('a timer that fires on time writes no stopped row', async () => {
   assert.equal(rows.length, 1)
   assert.ok(Number(rows[0][3]) >= 1_500)
 })
+
+/** Runs `echo <words>` through heavy.mjs with a limits.json. Gives the output and the exit code. */
+const withLimits = async (words, limits, env = {}) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  if (limits !== undefined) {
+    mkdirSync(join(state, 'control'))
+    writeFileSync(join(state, 'control/limits.json'), JSON.stringify(limits))
+  }
+  const result = await runHeavy(['echo', ...words], { WISHEM_STATE_DIR: state, ...env })
+  return { ...result, state }
+}
+
+test('a turbo command gets --concurrency from testWorkers, and 1 for lint and typecheck', async () => {
+  const limits = { testWorkers: 3 }
+  const concurrency = async (task) => {
+    const { code, output } = await withLimits(['pnpm', 'exec', 'turbo', 'run', task, '--filter', 'a'], limits)
+    assert.equal(code, 0, output)
+    return /--concurrency=(\d+)/.exec(output)?.[1]
+  }
+  assert.equal(await concurrency('test'), '3')
+  assert.equal(await concurrency('build'), '3')
+  assert.equal(await concurrency('lint'), '1')
+  assert.equal(await concurrency('typecheck'), '1')
+  assert.equal(await concurrency('@x/y#lint'), '1')
+})
+
+test('a turbo command with its own --concurrency, and a command that is not turbo, get no flag', async () => {
+  const limits = { testWorkers: 3 }
+  const own = await withLimits(['turbo', 'run', 'test', '--concurrency=7'], limits)
+  assert.equal(own.output.match(/--concurrency/g).length, 1)
+  assert.match(own.output, /--concurrency=7/)
+  const other = await withLimits(['vitest', 'run'], limits)
+  assert.doesNotMatch(other.output, /--concurrency/)
+  const none = await withLimits(['turbo', 'run', 'test'], undefined)
+  assert.doesNotMatch(none.output, /--concurrency/)
+})
+
+test('the flag of a turbo command stands before --', async () => {
+  const { output } = await withLimits(['turbo', 'run', 'test', '--', 'vitest', '--x'], { testWorkers: 2 })
+  assert.match(output, /run test --concurrency=2 -- vitest --x/)
+})
+
+test('a slot run exits 75 while the anon share is at or above stops.anonPct, and runs below it', async () => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  const attempt = async (anon, anonPct = 80) => {
+    writeFileSync(join(cgroup, 'memory.max'), '1000\n')
+    writeFileSync(join(cgroup, 'memory.stat'), `anon ${anon - 100}\nshmem 100\nfile 5000\n`)
+    return withLimits(['ran'], { stops: { anonPct } }, { WISHEM_CGROUP_DIR: cgroup })
+  }
+  const stopped = await attempt(800)
+  assert.equal(stopped.code, 75, stopped.output)
+  assert.match(stopped.output, /anon/)
+  assert.doesNotMatch(stopped.output, /^ran$/m)
+  assert.deepEqual(logRows(stopped.state).at(-1).slice(1, 2), ['busy'])
+  assert.equal((await attempt(900)).code, 75)
+  const below = await attempt(799)
+  assert.equal(below.code, 0, below.output)
+  assert.match(below.output, /^ran$/m)
+  assert.equal((await attempt(850, 90)).code, 0)
+})
