@@ -8,3 +8,9 @@ Plan of #1850. Base: `origin/main` at `281e35ffa`.
 - Ruling: the views folder of a project is `workbench/views/react/` (D1). The issue left this open. The form follows `product/views/react/`, and the start already supports a project views folder. Cost if wrong: one path in one package and in the docs.
 - Ruling: no copy of the built-in views into the project. The page merges the built-in views and the project views (D1).
 - Ruling: `writeViews: false` stays an option of `runWorkbench`. The specs of `code-state` and `start` name the option, not `wishem workbench`.
+
+## Progress
+
+Worktree: `.claude/worktrees/1850-apply`, branch `1850-apply`, base `0280cab26`.
+
+- T1: done, review T1-M1 fixed (text-only), no re-review

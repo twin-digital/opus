@@ -88,6 +88,7 @@ my-game/
   workbench/package.json      the packages of the workbench scripts (none)
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
+  workbench/views/react/      the workbench views of your project (empty)
   product/package.json        the packages of your product scripts (none)
   product/model/definitions/  the component types of your product (Image)
   product/model/state.json    the entities of your product (none)

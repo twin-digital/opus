@@ -53,6 +53,7 @@ export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
   await mkdir(join(staging, 'product', 'scripts'), { recursive: true })
   await mkdir(join(staging, 'product', 'tests'), { recursive: true })
+  await mkdir(join(staging, 'workbench', 'views', 'react'), { recursive: true })
   await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true, filter: withoutStorageFiles })
   await cp(scriptsFolder, join(staging, 'workbench', 'scripts'), { recursive: true, filter: withoutStorageFiles })
   await writeFile(join(staging, 'product', 'model', 'definitions', IMAGE_TYPE_FILE), IMAGE_TYPE)
