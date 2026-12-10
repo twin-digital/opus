@@ -31,7 +31,7 @@ export const ROLE_MODELS = {
 /**
  * The roles that the flow starts with `--delegation` (the line `Check: --delegation --total <n>`): the roles that take no
  * implementer slot. They are the ruling agent (flow/rulings.md), the break-test (flow/break-tests.md), the review roles
- * (plan, flow, final, CI fix, re-review, task, and test review), the gate runner, the audit, a diagnosis run, and the scout
+ * (plan, flow, final, CI fix, re-review, and test review), the gate runner, the audit, a diagnosis run, and the scout
  * (milestones/token-use.md).
  */
 export const DELEGATION_ROLES = [
@@ -42,7 +42,6 @@ export const DELEGATION_ROLES = [
   'final-review',
   'ci-fix-review',
   're-review',
-  'task-review',
   'test-review',
   'gate-runner',
   'audit',

@@ -36,7 +36,7 @@ The path of a change: an opus planner (outline first), one plan review, one fix 
 
 ## The brief head
 
-The first three lines of each brief are these lines. The hooks show the same block when a brief has no valid head.
+The first three lines of each brief are these lines. When a brief has no valid head, the hooks show this block with the Check line of the role: `--delegation --total <n> --row "<row>"` for a delegation role (DELEGATION_ROLES of role.mjs), else the form below.
 
 ```text
 Role: <role>

@@ -12,14 +12,15 @@ test('briefHead() gives the three lines of the default brief head', () => {
   assert.equal(briefHead(), `Role: <role>\nIssue: #<n>\n${IMPLEMENTATION}`)
   assert.equal(briefHead('implementer', 1956), `Role: implementer\nIssue: #1956\n${IMPLEMENTATION}`)
   assert.equal(
-    briefHead('task-review', 1956),
-    'Role: task-review\nIssue: #1956\nCheck: --delegation --total <n> --row "<row>"',
+    briefHead('re-review', 1956),
+    'Role: re-review\nIssue: #1956\nCheck: --delegation --total <n> --row "<row>"',
   )
 })
 
 test('checkLine gives the form of the role', () => {
   assert.equal(checkLine(), IMPLEMENTATION)
   assert.equal(checkLine('implementer'), IMPLEMENTATION)
+  assert.equal(checkLine('task-review'), IMPLEMENTATION)
   assert.equal(checkLine('ruling'), 'Check: --delegation --total <n> --row "<row>"')
   assert.equal(
     checkLine('fable-slot'),
@@ -36,7 +37,6 @@ test('DELEGATION_ROLES are roles that the flow documents with --delegation', () 
     'final-review',
     'ci-fix-review',
     're-review',
-    'task-review',
     'test-review',
     'gate-runner',
     'audit',

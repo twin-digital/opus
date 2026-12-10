@@ -63,10 +63,10 @@ const events = (dir) => {
 }
 /** A call of a task review of #1805 with the given `Check:` line. `check` `null` gives a brief with no such line. */
 const review = (check, fields = {}) => ({
-  subagent_type: 'task-review',
+  subagent_type: 're-review',
   model: 'sonnet',
   description: '#1805 T1 review',
-  prompt: `Role: task-review\nIssue: #1805\n${check === null ? '' : `Check: ${check}\n`}\nReview task 1.\n`,
+  prompt: `Role: re-review\nIssue: #1805\n${check === null ? '' : `Check: ${check}\n`}\nReview task 1.\n`,
   ...fields,
 })
 
@@ -113,11 +113,11 @@ test('the Check line gives the sheet row: the check adds it, and the dispatched 
   assert.equal(result.decision, 'allow')
   assert.match(
     readFileSync(join(dir, 'lead.md'), 'utf8'),
-    /^\| a7 \| #1805 T1 review, "quick" \[task-review sonnet\] \|$/m,
+    /^\| a7 \| #1805 T1 review, "quick" \[re-review sonnet\] \|$/m,
   )
   const [event] = events(dir)
   assert.equal(event.ev, 'dispatched')
-  assert.equal(event.next, '| a7 | #1805 T1 review, "quick" [task-review sonnet] |')
+  assert.equal(event.next, '| a7 | #1805 T1 review, "quick" [re-review sonnet] |')
 })
 
 test('a refused dispatch adds no sheet row', () => {
@@ -135,11 +135,7 @@ test('it refuses a dispatch of the lead agent whose brief has no Check line', ()
     lines[0],
     'flow-hook: dispatch refused: dispatch check: the brief has no line Check. Start the brief with these lines:',
   )
-  assert.deepEqual(lines.slice(1), [
-    'Role: task-review',
-    'Issue: #1805',
-    'Check: --delegation --total <n> --row "<row>"',
-  ])
+  assert.deepEqual(lines.slice(1), ['Role: re-review', 'Issue: #1805', 'Check: --delegation --total <n> --row "<row>"'])
 })
 test('the text for no Check line shows the delegation form for a review role, and <n> when the brief has no issue', () => {
   const dir = state()
@@ -157,7 +153,7 @@ test('the Check line can be in a brief file that the prompt names', () => {
   const dir = state()
   mkdirSync(join(dir, 'briefs'))
   writeFileSync(join(dir, 'briefs/review-1805.md'), 'Check: --delegation --total 9\nReview task 1.\n')
-  const prompt = `Role: task-review\nIssue: #1805\nRead ${join(dir, 'briefs/review-1805.md')}.\n`
+  const prompt = `Role: re-review\nIssue: #1805\nRead ${join(dir, 'briefs/review-1805.md')}.\n`
   assert.match(hook(dir, review(null, { prompt })).reason, /DISPATCH no: total 9 \(cap 9\)$/)
 })
 
@@ -183,7 +179,7 @@ test('it refuses a Check line with an option that the hook gives, and a line tha
   assert.equal(
     usage.reason,
     'flow-hook: dispatch refused: dispatch check: the line Check is not valid: --total is missing.\n' +
-      'A valid line for the role task-review: Check: --delegation --total <n> --row "<row>"',
+      'A valid line for the role re-review: Check: --delegation --total <n> --row "<row>"',
   )
 })
 test('a Check line with faults of both kinds names each fault and shows a valid line', () => {
@@ -201,6 +197,21 @@ test('a Check line with faults of both kinds names each fault and shows a valid 
       'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
   )
   oneRow(dir, 'usage', result)
+})
+test('with no issue in the brief and the description, the fault shows the line Issue to add', () => {
+  const dir = state()
+  const call = {
+    subagent_type: 'implementer',
+    description: 'implement the task',
+    prompt: 'Role: implementer\nCheck: --implementers 0 --total 0 --stability-running 0 --stability-ready 0\n',
+  }
+  const result = hook(dir, call)
+  assert.equal(result.decision, 'deny')
+  assert.equal(
+    result.reason,
+    'flow-hook: dispatch refused: dispatch check: the line Check is not valid: the brief has no line Issue: add the line "Issue: #<issue>" as the second line of the brief.\n' +
+      'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
+  )
 })
 test('the valid line of a delegation role is the delegation form', () => {
   const dir = state()
@@ -232,7 +243,7 @@ test('the hook gives the agent, the role, the model, the owner rule, and the iss
   // A custom agent with no model on the call: the check gets the model of the role.
   const custom = review('--delegation --total 1 --row "| a9 | review |"', { model: undefined })
   assert.equal(hook(dir, custom).decision, 'allow')
-  assert.match(readFileSync(join(dir, 'lead.md'), 'utf8'), /^\| a9 \| review \[task-review sonnet\] \|$/m)
+  assert.match(readFileSync(join(dir, 'lead.md'), 'utf8'), /^\| a9 \| review \[re-review sonnet\] \|$/m)
 })
 
 test('the check reads the labels of the issue of the brief for a work role', () => {
@@ -301,18 +312,18 @@ test('a label read that does not end refuses the dispatch before the time limit 
 
 test('with no Issue line, the issue of the check is the first #<number> of the description', () => {
   const dir = state()
-  const prompt = 'Role: task-review\nCheck: --delegation --total 1 --row "| a7 | review |"\n\nReview task 1.\n'
+  const prompt = 'Role: re-review\nCheck: --delegation --total 1 --row "| a7 | review |"\n\nReview task 1.\n'
   assert.equal(hook(dir, review(null, { prompt })).decision, 'allow')
-  assert.equal(events(dir)[0].next, '| a7 | review [task-review sonnet] |')
+  assert.equal(events(dir)[0].next, '| a7 | review [re-review sonnet] |')
 })
 
 test('with no Issue line, a PR number of the description is not the issue of the check', () => {
   const dir = state()
   const description = 're-review of PR #1826'
-  const row = 'Role: task-review\nCheck: --delegation --total 1 --row "| a7 | review |"\n\nReview.\n'
+  const row = 'Role: re-review\nCheck: --delegation --total 1 --row "| a7 | review |"\n\nReview.\n'
   const refused = hook(dir, review(null, { description, prompt: row }))
   assert.equal(refused.decision, 'deny')
-  const plain = 'Role: task-review\nCheck: --delegation --total 1\n\nReview.\n'
+  const plain = 'Role: re-review\nCheck: --delegation --total 1\n\nReview.\n'
   assert.equal(hook(dir, review(null, { description, prompt: plain })).decision, 'allow')
   assert.ok(!existsSync(join(dir, 'work', 'next')))
   assert.ok(events(dir).every((event) => event.issue === undefined && event.pr === 1826))
@@ -348,7 +359,7 @@ test('an earlier refusal of the hook runs no check', () => {
   const dir = state()
   const result = hook(dir, review('--delegation --total 0 --row "| a7 | review |"', { model: 'opus' }))
   assert.equal(result.decision, 'deny')
-  assert.match(result.reason, /the role task-review \(from the agent task-review\) uses the model sonnet, not opus\./)
+  assert.match(result.reason, /the role re-review \(from the agent re-review\) uses the model sonnet, not opus\./)
   assert.equal(readFileSync(join(dir, 'lead.md'), 'utf8'), SHEET)
 })
 

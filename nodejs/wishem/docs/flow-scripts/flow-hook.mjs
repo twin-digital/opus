@@ -224,7 +224,11 @@ const dispatchCheck = async (call, role, models) => {
         '--agent is an option that the line must not have'
       : `${name} is an option that the hook gives or that the line must not have`,
     ),
-    ...argvFaults(argv),
+    ...argvFaults(argv).map((fault) =>
+      fault === '--issue-number is missing' && issue === undefined ?
+        'the brief has no line Issue: add the line "Issue: #<issue>" as the second line of the brief'
+      : fault,
+    ),
   ]
   if (faults.length > 0)
     return {
