@@ -19,7 +19,8 @@ const sampleScripts = join(import.meta.dirname, '..', '..', 'sample-product', 's
 const START_LIMIT_MS = 30_000
 const PART_LIMIT_MS = 5_000
 const STOP_LIMIT_MS = 45_000
-const GONE_LIMIT_MS = 20_000
+// The check limit is 5 s: only an abort of the check ends the child within this limit. Expected: under 1 s.
+const ABORT_LIMIT_MS = 3_000
 const TEST_TIMEOUT = 120_000
 
 const GOOD = [
@@ -295,7 +296,7 @@ describe('the test guide: a start with a problem of the product scripts', () => 
     expect(alive(pid)).toBe(true)
 
     run.child.kill('SIGINT')
-    await untilGone(pid, GONE_LIMIT_MS)
+    await untilGone(pid, ABORT_LIMIT_MS)
     const code = await Promise.race([run.exit, new Promise((resolve) => setTimeout(resolve, STOP_LIMIT_MS, 'limit'))])
     expect(code).toBe(0)
     expect(alive(pid)).toBe(false)

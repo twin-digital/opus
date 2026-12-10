@@ -284,7 +284,10 @@ await test('the packages of a project, with the installed workbench', async (t) 
         },
         TICK_MS,
       )
-      assert.ok(rows.length >= 1)
+      assert.deepEqual(
+        rows.map((row) => row.file),
+        ['Cross.ts'],
+      )
     } finally {
       await stop(workbench)
     }

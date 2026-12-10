@@ -165,6 +165,10 @@ export interface WorkbenchOptions {
    */
   holdScriptsStart?: Promise<void>
   /**
+   * An abort of this signal stops the check of the product scripts at once, also during the first check.
+   */
+  stopSignal?: AbortSignal
+  /**
    * The result of `outsideLinks` for the project of the scripts folders. Default: the start walks the folders once for each project.
    */
   links?: readonly PackageLink[]
@@ -1036,8 +1040,22 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         },
       })
     )
+  const { stopSignal } = options
+  if (scriptProblems !== undefined && stopSignal !== undefined) {
+    const abortCheck = () => {
+      scriptProblems.close().catch(() => undefined)
+    }
+    if (stopSignal.aborted) {
+      abortCheck()
+    } else {
+      stopSignal.addEventListener('abort', abortCheck, { once: true })
+    }
+  }
   if (scriptProblems !== undefined && productScripts !== undefined) {
-    logScriptsCheck(productScripts, await scriptProblems.first, log)
+    const firstCheck = await scriptProblems.first
+    if (stopSignal?.aborted !== true) {
+      logScriptsCheck(productScripts, firstCheck, log)
+    }
   }
   const closeProblems = async () => {
     await scriptProblems?.close()
@@ -1471,17 +1489,19 @@ export const runWorkbench = async (
   try {
     // The handler is in place before the start prints the addresses.
     const stopState: { requested: boolean; run?: () => void } = { requested: false }
+    const stopController = new AbortController()
     const stop = () => {
       if (stopState.requested) {
         return
       }
       process.exitCode = 0 // Vite keeps an exit code that is set
       stopState.requested = true
+      stopController.abort()
       stopState.run?.()
     }
     process.on('SIGINT', stop)
     process.on('SIGTERM', stop)
-    const workbench = await startWorkbench(options)
+    const workbench = await startWorkbench({ ...options, stopSignal: stopController.signal })
     const stopWorkbench = (code = 0) => {
       workbench.close().then(
         () => process.exit(code),
