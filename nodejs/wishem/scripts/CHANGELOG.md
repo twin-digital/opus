@@ -1,5 +1,35 @@
 # @thrashplay/wishem-scripts
 
+## 0.5.0
+
+### Minor Changes
+
+- fc7daed: A workbench script, and the check of the product scripts, read only the packages of their side.
+- fc7daed: The workbench scripts start again after an install, at the next load of the scripts.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 80ea38b: The context of a task has the member `eachImage`, with the types `EachImage`, `ImageListItem`, `ImageResult`, and `EachImageOptions`.
+
+### Patch Changes
+
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- 0691377: A product script that cannot load a new package says that play starts again to load it.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- a988acb: A save of a workbench script loads each changed package version, and the callout `New versions` then removes the workbench entries.
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- fa1baf8: `packagesForNewProcess` names a package that was added after the start of a process and then changed to a new version.
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [3311ae3]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+  - @thrashplay/wishem-core@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes
