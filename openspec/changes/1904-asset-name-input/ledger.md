@@ -16,5 +16,5 @@ Apply of #1904. Branch `1904-apply`. Sublead: sonnet.
 
 ## Log
 
-- UI tests: not run: UI run (the gate runner runs them).
+- UI tests: run by the gate runner with check-change.mjs run --ui, receipt 72216862-36768c327e3d.json: pass.
 - Draft pull request: #1960.
