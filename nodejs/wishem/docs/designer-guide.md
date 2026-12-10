@@ -416,7 +416,7 @@ Some limits apply:
 - When the file system of a folder has no hard links, the terminal shows `wishem: the folder <path> has no hard links, so a save at the moment of a write can be lost`. The line comes before the first write. Wishem keeps the text that it replaces.
 - When the workbench stops during the removal of a file, the file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
 - When the start of a product construct failed with edited code, a rewind restores the files. Press `Run` (`Stop`, then `Run`) after the rewind to run the restored code.
-- In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. A save of a workbench view in the install is in the state, and an undo does not restore it. The terminal shows `wishem: the folder <path> is only read, so the state follows its files`.
+- In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. The views of the install are in no state: an undo does not restore a save of a view in the install. An undo restores the views in `workbench/views/react/` of your project.
 
 ### What a workbench script can reach
 

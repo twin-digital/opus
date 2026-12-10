@@ -522,7 +522,17 @@ await test('the project of the installed workbench', async (t) => {
       assert.deepEqual(definitionIds(reader), [IMAGE_TYPE])
 
       // The agent writes the view Note into the project, and the list of the views has it.
-      const sent = await reader.submit(agentInputs.wish({ wish: newWishId(), text: 'Add a panel' }))
+      const installViews = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src', 'views')
+      const installState = () =>
+        readdirSync(installViews)
+          .sort()
+          .map((name) => `${name}:${readFileSync(join(installViews, name), 'utf8')}`)
+      const installBefore = installState()
+      const sent = await within(
+        'the wish',
+        reader.submit(agentInputs.wish({ wish: newWishId(), text: 'Add a panel' })),
+        VIEW_MS,
+      )
       assert.ok(sent.ok, JSON.stringify(sent))
       const noteResult = await waitFor(
         'the result of writeView',
@@ -551,9 +561,13 @@ await test('the project of the installed workbench', async (t) => {
       assert.deepEqual((await readdir(viewsFolder)).sort(), ['Note.tsx', 'Note.view.json'])
       await waitForAsync(
         'the list of the workbench views',
-        async () => ((await get(`${page}@wishem/workbench-views.json`)).text.includes('Note') ? true : undefined),
+        async () =>
+          (await within('the list', get(`${page}@wishem/workbench-views.json`), LIST_MS)).text.includes('Note') ?
+            true
+          : undefined,
         LIST_MS,
       )
+      assert.deepEqual(installState(), installBefore)
 
       // Step 6: each module of the page loads, and the CSS has the classes of the app bar.
       const { seen, texts } = await within('the crawl', crawl(page), CRAWL_MS)
@@ -854,14 +868,14 @@ await test('the project of the installed workbench', async (t) => {
         )
         await partWhen(reader, () => noteOf(reader) === firstNote, 'no first bytes in the part', VIEW_MS)
         assert.deepEqual(viewKeys(reader), ['views/Note.tsx', 'views/Note.view.json'])
-        assert.equal(
-          proc.lines.some((line) => line.includes('is only read')),
-          false,
-        )
         assert.deepEqual(listing(), edited)
         assert.equal(readFileSync(file, 'utf8'), edit)
         link.close()
         await stop(proc, VIEW_MS)
+        assert.equal(
+          proc.lines.some((line) => line.includes('is only read')),
+          false,
+        )
 
         // A new start reads Note, and no view of the installed workbench.
         second = startWorkbench(project)

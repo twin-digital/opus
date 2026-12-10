@@ -19,7 +19,7 @@ The milestone lets a designer build a pipeline for static sprites with wishes. T
 - The writer did each step on `main` (commit `8fddd464a`) with real processes: the real `claude` agent and the real PixelLab service. The writer did the page actions in a browser that a program controls. The writer made 8 images. Each image costs about $0.01.
 - The writer used a temporary folder and the ports 23976 and 23977 in place of the default ports.
 - The agent writes its own words, step names, and panels. These differ on each run. The result lines name the parts that stay the same. The images from PixelLab differ on each run, so the numbers of changed pixels and the fill values differ too.
-- A result marked "To check again after the change" depends on the views folder of the project. The writer got it with a workaround, not with `wishem workbench` alone. The gate runner runs the guide again after the change.
+- A result marked "To check again after the change" depends on the views folder of the project. No run of `wishem workbench` with the views folder of the project checked it yet.
 - "Terminal 1" runs the workbench. "Terminal 2" runs the other commands. Run each command from the root of the repository.
 
 ## What you need
@@ -103,7 +103,7 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 5. `Give each step of the chain (Clean Alpha, Snap Palette, Measure Fill, Select Best) a panel that shows the images that it holds, each with its notes. A dropped image shows its reason. Put the palette of Snap Palette and the minimum fill of Measure Fill in their panels as fields that I can change.`
 
-   Result: each step has a panel with its status, its images, and its notes (to check again after the change). The panels of Snap Palette and Measure Fill have a field. To check again after the change.
+   Result: each step has a panel with its status, its images, and its notes. The panels of Snap Palette and Measure Fill have a field. To check again after the change.
 
 6. `Put a sprite on the stage that draws the image that Select Best pushed into the game.`
 
