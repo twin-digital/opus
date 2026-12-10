@@ -13,3 +13,4 @@ Plan of #1775. Base: `origin/main` at `281e35ffa`.
 ## Apply
 
 - Task 1: done. Review T1-review.txt (I1 fixed, M1 rejected). Typecheck, lint, test of scripts pass. UI tests: not run: UI run.
+- Task 2: done. Review T2-review.txt (I1 fixed by rename, M1 rejected). Build, typecheck, lint, test of construct-manager pass. UI tests: not run: UI run. Node.js 24: not run: not installed.

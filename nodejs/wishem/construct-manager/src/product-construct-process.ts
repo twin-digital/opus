@@ -230,9 +230,12 @@ const onStart = async (message: StartMessage): Promise<void> => {
   try {
     await send({ t: 'starting' })
     folder = message.productScripts
-    const set = folder === undefined ? undefined : await loadScriptSet(folder)
-    stepMs = message.stepMs
     playTest = message.playTest === true
+    const set =
+      folder === undefined ? undefined : (
+        await loadScriptSet(folder, { productProcess: playTest ? 'play-test' : 'play' })
+      )
+    stepMs = message.stepMs
     holdFreeze = message.holdFreeze === true
     if (message.readsBytes === true) {
       bytesRequests = createBytesRequests({ send, answerMs: message.answerMs ?? 5000 })
@@ -319,7 +322,7 @@ const onBytesAdd = async (message: { request?: unknown; payload?: unknown }): Pr
 
 const checkScripts = async (folder: string): Promise<object> => {
   try {
-    return { t: 'checked', count: (await loadScripts(folder)).length }
+    return { t: 'checked', count: (await loadScripts(folder, { productProcess: 'check' })).length }
   } catch (error) {
     const folderOfError = (error as { packageFolder?: unknown } | null)?.packageFolder
     const packageFolder = typeof folderOfError === 'string' ? folderOfError : undefined
