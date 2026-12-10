@@ -138,3 +138,24 @@ test('refused rows and light rows have their own lines and change no slot number
   assert.equal(line(mixed, 'refused'), 'refused (exit 2): 3')
   assert.match(line(mixed, 'light:'), /^light: 1 runs/)
 })
+
+test('a stopped row is not slot time and has its own line', () => {
+  const stopState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  writeFileSync(
+    join(stopState, 'heavy-log.csv'),
+    [
+      'time,slot,wait_ms,run_ms,exit,slots,command',
+      '2026-12-07T10:00:00.000Z,1,0,60000,0,3,"pnpm run test"',
+      '2026-12-07T10:02:00.000Z,2,0,140000,124,3,"pnpm run build"',
+      '2026-12-07T10:02:00.000Z,stopped,0,2400000,0,3,"pnpm run build"',
+      '',
+    ].join('\n'),
+  )
+  const result = spawnSync(process.execPath, [script], {
+    encoding: 'utf8',
+    env: { ...process.env, WISHEM_STATE_DIR: stopState },
+  })
+  assert.match(result.stdout, /calls: 2, ran: 2/)
+  assert.doesNotMatch(result.stdout, /slot stopped/)
+  assert.equal(line(result, 'stopped'), 'stopped (late timer): 1 rows, 40.0 minutes not counted')
+})

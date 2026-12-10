@@ -77,7 +77,7 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 | `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.            |
 
 - **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
-- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`. A done item with `at` moves to `due/done/`.
+- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). The frontmatter can have `since` (a time). `since` is the identity of the item. An item with no `since` has the birth time of its file, to the second. The control page writes `since` for a new item and keeps it on a change. A bad `since` is a fault of `control.mjs check`. After you do a due item, run `due.mjs done <id>`. A done item with `at` moves to `due/done/`.
 - **The facts of the machine.** The rule "the folders of the machine" holds each path of the machine that the flow files name, and the rule R-001 holds the folder of Node.js (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)).
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
@@ -152,7 +152,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 - The resume hook prints one line when mail waits, at the start of a session and after each compact: `MAIL <n> for the lead[, <n> now] (oldest <n> min): run node <path>/mail.mjs read --as lead; apply each message, then ack it`.
 - When a hook prints that line, run the command of the line.
 - The resume hook also prints the due items that are due and the rules of the control folder for the lead agent.
-- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, the line `Milestone order`, a full row for each of at most 8 flagged issues, the other issues in work as short tokens `#<n> <stage>`, and one line `N more` (see `work-state.mjs` in [scripts](scripts.md)).
+- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, the line `SLOTS`, the line `Milestone order`, a full row for each of at most 8 flagged issues, the other issues in work as short tokens `#<n> <stage>`, and one line `N more` (see `work-state.mjs` in [scripts](scripts.md)).
 
 ### The ack rule
 

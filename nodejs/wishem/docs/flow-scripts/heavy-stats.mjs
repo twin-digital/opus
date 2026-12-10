@@ -46,7 +46,9 @@ const all = readFileSync(LOG, 'utf8')
 // The light lane and the refusals (exit 2) have a line of their own. The slot numbers do not count their rows.
 const isLight = (row) => row.slot === 'light' || row.slot === 'light-busy'
 const isRefused = (row) => row.slot === 'refused'
-const rows = all.filter((row) => !isLight(row) && !isRefused(row))
+const isStopped = (row) => row.slot === 'stopped'
+const rows = all.filter((row) => !isLight(row) && !isRefused(row) && !isStopped(row))
+const stoppedRows = all.filter(isStopped)
 const lightRows = all.filter(isLight)
 const refusedRows = all.filter(isRefused)
 
@@ -152,4 +154,8 @@ if (lightRows.length > 0) {
     ).toFixed(1)}, exit 124: ${limited(lightRan)}, most at one time: ${peak(lightRan)}`,
   )
 }
+if (stoppedRows.length > 0)
+  console.log(
+    `stopped (late timer): ${stoppedRows.length} rows, ${minutes(sum(stoppedRows, 'run'))} minutes not counted`,
+  )
 if (refusedRows.length > 0) console.log(`refused (exit 2): ${refusedRows.length}`)

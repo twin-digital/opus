@@ -365,6 +365,9 @@ interface Props {
 const Generator = ({ prompt, outputs, picked, wishem }: Props) => {
   const hash = wishem.assetComponent(picked, IMAGE)?.fields[IMAGE_BYTES]
   const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
+  const savePrompt = (value: string) => {
+    void wishem.setField('prompt', value)
+  }
   return (
     <div>
       <TextInput
@@ -372,7 +375,12 @@ const Generator = ({ prompt, outputs, picked, wishem }: Props) => {
         aria-label='Prompt'
         defaultValue={prompt}
         onBlur={(event) => {
-          void wishem.setField('prompt', event.currentTarget.value)
+          savePrompt(event.currentTarget.value)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            savePrompt(event.currentTarget.value)
+          }
         }}
       />
       <Button
