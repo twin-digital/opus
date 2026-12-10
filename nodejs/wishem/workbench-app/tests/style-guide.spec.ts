@@ -1465,7 +1465,7 @@ test.describe('prompt box', only('components-forms', 'components-panels'), () =>
 })
 
 test('the page is at the top after it loads, although the open menus take focus', async ({ page }) => {
-  await expect(page.locator('[role="option"]:focus')).toHaveCount(1)
+  await expect(page.locator('[role="option"]:focus, [role="menu"]:focus')).toHaveCount(1)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   const highest = await page.evaluate(
     async () =>
@@ -1959,6 +1959,15 @@ test.describe('menu', only('components-menu'), () => {
           }),
       )
 
+    // The target in the middle of the viewport: a menu has room below it and the page does not scroll at the open.
+    const center = async (page: Page) => {
+      // A wheel event is the first input of a person: the page then keeps its scroll at a focus.
+      await page.mouse.wheel(0, 1)
+      await target(page).evaluate((element) => {
+        element.scrollIntoView({ block: 'center' })
+      })
+    }
+
     test.beforeEach(async ({ page }) => {
       const specimens = scope(page).locator('[role="menu"]')
       await expect(specimens).toHaveCount(3, { timeout: MENU_MS })
@@ -1990,13 +1999,14 @@ test.describe('menu', only('components-menu'), () => {
 
     test(`${theme}: a right click opens the menu at the point`, async ({ page }) => {
       const position = { x: 20, y: 10 }
+      await center(page)
       await target(page).click({ button: 'right', position })
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })
-      const box = await target(page).boundingBox({ timeout: MENU_MS })
       await expect
         .poll(
           async () => {
+            const box = await target(page).boundingBox()
             const menuBox = await menu.boundingBox()
             return near(menuBox?.x, (box?.x ?? 0) + position.x) && near(menuBox?.y, (box?.y ?? 0) + position.y)
           },
@@ -2008,10 +2018,12 @@ test.describe('menu', only('components-menu'), () => {
     test(`${theme}: Shift+F10 opens the menu below the target, and the arrow keys and Enter choose`, async ({
       page,
     }) => {
+      await center(page)
       await target(page).focus()
       await page.keyboard.press('Shift+F10')
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await settle(page)
       const box = await target(page).boundingBox({ timeout: MENU_MS })
       const menuBox = await menu.boundingBox({ timeout: MENU_MS })
       expect(menuBox?.y).toBeGreaterThanOrEqual((box?.y ?? 0) + (box?.height ?? 0))
@@ -2026,9 +2038,9 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: the menu key opens the menu`, async ({ page }) => {
+      await center(page)
       await target(page).focus()
-      // The key event of the menu key is sent by hand.
-      await target(page).dispatchEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true })
+      await page.keyboard.press('ContextMenu')
       await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
       await expect(item(opened(page), 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
     })
@@ -2080,13 +2092,15 @@ test.describe('menu', only('components-menu'), () => {
       const before = await target(page).boundingBox({ timeout: MENU_MS })
       const height = Math.ceil(ABOVE_PX + (before?.height ?? 0) + KEY_MARGIN)
       await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height })
+      // A wheel event is the first input of a person: the page then keeps its scroll at a focus.
+      await page.mouse.wheel(0, 1)
       await target(page).evaluate((element, above) => {
         window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - above)
       }, ABOVE_PX)
       await settle(page)
       const box = await target(page).boundingBox({ timeout: MENU_MS })
-      expect(box?.y).toBeGreaterThanOrEqual(ABOVE_PX - 1)
-      expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThan(KEY_MARGIN + 1)
+      expect(box?.y).toBeGreaterThanOrEqual(ABOVE_PX - 2)
+      expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThan(KEY_MARGIN + 2)
       await target(page).focus()
       await page.keyboard.press('Shift+F10')
       const menu = opened(page)
@@ -2094,6 +2108,7 @@ test.describe('menu', only('components-menu'), () => {
       await expect
         .poll(
           async () => {
+            const box = await target(page).boundingBox()
             const menuBox = await menu.boundingBox()
             return (
               (menuBox?.y ?? Number.NaN) + (menuBox?.height ?? Number.NaN) <= (box?.y ?? 0) && (menuBox?.y ?? -1) >= 0

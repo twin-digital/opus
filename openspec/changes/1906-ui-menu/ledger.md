@@ -4,13 +4,15 @@ Apply of #1906. Worktree `.claude/worktrees/1906-apply`, branch `1906-apply`.
 
 ## Decisions of the sublead
 
-- The one UI test run is held by another agent. Each browser test and each `test:ui` step is "not run: UI run". A gate runner runs them later.
+- The one UI test run was held by another agent. The gate runner ran the browser tests.
 
 ## Tasks
 
-- [x] Task 1: the Menu component and its specimens (1.5 not run: UI run)
-- [x] Task 2: the browser tests of the menu and the README (2.1, 2.3 not run: UI run)
+- [x] Task 1: the Menu component and its specimens (1.5 run by the gate runner: baselines written, forms match, axe passes, D3 test passes with the expectation `[role="option"]:focus, [role="menu"]:focus`)
+- [x] Task 2: the browser tests of the menu and the README (2.1 probe: `page.keyboard.press('ContextMenu')` gives the `keydown` with the key `ContextMenu` and opens the menu; 2.3 run: 5 runs, 4 tests fail in each, see findings)
 
 Task 1: implementer, review (T1-I1, M1-M3), fixer, re-review (0 findings). Not run: UI run: step 1.5 (baselines components-menu-light and components-menu-dark, axe, the D3 focus test).
 
 Task 2: implementer, review (T2-I1..I3, M1..M3), fixer, re-review (T2-M4). Not run: UI run: 2.1 probe, the failing run of 2.2, all browser tests, 2.3 (5 runs). The gate runner must run them. Open: T2-I3 escalated.
+
+Gate run: the failing run with a break in `Menu.tsx` (no `openAt` in `onKeyDown`) fails the test "light: Escape closes the menu and the target has the focus"; the file is restored. Result lines of the 5 runs of the 22 menu tests: plain 1: 4 failed, 18 passed; plain 2: 5 failed, 17 passed (extra: "dark: a click on a disabled item keeps the menu open", toHaveCount); plain 3: 4 failed, 18 passed; under load 1: 4 failed, 18 passed; under load 2: 4 failed, 18 passed. The 4 failures of each run: "a right click opens the menu at the point" and "Shift+F10 opens the menu below the target" in light and in dark. Cause: the menu opens above the target. The frame of the scope (`overflow: hidden`, 643 px high) clips the popup, so Base UI flips it. Not corrected (specimen layout, not test code). Finding: the open specimens are not in the baselines `components-menu-light` and `components-menu-dark`: the popup is in the element of the scope, outside the element of the screenshot, and `isolate` hides it. Test fixes: the wheel event before a focus (the page resets the scroll at the first focus before a person gives input), a fresh target box in each poll, a margin of 2 px in the guards of the bottom-edge test, and the menu-key test uses `page.keyboard.press('ContextMenu')`.
