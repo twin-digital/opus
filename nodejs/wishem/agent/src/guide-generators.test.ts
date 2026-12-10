@@ -357,8 +357,11 @@ describe('the view of the topic generators', () => {
     expect(code).toContain('bytesUrl={bytesUrl}')
   })
 
-  it('saves the prompt and the batch size on blur', () => {
+  it('saves the prompt on blur and on Enter, and the batch size on blur', () => {
     const code = blocksOf(body).find((block) => block.language === 'tsx')?.text ?? ''
+    expect(code).toContain(
+      "if (event.key === 'Enter') {\n              void wishem.setField('prompt', event.currentTarget.value)",
+    )
     expect(code).toContain("void wishem.setField('prompt', event.currentTarget.value)")
     expect(code).toContain("void wishem.setField('batch', next)")
   })

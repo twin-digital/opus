@@ -32,6 +32,8 @@ const sectionOf = (text: string): string => {
   return next === -1 ? rest : rest.slice(0, next)
 }
 
+const FIELD_CONTROLS = new Set(['TextInput', 'TextArea', 'Select'])
+
 const lineOf = (source: ts.SourceFile, node: ts.Node): number =>
   source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
 
@@ -116,6 +118,27 @@ export const toolkitFailures = (text: string, name: string): string[] => {
       const tag = tagName(node)
       if (FORBIDDEN_TAGS.has(tag)) {
         failures.push(`${name}:${String(lineOf(source, node))}: the element ${tag} is not allowed`)
+      }
+    }
+    if (ts.isJsxElement(node) && tagName(node.openingElement) === 'Field') {
+      const children = node.children.filter(isElement)
+      if (children.length !== 1) {
+        failures.push(`${name}:${String(lineOf(source, node))}: a Field has not one control`)
+      }
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = tagName(node)
+      const element = ts.isJsxOpeningElement(node) ? node.parent : node
+      const container = element.parent
+      const inField = ts.isJsxElement(container) && tagName(container.openingElement) === 'Field'
+      if (FIELD_CONTROLS.has(tag) && !inField) {
+        failures.push(`${name}:${String(lineOf(source, node))}: the control ${tag} is not in a Field`)
+      }
+      const label = node.attributes.properties.find(
+        (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText() === 'aria-label',
+      )
+      if (inField && label !== undefined) {
+        failures.push(`${name}:${String(lineOf(source, label))}: a control in a Field has an aria-label`)
       }
     }
     if (ts.isJsxAttribute(node)) {
@@ -225,5 +248,28 @@ describe('toolkitFailures', () => {
     expect(toolkitFailures(GOOD.replace(" title='Title'", ''), 'bad').join('\n')).toContain('has no title')
     const text = GOOD.replace('<Button>', `<Button className='bg-[#fff]'>`)
     expect(toolkitFailures(text, 'bad').join('\n')).toContain('raw colour')
+  })
+
+  it('fails a control that has an aria-label in a Field, or that is not in a Field', () => {
+    const field = `import { Panel, Field, TextInput } from '${TOOLKIT}'
+
+const View = () => (
+  <Panel title='Title'>
+    <Field label='Prompt'>
+      <TextInput />
+    </Field>
+  </Panel>
+)
+
+export default View`
+    expect(toolkitFailures(field, 'good')).toEqual([])
+    const labelled = field.replace('<TextInput />', "<TextInput aria-label='Prompt' />")
+    expect(toolkitFailures(labelled, 'bad').join('\n')).toContain('a control in a Field has an aria-label')
+    const outside = field
+      .replace('<TextInput />', '')
+      .replace('</Field>', "</Field>\n    <TextInput aria-label='Prompt' />")
+    const failures = toolkitFailures(outside, 'bad').join('\n')
+    expect(failures).toContain('the control TextInput is not in a Field')
+    expect(failures).toContain('a Field has not one control')
   })
 })

@@ -106,6 +106,19 @@ describe('the view of the topic generators', () => {
     expect(setField.mock.calls).toEqual([['batch', 1]])
   })
 
+  it('sets the prompt on Enter', () => {
+    draw()
+    const input = control('Prompt')
+    if (input === null || input === undefined) {
+      throw new Error('no Prompt')
+    }
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'a big blue fox')
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    expect(setField.mock.calls).toEqual([['prompt', 'a big blue fox']])
+  })
+
   it('does not set the batch size for no number or the same number', () => {
     draw()
     blurWith('')

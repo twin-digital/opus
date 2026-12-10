@@ -341,7 +341,7 @@ export default {
 
 ## The view
 
-The view is a view of the target `workbench`. It is one `Panel` with the title `Generator`. The panel has the `Field` `Prompt`, the `Field` `Batch size` with a number box, the button `Generate`, the status of the task, the picked image, and the number of candidates.
+The view is a view of the target `workbench`. It is one `Panel` with the title `Generator`. The panel has the `Field` `Prompt` (it saves on blur and on Enter), the `Field` `Batch size` with a number box, the button `Generate`, the status of the task, the picked image, and the number of candidates.
 
 ```tsx
 import { useCallback } from 'react'
@@ -375,6 +375,11 @@ const Generator = ({ prompt, batch, outputs, picked, wishem }: Props) => {
           defaultValue={prompt}
           onBlur={(event) => {
             void wishem.setField('prompt', event.currentTarget.value)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              void wishem.setField('prompt', event.currentTarget.value)
+            }
           }}
         />
       </Field>
