@@ -64,6 +64,7 @@ describe('the system prompt', () => {
       'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, and `readGame` needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
+    expect(line('runPlayTests')).toContain('notRun')
   })
 
   it('names each tool of the tool server in backticks', async () => {
