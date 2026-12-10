@@ -722,13 +722,13 @@ pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-f
 
 ## Test the generator example
 
-The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 10 calls of the guide topic `generators` build the example generator and its select step `Latest` in them (see "Send the calls of a guide topic"). One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product, with the `prompt` of the image of its candidate. For an item with no candidate, or with a candidate that has other bytes, it pushes only the image, and the asset keeps its `prompt`.
+The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 10 calls of the guide topic `generators` build the example generator and its select step `Latest` in them (see "Send the calls of a guide topic"). One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product, with the `prompt` of the image of its candidate. For an item with no candidate, it pushes the image and clears the `prompt`. For a candidate that has other bytes, it pushes only the image and clears nothing.
 
 The automated test `src/start.generators.guide.test.ts` does steps 2 to 13 of the test guide of the change `1615-select-pushes-shared-image-fields`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. The test sends the 10 calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks, of the dropped items, and of `link-rewind.ts`. It checks these items:
 
 - the generations with each list setting
 - out of date, and a batch size that is not valid
-- the dropped items, an item with no candidate, and a candidate with other bytes
+- the dropped items, an item with no candidate (the clear of the `prompt`), and a candidate with other bytes (no clear)
 - the `prompt` of the product image after each push
 - a rewind, and a replay of the record in a new hub
 - a stop and a start of the workbench
