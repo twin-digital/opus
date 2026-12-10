@@ -341,11 +341,11 @@ export default {
 
 ## The view
 
-The view is a view of the target `workbench`. It shows the prompt, the button `Generate`, the status of the task, the picked image, and the number of candidates.
+The view is a view of the target `workbench`. It is one `Panel` with the title `Generator`. The panel has the `Field` `Prompt`, the `Field` `Batch size` with a number box, the button `Generate`, the status of the task, the picked image, and the number of candidates.
 
 ```tsx
 import { useCallback } from 'react'
-import { Button, TaskStatus, TextInput, Thumbnail } from '@thrashplay/wishem-ui'
+import { Button, Field, Panel, TaskStatus, TextInput, Thumbnail } from '@thrashplay/wishem-ui'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
 const IMAGE = 'ct_00000000-0000-4000-8000-000000000002' // componentType of call 2
@@ -353,47 +353,60 @@ const IMAGE_BYTES = 'fld_00000000-0000-4000-8000-000000000021' // fields.0 of ca
 
 interface Values {
   prompt: string
+  batch: number
 }
 
 interface Props {
   prompt: string | undefined
+  batch: number | undefined
   outputs: readonly string[] | undefined
   picked: string | undefined
   wishem: ViewTools<Values>
 }
 
-const Generator = ({ prompt, outputs, picked, wishem }: Props) => {
+const Generator = ({ prompt, batch, outputs, picked, wishem }: Props) => {
   const hash = wishem.assetComponent(picked, IMAGE)?.fields[IMAGE_BYTES]
   const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
-  const savePrompt = (value: string) => {
-    void wishem.setField('prompt', value)
-  }
   return (
-    <div>
-      <TextInput
-        key={prompt}
-        aria-label='Prompt'
-        defaultValue={prompt}
-        onBlur={(event) => {
-          savePrompt(event.currentTarget.value)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            savePrompt(event.currentTarget.value)
-          }
-        }}
-      />
-      <Button
-        onClick={() => {
-          void wishem.send('generate')
-        }}
-      >
-        Generate
-      </Button>
-      <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+    <Panel title='Generator'>
+      <Field label='Prompt'>
+        <TextInput
+          key={prompt}
+          defaultValue={prompt}
+          onBlur={(event) => {
+            void wishem.setField('prompt', event.currentTarget.value)
+          }}
+        />
+      </Field>
+      <Field label='Batch size'>
+        <TextInput
+          key={batch}
+          type='number'
+          min={1}
+          max={8}
+          step={1}
+          defaultValue={batch}
+          onBlur={(event) => {
+            const next = event.currentTarget.valueAsNumber
+            if (Number.isFinite(next) && next !== batch) {
+              void wishem.setField('batch', next)
+            }
+          }}
+        />
+      </Field>
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button
+          onClick={() => {
+            void wishem.send('generate')
+          }}
+        >
+          Generate
+        </Button>
+        <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+      </div>
       <Thumbnail hash={typeof hash === 'string' ? hash : undefined} bytesUrl={bytesUrl} />
-      <p>{outputs?.length ?? 0} candidates</p>
-    </div>
+      <p className='text-small text-fg-muted'>{outputs?.length ?? 0} candidates</p>
+    </Panel>
   )
 }
 

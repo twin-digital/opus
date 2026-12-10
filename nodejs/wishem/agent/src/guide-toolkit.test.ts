@@ -12,9 +12,6 @@ const UI_INDEX = fileURLToPath(new URL('../../ui/src/index.ts', import.meta.url)
 const FORBIDDEN_TAGS = new Set(['input', 'button', 'select', 'textarea', 'label'])
 const RAW_COLOUR = /#[0-9a-f]{3,8}\b|rgba?\(/i
 
-// Blocks that the rules do not cover yet, as `<topic>:<line of the fence>`.
-const EXCEPTIONS: readonly string[] = ['generators:*']
-
 /**
  * The value exports of the toolkit, from the export lines of its barrel.
  */
@@ -184,9 +181,6 @@ describe('the tsx blocks of the guide that import the toolkit', () => {
     for (const topic of await topics()) {
       for (const block of blocksOf(topic.text)) {
         if (block.language !== 'tsx' || !importsToolkit(block.text)) {
-          continue
-        }
-        if (EXCEPTIONS.includes(`${topic.name}:*`)) {
           continue
         }
         checked += 1
