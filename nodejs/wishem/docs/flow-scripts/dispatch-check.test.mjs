@@ -34,6 +34,7 @@ const make = (over = {}) => {
     labels: () => [],
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
     claims: () => [],
+    currentSession: () => undefined,
     shadowLog: true,
     mismatchLog: (text) => mismatches.push(text),
     ...over,
@@ -907,7 +908,7 @@ test('shadow: a phantom claim is not counted', () => {
   const old = { ...held('implementation', 'ghost'), since: '2026-12-01T05:00:00Z' }
   const result = run(['--implementers', '0', '--total', '0'], {
     claims: () => [old],
-    transcript: () => undefined,
+    facts: () => ({ found: false }),
   })
   assert.equal(result.mismatches.length > 0, false)
 })

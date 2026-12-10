@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { STATE_DIR } from './control-lib.mjs'
 import { applyControl, orderLine, readControl } from './milestone-control.mjs'
-import { applyEvents, eventIssues, foldDaily, loadFolded, transcriptMs } from './work-fold.mjs'
+import { applyEvents, eventIssues, foldDaily, loadFolded } from './work-fold.mjs'
 
 export const REPO = 'twin-digital/opus'
 export const REPO_DIR = process.env.WISHEM_REPO_DIR ?? '/workspace/opus'
@@ -166,7 +166,7 @@ export const buildWork = ({
   merged = [],
   worktrees = [],
   events = null,
-  transcript = transcriptMs,
+  unreadIssues = [],
   now = Date.now(),
 }) => {
   const open = new Map(openIssues.map((issue) => [issue.number, issue]))
@@ -312,7 +312,7 @@ export const buildWork = ({
     })
     .map((tree) => tree.name)
   for (const issue of current) issue.flags = flagsFor(issue, now)
-  if (events) applyEvents(current, events, { now, transcript })
+  if (events) applyEvents(current, events, { now, unreadIssues })
   return { milestones: shown, current, closed, leftovers }
 }
 
@@ -407,7 +407,6 @@ export const buildSnapshot = async ({
   repoDir = REPO_DIR,
   githubMaxAgeMs = GITHUB_EVERY,
   fetchGithub = githubWork,
-  transcript = transcriptMs,
   now = Date.now(),
 } = {}) => {
   mkdirSync(dir, { recursive: true })
@@ -444,7 +443,7 @@ export const buildSnapshot = async ({
       githubError,
       localError,
       eventsError,
-      ...buildWork({ ...(cache?.data ?? {}), worktrees, events, transcript, now }),
+      ...buildWork({ ...(cache?.data ?? {}), worktrees, events, now }),
     }
     writeJson(join(dir, 'state.json'), snapshot)
     return snapshot

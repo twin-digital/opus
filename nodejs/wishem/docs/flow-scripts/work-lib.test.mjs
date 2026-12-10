@@ -450,7 +450,7 @@ test('work: a build adds the events to the issues, folds earlier days, and keeps
     join(dir, 'events-2026-12-09.jsonl'),
     `${line('2026-12-09T11:00:00Z', { ev: 'waiting', issue: 1700, on: '#1636', why: 'slot' })}\n`,
   )
-  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now, transcript: () => now })
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now })
   const panel = snapshot.current.find((issue) => issue.number === 1636)
   assert.equal(panel.stage, 'build')
   assert.deepEqual(

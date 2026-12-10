@@ -3,12 +3,10 @@
 // the wait, the block, and the land. `loadFolded` reads `baseline.json` and the event files that are newer than it.
 // `foldDaily` folds the event files of earlier days into the baseline, and moves old files to `archive/`.
 // `applyEvents` adds the stage, the agents, and the flags to the issues of the snapshot. A derived fact wins over an event.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const DAY_MS = 86_400_000
-export const LOST_MS = 2 * 3_600_000
 export const NO_EVENT_GRACE_MS = 10 * 60_000
 export const ARCHIVE_DAYS = 14
 const FILE = /^events-(\d{4}-\d{2}-\d{2})\.jsonl$/
@@ -16,7 +14,16 @@ const FILE = /^events-(\d{4}-\d{2}-\d{2})\.jsonl$/
 /** The UTC day `YYYY-MM-DD` of a time in milliseconds. */
 export const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10)
 
-export const emptyState = () => ({ through: null, agents: [], issues: {} })
+export const RELEASED_MS = DAY_MS
+
+export const emptyState = () => ({
+  through: null,
+  agents: [],
+  issues: {},
+  released: [],
+  parents: {},
+  leadSession: null,
+})
 
 const readJson = (path) => {
   try {
@@ -73,12 +80,20 @@ const detail = (event) => ({ on: event.on ?? null, why: event.why ?? null, by: e
 /** Returns a new state: `base` with the `events` applied in the order of their time. */
 export const foldEvents = (base, events) => {
   const state = structuredClone(base)
+  state.released ??= []
+  state.parents ??= {}
+  state.leadSession ??= null
   const sorted = events
     .map((event, at) => ({ event, at }))
     .sort((a, b) => Date.parse(a.event.t) - Date.parse(b.event.t) || a.at - b.at)
   for (const { event } of sorted) {
     const ms = Date.parse(event.t)
     const issue = event.issue === undefined ? null : issueOf(state, event.issue)
+    if (event.ev === 'dispatched') {
+      if (event.agent !== undefined && typeof event.parent === 'string') state.parents[event.agent] = event.parent
+      if (event.parent === null && typeof event.session === 'string') state.leadSession = event.session
+      if (event.agent !== undefined) state.released = state.released.filter((entry) => entry.id !== event.agent)
+    }
     if (event.ev === 'dispatched' && issue) {
       const at = state.agents.findIndex(
         (agent) =>
@@ -113,7 +128,10 @@ export const foldEvents = (base, events) => {
           (event.agent !== undefined && agent.id === event.agent) ||
           (event.tool_use_id !== undefined && agent.tool_use_id === event.tool_use_id),
       )
-      if (done) issueOf(state, done.issue).lastReturnedAt = ms
+      if (done) {
+        issueOf(state, done.issue).lastReturnedAt = ms
+        state.released.push({ ...done, at: event.t, by: event.by, why: event.why ?? null })
+      }
       state.agents = state.agents.filter(
         (agent) =>
           !(
@@ -134,6 +152,12 @@ export const foldEvents = (base, events) => {
       issue.merged = event.t
       issue.landing = { state: 'merged', t: event.t, why: null }
     } else if (event.issue !== undefined && event.ev === 'worktree-removed') delete state.issues[event.issue]
+  }
+  if (sorted.length > 0) {
+    const newest = Date.parse(sorted.at(-1).event.t)
+    state.released = state.released.filter((entry) => newest - Date.parse(entry.at) <= RELEASED_MS)
+    const kept = new Set([...state.agents, ...state.released].map((claim) => claim.id))
+    state.parents = Object.fromEntries(Object.entries(state.parents).filter(([id]) => kept.has(id)))
   }
   return state
 }
@@ -179,23 +203,6 @@ export const foldDaily = (dir, now = Date.now()) => {
   return { folded: fresh.length, archived: old.length }
 }
 
-/** The change time in milliseconds of the transcript of a subagent, or `undefined` when no transcript has the id. */
-export const transcriptMs = (id, root = process.env.WISHEM_PROJECTS_DIR ?? join(homedir(), '.claude', 'projects')) => {
-  if (!id || !existsSync(root)) return undefined
-  for (const project of readdirSync(root)) {
-    const sessions = join(root, project)
-    let names = []
-    try {
-      names = readdirSync(sessions)
-    } catch {}
-    for (const session of names) {
-      const file = join(sessions, session, 'subagents', `agent-${id}.jsonl`)
-      if (existsSync(file)) return statSync(file).mtimeMs
-    }
-  }
-  return undefined
-}
-
 /**
  * The stage of an issue. Derived facts first: a merged pull request gives `merged`. Then the events: `paused`,
  * `blocked`, a land that runs. Then the role of a running agent (review, gate, plan, or build). Then the tasks: none gives `plan`, some open
@@ -220,13 +227,12 @@ export const stageOf = (issue, entry, agents) => {
 
 /**
  * Adds `stage`, `agents`, `next`, `waiting_on`, `paused`, and `blocked` to each issue of `current`, and changes its flags.
- * AGENT-LOST: an agent that started more than 2 hours ago, has no `returned` event, and has a transcript
- * that is silent for more than 2 hours (or no transcript). NO-EVENT: the issue has commits, no running agent, and either
+ * AGENT-LOST: the issue is in `unreadIssues`, the issues that have a claim with an unreadable agent log (claim-check.mjs). NO-EVENT: the issue has commits, no running agent, and either
  * no `dispatched` event ever, or a last commit later than the last `returned` time plus 10 minutes with no `dispatched`
  * event after that return (checked only when events exist, and not for a merged, paused, waiting, or blocked issue).
  * A `paused` or `waiting` event removes DONE-NOT-LANDED and STALE.
  */
-export const applyEvents = (current, { state, hasEvents }, { now = Date.now(), transcript = transcriptMs } = {}) => {
+export const applyEvents = (current, { state, hasEvents }, { now = Date.now(), unreadIssues = [] } = {}) => {
   for (const issue of current) {
     const entry = state.issues[issue.number]
     const agents = state.agents.filter((agent) => agent.issue === issue.number)
@@ -237,13 +243,7 @@ export const applyEvents = (current, { state, hasEvents }, { now = Date.now(), t
     issue.stage = stageOf(issue, entry, agents)
     let flags = issue.flags ?? []
     if (entry?.paused || entry?.waiting) flags = flags.filter((flag) => flag !== 'DONE-NOT-LANDED' && flag !== 'STALE')
-    for (const agent of agents) {
-      const started = Date.parse(agent.since)
-      if (now - started <= LOST_MS) continue
-      const seen = agent.id ? transcript(agent.id) : undefined
-      if ((seen === undefined || now - seen > LOST_MS) && !flags.includes('AGENT-LOST'))
-        flags = [...flags, 'AGENT-LOST']
-    }
+    if (unreadIssues.includes(issue.number) && !flags.includes('AGENT-LOST')) flags = [...flags, 'AGENT-LOST']
     const dispatchedAt = entry?.lastDispatchMs ?? null
     const returnedAt = entry?.lastReturnedAt ?? null
     const unexplained =
