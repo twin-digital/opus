@@ -6,12 +6,11 @@
 - `Dock.tsx` is the frame of the tab list `Dock` (`Wishes`, `Problems`) with `max-h-(--dock-max-height)`; `--dock-max-height` is `min(26rem, 50vh)` (`tokens.ts`). Each panel stays mounted (`Tabs` with `panels`). `Tabs` calls `onSelect` on each click of a tab, also of the selected tab.
 - `StageFrame` measures the free room and calls `stageScale` (`max(0.5, min(1, …))`). The free width is the layout width of the picture, so a wider run area gives a larger factor up to 1 with no change of `stageScale`.
 - `Panel` (`ui`) has a header, a body, and a footer, and no fold. `PackagesPanel` and `SettingsPanel` draw a `Panel`.
-- No part or URL gives the page a project identity. Each workbench listens on `4747` by default.
 - The page screenshots are `workbench-*`, `product-*`, and `run-*` at 1280 by 720 pixels. The review #1613 used 1024 by 700, 1440 by 900, and 1920 by 1080 pixels.
 
 ## Goals / Non-Goals
 
-Goals: the dock folds and has a height handle; the left column and the run area have a width handle; `Larger stage`; the panels `Packages` and `Settings` fold; the layout survives a reload; the page at the three sizes of the review has screenshot and axe tests.
+Goals: the layout controls of the proposal; a layout that survives a reload; screenshot and axe tests of the page at the three sizes of the review.
 
 Non-Goals: panels that the person drags to a different place; more than one window; the move of the panels onto the catalog components (#822); a project identity for the page.
 
@@ -19,7 +18,7 @@ Non-Goals: panels that the person drags to a different place; more than one wind
 
 ### D1: One layout record for each workbench address
 
-The page keeps one record `PageLayout` under the key `wishem.workbench.layout` in `localStorage`. The storage of the browser is already for each origin. No project identity reaches the page, and a hub part for a layout preference adds a contract for no gain. So two projects that a person opens at the same address share the layout. The record has `version: 1`. The read gives a default for each field that is not correct (D2). The page clamps the stored sizes at use, not at read, because the window size changes.
+The page keeps one record `PageLayout` under the key `wishem.workbench.layout` in `localStorage`. The storage of the browser is already for each origin. No project identity reaches the page, so two projects at the same address share the layout. The record has `version: 1`. The read gives a default for each field that is not correct (D2). The page clamps the stored sizes at use, not at read, because the window size changes.
 
 ### D2: The read never fails
 
@@ -27,12 +26,13 @@ The page keeps one record `PageLayout` under the key `wishem.workbench.layout` i
 
 ### D3: A size is either set or not set
 
-`dockHeight` and `panelWidth` are optional. With no `dockHeight`, the dock keeps `max-h-(--dock-max-height)` and its content height, as on `main`. With a `dockHeight`, the dock gets `height` and no maximum. With no `panelWidth`, the run area is 672 pixels wide, as on `main`. The reset of a handle removes the field. So the default page looks as `main` does, and only a handle that the person moved changes it.
+`dockHeight` and `panelWidth` are optional. With no `dockHeight`, the dock keeps `max-h-(--dock-max-height)` and its content height, as on `main`. With a `dockHeight`, the dock gets `height` and no maximum. With no `panelWidth`, the run area is 672 pixels wide, as on `main`. The reset of a handle removes the field.
 
 ### D4: The ranges
 
 - Dock height: 120 pixels to `floor(0.7 × window height)`.
 - Panel width (the left column): 320 pixels to the width of `main` less 360 pixels. The value of the handle is the width of the left column, so that ArrowLeft and a drag to the left move the handle to the left.
+- With no set size, the value of a handle is the measured size: the height of the dock (a `ResizeObserver` on the dock), or the width of `main` less 672 less 8 (the handle).
 - `clampDockHeight` and `clampPanelWidth` are pure functions. The page reads the window height and the width of `main` on each resize (a `ResizeObserver` on `main`, and the `resize` event of the window).
 
 ### D5: `Splitter` is a general component in `ui`
@@ -41,7 +41,7 @@ A handle is a `separator` with the ARIA splitter values. Its keys and its drag a
 
 ### D6: The fold of the dock
 
-`Dock` gets `folded` and `onFold`. The button `Fold dock` / `Open dock` is at the end of the tab line (`absolute` at the top right of the frame, so that `Tabs` does not change). A folded dock sets `hidden` on the panel slot: the panels stay mounted (the prompt box keeps its text). Each `onSelect` of a tab opens a folded dock. The handle `Dock height` is not drawn while the dock is folded.
+`Dock` gets `folded` and `onFold`. The button `Fold dock` / `Open dock` is at the end of the tab line (see "UI"; `Tabs` does not change). A folded dock sets `hidden` on the panel slot: the panels stay mounted (the prompt box keeps its text). Each `onSelect` of a tab opens a folded dock. The handle `Dock height` is not drawn while the dock is folded.
 
 ### D7: `Larger stage`
 
@@ -157,24 +157,16 @@ classDiagram
   Page --> PageLayout : reads at the load, writes after each change
 ```
 
-```mermaid
-stateDiagram-v2
-  [*] --> Open
-  Open --> Folded : Fold dock
-  Folded --> Open : Open dock, or a selection of a tab
-  Open --> Open : Dock height (set or reset)
-```
-
 ## Failure modes
 
-| Failure                                              | Behavior                                                  | Recovery                              |
-| ---------------------------------------------------- | --------------------------------------------------------- | ------------------------------------- |
-| `localStorage` throws on read (no storage, security) | `DEFAULT_LAYOUT`                                          | none needed                           |
-| The record is not JSON or has another `version`      | `DEFAULT_LAYOUT`; the next change writes a correct record | automatic                             |
-| A field has the wrong type                           | the default of that field                                 | automatic                             |
-| `setItem` throws (quota)                             | the layout stays in memory; no error shows                | the next write tries again            |
-| A stored size is out of the range of the window      | the page clamps it at use; the record keeps the value     | a larger window gives the value again |
-| Two pages of one workbench                           | each page writes the full record; the last write wins     | none needed                           |
+| Failure                                         | Behavior                                              | Recovery                              |
+| ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------- |
+| `getItem` throws (no storage, security)         | `DEFAULT_LAYOUT`                                      | none needed                           |
+| The record is not JSON, or `version` is not 1   | `DEFAULT_LAYOUT`; the next write corrects it          | automatic                             |
+| A field has the wrong type                      | the default of that field                             | automatic                             |
+| `setItem` throws (quota)                        | the layout stays in memory; no error shows            | the next write tries again            |
+| A stored size is out of the range of the window | the page clamps it at use; the record keeps it        | a larger window gives the value again |
+| Two pages of one workbench                      | each page writes the full record; the last write wins | none needed                           |
 
 Each write is idempotent: it writes the full record.
 
@@ -202,17 +194,17 @@ The option: the issue's proposal with the components of the catalog; no new toke
 
 ```
 1440 x 900, dock open                                         1440 x 900, dock folded, Larger stage
-┌────────────────────────────┬─┬─────────────────────────┐  ┌──────────────────────────────────────────────┐
-│ Product panel              │┃│ [Larger stage]  Run bar │  │ [Larger stage ✓]  Run bar                    │
-│  entity list / inspector   │┃│ ┌─ Stage ─────────────┐ │  │ ┌─ Stage ──────────────────────────────────┐ │
-│ ▾ Packages                 │┃│ │                     │ │  │ │                                          │ │
-│ ▸ Settings                 │┃│ └─────────────────────┘ │  │ └──────────────────────────────────────────┘ │
-├────────────────────────────┴─┴─────────────────────────┤  │                                              │
-│━━━━━━━━━━━━━━━━━━━━━━ Dock height ━━━━━━━━━━━━━━━━━━━━━━│  ├──────────────────────────────────────────────┤
-│ Wishes  Problems [1 ERROR] [0 WARNINGS]    [Fold dock] │  │ Wishes  Problems [1 ERROR] [0 WARNINGS] [Open dock] │
-│ (panel of the selected tab)                            │  └──────────────────────────────────────────────┘
-└────────────────────────────────────────────────────────┘
-┃ = the handle `Panel width`; ━ = the handle `Dock height`
++----------------------------+-+-------------------------+  +----------------------------------------------+
+| Product panel              |#| [Larger stage]  Run bar |  | [Larger stage *]  Run bar                    |
+|  entity list / inspector   |#| +- Stage -------------+ |  | +- Stage ----------------------------------+ |
+| ▾ Packages                 |#| |                     | |  | |                                          | |
+| ▸ Settings                 |#| +---------------------+ |  | +------------------------------------------+ |
++----------------------------+-+-------------------------+  |                                              |
+|====================== Dock height ======================|  +----------------------------------------------+
+| Wishes  Problems [1 ERROR] [0 WARNINGS]    [Fold dock] |  | Wishes  Problems [1 ERROR] [0 WARNINGS] [Open dock] |
+| (panel of the selected tab)                            |  +----------------------------------------------+
++--------------------------------------------------------+
+# = the handle `Panel width`; = = the handle `Dock height`; * = pressed
 ```
 
 - `Splitter` (new, `ui`): vertical: `w-2 cursor-col-resize self-stretch`; horizontal: `h-2 cursor-row-resize w-full`; a centered line of 1 pixel `bg-line`; under the pointer and during a drag `bg-accent-text`; `touch-none`; the focus ring of a button. States: default, hover, focus, drag (the same look as hover), light and dark. No disabled state.
@@ -225,20 +217,20 @@ The option: the issue's proposal with the components of the catalog; no new toke
 
 ## Package Impact
 
-| Package                              | Published | Bump  | Why                                                                                                            |
-| ------------------------------------ | --------- | ----- | -------------------------------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-ui`              | private   | minor | the component `Splitter`; the fold of `Panel`                                                                  |
-| `@thrashplay/wishem-workbench-app`   | private   | minor | the dock fold and height, the panel width, `Larger stage`, the panel folds, the stored layout, the style guide |
-| `@thrashplay/wishem`                 | private   | patch | it serves the page of `workbench-app`                                                                          |
-| `@thrashplay/wishem-three-renderers` | private   | patch | it depends on `workbench-app`                                                                                  |
-| `@thrashplay/wishem-docs-check`      | private   | patch | it depends on `workbench-app`                                                                                  |
+| Package                              | Published | Bump  | Why                                           |
+| ------------------------------------ | --------- | ----- | --------------------------------------------- |
+| `@thrashplay/wishem-ui`              | private   | minor | the component `Splitter`; the fold of `Panel` |
+| `@thrashplay/wishem-workbench-app`   | private   | minor | the layout of the page; the style guide       |
+| `@thrashplay/wishem`                 | private   | patch | it serves the page of `workbench-app`         |
+| `@thrashplay/wishem-three-renderers` | private   | patch | it depends on `workbench-app`                 |
+| `@thrashplay/wishem-docs-check`      | private   | patch | it depends on `workbench-app`                 |
 
-No breaking change: each new prop is optional or has a default for each caller outside `Page`.
+`@thrashplay/wishem-agent` uses `ui` only in its tests, so it gets no entry. No breaking change: each new prop is optional or has a default for each caller outside `Page`.
 
 ## Rules of the tests
 
 - Each time limit is at least 3 times the expected time. Each wait has its own limit, less than the timeout of the test.
-- Each new or changed Playwright test runs 5 times: 3 plain, 2 with `under-load.mjs`. The report gives each result line.
+- Each new or changed Playwright test runs 5 times: 3 plain, 2 with `under-load.mjs`. The report gives each result line. A baseline update of a test that does not change runs one time.
 - A test that was written after its code is broken once on purpose, and the report gives the failing run.
 - A page test clears `localStorage` (the key `wishem.workbench.layout`) before it starts, and after it ends, also on a failure.
 - A screenshot of the page masks each live text that changes between runs (the same masks as `workbench-*.png`).
@@ -262,16 +254,17 @@ Each step is an automated test. The results are the results after the change.
 1. Open the page at 1440 by 900 pixels. Type `abc` in the prompt box. Press `Fold dock`. Result: the dock is one line with `Wishes`, `Problems`, and the counts; the button is `Open dock`; `main` is higher by the height that the dock gave.
 2. Click the tab `Wishes`. Result: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
 3. Drag `Dock height` up by 100 pixels. Result: the dock is 100 pixels higher. Drag it up by 2000 pixels: the dock is 630 pixels high. Double click it: the dock has no set height.
-4. Focus `Dock height` with Tab and press ArrowUp. Result: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`.
-5. Fold the dock, fold `Settings`, and reload. Result: the dock and `Settings` are folded.
+4. Focus `Dock height` with Tab and press ArrowUp. Result: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
+5. At 1440 by 900 pixels, set `Dock height` to 300 (drag), move `Panel width` to 500 (keys), fold `Packages`, fold `Settings`, press `Larger stage`, then fold the dock. Reload. Result: the dock is folded; after `Open dock` it is 300 pixels high; `Larger stage` is pressed; after a second press the left column is 500 pixels wide, and `Packages` and `Settings` are folded.
 
 ### Step 3: the panel width and the larger stage in the browser
 
 1. Open the page at 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: the run area is 400 pixels wider, and the stage factor grows.
 2. Press End on `Panel width`, then Home. Result: the left column is `main` width less 360 pixels, then 320 pixels.
-3. Select an entity. Press `Larger stage`. Result: the product panel is hidden, `aria-pressed` is true, and the run area is as wide as `main`. Fold the dock. Result: the stage shows the view at the factor 1 and does not scroll.
-4. Press `Larger stage` again. Result: the product panel shows with the same entity selected.
-5. Set the window to 1024 by 700 pixels. Result: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
+3. From the last control of the left column, press Tab. Result: the focus is on `Panel width` (role `separator`, name `Panel width`, `aria-valuetext` `<n> pixels`); ArrowRight grows `aria-valuenow` by 16; the next Tab reaches `Larger stage`.
+4. Select an entity. Press `Larger stage`. Result: the product panel is hidden, `aria-pressed` is true, and the run area is as wide as `main`. Fold the dock. Result: the stage shows the view at the factor 1 and does not scroll.
+5. Press `Larger stage` again. Result: the product panel shows with the same entity selected.
+6. Set the window to 1024 by 700 pixels. Result: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
 
 ### Step 4: the page at the sizes of the review
 
@@ -286,6 +279,9 @@ The groups `layout` and `panels` show each specimen of "UI" in light and dark mo
 - Two projects at the same address share the layout (D1). A size that suits one project is a size that a person can move again; it holds no project data.
 - The baselines of the page change only where the handles draw (D3): the line of `Panel width` and of `Dock height`, and the fold button.
 - `Larger stage` hides the product panel; the selection stays, so a wish still carries it.
+- The stage delta modifies "The stage keeps the full game reachable" and keeps its name and its scenarios, because 1659-entity-position and 1660-scope-view-styles refer to it.
+- #1660 (open Bug): not fixed here. Its change also edits `wishem/workbench/stage`. A style of a product view can still change the new controls (`Splitter`, `Fold dock`, `Larger stage`) until #1660.
+- The change 1906-ui-menu (in flight) adds `Menu` to `ui`. The second of the two changes to merge adds the name of the other to the scenario "The entry of the package".
 
 ## Migration Plan
 

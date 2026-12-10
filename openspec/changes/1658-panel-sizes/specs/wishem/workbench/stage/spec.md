@@ -1,18 +1,10 @@
 # Spec Delta
 
-## REMOVED Requirements
+## MODIFIED Requirements
 
 ### Requirement: The stage keeps the full game reachable
 
-**Reason**: Split into "The stage scales the picture to its room" and "The stage scrolls with the keyboard", so that each requirement states one behavior.
-
-**Migration**: Each scenario moves to one of the two requirements.
-
-## ADDED Requirements
-
-### Requirement: The stage scales the picture to its room
-
-The stage SHALL scale the picture by `max(0.5, min(1, free width / picture width, free height / picture height))`, never above its natural size. The free width SHALL be the width of the run area. The layout and the scroll of the stage SHALL use the scaled size. The stage SHALL scroll in both directions when the scaled picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, with a minimum of 212 px, and SHALL end above the dock.
+The stage SHALL scale the picture by `max(0.5, min(1, free width / picture width, free height / picture height))`, never above its natural size. The free width SHALL be the width of the run area. The layout and the scroll of the stage SHALL use the scaled size. The stage SHALL scroll in both directions when the scaled picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, with a minimum of 212 px, and SHALL end above the dock. When the scaled picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The stage SHALL NOT take a key from the picture: a key that a view of the product handles SHALL reach that view and SHALL NOT scroll the stage. A key of an input map SHALL NOT scroll the stage. Each other key (for example PageUp, PageDown, Home, End) SHALL scroll it.
 
 #### Scenario: A game that is wider than the stage
 
@@ -43,10 +35,6 @@ The stage SHALL scale the picture by `max(0.5, min(1, free width / picture width
 
 - **WHEN** the window is 1920 by 1080 px, the dock is folded, the person selects `Larger stage`, and a product view on the stage is 1280 px wide and 720 px high
 - **THEN** the stage shows the view at the factor 1, and the stage does not scroll
-
-### Requirement: The stage scrolls with the keyboard
-
-When the scaled picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The stage SHALL NOT take a key from the picture: a key that a view of the product handles SHALL reach that view and SHALL NOT scroll the stage. A key of an input map SHALL NOT scroll the stage. Each other key (for example PageUp, PageDown) SHALL scroll it.
 
 #### Scenario: A game with no focusable element
 

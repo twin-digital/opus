@@ -21,6 +21,7 @@ The bottom dock of the workbench page cannot close, and no panel changes size (f
 - One record in the storage of the browser holds the sizes and the folds. The page reads it at the load. The record is for each workbench address (origin): no project identity reaches the page.
 - Below 1200 pixels the page keeps its one column. Only the dock handle, the dock fold, and the panel folds work there.
 - The style guide, the specifications, the READMEs, and the test guide of the milestone give the layout.
+- A changed Proposed item: the measure of the 400 pixels at 1024 by 700 pixels (AC 5) is after a scroll of `main` to the entity list, because the run area is above the left column at that width.
 
 ## Capabilities
 
@@ -37,5 +38,5 @@ The bottom dock of the workbench page cannot close, and no panel changes size (f
 ## Impact
 
 - Packages: `ui` (a new component, a new prop of `Panel`) and `workbench-app` (the page). `@thrashplay/wishem` (`workbench-archive`), `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem-docs-check` depend on `workbench-app` and get a patch.
-- No new process, store, package, or dependency. No hub part and no input change. The architecture diagrams do not change.
+- No new process, package, or dependency. No hub part and no input change. The architecture document gets the layout record in text (the row Page and the dock paragraph). The SVG diagrams do not change, because the record is a store inside the page.
 - The screenshot baselines of the page (`workbench-*`, `product-*`, `run-*`) change, because the dock and the run area get handles.

@@ -68,7 +68,7 @@ From 1200 pixels of width, the run area SHALL have the button `Larger stage` wit
 
 ### Requirement: The panels Packages and Settings fold
 
-The panels `Packages` and `Settings` SHALL fold to their headers with the fold of the panel (see `wishem/design-system/component-catalog`, "The panel"). A folded panel SHALL keep its state, for example the text of a form.
+The panels `Packages` and `Settings` SHALL fold to their headers with the fold of the panel (see `wishem/design-system/component-catalog`, "The panel folds"). A folded panel SHALL keep its state, for example the text of a form.
 
 #### Scenario: Two folded panels
 
@@ -81,8 +81,8 @@ The page SHALL keep the height of the dock, the fold of the dock, the width of t
 
 #### Scenario: A reload
 
-- **WHEN** the person folds the dock, folds `Settings`, moves the handle `Panel width`, and reloads the page
-- **THEN** the dock is folded, `Settings` is folded, and the left column has the same width
+- **WHEN** the window is 1440 by 900 pixels, and the person sets `Dock height` to 300 pixels, sets `Panel width` to 500 pixels, folds `Packages` and `Settings`, presses `Larger stage`, folds the dock, and reloads the page
+- **THEN** the dock is folded and is 300 pixels high after `Open dock`, `Larger stage` is pressed, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded
 
 ### Requirement: A stored layout that is not correct
 
