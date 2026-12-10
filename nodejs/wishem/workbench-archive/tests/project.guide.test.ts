@@ -540,6 +540,14 @@ await test('the project of the installed workbench', async (t) => {
       )
       assert.equal(noteResult.structuredContent?.ok, true, JSON.stringify(noteResult))
       const viewsFolder = join(project, 'workbench', 'views', 'react')
+      await waitForAsync(
+        'the files of the view Note',
+        async () => {
+          const names = (await readdir(viewsFolder)).sort()
+          return names.join() === 'Note.tsx,Note.view.json' ? true : undefined
+        },
+        VIEW_MS,
+      )
       assert.deepEqual((await readdir(viewsFolder)).sort(), ['Note.tsx', 'Note.view.json'])
       await waitForAsync(
         'the list of the workbench views',
