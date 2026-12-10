@@ -552,6 +552,19 @@ The browser test of the empty panel is in `tests/workbench.spec.ts`. The style g
 
 The test guide of the panel is in `tests/problems.guide.spec.ts` (steps 1 to 9 of step 3 of the change `1636-problems-panel`: the keyboard, a draft that stays, a `state.json` that is not JSON, a reload, a text in a number field, a field type that does not exist, a warning, a repair, and no folder in the text). It uses the mode `--problems` of `scripts/e2e-server.ts`, with the folders `.e2e-problems-{model,product}-<id>/`. The workbench model is the base model, and the product is a copy of the fixture `tests/fixtures/problems/model` (the types `Health` and `Coin`, and two entities). The route `/__problems-folders` gives the product folder. Each step saves its files with a rename and saves the fixture files again at its end. The server removes its folders when it stops.
 
+## The problems of the product scripts
+
+`startScriptProblems` (`scripts/script-problems.ts`) owns the key `scripts` of the problem list. It starts at the call, before the construct starts, and watches the scripts folder with `watchScripts`.
+
+- It checks the scripts with `checkProductScripts` (a child process) at the call and after each burst of changes of a code file name, also while the product does not run. It runs one check at a time. A change during a check starts one more check after it.
+- `first` is the result of the first check. `attach(list, labelOf)` sets the rows of the last result that ended, and of each later result, under `scripts`. A check that passes sets `[]`, so the part has no key `scripts`.
+- `close()` ends the watch, aborts the check that runs (`signal`), and waits for its end. No `set` comes after it.
+- `onLine` gets each line of a check child, with no prefix. `onWatchError` gets the message of a watch that fails. The option `check` replaces `checkProductScripts`, and `quietMs` is the quiet time of the watch (default 50).
+- `scriptProblemRows` gives one row of the source `script` for a failed check. When the message starts with `<name>: ` and `<name>` is a file of the folder, the row has that file and the rest of the message. When the file is `<s>.script.json`, or `<s>.ts` with a sidecar, the row has the thing `{ kind: 'script', script: '<s>' }`. Its label is `Script <s>`, with ` · <label>` of the component type (the short ID when the type has no label). A helper file and each other message give no thing.
+- `relativeText` removes each `?load=` query and each `file://` prefix. A path in the folder shows relative to it, a path in the parent folder shows with `../`, and each other absolute path shows as its last name. The terminal lines keep the absolute paths.
+
+The tests are `src/script-problems.test.ts` (the functions) and `src/script-problems.watch.test.ts` (the source with a real folder, a held check, and the real check).
+
 ## The component type panel
 
 The panel of one component type shows in the place of the product panel. In the inspector, the button with the label of a component type opens it (`onOpenType` of `EntityInspector`). `Page` holds the open type. `ProductTool` stays mounted and hidden while the panel shows, so its selection stays. `ComponentTypeTool` in `src/tools/` reads the definitions and the parts and gives them to `ComponentTypePanel` of the catalog. The button `Back to the product panel` closes it, and the focus goes to the button of the type in the inspector.
