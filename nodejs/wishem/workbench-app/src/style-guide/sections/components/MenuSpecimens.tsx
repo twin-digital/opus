@@ -35,56 +35,57 @@ const AssetHero = ({ children, ...rest }: React.ComponentProps<'div'> & { childr
 
 /**
  * The menu in four cases: open, with a highlighted item, narrow, and a menu to try.
+ * The specimens have their own scope, so the open popups are inside the screenshot element of the group.
  */
 export const MenuSpecimens = () => {
   const theme = useSectionTheme() ?? 'light'
   const [last, setLast] = useState('none')
 
   return (
-    <>
-      <div className='grid gap-4 min-[900px]:grid-cols-2'>
-        <Specimen label='Menu, open'>
-          <div className='h-[200px] w-[240px] p-2' data-testid='menu-open'>
-            <Menu label='Actions of hero.png' items={items} onSelect={noop} open>
-              {(target) => <AssetHero {...target} />}
-            </Menu>
-          </div>
-        </Specimen>
-        <Specimen label='Menu, highlighted item'>
-          <Forced state='hover' testId='menu-highlighted'>
-            <ThemeScope theme={theme}>
+    <ThemeScope theme={theme}>
+      <div className='grid gap-5'>
+        <div className='grid gap-4 min-[900px]:grid-cols-2'>
+          <Specimen label='Menu, open'>
+            <div className='h-[200px] w-[240px] p-2' data-testid='menu-open'>
+              <Menu label='Actions of hero.png' items={items} onSelect={noop} open>
+                {(target) => <AssetHero {...target} />}
+              </Menu>
+            </div>
+          </Specimen>
+          <Specimen label='Menu, highlighted item'>
+            <Forced state='hover' testId='menu-highlighted'>
               <div className='h-[120px] w-[240px] p-2'>
                 <Menu label='Actions of hero.png' items={items.slice(0, 1)} onSelect={noop} open>
                   {(target) => <AssetHero {...target} />}
                 </Menu>
               </div>
-            </ThemeScope>
-          </Forced>
+            </Forced>
+          </Specimen>
+        </div>
+        <Specimen label='Menu, narrow'>
+          <div className='h-[200px] w-[200px] p-2' data-testid='menu-narrow'>
+            <Menu label='Actions of hero.png' items={narrowItems} onSelect={noop} open>
+              {(target) => <AssetHero {...target} />}
+            </Menu>
+          </div>
+        </Specimen>
+        <Specimen label='Menu, try it'>
+          <div className='grid min-h-[260px] content-start gap-2 p-2' data-testid='menu-try'>
+            <Menu
+              label='Actions of hero.png'
+              items={items}
+              onSelect={(id) => {
+                setLast(items.find((item) => item.id === id)?.label ?? id)
+              }}
+            >
+              {(target) => <AssetHero {...target} tabIndex={0} />}
+            </Menu>
+            <p aria-live='polite' className='text-control text-fg-muted'>
+              Last choice: {last}
+            </p>
+          </div>
         </Specimen>
       </div>
-      <Specimen label='Menu, narrow'>
-        <div className='h-[200px] w-[200px] p-2' data-testid='menu-narrow'>
-          <Menu label='Actions of hero.png' items={narrowItems} onSelect={noop} open>
-            {(target) => <AssetHero {...target} />}
-          </Menu>
-        </div>
-      </Specimen>
-      <Specimen label='Menu, try it'>
-        <div className='grid gap-2 p-2' data-testid='menu-try'>
-          <Menu
-            label='Actions of hero.png'
-            items={items}
-            onSelect={(id) => {
-              setLast(items.find((item) => item.id === id)?.label ?? id)
-            }}
-          >
-            {(target) => <AssetHero {...target} tabIndex={0} />}
-          </Menu>
-          <p aria-live='polite' className='text-control text-fg-muted'>
-            Last choice: {last}
-          </p>
-        </div>
-      </Specimen>
-    </>
+    </ThemeScope>
   )
 }

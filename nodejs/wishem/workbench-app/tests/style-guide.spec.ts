@@ -273,6 +273,7 @@ test('the sections are in order, each has its name, and each shows light mode th
   const scopes = await page.locator('main > section').evaluateAll((sections) =>
     sections.map((section) =>
       Array.from(section.querySelectorAll('[data-theme]'))
+        .filter((scope) => scope.parentElement?.closest('[data-theme]') === null)
         .map((scope) => scope.getAttribute('data-theme'))
         .join(','),
     ),
@@ -2060,9 +2061,22 @@ test.describe('menu', only('components-menu'), () => {
       await page.keyboard.press('Shift+F10')
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      // The menu animates in. Click only when its box stops moving.
+      await expect
+        .poll(
+          async () => {
+            const first = await menu.boundingBox()
+            await settle(page)
+            const second = await menu.boundingBox()
+            return first !== null && first.x === second?.x && first.y === second.y
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
       await item(menu, 'Duplicate').click({ force: true, timeout: MENU_MS })
       await settle(page)
-      await expect(menu).toHaveCount(1)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect(item(menu, 'Duplicate')).toHaveAttribute('aria-disabled', 'true', { timeout: MENU_MS })
       await expect(line(page)).toHaveText('Last choice: none')
     })
 
