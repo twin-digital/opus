@@ -21,6 +21,7 @@ import type { ScriptsPort, TasksPart, UpdatePart } from '@thrashplay/wishem-upda
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { relayTasks } from './launcher-tasks.js'
 import type { TaskRelay } from './launcher-tasks.js'
+import { childEnded } from './child-ended.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
@@ -417,11 +418,9 @@ const forkConstruct = (
   let failedSend = false
   let killed = false
   let endReason: string | undefined
-  const closed = new Promise<string>((resolve) => {
-    child.once('close', (code, signal) => {
-      finished = true
-      resolve(endReason ?? exitText(code, signal))
-    })
+  const closed = childEnded(child).then(({ code, signal }) => {
+    finished = true
+    return endReason ?? exitText(code, signal)
   })
   for (const stream of [child.stdout, child.stderr]) {
     if (stream) {
@@ -1085,11 +1084,7 @@ export const checkProductScripts = async (
     serialization: 'json',
   })
   startReaper(child.pid)
-  const closed = new Promise<string>((resolve) => {
-    child.once('close', (code, signal) => {
-      resolve(exitText(code, signal))
-    })
-  })
+  const closed = childEnded(child).then(({ code, signal }) => exitText(code, signal))
   for (const stream of [child.stdout, child.stderr]) {
     if (stream) {
       createInterface({ input: stream }).on('line', (line) => {

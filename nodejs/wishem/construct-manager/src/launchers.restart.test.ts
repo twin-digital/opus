@@ -1029,6 +1029,29 @@ export default {
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
+  it('gives ended when the old process ends after a disconnect before its close', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let port = 0
+    const opened = await open({
+      holdRestart: async (point, earlier) => {
+        if (point === 'serve') {
+          servers.push(await occupy(port))
+        } else if (point === 'thaw') {
+          earlier.disconnect()
+          earlier.kill('SIGKILL')
+        }
+      },
+    })
+    const old = opened.construct
+    port = portOf(old)
+
+    const result = await restart(old)
+
+    expect(result).toMatchObject({ ok: false, ended: true })
+    await within(old.close(), 'the close', 5000)
+    expect(await untilNone(root, 9000)).toEqual([])
+  })
+
   it('leaves no new process when the old process ends during a restart', { timeout: TEST_MS }, async () => {
     await makeProject()
     let oldPid = 0
