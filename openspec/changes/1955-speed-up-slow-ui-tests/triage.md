@@ -1,0 +1,6 @@
+T1-I1 | I | the failing run before the code was not shown in the report file | fixed | red run with ERR_MODULE_NOT_FOUND saved, green run saved
+T1-M1 | M | spawnSync in the test has no timeout | fixed | timeout 30000 added
+T1-M2 | M | test fixture folder is never removed | fixed | after hook removes it
+T1-M3 | M | D1 says the node --test spec is the file name, code uses node | fixed | D1 text now says node, one row for each package
+T1-M4 | M | overhead of the archive package is negative because its files run in parallel | deferred | follow-up: documented in scripts.md, out of scope
+T1-M5 | M | same test title in two projects merges into one tests row | fixed | the merge is stated in scripts.md
