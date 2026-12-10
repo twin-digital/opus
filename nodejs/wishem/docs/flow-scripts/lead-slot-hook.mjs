@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { briefHead } from './brief-head.mjs'
 import { appendFault } from './hook-faults.mjs'
+import { isMain } from './main-guard.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 /** The free implementation slots: `{ free, limit, used }`, or null when no cap is known. */
@@ -93,7 +94,7 @@ export const hook = async (input, deps = defaultDeps()) => {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   let input = null
   try {
     input = JSON.parse(readFileSync(0, 'utf8'))
