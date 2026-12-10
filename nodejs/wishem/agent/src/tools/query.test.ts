@@ -82,6 +82,7 @@ interface QueryValue {
 
 interface AssetValue {
   id: string
+  name?: string
   enabled: boolean
   uses: number
   components: { type: string; typeLabel: string; fields: Record<string, unknown>[] }[]
@@ -567,6 +568,66 @@ describe('the assets', () => {
     const context = { ...base, byteIndexes: { workbench: 'bytes', product: 'custom' } }
     const result = await value(context, { target: 'product' })
     expect(firstField(result)).toMatchObject({ bytes: ENTRY })
+  })
+
+  describe('the name', () => {
+    const NAME_TYPE = 'ct_0a1b2c3d-1111-4222-8333-44445555666d'
+    const NAME_FIELD = 'fld_0a1b2c3d-1111-4222-8333-44445555666e'
+    const nameDefinitions: Model['definitions'] = [
+      ...definitions,
+      { id: NAME_TYPE, label: 'Name', fields: [{ id: NAME_FIELD, label: 'Name', type: 'string' }] },
+    ]
+    const nameComponent = (suffix: string, name: string) => ({
+      id: `c_0a1b2c3d-1111-4222-8333-4444555567${suffix}`,
+      type: NAME_TYPE,
+      enabled: true,
+      fields: { [NAME_FIELD]: name },
+    })
+
+    it('gives the name of an asset with a name', async () => {
+      const context = contextOf(
+        model({
+          definitions: nameDefinitions,
+          assets: [
+            { id: RING, enabled: true, components: [imageComponent('20', HASH), nameComponent('30', 'Gold ring')] },
+          ],
+        }),
+      )
+      const result = await value(context, { target: 'product' })
+      expect(result.assets[0]).toMatchObject({ id: RING, name: 'Gold ring' })
+    })
+
+    it('gives no key name to an asset with no name', async () => {
+      const context = contextOf(model({ definitions: nameDefinitions }))
+      const result = await value(context, { target: 'product' })
+      expect(result.assets[0]).not.toHaveProperty('name')
+    })
+
+    it('gives the name when componentType hides the Name component', async () => {
+      const context = contextOf(
+        model({
+          definitions: nameDefinitions,
+          assets: [
+            { id: RING, enabled: true, components: [imageComponent('20', HASH), nameComponent('30', 'Gold ring')] },
+          ],
+        }),
+      )
+      const result = await value(context, { target: 'product', componentType: IMAGE })
+      expect(result.assets).toHaveLength(1)
+      expect(result.assets[0].name).toBe('Gold ring')
+      expect(result.assets[0].components.map((component) => component.type)).toEqual([IMAGE])
+    })
+
+    it('puts the keys of an asset in the order id, name, enabled, uses, components', async () => {
+      const context = contextOf(
+        model({
+          definitions: nameDefinitions,
+          assets: [{ id: RING, enabled: true, components: [nameComponent('30', 'Gold ring')] }],
+        }),
+      )
+      const result = await value(context, { target: 'product' })
+      expect(Object.keys(result.assets[0])).toEqual(['id', 'name', 'enabled', 'uses', 'components'])
+    })
   })
 })
 

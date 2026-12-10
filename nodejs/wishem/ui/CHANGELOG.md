@@ -1,5 +1,31 @@
 # @thrashplay/wishem-ui
 
+## 0.2.0
+
+### Minor Changes
+
+- f269512: The component `Table`.
+- f269512: The option `after` of a tab.
+- f269512: The option `panels` of `Tabs`.
+
+### Patch Changes
+
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [3311ae3]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+  - @thrashplay/wishem-core@0.4.0
+
 ## 0.1.0
 
 ### Minor Changes

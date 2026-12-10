@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.",
   "type": "module",
   "exports": {

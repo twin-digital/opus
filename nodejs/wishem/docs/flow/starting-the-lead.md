@@ -32,9 +32,12 @@ Start a new session. The lead sheet holds the state.
   - `autoCompactWindow`: `200000`. A compact then occurs near 165k tokens. Reasons: the window fits the standard context of 200k tokens of sonnet, so the session does not need the 1M context. The first call after a compact has about 80k to 90k tokens, so one cycle has about 80k tokens of work. `tokens.md` shows that a window below about 150000 costs more than it saves. A smaller context also helps a sonnet model to follow the rules. The lead agent runs `compact-stats.mjs --windows 150000,200000,250000` at each retrospective, and tells the owner when another window saves more than 5 %.
   - A `SessionStart` hook with the matcher `startup|clear|compact|resume`. It runs `<state>/resume-hook.mjs`. The hook copies the flow files of `origin/main` to `<state>/main/`, records the compacts, and adds the resume steps and the lead sheet to the context.
   - A `PreCompact` hook with the matcher `auto`. It runs `<state>/no-subagent-compact.mjs`, which stops the compact of a subagent.
+  - `env`: `{ "HUSKY": "0" }`. Each subagent inherits it, so `git commit` and `git push` start no repository hook (`pnpm lint`, `pnpm build`, `pnpm test` of all packages). `concierge-settings.json` holds the same `env`. Each session must have this setting.
 - **`--name wishem-lead`.** The name of the session in the list of `--resume`.
 - **`AGENTS="$(node .../agents.mjs)" &&` and `--agents "$AGENTS"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The command runs `agents.mjs` by the real path of `flow-main` (`readlink -f`). The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and the `&&` stops the commands before the session starts. Correct the fault and start again. Do not start the session with no custom agent while the dispatch hook is on: the hook then refuses each dispatch of a role of `AGENT_ROLES`.
 - **The prompt.** The hook gives the steps. The prompt only starts the first turn.
+
+- **`HUSKY=0`.** To make sure that the setting `env` is on, run `echo $HUSKY` in the session (it must print `0`). Then run `node nodejs/wishem/docs/flow-scripts/husky-probe.mjs` with no `HUSKY=` prefix (it must exit 0). A prefix sets the value for the probe only, and the probe then does not check the session.
 
 The permission mode comes from `<user-settings>` (`bypassPermissions`). That file also holds `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
 
@@ -145,7 +148,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 ## The first steps of the lead agent
 
 1. Read `<state>/main/autonomous-flow.md`, then [subagents](subagents.md), [briefs-and-reviews](briefs-and-reviews.md), and [rulings](rulings.md).
-2. Start `resource-log.mjs` and `work-state.mjs watch` in the background (each when it does not run), and run `state.mjs`.
+2. Start `resource-log.mjs` and `work-state.mjs watch` in the background (each when it does not run), and run `state.mjs`. The dispatch hook starts `resource-log.mjs` again when the logger of the state folder does not run, and gives the line `RESOURCE LOG started again`. When `state.mjs` prints `RESOURCE LOG STALE <minutes>`, the log is old: read `resource-log.out` for the reason of the last stop.
 3. Do the open steps of the block "Lead now" of the lead sheet.
 4. At each session start (new session, resume, and compact), create the two crons. A cron of a session ends with the session.
    - A pace-check cron each hour. It runs `token-log.mjs` with the units of the last 2 hours, sets the soft caps, and adds one line to `pace-log.csv` (see [Hard caps and soft caps](limits.md#hard-caps-and-soft-caps)).

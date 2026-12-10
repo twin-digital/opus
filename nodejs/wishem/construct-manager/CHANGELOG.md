@@ -1,5 +1,85 @@
 # @thrashplay/wishem-construct-manager
 
+## 0.5.0
+
+### Minor Changes
+
+- fc7daed: A workbench script, and the check of the product scripts, read only the packages of their side.
+- fc7daed: The workbench scripts start again after an install, at the next load of the scripts.
+- 7df1742: A product construct and the workbench print one line for each new wait of a script.
+- 7df1742: The entry `node` exports `waitLine`.
+- 3311ae3: The run of a play-test moves to `construct-manager` as `runPlayTest`. The tool `playTest` calls it.
+- 3311ae3: The subpath export `./kept-play-test` holds the form and the check of a kept play-test: `parseKeptPlayTest`, `formatKeptPlayTest`, `checkExpectations`, and `describeFailure`.
+- 0691377: `LaunchedConstruct.restart` of `childProcessLauncher` moves a product construct to a new process with the same state and link address.
+- 0691377: `play` and its task process read only the packages of the product closure.
+- 0691377: The construct manager starts `play` again in a new process after an install of a product package. It keeps the entry, the link address, and the state, and it keeps only the ticks of the new process for a step back. `ConstructManagerOptions.onRestart` reports each restart.
+- 0691377: `childProcessLauncher` calls the hook `onRestartWanted` when a restart can load a package that an install added or changed.
+- 0691377: A product construct can start from the state and the sequence number of an earlier hub (`ProductHubOptions.from`). The product construct process can freeze, thaw, and resume from a state.
+- 0691377: `TaskRelay.running` gives the number of tasks that run in the task process.
+- 80ea38b: A task process keeps the cache of `eachImage` for its life, for the scripts of a scripts folder.
+
+### Patch Changes
+
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- a03146d: Update the Wishem dependencies for the input map.
+- c795ff8: The terminal line of a write into a component of an asset shows the field label.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- 857b47f: The callout `New versions` shows no workbench entry after a restart of the workbench script process that occurs while an install runs.
+- 857b47f: After a restart of the workbench script process with no switch, the scripts port keeps the last load of the process that runs.
+- a988acb: A save of a workbench script loads each changed package version, and the callout `New versions` then removes the workbench entries.
+- 3601685: fix(wishem): remove the package callout after an install with a restart and a rewind
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 6e830b6: The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start. `call-tools.ts` waits 40 seconds for an input of a construct.
+- 2f5a237: The tests of a read that does not end send no ping, so a stall of the product construct process does not fail them.
+- 8fddd46: A restart of `play` clears a `reloadError` when the scripts equal the version of the part `update`.
+- ac8de5a: A restart whose send of `thaw` fails now gives `ended: true` when the error kills the earlier process.
+- ba39647: The check of the product scripts no longer counts the start of its child process in the limit of 5 seconds. The child process has 20 seconds to start the check.
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [857b47f]
+- Updated dependencies [a988acb]
+- Updated dependencies [44d2cb1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [fa1baf8]
+  - @thrashplay/wishem-scripts@0.5.0
+  - @thrashplay/wishem-update@0.5.0
+  - @thrashplay/wishem-host-nodejs@0.4.0
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-clock@0.1.3
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes
