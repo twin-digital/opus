@@ -8,10 +8,10 @@ Read: design.md "Context", D1, "Rules of the tests", "The test guide", "Examples
 
 Files: `nodejs/wishem/docs/flow-scripts/ui-times.mjs` (new), `nodejs/wishem/docs/flow-scripts/ui-times.test.mjs` (new), `nodejs/wishem/docs/flow/scripts.md`, `.changeset/1955-ui-times-flow.md` (new, empty)
 
-- [ ] 1.1 Write `ui-times.test.mjs` with fake receipts and logs under `.superpowers/` (a Playwright log with ANSI codes and the turbo prefix, a `node --test` log with nested subtests, a receipt part whose log is gone, two style-guide shards and one other shard of `workbench-app`). Cover: the three blocks, `--top`, `--since`, `--receipt`, the leaf rule, the part keys `ui:style-guide` and `ui:other`, the overhead, the skipped log, the empty case, and exit code 2 for an unknown option and for an option with no value. Run it and record the failing run.
+- [ ] 1.1 Write `ui-times.test.mjs` with fake receipts and logs under `.superpowers/` (a Playwright log with ANSI codes and the turbo prefix, a `node --test` log with nested subtests, a receipt part whose log is gone, two style-guide shards and one other shard of `workbench-app`). Cover: the three blocks, `--top`, `--since`, `--receipt`, the top-level rule, the part keys `ui:style-guide` and `ui:other`, the overhead, the skipped log, the empty case, and exit code 2 for an unknown option and for an option with no value. Run it and record the failing run.
 - [ ] 1.2 Write `ui-times.mjs` as D1 says. Run `node --test nodejs/wishem/docs/flow-scripts/ui-times.test.mjs` through `heavy.mjs` until it passes.
 - [ ] 1.3 Run `node nodejs/wishem/docs/flow-scripts/ui-times.mjs --top 15` on the real receipts. Save the output to `.superpowers/ui-times-before.txt` and put its path in the report. Record the start time of the tasks server from the logs of the g19 shard, and the time of one `the writer: <n> ms` line, and fill the numbers in design.md (Non-Goals and D5).
-- [ ] 1.4 Add the script to "The scripts" of `docs/flow/scripts.md` (usage, the blocks, the leaf rule). Add the empty changeset `.changeset/1955-ui-times-flow.md` for the flow scripts and docs of the change (`pnpm exec changeset --empty`, then rename the file). Run Prettier on the changed files.
+- [ ] 1.4 Add the script to "The scripts" of `docs/flow/scripts.md` (usage, the blocks, the top-level rule). Add the empty changeset `.changeset/1955-ui-times-flow.md` for the flow scripts and docs of the change (`pnpm exec changeset --empty`, then rename the file). Run Prettier on the changed files.
 
 ## Task 2: One style-guide build for each tree
 

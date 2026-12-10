@@ -48,7 +48,7 @@ See proposal.md "Why". The data below comes from the receipts of `check-change.m
 
 - **Options.** `--since <ISO time>` keeps the parts whose `start` is at that time or later. `--receipt <key prefix>` keeps only the receipts whose file name starts with the prefix. `--top <n>` gives the number of rows of the lists of specs and tests (default 15). `--receipts <dir>` sets the folder (for tests). An unknown option, or an option with no value, gives the usage line and exit code 2.
 - **The test lines.** The script removes the ANSI codes and the prefix `<package>:test:ui: `. A Playwright line is `✓ <n> [<project>] › <file>:<line>:<col> › <title> (<time>)`, with `ms`, `s`, or `m`. A failed line (`✘`) also counts. A `node --test` line is `✔ <title> (<time>ms)` or `✖ ...`, with an indent. For `node --test`, the spec is the file name when the log gives it, and `node` (one row for each package) when it does not. A top-level test is a line with the smallest indent of the log.
-- **The parts.** The key of a part is the package and the part ID with the number of the shard removed (`ui:g3of20` gives `ui:style-guide` for shards 1 to 12 of `workbench-app`, from the command: the command has `--project=style-guide`; each other shard gives `ui:other`). For each key: the number of runs, the median of `durationMs`, the median of the test time of one log (the sum of the leaf tests), and the median overhead (`durationMs` minus the test time).
+- **The parts.** The key of a part is the package and the part ID with the number of the shard removed (`ui:g3of20` gives `ui:style-guide` for shards 1 to 12 of `workbench-app`, from the command: the command has `--project=style-guide`; each other shard gives `ui:other`). For each key: the number of runs, the median of `durationMs`, the median of the test time of one log (the sum of the top-level tests or suites), and the median overhead (`durationMs` minus the test time).
 - **Output.** Three blocks, each sorted by the median, largest first: `parts`, `specs` (the median of the sum of the tests of the spec file in one log), and `tests` (the top-level tests, and for a Playwright log each test). One line for each row, with the times in seconds and one decimal. The last line is `ui-times: <n> receipts, <m> parts, <k> logs`. With no part, the script prints only the last line, and exits 0.
 
 ### D2: One style-guide build for each tree
@@ -163,7 +163,7 @@ usage: node ui-times.mjs [--since <ISO time>] [--receipt <key prefix>] [--top <n
 
 ```ts
 export interface StyleGuideBuildIo {
-  /** Runs git in the package folder. Returns the output, or `undefined` on a failure. */
+  /** Runs git in the package folder (`git status` has no pathspec and covers the whole worktree). Returns the output, or `undefined` on a failure. */
   git(args: string[]): string | undefined
   /** Reads `dist-style-guide/.wishem-build-key`, or `undefined` when it does not exist. */
   readKey(): string | undefined
