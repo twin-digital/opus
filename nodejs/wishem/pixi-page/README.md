@@ -89,10 +89,9 @@ The browser runs in the pinned Playwright image in Docker, so the test needs Doc
 
 With no `CI` variable, a run compares no screenshot with a baseline (`ignoreSnapshots` in `playwright.config.ts`). It still checks the behavior: the canvas after one step differs from the canvas before it, the canvas after the wait while paused equals the canvas after the step, and the canvas changes after the space key. With `CI` set (the pull request checks), the run also compares the canvas with `tick-0.png` and `tick-1.png`.
 
-| Command                                                     | Effect                              |
-| ----------------------------------------------------------- | ----------------------------------- |
-| `pnpm --filter @thrashplay/wishem-pixi-page test:ui`        | Runs the test against the baselines |
-| `pnpm --filter @thrashplay/wishem-pixi-page test:ui:update` | Writes the baselines again          |
+| Command                                              | Effect                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `pnpm --filter @thrashplay/wishem-pixi-page test:ui` | Runs the test. With no `CI` variable, it compares no screenshot with a baseline |
 
 The test uses three parts:
 
@@ -116,4 +115,4 @@ A fault in the link, the proxy, the input subsystem, or the renderer makes step 
 
 ### Update the baselines
 
-The baselines are in `tests/__screenshots__/`. Run `test:ui:update` after a planned change to the picture. Look at `tick-0.png` and `tick-1.png`, and commit them with the change. The pinned image is the only browser, so a baseline from a different computer is the same.
+The baselines are in `tests/__screenshots__/`. The baselines come from the images of a run of the pull request checks. After a planned change to the picture, push, let the checks fail, and run `node nodejs/wishem/docs/flow-scripts/ci-baselines.mjs <run-id>` with the ID of the failed run. Look at `tick-0.png` and `tick-1.png`, and commit them.
