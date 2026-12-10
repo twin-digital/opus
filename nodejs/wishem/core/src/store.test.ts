@@ -4059,3 +4059,194 @@ describe('set-asset-name', () => {
     ).toBeGreaterThan(0)
   })
 })
+
+describe('remove-asset with clear', () => {
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const USER = 'ct_99999999-aaaa-4bbb-8ccc-dddddddddddd'
+  const STEP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const PICK = 'fld_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+  const BAG = 'fld_cccccccc-1111-4222-8333-444444444444'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const TITLE = 'fld_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const RING = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const GEM = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const SHEET = 'a_7b2a3f4e-5d6c-4e7f-8a0b-1c2d3e4f5a6b'
+  const HERO = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+  const DOOR = 'e_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  const CR = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CG = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CH = 'c_2a1f0e9d-8c7b-4a6f-9e5d-4c3b2a1f0e9d'
+  const CH2 = 'c_3b2a1f0e-9d8c-4b7a-8f6e-5d4c3b2a1f0e'
+  const CS = 'c_1f0e9d8c-7b6a-4f5e-8d4c-3b2a1f0e9d8c'
+  const CD = 'c_4c3b2a1f-0e9d-4c8b-9a7f-6e5d4c3b2a1f'
+  const NOTES = { mood: 'calm' }
+
+  const ring = { id: RING, enabled: true, components: [{ id: CR, type: IMG, enabled: true, fields: { [BYTES]: H1 } }] }
+  const gem = { id: GEM, enabled: true, components: [{ id: CG, type: IMG, enabled: true, fields: { [BYTES]: H1 } }] }
+  const definitions = (): Model['definitions'] => [
+    { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    {
+      id: USER,
+      label: 'User',
+      fields: [
+        { id: PICK, label: 'pick', type: 'asset' },
+        { id: BAG, label: 'bag', type: 'asset-list' },
+      ],
+    },
+    {
+      id: STEP,
+      label: 'Step',
+      fields: [
+        { id: IMAGES, label: 'images', type: 'image-list' },
+        { id: TITLE, label: 'title', type: 'string' },
+      ],
+    },
+  ]
+  const heroUse = { id: CH, type: USER, enabled: true, fields: { [PICK]: RING, [BAG]: [RING, GEM] } }
+  const hero: Model['entities'][number] = {
+    id: HERO,
+    enabled: true,
+    components: [
+      heroUse,
+      {
+        id: CH2,
+        type: STEP,
+        enabled: true,
+        fields: { [IMAGES]: [{ image: H1, candidate: RING, notes: NOTES }], [TITLE]: 'x' },
+      },
+    ],
+  }
+  const model = (entities: Model['entities'] = [hero], assets: Model['assets'] = [ring, gem]): Model => ({
+    definitions: definitions(),
+    entities,
+    assets,
+  })
+  const fieldsOf = (part: Model, owner = 0, component = 0) => part.entities[owner]?.components[component]?.fields
+
+  it('clears an asset field, a list item, and a candidate and keeps the image and the notes', () => {
+    const store = createStore({ model: model() })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(next.assets.map((asset) => asset.id)).toEqual([GEM])
+    expect(fieldsOf(next)).toEqual({ [BAG]: [GEM] })
+    expect(fieldsOf(next, 0, 1)).toEqual({ [IMAGES]: [{ image: H1, notes: NOTES }], [TITLE]: 'x' })
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('clears the use in a different asset and keeps its components', () => {
+    const sheet = {
+      id: SHEET,
+      enabled: true,
+      components: [{ id: CS, type: USER, enabled: true, fields: { [PICK]: GEM } }],
+    }
+    const store = createStore({ model: model([hero], [ring, gem, sheet]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: GEM, clear: true })
+    expect(next.assets.map((asset) => asset.id)).toEqual([RING, SHEET])
+    expect(next.assets[1]?.components).toHaveLength(1)
+    expect(next.assets[1]?.components[0]?.fields).toEqual({})
+  })
+
+  it('clears the use in a disabled component', () => {
+    const off = { ...hero, components: [{ ...heroUse, enabled: false }] }
+    const store = createStore({ model: model([off]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(fieldsOf(next)).toEqual({ [BAG]: [GEM] })
+    expect(next.entities[0]?.components[0]?.enabled).toBe(false)
+  })
+
+  it('keeps [] for the last item of a list', () => {
+    const only = { ...hero, components: [{ ...heroUse, fields: { [BAG]: [RING] } }] }
+    const store = createStore({ model: model([only]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(fieldsOf(next)).toEqual({ [BAG]: [] })
+  })
+
+  it('keeps an owner with no use as the same object', () => {
+    const door = {
+      id: DOOR,
+      enabled: true,
+      components: [{ id: CD, type: USER, enabled: true, fields: { [PICK]: GEM } }],
+    }
+    const store = createStore({ model: model([hero, door]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(next.entities[0]).not.toBe(store.initial.entities[0])
+    expect(next.assets[0]).toBe(store.initial.assets[1])
+  })
+
+  it('removes an asset with no use and keeps each owner as the same object', () => {
+    const door = {
+      id: DOOR,
+      enabled: true,
+      components: [{ id: CD, type: USER, enabled: true, fields: { [PICK]: RING } }],
+    }
+    const store = createStore({ model: model([door], [ring, gem]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: GEM, clear: true })
+    expect(next.assets).toEqual([ring])
+    expect(next.entities).toEqual(store.initial.entities)
+    expect(next.entities[0]).toBe(store.initial.entities[0])
+    expect(next.assets[0]).toBe(store.initial.assets[0])
+  })
+
+  it('keeps the value of a component field', () => {
+    const withReference = {
+      ...model(),
+      definitions: [
+        ...definitions(),
+        {
+          id: 'ct_5d4c3b2a-1f0e-4d9c-8b8a-7f6e5d4c3b2a',
+          label: 'Link',
+          fields: [{ id: 'fld_6e5d4c3b-2a1f-4e0d-9c9b-8a7f6e5d4c3b', label: 'to', type: 'component' }],
+        },
+      ],
+      entities: [
+        {
+          id: DOOR,
+          enabled: true,
+          components: [
+            {
+              id: CD,
+              type: 'ct_5d4c3b2a-1f0e-4d9c-8b8a-7f6e5d4c3b2a',
+              enabled: true,
+              fields: { 'fld_6e5d4c3b-2a1f-4e0d-9c9b-8a7f6e5d4c3b': CR },
+            },
+          ],
+        },
+      ],
+    } as Model
+    const store = createStore({ model: withReference })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(next.assets.map((asset) => asset.id)).toEqual([GEM])
+    expect(next.entities[0]).toBe(store.initial.entities[0])
+  })
+
+  it('refuses a clear that is not a boolean, before the check of the asset ID', () => {
+    const store = createStore({ model: model() })
+    const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: 7, clear: 'yes' }))
+    expect(error.problems).toEqual([{ message: 'The payload has no boolean "clear" key', path: ['payload', 'clear'] }])
+  })
+
+  it('refuses a use with clear false and names the entity, the field, and the ID', () => {
+    const store = createStore({ model: model() })
+    const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: RING, clear: false }))
+    expect(error.problems).toHaveLength(3)
+    expect(error.problems[0]?.message).toContain(`Entity ${HERO} has the field "pick" of "User"`)
+    expect(error.problems[0]?.message).toContain(`"${RING}"`)
+  })
+
+  it('makes the input with and without options', () => {
+    const inputs = storeInputs('product')
+    expect(inputs.removeAsset(RING)).toEqual({ type: 'product/remove-asset', payload: { asset: RING } })
+    expect(inputs.removeAsset(RING).payload).not.toHaveProperty('clear')
+    expect(inputs.removeAsset(RING, {})).toEqual({ type: 'product/remove-asset', payload: { asset: RING } })
+    expect(inputs.removeAsset(RING, { clear: true })).toEqual({
+      type: 'product/remove-asset',
+      payload: { asset: RING, clear: true },
+    })
+    expect(inputs.removeAsset(RING, { clear: false })).toEqual({
+      type: 'product/remove-asset',
+      payload: { asset: RING, clear: false },
+    })
+  })
+})

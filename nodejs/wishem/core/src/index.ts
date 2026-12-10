@@ -68,6 +68,7 @@ export type {
   NewComponent,
   NewComponentOwner,
   NewEntity,
+  RemoveAssetOptions,
   RemoveAssetPayload,
   RemoveComponentPayload,
   RemoveComponentTypePayload,
