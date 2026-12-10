@@ -29,4 +29,4 @@ None.
 ## Impact
 
 - `nodejs/wishem/workbench-app`: `src/start.generators.guide.test.ts` only.
-- No package code changes. The change has an empty changeset.
+- No package code changes. The change has one patch changeset for `@thrashplay/wishem-workbench-app` and the packages that depend on it (`@thrashplay/wishem`, `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-three-renderers`).

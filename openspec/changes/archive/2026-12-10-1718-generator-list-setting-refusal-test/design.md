@@ -62,9 +62,14 @@ The step adds 2 field writes of 4 s and 1 failed `generate` of 8 s. In the heade
 
 ## Package Impact
 
-| Package                            | Published | Bump | Why                                                                       |
-| ---------------------------------- | --------- | ---- | ------------------------------------------------------------------------- |
-| `@thrashplay/wishem-workbench-app` | private   | none | A test file only. No behavior changes. The change has an empty changeset. |
+| Package                              | Published | Bump  | Why                                            |
+| ------------------------------------ | --------- | ----- | ---------------------------------------------- |
+| `@thrashplay/wishem-workbench-app`   | private   | patch | A test file only. No behavior changes.         |
+| `@thrashplay/wishem`                 | private   | patch | Depends on `@thrashplay/wishem-workbench-app`. |
+| `@thrashplay/wishem-docs-check`      | private   | patch | Depends on `@thrashplay/wishem-workbench-app`. |
+| `@thrashplay/wishem-three-renderers` | private   | patch | Depends on `@thrashplay/wishem-workbench-app`. |
+
+The change has one changeset for the four packages. `review-gate.mjs` refuses an empty changeset for a change to a file of a package.
 
 ## Risks / Trade-offs
 
