@@ -12,3 +12,8 @@ T3-I2 | I | step 9 could not fail without the abort | fixed | limit 3 s below th
 T3-M1 | M | step 4 of packages guide asserted a true condition | fixed | deepEqual of the files; not run: UI run
 T3-M2 | M | report had no failing run for a missing abort | fixed | covered by the fix of T3-I2
 T3-M3 | M | no test for stopSignal aborted before the source exists | deferred | follow-up: add the test
+T4-I1 | I | spec does not click app bar and product panel | fixed | fixer added both clicks; re-review ok
+T4-M1 | M | RESET_LIMIT 11 s leaves stale sum comments in other specs | deferred | follow-up: out of scope
+T4-M2 | M | guide command differs from design without reason | fixed | README line added
+T4-M3 | M | no failing run for title assertions of the click | deferred | follow-up: aria-current break-test shown
+T4-M4 | M | design.md says timeout 60 s, spec has 90 s | deferred | follow-up: design text only
