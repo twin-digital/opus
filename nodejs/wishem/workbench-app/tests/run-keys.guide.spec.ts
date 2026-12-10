@@ -107,13 +107,13 @@ test('the keys press the run controls at each place of the page', async ({ page 
   await wishBox(page).fill(WISH)
   await wishBox(page).press('Enter')
   await expect(dock(page)).toContainText(REPLY)
-  await expect(stage(page)).toHaveAttribute('tabindex', '0')
   await leaveFocus(page)
 
   // AC 1: Ctrl+P runs, pauses, and resumes the product, each time after the status changes.
   await expect(status(page)).toHaveText('Stopped')
   await ctrlP()
   await expect(status(page)).toHaveText('Running')
+  await expect(stage(page)).toHaveAttribute('tabindex', '0')
   await ctrlP()
   await expect(status(page)).toHaveText('Paused')
   await ctrlP()
