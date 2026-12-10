@@ -20,6 +20,7 @@ export {
   packagesStamp,
   linkedVersions,
   packagesForNewProcess,
+  recordLinkedVersions,
   READ_PATHS_LIMIT,
   scriptPackages,
   sidePackageFolders,
