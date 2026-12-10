@@ -148,7 +148,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 ## The first steps of the lead agent
 
 1. Read `<state>/main/autonomous-flow.md`, then [subagents](subagents.md), [briefs-and-reviews](briefs-and-reviews.md), and [rulings](rulings.md).
-2. Start `resource-log.mjs` and `work-state.mjs watch` in the background (each when it does not run), and run `state.mjs`.
+2. Start `resource-log.mjs` and `work-state.mjs watch` in the background (each when it does not run), and run `state.mjs`. The dispatch hook starts `resource-log.mjs` again when its logger does not run, and gives the line `RESOURCE LOG started again`. When `state.mjs` prints `RESOURCE LOG STALE <minutes>`, the log is old: read `resource-log.out` for the reason of the last stop.
 3. Do the open steps of the block "Lead now" of the lead sheet.
 4. At each session start (new session, resume, and compact), create the two crons. A cron of a session ends with the session.
    - A pace-check cron each hour. It runs `token-log.mjs` with the units of the last 2 hours, sets the soft caps, and adds one line to `pace-log.csv` (see [Hard caps and soft caps](limits.md#hard-caps-and-soft-caps)).

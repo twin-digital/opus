@@ -1,11 +1,13 @@
 // Usage: node --test logger-check.test.mjs
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { after, test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
-import { ensureLogger, LOGGER_PATTERN } from './logger-check.mjs'
+import { ensureLogger, loggerRuns } from './logger-check.mjs'
 
 const base = mkdtempSync(join(tmpdir(), 'logger-check-test-'))
 after(() => rmSync(base, { recursive: true, force: true }))
@@ -34,9 +36,6 @@ test('the dispatch hook of the lead starts the logger again with the script of W
   const dir = fresh()
   writeFileSync(join(dir, 'resources.csv'), 'time\n')
   const bin = mkdtempSync(join(base, 'bin-'))
-  const argsFile = join(dir, 'pgrep-args')
-  writeFileSync(join(bin, 'pgrep'), `#!/bin/sh\nprintf '%s\\n' "$@" > ${argsFile}\nexit 1\n`)
-  chmodSync(join(bin, 'pgrep'), 0o755)
   const marker = join(dir, 'logger-started')
   const script = join(bin, 'logger.mjs')
   writeFileSync(script, `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(marker)}, 'x')\n`)
@@ -56,15 +55,45 @@ test('the dispatch hook of the lead starts the logger again with the script of W
   const end = Date.now() + 15_000
   while (!existsSync(marker) && Date.now() < end) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
   assert.ok(existsSync(marker))
-  assert.deepEqual(readFileSync(argsFile, 'utf8').trim().split('\n'), ['-f', LOGGER_PATTERN])
 })
 
-test('the pgrep pattern matches each copy of the logger and no test runner', () => {
-  const re = new RegExp(LOGGER_PATTERN)
-  assert.match('node /w/flow-main/nodejs/wishem/docs/flow-scripts/resource-log.mjs', re)
-  assert.match('node /s/main/resource-log.mjs', re)
-  assert.match('node /s/main/resource-log.mjs 60000', re)
-  assert.doesNotMatch('node --test resource-log.test.mjs', re)
+const children = []
+after(() => children.forEach((child) => child.kill('SIGKILL')))
+// Starts a process that waits, with argv[1] set to a script named resource-log.mjs or to another name.
+const holder = async (dir, name, stateDir) => {
+  const script = join(dir, name)
+  writeFileSync(script, 'setTimeout(() => {}, 60_000)\n')
+  const env = { ...process.env }
+  delete env.WISHEM_STATE_DIR
+  if (stateDir) env.WISHEM_STATE_DIR = stateDir
+  const child = spawn(process.execPath, [script], { env, stdio: 'ignore' })
+  children.push(child)
+  await once(child, 'spawn')
+  return child
+}
+
+test('a foreign process that holds the path does not hide a stopped logger', async () => {
+  const dir = folder()
+  const other = folder()
+  // A shell line and a test runner that hold the path in their arguments.
+  const shell = spawn('sh', ['-c', 'sleep 60', `${dir}/resource-log.mjs`], { stdio: 'ignore' })
+  children.push(shell)
+  await once(shell, 'spawn')
+  const runner = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)', 'x', `${dir}/resource-log.mjs`], {
+    stdio: 'ignore',
+  })
+  children.push(runner)
+  await once(runner, 'spawn')
+  await holder(other, 'resource-log.mjs', other)
+  assert.equal(loggerRuns(dir), false)
+  assert.equal(loggerRuns(other), true)
+})
+
+test('a logger of the state folder in use is found', async () => {
+  const dir = folder()
+  await holder(dir, 'resource-log.mjs', dir)
+  assert.equal(loggerRuns(dir), true)
+  assert.equal(loggerRuns(folder()), false)
 })
 
 test('the dispatch hook starts the logger again and names it in the refusal when the log is stale', () => {
@@ -75,8 +104,6 @@ test('the dispatch hook starts the logger again and names it in the refusal when
     `time,anon_mb,mem_max_mb,mem_psi_some60\n${new Date(Date.now() - 10 * 60_000).toISOString()},1000,10000,0\n`,
   )
   const bin = mkdtempSync(join(base, 'bin-'))
-  writeFileSync(join(bin, 'pgrep'), '#!/bin/sh\nexit 1\n')
-  chmodSync(join(bin, 'pgrep'), 0o755)
   const marker = join(dir, 'logger-started')
   const script = join(bin, 'logger.mjs')
   writeFileSync(script, `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(marker)}, 'x')\n`)
