@@ -11,7 +11,7 @@ The asset row of the workbench needs two store inputs that do not exist: one inp
 
 ## What Changes
 
-- `core`: the store gets the input `set-asset-name` with `{ asset, name, ids? }`. It writes the name field of the asset. When the asset has no `Name` field, the same input adds the component type `Name` (one `string` field with the label `Name`) when the definitions have no such type, and adds a `Name` component to the asset. The caller gives the new IDs in `ids`. An empty name clears each `Name` value of the asset.
+- `core`: the store gets the input `set-asset-name` with `{ asset, name, ids? }`. It writes the name field of the asset. When the asset has no `Name` field, the same input adds the component type `Name` (one `string` field with the label `Name`) when the definitions have no such type, and adds a `Name` component to the asset. The caller gives the new IDs in `ids` `{ componentType, field, component }`; the issue gives the payload `{ asset, name }`, and the change D sends `ids` too. When the type `Name` exists and has no `Name` field, the input is refused. An empty name clears each `Name` value of the asset.
 - `core`: the input `remove-asset` accepts `clear: true`. Then the same input clears each `asset` value, removes each `asset-list` item, and removes each `image-list` candidate that names the asset. Without `clear`, the behavior does not change.
 - `core`: the name rule (`nameOf`, `isNameField`, `nameFieldOf`) moves from `workbench-app` to `core`. `workbench-app` uses the rule of `core`. The label order of an asset does not change: the name, the file stem, the type labels, `Asset`.
 - `agent`: each asset in the result of the tool `query` has `name` when it has a name.

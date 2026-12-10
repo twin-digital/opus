@@ -106,7 +106,7 @@ The input `set-asset-name` SHALL hold `asset`, the ID of an asset, and `name`, a
 
 ### Requirement: A name input adds a Name component
 
-When the asset has no `Name` field and the name is not empty, the store SHALL add a component of the type `Name`, with `enabled: true` and the name in its `Name` field, at the end of the asset. The type `Name` SHALL be the first type with the label `Name` (case and end spaces ignored) that has a `Name` field. When none exists, the same input SHALL add it at the end of the definitions, with one `string` field `Name`. The new IDs SHALL come from `ids`.
+When the asset has no `Name` field and the name is not empty, the store SHALL add a component of the type `Name`, with `enabled: true` and the name in its `Name` field, at the end of the asset. The type `Name` SHALL be the first type with the label `Name` (case and end spaces ignored). When no type has that label, the same input SHALL add it at the end of the definitions, with one `string` field `Name`. The new IDs SHALL come from `ids`.
 
 #### Scenario: An asset with no Name type in the model
 
@@ -117,11 +117,6 @@ When the asset has no `Name` field and the name is not empty, the store SHALL ad
 
 - **WHEN** the model has the type `Name` with a `Name` field, the asset `gem` has no component of it, and the store gets `set-asset-name` for `gem` with the name `Red gem` and `ids` with only `component`
 - **THEN** the definitions are the same object as before, and `gem` has a new last component of the type `Name` with `Red gem` in its `Name` field
-
-#### Scenario: A type with the label Name but no Name field
-
-- **WHEN** the only type with the label `Name` has only a `number` field, and the store gets `set-asset-name` for an asset with no `Name` field, with all three `ids`
-- **THEN** the store adds a second type with the label `Name` and the ID `ids.componentType`, and the asset gets a component of that new type
 
 #### Scenario: Ids that the store does not need
 
@@ -149,7 +144,7 @@ When the name with no spaces at its ends is empty, the store SHALL clear each `N
 
 ### Requirement: The store refuses a name input that it cannot apply
 
-The store SHALL refuse `set-asset-name`, and the part SHALL be the same object as before, when the payload is not an object, when `asset` is not a string, when no asset has the ID, when `name` is not a string, when `ids` is present and is not an object, when the input must add a thing and `ids` has no string for its ID, and when the model after the input is not correct.
+The store SHALL refuse `set-asset-name`, and the part SHALL be the same object as before, when the payload is not an object, when `asset` is not a string, when no asset has the ID, when `name` is not a string, when `ids` is present and is not an object, when the input must add a thing and `ids` has no string for its ID, when the type `Name` has no `Name` field (the store adds no second type with the label `Name`), and when the model after the input is not correct.
 
 #### Scenario: An asset that does not exist
 
@@ -165,6 +160,11 @@ The store SHALL refuse `set-asset-name`, and the part SHALL be the same object a
 
 - **WHEN** the model has no type `Name`, the asset `ring` has no `Name` field, and the store gets `set-asset-name` for `ring` with the name `Gold ring` and `ids` with only `component`
 - **THEN** the store refuses the input with the problem `The payload has no string "componentType" key in "ids"` at the path `payload`, `ids`, `componentType`
+
+#### Scenario: A type with the label Name but no Name field
+
+- **WHEN** the only type with the label `Name` has only a `number` field, and the store gets `set-asset-name` for an asset with no `Name` field, with all three `ids`
+- **THEN** the store refuses the input with the problem `The component type "Name" has no string field "Name"` at the path `payload`, `asset`, and the part is the same object as before
 
 #### Scenario: An ID that exists
 

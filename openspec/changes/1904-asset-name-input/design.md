@@ -29,17 +29,17 @@ The tool `query` of `agent` (`src/tools/query.ts`) gives each asset with `id`, `
 
 `core` gets `src/names.ts` with `isNameField`, `nameFields`, `nameFieldOf`, and `nameOf` (see "Interfaces"). `nameOf` keeps the behavior of the `workbench-app` function. `nameFieldOf` gives the place of the field that `nameOf` reads. `nameFields` gives each `Name` field of the owner, in order, with its value or no value. `src/index.ts` exports the four.
 
-`workbench-app/src/components/entity-name.ts` removes its own `isNameField` and `nameOf`, and re-exports `nameOf` from `core`, so that each importer of `./entity-name.js` stays the same. The tests of `nameOf` move from `entity-name.test.ts` to `core/src/names.test.ts`. The page behavior does not change. The other alternatives are in `design-record.md`.
+`workbench-app/src/components/entity-name.ts` removes its own `isNameField` and `nameOf`, and imports `nameOf` from `@thrashplay/wishem-core` for `entityName` and re-exports it, so that each importer of `./entity-name.js` stays the same. The tests of `nameOf` move from `entity-name.test.ts` to `core/src/names.test.ts`. The page behavior does not change. The other alternatives are in `design-record.md`.
 
 ### D2: The input `set-asset-name`
 
-The payload is `{ asset, name, ids? }`. The handler `setAssetName` in `store.ts` does these steps:
+The payload is `{ asset, name, ids? }`. The issue and ruling R3 give `{ asset, name }`: `set-asset-name` also takes `ids` `{ componentType, field, component }` for the IDs that it adds, so the change D sends them. The handler `setAssetName` in `store.ts` does these steps:
 
 1. Refuse when the payload is not an object, when `asset` is not a string (`requireString`), when no asset has the ID (`No asset has the ID "<ID>"`, path `payload`, `asset`), when `name` is not a string (`The payload has no string "name" key`), and when `ids` is present and is not an object (`The payload has an "ids" key that is not an object`, path `payload`, `ids`).
 2. `trimmed = name.trim()`. `places = nameFields(asset, part.definitions)`.
 3. Empty `trimmed`: remove the value of each place that has a string value. No such place: give `part`. The clear of a `string` value needs no `check` (as `isScalarWrite`).
 4. Not empty, and `places` is not empty: the target is `nameFieldOf(asset, definitions)`, or else the first place. When the target holds `trimmed`, give `part`. Else set `trimmed`. No `check` is needed.
-5. Not empty, and no place: find the type `Name`: the first definition whose label is `Name` (case and end spaces ignored) and that has a field for which `isNameField` is true. Its first such field is the target field. With no such type, the handler needs `ids.componentType` and `ids.field`, and appends `{ id: ids.componentType, label: 'Name', fields: [{ id: ids.field, label: 'Name', type: 'string' }] }` to the definitions. It always needs `ids.component`, and appends `{ id: ids.component, type, enabled: true, fields: { [field]: trimmed } }` to the components of the asset. A missing ID refuses with `The payload has no string "<key>" key in "ids"`, path `payload`, `ids`, `<key>`. An `ids.component` that a component of the model has refuses with `A component has the ID "<ID>"`, path `payload`, `ids`, `component` (use `takenComponentIds`). Then `check` the whole model: it refuses an ID of the wrong form and an ID of a type that exists. Freeze and give the new part. Each entity, each other asset, and each other definition stays the same object.
+5. Not empty, and no place: find the type `Name`: the first definition whose label is `Name` (case and end spaces ignored). When that type has no field for which `isNameField` is true, refuse with `The component type "<label>" has no string field "Name"`, path `payload`, `asset` (`<label>` is the label as the definition writes it). Else its first such field is the target field. With no type with the label `Name`, the handler needs `ids.componentType` and `ids.field`, and appends `{ id: ids.componentType, label: 'Name', fields: [{ id: ids.field, label: 'Name', type: 'string' }] }` to the definitions. It always needs `ids.component`, and appends `{ id: ids.component, type, enabled: true, fields: { [field]: trimmed } }` to the components of the asset. A missing ID refuses with `The payload has no string "<key>" key in "ids"`, path `payload`, `ids`, `<key>`. An `ids.component` that a component of the model has refuses with `A component has the ID "<ID>"`, path `payload`, `ids`, `component` (use `takenComponentIds`). Then `check` the whole model: it refuses an ID of the wrong form and an ID of a type that exists. Freeze and give the new part. Each entity, each other asset, and each other definition stays the same object.
 
 The store adds the component at the end of the asset. A `Name` field that the asset gets later from a different component can come before it in the order. Then `nameOf` reads the first one with a value, which is the rule of the page.
 
@@ -50,7 +50,7 @@ The store adds the component at the end of the asset. A `Name` field that the as
 - For each component, the handler reads the type of each field from the definition of the component type.
 - An `asset` value that is the ID: remove the key.
 - An `asset-list` value that holds the ID: the list with no such item (`[]` when it was the only item).
-- An `image-list` value with an item whose `candidate` is the ID: each such item becomes `{ image, notes }`, with no `candidate` key.
+- An `image-list` value with an item whose `candidate` is the ID: each such item loses the key `candidate`; each other key stays.
 - A `component` value does not change (requirement "A removal does not depend on a component reference").
 
 A component, an owner, and a list with no change stay the same object. Then `check` the new model and freeze it, as today. Without `clear`, or with `clear: false`, the handler is the same as today.
@@ -187,7 +187,7 @@ received: {"t":"result","request":1,"result":{"ok":false,"reason":"invalid","pro
 
 ## The test guide
 
-The results of Step 1 and of the first input of Step 5 come from a real run on `main` (commit `99a93ca6e`). Each other result is the result after the change. Each step that a program can do is also in the guide test `command/src/cli.asset-name.guide.test.ts`, which runs the same inputs on the store `product` of `wishem start --product` with the helpers of `src/test/bytes-guide.ts`.
+The results of Step 1 and of the first input of Step 5 come from a real run on `main` (commit `99a93ca6e`). Each other result is the result after the change. Each step that a program can do is also in the guide test `command/src/cli.asset-name.guide.test.ts`, which runs the same inputs with two differences: the input type prefix is `product/` (not `store/`), and the start command is `wishem start --product` with the helpers of `src/test/bytes-guide.ts`.
 
 Run each command from the root of the worktree, after `pnpm build --filter "@thrashplay/wishem-command..."`. Port 4815 is not in the port table.
 
@@ -228,7 +228,7 @@ kill $S; wait $S; node $M/command/bin/wishem.js start "$T/model" --port 4815 & S
 sleep 3; grep -c "Silver ring" "$T/model/state.json"
 ```
 
-Result (after the change): `"ok":true`. The folder `definitions` holds 6 files (no second type `Name`). After the start, the start prints `wishem: 6 component types, 1 entity`, and `grep` gives `1`.
+Result (after the change): `"ok":true`. The folder `definitions` holds 6 files (no second type `Name`). After the start, the start prints `wishem: 6 component types, 1 entity, 1 asset`, and `grep` gives `1`.
 
 ### Step 4: an empty name
 
@@ -248,14 +248,14 @@ sleep 1; node -p "const s=require('$T/model/state.json'); JSON.stringify([s.asse
 kill $S; wait $S
 ```
 
-Result: the first input gives `"ok":false` with the problem `Entity e_99969ed3-f499-4dbb-bf6d-958db4542884 has the field "pick" of "Holder", which refers to the asset "a_0a55e750-0000-4000-8000-0000000000a1", and no asset has that ID` (from `main`). After the change, the second input gives `"ok":true`, and the last line is `[[],{"fld_0a55e750-0000-4000-8000-0000000000b3":[]}]`: no asset, no `pick`, and an empty `bag`.
+Result: the first input gives `"ok":false` with the problem `Entity e_99969ed3-f499-4dbb-bf6d-958db4542884 has the field "pick" of "Holder", which refers to the asset "a_0a55e750-0000-4000-8000-0000000000a1", and no asset has that ID` (from `main`). After the change, the second input gives `"ok":true`, and the last line is `[null,{"fld_0a55e750-0000-4000-8000-0000000000b3":[]}]`: no asset (`null`: `state.json` has no key `assets`), no `pick`, and an empty `bag`.
 
 ## Risks / Trade-offs
 
-- [A model with a type `Name` that a person made for a different use] → The store reuses the first type with the label `Name` and a `Name` field. This is the rule of the page, so the label of the asset is the value that the person sees.
+- [A model with a type `Name` that a person made for a different use] → The store reuses the first type with the label `Name` when it has a `Name` field. This is the rule of the page, so the label of the asset is the value that the person sees. When that type has no `Name` field, the store refuses the input and adds no second type with the label `Name`, so the model gets no validation warning of two types with the same label.
 - [Two `Name` components after two concurrent first names] → `nameOf` reads the first, and an empty name clears both. The page sends one input for each action.
 - [`remove-asset` with `clear: true` removes uses that a person did not see] → The change D of #1666 shows the uses before the removal. One undo restores all of them, because it is one input.
-- [#1649 changes `store.ts` at the same time] → A merge of two lists and one table (see `design-record.md`).
+- [#1649 changes `store.ts` at the same time] → A merge of two lists and one table. #1649 refuses two types with the same label; this change never adds a second type with the label `Name` (see `design-record.md`).
 
 ## Migration Plan
 
