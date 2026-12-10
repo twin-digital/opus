@@ -114,14 +114,14 @@ export const hook = async (input, deps) => object | null
 Results after the change. A Check line with faults (one deny, two lines of reason):
 
 ```text
-flow-hook: dispatch refused: dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.
+flow-hook: dispatch refused: dispatch check: the line Check is not valid: --agent is an option that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.
 A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"
 ```
 
 The row of it:
 
 ```text
-2026-12-11T09:14:03.120Z,flow-hook,usage,"dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total"
+2026-12-11T09:14:03.120Z,flow-hook,usage,"dispatch check: the line Check is not valid: --agent is an option that the line must not have; --implementers is missing; --total needs a number; --stability-ru"
 ```
 
 A model refusal: `flow-hook: dispatch refused: the role other (the brief has no Role line, so the role is other) uses the model sonnet or haiku, not opus. Give model "sonnet" on the Agent call.`

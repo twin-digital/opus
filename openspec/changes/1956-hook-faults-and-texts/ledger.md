@@ -1,0 +1,17 @@
+# Ledger
+
+Apply of #1956 (worktree `.claude/worktrees/1956-apply`, branch `1956-apply`). Sublead sonnet.
+
+## Decisions of the sublead
+
+- Plan Minor 1: the example row of design.md "Examples" now uses the fault `--agent is an option that the line must not have`; the reason cell is 160 characters and ends with no space.
+- Plan Minor 2: Task 3 checks `DELEGATION_ROLES` against each role whose brief Check line uses `--delegation` (flow docs and hook) and adds a test over the list.
+- UI tests: not run: UI run (a later gate runner runs them). This change has no UI test.
+
+## Tasks
+
+- [ ] Task 1
+- [ ] Task 2
+- [ ] Task 3
+- [ ] Task 4
+- [ ] Task 5
