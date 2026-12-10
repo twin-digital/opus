@@ -14,3 +14,6 @@ Plan of #1850. Base: `origin/main` at `281e35ffa`.
 Worktree: `.claude/worktrees/1850-apply`, branch `1850-apply`, base `0280cab26`.
 
 - T1: done, review T1-M1 fixed (text-only), no re-review
+- T1 pushed fb627b3ce, draft PR #1926
+- T2: done; I1,I3,I4 fixed (2 rounds), I2 escalated (guide test: not run: UI run), 3 Minor deferred
+- T3: started

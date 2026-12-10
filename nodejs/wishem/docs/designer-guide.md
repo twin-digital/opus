@@ -116,6 +116,7 @@ wishem: install the packages with pnpm 11.25.0
 wishem: the packages are installed
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: scripts /home/ana/games/my-game/workbench/scripts
+wishem: workbench views /home/ana/games/my-game/workbench/views/react
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
@@ -134,6 +135,10 @@ Use `--port <number>` and `--hub-port <number>` to select other ports (default 5
 ```
 wishem: /home/ana/games is not a Wishem project: workbench/model does not exist. Make one with: wishem new <folder>
 ```
+
+## The panels of the workbench
+
+The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
 ## What the agent checks
 
