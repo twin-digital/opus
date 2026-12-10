@@ -217,6 +217,11 @@ describe('startScriptProblems with a held check', () => {
     expect(lines).toEqual(['pid 7'])
   })
 
+  it('resolves first with a failed check when check rejects', async () => {
+    const problems = begin({ check: () => Promise.reject(new Error('boom')) })
+    await expect(problems.first).resolves.toEqual({ ok: false, reason: 'load', message: 'boom' })
+  })
+
   it('gives the message of a watch that fails to onWatchError', async () => {
     const messages: string[] = []
     begin({ folder: join(folder, 'missing'), onWatchError: (message) => messages.push(message) })
@@ -230,6 +235,7 @@ describe('startScriptProblems with a held check', () => {
 describe('startScriptProblems with the real check', () => {
   it('shows a syntax error in 5 seconds and removes it at the repair', async () => {
     const problems = startScriptProblems({ folder, quietMs: QUIET })
+    open = problems
     const kept: ProductProblem[][] = []
     const real: ProblemList = {
       ...list,
@@ -240,7 +246,6 @@ describe('startScriptProblems with the real check', () => {
     }
     await expect(problems.first).resolves.toMatchObject({ ok: true })
     problems.attach(real, () => 'Counter')
-    open = problems
     expect(kept.at(-1)).toEqual([])
     save('Count.ts', 'export default {')
     await vi.waitFor(

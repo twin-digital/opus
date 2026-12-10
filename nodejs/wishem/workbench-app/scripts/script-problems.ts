@@ -20,7 +20,7 @@ const STOPPED = 'The check was stopped.'
 const END = `[^\\s'"),;]`
 const QUERY = /\?load=[^\s'"),;:]*/g
 const FILE_URL = new RegExp(`file://${END}+`, 'g')
-const ABSOLUTE_PATH = new RegExp(`(^|[\\s'"(])((?:[A-Za-z]:[\\\\/]|/)${END}+)`, 'g')
+const ABSOLUTE_PATH = new RegExp(`(^|[\\s'"(])((?:[A-Za-z]:[\\\\/]|/)${END}+?)(?=:?(?:[\\s'"),;]|$))`, 'g')
 
 const fileUrlPath = (url: string): string => {
   let path = url.slice('file://'.length)
@@ -230,11 +230,16 @@ export const startScriptProblems = (options: ScriptProblemsOptions): ScriptProbl
   const run = async (): Promise<void> => {
     do {
       state.again = false
-      const result = await check(folder, {
-        ...(links === undefined ? {} : { links }),
-        ...(onLine === undefined ? {} : { onLine }),
-        signal: controller.signal,
-      })
+      let result: ProductScriptsCheck
+      try {
+        result = await check(folder, {
+          ...(links === undefined ? {} : { links }),
+          ...(onLine === undefined ? {} : { onLine }),
+          signal: controller.signal,
+        })
+      } catch (error) {
+        result = { ok: false, reason: 'load', message: error instanceof Error ? error.message : String(error) }
+      }
       if (isClosed()) {
         resolveFirst(result)
         return

@@ -153,8 +153,9 @@ describe('scriptProblemRows', () => {
     )
     expect(row).not.toHaveProperty('file')
     expect(row).not.toHaveProperty('thing')
-    expect(JSON.stringify(row)).not.toContain('/work')
-    expect(row.message).toContain('the folder of the scripts cannot be read')
+    expect(row.message).toBe(
+      ".: the folder of the scripts cannot be read: ENOENT: no such file or directory, scandir '.'",
+    )
   })
 
   it('gives a row with no file for a check that does not end', () => {
