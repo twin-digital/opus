@@ -18,7 +18,7 @@ export const dueLines = (mark = false, at = Date.now()) =>
   dueStatus(at)
     .filter((item) => item.due && !(mark && at - item.shown < SHOW_EVERY_MS))
     .map((item) => {
-      if (mark) dueEvent(item.id, 'shown', 'hook')
+      if (mark) dueEvent(item.id, 'shown', 'hook', item.meta.since)
       return `DUE ${item.id} (${item.done === 0 ? 'never done' : `${hours(at - item.done)} since the last time`}): ${item.file}`
     })
 
