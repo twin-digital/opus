@@ -25,7 +25,7 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
-import { capacity, liveClaims, openClaims } from './capacity.mjs'
+import { capacity, currentSession, liveClaims, openClaims } from './capacity.mjs'
 import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
 import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
@@ -33,7 +33,7 @@ import { readMainHealth, slotRule } from './main-health.mjs'
 import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS, slotKind } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { clearHandOff, writeHandOff } from './work-events.mjs'
-import { transcriptMs } from './work-fold.mjs'
+import { logFacts } from './claim-check.mjs'
 
 export { OWNER_MODEL_RULES, ROLE_MODELS }
 
@@ -95,7 +95,8 @@ const defaults = () => ({
   limits: loadLimits,
   claims: () => openClaims(),
   shadowLog: false,
-  transcript: transcriptMs,
+  facts: logFacts,
+  currentSession: () => currentSession(),
   mismatchLog: (text) => {
     mkdirSync(join(STATE_DIR, 'control'), { recursive: true })
     appendFileSync(join(STATE_DIR, 'control', 'count-mismatch.log'), text)
@@ -156,7 +157,7 @@ const shadow = (deps, limits, lead) => {
   try {
     if (!deps.shadowLog || Object.keys(lead).length === 0) return
     const now = deps.now()
-    const held = capacity(limits, liveClaims(deps.claims(), { now, transcript: deps.transcript }))
+    const held = capacity(limits, liveClaims(deps.claims(), { now, facts: deps.facts, current: deps.currentSession() }))
     const names = {
       implementers: held.implementation,
       total: held.total,

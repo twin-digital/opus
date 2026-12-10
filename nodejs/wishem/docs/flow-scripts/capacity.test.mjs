@@ -48,29 +48,61 @@ test('capacity counts a claim with no slot only in the total', () => {
   assert.equal(result.implementation.held, 0)
 })
 
-test('liveClaims keeps a claim with a recent transcript and drops one with no transcript, a silent one, or a no-id one older than 2 hours', () => {
+const factsOf = (table) => (id) => table[id]
+const fact = (extra = {}) => ({ found: true, session: 'S1', mtimeMs: NOW, ended: false, unread: false, ...extra })
+
+test('liveClaims keeps a live or unread claim and drops an ended, a lost, a no-id, or an other-session claim', () => {
   const old = '2026-12-09T08:00:00Z'
-  const seen = { live: NOW - 1000, silent: NOW - 3 * HOUR }
+  const table = {
+    live: fact(),
+    unread: fact({ unread: true }),
+    ended: fact({ ended: true }),
+    lost: { found: false },
+    other: fact({ session: 'S0' }),
+  }
   const claims = [
-    claim('implementation', 'live', { since: old }),
-    claim('implementation', 'silent', { since: old }),
-    claim('implementation', 'none', { since: old }),
+    ...Object.keys(table).map((id) => claim('implementation', id, { since: old })),
     claim('implementation', 'new'),
     { ...claim('implementation'), id: null, since: old },
-    { ...claim('implementation'), id: null, since: '2026-12-09T11:00:00Z' },
+    { ...claim('implementation'), id: null },
   ]
-  const kept = liveClaims(claims, { now: NOW, transcript: (id) => seen[id] })
+  const kept = liveClaims(claims, { now: NOW, facts: factsOf(table), current: 'S1' })
   assert.deepEqual(
     kept.map((entry) => entry.id),
-    ['live', 'new', null],
+    ['live', 'unread', 'new', null],
   )
 })
 
-test('liveClaims calls stat one time for each claim that it checks', () => {
+test('liveClaims: a no-id claim of 30 minutes follows the log of its open parent', () => {
+  const since = '2026-12-09T11:30:00Z'
+  const table = { P: fact(), Q: fact({ ended: true }) }
+  const claims = [
+    claim('implementation', 'P', { since }),
+    claim('implementation', 'Q', { since }),
+    { ...claim('implementation'), id: null, parent: 'P', tool_use_id: 'x1', since },
+    { ...claim('implementation'), id: null, parent: 'Q', tool_use_id: 'x2', since },
+    { ...claim('implementation'), id: null, parent: 'Z', tool_use_id: 'x3', since },
+  ]
+  const kept = liveClaims(claims, { now: NOW, facts: factsOf(table), current: 'S1' })
+  assert.deepEqual(
+    kept.map((entry) => entry.tool_use_id ?? entry.id),
+    ['P', 'Q', 'x1'],
+  )
+})
+
+test('liveClaims keeps a silent claim for hours', () => {
+  const kept = liveClaims([claim('fable', 'a', { since: '2026-12-09T01:00:00Z' })], {
+    now: NOW,
+    facts: () => fact({ mtimeMs: NOW - 10 * HOUR }),
+  })
+  assert.equal(kept.length, 1)
+})
+
+test('liveClaims reads the log facts one time for each claim older than 10 minutes', () => {
   const calls = []
   liveClaims([claim('fable', 'a', { since: '2026-12-09T08:00:00Z' }), claim('fable', 'b')], {
     now: NOW,
-    transcript: (id) => (calls.push(id), NOW),
+    facts: (id) => (calls.push(id), fact()),
   })
   assert.deepEqual(calls, ['a'])
 })

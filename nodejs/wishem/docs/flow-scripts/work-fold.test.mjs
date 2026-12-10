@@ -124,28 +124,10 @@ test('applyEvents: a paused or waiting event removes DONE-NOT-LANDED and STALE, 
   assert.equal(list[1].waiting_on.on, '#1')
 })
 
-test('applyEvents: AGENT-LOST needs more than 2 hours with no return and a silent transcript', () => {
-  const state = foldEvents(emptyState(), [
-    ev(3, { ev: 'dispatched', issue: 1, agent: 'old', role: 'implementer' }),
-    ev(3, { ev: 'dispatched', issue: 2, agent: 'busy', role: 'implementer' }),
-    ev(1, { ev: 'dispatched', issue: 3, agent: 'new', role: 'implementer' }),
-  ])
-  const list = [1, 2, 3].map((number) => issue({ number }))
-  const transcript = (id) =>
-    id === 'busy' ? NOW - 600_000
-    : id === 'old' ? NOW - 2.5 * H
-    : undefined
-  applyEvents(list, { state, hasEvents: true }, { now: NOW, transcript })
-  assert.ok(list[0].flags.includes('AGENT-LOST'))
-  assert.ok(!list[1].flags.includes('AGENT-LOST'))
-  assert.ok(!list[2].flags.includes('AGENT-LOST'))
-  assert.equal(list[0].agents[0].id, 'old')
-})
-
 test('applyEvents: NO-EVENT for a commit with no dispatch event ever, not for a running agent or when no event exists', () => {
   const state = foldEvents(emptyState(), [ev(0.5, { ev: 'dispatched', issue: 2, agent: 'a', role: 'implementer' })])
   const list = [issue({ number: 1 }), issue({ number: 2 })]
-  applyEvents(list, { state, hasEvents: true }, { now: NOW, transcript: () => NOW })
+  applyEvents(list, { state, hasEvents: true }, { now: NOW })
   assert.ok(list[0].flags.includes('NO-EVENT'))
   assert.ok(!list[1].flags.includes('NO-EVENT'))
   const none = [issue({ number: 1 })]
@@ -214,6 +196,57 @@ const run = (extra = []) => [
   ...extra,
 ]
 
+test('emptyState has the keys that foldEvents keeps', () => {
+  assert.deepEqual(Object.keys(emptyState()).sort(), [
+    'agents',
+    'issues',
+    'leadSession',
+    'parents',
+    'released',
+    'reopens',
+    'returnedIds',
+    'through',
+  ])
+  assert.deepEqual(emptyState().reopens, [])
+  assert.deepEqual(emptyState().returnedIds, {})
+})
+
+test('foldEvents: the foreground order dispatched (no agent), returned, dispatched (agent) leaves no open claim', () => {
+  const state = foldEvents(emptyState(), [
+    ev(1, { ev: 'dispatched', issue: 5, tool_use_id: 'X', role: 'implementer', slot: 'implementation' }),
+    ev(0.9, { ev: 'returned', agent: 'A', by: 'subagent-stop-hook' }),
+    ev(0.8, { ev: 'dispatched', issue: 5, agent: 'A', tool_use_id: 'X', by: 'flow-hook' }),
+  ])
+  assert.deepEqual(state.agents, [])
+  assert.equal(state.released.length, 1)
+  assert.equal(state.released[0].id, 'A')
+  assert.equal(state.released[0].by, 'subagent-stop-hook')
+  assert.equal(state.released[0].at, at(0.9))
+  assert.deepEqual(state.returnedIds, {})
+  assert.equal(state.issues[5].lastReturnedAt, Date.parse(at(0.9)))
+})
+
+test('foldEvents: a returned id closes one dispatch only, a later dispatch of the agent opens a claim', () => {
+  const state = foldEvents(emptyState(), [
+    ev(3, { ev: 'returned', agent: 'A', by: 'subagent-stop-hook' }),
+    ev(2, { ev: 'dispatched', issue: 5, agent: 'A', by: 'flow-hook' }),
+    ev(1, { ev: 'dispatched', issue: 5, agent: 'A', by: 'reconcile' }),
+  ])
+  assert.deepEqual(
+    state.agents.map((agent) => agent.id),
+    ['A'],
+  )
+  assert.deepEqual(state.released, [])
+})
+
+test('foldEvents: a returned id with no dispatch is dropped after 24 hours', () => {
+  const state = foldEvents(emptyState(), [
+    ev(30, { ev: 'returned', agent: 'A', by: 'subagent-stop-hook' }),
+    ev(0, { ev: 'paused', issue: 5 }),
+  ])
+  assert.deepEqual(state.returnedIds, {})
+})
+
 test('applyEvents: NO-EVENT needs a commit later than the last return plus 10 minutes, with no dispatch after the return', () => {
   assert.equal(noEvent(run(), NOW - (40 / 60) * H), false, 'a run of 4 hours with a commit inside the run')
   assert.equal(noEvent(run(), NOW - (25 / 60) * H), false, 'a commit 5 minutes after the return')
@@ -245,4 +278,94 @@ test('stageOf: plan-review gives plan, and finisher gives landing', () => {
     'landing',
   )
   assert.equal(stageOf(issue(), undefined, [{ role: 'opus-review' }]), 'review')
+})
+
+test('fold: released keeps the claim of each returned event with the time, the reason, and who released it', () => {
+  const state = foldEvents(emptyState(), [
+    ev(3, { ev: 'dispatched', issue: 1, agent: 'a', role: 'implementer', slot: 'implementation', parent: 'p' }),
+    ev(3, { ev: 'dispatched', issue: 2, agent: 'b', role: 'implementer' }),
+    ev(2, { ev: 'returned', agent: 'a', by: 'subagent-stop-hook' }),
+    ev(1, { ev: 'returned', agent: 'b', by: 'reconcile', why: 'log ended' }),
+    ev(1, { ev: 'returned', agent: 'nobody', by: 'reconcile' }),
+  ])
+  assert.deepEqual(
+    state.released.map(({ id, at: when, by, why, slot, parent }) => ({ id, when, by, why, slot, parent })),
+    [
+      { id: 'a', when: at(2), by: 'subagent-stop-hook', why: null, slot: 'implementation', parent: 'p' },
+      { id: 'b', when: at(1), by: 'reconcile', why: 'log ended', slot: null, parent: null },
+    ],
+  )
+})
+
+test('fold: released keeps only the entries of the last 24 hours before the newest event', () => {
+  const state = foldEvents(emptyState(), [
+    ev(30, { ev: 'dispatched', issue: 1, agent: 'old' }),
+    ev(26, { ev: 'returned', agent: 'old', by: 'x' }),
+    ev(2, { ev: 'dispatched', issue: 1, agent: 'new' }),
+    ev(1, { ev: 'returned', agent: 'new', by: 'x' }),
+  ])
+  assert.deepEqual(
+    state.released.map((entry) => entry.id),
+    ['new'],
+  )
+})
+
+test('fold: a dispatched event for a released agent opens it again and takes it out of released', () => {
+  const state = foldEvents(emptyState(), [
+    ev(3, { ev: 'dispatched', issue: 1, agent: 'a' }),
+    ev(2, { ev: 'returned', agent: 'a', by: 'reconcile' }),
+    ev(1, { ev: 'dispatched', issue: 1, agent: 'a', by: 'reconcile' }),
+  ])
+  assert.equal(state.released.length, 0)
+  assert.equal(state.agents[0].since, at(1))
+})
+
+test('fold: parents maps an agent id to its parent, for open or released agents only', () => {
+  const state = foldEvents(emptyState(), [
+    ev(3, { ev: 'dispatched', issue: 1, agent: 'c1', parent: 'p1' }),
+    ev(3, { ev: 'dispatched', issue: 1, agent: 'c2', parent: 'p1' }),
+    ev(2, { ev: 'returned', agent: 'c2', by: 'x' }),
+    ev(2, { ev: 'dispatched', agent: 'c3', parent: 'p1' }),
+  ])
+  assert.deepEqual(state.parents, { c1: 'p1', c2: 'p1' })
+})
+
+test('fold: leadSession is the session of the newest dispatched event with parent null, and a child event does not change it', () => {
+  const state = foldEvents(emptyState(), [
+    ev(5, { ev: 'dispatched', issue: 1, agent: 'a', parent: null, session: 'S0' }),
+    ev(3, { ev: 'dispatched', issue: 1, agent: 'b', parent: null, session: 'S1' }),
+    ev(2, { ev: 'dispatched', issue: 1, agent: 'c', parent: 'b', session: 'S9' }),
+    ev(1, { ev: 'dispatched', issue: 1, agent: 'd', session: 'S8' }),
+  ])
+  assert.equal(state.leadSession, 'S1')
+  assert.equal(foldEvents(emptyState(), []).leadSession, null)
+})
+
+test('fold: an old baseline with none of the new keys folds', () => {
+  const state = foldEvents({ through: '2026-12-01', agents: [], issues: {} }, [
+    ev(1, { ev: 'dispatched', issue: 1, agent: 'a', parent: null, session: 'S1' }),
+    ev(0.5, { ev: 'returned', agent: 'a', by: 'x' }),
+  ])
+  assert.equal(state.released.length, 1)
+  assert.equal(state.leadSession, 'S1')
+})
+
+test('applyEvents: AGENT-LOST is set for an issue in unreadIssues, and the 2-hour rule is gone', () => {
+  const state = foldEvents(emptyState(), [ev(5, { ev: 'dispatched', issue: 1, agent: 'old', role: 'implementer' })])
+  const list = [issue({ number: 1 }), issue({ number: 2 })]
+  applyEvents(list, { state, hasEvents: true }, { now: NOW })
+  assert.ok(!list[0].flags.includes('AGENT-LOST'))
+  applyEvents(list, { state, hasEvents: true }, { now: NOW, unreadIssues: [1] })
+  assert.ok(list[0].flags.includes('AGENT-LOST'))
+  assert.ok(!list[1].flags.includes('AGENT-LOST'))
+})
+
+test('fold: reopens keeps the time of each reconcile reopen of the last 24 hours', () => {
+  const state = foldEvents(emptyState(), [
+    ev(30, { ev: 'dispatched', issue: 1, agent: 'a', by: 'reconcile', why: 'child event' }),
+    ev(26, { ev: 'dispatched', issue: 1, agent: 'b', by: 'reconcile', why: 'log grew' }),
+    ev(2, { ev: 'dispatched', issue: 1, agent: 'c', by: 'reconcile', why: 'log grew' }),
+    ev(1, { ev: 'dispatched', issue: 1, agent: 'd', by: 'flow-hook' }),
+  ])
+  assert.deepEqual(state.reopens, [at(2)])
 })

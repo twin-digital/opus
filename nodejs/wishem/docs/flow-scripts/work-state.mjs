@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The snapshot of the work: the issues in work, their tasks, the flags. Usage: node work-state.mjs <command>
 //   build                 build work/state.json now (GitHub from the cache when it is younger than 10 minutes)
-//   lines [--max <n>]     the summary line and one line for each flagged issue (default: 7, so at most 10 lines with the line "Milestone order")
+//   lines [--max <n>]     the summary line and one line for each flagged issue (default: 6, so at most 10 lines with the lines "SLOTS", "Milestone order", and "N more flagged")
 //   lines --all [--max <n>]  one line for each issue in work, the flagged first (default: 25)
 //   watch [--every <seconds>]  build now and each 300 seconds (the same method as resource-log.mjs: start it in the background)
 //   json                  print the snapshot
@@ -15,7 +15,7 @@ const all = rest.includes('--all')
 const max =
   at >= 0 ? Number(rest[at + 1])
   : all ? 25
-  : 7
+  : 6
 const every = rest.indexOf('--every')
 
 if (command === 'build') {
@@ -27,7 +27,7 @@ if (command === 'build') {
     if (snapshot.githubError || snapshot.localError) process.exitCode = 1
   }
 } else if (command === 'lines') {
-  console.log(snapshotLines(readSnapshot(), { all, max: Number.isFinite(max) ? max : 7 }).join('\n'))
+  console.log(snapshotLines(readSnapshot(), { all, max: Number.isFinite(max) ? max : 6 }).join('\n'))
 } else if (command === 'watch') {
   const seconds = every >= 0 ? Number(rest[every + 1]) : 300
   if (!(seconds > 0)) {
