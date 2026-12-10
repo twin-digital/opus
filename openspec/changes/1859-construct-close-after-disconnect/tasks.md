@@ -11,8 +11,8 @@ Read: "Context", D1, "Interfaces", "Examples", "The test guide", "Risks / Trade-
 Files: `nodejs/wishem/construct-manager/src/child-ended.ts`, `nodejs/wishem/construct-manager/src/child-ended.test.ts`
 Interfaces: produces `childEnded(child: ChildProcess): Promise<ChildEnd>` and `ChildEnd` (Task 2 uses both).
 
-- [ ] 1.1 Write `child-ended.test.ts` as "The test guide" says: one test for each row of the probe table of "Context" (the code and the signal of each), and the test of the last output line. Add `child-ended.ts` with a stub that awaits only `close`. Verify that the three disconnect rows (rows 2, 3, and 4) fail on their 2000 ms limit with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-construct-manager exec vitest run src/child-ended.test.ts`. Then change the stub to resolve at `exit` only, and verify that the test of the last output line fails with the same command.
-- [ ] 1.2 Implement D1 in `child-ended.ts`. Verify that all tests of 1.1 pass 5 times with the same command.
+- [x] 1.1 Write `child-ended.test.ts` as "The test guide" says: one test for each row of the probe table of "Context" (the code and the signal of each), and the test of the last output line. Add `child-ended.ts` with a stub that awaits only `close`. Verify that the three disconnect rows (rows 2, 3, and 4) fail on their 2000 ms limit with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-construct-manager exec vitest run src/child-ended.test.ts`. Then change the stub to resolve at `exit` only, and verify that the test of the last output line fails with the same command.
+- [x] 1.2 Implement D1 in `child-ended.ts`. Verify that all tests of 1.1 pass 5 times with the same command.
 
 ## Task 2: The construct manager uses childEnded at its two forks
 
