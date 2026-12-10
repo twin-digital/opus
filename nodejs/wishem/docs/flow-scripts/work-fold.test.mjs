@@ -308,3 +308,13 @@ test('applyEvents: AGENT-LOST is set for an issue in unreadIssues, and the 2-hou
   assert.ok(list[0].flags.includes('AGENT-LOST'))
   assert.ok(!list[1].flags.includes('AGENT-LOST'))
 })
+
+test('fold: reopens keeps the time of each reconcile reopen of the last 24 hours', () => {
+  const state = foldEvents(emptyState(), [
+    ev(30, { ev: 'dispatched', issue: 1, agent: 'a', by: 'reconcile', why: 'child event' }),
+    ev(26, { ev: 'dispatched', issue: 1, agent: 'b', by: 'reconcile', why: 'log grew' }),
+    ev(2, { ev: 'dispatched', issue: 1, agent: 'c', by: 'reconcile', why: 'log grew' }),
+    ev(1, { ev: 'dispatched', issue: 1, agent: 'd', by: 'flow-hook' }),
+  ])
+  assert.deepEqual(state.reopens, [at(2)])
+})

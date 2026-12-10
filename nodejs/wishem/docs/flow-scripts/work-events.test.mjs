@@ -57,6 +57,7 @@ test('eventLine needs no issue for a returned event with an agent', () => {
     by: 'subagent-stop-hook',
   })
   assert.throws(() => eventLine({ ev: 'returned', by: 'x' }, NOW), /agent/)
+  assert.equal(eventLine({ ev: 'returned', tool_use_id: 'tu1', by: 'reconcile' }, NOW).tool_use_id, 'tu1')
 })
 
 test('eventLine cuts a long text so that the line has at most 1 KB', () => {

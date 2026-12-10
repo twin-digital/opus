@@ -63,7 +63,7 @@ const cut = (text, bytes) => {
 
 /**
  * Returns the event object for the fields. `t` comes from `now`, never from the fields.
- * Needs `ev` and `by`. Needs `issue`, except for `dispatched`, and for `returned`, which needs `agent`.
+ * Needs `ev` and `by`. Needs `issue`, except for `dispatched`, and for `returned`, which needs `agent` or `tool_use_id`.
  * `parent` is a string or null. `slot` is one of SLOTS. Cuts the `why` and `next` texts to fit 1 KB.
  */
 export const eventLine = (fields, now = new Date()) => {
@@ -73,7 +73,11 @@ export const eventLine = (fields, now = new Date()) => {
   for (const key of REQUIRED) {
     if (typeof fields[key] !== 'string' || fields[key] === '') throw new Error(`event field "${key}" is missing`)
   }
-  if (fields.ev === 'returned' ? fields.agent === undefined : fields.ev !== 'dispatched' && fields.issue === undefined)
+  if (
+    fields.ev === 'returned' ?
+      fields.agent === undefined && fields.tool_use_id === undefined
+    : fields.ev !== 'dispatched' && fields.issue === undefined
+  )
     throw new Error(`event field "${fields.ev === 'returned' ? 'agent' : 'issue'}" is missing`)
   const entries = Object.entries(fields).filter(([, value]) => value !== undefined)
   for (const [key, value] of entries) {
@@ -95,14 +99,16 @@ export const eventLine = (fields, now = new Date()) => {
   return result
 }
 
-/** Appends one event line to the file of the day in the state folder `state`. Returns the event object. */
-export const appendEvent = (state, fields, now = new Date()) => {
+/** Appends one event line to the file of the day in the event folder `dir` (`<state folder>/work`). Returns the event object. */
+export const appendEventTo = (dir, fields, now = new Date()) => {
   const line = eventLine(fields, now)
-  const file = eventFile(state, now)
-  mkdirSync(join(state, 'work'), { recursive: true })
-  appendFileSync(file, `${JSON.stringify(line)}\n`)
+  mkdirSync(dir, { recursive: true })
+  appendFileSync(join(dir, `events-${now.toISOString().slice(0, 10)}.jsonl`), `${JSON.stringify(line)}\n`)
   return line
 }
+
+/** Appends one event line to the file of the day in the state folder `state`. Returns the event object. */
+export const appendEvent = (state, fields, now = new Date()) => appendEventTo(join(state, 'work'), fields, now)
 
 export const HAND_OFF_MAX_AGE_MS = 15 * 60 * 1000
 const handOffFile = (state, issue, role) => join(state, 'work', 'next', `${issue}-${role}.json`)

@@ -18,6 +18,11 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { STATE_DIR } from './control-lib.mjs'
 import { applyControl, orderLine, readControl } from './milestone-control.mjs'
+import { logFacts } from './claim-check.mjs'
+import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
+import { reconcile } from './reconcile.mjs'
+import { appendFill, buildSlots } from './slots.mjs'
+import { appendEventTo } from './work-events.mjs'
 import { applyEvents, eventIssues, foldDaily, loadFolded } from './work-fold.mjs'
 
 export const REPO = 'twin-digital/opus'
@@ -407,6 +412,8 @@ export const buildSnapshot = async ({
   repoDir = REPO_DIR,
   githubMaxAgeMs = GITHUB_EVERY,
   fetchGithub = githubWork,
+  facts = logFacts,
+  limits = loadLimits,
   now = Date.now(),
 } = {}) => {
   mkdirSync(dir, { recursive: true })
@@ -430,12 +437,52 @@ export const buildSnapshot = async ({
       localError = error.message
     }
     let events = null,
-      eventsError = null
+      eventsError = null,
+      reconciled = null
     try {
       foldDaily(dir, now)
       events = loadFolded(dir)
     } catch (error) {
       eventsError = String(error.message).split('\n')[0]
+    }
+    if (events) {
+      try {
+        reconciled = reconcile(events.state, {
+          now,
+          facts,
+          append: (fields) => appendEventTo(dir, fields, new Date(now)),
+        })
+      } catch (error) {
+        eventsError = String(error.message).split('\n')[0]
+      }
+      try {
+        if (reconciled?.released.length || reconciled?.reopened.length) events = loadFolded(dir)
+      } catch (error) {
+        eventsError = String(error.message).split('\n')[0]
+      }
+    }
+    const unreadIssues = (reconciled?.unread ?? []).map((claim) => claim.issue)
+    let slots = null
+    if (events) {
+      try {
+        let loaded
+        try {
+          loaded = limits()
+        } catch (error) {
+          loaded = { limits: DEFAULT_LIMITS, faults: [String(error.message).split('\n')[0]] }
+        }
+        slots = buildSlots({
+          state: events.state,
+          limits: loaded.limits,
+          limitsError: loaded.faults.length > 0 ? loaded.faults.join('; ') : null,
+          unread: reconciled?.unread ?? [],
+          previous: readJson(join(dir, 'state.json'))?.slots,
+          now,
+        })
+        appendFill(dir, slots, now)
+      } catch (error) {
+        eventsError = String(error.message).split('\n')[0]
+      }
     }
     const snapshot = {
       at: now,
@@ -443,7 +490,8 @@ export const buildSnapshot = async ({
       githubError,
       localError,
       eventsError,
-      ...buildWork({ ...(cache?.data ?? {}), worktrees, events, now }),
+      slots,
+      ...buildWork({ ...(cache?.data ?? {}), worktrees, events, unreadIssues, now }),
     }
     writeJson(join(dir, 'state.json'), snapshot)
     return snapshot

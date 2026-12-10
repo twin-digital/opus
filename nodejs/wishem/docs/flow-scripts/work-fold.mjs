@@ -83,6 +83,7 @@ export const foldEvents = (base, events) => {
   state.released ??= []
   state.parents ??= {}
   state.leadSession ??= null
+  state.reopens ??= []
   const sorted = events
     .map((event, at) => ({ event, at }))
     .sort((a, b) => Date.parse(a.event.t) - Date.parse(b.event.t) || a.at - b.at)
@@ -92,6 +93,7 @@ export const foldEvents = (base, events) => {
     if (event.ev === 'dispatched') {
       if (event.agent !== undefined && typeof event.parent === 'string') state.parents[event.agent] = event.parent
       if (event.parent === null && typeof event.session === 'string') state.leadSession = event.session
+      if (event.by === 'reconcile') state.reopens.push(event.t)
       if (event.agent !== undefined) state.released = state.released.filter((entry) => entry.id !== event.agent)
     }
     if (event.ev === 'dispatched' && issue) {
@@ -156,6 +158,7 @@ export const foldEvents = (base, events) => {
   if (sorted.length > 0) {
     const newest = Date.parse(sorted.at(-1).event.t)
     state.released = state.released.filter((entry) => newest - Date.parse(entry.at) <= RELEASED_MS)
+    state.reopens = state.reopens.filter((time) => newest - Date.parse(time) <= RELEASED_MS)
     const kept = new Set([...state.agents, ...state.released].map((claim) => claim.id))
     state.parents = Object.fromEntries(Object.entries(state.parents).filter(([id]) => kept.has(id)))
   }
