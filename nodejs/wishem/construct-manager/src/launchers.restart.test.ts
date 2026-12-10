@@ -968,6 +968,7 @@ export default {
   it('gives ended when the old process answers thaw with failed before its close', { timeout: TEST_MS }, async () => {
     await makeProject()
     let port = 0
+    let oldPid = 0
     const opened = await open({
       startMs: START_MS,
       answerMs: 60_000,
@@ -975,6 +976,7 @@ export default {
         if (point === 'serve') {
           servers.push(await occupy(port))
         } else if (point === 'thaw') {
+          process.kill(oldPid, 'SIGSTOP')
           const send = earlier.send.bind(earlier) as (message: { t?: string }, ...rest: unknown[]) => boolean
           // The `failed` answer arrives right after the send of `thaw`, before the close.
           earlier.send = (message: { t?: string }, ...rest: unknown[]) => {
@@ -989,6 +991,7 @@ export default {
     })
     const old = opened.construct
     port = portOf(old)
+    oldPid = old.pid
 
     const result = await restart(old, SLOW_RESTART_MS)
 
