@@ -4,3 +4,4 @@ T1-M2 | M | test fixture folder is never removed | fixed | after hook removes it
 T1-M3 | M | D1 says the node --test spec is the file name, code uses node | fixed | D1 text now says node, one row for each package
 T1-M4 | M | overhead of the archive package is negative because its files run in parallel | deferred | follow-up: documented in scripts.md, out of scope
 T1-M5 | M | same test title in two projects merges into one tests row | fixed | the merge is stated in scripts.md
+T2-M1 | M | no test covers the trim of the key read from the file | deferred | follow-up: a test of a trailing newline in the key file
