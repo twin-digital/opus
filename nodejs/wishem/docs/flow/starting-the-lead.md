@@ -36,6 +36,8 @@ Start a new session. The lead sheet holds the state.
 - **`AGENTS="$(node .../agents.mjs)" &&` and `--agents "$AGENTS"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The command runs `agents.mjs` by the real path of `flow-main` (`readlink -f`). The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and the `&&` stops the commands before the session starts. Correct the fault and start again. Do not start the session with no custom agent while the dispatch hook is on: the hook then refuses each dispatch of a role of `AGENT_ROLES`.
 - **The prompt.** The hook gives the steps. The prompt only starts the first turn.
 
+- **`HUSKY=0`.** `lead-settings.json` and `concierge-settings.json` hold `"env": { "HUSKY": "0" }`. Each subagent inherits it, so `git commit` and `git push` start no repository hook (`pnpm lint`, `pnpm build`, `pnpm test` of all packages). To make sure that the setting is on, run `echo $HUSKY` in the session (it prints `0`), and run `node nodejs/wishem/docs/flow-scripts/husky-probe.mjs` with `HUSKY=0` (it exits 0).
+
 The permission mode comes from `<user-settings>` (`bypassPermissions`). That file also holds `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
 
 To continue the same session after a stop of the terminal, run the same command with `--resume <session id>` in place of the prompt.
