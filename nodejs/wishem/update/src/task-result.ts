@@ -179,6 +179,33 @@ export interface WriteResultOptions {
    * `true` for a task result: the result can hold the key `newAssets`.
    */
   readonly newAssets?: boolean
+  /**
+   * `true` for the payload of `tasks/result`: `null` of an own prop or of a name of `through` clears the field.
+   */
+  readonly clearNull?: boolean
+}
+
+const nullToUndefined = (result: Record<string, unknown>): Record<string, unknown> => {
+  const copy: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(result)) {
+    if (name === 'newAssets') {
+      copy[name] = value
+    } else if (name !== 'through') {
+      copy[name] = value === null ? undefined : value
+    } else if (isObject(value)) {
+      copy[name] = Object.fromEntries(
+        Object.entries(value).map(([prop, fields]) => [
+          prop,
+          isObject(fields) ?
+            Object.fromEntries(Object.entries(fields).map(([field, item]) => [field, item === null ? undefined : item]))
+          : fields,
+        ]),
+      )
+    } else {
+      copy[name] = value
+    }
+  }
+  return copy
 }
 
 /**
@@ -199,6 +226,9 @@ export const writeResult = (
   path?: readonly Id[],
   options: WriteResultOptions = {},
 ): void => {
+  if (options.clearNull === true) {
+    result = nullToUndefined(result)
+  }
   if (Object.hasOwn(result, 'newAssets')) {
     if (options.newAssets !== true) {
       throw new TypeError('The key "newAssets" is only for the result of a task.')
