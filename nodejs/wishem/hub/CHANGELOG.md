@@ -1,5 +1,11 @@
 # @thrashplay/wishem-hub
 
+## 0.4.0
+
+### Minor Changes
+
+- 0691377: `ServeLinkOptions.end` ends a link with `stopping` and does not stop the hub.
+
 ## 0.3.0
 
 ### Minor Changes
