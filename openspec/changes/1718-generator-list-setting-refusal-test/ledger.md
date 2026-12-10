@@ -13,6 +13,6 @@ Plan of #1718. Base: `origin/main` at `3a6e88982`.
 
 Worktree: `.claude/worktrees/1718-apply`, branch `1718-apply`, base `origin/main` at `f8215b3f8`.
 
-| Task | State | Notes |
-| ---- | ----- | ----- |
-| 1    | done | implemented, reviewed (0 findings); 5 runs pass; not run: UI run (none needed) |
+| Task | State | Notes                                                                          |
+| ---- | ----- | ------------------------------------------------------------------------------ |
+| 1    | done  | implemented, reviewed (0 findings); 5 runs pass; not run: UI run (none needed) |
