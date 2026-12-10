@@ -1,3 +1,4 @@
+import { fork } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -5,6 +6,11 @@ import { fileURLToPath } from 'node:url'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkProductScripts } from './node.js'
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:child_process')>()
+  return { ...original, fork: vi.fn(original.fork) }
+})
 
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
@@ -108,15 +114,22 @@ describe('checkProductScripts', () => {
         'Thing.script.json': SIDECAR,
         'Thing.ts': 'console.log(`pid ${process.pid}`)\nawait new Promise(() => undefined)\nexport default {}\n',
       })
-      const lines: string[] = []
+      let pid = 0
       const began = Date.now()
-      const result = await within(checkProductScripts(folder, { onLine: (line) => lines.push(line) }))
+      const result = await within(
+        checkProductScripts(folder, {
+          onLine: (line) => {
+            if (line.startsWith('pid ')) {
+              pid = Number(line.slice(4))
+              pids.push(pid)
+            }
+          },
+        }),
+      )
       // The limit of the check is 5 s. The process start adds to it.
       expect(Date.now() - began).toBeLessThan(15000)
       expect(result).toMatchObject({ ok: false, reason: 'load' })
-      const pid = Number(lines.find((line) => line.startsWith('pid '))?.slice(4))
       expect(pid).toBeGreaterThan(0)
-      pids.push(pid)
       await untilGone(pid)
     },
   )
@@ -151,4 +164,64 @@ describe('checkProductScripts', () => {
       expect(pid).not.toBe(process.pid)
     },
   )
+
+  describe('with a signal', () => {
+    const STOPPED = { ok: false, reason: 'load', message: 'The check was stopped.' }
+
+    it(
+      'stops a child that loops at load, in less than 2 seconds, and leaves no process',
+      { timeout: 30000 },
+      async () => {
+        const folder = await write({
+          'Thing.script.json': SIDECAR,
+          'Thing.ts': 'console.log(`pid ${process.pid}`)\nwhile (true) {}\n',
+        })
+        let pid = 0
+        const controller = new AbortController()
+        let aborted = 0
+        // Hold point: abort when the child prints its pid, so the child has loaded the script.
+        const result = await within(
+          checkProductScripts(folder, {
+            signal: controller.signal,
+            onLine: (line) => {
+              if (line.startsWith('pid ')) {
+                pid = Number(line.slice(4))
+                pids.push(pid)
+                aborted = Date.now()
+                controller.abort()
+              }
+            },
+          }),
+        )
+        expect(aborted).toBeGreaterThan(0)
+        expect(Date.now() - aborted).toBeLessThan(2000)
+        expect(result).toEqual(STOPPED)
+        expect(pid).toBeGreaterThan(0)
+        await untilGone(pid)
+      },
+    )
+
+    it('gives the same result and forks no child for a signal that aborted before the call', async () => {
+      const folder = await write({
+        'Thing.script.json': SIDECAR,
+        'Thing.ts': `console.log('loaded')\n${CODE}`,
+      })
+      const lines: string[] = []
+      vi.mocked(fork).mockClear()
+      const result = await within(
+        checkProductScripts(folder, { signal: AbortSignal.abort(), onLine: (line) => lines.push(line) }),
+      )
+      expect(result).toEqual(STOPPED)
+      expect(lines).toEqual([])
+      expect(fork).not.toHaveBeenCalled()
+    })
+
+    it('gives the result of a check with no signal for a signal that does not abort', { timeout: 30000 }, async () => {
+      const controller = new AbortController()
+      expect(await within(checkProductScripts(SAMPLE_SCRIPTS, { signal: controller.signal }))).toEqual({
+        ok: true,
+        count: 2,
+      })
+    })
+  })
 })

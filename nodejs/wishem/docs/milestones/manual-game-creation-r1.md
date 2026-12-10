@@ -184,6 +184,58 @@ Stop the workbench with Ctrl+C.
 
     Result: `1 passed`.
 
+## A script that cannot be loaded
+
+A file of the product scripts with a fault does not stop the workbench. The tab `Problems` shows one row for the file, with the product stopped and with the product running. The terminal shows the problem as before.
+
+19. Make copies of the sample product, put a syntax error in `Count.ts`, and start the workbench on them:
+
+    ```bash
+    D=$(mktemp -d)
+    S=nodejs/wishem/sample-product
+    cp -r "$S/model" "$D/model"
+    cp -r "$S/scripts" "$D/scripts"
+    echo '}' >> "$D/scripts/Count.ts"
+    pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" \
+      --no-view-types --port 4797 --hub-port 0
+    ```
+
+    Result: the terminal shows `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and `wishem: workbench at http://127.0.0.1:4797/`. The workbench does not stop. Branch result: the three lines showed in this order.
+
+20. Open that address and select `Problems`, before a click on Run. Result: one row `Error`, the message `the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected`, the file `Count.ts`, and the thing `Script Count · Counter`. The tab shows `1 error`. No text holds `$D`. Branch result: the row has these fields (program, and the browser test, step 1).
+
+21. Press Run. Result: the run tool shows `Failed` and the message `Count.ts: the code file cannot be loaded: ...`. Select `Wishes`, then `Problems`: each tab works, and the app bar and the product panel take a click. The row stays. Branch result: `play` was `failed` with that message, the row stayed, and the two tabs worked (browser test, step 2). The browser test also clicked the app bar (the title opens its field and Enter closes it) and the product panel (the first entity becomes the current one).
+
+22. Correct the file in a second terminal, with the same `D`:
+
+    ```bash
+    cp "$S/scripts/Count.ts" "$D/scripts/Count.ts"
+    ```
+
+    Result: in 5 seconds the panel shows `No problems.`, with no reload of the page (a mark on `window` stays). Press Run: the count advances. Branch result: the rows were empty 0.23 s after the save, and `play` was `running`. The page showed `No problems.` and the count advanced (browser test, step 3).
+
+23. While the product runs, add a syntax error again:
+
+    ```bash
+    echo '}' >> "$D/scripts/Count.ts"
+    ```
+
+    Result: the panel shows one row for `Count.ts`, and the run tool shows `The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: ...`. The construct still runs the earlier code. Branch result: one row for `Count.ts` in 0.23 s, `play` stayed `running`, the terminal showed `wishem: construct play: the scripts cannot be loaded again: Count.ts: ...`, and the page showed the line (browser test, step 4).
+
+24. Read the text of the panel. Result: no text holds the folder `$D`. Branch result: no text of the row held the folder of the scripts (program and browser test, step 5).
+
+Stop the workbench with Ctrl+C.
+
+### A script that cannot be loaded as a program
+
+25. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app exec node scripts/browser-server.ts playwright test --project=script-problems
+    ```
+
+    Result: `2 passed`.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).

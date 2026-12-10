@@ -207,6 +207,11 @@ export interface CheckProductScriptsOptions {
    * The result of `projectLinks(folder)` of the start. Default: the check walks the folders.
    */
   links?: readonly PackageLink[]
+  /**
+   * Ends the child process at once. The result is then `{ ok: false, reason: 'load', message: 'The check was stopped.' }`.
+   * A signal that aborted before the call starts no child process.
+   */
+  signal?: AbortSignal
 }
 
 export interface InProcessLauncherOptions {
@@ -1069,6 +1074,11 @@ export const checkProductScripts = async (
   folder: string,
   options: CheckProductScriptsOptions = {},
 ): Promise<ProductScriptsCheck> => {
+  const { signal } = options
+  const stoppedResult: ProductScriptsCheck = { ok: false, reason: 'load', message: 'The check was stopped.' }
+  if (signal?.aborted) {
+    return stoppedResult
+  }
   const startMs = options.startMs ?? DEFAULT_PROCESS_START_MS
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
   const { execArgv, env } = scriptProcessOptions(folder, {
@@ -1135,10 +1145,20 @@ export const checkProductScripts = async (
     onChecking = listener
     child.on('message', listener)
   })
+  let onAbort: (() => void) | undefined
+  const stopped = new Promise<ProductScriptsCheck>((resolve) => {
+    onAbort = () => {
+      resolve(stoppedResult)
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
   try {
     child.send({ t: 'check-scripts', folder }, () => undefined)
-    return await Promise.race([result, timeout])
+    return await Promise.race([result, timeout, stopped])
   } finally {
+    if (onAbort) {
+      signal?.removeEventListener('abort', onAbort)
+    }
     if (onChecking) {
       child.off('message', onChecking)
     }
