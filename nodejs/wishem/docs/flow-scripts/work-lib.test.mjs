@@ -185,14 +185,14 @@ test('work: the flags of an issue, and the snapshot lines', async () => {
     { now, max: 5, control: { released: [45], order: [], paused: { 45: {} } } },
   )
   assert.match(lines[0], /2 issues in work, 0 active, 1 flagged, 1 worktrees with no open issue/)
-  assert.equal(lines[1], 'Milestone order: M45 Work (paused: M45)')
-  assert.equal(lines[2], '- DONE-NOT-LANDED #975 Cache (tasks 1/1, last commit 7 h, no PR)')
+  assert.equal(lines[2], 'Milestone order: M45 Work (paused: M45)')
+  assert.equal(lines[3], '- DONE-NOT-LANDED #975 Cache (tasks 1/1, last commit 7 h, no PR)')
   assert.equal(snapshotLines(null)[0].startsWith('WORK: no snapshot'), true)
   const faulted = snapshotLines(
     { at: now, current: [], leftovers: [], milestones },
     { now, controlError: 'milestones.json: not JSON: x' },
   )
-  assert.match(faulted[1], /^ALERT milestone order unknown: milestones\.json: not JSON: x\. Start no new work/)
+  assert.match(faulted[2], /^ALERT milestone order unknown: milestones\.json: not JSON: x\. Start no new work/)
 })
 
 test('work: a build writes the snapshot, uses the GitHub cache, and lists leftover worktrees', async (t) => {
@@ -268,10 +268,10 @@ test('work: the lines show at most `max` flagged issues and count the rest', asy
   })
   const snapshot = { at: now, current: [1, 2, 3, 4].map(flagged), leftovers: [] }
   const lines = snapshotLines(snapshot, { now, max: 2 })
-  assert.equal(lines.length, 5)
-  assert.match(lines[2], /^- STALE #1 T \(no tasks\.md, last commit 0 h, PR #5 #6\)$/)
-  assert.equal(lines[4], '- 2 more flagged: node work-state.mjs lines --max 100')
-  assert.equal(snapshotLines(snapshot, { now, max: 4 }).length, 6)
+  assert.equal(lines.length, 6)
+  assert.match(lines[3], /^- STALE #1 T \(no tasks\.md, last commit 0 h, PR #5 #6\)$/)
+  assert.equal(lines[5], '- 2 more flagged: node work-state.mjs lines --max 100')
+  assert.equal(snapshotLines(snapshot, { now, max: 4 }).length, 7)
   assert.equal(
     snapshotLines(snapshot, { now, max: 4 }).some((line) => /more flagged/.test(line)),
     false,
@@ -529,6 +529,89 @@ test('work: the lines of the resume hook add at most 900 bytes to the old lines'
     const before = size(snapshotLines(snapshot, { max: 8, now, control }))
     const after = size(snapshotLines(snapshot, { all: true, max: 25, now, control }))
     assert.ok(after - before <= 900, `${count} issues, ${flagged} flagged: grows by ${after - before} bytes`)
+  }
+})
+
+const slotsOf = (over = {}) => {
+  const kind = (held, cap, freeMin) => ({
+    held,
+    cap,
+    free: Math.max(0, cap - held),
+    freeMin: held < cap ? freeMin : null,
+  })
+  const unreadClaim = { id: 'u', verdict: 'unread' }
+  return {
+    kinds: {
+      implementation: { ...kind(3, 3, 5), milestones: { none: [unreadClaim] } },
+      fable: { ...kind(1, 2, 14), milestones: {} },
+      milestone: { ...kind(0, 1, 40), milestones: {} },
+      total: { ...kind(6, 9, 22), milestones: {} },
+    },
+    reconcile: { released: 2, total: 14, rate: 2 / 14, alarm: true, reopened: 1 },
+    error: null,
+    ...over,
+  }
+}
+
+test('work: the SLOTS line follows the WORK line in both modes, and says "not built" with no section', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const control = { order: [], paused: {} }
+  const base = { at: now, current: [rowIssue(1, [], now)], leftovers: [] }
+  for (const all of [false, true]) {
+    const lines = snapshotLines({ ...base, slots: slotsOf() }, { all, now, control })
+    assert.match(lines[0], /^WORK /)
+    assert.equal(
+      lines[1],
+      'SLOTS impl 3/3, fable 1/2 free 14m, ms 0/1 free 40m, total 6/9 free 22m; unread 1; reconcile 2/14 14% ALARM',
+    )
+    assert.equal(snapshotLines(base, { all, now, control })[1], 'SLOTS: not built')
+  }
+})
+
+test('work: the SLOTS line has no alarm below the rate, and no unread or reconcile text when both are 0', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const slots = slotsOf({ reconcile: { released: 1, total: 10, rate: 0.1, alarm: false, reopened: 0 } })
+  slots.kinds.implementation.milestones = {}
+  const base = { at: now, current: [], leftovers: [] }
+  const line = snapshotLines({ ...base, slots }, { now, control: { order: [], paused: {} } })[1]
+  assert.equal(line, 'SLOTS impl 3/3, fable 1/2 free 14m, ms 0/1 free 40m, total 6/9 free 22m; reconcile 1/10 10%')
+  slots.reconcile = { released: 0, total: 0, rate: 0, alarm: false, reopened: 0 }
+  assert.doesNotMatch(snapshotLines({ ...base, slots }, { now, control: { order: [], paused: {} } })[1], /reconcile/)
+})
+
+test('work: the SLOTS line has at most 120 bytes in the worst case, and the lines add at most 1 KB with 9 claims, 1 unread, and the alarm', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const control = { order: [], paused: {} }
+  const kind = (held, cap) => ({ held, cap, free: cap - held, freeMin: 100_000, milestones: {} })
+  const worst = slotsOf({
+    kinds: {
+      implementation: kind(0, 9),
+      fable: kind(0, 9),
+      milestone: kind(0, 9),
+      total: { ...kind(0, 9), milestones: { none: [{ id: 'u', verdict: 'unread' }] } },
+    },
+    reconcile: { released: 999, total: 999, rate: 1, alarm: true, reopened: 99 },
+  })
+  const line = snapshotLines({ at: now, current: [], leftovers: [], slots: worst }, { now, control })[1]
+  assert.ok(Buffer.byteLength(line) <= 120, `${Buffer.byteLength(line)} bytes: ${line}`)
+  const size = (lines) => Buffer.byteLength(lines.join('\n'))
+  const claims = Array.from({ length: 9 }, (_, at) => ({ id: `c${at}`, verdict: at === 0 ? 'unread' : 'live' }))
+  const slots = slotsOf()
+  slots.kinds.total.milestones = { none: claims }
+  for (const [count, flagged] of [
+    [25, 8],
+    [40, 40],
+  ]) {
+    const current = Array.from({ length: count }, (_, i) =>
+      rowIssue(i + 1, i < flagged ? ['DONE-NOT-LANDED'] : [], now),
+    )
+    const snapshot = { at: now, current, leftovers: [] }
+    const before = snapshotLines(snapshot, { max: 8, now, control }).filter((text) => !text.startsWith('SLOTS'))
+    const after = snapshotLines({ ...snapshot, slots }, { all: true, max: 25, now, control })
+    assert.ok(size(after) - size(before) <= 1024, `${count} issues: grows by ${size(after) - size(before)} bytes`)
   }
 })
 

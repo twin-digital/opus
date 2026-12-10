@@ -1,6 +1,7 @@
 // The work events in the snapshot (design: work-status-design.md, sections 3.4 to 3.6).
 // `foldEvents` turns event lines into a state: the running agents, and for each issue the `next` text, the pause,
 // the wait, the block, and the land. `loadFolded` reads `baseline.json` and the event files that are newer than it.
+// The state also keeps `released` (the claims that a `returned` event closed in the last 24 hours), `parents`, `reopens`, and `leadSession`.
 // `foldDaily` folds the event files of earlier days into the baseline, and moves old files to `archive/`.
 // `applyEvents` adds the stage, the agents, and the flags to the issues of the snapshot. A derived fact wins over an event.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'

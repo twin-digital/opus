@@ -11,8 +11,8 @@ const reopenWhy = (released, state, facts) => {
   const since = Date.parse(released.at)
   const childOf = (claim) => (claim.parent ?? state.parents?.[claim.id]) === released.id
   const children = [...state.agents, ...state.released].filter((claim) => claim.id !== released.id && childOf(claim))
-  if (children.some((child) => Date.parse(child.since) > since)) return 'child event'
-  if (state.released.some((child) => childOf(child) && child.by !== 'reconcile' && Date.parse(child.at) > since))
+  if (children.some((child) => Date.parse(child.since) >= since)) return 'child event'
+  if (state.released.some((child) => childOf(child) && child.by !== 'reconcile' && Date.parse(child.at) >= since))
     return 'child event'
   if (released.why !== 'other session') {
     const log = facts(released.id)

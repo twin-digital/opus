@@ -26,21 +26,22 @@ const store = (dir, value) => {
   writeFileSync(join(dir, 'work', 'state.json'), JSON.stringify(value))
 }
 
-test('work-state lines: with the default max, at most 10 lines', () => {
+test('work-state lines: with the default max, at most 11 lines (the SLOTS line is one of them)', () => {
   const dir = fresh()
   store(dir, snapshot(15))
   const lines = run(dir, 'work-state.mjs', ['lines']).out.split('\n')
-  assert.equal(lines.length, 10)
+  assert.equal(lines.length, 11)
   assert.match(lines[0], /^WORK \(0 min old\): 15 issues in work, 0 active, 15 flagged/)
-  assert.equal(lines[9], '- 8 more flagged: node work-state.mjs lines --max 100')
+  assert.equal(lines[1], 'SLOTS: not built')
+  assert.equal(lines[10], '- 8 more flagged: node work-state.mjs lines --max 100')
 })
 
 test('work-state lines: --max sets the number of flagged lines, and no snapshot gives one line', () => {
   const dir = fresh()
   assert.match(run(dir, 'work-state.mjs', ['lines']).out, /^WORK: no snapshot yet/)
   store(dir, snapshot(3))
-  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '1']).out.split('\n').length, 4)
-  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '5']).out.split('\n').length, 5)
+  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '1']).out.split('\n').length, 5)
+  assert.equal(run(dir, 'work-state.mjs', ['lines', '--max', '5']).out.split('\n').length, 6)
 })
 
 test('work-state lines: a fault in milestones.json gives one alert line and no order', () => {
@@ -52,7 +53,7 @@ test('work-state lines: a fault in milestones.json gives one alert line and no o
   store(dir, { ...snapshot(1), milestones })
   writeFileSync(join(dir, 'control/milestones.json'), '{"order":[45,38],"paused":{"45":{}},"oops":')
   const lines = run(dir, 'work-state.mjs', ['lines']).out.split('\n')
-  assert.match(lines[1], /^ALERT milestone order unknown: milestones\.json: not JSON/)
+  assert.match(lines[2], /^ALERT milestone order unknown: milestones\.json: not JSON/)
   assert.doesNotMatch(lines.join('\n'), /Milestone order:/)
 })
 

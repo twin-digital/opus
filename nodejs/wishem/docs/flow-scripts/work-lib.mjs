@@ -1,6 +1,7 @@
 // Work for the control page: the milestones, the issues, and the tasks of each change.
 // Issues in work and their tasks come from the worktrees of the repository (no GitHub call).
 // GitHub data comes from the REST API only (no GraphQL), at most one refresh each 10 minutes.
+// A build reconciles the claims with the agent logs (reconcile.mjs) and adds the section `slots` (slots.mjs).
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import {
   closeSync,
@@ -559,6 +560,32 @@ const packTokens = (tokens) => {
   return out
 }
 
+const freeText = ({ free, freeMin }) =>
+  free > 0 && freeMin !== null ?
+    ` free ${freeMin < 100 ? `${freeMin}m` : `${Math.min(99, Math.floor(freeMin / 60))}h`}`
+  : ''
+
+/**
+ * The line `SLOTS ...`: held and cap of each kind with the free time, the claims with an unreadable log, and the reconcile
+ * rate of 24 hours (`ALARM` above 10 percent). A snapshot with no `slots` section gives `SLOTS: not built`. At most 120 bytes for caps of one digit.
+ */
+export const slotsLine = (slots) => {
+  if (!slots?.kinds) return 'SLOTS: not built'
+  const { implementation, fable, milestone, total } = slots.kinds
+  const part = (name, kind) => `${name} ${kind.held}/${kind.cap}${freeText(kind)}`
+  const claims = [implementation, fable, milestone, total].flatMap((kind) =>
+    Object.values(kind.milestones ?? {}).flat(),
+  )
+  const unread = new Set(claims.filter((claim) => claim.verdict === 'unread').map((claim) => claim.id)).size
+  const { released, total: all, rate, alarm } = slots.reconcile ?? { total: 0 }
+  const tail = [
+    ...(unread > 0 ? [`unread ${unread}`] : []),
+    ...(all > 0 ? [`reconcile ${released}/${all} ${Math.round(rate * 100)}%${alarm ? ' ALARM' : ''}`] : []),
+  ]
+  const head = `SLOTS ${[part('impl', implementation), part('fable', fable), part('ms', milestone), part('total', total)].join(', ')}`
+  return [head, ...tail].join('; ')
+}
+
 /**
  * One summary line and one line for each flagged issue, at most `max` flagged lines. With `all`, at most `max` issues
  * in work, the flagged first: a full row for each of the first 8 flagged issues, and a token `#<n> <stage>` for each
@@ -573,6 +600,7 @@ export const snapshotLines = (snapshot, { max = 10, all = false, now = Date.now(
   lines.push(
     `WORK (${age} min old): ${snapshot.current.length} issues in work, ${snapshot.current.filter((issue) => issue.active).length} active, ${flagged.length} flagged, ${snapshot.leftovers?.length ?? 0} worktrees with no open issue${snapshot.githubError ? `; GitHub: ${snapshot.githubError}` : ''}${snapshot.eventsError ? `; events: ${snapshot.eventsError}` : ''}`,
   )
+  lines.push(slotsLine(snapshot.slots))
   if (!control && !controlError) ({ control, error: controlError } = safeControl())
   lines.push(
     controlError ?
