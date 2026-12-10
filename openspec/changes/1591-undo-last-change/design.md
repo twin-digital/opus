@@ -29,9 +29,9 @@ A **change input** is an input whose type starts with `store/`, `product/`, `cod
 1. Skip each input that is not a change input and not a blocking input. This skips `bytes/`, reports, and `hub/rewind`.
 2. The first other input is `C`. When `C` is a blocking input, or its source is a wish source, there is no step.
 3. When the source `S` of `C` is a page source, the step is `C` only.
-4. Else the step goes back from `C` over each live input. Each input of the source `S` is in the step. The walk skips each input of another source that rule 1 skips (for example `changes/report`, `agent/report`, and `bytes/` of other sources). It stops at the first change input or blocking input of another source.
+4. Else the step goes back from `C` over each live input. Each input of the source `S` is in the step. The walk skips each input of another source that rule 1 skips (for example `changes/report` and `bytes/` of other sources). It stops at the first change input or blocking input of another source.
 5. `first` is the first input of `S` in the step. When `first.seq - 1 < startSeq`, there is no step (the record no longer holds the state before it).
-6. When a live `agent/wish` input has a `seq` after `first - 1`, there is no step. The rewind would remove the entry of that wish from the part `agent`.
+6. When a live input whose type starts with `agent/` (for example `agent/wish`, `agent/report`, `agent/ask`, `agent/undo`) has a `seq` after `first - 1`, there is no step. The rewind would change the part `agent`: it would remove the entry of a wish, or return an ended entry to `running`.
 
 The step is `{ seq: C.seq, first: first.seq, source: S, items }`. `items` are the names that `itemsOf` gives for each input of the step that `isLaterType` accepts, each name one time, in the order of the record.
 
@@ -139,15 +139,15 @@ sequenceDiagram
 
 ## Failure modes
 
-| Failure                                              | Behavior                                                                                                     | Recovery                                                                                      |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| A new change arrives between the press and the undo  | The subsystem or the runner refuses (`seq` or step differs). No rewind.                                      | The bar shows the new step; the person presses again.                                         |
-| A wish starts before the runner acts                 | The runner refuses: `Stop the wish before you undo a change.`                                                | Stop the wish, then press again.                                                              |
-| The hub refuses the rewind                           | The runner reports `refused` with the problems of the hub.                                                   | The line shows the problem.                                                                   |
-| Two presses                                          | The button shows its loading state and sends one input. A second input is refused while the undo is pending. | None needed.                                                                                  |
-| The runner closes with an undo pending               | The undo stays pending until the next start.                                                                 | The new runner refuses a pending undo that it finds at the attach: `The workbench restarted.` |
-| The record no longer holds the state before the step | No step: the button is disabled.                                                                             | None.                                                                                         |
-| A wish with no change comes after a hand change      | No step (rule 6): the rewind would remove the entry of the wish. The button is disabled.                     | None. #1655 joins the wish list and the change list.                                          |
+| Failure                                                 | Behavior                                                                                                     | Recovery                                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| A new change arrives between the press and the undo     | The subsystem or the runner refuses (`seq` or step differs). No rewind.                                      | The bar shows the new step; the person presses again.                                         |
+| A wish starts before the runner acts                    | The runner refuses: `Stop the wish before you undo a change.`                                                | Stop the wish, then press again.                                                              |
+| The hub refuses the rewind                              | The runner reports `refused` with the problems of the hub.                                                   | The line shows the problem.                                                                   |
+| Two presses                                             | The button shows its loading state and sends one input. A second input is refused while the undo is pending. | None needed.                                                                                  |
+| The runner closes with an undo pending                  | The undo stays pending until the next start.                                                                 | The new runner refuses a pending undo that it finds at the attach: `The workbench restarted.` |
+| The record no longer holds the state before the step    | No step: the button is disabled.                                                                             | None.                                                                                         |
+| A wish input or a wish report comes after a hand change | No step (rule 6): the rewind would change the part `agent`. The button is disabled.                          | None. #1655 joins the wish list and the change list.                                          |
 
 The undo is not idempotent: each `changes/undo` names one step `seq`, and a step that is gone is refused, so a repeated input removes nothing more.
 

@@ -28,7 +28,7 @@ The runner `change-runner` SHALL keep `last` of the part `changes` equal to `las
 
 ### Requirement: The limits of a change step
 
-A step of a page source SHALL be one input. A step of another source SHALL hold each input of that source back to the first change input or blocking input of another source. The walk SHALL skip each input of another source that is not a change input and not a blocking input, for example `changes/report`, `agent/report`, and `bytes/` inputs. There SHALL be no step when the record does not hold the input before the step.
+A step of a page source SHALL be one input. A step of another source SHALL hold each input of that source back to the first change input or blocking input of another source. The walk SHALL skip each input of another source that is not a change input and not a blocking input, for example `changes/report` and `bytes/` inputs. There SHALL be no step when the record does not hold the input before the step.
 
 #### Scenario: Two changes of a page
 
@@ -37,7 +37,7 @@ A step of a page source SHALL be one input. A step of another source SHALL hold 
 
 #### Scenario: Reports between two inputs of the storage
 
-- **WHEN** a `changes/report` and an `agent/report` come between two inputs of the source `files`
+- **WHEN** a `changes/report` comes between two inputs of the source `files`
 - **THEN** `last` holds both inputs of `files`
 
 #### Scenario: A page input between two inputs of the storage
@@ -47,11 +47,16 @@ A step of a page source SHALL be one input. A step of another source SHALL hold 
 
 ### Requirement: A wish after a change step
 
-There SHALL be no step when a live `agent/wish` input comes after the input before the step, because the rewind would remove the entry of that wish from the part `agent`.
+There SHALL be no step when a live input whose type starts with `agent/` comes after the input before the step, because the rewind would change the part `agent`.
 
 #### Scenario: A wish with no change after a hand edit
 
 - **WHEN** a person edits a field, and then a wish runs and ends with no change
+- **THEN** the part has no `last`
+
+#### Scenario: A report of an older wish after a hand edit
+
+- **WHEN** a wish runs, a different program saves a file, and then the wish ends
 - **THEN** the part has no `last`
 
 ### Requirement: The undo of the last change
