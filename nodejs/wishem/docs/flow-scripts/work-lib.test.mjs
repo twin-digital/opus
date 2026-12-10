@@ -5,6 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { DEFAULT_LIMITS } from './limits.mjs'
 
 test('work: tasks.md gives the state of each task and the current task', async () => {
   const { parseTasks, taskSummary } = await import('./work-lib.mjs')
@@ -184,14 +185,14 @@ test('work: the flags of an issue, and the snapshot lines', async () => {
     { now, max: 5, control: { released: [45], order: [], paused: { 45: {} } } },
   )
   assert.match(lines[0], /2 issues in work, 0 active, 1 flagged, 1 worktrees with no open issue/)
-  assert.equal(lines[1], 'Milestone order: M45 Work (paused: M45)')
-  assert.equal(lines[2], '- DONE-NOT-LANDED #975 Cache (tasks 1/1, last commit 7 h, no PR)')
+  assert.equal(lines[2], 'Milestone order: M45 Work (paused: M45)')
+  assert.equal(lines[3], '- DONE-NOT-LANDED #975 Cache (tasks 1/1, last commit 7 h, no PR)')
   assert.equal(snapshotLines(null)[0].startsWith('WORK: no snapshot'), true)
   const faulted = snapshotLines(
     { at: now, current: [], leftovers: [], milestones },
     { now, controlError: 'milestones.json: not JSON: x' },
   )
-  assert.match(faulted[1], /^ALERT milestone order unknown: milestones\.json: not JSON: x\. Start no new work/)
+  assert.match(faulted[2], /^ALERT milestone order unknown: milestones\.json: not JSON: x\. Start no new work/)
 })
 
 test('work: a build writes the snapshot, uses the GitHub cache, and lists leftover worktrees', async (t) => {
@@ -267,10 +268,10 @@ test('work: the lines show at most `max` flagged issues and count the rest', asy
   })
   const snapshot = { at: now, current: [1, 2, 3, 4].map(flagged), leftovers: [] }
   const lines = snapshotLines(snapshot, { now, max: 2 })
-  assert.equal(lines.length, 5)
-  assert.match(lines[2], /^- STALE #1 T \(no tasks\.md, last commit 0 h, PR #5 #6\)$/)
-  assert.equal(lines[4], '- 2 more flagged: node work-state.mjs lines --max 100')
-  assert.equal(snapshotLines(snapshot, { now, max: 4 }).length, 6)
+  assert.equal(lines.length, 6)
+  assert.match(lines[3], /^- STALE #1 T \(no tasks\.md, last commit 0 h, PR #5 #6\)$/)
+  assert.equal(lines[5], '- 2 more flagged: node work-state.mjs lines --max 100')
+  assert.equal(snapshotLines(snapshot, { now, max: 4 }).length, 7)
   assert.equal(
     snapshotLines(snapshot, { now, max: 4 }).some((line) => /more flagged/.test(line)),
     false,
@@ -425,6 +426,7 @@ const gitRepo = (t) => {
   ])
   return repoDir
 }
+const liveLog = { found: true, session: 'S1', mtimeMs: 0, ended: false, unread: false }
 const github = async () => ({
   milestones: [],
   openIssues: [
@@ -450,7 +452,7 @@ test('work: a build adds the events to the issues, folds earlier days, and keeps
     join(dir, 'events-2026-12-09.jsonl'),
     `${line('2026-12-09T11:00:00Z', { ev: 'waiting', issue: 1700, on: '#1636', why: 'slot' })}\n`,
   )
-  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now, transcript: () => now })
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now, facts: () => liveLog })
   const panel = snapshot.current.find((issue) => issue.number === 1636)
   assert.equal(panel.stage, 'build')
   assert.deepEqual(
@@ -530,6 +532,89 @@ test('work: the lines of the resume hook add at most 900 bytes to the old lines'
   }
 })
 
+const slotsOf = (over = {}) => {
+  const kind = (held, cap, freeMin) => ({
+    held,
+    cap,
+    free: Math.max(0, cap - held),
+    freeMin: held < cap ? freeMin : null,
+  })
+  const unreadClaim = { id: 'u', verdict: 'unread' }
+  return {
+    kinds: {
+      implementation: { ...kind(3, 3, 5), milestones: { none: [unreadClaim] } },
+      fable: { ...kind(1, 2, 14), milestones: {} },
+      milestone: { ...kind(0, 1, 40), milestones: {} },
+      total: { ...kind(6, 9, 22), milestones: {} },
+    },
+    reconcile: { released: 2, total: 14, rate: 2 / 14, alarm: true, reopened: 1 },
+    error: null,
+    ...over,
+  }
+}
+
+test('work: the SLOTS line follows the WORK line in both modes, and says "not built" with no section', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const control = { order: [], paused: {} }
+  const base = { at: now, current: [rowIssue(1, [], now)], leftovers: [] }
+  for (const all of [false, true]) {
+    const lines = snapshotLines({ ...base, slots: slotsOf() }, { all, now, control })
+    assert.match(lines[0], /^WORK /)
+    assert.equal(
+      lines[1],
+      'SLOTS impl 3/3, fable 1/2 free 14m, ms 0/1 free 40m, total 6/9 free 22m; unread 1; reconcile 2/14 14% ALARM',
+    )
+    assert.equal(snapshotLines(base, { all, now, control })[1], 'SLOTS: not built')
+  }
+})
+
+test('work: the SLOTS line has no alarm below the rate, and no unread or reconcile text when both are 0', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const slots = slotsOf({ reconcile: { released: 1, total: 10, rate: 0.1, alarm: false, reopened: 0 } })
+  slots.kinds.implementation.milestones = {}
+  const base = { at: now, current: [], leftovers: [] }
+  const line = snapshotLines({ ...base, slots }, { now, control: { order: [], paused: {} } })[1]
+  assert.equal(line, 'SLOTS impl 3/3, fable 1/2 free 14m, ms 0/1 free 40m, total 6/9 free 22m; reconcile 1/10 10%')
+  slots.reconcile = { released: 0, total: 0, rate: 0, alarm: false, reopened: 0 }
+  assert.doesNotMatch(snapshotLines({ ...base, slots }, { now, control: { order: [], paused: {} } })[1], /reconcile/)
+})
+
+test('work: the SLOTS line has at most 120 bytes in the worst case, and the lines add at most 1 KB with 9 claims, 1 unread, and the alarm', async () => {
+  const { snapshotLines } = await import('./work-lib.mjs')
+  const now = Date.parse('2026-12-09T12:00:00Z')
+  const control = { order: [], paused: {} }
+  const kind = (held, cap) => ({ held, cap, free: cap - held, freeMin: 100_000, milestones: {} })
+  const worst = slotsOf({
+    kinds: {
+      implementation: kind(0, 9),
+      fable: kind(0, 9),
+      milestone: kind(0, 9),
+      total: { ...kind(0, 9), milestones: { none: [{ id: 'u', verdict: 'unread' }] } },
+    },
+    reconcile: { released: 999, total: 999, rate: 1, alarm: true, reopened: 99 },
+  })
+  const line = snapshotLines({ at: now, current: [], leftovers: [], slots: worst }, { now, control })[1]
+  assert.ok(Buffer.byteLength(line) <= 120, `${Buffer.byteLength(line)} bytes: ${line}`)
+  const size = (lines) => Buffer.byteLength(lines.join('\n'))
+  const claims = Array.from({ length: 9 }, (_, at) => ({ id: `c${at}`, verdict: at === 0 ? 'unread' : 'live' }))
+  const slots = slotsOf()
+  slots.kinds.total.milestones = { none: claims }
+  for (const [count, flagged] of [
+    [25, 8],
+    [40, 40],
+  ]) {
+    const current = Array.from({ length: count }, (_, i) =>
+      rowIssue(i + 1, i < flagged ? ['DONE-NOT-LANDED'] : [], now),
+    )
+    const snapshot = { at: now, current, leftovers: [] }
+    const before = snapshotLines(snapshot, { max: 8, now, control }).filter((text) => !text.startsWith('SLOTS'))
+    const after = snapshotLines({ ...snapshot, slots }, { all: true, max: 25, now, control })
+    assert.ok(size(after) - size(before) <= 1024, `${count} issues: grows by ${size(after) - size(before)} bytes`)
+  }
+})
+
 test(
   'work: watchBuild runs the build at each interval until it stops, and a failing build does not stop it',
   { timeout: 10_000 },
@@ -549,3 +634,95 @@ test(
     assert.equal(runs, 3)
   },
 )
+
+const claimDir = (t, claims) => {
+  const dir = mkdtempSync(join(tmpdir(), 'work-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const lines = claims.map((fields) => JSON.stringify({ by: 'test', ev: 'dispatched', issue: 1636, ...fields }))
+  writeFileSync(join(dir, 'events-2026-12-10.jsonl'), `${lines.join('\n')}\n`)
+  return dir
+}
+const NOW10 = Date.parse('2026-12-10T12:00:00Z')
+
+test('work: a claim with a missed returned event and an ended log is released at the next build', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = claimDir(t, [{ t: '2026-12-10T11:30:00Z', agent: 'A1', role: 'implementer' }])
+  const facts = () => ({ ...liveLog, ended: true })
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now: NOW10, facts })
+  const panel = snapshot.current.find((issue) => issue.number === 1636)
+  assert.equal(panel?.agents?.length ?? 0, 0)
+  assert.equal(panel?.flags?.includes('AGENT-LOST') ?? false, false)
+  const text = readFileSync(join(dir, 'events-2026-12-10.jsonl'), 'utf8')
+  assert.match(text, /"ev":"returned","agent":"A1","why":"log ended","by":"reconcile"/)
+  await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now: NOW10 + 60_000, facts })
+  assert.equal(readFileSync(join(dir, 'events-2026-12-10.jsonl'), 'utf8'), text)
+})
+
+test('work: an unreadable log keeps the claim, sets AGENT-LOST, and writes no event', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = claimDir(t, [{ t: '2026-12-10T11:30:00Z', agent: 'A1', role: 'implementer' }])
+  const before = readFileSync(join(dir, 'events-2026-12-10.jsonl'), 'utf8')
+  const facts = () => ({ ...liveLog, unread: true })
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now: NOW10, facts })
+  const panel = snapshot.current.find((issue) => issue.number === 1636)
+  assert.equal(panel.agents.length, 1)
+  assert.ok(panel.flags.includes('AGENT-LOST'))
+  assert.equal(readFileSync(join(dir, 'events-2026-12-10.jsonl'), 'utf8'), before)
+})
+
+test('work: a fault of the reconcile sets eventsError and the build goes on', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = claimDir(t, [{ t: '2026-12-10T11:30:00Z', agent: 'A1', role: 'implementer' }])
+  const facts = () => {
+    throw new Error('boom')
+  }
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now: NOW10, facts })
+  assert.equal(snapshot.eventsError, 'boom')
+  assert.equal(snapshot.current.find((issue) => issue.number === 1636).agents.length, 1)
+})
+
+test('work: a build writes the section slots and one line in slot-fill.csv for each build', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = claimDir(t, [
+    { t: '2026-12-10T11:55:00Z', agent: 'A1', role: 'implementer', slot: 'implementation', milestone: 30 },
+  ])
+  const options = {
+    dir,
+    repoDir: gitRepo(t),
+    fetchGithub: github,
+    facts: () => liveLog,
+    limits: () => ({ limits: DEFAULT_LIMITS, faults: [] }),
+  }
+  const first = await buildSnapshot({ ...options, now: NOW10 })
+  assert.deepEqual(
+    [first.slots.kinds.implementation.held, first.slots.kinds.implementation.cap, first.slots.kinds.total.held],
+    [1, 3, 1],
+  )
+  assert.equal(first.slots.kinds.implementation.milestones['30'][0].id, 'A1')
+  const second = await buildSnapshot({ ...options, now: NOW10 + 120_000 })
+  assert.equal(second.slots.kinds.fable.freeMin, 2)
+  const lines = readFileSync(join(dir, 'slot-fill.csv'), 'utf8').trimEnd().split('\n')
+  assert.equal(lines.length, 3)
+  assert.match(lines[0], /^time,implementation_held/)
+  assert.match(lines[1], /^2026-12-10T12:00:00.000Z,1,3,0,2,0,1,1,9$/)
+})
+
+test('work: a fault of limits.json gives the defaults and the fault text in slots.error', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = claimDir(t, [])
+  const limits = () => ({
+    limits: { caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1 } },
+    faults: ['caps.total is bad'],
+  })
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now: NOW10, limits })
+  assert.equal(snapshot.slots.error, 'caps.total is bad')
+})
+
+test('work: a fault of the slot fill file sets eventsError and the build goes on', async (t) => {
+  const { buildSnapshot } = await import('./work-lib.mjs')
+  const dir = claimDir(t, [])
+  mkdirSync(join(dir, 'slot-fill.csv'))
+  const snapshot = await buildSnapshot({ dir, repoDir: gitRepo(t), fetchGithub: github, now: NOW10 })
+  assert.ok(snapshot.eventsError)
+  assert.ok(snapshot.slots)
+})
