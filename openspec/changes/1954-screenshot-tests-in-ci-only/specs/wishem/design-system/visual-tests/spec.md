@@ -32,6 +32,20 @@ Each baseline image SHALL come from an image that a run of the pull request chec
 
 ## MODIFIED Requirements
 
+### Requirement: Screenshot tests of the style guide
+
+A test SHALL take a screenshot of each section of the style guide in light mode and in dark mode, and compare it with a baseline image. The baseline images SHALL be files in the repository. In a run with the `CI` variable set, the test SHALL fail when a screenshot is different from its baseline.
+
+#### Scenario: Nothing changed
+
+- **WHEN** the tests run and no source file of the style guide changed after the baselines were made
+- **THEN** each screenshot agrees with its baseline and the tests pass
+
+#### Scenario: The look of a component changed
+
+- **WHEN** a person changes the height of the app bar and the pull request checks run the tests
+- **THEN** the test of the components section fails for each theme and gives an image of the difference
+
 ### Requirement: A command updates the baselines
 
 One command SHALL take the run ID of the pull request checks, get the images of the screenshots that were different from their baseline or had no baseline in that run, and write them as the baseline images. The command SHALL change only those baselines.

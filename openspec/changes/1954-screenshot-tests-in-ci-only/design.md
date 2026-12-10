@@ -30,15 +30,15 @@ Playwright 1.65.1 (`ignoreSnapshots`): each `toHaveScreenshot` passes at once an
 
 `@thrashplay/wishem-browser-server/visual-runs` exports `visualRunOptions(env)`. Both `playwright.config.ts` files spread its result at the top level of the config. With `env.CI` set to a value that is not empty, it gives `{}`. With no `CI`, it gives `{ ignoreSnapshots: true, grepInvert: /: screenshot$/ }`. One helper keeps the two configs equal, and a unit test covers it. Alternative: a copy of the condition in each config. Rejected: two copies drift, and a config file has no unit test.
 
-`grepInvert` in the config only removes the tests whose only check is a screenshot. A `--grep-invert` on the command line replaces it; such a run still compares nothing (`ignoreSnapshots`).
+`grepInvert` in the config only removes the tests whose only check is a screenshot. A `--grep-invert` on the command line adds to it; such a run still compares nothing (`ignoreSnapshots`).
 
 ### D2: The pixi-page test does not depend on the wait of the matcher
 
-In `pixi-page.spec.ts`, the test keeps each `toHaveScreenshot` call. Before the first one, it waits with `expect.poll` until two `canvas.screenshot()` calls give the same bytes (the picture of tick 0 is stable). After the period key, it waits with `expect.poll` until `canvas.screenshot()` differs from the tick 0 bytes, and then takes `tick1`. After the wait of 1500 ms, it checks that `canvas.screenshot()` equals `tick1` with `Buffer.compare`. Each poll has its own limit of 5000 ms, less than the test timeout. The test then proves the behavior with and without `CI`.
+In `pixi-page.spec.ts`, the test keeps each `toHaveScreenshot` call. Before the first one, it waits with `expect.poll` until two `canvas.screenshot()` calls give the same bytes (the picture of tick 0 is stable). After the period key, it waits with `expect.poll` until `canvas.screenshot()` differs from the tick 0 bytes, and then takes `tick1`. After the wait of 1500 ms, it checks that `canvas.screenshot()` equals `tick1` with `Buffer.compare`. The picture changes within about 200 ms of the key and the picture of tick 0 is stable within about 500 ms, so each poll has its own limit of 5000 ms: more than 3 times the expected time, and less than the test timeout of 30 s. The test then proves the behavior with and without `CI`.
 
 ### D3: The baselines come from a CI run
 
-`ci-baselines.mjs <run-id>` runs `gh run download <run-id> -R twin-digital/opus --pattern 'playwright-report-*' --dir <root>/.superpowers/ci-baselines/<run-id>` with `GH_ORG=twin-digital`. It finds each file `wishem/<package>/test-results/<folder>/<name>-actual.png`, and copies it to `nodejs/wishem/<package>/tests/__screenshots__/<name>.png`. It ignores each other file (for example `test-failed-1.png`). It prints one line for each copied file and a last line with the count. It removes its download folder at the end. `--dry-run` prints the lines and copies nothing. Alternative: keep `test:ui:update` for a local update. Rejected: the issue requires that the baselines come from the CI images, and a local update runs each screenshot test in a slot.
+`ci-baselines.mjs <run-id>` runs `gh run download <run-id> -R twin-digital/opus --pattern 'playwright-report-*' --dir <root>/.superpowers/ci-baselines/<run-id>` with `GH_ORG=twin-digital`. It finds each file `wishem/<package>/test-results/<folder>/<name>-actual.png`, and copies it to `nodejs/wishem/<package>/tests/__screenshots__/<name>.png`. It ignores each other file (for example `test-failed-1.png`). It prints one line for each copied file and a last line with the count. A download that fails with the stderr "no valid artifacts found to download" is an empty download (exit 0, the line "has no images"). The command removes its download folder before the download and at each exit. `--dry-run` prints the lines and copies nothing. Alternative: keep `test:ui:update` for a local update. Rejected: the issue requires that the baselines come from the CI images, and a local update runs each screenshot test in a slot.
 
 `test:ui:update` is removed from `workbench-app` and `pixi-page`.
 
@@ -84,12 +84,12 @@ usage: ci-baselines.mjs <run-id> [--dry-run]
 
 ## Failure Modes
 
-| Failure                                     | Behavior                                         | Recovery                         |
-| ------------------------------------------- | ------------------------------------------------ | -------------------------------- |
-| `gh run download` fails (no access, no run) | exit 2 with the stderr of `gh`, no file changed  | Check the run ID and credentials |
-| The run has no report artifact              | exit 0, the line "has no images", no file change | None needed                      |
-| Two images for one baseline                 | exit 1, names both, no file changed              | Look at the run                  |
-| A second run of the same command            | Same files again: the command is idempotent      | None needed                      |
+| Failure                                                                           | Behavior                                         | Recovery                         |
+| --------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
+| `gh run download` fails (no access, no run)                                       | exit 2 with the stderr of `gh`, no file changed  | Check the run ID and credentials |
+| The run has no report artifact (`gh` says "no valid artifacts found to download") | exit 0, the line "has no images", no file change | None needed                      |
+| Two images for one baseline                                                       | exit 1, names both, no file changed              | Look at the run                  |
+| A second run of the same command                                                  | Same files again: the command is idempotent      | None needed                      |
 
 ## Risks / Trade-offs
 
@@ -119,10 +119,11 @@ Results are the results after the change.
 2. Run `CI=1 node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --grep "components-forms-light: screenshot"`. Result: one test runs and passes (the comparison runs).
 3. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-pixi-page test:ui -- tests/pixi-page.spec.ts`. Result: the tests pass with no `CI`.
 4. Run `node nodejs/wishem/docs/flow-scripts/ci-baselines.mjs 48484789101 --dry-run`. Result: lines for `components-menu-light.png` and `components-menu-dark.png` of `workbench-app`, a count line, and `git status --short` prints no change.
-5. Run `pnpm --filter @thrashplay/wishem-workbench-app run test:ui:update`. Result: pnpm says that the script is missing.
+5. Run `node nodejs/wishem/docs/flow-scripts/ci-baselines.mjs 48651727281`. Result: "ci-baselines: run 48651727281 has no images of a failed screenshot", exit 0, no file change.
+6. Run `pnpm --filter @thrashplay/wishem-workbench-app run test:ui:update`. Result: pnpm says that the script is missing.
 
 ## Tests and fixtures
 
 - `browser-server/src/visual-runs.test.ts` (vitest): `CI` set (`'true'`, `'1'`) gives `{}`; `CI` absent or `''` gives both options; the regex matches `forms-light: screenshot` and not `forms-light: accessibility`.
-- `docs/flow-scripts/ci-baselines.test.mjs` (`node --test`): `baselineCopies` with the real layout above, with `test-failed-1.png`, with a conflict; `main` with a fake `download` and `copy` for a copy, `--dry-run`, an empty download, a failed download, and a bad run ID. No test calls GitHub.
+- `docs/flow-scripts/ci-baselines.test.mjs` (`node --test`): `baselineCopies` with the real layout above, with `test-failed-1.png`, with a conflict; `main` with a fake `download` and `copy` for a copy, `--dry-run`, an empty download, a download that fails with the stderr "no valid artifacts found to download" (exit 0, "has no images"), a failed download, and a bad run ID. No test calls GitHub.
 - `pixi-page.spec.ts` runs with real processes: the five runs (3 plain, 2 with `under-load.mjs`) apply, and the implementer breaks the poll after the period key to show a failure.
