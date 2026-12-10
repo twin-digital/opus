@@ -6,7 +6,7 @@ Apply of #1669 (change 1669-run-keys). Worktree: `.claude/worktrees/1669-apply`,
 
 - T1: done (review 0 findings)
 - T2: done (review 1 Minor, deferred); step 2.3 screenshot and axe tests: not run: UI run
-- T3: started
+- T3: done (review 3 Minor, deferred); browser spec, measurements, failing run, 5 runs, input-map run, test:ui: not run: UI run
 
 ## Notes
 
