@@ -1,5 +1,34 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.4.0
+
+### Minor Changes
+
+- fc7daed: The workbench scripts start again after an install, at the next load of the scripts.
+- 87f514b: The workbench construct has the parts `asset-files` and `product-asset-files`. Each storage subsystem publishes the paths of its asset files in its part. The link refuses the input of these parts. The package exports `ASSET_FILES_ID` and `PRODUCT_ASSET_FILES_ID`.
+- 3311ae3: The code storage keeps the optional folder `tests`.
+- 0691377: `HubServer.close({ keepHub: true })` ends each link, releases the port, and does not stop the hub.
+- f269512: The option `problems` of `startConstruct` mounts the part `problems` and gives the problem list.
+- f269512: The option `onProblems` of the storage subsystem gives the problems of the model files as rows.
+
+### Patch Changes
+
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 44d2cb1: fix(wishem): report the running install again after a rewind during the install
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [3311ae3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
