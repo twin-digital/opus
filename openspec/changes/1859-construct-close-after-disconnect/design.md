@@ -94,9 +94,13 @@ No dependent changes behavior: no production code calls `disconnect()`.
 
 ## The test guide
 
-- `src/child-ended.test.ts` (Task 1) forks a small child with `process.execPath` and `-e` code, with `stdio: ['ignore', 'pipe', 'pipe', 'ipc']`. One test for each row of the probe table of "Context", plus "The last output line before the end": the child writes `last` with no wait and exits; a `readline` reader of `stdout` has `last` when `childEnded` resolves. Each wait has its own limit (2000 ms) with a clear message, so that a missing end fails fast and does not wait for the test timeout.
-- Red proof of Task 1: a stub `childEnded` that awaits only `close` fails the two disconnect tests on their limit.
-- `src/launchers.restart.test.ts` (Task 2): a new test next to 'gives ended when the send of thaw fails'. At the point `thaw`, `holdRestart` calls `earlier.disconnect()` and then `earlier.kill('SIGKILL')`. It expects `ended: true` in the result, `within(old.close(), 'the close', 5000)` to resolve, and `untilNone(root, 9000)` to give `[]`. Red proof: with `closed` on `close` as before, the close waits past its limit.
+- `src/child-ended.test.ts` (Task 1) forks a small child with `process.execPath` and `-e` code, with `stdio: ['ignore', 'pipe', 'pipe', 'ipc']`. One test for each row of the probe table of "Context", plus "The last output line before the end": the child writes 300000 bytes to `stdout`, then the line `last`, then calls `process.exit(0)`; a `readline` reader of `stdout` has `last` when `childEnded` resolves. With 300000 bytes, `exit` comes before the line `last` in each probe run.
+- The child sends `'up'` after it registers its listeners. The parent acts on that message (a wait with its own 2000 ms limit).
+- Each wait has its own limit (2000 ms) with a clear message, so that a missing end fails fast and does not wait for the test timeout. The expected time is about 300 ms from the fork to `exit` (the probe). The limit 2000 ms is more than 3 times this, and less than the vitest default test timeout.
+- An `afterEach` kills with `SIGKILL` each child that the test forked and that has no exit code yet.
+- Red proof of Task 1: a stub `childEnded` that awaits only `close` fails the three disconnect rows (rows 2, 3, and 4) on their limit. A stub that resolves at `exit` only fails the test of the last output line.
+- `src/launchers.restart.test.ts` (Task 2): a new test next to 'gives ended when the send of thaw fails'. The restart reaches the hold point `thaw` only when the serve fails. So the test copies the `serve` step of that test: `servers.push(await occupy(port))` at the point `serve`, and `port = portOf(old)` after the open. At the point `thaw`, `holdRestart` calls `earlier.disconnect()` and then `earlier.kill('SIGKILL')`. At the points `close` and `waiting`, `holdRestart` does nothing. The test expects `ended: true` in the result, `within(old.close(), 'the close', 5000)` to resolve, and `untilNone(root, 9000)` to give `[]`. The expected time of the close is less than 1 s. The limit 5000 ms is less than `TEST_MS` (120000 ms).
+- Red proof of Task 2: with `closed` on `close`, the close waits past its limit of 5000 ms. The `afterEach` then also waits its 15 s limit on `within(construct.close())`, so the red run takes about 20 s. This is less than `TEST_MS` and is not a fault.
 - Run one test of the restart file with `-t`. The full file runs longer than 120 s.
 
 ## Other work and open bugs
@@ -104,7 +108,9 @@ No dependent changes behavior: no production code calls `disconnect()`.
 - `src/task-process.ts` (fork with piped stdio and IPC) and `src/script-host/worker.ts` (fork with IPC) also wait for `close`. They have the same exposure if code calls `disconnect()` on their child. Not in scope (R-006); report only.
 - `nodejs/wishem/agent/tests/fake-claude.mjs` calls `child.disconnect()` on its child. It does not wait for `close`, so it is not affected.
 - The Node.js behavior is possibly an upstream bug. A report to Node.js is not in scope.
-- Open window 1 of the review of #1774 (the start limit of `thaw` kills the earlier process, and `move()` can read `finished` as `false`) is a separate issue.
+- #1858 (Bug, open): not fixed by this change; `finished` still becomes true only at the end of the process, so the window stays. In this window, the start limit of `thaw` kills the earlier process, and `move()` can read `finished` as `false`.
+- A parent-side `kill()` followed by `disconnect()` also gives no `close`. `childEnded` covers this sequence too.
+- #1877 (open) and #1832 (open) name callers in `launchers.ts` (the restart base of a package version). Their behavior is different, and this change does not affect them.
 
 ## Risks / Trade-offs
 
