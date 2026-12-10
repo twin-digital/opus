@@ -34,6 +34,16 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 
 The path of a change: an opus planner (outline first), one plan review, one fix round, a draft pull request when the plan is committed, one sonnet sublead for the task loop, one sonnet gate runner, the opus final review only after `GATE pass`, the final fix wave, a sonnet finisher, then the merge.
 
+## The brief head
+
+The first three lines of each brief are these lines. The hooks show the same block when a brief has no valid head.
+
+```text
+Role: <role>
+Issue: #<n>
+Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"
+```
+
 ## The merge
 
 - Run `land.mjs <number> ...` one time, in the background, for each pull request. It prints one line. Read the log only after exit code 1. Do no step after the merge by hand unless the line names it as failed.
