@@ -47,6 +47,20 @@ The button of the long asset list SHALL be a native button with `aria-expanded` 
 - **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets, no selected asset, and no import result
 - **THEN** the focus goes to `Import PNG`, then to the button of the long list, then to the first shown option, and then out of the section
 
+### Requirement: The thumbnail
+
+The default thumbnail (size `small`) SHALL be a square of 48 pixels on `ground` with a border in `line`. It SHALL show the full image with its aspect ratio, and an image that is smaller than the square SHALL be made larger with no smoothing. Its states SHALL be loading (the empty square), shown, no image, and not shown. The last two SHALL show the mono text `no image` and `not shown` in `fg-muted`. The image SHALL be decorative for a screen reader, and the browser SHALL NOT start a drag of it.
+
+#### Scenario: A wide image
+
+- **WHEN** the thumbnail gets an image of 3 by 1 pixels
+- **THEN** the image is 46 pixels wide or more and keeps its ratio in the square
+
+#### Scenario: A drag of the thumbnail
+
+- **WHEN** the designer drags the thumbnail
+- **THEN** the browser starts no drag, and the page shows no overlay
+
 ## ADDED Requirements
 
 ### Requirement: The selected asset item

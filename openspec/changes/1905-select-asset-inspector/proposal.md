@@ -36,4 +36,5 @@ None.
 - `@thrashplay/wishem-workbench-app`: `AssetList`, `EntityInspector`, `ProductPanel`, `ProductTool`, the style guide, the unit tests, a new browser test with its own server, and the README.
 - `nodejs/wishem/docs/designer-guide.md`: the selection of an asset.
 - No change to `core`: the store inputs `set-field`, `clear-field`, the list inputs, `set-component-enabled`, and `set-asset-enabled` already find the components of an asset.
+- `nodejs/wishem/docs/architecture/` (`README.md`, `render.mjs`, and the SVGs): the product panel reads one entry of `product-bytes` or `bytes` and sends `<store>/set-asset-enabled`.
 - No change to a process, a container, or a package dependency.

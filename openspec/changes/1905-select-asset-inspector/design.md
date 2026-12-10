@@ -9,7 +9,7 @@ See proposal.md for the motivation. The current state on `main` (e94a66e6b):
 - `EntityInspector` draws the zero state, or the heading, the full ID, `EnabledBox` (`Entity enabled`), and one `fieldset` for each component with `FieldRow`s, the type button, and the callouts of a fault and of a wait.
 - `ProductPanel` builds the inspected entity from the model, and maps each change of the inspector to a `ProductChange`. `ProductTool` holds `selected: Id | undefined` and `source`, sends `${store}/${operation}`, reports `[]` or `["<source>:<entity ID>"]` with `onSelection` for the wish box, and moves the focus to the `nav` when the selected entity goes away while the focus is in the inspector.
 - `core` needs no change. `findComponent` of the store looks in `entities` and in `assets`, so `set-field`, `clear-field`, `add-reference`, `remove-reference`, and `set-component-enabled` already change a component of an asset. `set-asset-enabled` (`SetAssetEnabledPayload { asset, enabled }`, exported) changes the flag of an asset.
-- The byte index (`ByteEntry { mediaType, size, width?, height? }`) is the part `product-bytes` for the store `product` and the part `bytes` for the store `store` of the workbench construct. The page can read both parts through its port. `workbench-app` cannot import `BYTES_ID` and `PRODUCT_BYTES_ID` (they are in `host-nodejs`), so it uses the literal IDs.
+- The byte index (`ByteEntry { mediaType, size, width?, height? }`) is the part `product-bytes` for the store `product` and the part `bytes` for the store `store` of the workbench construct. The page can read both parts through its port. The page code (`src/`) does not import `host-nodejs` (a Node.js package), so it uses the literal IDs `product-bytes` and `bytes`.
 - `--asset-list` of `scripts/e2e-server.ts` gives a workbench model with the assets `a_1fffffff` (`first`, 2 by 2 pixels, 1 use), `a_2fffffff` (`second`, 1 use), `a_3fffffff` (`third`, 0 uses), and a copy of the sample product, whose type `Image` has the field `bytes` that accepts `image/*`.
 
 ## Goals / Non-Goals
@@ -237,13 +237,15 @@ ASSETS                         3
 
 ## Package Impact
 
-| Package                                                                                           | Published or private | Bump  | Why                                                                 |
-| ------------------------------------------------------------------------------------------------- | -------------------- | ----- | ------------------------------------------------------------------- |
-| `@thrashplay/wishem-ui`                                                                           | private              | minor | `Thumbnail` gets the prop `size`.                                   |
-| `@thrashplay/wishem-workbench-app`                                                                | private              | minor | The selection of an asset and the asset inspector.                  |
-| Each package that depends on `ui` or `workbench-app` (`agent`, `docs-check`, `workbench-archive`) | private              | patch | Dependents. The gate runner checks the list with `review-gate.mjs`. |
+| Package                                                    | Published or private | Bump  | Why                                                                 |
+| ---------------------------------------------------------- | -------------------- | ----- | ------------------------------------------------------------------- |
+| `@thrashplay/wishem-ui`                                    | private              | minor | `Thumbnail` gets the prop `size`.                                   |
+| `@thrashplay/wishem-workbench-app`                         | private              | minor | The selection of an asset and the asset inspector.                  |
+| Each dependent of `ui` or `workbench-app` (the list below) | private              | patch | Dependents. The gate runner checks the list with `review-gate.mjs`. |
 
-No published package changes. Changesets: one for `ui`, one for `workbench-app`, and one for the dependents.
+The dependents: `@thrashplay/wishem-agent` (ui), `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-three-renderers`, `@thrashplay/wishem` (workbench-archive). No published package changes. Changesets: one for `ui`, one for `workbench-app`, and one for the dependents.
+
+The architecture document (`nodejs/wishem/docs/architecture/README.md` and `render.mjs`) gets the new read of the product panel (one entry of `product-bytes` or `bytes`) and the new input `<store>/set-asset-enabled`. Task 4 renders the SVGs again. No process, container, or package dependency changes.
 
 ## Tests and fixtures
 
@@ -256,14 +258,14 @@ No published package changes. Changesets: one for `ui`, one for `workbench-app`,
   - `ProductTool.test.tsx` and `ProductTool.assets.test.tsx`: one selection owner (entity to asset and back), `onSelection` gives `[]` for an asset, a change of the select clears it, a removal clears it and moves the focus to the asset list, a late `product-bytes/add` fills the header, an add of a different hash keeps the header, `store/set-asset-enabled` for the workbench model.
 - Each test with the old zero state text changes: `README.md`, `tests/product.spec.ts`, `tests/refs.guide.spec.ts`, `tests/style-guide.spec.ts`, `src/components/ProductPanel.test.tsx`, `src/components/EntityInspector.test.tsx`, `src/tools/ProductTool.test.tsx`. The milestone documents `docs/milestones/a4-workbench.md` and `a6-distribution.md` describe released milestones; they keep their text.
 - `tests/style-guide.spec.ts`: the new specimen names, the axe checks, and the narrow check of "Inspector, an asset" (no horizontal scroll at 390 pixels).
-- Playwright `tests/asset-select.guide.spec.ts` (project `asset-select`) does the steps 1 to 8 of the test guide. Each wait has its own limit of at least 3 times the expected time, below the test timeout; `test.setTimeout` is the sum of the limits plus 20 %, written in a comment. The server is stopped and its process group killed in a `finally`, on a pass and on a failure. The removal in step 7 restores no value. No step sends an event during a start, so no hold point is needed.
+- Playwright `tests/asset-select.guide.spec.ts` (project `asset-select`) does the steps 1 to 8 of the test guide. Each wait has its own limit of at least 3 times the expected time, below the test timeout; `test.setTimeout` is the sum of the limits plus 20 %, written in a comment. The server is stopped and its process group killed in a `finally`, on a pass and on a failure. The removal in step 8 restores no value. No step sends an event during a start, so no hold point is needed.
 - Five runs: each new or changed test with real processes or a browser runs 5 times, 3 plain and 2 with `under-load.mjs`, and the report gives each result line. A browser test written after its code is broken once on purpose (for example `onSelect` not called on Enter), and the report shows the failing run.
 
 ## The test guide
 
 The results are the results after the change: on `main` the asset rows cannot be selected. The unit tests of `ProductTool` show that the selection of a wish is empty while an asset is selected (no step sends a wish, because a wish starts the agent). Automated: steps 1 to 8 are `tests/asset-select.guide.spec.ts`. Run from `nodejs/wishem/workbench-app`, with `PORT=4821` (a free port; not 4771 to 4773 and not in `docs/flow/ports.md`).
 
-1. Start `node scripts/e2e-server.ts --asset-list --port "$PORT"` and open `http://127.0.0.1:$PORT/`. In a second terminal, run `P=$(ls -d "$PWD"/.e2e-asset-list-product-*)`. Result: the assets section of `Game` shows `No assets yet.`, and the inspector shows `Select an entity or an asset to change it.`
+1. Start `node scripts/e2e-server.ts --asset-list --port "$PORT"` and open `http://127.0.0.1:$PORT/`. In a second terminal, copy the path from the line `e2e-server: new folder <path>` that ends in `.e2e-asset-list-product-<id>`, and set P to it. Result: the assets section of `Game` shows `No assets yet.`, and the inspector shows `Select an entity or an asset to change it.`
 2. Press `Import PNG` and select `tests/fixtures/import/drop/hero.png`. Result: the result line shows `hero.png` imported, and the assets section shows the item `hero` with its short ID and `0 uses`, with no reload.
 3. Click the item `hero`. Result: the option has `aria-selected="true"` and the accent bar. The inspector shows the heading `hero`, the full ID, the picture at 128 pixels, `Media type` `image/png`, `Size` `2 × 2 px`, `Uses` `0 uses`, the check box `Asset enabled` (checked), and the group `Image` with the row `bytes` and the hash of `hero.png`.
 4. Click the entity `Counter, Color` in the entity list, and then click `hero` again. Result: first the inspector shows `Counter, Color` and no asset option is selected; then the inspector shows `hero`, and no entity item has `aria-current`.
