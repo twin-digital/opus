@@ -1,5 +1,5 @@
 // The numbers of the owner: `control/limits.json` of the state folder, with the values of this file as the defaults.
-// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
+// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots, `stops.anonPct`, and `testWorkers`), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
@@ -79,6 +79,16 @@ export const heavySlotCount = (stateDir = STATE_DIR) => {
   }
   const base = Number.isInteger(step) ? step : (owner ?? DEFAULT_LIMITS.heavySlots)
   return Math.min(Math.max(base, 1), owner ?? MAX_HEAVY_SLOTS)
+}
+
+/** Returns `testWorkers` of `limits.json` (a whole number of 1 or more), or undefined when it gives none. */
+export const testWorkerCount = (stateDir = STATE_DIR) => {
+  try {
+    const value = JSON.parse(readFileSync(limitsFile(stateDir), 'utf8'))?.testWorkers
+    return Number.isInteger(value) && value >= 1 ? value : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Where `autonomous-flow.md` gives each number: the path in the limits, and a pattern with the number as group 1. */
