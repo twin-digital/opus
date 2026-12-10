@@ -1151,9 +1151,10 @@ describe('the start script of the workbench', () => {
     })
 
     it(
-      'prints the error that names two sidecars, and starts nothing, for two scripts of one type',
+      'prints the error that names two sidecars, then starts the workbench with the problem in the part, for two scripts of one type',
       { timeout: 30000 },
       async () => {
+        fakeServer()
         const path = scriptsFolder('double-scripts', {
           'One.script.json': SIDECAR,
           'One.ts': SCRIPT_CODE,
@@ -1162,21 +1163,34 @@ describe('the start script of the workbench', () => {
         })
         const lines: string[] = []
 
-        await expect(
-          startWorkbench({
-            ...base(),
-            product,
-            productScripts: path,
-            log: (line) => lines.push(line),
-          }),
-        ).rejects.toThrow(StartError)
+        const workbench = await startWorkbench({
+          ...base(),
+          product,
+          productScripts: path,
+          log: (line) => lines.push(line),
+        })
 
-        const last = lines.at(-1) ?? ''
-        expect(last).toMatch(/^wishem: the product scripts are not correct: /)
-        expect(last).toContain('One.script.json')
-        expect(last).toContain('Two.script.json')
-        expect(hostModule.startConstruct).not.toHaveBeenCalled()
-        expect(vite.createServer).not.toHaveBeenCalled()
+        try {
+          const index = lines.findIndex((line) => line.startsWith('wishem: the product scripts are not correct: '))
+          expect(index).toBeGreaterThanOrEqual(0)
+          expect(lines[index]).toContain('One.script.json')
+          expect(lines[index]).toContain('Two.script.json')
+          expect(lines[index + 1]).toBe('wishem: the workbench starts with this problem; the problems panel shows it')
+          expect(hostModule.startConstruct).toHaveBeenCalledTimes(1)
+          await vi.waitFor(
+            () => {
+              const rows = (workbench.hub.read().problems as Record<string, { message: string; source: string }[]>)
+                .scripts
+              expect(rows).toHaveLength(1)
+              expect(rows[0].source).toBe('script')
+              expect(rows[0].message).toContain('One.script.json')
+              expect(JSON.stringify(rows)).not.toContain(folder)
+            },
+            { timeout: 10000, interval: 25 },
+          )
+        } finally {
+          await workbench.close()
+        }
       },
     )
 
@@ -1273,7 +1287,7 @@ describe('the start script of the workbench', () => {
     )
 
     it(
-      'prints the reason for scripts that are not correct with the script, and stops with exit code 1',
+      'prints the reason for scripts that are not correct with the script, and starts the workbench',
       { timeout: 30000 },
       async () => {
         const target = scriptsFolder('bad-scripts', {
@@ -1281,10 +1295,16 @@ describe('the start script of the workbench', () => {
           'Thing.ts': SCRIPT_CODE,
         })
         const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-scripts', target])
+        await until(
+          () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
+          () => run.output(),
+        )
 
-        expect(await run.exit).toBe(1)
+        expect(run.child.exitCode).toBeNull()
         expect(run.output()).toMatch(/^wishem: the product scripts are not correct: .*Thing\.script\.json/m)
-        expect(run.output()).not.toContain('wishem: workbench at')
+        expect(run.output()).toMatch(
+          /Thing\.script\.json.*\nwishem: the workbench starts with this problem; the problems panel shows it\n(.*\n)*wishem: workbench at /,
+        )
       },
     )
 

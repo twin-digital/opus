@@ -336,25 +336,37 @@ describe('the test guide: each product construct runs in a process of its own', 
     )
     const loading = Date.now()
     // The wait has its own limit, less than the timeout of the test.
-    let limit: NodeJS.Timeout | undefined
-    const ended = await Promise.race([
-      endless.exit,
-      new Promise<'limit'>((resolve) => {
-        limit = setTimeout(() => {
-          resolve('limit')
-        }, 40000)
-      }),
-    ])
+    await until(
+      () => endless.output().includes('wishem: workbench at') || endless.child.exitCode !== null,
+      () => endless.output(),
+      40000,
+    )
     const loadElapsed = Date.now() - loading
-    clearTimeout(limit)
-    expect(ended).toBe(1)
+    expect(endless.child.exitCode).toBeNull()
     const elapsed = Date.now() - started
     expect(elapsed).toBeGreaterThan(4500)
     expect(loadElapsed).toBeLessThanOrEqual(7000)
-    expect(endless.output()).toContain(
-      `wishem: the product scripts ${scripts} cannot be loaded: The check did not end in 5 seconds.`,
+    expect(endless.output()).toMatch(
+      new RegExp(
+        `wishem: the product scripts ${scripts.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} cannot be loaded: The check did not end in 5 seconds\\.\\nwishem: the workbench starts with this problem; the problems panel shows it\\n(?:.*\\n)*wishem: workbench at `,
+      ),
     )
-    expect(endless.output()).not.toContain('wishem: workbench at')
+    const address = /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(endless.output())?.[1] ?? ''
+    const reader = await connect(address, 'guide-step-12')
+    await until(
+      () => (reader.port.read().problems as { scripts?: unknown[] } | undefined)?.scripts?.length === 1,
+      () => JSON.stringify(reader.port.read().problems),
+      5000,
+    )
+    const [row] = (reader.port.read().problems as { scripts: Record<string, unknown>[] }).scripts
+    expect(row).toMatchObject({ severity: 'error', message: 'The check did not end in 5 seconds.', source: 'script' })
+    expect(row).not.toHaveProperty('file')
+    // The check child ended, and the command runs until the test stops it.
+    expect(loadedIds()).toHaveLength(1)
+    await untilGone(loadedIds()[0] ?? 0)
+    expect(endless.child.exitCode).toBeNull()
+    endless.child.kill('SIGINT')
+    expect(await endless.exit).toBe(0)
 
     const missing = start(['--product', product, '--product-scripts', './missing'], { INIT_CWD: folder })
     let missingLimit: NodeJS.Timeout | undefined

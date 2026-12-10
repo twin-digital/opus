@@ -300,6 +300,17 @@ The script runs again when the field comes back, or when you save a prop map tha
 
 If a script needs a value from `start`, set the value in `reload` too, or use a default.
 
+### A script that cannot be loaded
+
+When a script of the product cannot be loaded, the workbench still starts. The terminal prints the line of the problem and then `wishem: the workbench starts with this problem; the problems panel shows it`:
+
+```
+wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: <message>
+wishem: the workbench starts with this problem; the problems panel shows it
+```
+
+The tab `Problems` shows the problem with the file and the script. Correct the file and save it. The workbench checks the scripts again after each save, also while the construct does not run, and the problem goes when the check passes. `Run` of a construct fails while the problem stays. A fault of the workbench scripts still stops the start.
+
 ## What a script can reach
 
 A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. A product script of a project also reads the packages of `product/`, and a workbench script the packages of `workbench/` (see "Packages"). It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. A script that Wishem loads again after you change a file has the same reach: the same process, the same flags, the same environment, and no flag that the reload adds. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.

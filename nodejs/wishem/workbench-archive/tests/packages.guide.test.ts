@@ -260,14 +260,34 @@ await test('the packages of a project, with the installed workbench', async (t) 
     await writeFile(join(scripts, 'Cross.script.json'), sidecar)
     await writeFile(join(scripts, 'Cross.ts'), code)
 
-    const failed = startWorkbench()
-    assert.equal(await within('the exit', failed.exit, START_MS), 1, failed.lines.join('\n'))
-    const line = failed.lines.find((text) => text.startsWith('wishem: the product scripts are not correct: '))
-    assert.match(
-      line ?? '',
-      /^wishem: the product scripts are not correct: Cross\.ts: the code file cannot be loaded: .*Cannot find package 'png'/,
-      failed.lines.join('\n'),
-    )
+    const workbench = startWorkbench()
+    try {
+      const page = await startedPage(workbench)
+      const lines = workbench.lines
+      const index = lines.findIndex((text) => text.startsWith('wishem: the product scripts are not correct: '))
+      assert.match(
+        lines[index] ?? '',
+        /^wishem: the product scripts are not correct: Cross\.ts: the code file cannot be loaded: .*Cannot find package 'png'/,
+        lines.join('\n'),
+      )
+      assert.equal(
+        lines[index + 1],
+        'wishem: the workbench starts with this problem; the problems panel shows it',
+        lines.join('\n'),
+      )
+      const reader = await connect(`${page.replace('http:', 'ws:')}link`)
+      const rows = await waitFor(
+        'the row of Cross.ts',
+        () => {
+          const found = (reader.read().problems as { scripts?: { file?: string }[] } | undefined)?.scripts
+          return found?.some((row) => row.file === 'Cross.ts') === true ? found : undefined
+        },
+        TICK_MS,
+      )
+      assert.ok(rows.length >= 1)
+    } finally {
+      await stop(workbench)
+    }
 
     const agent = (await load('wishem-agent')) as { createCodeChecker(options: object): Checker }
     const checker = agent.createCodeChecker({ timeoutMs: CHECK_MS })
