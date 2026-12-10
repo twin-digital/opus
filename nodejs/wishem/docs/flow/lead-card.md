@@ -127,7 +127,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - You plan which model a role uses, or choose between features and tech debt: `autonomous-flow.md` > "The token budget"
 - You run a token tool, or `usage-report.mjs status` ends with exit code 3: `flow/tokens.md` > "Tools"
 - You create or choose a break-test: `flow/break-tests.md` > "The order and the start"
-- The last change of a milestone is merged: `flow/milestone-complete.md` > "When a milestone is complete"
+- The last change of a milestone is merged: `flow/milestone-complete.md` > "When a milestone is complete". The release comes before the review issue: merge the Version Packages pull request and check the release first. When the release fails or waits, mail the concierge and do not create the review issue.
 - You add or move a port of a test server: `flow/ports.md` > "Ports and containers of tests"
 - You merge the Version Packages pull request, or make a release: `flow/release.md` > "Release of Wishem"
 - `state.mjs` prints `RETROSPECTIVE DUE`, or a stop occurred: `flow/retrospective.md` > "How to do a retrospective"
