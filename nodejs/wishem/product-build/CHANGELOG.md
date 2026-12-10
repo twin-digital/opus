@@ -1,5 +1,99 @@
 # @thrashplay/wishem-product-build
 
+## 0.4.0
+
+### Minor Changes
+
+- a03146d: The page of a product build takes the keys of the input maps of the product after `Start`. `wishem build` refuses an input map that is not correct.
+
+### Patch Changes
+
+- fc7daed: A workbench script, and the check of the product scripts, read only the packages of their side.
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Add a guide test of the page of a build that draws a smooth value between two ticks, with the fixture `motion`.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 7df1742: The construct process of a product build prints one line for each new wait of a script.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- 9cf517c: A view that throws shows an error box in its place on the product page and on the React page.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- 857b47f: Updated for the restart fixes of the workbench script process.
+- a99ad21: A screen reader reads the view error of the React page. Each guard of a view shows its own error box.
+- 3601685: fix(wishem): remove the package callout after an install with a restart and a rewind
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 80ea38b: A task can call `eachImage` to run a step on each image of a list.
+- 6e830b6: The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start. `call-tools.ts` waits 40 seconds for an input of a construct.
+- 8fddd46: A restart of `play` clears a `reloadError` when the scripts equal the version of the part `update`.
+- ba39647: The check of the product scripts no longer counts the start of its child process in the limit of 5 seconds. The child process has 20 seconds to start the check.
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [c795ff8]
+- Updated dependencies [4a116c3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [9cf517c]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [857b47f]
+- Updated dependencies [857b47f]
+- Updated dependencies [857b47f]
+- Updated dependencies [a988acb]
+- Updated dependencies [a99ad21]
+- Updated dependencies [3601685]
+- Updated dependencies [44d2cb1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [6e830b6]
+- Updated dependencies [2f5a237]
+- Updated dependencies [8fddd46]
+- Updated dependencies [fa1baf8]
+- Updated dependencies [ac8de5a]
+- Updated dependencies [ba39647]
+  - @thrashplay/wishem-scripts@0.5.0
+  - @thrashplay/wishem-construct-manager@0.5.0
+  - @thrashplay/wishem-host-nodejs@0.4.0
+  - @thrashplay/wishem-renderer-godot@0.3.2
+  - @thrashplay/wishem-renderer-react@0.4.0
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes
