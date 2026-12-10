@@ -402,6 +402,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'script-problems',
+      testMatch: 'script-problems.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'script-waits',
       testMatch: 'script-waits.guide.spec.ts',
       use: {
