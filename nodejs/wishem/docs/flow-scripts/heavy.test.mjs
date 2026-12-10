@@ -783,6 +783,16 @@ test('a turbo command gets --concurrency from testWorkers, and 1 for lint and ty
   assert.equal(await concurrency('@x/y#lint'), '1')
 })
 
+test('pnpm exec turbo, as the first words, gets --concurrency', async () => {
+  const { cwd, PATH } = rootFolder()
+  const run = (words) => withLimits(words, { testWorkers: 3 }, { cwd, PATH }, ['pnpm'])
+  const lint = await run(['exec', 'turbo', 'run', 'lint', '--filter', 'a'])
+  assert.equal(lint.code, 0, lint.output)
+  assert.match(lint.output, /exec turbo run lint --filter a --concurrency=1/)
+  const test = await run(['exec', 'turbo', 'run', 'test'])
+  assert.match(test.output, /exec turbo run test --concurrency=3/)
+})
+
 test('a turbo command with its own --concurrency, and a command that is not turbo, get no flag', async () => {
   const limits = { testWorkers: 3 }
   const own = await withLimits(['turbo', 'run', 'test', '--concurrency=7'], limits)

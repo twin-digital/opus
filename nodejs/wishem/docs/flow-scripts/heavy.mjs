@@ -338,9 +338,10 @@ const runInSlot = (slot, env) =>
 const MAX_WORKERS = 8
 const slots = ALL_SLOTS.slice(0, slotCount())
 
-/** The index of `turbo`, or of the root package.json script that starts turbo (`pnpm lint`, `pnpm run test`). */
+/** The index of `turbo` (also after `pnpm exec`), or of the root package.json script that starts turbo (`pnpm lint`, `pnpm run test`). */
 const turboAt = (words) => {
   if (words[0] !== 'pnpm') return words.indexOf('turbo')
+  if (words[1] === 'exec') return words[2] === 'turbo' ? 2 : -1
   const at = words[1] === 'run' ? 2 : 1
   try {
     const scripts = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')).scripts ?? {}
