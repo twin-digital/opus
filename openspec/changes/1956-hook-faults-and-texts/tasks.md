@@ -6,12 +6,12 @@ The implementer writes the tests first and shows the failing run in the report. 
 
 Read: design.md "Context", D1, "Interfaces", "Failure Modes", "Tests and fixtures"; spec `wishem/flow/hook-refusals` "Each refusal of a hook adds one fault row", "The reason of a fault row is the refusal text, quoted and cut", "A fault of the row write does not change the answer"
 
-Files: `hook-faults.mjs`, `hook-faults.test.mjs`, `nodejs/wishem/docs/flow/scripts.md` ("The scripts"), `.changeset/1956-hook-faults.md`
+Files: `hook-faults.mjs`, `hook-faults.test.mjs`, `nodejs/wishem/docs/flow/scripts.md` ("The scripts")
 Interfaces: produces `FAULTS_FILE`, `FAULTS_HEADER`, `faultRow(row)`, `appendFault(state, row)`.
 
 - [ ] 1.1 Write `hook-faults.test.mjs` with the cases of design.md "Tests and fixtures" for `hook-faults.test.mjs`, and show the failing run. Add `hook-faults.mjs` (D1). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/hook-faults.test.mjs`.
 - [ ] 1.2 In `scripts.md` "The scripts", add an item for `hook-faults.mjs`: the module, the file `<state>/hook-faults.csv`, its header and classes, the cut at 160 characters, and the write fault in `control/hook-errors.log`.
-- [ ] 1.3 Add an empty changeset `.changeset/1956-hook-faults.md` (the two lines `---`). Verify with `git status --short`.
+- [ ] 1.3 Add no changeset: the empty changeset `.changeset/1956-00-plan.md` of the plan commit covers the change (one change, no package). Verify with `git status --short`.
 
 ## Task 2: flow-hook writes one row for each deny
 
@@ -28,12 +28,12 @@ Interfaces: consumes `appendFault` of Task 1.
 
 Read: design.md "Context", D3, D4, D5, "Interfaces", "Examples", "Tests and fixtures", "The test guide"; spec `wishem/flow/hook-refusals` "A Check line refusal names all bad options at once", "The text for no Check line shows the template", "The text for the Role first line shows the exact first line", "The model text names the role and the model to use"
 
-Files: `brief-head.mjs`, `brief-head.test.mjs`, `dispatch-check.mjs`, `dispatch-check.test.mjs`, `role.mjs`, `role.test.mjs`, `flow-hook.mjs`, `flow-hook.test.mjs`, `flow-hook-check.test.mjs`, `nodejs/wishem/docs/flow/scripts.md` (the items of `role.mjs`, `dispatch-check.mjs`, `flow-hook.mjs`, and a new item for `brief-head.mjs`), `nodejs/wishem/docs/flow/briefs-and-reviews.md` ("The dispatch hook")
+Files: `brief-head.mjs`, `brief-head.test.mjs`, `dispatch-check.mjs`, `dispatch-check.test.mjs`, `role.mjs`, `role.test.mjs`, `flow-hook.mjs`, `flow-hook.test.mjs`, `flow-hook-check.test.mjs`, `nodejs/wishem/docs/flow/scripts.md` (the items of `role.mjs`, `dispatch-check.mjs`, `flow-hook.mjs`, and a new item for `brief-head.mjs`), `nodejs/wishem/docs/flow/briefs-and-reviews.md` ("The dispatch hook"), `nodejs/wishem/docs/milestones/token-use.md`
 Interfaces: consumes `refuse` of Task 2; produces `checkLine(role)`, `briefHead(role, issue)`, `argvFaults(argv)`, `roleSource({ agent, brief })`, `modelFault(role, model, ownerRule, source)`.
 
 - [ ] 3.1 Write `brief-head.test.mjs` and the new cases of `dispatch-check.test.mjs` and `role.test.mjs` (design.md "Tests and fixtures"). Show the failing run. Add `brief-head.mjs` (D3), `argvFaults` (D4), and the texts of `role.mjs` (D5). Keep each decision of `dispatch()` as it is. Update each old assertion of a changed text. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/brief-head.test.mjs nodejs/wishem/docs/flow-scripts/dispatch-check.test.mjs nodejs/wishem/docs/flow-scripts/role.test.mjs`.
 - [ ] 3.2 Write the tests of the texts of D5 in `flow-hook.test.mjs` and `flow-hook-check.test.mjs` (the Check line with faults of both kinds, no Check line, the Role first line, the model with each `roleSource`). Show the failing run. Change `flow-hook.mjs` (D5). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/flow-hook.test.mjs nodejs/wishem/docs/flow-scripts/flow-hook-check.test.mjs`, then test guide steps 1 to 3.
-- [ ] 3.3 Update the docs: in `scripts.md`, the items of `role.mjs` (`roleSource`), `dispatch-check.mjs` (exit code 2 gives the line `not valid: <faults>` before the usage), and a new item for `brief-head.mjs`; in `briefs-and-reviews.md` "The dispatch hook", replace "with the reason in one line" and "the reason holds the usage of the script" with the texts of D5 (the first line holds the fault).
+- [ ] 3.3 Update the docs: in `scripts.md` line 122 (the item of `dispatch-check.mjs`), replace the text `model <model> is not permitted for the role <role> (permitted: <list>)` of `DISPATCH no` with the new model text of D5, and in `milestones/token-use.md` (line 24, the result line of the test guide) do the same; in `scripts.md`, the items of `role.mjs` (`roleSource`), `dispatch-check.mjs` (exit code 2 gives the line `not valid: <faults>` before the usage), and a new item for `brief-head.mjs`; in `briefs-and-reviews.md` "The dispatch hook", replace "with the reason in one line" and "the reason holds the usage of the script" with the texts of D5 (the first line holds the fault).
 
 ## Task 4: lead-slot-hook in the repository
 
@@ -49,10 +49,11 @@ Interfaces: consumes `appendFault` of Task 1 and `briefHead` of Task 3; produces
 
 Read: design.md D3, "Examples", "Tests and fixtures", "The test guide"; spec `wishem/flow/hook-refusals` "The lead card shows the brief head"
 
-Files: `nodejs/wishem/docs/flow/lead-card.md`, `lead-card.test.mjs`
+Files: `nodejs/wishem/docs/flow/lead-card.md`, `lead-card.test.mjs`, `nodejs/wishem/docs/autonomous-flow.md`
 Interfaces: consumes `briefHead()` of Task 3.
 
 - [ ] 5.1 In `lead-card.test.mjs`, add a test that the fenced block of the section "## The brief head" equals `briefHead()`. Show the failing run.
+- [ ] 5.3 In `autonomous-flow.md`, in the item "At a dispatch", add a link to `flow/lead-card.md#the-brief-head` as the one source of the first three lines of the brief, and add a test in `lead-card.test.mjs` that the item holds that link. Show the failing run first.
 - [ ] 5.2 In `lead-card.md`, add the section "## The brief head" after "## The dispatch": one sentence (the first three lines of each brief; the hooks show the same block) and the fenced block of design.md "Examples". Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`, then test guide steps 4 and 6.
 
 ## Workflow follow-up

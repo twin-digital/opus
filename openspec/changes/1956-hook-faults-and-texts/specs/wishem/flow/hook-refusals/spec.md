@@ -76,6 +76,11 @@ A refusal of the `Check:` line SHALL name each fault of the line in one text: ea
 - **WHEN** the line is `Check: --total x --issue-number 5` for the role implementer
 - **THEN** the text names `--issue-number`, `--total`, `--implementers`, `--stability-running`, and `--stability-ready` and shows a valid line that starts with `Check: --implementers <n> --total <n>`
 
+#### Scenario: A delegation role
+
+- **WHEN** the role is `ruling` and the line is not valid
+- **THEN** the valid line that the text shows starts with `Check: --delegation --total <n>`
+
 ### Requirement: The text for no Check line shows the template
 
 When the brief has no `Check:` line, the refusal SHALL show the full valid brief head of the role (the `Role:`, `Issue:`, and `Check:` lines).

@@ -52,7 +52,7 @@ The `reason` is the text after `flow-hook: <what> refused: `. A `PostToolUse` in
 
 ### D3: One source of the brief head
 
-`brief-head.mjs` exports `checkLine(role)` and `briefHead(role, issue)`. `checkLine` gives `Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"`, and for the role `fable-slot` it adds ` --fable-running <n>` before `--row`. `briefHead` gives three lines: `Role: <role>`, `Issue: #<issue>`, and `checkLine(role)`. The defaults are `<role>` and `<n>`. The line is valid for each role of `ROLE_MODELS` when each `<n>` is a number and `<row>` is a text: a test proves it with `argvFaults` (D4) and the options that the hook gives.
+`brief-head.mjs` exports `checkLine(role)` and `briefHead(role, issue)`. `role.mjs` exports `DELEGATION_ROLES`, the roles that the flow starts with `--delegation`: `ruling`, `break-test`, `plan-review`, `flow-review`, `ci-fix-review`, `diagnosis`, `audit`, `escalation`, `ab-judge`, `scout-runner`, `scout`, and `tester`. The implementer of the task checks the list against `flow/rulings.md`, `flow/break-tests.md`, `flow/limits.md`, and the briefs of the plan review and the flow review, and reports each role that differs. `checkLine(role)` gives `Check: --delegation --total <n> --row "<row>"` for a role of `DELEGATION_ROLES`. For each other role it gives `Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"`, and for the role `fable-slot` it adds ` --fable-running <n>` before `--row`. `briefHead` (the lead card and the Stop text) uses `checkLine(role)`, so it shows the form of the role; with the default role `<role>` it shows the implementation form. `briefHead` gives three lines: `Role: <role>`, `Issue: #<issue>`, and `checkLine(role)`. The defaults are `<role>` and `<n>`. The line is valid for each role of `ROLE_MODELS` (with the option `--delegation` for a role of `DELEGATION_ROLES`) when each `<n>` is a number and `<row>` is a text: a test proves it with `argvFaults` (D4) and the options that the hook gives.
 
 ### D4: dispatch-check names each fault of its options
 
@@ -62,10 +62,10 @@ The `reason` is the text after `flow-hook: <what> refused: `. A `PostToolUse` in
 
 All new texts put the fault first, so that the 160 characters of the row keep it. Texts can have more lines: the first line is the fault.
 
-- **Check line** (`flow-hook.mjs` `dispatchCheck`). A `"` with no end keeps its text. Else the hook collects, in one list: each option of `HOOK_OPTIONS` in the line (`--<name> is an option that the hook gives`), then `argvFaults` of the line with those options and their values removed and the options of the hook added. A non-empty list gives `dispatch check: the line Check is not valid: <faults joined with '; '>.` and the next line `A valid line for the role <role>: <checkLine(role)>`. The hook calls `dispatch()` only when the list is empty.
+- **Check line** (`flow-hook.mjs` `dispatchCheck`). A `"` with no end keeps its text. Else the hook collects, in one list: each option of `HOOK_OPTIONS` in the line (`--<name> is an option that the hook gives or that the line must not have`; `--agent` is in `HOOK_OPTIONS`, but the hook does not give it, so its text is `--agent is an option that the line must not have`), then `argvFaults` of the line with those options and their values removed and the options of the hook added. A non-empty list gives `dispatch check: the line Check is not valid: <faults joined with '; '>.` and the next line `A valid line for the role <role>: <checkLine(role)>`. The hook calls `dispatch()` only when the list is empty.
 - **No Check line.** `dispatch check: the brief has no line Check. Start the brief with these lines:` and then `briefHead(role, issue)`. `issue` is the issue of the brief or the description, else `<n>`.
 - **Role first line** (`role.mjs` `roleFault`). The name is the first word after `Role:` (letters, digits, and `-`). When it is a role: `write the first line as exactly "Role: <name>", with no other text. Put the other text on the next lines. The first line is "<line>".` Else: `write the first line as exactly "Role: <name>" with one role (roles: <list>). The first line is "<line>".`
-- **Model** (`role.mjs` `modelFault(role, model, ownerRule, source)`). With no owner rule: `the role <role> (<source>) uses the model <models joined with ' or '>, not <model>. Give model "<first model>" on the Agent call.` `source` comes from the new `roleSource({ agent, brief })`: `from the agent <agent>`, `from the line "Role: <name>"`, or `the brief has no Role line, so the role is other`. With no `source`, the parenthesis is not there (`dispatch-check.mjs`). The owner-rule text does not change.
+- **Model** (`role.mjs` `modelFault(role, model, ownerRule, source)`). With no owner rule: `the role <role> (<source>) uses the model <models joined with ' or '>, not <model>. Give model "<first model>" on the Agent call.` `source` comes from the new `roleSource({ agent, brief })`: `from the agent <agent>`, `from the line "Role: <name>"`, or `the brief has no Role line, so the role is other`. With no `source`, the parenthesis is not there (`dispatch-check.mjs`). The owner-rule text does not change. `dispatch-check.mjs` gives the same new text through `modelFault` with no `source`, so `scripts.md` and `milestones/token-use.md` quote it.
 
 The other texts do not change.
 
@@ -114,14 +114,14 @@ export const hook = async (input, deps) => object | null
 Results after the change. A Check line with faults (one deny, two lines of reason):
 
 ```text
-flow-hook: dispatch refused: dispatch check: the line Check is not valid: --issue-number is an option that the hook gives; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.
+flow-hook: dispatch refused: dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.
 A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"
 ```
 
 The row of it:
 
 ```text
-2026-12-11T09:14:03.120Z,flow-hook,usage,"dispatch check: the line Check is not valid: --issue-number is an option that the hook gives; --implementers is missing; --total needs a number; --sta"
+2026-12-11T09:14:03.120Z,flow-hook,usage,"dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total"
 ```
 
 A model refusal: `flow-hook: dispatch refused: the role other (the brief has no Role line, so the role is other) uses the model sonnet or haiku, not opus. Give model "sonnet" on the Agent call.`
@@ -136,13 +136,13 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 
 ## Failure Modes
 
-| Failure                                             | Behavior                                                                          | Recovery                         |
-| --------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------- |
-| `hook-faults.csv` not writable (a folder, no space) | One line in `control/hook-errors.log`; the answer and exit code do not change     | The owner reads the error log    |
-| `hook-errors.log` also not writable                 | Nothing is written; the hook does not throw                                       | None needed                      |
-| Two hooks append at the same time                   | Each row is one `appendFileSync` of one short line; rows do not mix               | None needed                      |
-| `<state>/tools/agents-lib.mjs` missing              | `lead-slot-hook` writes one line to `hook-errors.log` and does not block (as now) | The concierge restores the file  |
-| The file exists with no header                      | Rows are appended; no header is added                                             | None (the backfill has a header) |
+| Failure                                             | Behavior                                                                      | Recovery                         |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------- |
+| `hook-faults.csv` not writable (a folder, no space) | One line in `control/hook-errors.log`; the answer and exit code do not change | The owner reads the error log    |
+| `hook-errors.log` also not writable                 | Nothing is written; the hook does not throw                                   | None needed                      |
+| Two hooks append at the same time                   | Each row is one `appendFileSync` of one short line; rows do not mix           | None needed                      |
+| `<state>/tools/agents-lib.mjs` missing              | `lead-slot-hook` writes one line to `hook-errors.log` and does not block      | The concierge restores the file  |
+| The file exists with no header                      | Rows are appended; no header is added                                         | None (the backfill has a header) |
 
 The append is not idempotent: a hook that runs two times for one call writes two rows. The hooks run one time for each call.
 
@@ -170,7 +170,7 @@ Results are the results after the change. Run the steps from the root of the wor
 
 1. Make a state folder: `mkdir -p .superpowers && S=$PWD/$(mktemp -d .superpowers/tg-XXXX) && mkdir -p $S/control && echo '{"caps":{"total":9,"implementers":2},"gates":{"hookCheck":false}}' > $S/control/limits.json`. Result: no output.
 2. Run `echo '{"tool_name":"Agent","tool_input":{"subagent_type":"general-purpose","model":"opus","description":"#1956 x","prompt":"Do it.\n"}}' | WISHEM_STATE_DIR=$S WISHEM_NO_GITHUB=1 node nodejs/wishem/docs/flow-scripts/flow-hook.mjs`. Result: a deny whose reason holds `the role other (the brief has no Role line, so the role is other) uses the model sonnet or haiku, not opus`. Then `cat $S/hook-faults.csv`. Result: the header and one `flow-hook,usage,"the role other ...` row.
-3. Turn the check on (`echo '{"caps":{"total":9,"implementers":2}}' > $S/control/limits.json`) and run the hook with the prompt `"Role: implementer\nIssue: #1956\nCheck: --total x --issue-number 5\n"`, `subagent_type` `implementer`, and no `model`. Result: a deny that names `--issue-number`, `--implementers`, `--total`, `--stability-running`, and `--stability-ready`, and a second line with the valid line of the role implementer. One more `usage` row.
+3. Turn the check on (`echo '{"caps":{"total":9,"implementers":2}}' > $S/control/limits.json`) and run the hook as in step 2 (with `WISHEM_STATE_DIR=$S WISHEM_NO_GITHUB=1`) with the prompt `"Role: implementer\nIssue: #1956\nCheck: --total x --issue-number 5\n"`, `subagent_type` `implementer`, and no `model`. Result: a deny that names `--issue-number`, `--implementers`, `--total`, `--stability-running`, and `--stability-ready`, and a second line with the valid line of the role implementer. One more `usage` row.
 4. Run `touch $S/control/hold` and step 2 again. Result: the hold deny, and one `flow-hook,correct,` row. Then `rm $S/control/hold`.
 5. Make a stub: `mkdir -p $S/tools && echo 'export const scanAgents=()=>({agents:[]});export const slotView=()=>({work:[]});export const softCaps=()=>({implementers:2})' > $S/tools/agents-lib.mjs`. Run `echo '{}' | WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/lead-slot-hook.mjs`. Result: `{"decision":"block","reason":"2 implementation slot(s) are free ...` that ends with the three lines of the brief head. One `lead-slot-hook,stop,` row.
 6. Run `rm $S/hook-faults.csv && mkdir $S/hook-faults.csv` and step 2 again. Result: the same deny as step 2, exit code 0, and one new line in `$S/control/hook-errors.log` with `flow-hook:`.
@@ -186,4 +186,6 @@ All tests use `node --test`, `control-fixture.mjs` (`fresh`, `run`), and a state
 - `dispatch-check.test.mjs`: `argvFaults` gives one text for each fault and `[]` for a valid line; `dispatch()` with two faults gives both in the first line and exit code 2.
 - `role.test.mjs`: the new first-line texts (a role, and no role) and the model text with each `roleSource`.
 - `lead-slot-hook.test.mjs`: `hook` with an injected `lib`: a block with its reason and its row; a second stop (`stop_hook_active`) passes with no row; no free slot gives no block and no row; `hold` and `hook-off` give nothing; a `lib` that throws gives one `hook-errors.log` line and no block. One run of the script with a stub `tools/agents-lib.mjs` in the state folder.
-- `lead-card.test.mjs`: the block of "The brief head" equals `briefHead()`.
+- `lead-card.test.mjs`: the block of "The brief head" equals `briefHead()`; the item "At a dispatch" of `autonomous-flow.md` links it.
+
+**Margins and repeat runs.** Each run of a script by a test (`run()` of `control-fixture.mjs`) has a `timeout` of 10 s: the run takes less than 1 to 2 s, so the limit is at least 3 times the expected time. The command of the tests sets `--test-timeout=30000`, which is more than the limit of one run. Each `lead-slot-hook` test injects `notify`, so no detached process starts, and the run of the main block has no stop-ping file. No test leaves a process behind, on a pass or on a failure. No test has a hold point, a signal, a start event, or a restored value. Run each new or changed test file 5 times (one `heavy.mjs` call with a loop of 5 runs of `node --test --test-timeout=30000 <files>`), and the 5 runs pass.
