@@ -11,9 +11,9 @@ Read: design.md "Context", D1, D2, "Interfaces", "Package Impact", "Tests and fi
 Files: `workbench-app`: `src/tools/run-keys.ts`, `src/tools/run-keys.test.ts`, `src/tools/RunTool.tsx`, `src/tools/RunTool.test.tsx`, `src/Page.test.tsx` (only the case with no part `constructs`); `.changeset/1669-01-run-keys.md`
 Interfaces: produces `runKeyOf` and `useRunKeys` (see "Interfaces"). `RunToolProps` and `RunBarProps` do not change.
 
-- [ ] 1.1 Write the tests first: `run-keys.test.ts` with each row of D1 in each status and each key that gives `undefined`, and the hook with each step of D2 (a text box target with F10, with Ctrl+P, and with Ctrl+Shift+P, which is prevented and presses no control, `preventDefault` for a key of a disabled control, `repeat`, a child listener that calls `stopPropagation`, the removal at unmount). In `RunTool.test.tsx`: Ctrl+P with the focus on the stage frame sends `constructs/start`, F10 while the product runs sends nothing, the focus does not move, and with no input port Ctrl+P sends nothing and is prevented. With no part `constructs`, Ctrl+P is not prevented. Show the failing run.
-- [ ] 1.2 Write `run-keys.ts` (D1, D2) with a doc comment on each export, and call `useRunKeys(state.status, onControl)` in `RunTool`. Verify: the tests of 1.1 and each other test of `RunTool`, `RunBar`, and `player-input` pass with no change.
-- [ ] 1.3 Write the changeset (minor of `@thrashplay/wishem-workbench-app`, patch of each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` pass.
+- [x] 1.1 Write the tests first: `run-keys.test.ts` with each row of D1 in each status and each key that gives `undefined`, and the hook with each step of D2 (a text box target with F10, with Ctrl+P, and with Ctrl+Shift+P, which is prevented and presses no control, `preventDefault` for a key of a disabled control, `repeat`, a child listener that calls `stopPropagation`, the removal at unmount). In `RunTool.test.tsx`: Ctrl+P with the focus on the stage frame sends `constructs/start`, F10 while the product runs sends nothing, the focus does not move, and with no input port Ctrl+P sends nothing and is prevented. With no part `constructs`, Ctrl+P is not prevented. Show the failing run.
+- [x] 1.2 Write `run-keys.ts` (D1, D2) with a doc comment on each export, and call `useRunKeys(state.status, onControl)` in `RunTool`. Verify: the tests of 1.1 and each other test of `RunTool`, `RunBar`, and `player-input` pass with no change.
+- [x] 1.3 Write the changeset (minor of `@thrashplay/wishem-workbench-app`, patch of each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` pass.
 
 ## Task 2: Each run control names its key
 
@@ -22,8 +22,8 @@ Read: design.md "Context", D3, "UI", "Package Impact", "Tests and fixtures"; spe
 Files: `workbench-app`: `src/components/RunBar.tsx`, `src/components/RunBar.test.tsx`; `.changeset/1669-02-run-key-names.md`
 Interfaces: none.
 
-- [ ] 2.1 Write the tests first in `RunBar.test.tsx`: the `title` and `aria-keyshortcuts` of each control in the statuses `Stopped`, `Running`, and `Paused`, the accessible name of each button is its label, and the disabled button `Step` has the title `Step (F10)`. Show the failing run.
-- [ ] 2.2 Add the table `KEYS` and the two attributes of D3 to `RunBar`, and update its doc comment. Verify: the tests of 2.1 and each other test of `RunBar` pass.
+- [x] 2.1 Write the tests first in `RunBar.test.tsx`: the `title` and `aria-keyshortcuts` of each control in the statuses `Stopped`, `Running`, and `Paused`, the accessible name of each button is its label, and the disabled button `Step` has the title `Step (F10)`. Show the failing run.
+- [x] 2.2 Add the table `KEYS` and the two attributes of D3 to `RunBar`, and update its doc comment. Verify: the tests of 2.1 and each other test of `RunBar` pass.
 - [ ] 2.3 Run the screenshot and axe tests of the style guide (the one UI test run). Verify: they pass, and no baseline changes. Write the changeset (patch of `@thrashplay/wishem-workbench-app`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` pass.
 
 ## Task 3: The browser test of the keys and the test guide
