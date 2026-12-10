@@ -126,11 +126,6 @@ export const RemoveTypeControl = ({ label, count, disabled, onRemove, initial }:
                 `${label} cannot be removed. ${countText(count)} a component of this type. Remove the components first.`
               : `Remove the component type ${label}? Its definition file is removed.`}
             </p>
-            {error !== '' && (
-              <p role='alert' className='text-small break-words text-danger-text'>
-                {error}
-              </p>
-            )}
             <div className='flex flex-wrap justify-end gap-2'>
               {used ?
                 <Button onClick={close}>Close</Button>
@@ -149,6 +144,11 @@ export const RemoveTypeControl = ({ label, count, disabled, onRemove, initial }:
             </div>
           </div>
         </Callout>
+      )}
+      {open && error !== '' && (
+        <p role='alert' className='text-small break-words text-danger-text'>
+          {error}
+        </p>
       )}
     </div>
   )

@@ -62,5 +62,6 @@ describe('RemoveFieldCheck', () => {
     const alert = view.container.querySelector('[role="alert"]')
     expect(alert?.textContent).toBe('<b>No.</b>')
     expect(alert?.querySelector('b')).toBeNull()
+    expect(alert?.closest('[class*="border-s-warning"]')).toBeNull()
   })
 })

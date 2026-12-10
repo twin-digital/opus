@@ -31,30 +31,32 @@ export const RemoveFieldCheck = ({
   onCancel,
   onRemove,
 }: RemoveFieldCheckProps) => (
-  <Callout variant='warning'>
-    <div
-      className='grid gap-2'
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          onCancel()
-        }
-      }}
-    >
-      <p className='text-small break-words'>
-        {`Remove the field ${label}? ${countText(count)} a value. The values are lost.`}
-      </p>
-      {error !== undefined && error !== '' && (
-        <p role='alert' className='text-small break-words text-danger-text'>
-          {error}
+  <div className='grid gap-2'>
+    <Callout variant='warning'>
+      <div
+        className='grid gap-2'
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onCancel()
+          }
+        }}
+      >
+        <p className='text-small break-words'>
+          {`Remove the field ${label}? ${countText(count)} a value. The values are lost.`}
         </p>
-      )}
-      <div className='flex flex-wrap justify-end gap-2'>
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button variant='danger' loading={removing} accessibleName={`Remove the field ${label}`} onClick={onRemove}>
-          Remove
-        </Button>
+        <div className='flex flex-wrap justify-end gap-2'>
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button variant='danger' loading={removing} accessibleName={`Remove the field ${label}`} onClick={onRemove}>
+            Remove
+          </Button>
+        </div>
       </div>
-    </div>
-  </Callout>
+    </Callout>
+    {error !== undefined && error !== '' && (
+      <p role='alert' className='text-small break-words text-danger-text'>
+        {error}
+      </p>
+    )}
+  </div>
 )

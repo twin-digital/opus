@@ -92,7 +92,9 @@ describe('RemoveTypeControl', () => {
     press(view.container, 'Remove component type')
     press(view.container, 'Remove the component type Player')
     await flush()
-    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('The store refused the input.')
+    const alert = view.container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toBe('The store refused the input.')
+    expect(alert?.closest('[class*="border-s-warning"]')).toBeNull()
     expect(buttonOf(view.container, 'Remove the component type Player')).toBeDefined()
   })
 

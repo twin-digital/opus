@@ -41,7 +41,8 @@ const settings = (page: Page): Locator =>
     .locator('..')
 const typePanel = (page: Page): Locator => page.getByRole('region', { name: 'Component type Generator' })
 const secretsRow = (page: Page): Locator => typePanel(page).locator('dt', { hasText: 'Secrets' }).locator('..')
-const typeHeader = (page: Page): Locator => typePanel(page).getByRole('heading', { name: 'Generator' }).locator('..')
+const typeHeader = (page: Page): Locator =>
+  typePanel(page).getByRole('heading', { name: 'Generator' }).locator('xpath=ancestor::div[1]')
 
 /**
  * Each text, each attribute, and each field value of the page, as one text.

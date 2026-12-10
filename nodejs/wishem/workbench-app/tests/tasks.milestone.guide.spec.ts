@@ -28,7 +28,8 @@ test.use({ actionTimeout: QUICK_MS })
 
 const typePanel = (page: Page) => page.getByRole('region', { name: 'Component type Generator' })
 const secretsRow = (page: Page) => typePanel(page).locator('dt', { hasText: 'Secrets' }).locator('..')
-const typeHeader = (page: Page) => typePanel(page).getByRole('heading', { name: 'Generator' }).locator('..')
+const typeHeader = (page: Page) =>
+  typePanel(page).getByRole('heading', { name: 'Generator' }).locator('xpath=ancestor::div[1]')
 
 const openTypePanel = async (page: Page) => {
   await inspect(page, 'Workbench (tools)', 'Generator')
