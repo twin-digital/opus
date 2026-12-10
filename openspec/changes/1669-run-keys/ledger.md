@@ -5,8 +5,8 @@ Apply of #1669 (change 1669-run-keys). Worktree: `.claude/worktrees/1669-apply`,
 ## Tasks
 
 - T1: done (review 0 findings)
-- T2: not started
-- T3: not started
+- T2: done (review 1 Minor, deferred); step 2.3 screenshot and axe tests: not run: UI run
+- T3: started
 
 ## Notes
 
