@@ -6,3 +6,6 @@ T2-M2 | M | ledger line and header comment of the guide test | deferred | follow
 T2-I3 | I | step 12 sum was 140 s, not 130 s | fixed | VIEW_MS 6 s, sum 106 s
 T2-I4 | I | connect() in step 12 had no limit | fixed | LINK_MS 5 s added
 T2-M3 | M | stop limit of 6 s is not measured | deferred | follow-up: the gate runner measures the stop in the guide runs
+T3-I1 | I | WISHEM not set in terminal 1 of the guide | fixed | text-only: export added in terminal 1
+T3-M1 | M | result line of the packages install left out | fixed | text-only: line added
+T3-M2 | M | marks to check again cover whole results | deferred | follow-up: the gate runner narrows the marks when it runs the guide
