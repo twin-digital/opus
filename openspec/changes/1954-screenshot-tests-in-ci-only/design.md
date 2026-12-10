@@ -111,6 +111,23 @@ Changesets: one for `browser-server` (the helper); one for `workbench-app` and `
 
 No open `Bug` issue of `app:wishem` touches the Playwright configs or the baselines. #1693 (a 320 px check of `asset-list.guide.spec.ts`) is a behavior test; this change does not touch it.
 
+#1976 (`test:ui -- <args>` adds `--list` after the `--`) touches the same command. This change does not fix it. The scenarios and the test guide use the form with no `--`, or the direct call `node scripts/browser-server.ts playwright test`.
+
+## Plans of other changes
+
+Four open changes have steps that use `test:ui:update` or `--update-snapshots`:
+
+- `1638-view-problems/tasks.md:41`
+- `1641-problems-filters/tasks.md:14` and `:37`
+- `1658-panel-sizes/tasks.md:14` and `:60`
+- `713-add-remove-entities-components/tasks.md:26` and `:38`
+
+This change does not edit these files. After the merge, each such step takes its baselines with `ci-baselines.mjs <run-id>` from the failed CI run of its pull request. A local `test:ui` verifies only the accessibility and behavior tests.
+
+## Follow-up
+
+- Update the UI tasks of the open changes 713, 1638, 1641, and 1658 to take baselines from CI (the lines above). The finisher creates the issue and sets it as a block of each of the four issues.
+
 ## The test guide
 
 Results are the results after the change.

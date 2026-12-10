@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { isMain } from './main-guard.mjs'
 
 const USAGE = 'usage: ci-baselines.mjs <run-id> [--dry-run]'
-const ACTUAL = /(?:^|\/)wishem\/([^/]+)\/test-results\/[^/]+\/([^/]+)-actual\.png$/
+const ACTUAL = /(?:^|\/)wishem\/((?!\.\.?\/)[^/]+)\/test-results\/(?:(?!\.\.?\/)[^/]+)\/([^/]+)-actual\.png$/
 const NO_ARTIFACTS = /no valid artifacts found to download/
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
@@ -37,15 +37,28 @@ const listFiles = (dir, prefix = '') => {
   return result
 }
 
+/** @returns {string[]} the arguments of `gh` for the download of the report artifacts of a run */
+export const downloadArgs = (runId, dir) => [
+  'run',
+  'download',
+  runId,
+  '-R',
+  'twin-digital/opus',
+  '--pattern',
+  'playwright-report-*',
+  '--dir',
+  dir,
+]
+
 const defaults = () => ({
   root: REPO_ROOT,
   log: (line) => console.log(line),
   download: (runId, dir) => {
-    const result = spawnSync(
-      'gh',
-      ['run', 'download', runId, '-R', 'twin-digital/opus', '--pattern', 'playwright-report-*', '--dir', dir],
-      { env: { ...process.env, GH_ORG: 'twin-digital' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    )
+    const result = spawnSync('gh', downloadArgs(runId, dir), {
+      env: { ...process.env, GH_ORG: 'twin-digital' },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
     return { status: result.status ?? 1, stderr: result.error?.message ?? result.stderr ?? '' }
   },
   copy: (from, to) => {

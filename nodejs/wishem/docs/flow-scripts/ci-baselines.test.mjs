@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { baselineCopies, main } from './ci-baselines.mjs'
+import { baselineCopies, downloadArgs, main } from './ci-baselines.mjs'
 
 const REAL = 'playwright-report-style-guide/wishem/workbench-app/test-results/'
 const LIGHT = `${REAL}style-guide-components-menu-light-screenshot-style-guide/components-menu-light-actual.png`
@@ -163,4 +163,38 @@ test('main is idempotent', async () => {
   } finally {
     s.cleanup()
   }
+})
+
+test('baselineCopies refuses `.` and `..` as the package and as the test-results folder', () => {
+  const tail = 'x/y-actual.png'
+  const files = [
+    `r/wishem/../test-results/${tail}`,
+    `r/wishem/./test-results/${tail}`,
+    `r/wishem/workbench-app/test-results/../${tail}`,
+    `r/wishem/workbench-app/test-results/./${tail}`,
+  ]
+  assert.deepEqual(baselineCopies(files), [])
+})
+test('main with a doubled --dry-run gives exit code 1 and the usage', async () => {
+  const s = setup([LIGHT])
+  try {
+    assert.equal(await main(['--dry-run', '--dry-run', '5'], s.deps), 1)
+    assert.deepEqual(s.lines, ['usage: ci-baselines.mjs <run-id> [--dry-run]'])
+    assert.equal(s.calls.length, 0)
+  } finally {
+    s.cleanup()
+  }
+})
+test('downloadArgs gives the exact arguments of gh', () => {
+  assert.deepEqual(downloadArgs('7', '/d'), [
+    'run',
+    'download',
+    '7',
+    '-R',
+    'twin-digital/opus',
+    '--pattern',
+    'playwright-report-*',
+    '--dir',
+    '/d',
+  ])
 })
