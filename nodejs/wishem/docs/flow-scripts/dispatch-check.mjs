@@ -23,8 +23,9 @@
 // The caps and the resource stops are the values of `control/limits.json` of the state folder (limits.mjs). The values of
 // DEFAULT_LIMITS apply to each value that the file does not give. A file with a value that is not valid refuses the dispatch. The line then tells the lead agent to send a `request` mail to the concierge.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, statfsSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
+import { capacity, liveClaims, openClaims } from './capacity.mjs'
 import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
 import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
@@ -32,6 +33,7 @@ import { readMainHealth, slotRule } from './main-health.mjs'
 import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS, slotKind } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { clearHandOff, writeHandOff } from './work-events.mjs'
+import { transcriptMs } from './work-fold.mjs'
 
 export { OWNER_MODEL_RULES, ROLE_MODELS }
 
@@ -91,6 +93,13 @@ const defaults = () => ({
   clearHandOff: (fields) => clearHandOff(STATE_DIR, fields),
   mainHealth: readMainHealth,
   limits: loadLimits,
+  claims: () => openClaims(),
+  shadowLog: false,
+  transcript: transcriptMs,
+  mismatchLog: (text) => {
+    mkdirSync(join(STATE_DIR, 'control'), { recursive: true })
+    appendFileSync(join(STATE_DIR, 'control', 'count-mismatch.log'), text)
+  },
   labels: (issue) =>
     JSON.parse(
       execGh(
@@ -138,7 +147,33 @@ const splitReasons = (deps, { planner, implementers, running, ready, cap }) => {
   return []
 }
 
-/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, and the limits. */
+/**
+ * The shadow step: counts from the slot record, and compares them with the counts of the lead.
+ * With `deps.shadowLog` on and a difference, it adds one line to `control/count-mismatch.log`. It never changes the answer: a fault is ignored.
+ * `lead` has the counts that the lead gave, by name.
+ */
+const shadow = (deps, limits, lead) => {
+  try {
+    if (!deps.shadowLog || Object.keys(lead).length === 0) return
+    const now = deps.now()
+    const held = capacity(limits, liveClaims(deps.claims(), { now, transcript: deps.transcript }))
+    const names = {
+      implementers: held.implementation,
+      total: held.total,
+      milestoneSlot: held.milestone,
+      fableRunning: held.fable,
+    }
+    const record = Object.fromEntries(Object.keys(lead).map((name) => [name, names[name].held]))
+    if (Object.keys(lead).every((name) => lead[name] === record[name])) return
+    const claims = held.total.claims
+      .concat(held.milestone.claims)
+      .map(({ id, issue, role, slot, since }) => ({ id, issue, role, slot, since }))
+    const fields = [new Date(now).toISOString(), `lead=${JSON.stringify(lead)}`, `record=${JSON.stringify(record)}`]
+    deps.mismatchLog(`${fields.join('\t')}\tclaims=${JSON.stringify(claims)}\n`)
+  } catch {}
+}
+
+/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, the limits, and the shadow log switch. */
 export const dispatch = (argv, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
   const { limits, faults } = deps.limits()
@@ -220,6 +255,18 @@ export const dispatch = (argv, overrides = {}) => {
       output: `DISPATCH no: control/limits.json: ${faults.join('; ')}. Send a request mail to the concierge.`,
       code: 1,
     }
+  shadow(
+    deps,
+    limits,
+    Object.fromEntries(
+      [
+        ['implementers', count('--implementers')],
+        ['total', count('--total')],
+        ['milestoneSlot', count('--milestone-slot')],
+        ['fableRunning', fableRunning],
+      ].filter(([, value]) => value !== undefined),
+    ),
+  )
   const heavy = !NO_HEAVY_ROLES.has(role)
   const reasons = heavy ? logReasons(deps.readLog(), deps.now(), stops) : []
   for (const [name, value, cap] of checks) {

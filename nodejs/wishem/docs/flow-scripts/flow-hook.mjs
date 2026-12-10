@@ -204,7 +204,7 @@ const dispatchCheck = async (call, role, models) => {
     ...(issue === undefined ? [] : ['--issue-number', String(issue)]),
     ...(issue !== undefined && words.includes('--row') ? ['--issue', String(issue)] : []),
   ]
-  const { output, code, milestone } = (await import('./dispatch-check.mjs')).dispatch(argv)
+  const { output, code, milestone } = (await import('./dispatch-check.mjs')).dispatch(argv, { shadowLog: true })
   checkedMilestone = milestone
   if (code === 0) return { line: `dispatch check: ${output}` }
   return {
