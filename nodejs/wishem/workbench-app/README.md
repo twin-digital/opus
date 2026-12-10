@@ -769,7 +769,9 @@ The tests need Docker. They run in the Playwright image `mcr.microsoft.com/playw
 3. It runs `playwright test` and connects to the browser in the container.
 4. It removes the container, also when the script gets SIGINT, SIGTERM, or SIGHUP.
 
-The pull request checks run the same command on runners that have Docker, in three parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), each other test of this package (`--grep-invert=style-guide\.spec\.ts`), and the `test:ui` of each other package. The job `ui-tests` passes only when each part passed. A baseline from a development computer passes in the checks. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
+A run with no `CI` variable compares no screenshot with a baseline and skips each test whose title ends with `: screenshot`. Each other test runs. The pull request checks set `CI` and compare each screenshot.
+
+The pull request checks run the same command on runners that have Docker, in three parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), each other test of this package (`--grep-invert=style-guide\.spec\.ts`), and the `test:ui` of each other package. The job `ui-tests` passes only when each part passed. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
 
 The environment variable `WISHEM_BROWSER_HOST` replaces the host name of the browser server. By default, the host is the host of `DOCKER_HOST`. When `DOCKER_HOST` is not set, it is the host of the active Docker context. When the endpoint is not `ssh://` or `tcp://`, it is `127.0.0.1`.
 

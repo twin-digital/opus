@@ -11,6 +11,7 @@ Each export is a subpath. Example: `@thrashplay/wishem-browser-server/browser-se
 - `browser-server`: `runBrowserServer({ packageDir, prepare?, afterStart? })`. It starts the pinned Playwright browser image in Docker, and it runs the command of `process.argv` with `WISHEM_BROWSER_WS_ENDPOINT` set. It removes the container on each exit path. `prepare` runs before the container starts. `afterStart` runs after the browser server listens.
 - `run-ports`: `runPorts(names)`. It gives one free port for each name. Runs at the same time get different ports. The child processes of a run read the same ports from `WISHEM_E2E_PORTS`.
 - `link-page`: `startLinkPage(settings, options)` serves a page with a Vite development server (no HMR) and passes the WebSocket at `/link` and each HTTP request at `/bytes/<hash>` to a construct. `runLinkPage(settings)` is the command with `--port` and `--hub-port`. `StartError` marks a start that failed after the reason was logged. With `WISHEM_TEST_HOLD_START=1`, the start waits for SIGINT or SIGTERM (only the tests set it).
+- `visual-runs`: `visualRunOptions(env)`. With `CI` set, it gives `{}`. With no `CI`, it gives `{ ignoreSnapshots: true, grepInvert: /: screenshot$/ }`. Both `playwright.config.ts` files spread the result at the top level of the config.
 - `proxy-errors`: `quietLinkErrors(linkUrl, log)` makes the `configure` hook of the Vite proxy of the link. It prints one short line for a refused link and nothing for a reset by the page.
 
 ## Environment
