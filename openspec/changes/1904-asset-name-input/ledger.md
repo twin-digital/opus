@@ -10,7 +10,7 @@ Apply of #1904. Branch `1904-apply`. Sublead: sonnet.
 ## Tasks
 
 - [x] Task 1: done, review 0C 0I 2M (deferred), commit 88a9f835c
-- [ ] Task 2: not started
+- [x] Task 2: done, review 0 findings
 - [ ] Task 3: not started
 - [ ] Task 4: not started
 
