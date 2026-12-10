@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The general components of the Wishem catalog, with the design tokens and the CSS of the workbench.",
   "type": "module",
   "exports": {

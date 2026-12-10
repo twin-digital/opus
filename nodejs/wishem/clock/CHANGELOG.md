@@ -1,5 +1,18 @@
 # @thrashplay/wishem-clock
 
+## 0.1.3
+
+### Patch Changes
+
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- Updated dependencies [0691377]
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.1.2
 
 ### Patch Changes

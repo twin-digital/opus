@@ -1,5 +1,36 @@
 # @thrashplay/wishem-sample-product
 
+## 0.3.0
+
+### Minor Changes
+
+- a03146d: The fixture product `fixtures/input-map/` with the component type `Runner`, its script, its view, and its input map. The root entry exports the IDs of the fixture.
+
+### Patch Changes
+
+- fc7daed: Update the Wishem dependencies for the read paths of the sides.
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 7df1742: A script whose prop map names a missing field waits in place of a fault.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- 857b47f: Updated for the restart fixes of the workbench script process.
+- 3601685: fix(wishem): remove the package callout after an install with a restart and a rewind
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 80ea38b: A task can call `eachImage` to run a step on each image of a list.
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [3311ae3]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+  - @thrashplay/wishem-core@0.4.0
+
 ## 0.2.2
 
 ### Patch Changes
