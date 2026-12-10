@@ -36,10 +36,10 @@ Each other key, a key with `altKey` or `metaKey`, and a key with `isComposing` g
 
 ### D2: The listener
 
-`useRunKeys(onKey)` adds one `keydown` listener on `window` in the capture phase while `RunTool` is mounted, and removes it at unmount. The capture phase on `window` runs before a listener of the stage or of a view, so a view that stops the event does not block a run key. For each event:
+`useRunKeys(status, onControl)` adds one `keydown` listener on `window` in the capture phase while `RunTool` is mounted, and removes it at unmount. The capture phase on `window` runs before a listener of the stage or of a view, so a view that stops the event does not block a run key. For each event:
 
 1. `control = runKeyOf(event, status)`. With `undefined`, return.
-2. When the target (`event.composedPath()[0]`) is a text box (`input`, `textarea`, `select`, or `isContentEditable`) and the key is not Ctrl+P, return. The browser keeps its default action.
+2. When the target (`event.composedPath()[0]`) is a text box (`input`, `textarea`, `select`, or `isContentEditable`) and the key is F10 or Ctrl+F10, return. The browser keeps its default action. When the target is a text box and the key is Ctrl+Shift+P, call `event.preventDefault()` and return. Stop is not pressed.
 3. Call `event.preventDefault()`. Do not call `stopPropagation`: the stage and the views still get the event, and `usePlayerInput` ignores it because `defaultPrevented` is true.
 4. With `event.repeat`, return.
 5. Call `onControl(control)`. Its guard makes a key for a disabled or hidden control, and a key while a control is `busy`, do nothing.
@@ -94,7 +94,7 @@ The issue sets the look: the native tooltip of the browser (`title`). A tooltip 
 - `src/tools/RunTool.test.tsx`: Ctrl+P on the frame of the stage sends `constructs/start`; Ctrl+P while the input port is missing sends nothing and is prevented; F10 while the product runs sends nothing; the focus does not move.
 - `src/components/RunBar.test.tsx`: the `title` and `aria-keyshortcuts` of each control in each status, the accessible name is the label, and a disabled button has its `title`.
 - e2e mode `--run-keys`: the mode `--input-map` with its own folders `.e2e-run-keys-{model,product,scripts,views}-<id>/`. Add `run-keys` to `E2E_SERVERS`, to the servers and the projects of `playwright.config.ts`, and to the usage comment of `e2e-server.ts`.
-- `tests/run-keys.guide.spec.ts` (serial mode): AC 1 to 7 of the issue and the scenarios of the spec. AC 5: before the keys, add a `keydown` listener on `window` in the bubble phase that records `defaultPrevented` of each Ctrl+P, and expect each record to be true. AC 4: click the stage, press Ctrl+P twice, then hold ArrowRight, and expect `x` of the runner to grow and `document.activeElement` to be in the stage. Each wait has its own limit of 10 seconds. Set `test.setTimeout` to (the count of waits × 10 seconds) + 30 seconds, and write the count in a comment. Show one failing run with the call of `useRunKeys` removed.
+- `tests/run-keys.guide.spec.ts` (serial mode): AC 1 to 7 of the issue and the scenarios of the spec. AC 5: before the keys, add a `keydown` listener on `window` in the bubble phase that records `defaultPrevented` of each Ctrl+P, and expect each record to be true. AC 4: with the product `Running` and the stage focused, press Ctrl+P and wait for the status `Paused`. Read `x`, hold ArrowRight, and expect `x` (or the tick) not to change for one step length. Release ArrowRight. Press Ctrl+P and wait for the status `Running`. Hold ArrowRight and expect `x` to grow. After each press, expect `document.activeElement` to be in the stage. Each wait has its own limit of 10 seconds. Measure on `main` the time from Run to the status `Running` and to the first growth of `x` in the mode `--input-map`. Keep each wait limit at 3 times that time or more. Write the measured times in the doc comment of the spec file. Set `test.setTimeout` to (the count of waits × 10 seconds) + 30 seconds, and write the count in a comment. Show one failing run with the call of `useRunKeys` removed.
 - The workbench with no product (scenario "A workbench with no product") is a test in `src/Page.test.tsx`: with no part `constructs`, Ctrl+P is not prevented.
 
 ## The test guide
@@ -102,18 +102,20 @@ The issue sets the look: the native tooltip of the browser (`title`). A tooltip 
 Add the section "Keys of the run controls" to `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, before "What the milestone did not build":
 
 1. Start the e2e server `--run-keys` on a free port. Press Ctrl+P. The status is `Running`. Press Ctrl+P. The status is `Paused`. No print dialog opens.
-2. Press F10. The tick grows by 1. Press Ctrl+F10. The tick goes back by 1.
+2. Press F10. The tick grows by 1, and no menu of the browser opens. Press Ctrl+F10. The tick goes back by 1.
 3. Click the stage, press Ctrl+P, and hold the right arrow key. The status is `Running`, and the runner moves.
-4. Click the wish box and press F10. Nothing changes. Press Ctrl+P. The status changes, and the focus stays in the wish box.
-5. Press Ctrl+Shift+P. The status is `Stopped`.
+4. Click the wish box. Press Ctrl+P. The status is `Paused`, and the focus stays in the wish box. Press F10. The tick does not change.
+5. Click a free place outside the wish box. Press Ctrl+Shift+P. The status is `Stopped`.
 6. Hold the pointer on each button of the run bar. The tooltip names its key.
 
 ## Open work in the same files
 
 The change `1643-stage-click-keys` (#1643) changes `RunTool.test.tsx`, `scripts/e2e-server.ts`, `tests/e2e-urls.ts`, `playwright.config.ts`, and the test guide of the milestone. Merge `main` before Task 3 starts. When #1643 merged, write the section of the test guide after its section.
 
+The Bug #1673 changes the stage messages of `RunTool`. This change does not touch them.
+
 ## Risks / Trade-offs
 
 - Firefox keeps Ctrl+Shift+P for a private window, and a page cannot prevent it. In Firefox, Stop has only its button. The tests use Chromium.
-- F10 alone opens the menu bar in Firefox and in some window managers. `preventDefault` stops it in Chromium.
+- F10 alone opens the menu bar in Firefox and in some window managers. `preventDefault` stops it in Chromium. Step 2 of the test guide checks that no menu opens.
 - The capture listener on `window` acts also while a dialog of the page is open. The workbench has no modal dialog that holds the run controls.

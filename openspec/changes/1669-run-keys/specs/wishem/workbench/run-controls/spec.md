@@ -37,7 +37,7 @@ A run key SHALL have the same effect as a click on its control. A key for a cont
 
 ### Requirement: The run keys act at each place of the page
 
-The run keys SHALL act wherever the focus is in the page, also while the stage has the focus and takes the keys of an input map. A run key SHALL NOT move the focus. While the focus is in a text box (`input`, `textarea`, `select`, or an element that the person can edit), only Ctrl+P SHALL act, and the other run keys SHALL keep their default action. With no run controls, the page SHALL read no run key.
+The run keys SHALL act wherever the focus is in the page, also while the stage has the focus and takes the keys of an input map. A run key SHALL NOT move the focus. While the focus is in a text box (`input`, `textarea`, `select`, or an element that the person can edit), only Ctrl+P SHALL act. F10 and Ctrl+F10 SHALL keep their default action. Ctrl+Shift+P SHALL press no control, and the page SHALL prevent its default action. With no run controls, the page SHALL read no run key.
 
 #### Scenario: Pause while the stage has the keys
 
