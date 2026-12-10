@@ -22,7 +22,7 @@ The check takes only views of the kind `react`. It also checks that the default 
 This view of the target `workbench` draws a title in a badge of the toolkit:
 
 ```tsx
-import { Badge } from '@thrashplay/wishem-ui'
+import { Badge, Panel } from '@thrashplay/wishem-ui'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
 interface Values {
@@ -34,12 +34,50 @@ interface Props {
   wishem: ViewTools<Values>
 }
 
-const TitleBadge = ({ title }: Props) => <Badge variant='info'>{title}</Badge>
+const TitleBadge = ({ title }: Props) => (
+  <Panel title='Title'>
+    <Badge variant='info'>{title}</Badge>
+  </Panel>
+)
 
 export default TitleBadge
 ```
 
 Correct each problem of a check, and call `checkView` again. Tell the designer that code is correct only when the check has no problem.
+
+## The toolkit of a workbench view
+
+A view of the target `workbench` draws with the components of `@thrashplay/wishem-ui`. Each component of the toolkit is in this table:
+
+| Component    | Use                                              | Main props                                  |
+| ------------ | ------------------------------------------------ | ------------------------------------------- |
+| `Panel`      | The root of the view: a box with a heading       | `title`, `headerEnd`, `footer`              |
+| `Field`      | A label above one control, and an error below it | `label`, `error`                            |
+| `TextInput`  | A line of text. With `type='number'`, a number   | the props of `input`, `invalid`             |
+| `TextArea`   | Text of more lines                               | the props of `textarea`, `invalid`          |
+| `Select`     | One choice of a list                             | `options`, `value`, `onChange(value)`       |
+| `Checkbox`   | A value that is on or off, with its own label    | `checked`, `onChange(checked)`, `children`  |
+| `Button`     | An action                                        | `onClick`, `variant`, `loading`, `disabled` |
+| `TaskStatus` | The status of a task, with `Stop` while it works | `task`, `onStop`                            |
+| `Thumbnail`  | One image from a hash                            | `hash`, `bytesUrl`                          |
+| `Badge`      | A short state                                    | `variant`, `children`                       |
+| `Callout`    | A message with a status                          | `variant`, `title`, `children`              |
+| `Table`      | Rows and columns                                 | `label`, `columns`, `rows`, `empty`         |
+| `Tabs`       | Parts of the view, one at a time                 | `label`, `items`, `selected`, `onSelect`    |
+| `ZeroState`  | The text of a view with no data                  | `label`, `message`                          |
+| `Divider`    | A line between two parts                         | `variant`                                   |
+| `Quote`      | Quoted text                                      | `cite`, `children`                          |
+| `Spinner`    | Work that continues                              | none                                        |
+| `ThemeScope` | Not for a view: the page sets the theme          | `theme`, `children`                         |
+
+The rules of a view of the target `workbench`:
+
+- The root is one `Panel` with a `title`. The title names the component type or the tool, for example `Generator`.
+- Each control with a label is the one child of a `Field` with that `label`. A control in a field has no `aria-label`. A `Checkbox` has its own label in `children` and needs no `Field`.
+- Each control is a component of the toolkit. A view has no element `input`, `button`, `select`, `textarea`, or `label`.
+- The panel gives the space between its children. For a row, use a `div` with utility classes, for example `className='flex flex-wrap items-center gap-2'`. For text that is less important, use `className='text-small text-fg-muted'`.
+- Use only the colour classes of the tokens. A view has no `style` prop and no raw colour (`#…`, `rgb(…)`, or a class such as `bg-[#…]`).
+- A view of the target `product` has no toolkit, and these rules do not apply to it.
 
 ## The props
 
@@ -106,6 +144,7 @@ A view of the workbench can use `setField` like this. A view of the product uses
 This view changes its title when the person presses the button:
 
 ```tsx
+import { Button, Panel } from '@thrashplay/wishem-ui'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
 interface Values {
@@ -118,18 +157,19 @@ interface Props {
 }
 
 const EditableTitle = ({ title, wishem }: Props) => (
-  <button
-    type='button'
-    onClick={() => {
-      void wishem.setField('title', 'Wishem studio').then((outcome) => {
-        if (!outcome.ok) {
-          console.warn(`The title is not saved: ${outcome.reason}`)
-        }
-      })
-    }}
-  >
-    {title}
-  </button>
+  <Panel title='Title'>
+    <Button
+      onClick={() => {
+        void wishem.setField('title', 'Wishem studio').then((outcome) => {
+          if (!outcome.ok) {
+            console.warn(`The title is not saved: ${outcome.reason}`)
+          }
+        })
+      }}
+    >
+      {title}
+    </Button>
+  </Panel>
 )
 
 export default EditableTitle
@@ -309,9 +349,10 @@ A handler of a script can start a task, for example a request to a service. A vi
 
 The view draws again when a status changes.
 
-This view shows the status of its task and of the task of its source. It has a button `Stop` while its task works:
+This view of the target `workbench` shows the status of its task and of the task of its source. `TaskStatus` has a button `Stop` while the task works:
 
 ```tsx
+import { Panel, TaskStatus } from '@thrashplay/wishem-ui'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
 interface Values {
@@ -323,29 +364,14 @@ interface Props {
   wishem: ViewTools<Values>
 }
 
-const Status = ({ source, wishem }: Props) => {
-  const { status, error, progress, outOfDate } = wishem.task
-  return (
-    <p>
-      {status} {progress} {error} {outOfDate ? 'out of date' : null}
-      {wishem.taskOf(source)?.status === 'working' ? 'The source works.' : null}
-      {status === 'working' ?
-        <button
-          type='button'
-          onClick={() => {
-            void wishem.stopTask().then((outcome) => {
-              if (!outcome.ok) {
-                console.warn(`The task is not stopped: ${outcome.reason}`)
-              }
-            })
-          }}
-        >
-          Stop
-        </button>
-      : null}
-    </p>
-  )
-}
+const Status = ({ source, wishem }: Props) => (
+  <Panel title='Status'>
+    <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+    {wishem.taskOf(source)?.status === 'working' ?
+      <div className='text-small text-fg-muted'>The source works.</div>
+    : null}
+  </Panel>
+)
 
 export default Status
 ```
