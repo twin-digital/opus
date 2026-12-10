@@ -8,7 +8,7 @@ Defines the tests that protect the look of the Wishem workbench: the screenshot 
 
 ### Requirement: Screenshot tests of the style guide
 
-A test SHALL take a screenshot of each section of the style guide in light mode and in dark mode, and compare it with a baseline image. The baseline images SHALL be files in the repository. The test SHALL fail when a screenshot is different from its baseline.
+A test SHALL take a screenshot of each section of the style guide in light mode and in dark mode, and compare it with a baseline image. The baseline images SHALL be files in the repository. In a run with the `CI` variable set, the test SHALL fail when a screenshot is different from its baseline.
 
 #### Scenario: Nothing changed
 
@@ -17,7 +17,7 @@ A test SHALL take a screenshot of each section of the style guide in light mode 
 
 #### Scenario: The look of a component changed
 
-- **WHEN** a person changes the height of the app bar and runs the tests
+- **WHEN** a person changes the height of the app bar and the pull request checks run the tests
 - **THEN** the test of the components section fails for each theme and gives an image of the difference
 
 ### Requirement: Accessibility tests of the style guide
@@ -43,15 +43,6 @@ The web browser of the tests SHALL run in one container image with a pinned vers
 - **WHEN** a person starts the tests and the browser container cannot start
 - **THEN** the command stops with a message that says what to do, and no baseline is changed
 
-### Requirement: The same result on each computer
-
-A baseline that passes on a development computer SHALL pass in the pull request checks, and a baseline that passes in the pull request checks SHALL pass on a development computer.
-
-#### Scenario: A baseline from a development computer
-
-- **WHEN** a person makes the baselines on a development computer and pushes them with no other change
-- **THEN** the screenshot tests pass in the pull request checks
-
 ### Requirement: The tests use no font from the network
 
 The typefaces of the workbench SHALL be files of the package. A page of the workbench SHALL NOT request a font from a different host.
@@ -63,12 +54,17 @@ The typefaces of the workbench SHALL be files of the package. A page of the work
 
 ### Requirement: A command updates the baselines
 
-One command SHALL make the baseline images again in the pinned web browser. The command SHALL change only the baselines of the screenshots that are different.
+One command SHALL take the run ID of the pull request checks, get the images of the screenshots that were different from their baseline or had no baseline in that run, and write them as the baseline images. The command SHALL change only those baselines.
 
 #### Scenario: Update after an intended change
 
-- **WHEN** a person changes the height of the app bar, runs the command, and runs the tests again
-- **THEN** the baselines of the components section are new files, the other baselines are the same, and the tests pass
+- **WHEN** a person changes the height of the app bar, pushes, the checks fail, the person runs the command with the ID of that run, and pushes the new baselines
+- **THEN** the baselines of the components section are new files, the other baselines are the same, and the checks pass
+
+#### Scenario: A run with no failed screenshot
+
+- **WHEN** a person runs the command with the ID of a run that has no report artifact
+- **THEN** the command changes no file and says that the run has no images
 
 ### Requirement: The pull request checks run the tests
 
@@ -102,3 +98,31 @@ For each control that has a forced hover state or a forced focus state in the st
 
 - **WHEN** the screenshot test of the components section runs
 - **THEN** it takes one screenshot of the section in each theme, of a page that the test did not touch
+
+### Requirement: Only the pull request checks compare screenshots
+
+A run of the UI tests with the `CI` variable set SHALL compare each screenshot with its baseline. A run with no `CI` variable SHALL compare no screenshot with a baseline, SHALL skip each test whose only check is a screenshot, and SHALL run each other test.
+
+#### Scenario: A local run of the workbench application
+
+- **WHEN** a person runs `pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide` with no `CI` variable
+- **THEN** each test whose title ends with `: screenshot` is not run, each accessibility test runs, and no file in `tests/__screenshots__/` changes
+
+#### Scenario: A local run with a changed component
+
+- **WHEN** a person changes the height of the app bar and runs the tests with no `CI` variable
+- **THEN** no test fails because of a screenshot
+
+#### Scenario: The pull request checks
+
+- **WHEN** the pull request checks run the UI tests
+- **THEN** each screenshot test runs and compares its screenshot with its baseline
+
+### Requirement: The baselines come from a run of the checks
+
+Each baseline image SHALL come from an image that a run of the pull request checks took in the pinned web browser. A baseline that a run of the pull request checks took SHALL pass in the next run of the pull request checks with no other change.
+
+#### Scenario: A baseline from a run of the checks
+
+- **WHEN** a person copies the images of a failed run of the pull request checks into the baselines and pushes them with no other change
+- **THEN** the screenshot tests pass in the pull request checks
