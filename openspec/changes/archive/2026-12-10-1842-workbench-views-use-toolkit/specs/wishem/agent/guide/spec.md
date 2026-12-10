@@ -42,7 +42,7 @@ The system prompt SHALL tell the agent to write each view of the target `workben
 
 ### Requirement: The view of the topic generators uses the toolkit
 
-The `tsx` block of the topic `generators` SHALL draw one `Panel` with the title `Generator`, with a `Field` `Prompt`, a `Field` `Batch size` with a number input, the `Button` `Generate`, the `TaskStatus` of the task, the `Thumbnail` of the picked image, and the number of the candidates. A blur of a field with a new value SHALL set that field. The script of the generator refuses a batch size that is not valid.
+The `tsx` block of the topic `generators` SHALL draw one `Panel` with the title `Generator`, with a `Field` `Prompt`, a `Field` `Batch size` with a number input, the `Button` `Generate`, the `TaskStatus` of the task, the `Thumbnail` of the picked image, and the number of the candidates. A blur of a field with a new value SHALL set that field. Enter in the field `Prompt` SHALL set the prompt. The script of the generator refuses a batch size that is not valid.
 
 #### Scenario: The drawn view
 
@@ -53,6 +53,11 @@ The `tsx` block of the topic `generators` SHALL draw one `Panel` with the title 
 
 - **WHEN** the test sets the number box `Batch size` to `1` and moves the focus out of it
 - **THEN** the view calls `setField('batch', 1)` one time
+
+#### Scenario: Enter in the prompt
+
+- **WHEN** the test types `a big blue fox` in the text box `Prompt` and presses Enter
+- **THEN** the view calls `setField('prompt', 'a big blue fox')` one time
 
 #### Scenario: No number or the same number
 
