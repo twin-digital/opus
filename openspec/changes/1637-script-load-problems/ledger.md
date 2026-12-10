@@ -25,3 +25,4 @@ Plan of #1637. The branch is based on `1636-problems-panel`. Apply only after #1
 
 - T1 done: commits 5c8eaa819 (code), fixes for T1-I1/M1 and T1-I2; re-review 0 findings. Review files: .superpowers/T1-*.txt. Commits use --no-verify: the full lint fails in `workbench-archive` (bin/wishem.js, scripts/release-assets.ts, scripts/write-archive.ts) in a fresh worktree. Before the dependencies are built, `checkProductScripts` tests fail (need `dist/`).
 - T2 done: commits 3d7be8fcf, 1f3b798f8 (fixes for T2-I2, M1-M3); re-review 0 findings. Review files: .superpowers/T2-*.txt. UI test: not run: UI run.
+- T3 done: commits f70728ac5, plus the fix for T3-I1/I2/M1; re-review 1 Minor (deferred). Review files: .superpowers/T3-*.txt. `packages.guide.test.ts` step 4 (changed): not run: UI run. Open doubts: step 4 asserts the rows are exactly `Cross.ts`, and the first UI run may show a second row from `Count.ts`. Task 4 waits for the UI run.

@@ -7,3 +7,8 @@ T2-M1 | M | unreadable-folder test used toContain | fixed | asserts the whole te
 T2-M2 | M | real-check test left the watch open on early failure | fixed | open set right after the start
 T2-M3 | M | a rejecting check left first unresolved | fixed | run() catches and gives a load failure
 T2-M4 | M | onWatchError is not in the design interfaces | deferred | follow-up: list it in D1 Interfaces
+T3-I1 | I | a stop during the first check did not abort it | fixed | stopSignal option closes the source at once; re-review 0 I
+T3-I2 | I | step 9 could not fail without the abort | fixed | limit 3 s below the 5 s check limit; failed on old start.ts
+T3-M1 | M | step 4 of packages guide asserted a true condition | fixed | deepEqual of the files; not run: UI run
+T3-M2 | M | report had no failing run for a missing abort | fixed | covered by the fix of T3-I2
+T3-M3 | M | no test for stopSignal aborted before the source exists | deferred | follow-up: add the test
