@@ -7,6 +7,7 @@ import { isEqual } from './equality.js'
 import { ModelError } from './errors.js'
 import * as api from './index.js'
 import * as mediaTypes from './media-types.js'
+import * as names from './names.js'
 import { FIELD_TYPES } from './model.js'
 import * as problemThing from './problem-thing.js'
 import * as problems from './problems.js'
@@ -28,6 +29,13 @@ describe('the package exports', () => {
   it('gives enabledComponents and assetComponent', () => {
     expect(api.enabledComponents).toBe(enabled.enabledComponents)
     expect(api.assetComponent).toBe(enabled.assetComponent)
+  })
+
+  it('gives the name rule', () => {
+    expect(api.isNameField).toBe(names.isNameField)
+    expect(api.nameFields).toBe(names.nameFields)
+    expect(api.nameFieldOf).toBe(names.nameFieldOf)
+    expect(api.nameOf).toBe(names.nameOf)
   })
 
   it('gives the helpers of the content hash and the media types', () => {
