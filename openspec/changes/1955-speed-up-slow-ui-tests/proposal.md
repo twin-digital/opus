@@ -15,7 +15,7 @@ The owner does not want the UI tests to take so long. In the 48 hours before 202
 - The script `scripts/browser-server.ts` of `workbench-app` keeps a style-guide build that has the build key of the tree of the clean worktree. The next run with the same key uses that build and makes no new one. A worktree with changes always gets a new build.
 - The gate runs the style-guide tests in fewer shards. The count comes from the measured times after the change #1954 (screenshot tests in CI only).
 - The slowest Playwright specs of `workbench-app` get faster: `link-retry.spec.ts` uses the clock of Playwright in place of a real wait of 10 s, and the reads of `tasks.motion.guide.spec.ts` end when their condition is seen.
-- Each slow `node --test` test (a test with no subtests, with a median of 10 s or more) of `three-renderers` and `workbench-archive` is split into subtests, one for each step of its guide.
+- `workbench-archive` writes its archive once for each run (a global setup module), in place of one write for each of 6 files. The other slow node tests get a measured reason in design.md.
 - A comment on #1955 gives the time of a full local UI run before and after the change.
 
 ## Capabilities
@@ -33,6 +33,5 @@ None. The change has `skip_specs: true`: no product behavior changes. The change
 - `nodejs/wishem/docs/flow-scripts/`: new `ui-times.mjs` and its test; `check-change.mjs` (the table `UI_SPLITS`) and its test.
 - `nodejs/wishem/docs/flow/scripts.md`: the new script, and the item "Long `test:ui`".
 - `nodejs/wishem/workbench-app`: `scripts/browser-server.ts` and a new test of it; `tests/link-retry.spec.ts`; `tests/tasks.motion.guide.spec.ts`; the README section of the browser server.
-- `nodejs/wishem/three-renderers/tests/`: `three-renderers.guide.ui.test.ts` and `three-renderers.lifecycle.guide.ui.test.ts`.
-- `nodejs/wishem/workbench-archive/tests/`: `godot.ui.test.ts`, `install.guide.test.ts`, `scripts.guide.test.ts`, and `release-assets.guide.test.ts`.
+- `nodejs/wishem/workbench-archive`: `tests/global-setup.ts`, `tests/support.ts`, and the `test:ui` script.
 - No product code changes. No change in `.github/`.
