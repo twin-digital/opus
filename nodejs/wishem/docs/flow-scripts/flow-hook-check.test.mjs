@@ -1,10 +1,26 @@
 // Usage: node --test flow-hook-check.test.mjs
 // The dispatch check of the hook: the hook runs dispatch-check.mjs with the `Check:` line of the brief.
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { spawn } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
+
+const holders = []
+after(() => holders.forEach((child) => child.kill('SIGKILL')))
+const noop = join(mkdtempSync(join(tmpdir(), 'flow-hook-check-')), 'logger.mjs')
+writeFileSync(noop, '')
 
 const SHEET = 'Updated: 2026-12-09T00:00Z\n\n| Agent | Work |\n| --- | --- |\n'
 /** A state folder with a new line in the resource log, no disk stop, and a lead sheet. `gates` sets the switches. */
@@ -19,12 +35,17 @@ const state = (gates = {}) => {
     `time,anon_mb,mem_max_mb,mem_psi_some60\n${new Date().toISOString()},100,1000,0\n`,
   )
   writeFileSync(join(dir, 'lead.md'), SHEET)
+  // A running holder of the logger of this state folder: the hook starts no logger.
+  mkdirSync(join(dir, 'holder'))
+  const script = join(dir, 'holder/resource-log.mjs')
+  writeFileSync(script, 'setTimeout(() => {}, 120_000)\n')
+  holders.push(spawn(process.execPath, [script], { env: { ...process.env, WISHEM_STATE_DIR: dir }, stdio: 'ignore' }))
   return dir
 }
 /** Runs the hook with one `Agent` call. Returns `{ decision, reason, context, out }`. */
 const hook = (dir, call, extra = {}, env = {}) => {
   const input = JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra })
-  const result = run(dir, 'flow-hook.mjs', [], input, env)
+  const result = run(dir, 'flow-hook.mjs', [], input, { WISHEM_LOGGER_SCRIPT: noop, ...env })
   const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
   return {
     ...result,
