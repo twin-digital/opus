@@ -13,6 +13,8 @@ Plan of #1718. Base: `origin/main` at `3a6e88982`.
 
 Worktree: `.claude/worktrees/1718-apply`, branch `1718-apply`, base `origin/main` at `f8215b3f8`.
 
+- Gate: review-gate refused the empty changeset. The changeset is a patch for wishem, wishem-docs-check, wishem-three-renderers, and wishem-workbench-app (commit 95def8fbc).
+
 | Task | State | Notes                                                                          |
 | ---- | ----- | ------------------------------------------------------------------------------ |
 | 1    | done  | implemented, reviewed (0 findings); 5 runs pass; not run: UI run (none needed) |
