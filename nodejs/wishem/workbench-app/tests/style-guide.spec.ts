@@ -2024,10 +2024,16 @@ test.describe('menu', only('components-menu'), () => {
       await page.keyboard.press('Shift+F10')
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })
-      await settle(page)
-      const box = await target(page).boundingBox({ timeout: MENU_MS })
-      const menuBox = await menu.boundingBox({ timeout: MENU_MS })
-      expect(menuBox?.y).toBeGreaterThanOrEqual((box?.y ?? 0) + (box?.height ?? 0))
+      await expect
+        .poll(
+          async () => {
+            const box = await target(page).boundingBox()
+            const menuBox = await menu.boundingBox()
+            return (menuBox?.y ?? Number.NaN) >= (box?.y ?? 0) + (box?.height ?? 0)
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
       await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('ArrowDown')
@@ -2106,6 +2112,12 @@ test.describe('menu', only('components-menu'), () => {
       const before = await target(page).boundingBox({ timeout: MENU_MS })
       const height = Math.ceil(ABOVE_PX + (before?.height ?? 0) + KEY_MARGIN)
       await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height })
+      // The frame of the specimen ends under the target: the clipping frame leaves no room below.
+      await scope(page)
+        .getByTestId('menu-try')
+        .evaluate((element) => {
+          element.style.minHeight = '0'
+        })
       // A wheel event is the first input of a person: the page then keeps its scroll at a focus.
       await page.mouse.wheel(0, 1)
       await target(page).evaluate((element, above) => {
