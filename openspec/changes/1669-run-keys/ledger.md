@@ -1,0 +1,14 @@
+# Ledger
+
+Apply of #1669 (change 1669-run-keys). Worktree: `.claude/worktrees/1669-apply`, branch `1669-apply`.
+
+## Tasks
+
+- T1: started
+- T2: not started
+- T3: not started
+
+## Notes
+
+- The plan review left T3-I4: the spec says each run key is prevented, but F10 in a text box keeps its default action. Task 1 makes spec and code agree.
+- Each browser test that the sublead could not run is marked "not run: UI run".
