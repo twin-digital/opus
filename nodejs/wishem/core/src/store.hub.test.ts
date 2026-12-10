@@ -1194,3 +1194,71 @@ describe('write-fields in a hub', () => {
     expect(fieldsOf(hub)).toEqual({ [X]: 101, [Y]: 33 })
   })
 })
+
+describe('set-asset-name in a hub', () => {
+  const IMG = 'ct_40000000-0000-4000-8000-0000000000a1'
+  const BYTES = 'fld_40000000-0000-4000-8000-0000000000b1'
+  const NAME_T = 'ct_40000000-0000-4000-8000-0000000000a2'
+  const NAME_F = 'fld_40000000-0000-4000-8000-0000000000b2'
+  const NAME_C = 'c_40000000-0000-4000-8000-0000000000d2'
+  const RING = 'a_40000000-0000-4000-8000-0000000000c1'
+  const CRING = 'c_40000000-0000-4000-8000-0000000000d1'
+  const ids = { componentType: NAME_T, field: NAME_F, component: NAME_C }
+  const ringModel: Model = {
+    definitions: [{ id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'string' }] }],
+    entities: [],
+    assets: [
+      { id: RING, enabled: true, components: [{ id: CRING, type: IMG, enabled: true, fields: { [BYTES]: 'x' } }] },
+    ],
+  }
+
+  const startRing = () => {
+    const hub = createHub({ subsystems: [createStore({ model: ringModel })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+  const nameValue = (hub: { read: () => Record<string, unknown> }) =>
+    partOf(hub).assets[0]?.components.find((component) => component.id === NAME_C)?.fields[NAME_F]
+
+  it('restores the definitions and the components with a rewind of a new Name component for the asset name', async () => {
+    const { hub, form } = startRing()
+    await form.submit(storeInputs().setAssetEnabled({ asset: RING, enabled: false }))
+    const before = partOf(hub)
+    const result = await form.submit(storeInputs().setAssetName({ asset: RING, name: 'Gold ring', ids }))
+    expect(result).toEqual({ ok: true, seq: 2 })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG, NAME_T])
+    expect(partOf(hub).assets[0]?.components).toHaveLength(2)
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG])
+    expect(partOf(hub).assets[0]?.components.map((component) => component.id)).toEqual([CRING])
+    expect(partOf(hub)).toEqual(before)
+  })
+
+  it('restores the old name with a rewind of a second asset name', async () => {
+    const { hub, form } = startRing()
+    await form.submit(storeInputs().setAssetEnabled({ asset: RING, enabled: false }))
+    await form.submit(storeInputs().setAssetName({ asset: RING, name: 'Gold ring', ids }))
+    await form.submit(storeInputs().setAssetName({ asset: RING, name: 'Iron ring' }))
+    expect(nameValue(hub)).toBe('Iron ring')
+    expect(await form.submit(hubInputs.rewind(2))).toMatchObject({ ok: true })
+    expect(nameValue(hub)).toBe('Gold ring')
+  })
+
+  it('gives the same part in a new hub that replays the record of the asset name', async () => {
+    const first = startRing()
+    await first.form.submit(storeInputs().setAssetName({ asset: RING, name: 'Gold ring', ids }))
+    await first.form.submit(storeInputs().setAssetName({ asset: RING, name: 'Iron ring' }))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual(['store/set-asset-name', 'store/set-asset-name'])
+    expect(record.every((item) => item.source === 'form')).toBe(true)
+
+    const second = startRing()
+    for (const recorded of record) {
+      await second.form.submit({ type: recorded.type, payload: recorded.payload })
+    }
+    expect(second.hub.read().store).toEqual(first.hub.read().store)
+    expect(nameValue(second.hub)).toBe('Iron ring')
+  })
+})
