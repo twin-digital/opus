@@ -16,8 +16,11 @@ The milestone is not complete until each issue of the type `Bug` of the mileston
 
 3. Write the test guide of the milestone. See "The test guide of a milestone".
 4. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted)). Do this before you create the review issue.
-   - When the release fails or waits, stop this step. Send a notice to the concierge with the pull request, the release, and the failure. Do not create the review issue until the release is good.
-   - Reason: the owner decided on 2026-12-10 that the review issue links to the release.
+   - When no changeset of the milestone bumps `@thrashplay/wishem`, the milestone has no release. Do not merge a Version Packages pull request for it. Go to step 5, and write in the section "Build that a person can install": "No build: the milestone changed no package of Wishem."
+   - The release fails when `merge-when-green.mjs` ends with `merged=false`, or when the release `@thrashplay/wishem@<version>` or one of its files is not on GitHub 60 minutes after the merge. Then do not create the review issue. Send one mail: `mail.mjs send --from lead --to concierge --kind notice --ref "#<pull request>" "<text>"` with the pull request, the release, and the failure. Add a row to the lead sheet: `sheet.mjs add "M<n> review: waits for the release"`.
+   - Go on to step 6. Steps 5 and 7 of this milestone wait.
+   - At each resume, and after each merge that fixes the release, check the release again. When it is good, do step 5 and drop the row of the lead sheet.
+   - Reason: the owner decided on 2026-12-10 ([#1937](https://github.com/twin-digital/opus/issues/1937)) that the review issue links to the release.
 5. Create one issue with the type `Review` in the milestone `[WSH] Review`, add it to the project, and assign it to the owner. Then send a notice (see [A notice to the phone of the owner](discovery-and-notices.md#a-notice-to-the-phone-of-the-owner)). The issue has these parts:
    - A link to the test guide of the milestone.
    - A link to each specification of the milestone.
@@ -26,7 +29,7 @@ The milestone is not complete until each issue of the type `Bug` of the mileston
    - Each change to blueprint text that had the label **Agreed**.
    - A link to each retrospective comment on Process notes (#521) from the period of the milestone. Do no separate retrospective for the milestone. See [Retrospective](retrospective.md#when-to-do-a-retrospective).
    - Each library package that the milestone changed and that has an open break-test issue (see [Break-tests](break-tests.md#the-issues)).
-   - A section "Build that a person can install" with the link of the release and the install command. Create the issue only when this section is complete.
+   - A section "Build that a person can install" with the link of the release and the install command (see [Install](../designer-guide.md#install)), or the "No build" line of step 4. Create the issue only when this section is complete.
 6. Continue with the next released milestone (see [When a milestone is ready](../autonomous-flow.md#when-a-milestone-is-ready)). Do not wait for the review.
 7. When the owner closes the review issue, the milestone closes. The hourly run of `board-sync.mjs` closes each open milestone that has no open issue and whose review issue "Review: the milestone <name>" is closed. It closes the old marker issue of the milestone first, if that issue is open. The lead agent sends the notice to the concierge (see the due item `board-sync`).
 
