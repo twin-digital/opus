@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { constants } from 'node:os'
 import { dirname, join } from 'node:path'
 import { STATE_DIR as dir } from './state-dir.mjs'
 
@@ -24,10 +25,10 @@ const reason = (text) => {
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
   process.on(signal, () => {
     reason(signal)
-    process.exit(128)
+    process.exit(128 + constants.signals[signal])
   })
 }
-process.on('uncaughtException', (error) => {
+const onFault = (error) => {
   reason(
     `error: ${String(error.stack ?? error)
       .split('\n')
@@ -35,7 +36,9 @@ process.on('uncaughtException', (error) => {
       .join(' ')}`,
   )
   process.exit(1)
-})
+}
+process.on('uncaughtException', onFault)
+process.on('unhandledRejection', onFault)
 // WISHEM_CGROUP_DIR sets the cgroup folder. Only a test sets it.
 const CG = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
 const LOCKS = [

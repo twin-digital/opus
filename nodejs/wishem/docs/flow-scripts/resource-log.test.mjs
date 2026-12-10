@@ -115,6 +115,7 @@ test('a signal that stops the logger gives its name in resource-log.out', async 
   child.kill('SIGTERM')
   const result = await Promise.race([exit, new Promise((_, no) => setTimeout(() => no(new Error('no exit')), 15_000))])
   assert.notEqual(result.signal, 'SIGKILL')
+  assert.equal(result.code, 143)
   assert.match(readFileSync(out, 'utf8'), /^\S+ resource-log stopped: SIGTERM$/m)
 })
 

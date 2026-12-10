@@ -7,7 +7,9 @@ import { STATE_DIR } from './state-dir.mjs'
 // WISHEM_LOGGER_SCRIPT sets the script that the hook starts. Only a test sets it.
 const script = () => process.env.WISHEM_LOGGER_SCRIPT ?? join(import.meta.dirname, 'resource-log.mjs')
 
-const loggerRuns = () => spawnSync('pgrep', ['-f', 'flow-scripts/resource-log\\.mjs'], { stdio: 'ignore' }).status === 0
+export const LOGGER_PATTERN = '/resource-log\\.mjs( |$)'
+
+const loggerRuns = () => spawnSync('pgrep', ['-f', LOGGER_PATTERN], { stdio: 'ignore' }).status === 0
 
 const startLogger = (outFile) => {
   const fd = openSync(outFile, 'a')
