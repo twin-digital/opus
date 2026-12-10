@@ -113,6 +113,9 @@ export const writeHandOff = (state, { issue, role, next }, now = new Date()) => 
   writeFileSync(handOffFile(state, issue, role), `${JSON.stringify({ t: now.toISOString(), next })}\n`)
 }
 
+/** Deletes the hand-off file of the issue and the role. */
+export const clearHandOff = (state, { issue, role }) => rmSync(handOffFile(state, issue, role), { force: true })
+
 /**
  * Reads the hand-off file of the issue and the role one time, and deletes it. Returns the `next` text,
  * or `undefined` when there is no file, or when the file is older than 15 minutes, or is not valid.

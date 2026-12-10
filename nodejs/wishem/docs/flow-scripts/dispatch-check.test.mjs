@@ -1,13 +1,14 @@
 // Usage: node --test dispatch-check.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, run as runScript } from './control-fixture.mjs'
 import { CAPS, dispatch } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
-import { writeHandOff } from './work-events.mjs'
+import { appendEvent, writeHandOff } from './work-events.mjs'
 
 const HEADER =
   'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,mem_psi_some60'
@@ -21,18 +22,23 @@ const MAIN = (state, failed = 0) => ({ state, failed, total: 10 })
 
 const make = (over = {}) => {
   const calls = []
+  const mismatches = []
   const deps = {
     now: () => NOW,
     readLog: () => good,
     freeBytes: () => 50 * GB,
     addRow: (row) => calls.push(['row', row]),
     handOff: (fields) => calls.push(['handOff', fields]),
+    clearHandOff: () => {},
     mainHealth: () => MAIN('stable'),
     labels: () => [],
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
+    claims: () => [],
+    shadowLog: true,
+    mismatchLog: (text) => mismatches.push(text),
     ...over,
   }
-  return { deps, calls }
+  return { deps, calls, mismatches }
 }
 const who = [
   '--role',
@@ -49,11 +55,11 @@ const who = [
 const base = ['--implementers', '0', '--total', '3']
 // Adds the role and the model when the arguments name no role, and an issue number when they have none.
 const run = (args = base, over) => {
-  const { deps, calls } = make(over)
+  const { deps, calls, mismatches } = make(over)
   const named = args.includes('--role') ? args : [...args, ...who]
   const numbered =
     named.includes('--issue-number') || named.includes('fable-slot') ? named : [...named, '--issue-number', '51']
-  return { ...dispatch(numbered, deps), calls }
+  return { ...dispatch(numbered, deps), calls, mismatches }
 }
 
 test('says yes when each check passes', () => {
@@ -241,6 +247,15 @@ test('a fault of the hand-off write does not change the answer', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
   const result = run(args, {
     handOff: () => {
+      throw new Error('disk full')
+    },
+  })
+  assert.deepEqual([result.code, result.output], [0, 'DISPATCH yes'])
+})
+test('a fault of the hand-off clear does not change the answer', () => {
+  const args = [...base, '--issue', '51', '--row', 'a1 | run']
+  const result = run(args, {
+    clearHandOff: () => {
       throw new Error('disk full')
     },
   })
@@ -792,4 +807,234 @@ test('the command reads control/limits.json of the state folder', () => {
     runScript(dir, 'dispatch-check.mjs', args).out,
     /^DISPATCH no: control\/limits\.json: the file is not a JSON object.*\. Send a request mail to the concierge\.$/,
   )
+})
+
+const stateWithLog = () => {
+  const state = mkdtempSync(join(tmpdir(), 'dispatch-check-spawn-'))
+  const stamp = new Date(Date.now() - 60_000).toISOString()
+  writeFileSync(join(state, 'resources.csv'), csv(line(stamp, 10, 1)))
+  writeFileSync(join(state, 'lead.md'), '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n\n| Agent id | Status |\n|---|---|\n')
+  return state
+}
+const spawnArgs = (...more) => [
+  join(import.meta.dirname, 'dispatch-check.mjs'),
+  '--role',
+  'final-review',
+  '--model',
+  'opus',
+  '--implementers',
+  '0',
+  '--total',
+  '1',
+  '--issue-number',
+  '51',
+  ...more,
+]
+const spawnCheck = (state, ...more) =>
+  spawnSync(process.execPath, spawnArgs(...more), {
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: { ...process.env, WISHEM_STATE_DIR: state, WISHEM_LEAD_SHEET: join(state, 'lead.md') },
+  })
+
+test('the default wiring adds the sheet row and writes the hand-off file in the state folder', () => {
+  const state = stateWithLog()
+  try {
+    const result = spawnCheck(state, '--issue', '51', '--row', 'a1 | run')
+    assert.deepEqual([result.status, result.stdout.trim()], [0, 'DISPATCH yes'])
+    assert.match(readFileSync(join(state, 'lead.md'), 'utf8'), /\| a1 \| run \[final-review opus\] \|/)
+    const written = JSON.parse(readFileSync(join(state, 'work/next/51-final-review.json'), 'utf8'))
+    assert.equal(written.next, 'a1 | run [final-review opus]')
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+})
+
+test('a dispatch that gives yes removes the hand-off file of the same issue and role, and a refused dispatch keeps it', () => {
+  const state = stateWithLog()
+  try {
+    writeHandOff(state, { issue: 51, role: 'final-review', next: 'old row' })
+    writeHandOff(state, { issue: 52, role: 'final-review', next: 'other issue' })
+    const result = spawnCheck(state)
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(readdirSync(join(state, 'work/next')), ['52-final-review.json'])
+    writeHandOff(state, { issue: 51, role: 'final-review', next: 'old row' })
+    writeFileSync(join(state, 'resources.csv'), csv(line(new Date().toISOString(), 99, 1)))
+    const refused = spawnCheck(state)
+    assert.equal(refused.status, 1)
+    assert.deepEqual(readdirSync(join(state, 'work/next')), ['51-final-review.json', '52-final-review.json'])
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+})
+
+const held = (slot, id) => ({ id, slot, issue: 1, since: '2026-12-01T09:59:00Z' })
+
+test('shadow: no mismatch line when the counts of the lead equal the slot record', () => {
+  const result = run(['--implementers', '1', '--total', '2'], {
+    claims: () => [held('implementation', 'a'), held('none', 'b')],
+  })
+  assert.equal(result.code, 0)
+  assert.equal(result.mismatches.length > 0, false)
+})
+
+test('shadow: one mismatch line with the time, both sets of counts, and the open claims', () => {
+  const claims = [held('implementation', 'a'), held('fable', 'b')]
+  const result = run(['--implementers', '0', '--total', '1'], { claims: () => claims })
+  assert.equal(result.mismatches.length, 1)
+  const text = result.mismatches[0]
+  assert.equal(text.endsWith('\n'), true)
+  const [time, lead, record, open] = text.trimEnd().split('\t')
+  assert.equal(time, '2026-12-01T10:00:00.000Z')
+  assert.deepEqual(JSON.parse(lead.replace('lead=', '')), { implementers: 0, total: 1 })
+  assert.deepEqual(JSON.parse(record.replace('record=', '')), { implementers: 1, total: 2 })
+  assert.deepEqual(
+    JSON.parse(open.replace('claims=', '')).map((entry) => entry.id),
+    ['a', 'b'],
+  )
+})
+
+test('shadow: the decision and the output follow the counts of the lead', () => {
+  const claims = [held('implementation', 'a'), held('implementation', 'b'), held('implementation', 'c')]
+  const yes = run(['--implementers', '0', '--total', '3'], { claims: () => claims })
+  assert.equal(yes.output, 'DISPATCH yes')
+  const no = run(['--implementers', '3', '--total', '3'], { claims: () => [] })
+  assert.equal(no.code, 1)
+  assert.match(no.output, /^DISPATCH no: implementers 3 \(cap 3\)$/)
+})
+
+test('shadow: a phantom claim is not counted', () => {
+  const old = { ...held('implementation', 'ghost'), since: '2026-12-01T05:00:00Z' }
+  const result = run(['--implementers', '0', '--total', '0'], {
+    claims: () => [old],
+    transcript: () => undefined,
+  })
+  assert.equal(result.mismatches.length > 0, false)
+})
+
+test('shadow: a fault of the slot record or of the log write does not change the answer', () => {
+  const unreadable = run(base, {
+    claims: () => {
+      throw new Error('no record')
+    },
+  })
+  assert.equal(unreadable.output, 'DISPATCH yes')
+  const unwritable = run(['--implementers', '0', '--total', '2'], {
+    claims: () => [held('implementation', 'a'), held('none', 'b')].slice(0, 1),
+    mismatchLog: () => {
+      throw new Error('disk')
+    },
+  })
+  assert.equal(unwritable.output, 'DISPATCH yes')
+})
+
+test('shadow: the milestone slot and the Fable count are compared when the lead gives them', () => {
+  const claims = [held('milestone', 'm'), held('fable', 'f')]
+  const token = run(['--for-token-use', '--milestone-slot', '0'], { claims: () => claims })
+  assert.match(token.mismatches[0], /lead=\{"milestoneSlot":0\}/)
+  const fable = run(
+    ['--role', 'fable-slot', '--model', 'fable', '--total', '1', '--fable-running', '0', '--issue-number', '50'],
+    {
+      claims: () => claims,
+      labels: () => ['agent:fable'],
+    },
+  )
+  assert.match(fable.mismatches[0], /lead=\{"total":1,"fableRunning":0\}/)
+})
+
+test('shadow: dispatch writes no mismatch line unless shadowLog is on', () => {
+  const { deps, mismatches } = make({ claims: () => [held('implementation', 'a')] })
+  const { shadowLog: _on, ...defaultSwitch } = deps
+  const args = ['--implementers', '0', '--total', '0', ...who]
+  assert.equal(dispatch(args, defaultSwitch).code, 0)
+  assert.equal(mismatches.length, 0)
+  dispatch(args, { ...defaultSwitch, shadowLog: true })
+  assert.equal(mismatches.length, 1)
+})
+
+test('shadow: the claims field of the line has only the id, the issue, the role, the slot, and the start', () => {
+  const claim = { ...held('implementation', 'a'), role: 'implementer', model: 'sonnet', tool_use_id: 't1' }
+  const result = run(['--implementers', '0', '--total', '1'], { claims: () => [claim] })
+  const open = JSON.parse(result.mismatches[0].trimEnd().split('\t')[3].replace('claims=', ''))
+  assert.deepEqual(open, [
+    { id: 'a', issue: 1, role: 'implementer', slot: 'implementation', since: '2026-12-01T09:59:00Z' },
+  ])
+})
+
+const spawnShadow = (state, projects, total) => {
+  const args = spawnArgs().slice(1)
+  args[args.indexOf('--total') + 1] = String(total)
+  return spawnShadowWith(state, projects, args)
+}
+const spawnShadowWith = (state, projects, args) =>
+  spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      'const { dispatch } = await import(process.argv[2]); console.log(dispatch(process.argv.slice(3), { shadowLog: true }).output)',
+      'shadow',
+      join(import.meta.dirname, 'dispatch-check.mjs'),
+      ...args,
+    ],
+    {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        WISHEM_STATE_DIR: state,
+        WISHEM_PROJECTS_DIR: projects,
+        WISHEM_LEAD_SHEET: join(state, 'lead.md'),
+      },
+    },
+  )
+
+test('the default wiring of the shadow reads the claims and the transcripts and writes control/count-mismatch.log', () => {
+  const state = stateWithLog()
+  const projects = mkdtempSync(join(tmpdir(), 'dispatch-check-projects-'))
+  try {
+    const old = new Date(Date.now() - 30 * 60_000)
+    appendEvent(
+      state,
+      {
+        ev: 'dispatched',
+        by: 'test',
+        issue: 51,
+        role: 'implementer',
+        slot: 'implementation',
+        agent: 'x1',
+        tool_use_id: 't1',
+      },
+      old,
+    )
+    const none = spawnShadow(state, projects, 0)
+    assert.equal(none.status, 0, none.stderr)
+    assert.equal(existsSync(join(state, 'control/count-mismatch.log')), false)
+    mkdirSync(join(projects, 'p/s/subagents'), { recursive: true })
+    writeFileSync(join(projects, 'p/s/subagents/agent-x1.jsonl'), '{}\n')
+    const result = spawnShadow(state, projects, 0)
+    assert.equal(result.status, 0, result.stderr)
+    const lines = readFileSync(join(state, 'control/count-mismatch.log'), 'utf8').trimEnd().split('\n')
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /\trecord=\{"implementers":1,"total":1\}\t/)
+    assert.match(lines[0], /"id":"x1"/)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+    rmSync(projects, { recursive: true, force: true })
+  }
+})
+
+test('the command line run of dispatch-check.mjs writes no mismatch line', () => {
+  const state = stateWithLog()
+  try {
+    appendEvent(
+      state,
+      { ev: 'dispatched', by: 'test', issue: 51, slot: 'implementation', agent: 'x1' },
+      new Date(Date.now() - 60_000),
+    )
+    assert.equal(spawnCheck(state).status, 0)
+    assert.equal(existsSync(join(state, 'control/count-mismatch.log')), false)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 })

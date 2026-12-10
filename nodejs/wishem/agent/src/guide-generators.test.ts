@@ -356,6 +356,13 @@ describe('the view of the topic generators', () => {
     )
     expect(code).toContain('bytesUrl={bytesUrl}')
   })
+
+  it('saves the prompt on blur and on Enter', () => {
+    const code = blocksOf(body).find((block) => block.language === 'tsx')?.text ?? ''
+    expect(code).toContain("const savePrompt = (value: string) => {\n    void wishem.setField('prompt', value)\n  }")
+    expect(code).toContain('onBlur={(event) => {\n          savePrompt(event.currentTarget.value)')
+    expect(code).toContain("if (event.key === 'Enter') {\n            savePrompt(event.currentTarget.value)")
+  })
 })
 
 describe('a change of a generator', () => {
