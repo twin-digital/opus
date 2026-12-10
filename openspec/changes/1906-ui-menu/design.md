@@ -4,7 +4,7 @@
 
 The catalog of `@thrashplay/wishem-ui` has a select (`Select.tsx`, on `@base-ui/react/select`) and tabs, but no menu of actions. The asset list (the actions part of the split of #1666) and the entity list (#1654) need a menu that a right click, Shift+F10, and the menu key open. This change adds the component and its specimens. No list uses it in this change.
 
-Base UI 1.9 has `ContextMenu` and `Menu`. `ContextMenu.Trigger` opens only on a right click or a long press, and it puts the menu at the point of the pointer. It has no key that opens it, and with the `open` prop and no right click it puts the menu at the point (0, 0). `Menu.Positioner` takes an `anchor` (an element or a virtual element). So the component uses `Menu.Root` with its own open state and its own anchor (D1).
+The component uses `Menu.Root` of Base UI 1.9 with its own open state and its own anchor (D1). design-record.md says why it does not use `ContextMenu`.
 
 ## Goals / Non-Goals
 
@@ -21,7 +21,7 @@ Base UI 1.9 has `ContextMenu` and `Menu`. `ContextMenu.Trigger` opens only on a 
 - After a right click: a virtual element with a rectangle of size 0 at `clientX`, `clientY` of the event. `side='bottom'`, `align='start'`, `sideOffset={0}`.
 - After Shift+F10 or the menu key, and with the `open` prop: the target element. `side='bottom'`, `align='start'`, `sideOffset={4}`.
 
-The positioner keeps its collision avoidance (flip to the top, shift into the window), so the whole menu is in view. The `Menu.Portal` container is `useThemeScopeElement() ?? undefined`, as in `Select`.
+The positioner keeps its collision avoidance (flip to the top, shift into the window), so the whole menu is in view. The target of "Menu, try it" is far from the edges of a 1280 by 720 viewport, so a right click on it gets no shift, and the corner of the menu is at the point. The `Menu.Portal` container is `useThemeScopeElement() ?? undefined`, as in `Select`.
 
 ### D2: The target gets props, not a wrapper
 
@@ -39,13 +39,16 @@ The positioner keeps its collision avoidance (flip to the top, shift into the wi
 
 ### D3: The highlight at the open
 
-When the menu opens with the reason `keyboard`, the first item that is not disabled gets the focus after the popup mounts, so it is highlighted (Base UI follows the focused item). When the menu opens with the reason `pointer`, no item is highlighted until a person moves the pointer or presses a key. With the `open` prop, no item gets the focus and none is highlighted, so the two open specimens of the style guide take no focus. Base UI gives the arrow keys, Home, End, the type-ahead, Enter, and Escape. `loopFocus` stays at its default.
+When the menu opens with the reason `keyboard`, the first item that is not disabled gets the focus after the popup mounts, so it is highlighted (Base UI follows the focused item). When the menu opens with the reason `pointer`, no item is highlighted until a person moves the pointer or presses a key. With the `open` prop, no item gets the focus and none is highlighted. The popup itself takes the focus at the mount (Base UI default for a root menu; `MenuPopup` does not declare a prop that stops it). So an open specimen of the style guide can take the focus from the open select of the group `forms`. Task 1.5 runs the test "the page is at the top after it loads, although the open menus take focus" of `tests/style-guide.spec.ts` (its title matches `menu`), and keeps it green: when a menu popup takes the focus, change the focus expectation of that test to the element that has the focus, and state it in the report. Base UI gives the arrow keys, Home, End, the type-ahead, Enter, and Escape. `loopFocus` stays at its default.
 
 ### D4: The focus and the report of a choice
 
-At the open, `Menu` keeps `document.activeElement` as the return element. `Menu.Popup` gets `finalFocus` as a function: for a close by Escape or by a chosen item, it returns the return element when it is still in the document, else `true` (Base UI default). For a close by a click outside, it returns `false`.
+At the open, `Menu` keeps `document.activeElement` as the return element. `onOpenChange(open, eventDetails)` keeps `eventDetails.reason` of each close in a ref. `Menu.Popup` gets `finalFocus` as a function that ignores its argument (the argument is only the pointer type, `'mouse'` for an item click and for a click outside) and reads the ref:
 
-An item click stores its ID as the pending choice, and Base UI closes the menu. `onOpenChangeComplete(false)` (after the close and the return of the focus) calls `onSelect(id)` one time with the pending choice and clears it. A close with no choice calls nothing. Thus an action that moves the focus (a rename input) keeps the focus. The implementer checks in the jsdom test that `onSelect` runs when the focus is already on the return element. When Base UI calls `onOpenChangeComplete` before the return of the focus, call `onSelect` in a `requestAnimationFrame` after it, and state it in the report.
+- `'escape-key'` or `'item-press'`: the return element when it is still in the document, else `true` (Base UI default).
+- `'outside-press'`, `'focus-out'`, or another reason: `false`.
+
+An item click stores its ID as the pending choice, and Base UI closes the menu. `onOpenChangeComplete(false)` calls `requestAnimationFrame`, and the frame callback calls `onSelect(id)` one time with the pending choice and clears it. Base UI calls `onOpenChangeComplete(false)` before it returns the focus in a microtask, so the frame comes after the return of the focus. A close with no choice calls nothing. Thus an action that moves the focus (a rename input) keeps the focus. The jsdom case of Task 1.1 "`onSelect` focuses an input" is the test of the spec scenario "An action moves the focus".
 
 ### D5: The look
 
@@ -56,7 +59,7 @@ The popup and the items use the classes of the select menu (`Select.tsx`): popup
 `src/style-guide/sections/components/MenuSpecimens.tsx`, in a new `SpecimenGroup group='menu'` after `tabs` in `Components.tsx`, and `'menu'` in the list `groups` of `tests/style-guide.spec.ts` (screenshot and axe for each theme). The items of the specimens: `Rename` (shortcut `F2`), `Replace`, `Duplicate` (disabled), `Remove` (shortcut `Delete`).
 
 - "Menu, open": a target box "Asset hero" (D7) with `open`, in a box of 240 by 200 pixels (`data-testid='menu-open'`).
-- "Menu, highlighted item": a `Forced state='hover'` that holds a nested `ThemeScope` with the theme of the group (`useThemeScopeTheme()`), and in it a menu with the one item `Rename` (`F2`) and `open`. The popup is in the nested scope, so the forced hover reaches the item (`data-testid='menu-highlighted'`).
+- "Menu, highlighted item": a `Forced state='hover'` that holds a nested `ThemeScope` with the theme of the group, and in it a menu with the one item `Rename` (`F2`) and `open`. The theme is `useSectionTheme() ?? 'light'` from `../../Section.js`. The popup is in the nested scope, so the forced hover reaches the item (`data-testid='menu-highlighted'`).
 - "Menu, narrow": a box of 200 pixels wide, a menu with `open` and the items `Rename` and `Replace the picture with a file from the computer` (`data-testid='menu-narrow'`).
 - "Menu, try it": a target box "Asset hero" with `tabIndex={0}` and no `open`, and below it a `p` with `aria-live='polite'` and the text `Last choice: none`, then `Last choice: <label>` (`data-testid='menu-try'`).
 
@@ -128,17 +131,7 @@ A person focuses the row and presses Shift+F10. The menu "Actions of hero.png" o
 
 ## UI
 
-The option chosen: the menu has the look of the menu of the select (D5). Other options were a menu with icons and a menu with groups and separators. The two lists that use the menu have three actions each, with no icons in the catalog, so the look of the select menu is the smallest one that fits, and the catalog keeps one popup look.
-
-```
- hero.png                        <- target (row)
- ┌──────────────────────┐
- │ Rename            F2 │        <- highlighted (keyboard open)
- │ Replace              │
- │ Duplicate            │        <- disabled, dimmed
- │ Remove        Delete │
- └──────────────────────┘
-```
+The option chosen: the menu has the look of the menu of the select (D5). The other options and a drawing are in design-record.md.
 
 - States: closed, open, item highlighted, item disabled, item with a shortcut text, light and dark. Loading, empty, and error do not apply: with no items, the menu does not open.
 - Narrow viewport: the width rule of D5; a long label wraps; the shortcut text does not wrap.
@@ -161,7 +154,7 @@ No architecture change: no package, process, or dependency is added. `render.mjs
 ## Rules of the tests
 
 - jsdom tests use `useRender` of `src/test/render.ts` and events as in `Select.test.tsx`. A key event is a `KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })` on the target.
-- Each wait in a Playwright test has its own limit, less than the test timeout, and at least 3 times the expected time. No test starts a server: the style guide project of `playwright.config.ts` gives the ports.
+- Each wait in a Playwright test has its own limit, less than the test timeout, and at least 3 times the expected time. The menu tests use the constant `MENU_MS = 3000`: a menu opens or closes in about 100 ms in a plain run, and the limit is 30 times that for the runs under load. A screenshot wait keeps `SPECIMEN_MS`. No test starts a server: the style guide project of `playwright.config.ts` gives the ports.
 - Each new or changed Playwright test runs 5 times before the review: 3 plain runs and 2 runs with `under-load.mjs`. The report gives the result line of each run.
 - Only the agent that has the one UI test run runs `test:ui` and updates the baselines.
 
@@ -186,14 +179,10 @@ Stop the server with Ctrl+C.
 
 ### Step 3: the same steps as a program
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "menu|select"` passes: the screenshots of the groups `menu` and `forms` match in light and dark, axe finds no violation, and the tests of the menu interactions pass.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "menu|forms|select"` passes: the screenshots of the groups `menu` and `forms` match in light and dark, axe finds no violation, and the tests of the menu interactions pass.
 
 ## Risks / Trade-offs
 
 - [Headless Chromium does not send `keydown` with the key `ContextMenu` for `page.keyboard.press('ContextMenu')`] → Task 2 checks it first. When the key does not arrive, the test dispatches the `keydown` event with the key `ContextMenu` on the target, and the report says so.
 - [Base UI moves the focus to the popup and not to the first item at a keyboard open] → D3 focuses the item after the mount; the jsdom test and the browser test check `data-highlighted` on the first item.
 - [The shared popup classes change the select] → D5 moves the same strings; the screenshots of `forms` must match with no update.
-
-## Open issues of the type Bug
-
-#1738 (a check box and a select of a field lose the focus after a change), #1731 (a check box and a select keep a refused choice), and #1689 (the closed asset select cuts the short ID) touch the select of the field row in `workbench-app`. This change does not change that code and does not correct them.

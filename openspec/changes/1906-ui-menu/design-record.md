@@ -16,8 +16,26 @@ Ruling R1 of the split of #1666 makes the `Menu` component change C, with its ow
 
 ## Options that the design did not take
 
-- `ContextMenu` of Base UI. It opens only on a right click or a long press, and with the `open` prop and no right click it puts the menu at (0, 0). A key open needs a synthetic `contextmenu` event. `Menu.Root` with an own anchor gives the three ways to open with one code path.
+- `ContextMenu` of Base UI. `ContextMenu.Trigger` opens only on a right click or a long press, and puts the menu at the point of the pointer. It has no key that opens it, and with the `open` prop and no right click it puts the menu at (0, 0). `Menu.Positioner` takes an `anchor` (an element or a virtual element). A key open needs a synthetic `contextmenu` event. `Menu.Root` with an own anchor gives the three ways to open with one code path.
 - A wrapper element around the target. It adds an element inside a `ul` or a listbox, which breaks the list roles. The render function puts the props on the element of the caller.
 - `aria-haspopup='menu'` on the target. ARIA 1.2 does not permit it on the roles `option` and `listitem`, which are the roles of the rows that use the menu.
 - A menu with icons, or with groups and separators. No consumer needs them now.
 - A highlight of the first item for the `open` prop. Two open specimens (light and dark) cannot both have the focus, so the prop open highlights nothing, and the specimen "Menu, highlighted item" shows the highlight with the forced hover.
+
+## The other UI options
+
+Other options were a menu with icons and a menu with groups and separators. The two lists that use the menu have three actions each, with no icons in the catalog, so the look of the select menu is the smallest one that fits, and the catalog keeps one popup look.
+
+```
+ hero.png                        <- target (row)
+ ┌──────────────────────┐
+ │ Rename            F2 │        <- highlighted (keyboard open)
+ │ Replace              │
+ │ Duplicate            │        <- disabled, dimmed
+ │ Remove        Delete │
+ └──────────────────────┘
+```
+
+## Open issues of the type Bug
+
+#1738 (a check box and a select of a field lose the focus after a change), #1731 (a check box and a select keep a refused choice), and #1689 (the closed asset select cuts the short ID) touch the select of the field row in `workbench-app`. This change does not change that code and does not correct them.

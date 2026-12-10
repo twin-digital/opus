@@ -2,7 +2,12 @@
 
 ### Requirement: The menu
 
-The catalog SHALL have a menu of actions for one target, such as a row of a list. The items SHALL be data: each one has an ID, a label, an optional disabled mark, and an optional shortcut text. The menu SHALL hold no action: it reports the ID of the chosen item to the caller. The menu SHALL be a `surface` box with a `line` border, a radius of 8 pixels, the medium shadow, and the control text size, as the menu of the select. It SHALL highlight the item under the pointer or the keyboard with the highlight of the select menu. It SHALL show the shortcut text of an item at the end of the item in `fg-muted`. A disabled item SHALL be dimmed, and a person SHALL NOT be able to choose it. An open menu SHALL NOT lock the page. The menu SHALL be drawn in the theme scope of its target.
+The catalog SHALL have a menu of actions for one target, such as a row of a list. Each item SHALL be data: an ID, a label, an optional disabled mark, and an optional shortcut text. The menu SHALL report the ID of the chosen item to the caller. The menu SHALL have the look of the menu of the select. A disabled item SHALL be dimmed, and a person SHALL NOT be able to choose it. An open menu SHALL NOT lock the page. The menu SHALL be drawn in the theme scope of its target.
+
+#### Scenario: The look
+
+- **WHEN** the menu is open, and the pointer or the keyboard is on an item
+- **THEN** the menu is a `surface` box with a `line` border, a radius of 8 pixels, the medium shadow, and the control text size, and the item has the highlight of the select menu
 
 #### Scenario: A person chooses an item with the pointer
 
@@ -26,7 +31,7 @@ The catalog SHALL have a menu of actions for one target, such as a row of a list
 
 ### Requirement: The menu opens at its target
 
-A right click on the target SHALL open the menu at the pointer, in place of the menu of the web browser. Shift+F10 or the menu key, while the focus is on the target or in it, SHALL open the menu below the target, at its start edge. The menu SHALL NOT open, and the menu of the web browser SHALL stay, when the event comes from a text control in the target (an `input`, a `textarea`, or an element that a person can edit), when the menu is disabled, or when it has no items. While the menu is open, a second right click or key event on the target SHALL change nothing.
+A right click on the target SHALL open the menu at the pointer, in place of the menu of the web browser. Shift+F10 or the menu key, while the focus is on the target or in it, SHALL open the menu below the target, at its start edge. In some cases the menu SHALL NOT open, and the menu of the web browser SHALL stay: the scenarios name them. While the menu is open, a second right click or key event on the target SHALL change nothing.
 
 #### Scenario: A right click
 
@@ -45,13 +50,23 @@ A right click on the target SHALL open the menu at the pointer, in place of the 
 
 #### Scenario: A text control in the target
 
-- **WHEN** a text input in the target has the focus, and a person presses Shift+F10 or right-clicks the input
+- **WHEN** a text control in the target (an `input`, a `textarea`, or an element that a person can edit) has the focus, and a person presses Shift+F10 or right-clicks the input
 - **THEN** the menu does not open, and the web browser can show its own menu
 
 #### Scenario: A menu with no items
 
 - **WHEN** a person right-clicks the target of a menu that has no items
-- **THEN** the menu does not open
+- **THEN** the menu does not open, and the web browser can show its own menu
+
+#### Scenario: A disabled menu
+
+- **WHEN** a person right-clicks the target of a disabled menu, or presses Shift+F10 on it
+- **THEN** the menu does not open, and the web browser can show its own menu
+
+#### Scenario: A second right click on an open menu
+
+- **WHEN** the menu is open, and a person right-clicks the target again
+- **THEN** the menu stays where it is, and the web browser does not show its menu
 
 ### Requirement: The menu with a keyboard and a screen reader
 
