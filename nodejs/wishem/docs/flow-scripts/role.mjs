@@ -28,6 +28,27 @@ export const ROLE_MODELS = {
   'fable-slot': ['fable'],
   other: ['sonnet', 'haiku'],
 }
+/**
+ * The roles that the flow starts with `--delegation` (the line `Check: --delegation --total <n>`): the roles that take no
+ * implementer slot. They are the ruling agent (flow/rulings.md), the break-test (flow/break-tests.md), the review roles
+ * (plan, flow, final, CI fix, re-review, task, and test review), the gate runner, the audit, a diagnosis run, and the scout
+ * (milestones/token-use.md).
+ */
+export const DELEGATION_ROLES = [
+  'ruling',
+  'break-test',
+  'plan-review',
+  'flow-review',
+  'final-review',
+  'ci-fix-review',
+  're-review',
+  'task-review',
+  'test-review',
+  'gate-runner',
+  'audit',
+  'diagnosis',
+  'scout',
+]
 /** The owner rules that permit a model outside ROLE_MODELS, each for its roles and its models only. */
 export const OWNER_MODEL_RULES = [{ date: '2026-12-07', roles: ['diagnosis', 'audit', 'other'], models: ['fable'] }]
 /** The roles that have a custom agent in `flow/agents/`. The name of the agent is the name of the role. */
@@ -63,16 +84,24 @@ export const briefOwnerRule = (brief) => line('Owner-rule', brief)
 export const dispatchRole = ({ agent, brief } = {}) =>
   Object.hasOwn(ROLE_MODELS, agent ?? '') ? agent : (briefRole(brief) ?? 'other')
 
+/** Returns the text that says how the hook found the role of a dispatch. */
+export const roleSource = ({ agent, brief } = {}) => {
+  if (Object.hasOwn(ROLE_MODELS, agent ?? '')) return `from the agent ${agent}`
+  const named = briefRole(brief)
+  return named === undefined ? 'the brief has no Role line, so the role is other' : `from the line "Role: ${named}"`
+}
+
 /** Returns the reason that the agent and the `Role:` line of a dispatch are not permitted together, or `null`. */
 export const roleFault = ({ agent, brief } = {}) => {
   const named = briefRole(brief)
-  if (named === undefined) {
-    return /^Role:/.test(firstLine(brief)) ?
-        `the first line "${firstLine(brief).trimEnd()}" is not "Role: <name>" with one name and no other text`
-      : null
+  const first = firstLine(brief).trimEnd()
+  if (named === undefined || !Object.hasOwn(ROLE_MODELS, named)) {
+    if (!/^Role:/.test(first)) return null
+    const word = /^Role:[ \t]*([A-Za-z0-9-]+)/.exec(first)?.[1]
+    return word !== undefined && Object.hasOwn(ROLE_MODELS, word) ?
+        `write the first line as exactly "Role: ${word}", with no other text. Put the other text on the next lines. The first line is "${first}".`
+      : `write the first line as exactly "Role: <name>" with one role (roles: ${Object.keys(ROLE_MODELS).join(', ')}). The first line is "${first}".`
   }
-  if (!Object.hasOwn(ROLE_MODELS, named))
-    return `the line "Role: ${named}" names no role (roles: ${Object.keys(ROLE_MODELS).join(', ')})`
   if (Object.hasOwn(ROLE_MODELS, agent ?? '')) {
     return agent === named ? null : `the agent ${agent} and the line "Role: ${named}" disagree`
   }
@@ -83,14 +112,16 @@ export const roleFault = ({ agent, brief } = {}) => {
 
 /**
  * Returns the reason that the model is not permitted for the role, or `null`. `ownerRule` is the date of an entry
- * of OWNER_MODEL_RULES. The model can be a short name or a full name.
+ * of OWNER_MODEL_RULES. The model can be a short name or a full name. `source` (from `roleSource`) says how the hook found the role.
  */
-export const modelFault = (role, model, ownerRule) => {
+export const modelFault = (role, model, ownerRule, source) => {
   const family = FAMILIES.find((name) => model.includes(name))
   if (ROLE_MODELS[role].includes(family)) return null
   const rule = OWNER_MODEL_RULES.find((entry) => entry.date === ownerRule)
-  if (rule === undefined)
-    return `model ${model} is not permitted for the role ${role} (permitted: ${ROLE_MODELS[role].join(', ')})`
+  if (rule === undefined) {
+    const via = source === undefined ? '' : ` (${source})`
+    return `the role ${role}${via} uses the model ${ROLE_MODELS[role].join(' or ')}, not ${model}. Give model "${ROLE_MODELS[role][0]}" on the Agent call.`
+  }
   return rule.roles.includes(role) && rule.models.includes(family) ?
       null
     : `the owner rule ${rule.date} does not permit the model ${model} for the role ${role} (roles: ${rule.roles.join(', ')}; models: ${rule.models.join(', ')})`

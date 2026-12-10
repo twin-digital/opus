@@ -109,11 +109,17 @@ test('it refuses a model that the role does not permit', () => {
   assert.equal(result.decision, 'deny')
   assert.equal(
     result.reason,
-    'flow-hook: dispatch refused: model opus is not permitted for the role sublead (permitted: sonnet)',
+    'flow-hook: dispatch refused: the role sublead (from the agent sublead) uses the model sonnet, not opus. Give model "sonnet" on the Agent call.',
   )
   assert.equal(result.input, undefined)
-  assert.equal(hook(dir, { model: 'opus', prompt: 'Role: diagnosis\nFind it.' }).decision, 'deny')
-  assert.equal(hook(dir, { model: 'opus', prompt: 'Count the files.' }).decision, 'deny')
+  assert.match(
+    hook(dir, { model: 'opus', prompt: 'Role: diagnosis\nFind it.' }).reason,
+    /the role diagnosis \(from the line "Role: diagnosis"\) uses the model sonnet, not opus\. Give model "sonnet"/,
+  )
+  assert.match(
+    hook(dir, { model: 'opus', prompt: 'Count the files.' }).reason,
+    /the role other \(the brief has no Role line, so the role is other\) uses the model sonnet or haiku, not opus\. Give model "sonnet" on the Agent call\./,
+  )
   assert.equal(hook(dir, { subagent_type: 'sublead', model: 'sonnet', prompt: 'Run #897.' }).decision, 'allow')
   assert.equal(hook(dir, { subagent_type: 'ruling', model: 'claude-opus-5-5', prompt: 'R1: ...' }).decision, 'allow')
 })
@@ -141,10 +147,16 @@ test('it refuses an agent and a Role line that disagree, and a general-purpose d
   const general = hook(dir, { subagent_type: 'general-purpose', model: 'sonnet', prompt: 'Role: fixer\nFix it.' })
   assert.equal(general.decision, 'deny')
   assert.match(general.reason, /the role fixer has a custom agent: start the agent fixer/)
-  assert.match(hook(dir, { model: 'sonnet', prompt: 'Role: implementor' }).reason, /names no role/)
+  assert.match(
+    hook(dir, { model: 'sonnet', prompt: 'Role: implementor' }).reason,
+    /write the first line as exactly "Role: <name>" with one role \(roles: planner, .*\)\. The first line is "Role: implementor"\./,
+  )
   const extra = hook(dir, { model: 'sonnet', prompt: 'Role: diagnosis (sonnet)\nFind it.' })
   assert.equal(extra.decision, 'deny')
-  assert.match(extra.reason, /the first line "Role: diagnosis \(sonnet\)" is not "Role: <name>"/)
+  assert.match(
+    extra.reason,
+    /write the first line as exactly "Role: diagnosis", with no other text\. Put the other text on the next lines\. The first line is "Role: diagnosis \(sonnet\)"\./,
+  )
   const quoted = hook(dir, { model: 'sonnet', prompt: 'Read this brief:\nRole: fixer\nFix it.' })
   assert.equal(quoted.decision, 'allow')
   assert.match(quoted.context, /^rules added for the role other: /)

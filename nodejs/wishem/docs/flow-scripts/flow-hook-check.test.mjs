@@ -130,7 +130,27 @@ test('it refuses a dispatch of the lead agent whose brief has no Check line', ()
   const dir = state()
   const result = hook(dir, review(null))
   assert.equal(result.decision, 'deny')
-  assert.match(result.reason, /dispatch check: the brief has no line `Check: <counts>`/)
+  const lines = result.reason.split('\n')
+  assert.equal(
+    lines[0],
+    'flow-hook: dispatch refused: dispatch check: the brief has no line Check. Start the brief with these lines:',
+  )
+  assert.deepEqual(lines.slice(1), [
+    'Role: task-review',
+    'Issue: #1805',
+    'Check: --delegation --total <n> --row "<row>"',
+  ])
+})
+test('the text for no Check line shows the delegation form for a review role, and <n> when the brief has no issue', () => {
+  const dir = state()
+  const call = {
+    subagent_type: 'general-purpose',
+    model: 'sonnet',
+    description: 'ask',
+    prompt: 'Role: diagnosis\nFind it.\n',
+  }
+  const lines = hook(dir, call).reason.split('\n')
+  assert.deepEqual(lines.slice(1), ['Role: diagnosis', 'Issue: #<n>', 'Check: --delegation --total <n> --row "<row>"'])
 })
 
 test('the Check line can be in a brief file that the prompt names', () => {
@@ -143,28 +163,56 @@ test('the Check line can be in a brief file that the prompt names', () => {
 
 test('it refuses a Check line with an option that the hook gives, and a line that is not valid', () => {
   const dir = state()
-  for (const option of [
-    '--role fixer',
-    '--model opus',
-    '--agent fixer',
-    '--issue-number 3',
-    '--issue 3',
-    '--owner-rule 2026-12-07',
-  ]) {
+  for (const option of ['--role fixer', '--model opus', '--issue-number 3', '--issue 3', '--owner-rule 2026-12-07']) {
+    const name = option.split(' ')[0]
     const result = hook(dir, review(`--delegation --total 0 ${option}`))
     assert.equal(result.decision, 'deny', option)
     assert.match(
-      result.reason,
-      new RegExp(`dispatch check: the line Check has ${option.split(' ')[0]}\\. The hook gives`),
+      result.reason.split('\n')[0],
+      new RegExp(
+        `dispatch check: the line Check is not valid: ${name} is an option that the hook gives or that the line must not have\\.$`,
+      ),
     )
   }
+  const agent = hook(dir, review('--delegation --total 0 --agent fixer'))
+  assert.match(agent.reason.split('\n')[0], /not valid: --agent is an option that the line must not have\.$/)
   const open = hook(dir, review('--delegation --total 0 --row "| a7'))
   assert.match(open.reason, /dispatch check: the line Check has a `"` with no end/)
   const usage = hook(dir, review('--delegation'))
   assert.equal(usage.decision, 'deny')
-  assert.match(usage.reason, /dispatch check: the line Check is not valid\. usage: node dispatch-check\.mjs/)
-  assert.doesNotMatch(usage.reason, /\n/)
-  assert.match(usage.reason, /"<row>"\] roles: /)
+  assert.equal(
+    usage.reason,
+    'flow-hook: dispatch refused: dispatch check: the line Check is not valid: --total is missing.\n' +
+      'A valid line for the role task-review: Check: --delegation --total <n> --row "<row>"',
+  )
+})
+test('a Check line with faults of both kinds names each fault and shows a valid line', () => {
+  const dir = state()
+  const call = {
+    subagent_type: 'implementer',
+    description: '#1956 x',
+    prompt: 'Role: implementer\nIssue: #1956\nCheck: --total x --issue-number 5\n',
+  }
+  const result = hook(dir, call)
+  assert.equal(result.decision, 'deny')
+  assert.equal(
+    result.reason,
+    'flow-hook: dispatch refused: dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.\n' +
+      'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
+  )
+  oneRow(dir, 'usage', result)
+})
+test('the valid line of a delegation role is the delegation form', () => {
+  const dir = state()
+  const call = {
+    subagent_type: 'general-purpose',
+    model: 'sonnet',
+    description: '#1956 x',
+    prompt: 'Role: diagnosis\nIssue: #1956\nCheck: --delegation --total x\n',
+  }
+  const reason = hook(dir, call).reason
+  assert.match(reason, /not valid: --total needs a number\.\n/)
+  assert.match(reason, /\nA valid line for the role diagnosis: Check: --delegation --total <n> --row "<row>"$/)
 })
 
 test('the hook gives the agent, the role, the model, the owner rule, and the issue to the check', () => {
@@ -300,7 +348,7 @@ test('an earlier refusal of the hook runs no check', () => {
   const dir = state()
   const result = hook(dir, review('--delegation --total 0 --row "| a7 | review |"', { model: 'opus' }))
   assert.equal(result.decision, 'deny')
-  assert.match(result.reason, /model opus is not permitted/)
+  assert.match(result.reason, /the role task-review \(from the agent task-review\) uses the model sonnet, not opus\./)
   assert.equal(readFileSync(join(dir, 'lead.md'), 'utf8'), SHEET)
 })
 

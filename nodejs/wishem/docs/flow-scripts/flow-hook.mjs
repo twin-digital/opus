@@ -37,6 +37,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { appendEvent, briefIssue, cachedMilestone, takeHandOff, textIssue, textPr } from './work-events.mjs'
+import { briefHead, checkLine } from './brief-head.mjs'
 import { appendFault } from './hook-faults.mjs'
 import { dispatchNote } from './work-fold.mjs'
 
@@ -186,11 +187,11 @@ let checkedMilestone
 const dispatchCheck = async (call, role, models) => {
   const brief = briefText(call.prompt)
   const found = /^[ \t]*Check:[ \t]*(.*)$/m.exec(brief)
+  const issue = briefIssue(brief) ?? textIssue(call.description)
   if (found === null)
     return {
       kind: 'usage',
-      refused:
-        'dispatch check: the brief has no line `Check: <counts>`. Give the options of dispatch-check.mjs for this dispatch in that line, for example `Check: --implementers 1 --total 4 --stability-running 0 --stability-ready 0 --row "<row>"`.',
+      refused: `dispatch check: the brief has no line Check. Start the brief with these lines:\n${briefHead(role, issue ?? '<n>')}`,
     }
   let words
   try {
@@ -198,16 +199,16 @@ const dispatchCheck = async (call, role, models) => {
   } catch {
     return { kind: 'usage', refused: 'dispatch check: the line Check has a `"` with no end.' }
   }
-  const given = HOOK_OPTIONS.find((name) => words.includes(name))
-  if (given !== undefined)
-    return {
-      kind: 'usage',
-      refused: `dispatch check: the line Check has ${given}. The hook gives ${HOOK_OPTIONS.slice(1).join(', ')}. Remove it.`,
-    }
-  const issue = briefIssue(brief) ?? textIssue(call.description)
-  const ownerRule = (await import('./role.mjs')).briefOwnerRule(call.prompt)
+  const { briefOwnerRule } = await import('./role.mjs')
+  const ownerRule = briefOwnerRule(call.prompt)
+  const kept = []
+  for (let at = 0; at < words.length; at += 1) {
+    if (HOOK_OPTIONS.includes(words[at])) {
+      if (words[at + 1] !== undefined && !words[at + 1].startsWith('--')) at += 1
+    } else kept.push(words[at])
+  }
   const argv = [
-    ...words,
+    ...kept,
     '--role',
     role,
     '--model',
@@ -216,7 +217,21 @@ const dispatchCheck = async (call, role, models) => {
     ...(issue === undefined ? [] : ['--issue-number', String(issue)]),
     ...(issue !== undefined && words.includes('--row') ? ['--issue', String(issue)] : []),
   ]
-  const { output, code, milestone } = (await import('./dispatch-check.mjs')).dispatch(argv, { shadowLog: true })
+  const { argvFaults, dispatch } = await import('./dispatch-check.mjs')
+  const faults = [
+    ...HOOK_OPTIONS.filter((name) => words.includes(name)).map((name) =>
+      name === '--agent' ?
+        '--agent is an option that the line must not have'
+      : `${name} is an option that the hook gives or that the line must not have`,
+    ),
+    ...argvFaults(argv),
+  ]
+  if (faults.length > 0)
+    return {
+      kind: 'usage',
+      refused: `dispatch check: the line Check is not valid: ${faults.join('; ')}.\nA valid line for the role ${role}: ${checkLine(role)}`,
+    }
+  const { output, code, milestone } = dispatch(argv, { shadowLog: true })
   checkedMilestone = milestone
   if (code === 0) return { line: `dispatch check: ${output}` }
   return {
@@ -259,7 +274,8 @@ const decide = async (input) => {
       'correct',
       'the file control/hold exists. Start no agent until the owner or the concierge removes the hold.',
     )
-  const { AGENT_ROLES, ROLE_MODELS, briefOwnerRule, dispatchRole, modelFault, roleFault } = await import('./role.mjs')
+  const { AGENT_ROLES, ROLE_MODELS, briefOwnerRule, dispatchRole, modelFault, roleFault, roleSource } =
+    await import('./role.mjs')
   const call = input.tool_input
   if (typeof call?.prompt !== 'string') throw new Error('the tool input has no prompt')
   const who = { agent: call.subagent_type, brief: call.prompt }
@@ -273,7 +289,7 @@ const decide = async (input) => {
         `the call gives no model. Give \`model\` on the Agent call (role ${role}: ${ROLE_MODELS[role].join(', ')}).`,
       )
   } else {
-    const wrong = modelFault(role, String(call.model), briefOwnerRule(call.prompt))
+    const wrong = modelFault(role, String(call.model), briefOwnerRule(call.prompt), roleSource(who))
     if (wrong !== null) return refuse('usage', wrong)
   }
   pending = GATE_ROLES[role] ?? null
