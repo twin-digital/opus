@@ -47,6 +47,29 @@ const RETRO_EVERY_HOURS = 8
 const RETRO_LOOKBACK_DAYS = 14
 const PERIOD_END = /^\*\*Period end:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)/m
 
+// Prints `RESOURCE LOG STALE <minutes>` when the last line of resources.csv is older than stops.maxLogAgeMinutes.
+// It reads control/limits.json itself: the copy of the resume hook has no limits.mjs.
+// WISHEM_NOW (an ISO time) sets the clock. Only a test sets it.
+const maxLogAge = () => {
+  try {
+    const value = JSON.parse(readFileSync(join(STATE_DIR, 'control/limits.json'), 'utf8')).stops?.maxLogAgeMinutes
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
+  } catch {}
+  return 3
+}
+const logAgeMinutes = () => {
+  try {
+    const lines = readFileSync(join(STATE_DIR, 'resources.csv'), 'utf8').split('\n').filter(Boolean)
+    const time = Date.parse(lines.length > 1 ? lines.at(-1).split(',')[0] : '')
+    const age = (Date.parse(process.env.WISHEM_NOW ?? '') || Date.now()) - time
+    return Number.isFinite(age) && age > maxLogAge() * 60_000 ? Math.floor(age / 60_000) : null
+  } catch {
+    return null
+  }
+}
+const stale = logAgeMinutes()
+if (stale !== null) console.log(`RESOURCE LOG STALE ${stale}`)
+
 // The `**Period end:**` line of the newest retrospective comment on Process notes is the one record of that time.
 section('Retrospective')
 const since = new Date(Date.now() - RETRO_LOOKBACK_DAYS * 24 * HOUR_MS).toISOString()

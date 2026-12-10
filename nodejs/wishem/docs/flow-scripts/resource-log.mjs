@@ -15,6 +15,27 @@ import { dirname, join } from 'node:path'
 import { STATE_DIR as dir } from './state-dir.mjs'
 
 const out = join(dir, 'resources.csv')
+// The reason of each stop goes to resource-log.out: a signal, or the error.
+const reason = (text) => {
+  try {
+    appendFileSync(join(dir, 'resource-log.out'), `${new Date().toISOString()} resource-log stopped: ${text}\n`)
+  } catch {}
+}
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(signal, () => {
+    reason(signal)
+    process.exit(128)
+  })
+}
+process.on('uncaughtException', (error) => {
+  reason(
+    `error: ${String(error.stack ?? error)
+      .split('\n')
+      .slice(0, 2)
+      .join(' ')}`,
+  )
+  process.exit(1)
+})
 // WISHEM_CGROUP_DIR sets the cgroup folder. Only a test sets it.
 const CG = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
 const LOCKS = [

@@ -1,7 +1,7 @@
 // Usage: node --test resource-log.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -93,4 +93,35 @@ test('each pressure column holds the value of its file, line, and window', async
     mem_psi_some60: '3.60',
     mem_psi_full60: '4.60',
   })
+})
+
+/** Starts the logger, waits for its log file, and returns the child, the state folder, and the exit promise. */
+const startLogger = async (env = {}) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  const child = spawn(process.execPath, [script], {
+    env: { ...process.env, WISHEM_STATE_DIR: state, ...env },
+    stdio: 'ignore',
+  })
+  started.push(child)
+  const exit = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal })))
+  const end = Date.now() + 20_000
+  while (!existsSync(join(state, 'resources.csv')) && Date.now() < end)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  return { child, exit, out: join(state, 'resource-log.out') }
+}
+
+test('a signal that stops the logger gives its name in resource-log.out', async () => {
+  const { child, exit, out } = await startLogger()
+  child.kill('SIGTERM')
+  const result = await Promise.race([exit, new Promise((_, no) => setTimeout(() => no(new Error('no exit')), 15_000))])
+  assert.notEqual(result.signal, 'SIGKILL')
+  assert.match(readFileSync(out, 'utf8'), /^\S+ resource-log stopped: SIGTERM$/m)
+})
+
+test('an error that stops the logger gives its message in resource-log.out', async () => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  const { exit, out } = await startLogger({ WISHEM_CGROUP_DIR: cgroup })
+  const result = await Promise.race([exit, new Promise((_, no) => setTimeout(() => no(new Error('no exit')), 15_000))])
+  assert.notEqual(result.code, 0)
+  assert.match(readFileSync(out, 'utf8'), /^\S+ resource-log stopped: error: .*cpu\.stat/m)
 })

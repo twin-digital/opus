@@ -287,6 +287,8 @@ const decide = async (input) => {
   // The due lines and the mail are for the lead agent, not for a subagent that starts an agent.
   if (input.agent_id === undefined) {
     lines.push(...(await import('./due.mjs')).dueLines(true))
+    const logger = (await import('./logger-check.mjs')).ensureLogger()
+    if (logger !== '') lines.push(logger)
     const mail = (await import('./mail-lib.mjs')).mailLine('lead')
     if (mail !== '') lines.push(mail)
   }
