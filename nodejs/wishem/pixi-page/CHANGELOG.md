@@ -1,5 +1,44 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.4
+
+### Patch Changes
+
+- fc7daed: Update the Wishem dependencies for the read paths of the sides.
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 7df1742: A script whose prop map names a missing field waits in place of a fault.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- a03146d: Update the Wishem dependencies for the input map.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- 857b47f: Updated for the restart fixes of the workbench script process.
+- 3601685: fix(wishem): remove the package callout after an install with a restart and a rewind
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 80ea38b: A task can call `eachImage` to run a step on each image of a list.
+- 6e830b6: The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start. `call-tools.ts` waits 40 seconds for an input of a construct.
+- 8fddd46: A restart of `play` clears a `reloadError` when the scripts equal the version of the part `update`.
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-clock@0.1.3
+  - @thrashplay/wishem-renderer-pixi@0.3.1
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.1.3
 
 ### Patch Changes
