@@ -42,8 +42,23 @@ test('verdict D3.3: a different session releases the claim', () => {
   assert.equal(verdict(claim({ session: 'S1' }), facts(), { current: undefined }).verdict, 'live')
 })
 
-test('verdict D3.4: a claim with no agent id releases after the grace time', () => {
+test('verdict D3.4: a claim with no agent id and no open parent releases after the grace time', () => {
   assert.deepEqual(verdict(claim({ id: null }), undefined), { verdict: 'release', why: 'no log' })
+  assert.deepEqual(verdict(claim({ id: null, parent: 'P' }), undefined, { openClaims: [] }), {
+    verdict: 'release',
+    why: 'no log',
+  })
+})
+
+test('verdict D3.4: a claim with no agent id and an open parent takes the verdict of the log of the parent', () => {
+  const child = claim({ id: null, parent: 'P' })
+  const openClaims = [claim({ id: 'P' })]
+  const of = (parentFacts) => verdict(child, undefined, { openClaims, parentFacts })
+  assert.deepEqual(of(facts()), { verdict: 'live', why: null })
+  assert.deepEqual(of(facts({ unread: true })), { verdict: 'unread', why: null })
+  assert.deepEqual(of(facts({ ended: true })), { verdict: 'release', why: 'no log' })
+  assert.deepEqual(of({ found: false }), { verdict: 'release', why: 'no log' })
+  assert.deepEqual(of(undefined), { verdict: 'release', why: 'no log' })
 })
 
 test('verdict D3.5 to D3.8: no log releases, an unread log keeps, an ended log releases, else live', () => {

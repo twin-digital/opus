@@ -2,8 +2,8 @@
 // A claim is an agent that a `dispatched` event opened and no `returned` event closed (work-fold.mjs).
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
-import { claimVerdict, logFacts } from './claim-check.mjs'
-import { loadFolded, NO_EVENT_GRACE_MS } from './work-fold.mjs'
+import { claimFacts, claimVerdict, logFacts } from './claim-check.mjs'
+import { loadFolded } from './work-fold.mjs'
 
 // The cap of each slot kind. The total counts each claim except a claim of the milestone slot (#1072).
 const KINDS = [
@@ -31,11 +31,15 @@ export const capacity = (limits, claims) =>
  * `facts(id)` gives the log facts of an agent. `current` is the current session of the lead, or `undefined`.
  */
 export const liveClaims = (claims, { now = Date.now(), facts = logFacts, current } = {}) =>
-  claims.filter((claim) => {
-    const young = now - Date.parse(claim.since) <= NO_EVENT_GRACE_MS
-    const mine = claim.id && !young ? facts(claim.id) : undefined
-    return claimVerdict(claim, { facts: mine, current, openClaims: claims, now }).verdict !== 'release'
-  })
+  claims.filter(
+    (claim) =>
+      claimVerdict(claim, {
+        ...claimFacts(claim, { facts, openClaims: claims, now }),
+        current,
+        openClaims: claims,
+        now,
+      }).verdict !== 'release',
+  )
 
 /** Returns the open claims of the event files in `dir` (`<state folder>/work`). */
 export const openClaims = (dir = join(STATE_DIR, 'work')) => loadFolded(dir).state.agents

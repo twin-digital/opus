@@ -179,3 +179,73 @@ test('reconcile: a reopen is held for 10 minutes and is not released in the same
   assert.deepEqual(s.written, [])
   assert.equal(s.state().agents[0].id, 'G')
 })
+
+test('reconcile: a child dispatched in the same second as the release opens the claim again', (t) => {
+  const s = setup(t, { R: fact({ ended: true }) })
+  released(s)
+  s.put(30, { ev: 'dispatched', issue: 5, agent: 'C1', parent: 'R', slot: 'implementation' })
+  s.run()
+  assert.deepEqual(
+    s.written.filter((e) => e.ev === 'dispatched').map((e) => [e.agent, e.why]),
+    [['R', 'child event']],
+  )
+})
+
+test('reconcile: a claim with no agent id and no tool_use_id is skipped, and the claims after it are reconciled', (t) => {
+  const s = setup(t, { A1: fact({ ended: true }) })
+  s.put(30, { ev: 'dispatched', issue: 5 })
+  s.put(20, { ev: 'dispatched', issue: 6, agent: 'A1', slot: 'implementation', session: 'S1' })
+  const result = s.run()
+  assert.deepEqual(s.written, [{ ev: 'returned', agent: 'A1', why: 'log ended', by: 'reconcile' }])
+  assert.equal(result.error, null)
+})
+
+test('reconcile: a fault of one append does not stop the pass, and the first fault is returned', () => {
+  const state = {
+    leadSession: 'S1',
+    released: [],
+    parents: {},
+    agents: ['A1', 'A2', 'A3'].map((id) => ({ id, since: iso(30), session: 'S1', tool_use_id: null })),
+  }
+  const written = []
+  const result = reconcile(state, {
+    now: NOW,
+    facts: () => fact({ ended: true }),
+    append: (fields) => {
+      if (fields.agent === 'A1') throw new Error('disk one')
+      if (fields.agent === 'A2') throw new Error('disk two')
+      written.push(fields.agent)
+    },
+  })
+  assert.deepEqual(written, ['A3'])
+  assert.equal(result.error, 'disk one')
+  assert.equal(result.released.length, 1)
+})
+
+test('reconcile: a foreground child that ended normally gives no release by reconcile', (t) => {
+  const s = setup(t)
+  lead(s.put)
+  s.put(25, { ev: 'dispatched', issue: 5, tool_use_id: 'X', parent: 'L', slot: 'implementation', session: 'S1' })
+  s.put(24, { ev: 'returned', agent: 'C1', by: 'subagent-stop-hook' })
+  s.put(23, { ev: 'dispatched', issue: 5, agent: 'C1', tool_use_id: 'X', parent: 'L', session: 'S1' })
+  s.table.L = fact()
+  s.run()
+  assert.deepEqual(s.written, [])
+  assert.deepEqual(
+    s.state().agents.map((claim) => claim.id),
+    ['L'],
+  )
+})
+
+test('reconcile: a claim with no agent id under an open parent follows the log of the parent', (t) => {
+  const s = setup(t, { P: fact(), Q: fact({ ended: true }) })
+  for (const id of ['P', 'Q'])
+    s.put(60, { ev: 'dispatched', issue: 5, agent: id, role: 'sublead', parent: null, session: 'S1' })
+  s.put(30, { ev: 'dispatched', issue: 5, tool_use_id: 'under-live', parent: 'P', session: 'S1' })
+  s.put(30, { ev: 'dispatched', issue: 6, tool_use_id: 'under-ended', parent: 'Q', session: 'S1' })
+  s.run()
+  assert.deepEqual(
+    s.written.map((e) => [e.tool_use_id ?? e.agent, e.why]),
+    [['under-ended', 'no log']],
+  )
+})

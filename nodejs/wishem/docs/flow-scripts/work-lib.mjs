@@ -453,6 +453,7 @@ export const buildSnapshot = async ({
           facts,
           append: (fields) => appendEventTo(dir, fields, new Date(now)),
         })
+        eventsError = reconciled.error ?? eventsError
       } catch (error) {
         eventsError = String(error.message).split('\n')[0]
       }

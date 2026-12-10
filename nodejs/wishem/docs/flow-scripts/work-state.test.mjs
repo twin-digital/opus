@@ -26,14 +26,14 @@ const store = (dir, value) => {
   writeFileSync(join(dir, 'work', 'state.json'), JSON.stringify(value))
 }
 
-test('work-state lines: with the default max, at most 11 lines (the SLOTS line is one of them)', () => {
+test('work-state lines: with the default max, at most 10 lines (the SLOTS line is one of them)', () => {
   const dir = fresh()
   store(dir, snapshot(15))
   const lines = run(dir, 'work-state.mjs', ['lines']).out.split('\n')
-  assert.equal(lines.length, 11)
+  assert.equal(lines.length, 10)
   assert.match(lines[0], /^WORK \(0 min old\): 15 issues in work, 0 active, 15 flagged/)
   assert.equal(lines[1], 'SLOTS: not built')
-  assert.equal(lines[10], '- 8 more flagged: node work-state.mjs lines --max 100')
+  assert.equal(lines[9], '- 9 more flagged: node work-state.mjs lines --max 100')
 })
 
 test('work-state lines: --max sets the number of flagged lines, and no snapshot gives one line', () => {

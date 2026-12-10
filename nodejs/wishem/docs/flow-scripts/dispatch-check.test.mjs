@@ -913,6 +913,16 @@ test('shadow: a phantom claim is not counted', () => {
   assert.equal(result.mismatches.length > 0, false)
 })
 
+test('shadow: a claim of another session than the current session is not counted', () => {
+  const other = { ...held('implementation', 'o'), since: '2026-12-01T05:00:00Z', session: 'S2' }
+  const result = run(['--implementers', '0', '--total', '0'], {
+    claims: () => [other],
+    currentSession: () => 'S1',
+    facts: () => ({ found: true, session: 'S2', mtimeMs: NOW, ended: false, unread: false }),
+  })
+  assert.equal(result.mismatches.length, 0)
+})
+
 test('shadow: a fault of the slot record or of the log write does not change the answer', () => {
   const unreadable = run(base, {
     claims: () => {

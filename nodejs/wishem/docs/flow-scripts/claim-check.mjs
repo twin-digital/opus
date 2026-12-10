@@ -73,19 +73,36 @@ export const logFacts = (id, root = process.env.WISHEM_PROJECTS_DIR ?? join(home
 }
 
 /**
+ * The log facts that `claimVerdict` needs for a claim: `{ facts, parentFacts }`. A claim of 10 minutes or less needs none.
+ * A claim with an id needs its own log, a claim with no id and an open parent needs the log of the parent.
+ */
+export const claimFacts = (claim, { facts, openClaims, now }) => {
+  if (now - Date.parse(claim.since) <= NO_EVENT_GRACE_MS) return {}
+  if (claim.id) return { facts: facts(claim.id) }
+  if (claim.parent && openClaims.some((other) => other.id === claim.parent)) return { parentFacts: facts(claim.parent) }
+  return {}
+}
+
+/**
  * The verdict of one claim: `{ verdict: 'live' | 'unread' | 'release', why }`. The first rule that fits applies:
  * 1. an age of 10 minutes or less: live. 2. an open child claim: live. 3. a session that is not the current
- * session: release. 4. no agent id: release. 5. no log: release. 6. an unread log: unread (the claim stays).
- * 7. an ended log: release. 8. live.
- * `facts` are the log facts of the claim, `current` is the current session, `openClaims` are all open claims.
+ * session: release. 4. no agent id: with a parent that is an open claim, the verdict of the log of the parent
+ * (live, unread, or release `no log`); with no open parent, release `no log`. 5. no log: release. 6. an unread log:
+ * unread (the claim stays). 7. an ended log: release. 8. live.
+ * `facts` are the log facts of the claim, `parentFacts` the log facts of its parent, `current` is the current session,
+ * `openClaims` are all open claims.
  */
-export const claimVerdict = (claim, { facts, current, openClaims = [], now = Date.now() }) => {
+export const claimVerdict = (claim, { facts, parentFacts, current, openClaims = [], now = Date.now() }) => {
   const result = (verdict, why = null) => ({ verdict, why })
   if (now - Date.parse(claim.since) <= NO_EVENT_GRACE_MS) return result('live')
   if (claim.id && openClaims.some((other) => other.parent === claim.id)) return result('live')
   const session = claim.session ?? facts?.session
   if (session && current && session !== current) return result('release', 'other session')
-  if (!claim.id) return result('release', 'no log')
+  if (!claim.id) {
+    if (!claim.parent || !openClaims.some((other) => other.id === claim.parent)) return result('release', 'no log')
+    if (!parentFacts?.found || parentFacts.ended) return result('release', 'no log')
+    return result(parentFacts.unread ? 'unread' : 'live')
+  }
   if (!facts?.found) return result('release', 'no log')
   if (facts.unread) return result('unread')
   if (facts.ended) return result('release', 'log ended')

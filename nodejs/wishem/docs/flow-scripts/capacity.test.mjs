@@ -73,7 +73,24 @@ test('liveClaims keeps a live or unread claim and drops an ended, a lost, a no-i
   )
 })
 
-test('liveClaims keeps a silent claim for hours: the 2-hour rule is gone', () => {
+test('liveClaims: a no-id claim of 30 minutes follows the log of its open parent', () => {
+  const since = '2026-12-09T11:30:00Z'
+  const table = { P: fact(), Q: fact({ ended: true }) }
+  const claims = [
+    claim('implementation', 'P', { since }),
+    claim('implementation', 'Q', { since }),
+    { ...claim('implementation'), id: null, parent: 'P', tool_use_id: 'x1', since },
+    { ...claim('implementation'), id: null, parent: 'Q', tool_use_id: 'x2', since },
+    { ...claim('implementation'), id: null, parent: 'Z', tool_use_id: 'x3', since },
+  ]
+  const kept = liveClaims(claims, { now: NOW, facts: factsOf(table), current: 'S1' })
+  assert.deepEqual(
+    kept.map((entry) => entry.tool_use_id ?? entry.id),
+    ['P', 'Q', 'x1'],
+  )
+})
+
+test('liveClaims keeps a silent claim for hours', () => {
   const kept = liveClaims([claim('fable', 'a', { since: '2026-12-09T01:00:00Z' })], {
     now: NOW,
     facts: () => fact({ mtimeMs: NOW - 10 * HOUR }),

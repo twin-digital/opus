@@ -196,6 +196,57 @@ const run = (extra = []) => [
   ...extra,
 ]
 
+test('emptyState has the keys that foldEvents keeps', () => {
+  assert.deepEqual(Object.keys(emptyState()).sort(), [
+    'agents',
+    'issues',
+    'leadSession',
+    'parents',
+    'released',
+    'reopens',
+    'returnedIds',
+    'through',
+  ])
+  assert.deepEqual(emptyState().reopens, [])
+  assert.deepEqual(emptyState().returnedIds, {})
+})
+
+test('foldEvents: the foreground order dispatched (no agent), returned, dispatched (agent) leaves no open claim', () => {
+  const state = foldEvents(emptyState(), [
+    ev(1, { ev: 'dispatched', issue: 5, tool_use_id: 'X', role: 'implementer', slot: 'implementation' }),
+    ev(0.9, { ev: 'returned', agent: 'A', by: 'subagent-stop-hook' }),
+    ev(0.8, { ev: 'dispatched', issue: 5, agent: 'A', tool_use_id: 'X', by: 'flow-hook' }),
+  ])
+  assert.deepEqual(state.agents, [])
+  assert.equal(state.released.length, 1)
+  assert.equal(state.released[0].id, 'A')
+  assert.equal(state.released[0].by, 'subagent-stop-hook')
+  assert.equal(state.released[0].at, at(0.9))
+  assert.deepEqual(state.returnedIds, {})
+  assert.equal(state.issues[5].lastReturnedAt, Date.parse(at(0.9)))
+})
+
+test('foldEvents: a returned id closes one dispatch only, a later dispatch of the agent opens a claim', () => {
+  const state = foldEvents(emptyState(), [
+    ev(3, { ev: 'returned', agent: 'A', by: 'subagent-stop-hook' }),
+    ev(2, { ev: 'dispatched', issue: 5, agent: 'A', by: 'flow-hook' }),
+    ev(1, { ev: 'dispatched', issue: 5, agent: 'A', by: 'reconcile' }),
+  ])
+  assert.deepEqual(
+    state.agents.map((agent) => agent.id),
+    ['A'],
+  )
+  assert.deepEqual(state.released, [])
+})
+
+test('foldEvents: a returned id with no dispatch is dropped after 24 hours', () => {
+  const state = foldEvents(emptyState(), [
+    ev(30, { ev: 'returned', agent: 'A', by: 'subagent-stop-hook' }),
+    ev(0, { ev: 'paused', issue: 5 }),
+  ])
+  assert.deepEqual(state.returnedIds, {})
+})
+
 test('applyEvents: NO-EVENT needs a commit later than the last return plus 10 minutes, with no dispatch after the return', () => {
   assert.equal(noEvent(run(), NOW - (40 / 60) * H), false, 'a run of 4 hours with a commit inside the run')
   assert.equal(noEvent(run(), NOW - (25 / 60) * H), false, 'a commit 5 minutes after the return')

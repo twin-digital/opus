@@ -1,7 +1,8 @@
 // The work events in the snapshot (design: work-status-design.md, sections 3.4 to 3.6).
 // `foldEvents` turns event lines into a state: the running agents, and for each issue the `next` text, the pause,
 // the wait, the block, and the land. `loadFolded` reads `baseline.json` and the event files that are newer than it.
-// The state also keeps `released` (the claims that a `returned` event closed in the last 24 hours), `parents`, `reopens`, and `leadSession`.
+// The state also keeps `released` (the claims that a `returned` event closed in the last 24 hours), `returnedIds` (the `returned` events that
+// closed no claim, by agent), `parents`, `reopens`, and `leadSession`.
 // `foldDaily` folds the event files of earlier days into the baseline, and moves old files to `archive/`.
 // `applyEvents` adds the stage, the agents, and the flags to the issues of the snapshot. A derived fact wins over an event.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -22,6 +23,8 @@ export const emptyState = () => ({
   agents: [],
   issues: {},
   released: [],
+  returnedIds: {},
+  reopens: [],
   parents: {},
   leadSession: null,
 })
@@ -85,6 +88,7 @@ export const foldEvents = (base, events) => {
   state.parents ??= {}
   state.leadSession ??= null
   state.reopens ??= []
+  state.returnedIds ??= {}
   const sorted = events
     .map((event, at) => ({ event, at }))
     .sort((a, b) => Date.parse(a.event.t) - Date.parse(b.event.t) || a.at - b.at)
@@ -123,6 +127,14 @@ export const foldEvents = (base, events) => {
           since: event.t,
         })
       }
+      const early = event.agent === undefined ? undefined : state.returnedIds[event.agent]
+      if (early) {
+        const at = state.agents.findIndex((agent) => agent.id === event.agent)
+        issueOf(state, state.agents[at].issue).lastReturnedAt = Date.parse(early.t)
+        state.released.push({ ...state.agents[at], at: early.t, by: early.by, why: early.why })
+        state.agents.splice(at, 1)
+        delete state.returnedIds[event.agent]
+      }
       if (event.next !== undefined) issue.next = event.next
       issue.lastDispatchMs = ms
     } else if (event.ev === 'returned') {
@@ -134,6 +146,8 @@ export const foldEvents = (base, events) => {
       if (done) {
         issueOf(state, done.issue).lastReturnedAt = ms
         state.released.push({ ...done, at: event.t, by: event.by, why: event.why ?? null })
+      } else if (event.agent !== undefined) {
+        state.returnedIds[event.agent] = { t: event.t, by: event.by, why: event.why ?? null }
       }
       state.agents = state.agents.filter(
         (agent) =>
@@ -160,6 +174,9 @@ export const foldEvents = (base, events) => {
     const newest = Date.parse(sorted.at(-1).event.t)
     state.released = state.released.filter((entry) => newest - Date.parse(entry.at) <= RELEASED_MS)
     state.reopens = state.reopens.filter((time) => newest - Date.parse(time) <= RELEASED_MS)
+    state.returnedIds = Object.fromEntries(
+      Object.entries(state.returnedIds).filter(([, entry]) => newest - Date.parse(entry.t) <= RELEASED_MS),
+    )
     const kept = new Set([...state.agents, ...state.released].map((claim) => claim.id))
     state.parents = Object.fromEntries(Object.entries(state.parents).filter(([id]) => kept.has(id)))
   }

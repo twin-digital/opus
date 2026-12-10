@@ -1,8 +1,7 @@
 // The reconcile: one pass that makes the open claims of the work state true to the agent logs.
 // It reopens a released claim that shows life, and it releases a claim that the claim check names (claim-check.mjs).
 // It writes `dispatched` (reopen) and `returned` events with `by: "reconcile"`. The caller folds the events again.
-import { claimVerdict } from './claim-check.mjs'
-import { NO_EVENT_GRACE_MS } from './work-fold.mjs'
+import { claimFacts, claimVerdict } from './claim-check.mjs'
 
 const REOPEN_FIELDS = ['issue', 'milestone', 'slot', 'parent', 'session', 'role', 'model', 'tool_use_id']
 
@@ -23,13 +22,24 @@ const reopenWhy = (released, state, facts) => {
 
 /**
  * Reopens, then releases. `state` is the folded state. `facts(id)` gives the log facts of an agent, `append(fields)`
- * writes one event line. Returns `{ released, reopened, unread }`: the claims that this pass released or reopened,
- * and the claims that stay with an unreadable log.
+ * writes one event line. Returns `{ released, reopened, unread, error }`: the claims that this pass released or
+ * reopened, the claims that stay with an unreadable log, and the message of the first fault of `append`, or `null`.
+ * A fault of one `append` does not stop the pass.
  */
 export const reconcile = (state, { now = Date.now(), facts, append }) => {
   const reopened = []
   const released = []
   const unread = []
+  let error = null
+  const write = (fields) => {
+    try {
+      append(fields)
+      return true
+    } catch (fault) {
+      error ??= String(fault.message).split('\n')[0]
+      return false
+    }
+  }
   for (const entry of state.released) {
     if (!entry.id) continue
     const why = reopenWhy(entry, state, facts)
@@ -37,24 +47,21 @@ export const reconcile = (state, { now = Date.now(), facts, append }) => {
     const fields = Object.fromEntries(
       REOPEN_FIELDS.filter((key) => entry[key] !== null && entry[key] !== undefined).map((key) => [key, entry[key]]),
     )
-    append({ ev: 'dispatched', ...fields, agent: entry.id, why, by: 'reconcile' })
-    reopened.push(entry)
+    if (write({ ev: 'dispatched', ...fields, agent: entry.id, why, by: 'reconcile' })) reopened.push(entry)
   }
   const current = state.leadSession ?? undefined
   for (const claim of state.agents) {
     if (!claim.id && !claim.tool_use_id) continue
-    const young = now - Date.parse(claim.since) <= NO_EVENT_GRACE_MS
-    const log = claim.id && !young ? facts(claim.id) : undefined
-    const { verdict, why } = claimVerdict(claim, { facts: log, current, openClaims: state.agents, now })
+    const { verdict, why } = claimVerdict(claim, {
+      ...claimFacts(claim, { facts, openClaims: state.agents, now }),
+      current,
+      openClaims: state.agents,
+      now,
+    })
     if (verdict === 'unread') unread.push(claim)
     if (verdict !== 'release') continue
-    append({
-      ev: 'returned',
-      ...(claim.id ? { agent: claim.id } : { tool_use_id: claim.tool_use_id }),
-      why,
-      by: 'reconcile',
-    })
-    released.push(claim)
+    const ids = claim.id ? { agent: claim.id } : { tool_use_id: claim.tool_use_id }
+    if (write({ ev: 'returned', ...ids, why, by: 'reconcile' })) released.push(claim)
   }
-  return { released, reopened, unread }
+  return { released, reopened, unread, error }
 }
