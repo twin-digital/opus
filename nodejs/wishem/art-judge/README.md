@@ -51,7 +51,7 @@ Exit codes: 0 when the run is complete (also when a floor fails), 1 for a fault 
 ### The files
 
 - `result.json` holds the judge version, the names and sha256 of the input files, the ignored files, the measures of each slot in manifest order, the set measures, the floors, and the totals. `totals.s` and `totals.rating` are `null`. It holds no time and no absolute path.
-- `sheet.png` is the contact sheet: one cell of 72 by 72 pixels for each sprite in manifest order, 4 cells in a row. Each cell shows the background image, tiled from its top-left. The sprite has the largest whole factor up to 4 that fits in 64 pixels, and is centred. A pixel with alpha 0 shows the background. A missing slot gives a cell of background only.
+- `sheet.png` is the contact sheet: one cell of 72 by 72 pixels for each sprite in manifest order, 4 cells in a row. Each cell shows the background image, tiled from its top-left. All sprites have one factor: the largest whole factor up to 4 at which the largest sprite of the set fits in 64 pixels. Each sprite is centred. A pixel with alpha 0 shows the background. A missing slot gives a cell of background only.
 
 ### The judge version
 
@@ -209,7 +209,7 @@ The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) h
 
    ```
    $ FAKE_CLAUDE_STATE=/tmp/aj/state.json WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js health --repeats 2 --samples 3 --levels 0,2,4 --out /tmp/aj/health
-   rank stability 1.00 · H spread 0 · noise S 0.99, rating 139.65 · judge h2-85a7984bfbdc
+   rank stability 1.00 · H spread 0 · noise S 0.67, rating 139.65 · judge h2-85a7984bfbdc
    wrote /tmp/aj/health/health.json
    ```
 
@@ -221,6 +221,6 @@ The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) h
    wrote /tmp/aj/j2/result.json and /tmp/aj/j2/sheet.png
    $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js compare /tmp/aj/j1/result.json /tmp/aj/j2/result.json --health /tmp/aj/health/health.json
    H total: no change (+0.00)
-   S total: no change (+0.0, noise 1.0)
+   S total: no change (+0.0, noise 0.7)
    Rating: not compared (no value)
    ```

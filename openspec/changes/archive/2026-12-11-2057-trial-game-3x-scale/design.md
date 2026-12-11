@@ -99,7 +99,7 @@ The users are the agents of the trial. Run each step from the root of the reposi
 
 1. Run `pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /tmp/t2057/copy`. Expected: the command prints `/tmp/t2057/copy`. The file `asset-slots.json` of the copy lists `player-ship` with `"width": 48` and `"height": 48`.
 2. Run `node --input-type=module -e "import {readFileSync, readdirSync} from 'node:fs'; const d = '/tmp/t2057/copy/product/model/assets'; for (const f of readdirSync(d).sort()) { const b = readFileSync(d + '/' + f); console.log(f, b.readUInt32BE(16) + ' x ' + b.readUInt32BE(20)) }"`. Expected: each file has the size of its slot, for example `background.png 448 x 512` and `player-shot.png 4 x 16`.
-3. Run `wishem test /tmp/t2057/copy` with the workbench of the checkout. Expected: the nine kept play-tests pass.
+3. Run `node nodejs/wishem/command/bin/wishem.js test --product /tmp/t2057/copy/product/model --product-scripts /tmp/t2057/copy/product/scripts --tests /tmp/t2057/copy/product/tests` from the root of the repository, after `pnpm --filter '@thrashplay/wishem...' build`. Expected: the nine kept play-tests pass.
 4. Run `measure` of the art judge on the copy:
 
    ```
@@ -110,7 +110,7 @@ The users are the agents of the trial. Run each step from the root of the reposi
 
    Expected: in `result.json`, the `size` of each slot has `width` and `height` equal to `expected`, for example `{ "width": 48, "height": 48, "expected": { "width": 48, "height": 48 } }` for `player-ship`.
 
-5. Start the workbench on the copy, press `Run`, select the stage, and play with the arrow keys and Space. Expected: the stage is 448 x 512 screen pixels. The ship moves, a shot rises, a shot removes an enemy and a shield block, and the formation steps and drops.
+5. Start the workbench on the copy, press `Run`, select the stage, and play with the arrow keys and Space. Use a window of 2600 x 1600 pixels or more: the workbench scales the stage down to fit a smaller window. Expected: the stage is 448 x 512 screen pixels. The ship moves, a shot rises, a shot removes an enemy and a shield block, and the formation steps and drops.
 6. Save a PNG file of 48 x 48 in a new colour over `product/model/assets/enemy-b.png` of the copy while the workbench runs. Expected: only the enemies of the middle row change.
 
 ## Risks / Trade-offs
