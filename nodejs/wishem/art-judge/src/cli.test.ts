@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -141,7 +141,7 @@ describe('wishem-art-judge measure', () => {
       const first = await run(args(good, m0), STEPS_3_TO_5.wait)
       expect(first.code).toBe(0)
       const lines = first.stdout.trimEnd().split('\n')
-      expect(lines[0]).toMatch(/^floors pass · H \d+\.\d{2} · judge h1-[0-9a-f]{12}$/)
+      expect(lines[0]).toMatch(/^floors pass · H \d+\.\d{2} · judge h2-[0-9a-f]{12}$/)
       expect(lines[1]).toBe(`wrote ${m0}/result.json and ${m0}/sheet.png`)
 
       const m0b = join(folder, 'm0b')
@@ -177,7 +177,7 @@ describe('wishem-art-judge measure', () => {
       const off = await writeSet('off', { inside: '#ff00ff' })
       const result = await run(args(off, join(folder, 'off-out')), SHORT.wait)
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 8 slots\) · H \d+\.\d{2} · judge h1-/)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 8 slots\) · H \d+\.\d{2} · judge h2-/)
     },
     SHORT.timeout,
   )
@@ -257,7 +257,7 @@ describe('wishem-art-judge judge', () => {
       expect(result.stderr).toBe('')
       expect(result.code).toBe(0)
       expect(result.stdout.split('\n')[0]).toMatch(
-        /^floors pass · H \d+\.\d{2} · S \d+\.\d{2} · judge h1-[0-9a-f]{12}$/,
+        /^floors pass · H \d+\.\d{2} · S \d+\.\d{2} · judge h2-[0-9a-f]{12}$/,
       )
       const json = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as Scored
       const sprites = Object.entries(json.s.sprites)
@@ -286,7 +286,7 @@ describe('wishem-art-judge judge', () => {
       const empty = join(folder, 'empty-path')
       await mkdir(empty, { recursive: true })
       const out = join(folder, 'none-out')
-      const result = await run(judgeArgs(good, out, ['--no-pairwise']), SHORT.wait, {
+      const result = await run(judgeArgs(good, out), SHORT.wait, {
         PATH: empty,
         WISHEM_ART_JUDGE_CLAUDE: '',
       })
@@ -295,5 +295,77 @@ describe('wishem-art-judge judge', () => {
       expect(existsSync(join(out, 'result.json'))).toBe(false)
     },
     SHORT.timeout,
+  )
+})
+
+const anchorsArgs = (out: string) => ['anchors', '--manifest', MANIFEST, '--brief', BRIEF, '--out', out]
+
+describe('wishem-art-judge anchors', () => {
+  it(
+    'writes 5 levels of 10 files, equal in two runs, with level 0 above the floors and level 4 below',
+    async () => {
+      folder = folder === '' ? await mkdtemp(join(tmpdir(), 'art-judge-cli-')) : folder
+      const first = join(folder, 'ladder')
+      const second = join(folder, 'ladder-b')
+      const result = await run(anchorsArgs(first), STEPS_3_TO_5.wait)
+      expect(result.stderr).toBe('')
+      expect(result.code).toBe(0)
+      expect((await run(anchorsArgs(second), STEPS_3_TO_5.wait)).code).toBe(0)
+      for (let level = 0; level < 5; level++) {
+        const files = (await readdir(join(first, `level-${level}`))).sort()
+        expect(files).toEqual(slots.map((slot) => `${slot.name}.png`).sort())
+        for (const file of files) {
+          expect(await readFile(join(second, `level-${level}`, file))).toEqual(
+            await readFile(join(first, `level-${level}`, file)),
+          )
+        }
+      }
+
+      const m0 = await run(args(join(first, 'level-0'), join(folder, 'ladder-m0')), STEPS_3_TO_5.wait)
+      expect(m0.code).toBe(0)
+      expect(m0.stdout.split('\n')[0]).toMatch(/^floors pass · H /)
+      const m4 = await run(args(join(first, 'level-4'), join(folder, 'ladder-m4')), STEPS_3_TO_5.wait)
+      expect(m4.code).toBe(0)
+      expect(m4.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: \d+ slots?, grid: \d+ slots?/)
+    },
+    STEPS_3_TO_5.timeout,
+  )
+
+  it(
+    'exits with 2 when an option is missing',
+    async () => {
+      const result = await run(['anchors', '--manifest', MANIFEST], SHORT.wait)
+      expect(result.code).toBe(2)
+      expect(result.stderr).toContain('anchors needs')
+    },
+    SHORT.timeout,
+  )
+})
+
+describe('wishem-art-judge judge with the pairwise part', () => {
+  it(
+    'rates the level 0 set at 1750 or more with the fake command',
+    async () => {
+      folder = folder === '' ? await mkdtemp(join(tmpdir(), 'art-judge-cli-')) : folder
+      const ladder = join(folder, 'rated-ladder')
+      expect((await run(anchorsArgs(ladder), STEPS_3_TO_5.wait)).code).toBe(0)
+      const out = join(folder, 'j-rated')
+      const result = await run(judgeArgs(join(ladder, 'level-0'), out, ['--samples', '3']), STEP_7.wait, {
+        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+      })
+      expect(result.stderr).toBe('')
+      expect(result.code).toBe(0)
+      expect(result.stdout.split('\n')[0]).toMatch(
+        /^floors pass · H \d+\.\d{2} · S \d+\.\d{2} · rating \d+ · judge h2-[0-9a-f]{12}$/,
+      )
+      const json = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as Scored & {
+        s: { comparisons: { level: number; answers: string[]; score: number }[] }
+      }
+      expect(json.totals.rating).toBeGreaterThanOrEqual(1750)
+      expect(json.s.comparisons).toHaveLength(5)
+      expect(json.s.errors).toEqual([])
+      expect(Object.keys(json.s)).toEqual(['sprites', 'set', 'seed', 'comparisons', 'errors'])
+    },
+    STEP_7.timeout,
   )
 })

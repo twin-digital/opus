@@ -67,9 +67,9 @@ Read: D10, D11, D14, "Interfaces"; spec wishem/asset-trial/art-judge "The compar
 Files: `$PKG/src/ladder.ts`, `$PKG/src/ladder.test.ts`, `$PKG/src/pairwise.ts`, `$PKG/src/pairwise.test.ts`, `$PKG/src/version.ts`, `$PKG/src/cli.ts`, `$PKG/src/cli.test.ts`, `$PKG/README.md`, `.changeset/2003-05-art-judge-ladder.md`
 Interfaces: consumes `ModelRunner`, `renderSheet`, `measure`; produces `generateLadder`, `rateAgainstLadder`, `fitRating`, the verb `anchors`, and the pairwise part of `judge` (`totals.rating`, `s.comparisons`).
 
-- [ ] 6.1 Write failing tests: two `generateLadder` calls give equal bytes; level 0 of the fixture passes each floor; level 4 fails the palette and grid floors; the `measure` H total falls from level 0 to level 4; `fitRating` gives 1500 for all ties with the level 1500 only, and at least 1750 for the spec scenario "A set equal to the top anchor"; two different answers of one pair give a tie; an invalid answer gives a tie. `cli.test.ts`: steps 2 and 3 of "The test guide", and step 7 with the rating. Verify they fail.
-- [ ] 6.2 Implement D10, D11, the `anchors` verb, and the pairwise part of `judge`. Verify the tests of 6.1 pass.
-- [ ] 6.3 Add the README section "The anchor ladder". Add changeset `2003-05` (art-judge, minor). Verify the build, type check, lint, and tests of the package pass, and the 5 runs of `cli.test.ts`.
+- [x] 6.1 Write failing tests: two `generateLadder` calls give equal bytes; level 0 of the fixture passes each floor; level 4 fails the palette and grid floors; the `measure` H total falls from level 0 to level 4; `fitRating` gives 1500 for all ties with the level 1500 only, and at least 1750 for the spec scenario "A set equal to the top anchor"; two different answers of one pair give a tie; an invalid answer gives a tie. `cli.test.ts`: steps 2 and 3 of "The test guide", and step 7 with the rating. Verify they fail.
+- [x] 6.2 Implement D10, D11, the `anchors` verb, and the pairwise part of `judge`. Verify the tests of 6.1 pass.
+- [x] 6.3 Add the README section "The anchor ladder". Add changeset `2003-05` (art-judge, minor). Verify the build, type check, lint, and tests of the package pass, and the 5 runs of `cli.test.ts`.
 
 ## Task 7: The health check and the compare
 

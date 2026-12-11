@@ -3,7 +3,9 @@ import { parseArgs } from 'node:util'
 import { scoreAbsolute } from './absolute.js'
 import { ClaudeMissingError } from './errors.js'
 import { InputError, readBrief, readManifest, readSet } from './inputs.js'
+import { generateLadder, writeLadder } from './ladder.js'
 import { measure } from './measure.js'
+import { rateAgainstLadder } from './pairwise.js'
 import { loadPack } from './pack.js'
 import { buildResult, hashFile, writeOutput } from './result.js'
 import type { JudgeResult } from './result.js'
@@ -12,7 +14,8 @@ import { renderSheet } from './sheet.js'
 
 const USAGE = `usage:
   wishem-art-judge measure --set <dir> --manifest <file> --brief <file> --out <dir>
-  wishem-art-judge judge   --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]`
+  wishem-art-judge judge   --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]
+  wishem-art-judge anchors --manifest <file> --brief <file> --out <dir>`
 
 class UsageError extends Error {}
 
@@ -45,7 +48,8 @@ const summary = (result: JudgeResult) => {
       'floors pass'
     : `floors fail (${failed.map(([floor, names]) => `${floor}: ${plural(names.length)}`).join(', ')})`
   const score = result.totals.s === null ? '' : ` · S ${result.totals.s.toFixed(2)}`
-  return `${floors} · H ${result.totals.h.toFixed(2)}${score} · judge ${result.judgeVersion}`
+  const rating = result.totals.rating === null ? '' : ` · rating ${Math.round(result.totals.rating)}`
+  return `${floors} · H ${result.totals.h.toFixed(2)}${score}${rating} · judge ${result.judgeVersion}`
 }
 
 type Values = Record<string, string | boolean | undefined>
@@ -81,31 +85,44 @@ const runSet = async (verb: string, values: Values, withModel: boolean) => {
   sha256[basename(manifest)] = await hashFile(manifest)
   sha256[basename(brief)] = await hashFile(brief)
   const sheet = renderSheet({ images, slots, brief: briefValue })
+  const runner = createClaudeRunner()
+  const used = samples > 0 ? { ...pack, samples } : pack
   const s =
     withModel ?
-      await scoreAbsolute({
-        runner: createClaudeRunner(),
-        pack: samples > 0 ? { ...pack, samples } : pack,
-        rubric,
+      await scoreAbsolute({ runner, pack: used, rubric, brief: briefValue, slots, images, sheet, seed })
+    : null
+  const pairwise =
+    withModel && values['no-pairwise'] !== true ?
+      await rateAgainstLadder({
+        runner,
+        pack: used,
         brief: briefValue,
-        slots,
-        images,
         sheet,
-        seed,
+        ladder: generateLadder(briefValue, slots),
+        slots,
       })
     : null
-  if (withModel && values['no-pairwise'] !== true) {
-    throw new UsageError('judge needs --no-pairwise: the rating against the anchors is not available')
-  }
   const result = buildResult({
     judgeVersion,
     input: { set: present, manifest: basename(manifest), brief: basename(brief), sha256 },
     ignored,
     h,
     s,
+    pairwise,
   })
   await writeOutput(out, result, sheet)
   process.stdout.write(`${summary(result)}\nwrote ${join(out, 'result.json')} and ${join(out, 'sheet.png')}\n`)
+}
+
+const runAnchors = async (values: Values) => {
+  const { manifest, brief, out } = values
+  if (typeof manifest !== 'string' || typeof brief !== 'string' || typeof out !== 'string') {
+    throw new UsageError('anchors needs --manifest, --brief, and --out')
+  }
+  const slots = await readManifest(manifest)
+  const briefValue = await readBrief(brief, slots)
+  await writeLadder(out, generateLadder(briefValue, slots))
+  process.stdout.write(`wrote level-0 to level-4 with ${slots.length} files each in ${out}\n`)
 }
 
 const main = async (argv: string[]) => {
@@ -116,6 +133,10 @@ const main = async (argv: string[]) => {
   }
   if (positionals.length === 1 && positionals[0] === 'judge') {
     await runSet('judge', values, true)
+    return
+  }
+  if (positionals.length === 1 && positionals[0] === 'anchors') {
+    await runAnchors(values)
     return
   }
   throw new UsageError(positionals.length === 0 ? 'no command' : `unknown command ${positionals.join(' ')}`)

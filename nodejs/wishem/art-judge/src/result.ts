@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { PartS } from './absolute.js'
 import { totalS } from './absolute.js'
 import type { HResult } from './measure.js'
+import type { Comparison } from './pairwise.js'
 import type { Image } from './png.js'
 import { writePng } from './png.js'
 
@@ -18,11 +19,11 @@ export interface JudgeResult {
   set: HResult['set']
   floors: HResult['floors']
   totals: { h: number; s: number | null; rating: number | null }
-  s: PartS | null
+  s: (PartS & { comparisons: Comparison[] }) | null
 }
 
 /**
- * Makes the result of a run. With no `s` (a `measure` run), Part S is `null`.
+ * Makes the result of a run. With no `s` (a `measure` run), Part S is `null`. With no `pairwise` (`--no-pairwise`), the rating is `null` and `comparisons` is empty.
  */
 export const buildResult = ({
   judgeVersion,
@@ -30,12 +31,14 @@ export const buildResult = ({
   ignored,
   h,
   s = null,
+  pairwise = null,
 }: {
   judgeVersion: string
   input: JudgeResult['input']
   ignored: string[]
   h: HResult
   s?: PartS | null
+  pairwise?: { rating: number; comparisons: Comparison[]; errors: string[] } | null
 }): JudgeResult => ({
   judgeVersion,
   input: { set: input.set, manifest: input.manifest, brief: input.brief, sha256: input.sha256 },
@@ -43,8 +46,17 @@ export const buildResult = ({
   slots: h.slots,
   set: h.set,
   floors: h.floors,
-  totals: { h: h.h, s: s === null ? null : totalS(s), rating: null },
-  s,
+  totals: { h: h.h, s: s === null ? null : totalS(s), rating: pairwise?.rating ?? null },
+  s:
+    s === null ? null : (
+      {
+        sprites: s.sprites,
+        set: s.set,
+        seed: s.seed,
+        comparisons: pairwise?.comparisons ?? [],
+        errors: [...s.errors, ...(pairwise?.errors ?? [])],
+      }
+    ),
 })
 
 /**

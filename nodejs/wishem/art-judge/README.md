@@ -40,7 +40,7 @@ Run it from the root of the repository after `pnpm --filter @thrashplay/wishem-a
 
 ```
 $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js measure --set /tmp/aj/set --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --out /tmp/aj/out
-floors pass · H 89.99 · judge h1-85a7984bfbdc
+floors pass · H 89.99 · judge h2-85a7984bfbdc
 wrote /tmp/aj/out/result.json and /tmp/aj/out/sheet.png
 ```
 
@@ -65,7 +65,7 @@ The `judge` command runs Part H and Part S. Part S asks a model to score each sp
 wishem-art-judge judge --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]
 ```
 
-`--samples` replaces the number of samples of the judge pack. `--seed` (default 1) sets the order of the sprite requests. Use `--no-pairwise`: the rating against the anchor ladder is not available yet, and a run without this option ends with exit code 2.
+`--samples` replaces the number of samples of the judge pack. `--seed` (default 1) sets the order of the sprite requests. A run without `--no-pairwise` also rates the set against the anchor ladder (see "The anchor ladder"). `--no-pairwise` skips that part: `totals.rating` is `null` and `s.comparisons` is empty.
 
 The model runs through the Claude command (`claude -p`) with the model ID of `judge/judge.json` and the `Read` tool only. The repository holds no API key. Install Claude Code and log in with `claude` before the first run. When the command is not on the path, the `judge` command writes no result and ends with exit code 1.
 
@@ -81,8 +81,43 @@ The environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces the command `claude`
 
 ```
 $ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/set --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --out /tmp/aj/out
-floors pass · H 87.50 · S 95.00 · judge h1-85a7984bfbdc
+floors pass · H 87.50 · S 95.00 · judge h2-85a7984bfbdc
 wrote /tmp/aj/out/result.json and /tmp/aj/out/sheet.png
 ```
 
 `result.json` holds `s.sprites` and `s.set` (for each criterion a `mean` and an `sd`, and a `total` from 0 to 100 and the count `valid`), `s.seed`, and `s.errors`. `totals.s` is the mean of the totals that have a result.
+
+## The anchor ladder
+
+The anchor ladder is 5 generated sets of known damage. The `anchors` command writes them from the brief and the manifest. The same brief and manifest give the same files, byte for byte.
+
+```
+wishem-art-judge anchors --manifest <file> --brief <file> --out <dir>
+```
+
+```
+$ node nodejs/wishem/art-judge/bin/wishem-art-judge.js anchors --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --out /tmp/aj/ladder
+wrote level-0 to level-4 with 10 files each in /tmp/aj/ladder
+```
+
+The command writes `level-0/` to `level-4/`, each with one PNG file for each slot. The ratings are 2000, 1750, 1500, 1250, and 1000 for the levels 0 to 4.
+
+- Level 0 is a good set. Each sprite is a symmetric shape (a filled ellipse and 2 to 4 mirrored rectangles) in 3 shades of one palette hue, lit from the light of the brief, with a one-pixel outline in the darkest palette colour when the outline rule is `required`. The background is the darkest palette colour with single-pixel stars of the lightest. Each colour is a palette colour, so level 0 passes each floor.
+- Level 1 is level 0 with the palette broken: each colour moves 0.08 in OKLab `a` and `b`.
+- Level 2 is level 1 with noise: 5 % of the opaque pixels get a random colour of the image.
+- Level 3 is level 2 with blur and resample: a downscale by 2 with a box mean, then an upscale by 2 bilinear, alpha included.
+- Level 4 is level 3 with the outline removed (the boundary pixels become transparent) and the light flipped (the image mirrored in both axes).
+
+The ladder is part of the judge. A change of the generator raises the Part H version, and so the judge version.
+
+### The rating
+
+A run of `judge` without `--no-pairwise` compares the contact sheet of the set with the contact sheet of each anchor level. For each level and each round of `pairRounds` in the judge pack, the model sees the set as `a.png` and the anchor as `b.png`, and then the anchor as `a.png` and the set as `b.png`. It answers `{"better":"a"}` or `{"better":"b"}`. Two answers for the set are a win (1). Two answers for the anchor are a loss (0). Two different answers, and an answer that is not valid, are a tie (0.5).
+
+The rating is the value R in [600, 2400] where the sum of `score - 1 / (1 + 10^((anchor - R) / 400))` over the comparisons is 0, found by bisection to 0.01. `totals.rating` is R. `s.comparisons` has the level, the round, the two answers, and the score of each comparison. A run of the model that fails is an invalid answer, and its message is in `s.errors`.
+
+```
+$ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/ladder/level-0 --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --out /tmp/aj/out
+floors pass · H 73.33 · S 98.00 · rating 2108 · judge h2-85a7984bfbdc
+wrote /tmp/aj/out/result.json and /tmp/aj/out/sheet.png
+```
