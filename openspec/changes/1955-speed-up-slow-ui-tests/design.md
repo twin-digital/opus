@@ -38,7 +38,7 @@ See proposal.md "Why". The data below comes from the receipts of `check-change.m
 
 - No change of product code, of `.github/`, or of the screenshot tests (that is #1954).
 - No removal of an assertion, and no shorter hold point (a wait that proves that nothing changes).
-- No change of the 8 other shards of `workbench-app`, except the two specs of D4. The `tasks.*` specs keep one server for each test: each test needs a new tasks root with its own fixture, and `tasks.restart` and `tasks.milestone` restart the server. A shared server shares the task state (`tasks.json`). The measured start of the tasks server, from Task 1 data, is <n> s for each of the 10 starts.
+- No change of the 8 other shards of `workbench-app`, except the two specs of D4. The `tasks.*` specs keep one server for each test: each test needs a new tasks root with its own fixture, and `tasks.restart` and `tasks.milestone` restart the server. A shared server shares the task state (`tasks.json`). The start of the tasks server was not measured from the logs of the g19 shard.
 
 ## Decisions
 
@@ -65,7 +65,7 @@ See proposal.md "Why". The data below comes from the receipts of `check-change.m
 
 Task 3 starts only after #1954 is on `main`, and after a merge of `main` into the branch of this change. The order is in "Order with #1954".
 
-- The style-guide group of `UI_SPLITS` gets 3 shards in place of 12. The args and the env stay. With #1954 and D2, the expected test time is about 160 s in total, about 53 s for each shard, plus the start of the container.
+- The style-guide group of `UI_SPLITS` gets 4 shards in place of 12: with 3 shards, shard 1 took 118.1 s (receipt `97fa9780-ec7507701aaf`), more than 90 s. With 4 shards the times are 81, 58, 49, and 37 s (receipt `112b619b-9da567690f05`). The args and the env stay.
 - The check: in the receipt of the run of Task 3, `ui-times.mjs --receipt <key>` shows each style-guide shard. When a shard is longer than 90 s, the count is 4, and the check runs again. The count goes in the table and in the docs.
 - Playwright makes the split (`--shard`). The table holds no list of tests.
 - The tests of `check-change.test.mjs` that name the 20 parts (`g1of20` to `g20of20`, `--shard=<n>/12`) change to the new count. Item "Long `test:ui`" of `docs/flow/scripts.md` gives the new count.

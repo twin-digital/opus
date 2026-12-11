@@ -31,7 +31,7 @@ Read: design.md "Context", D3, "Order with #1954", D1
 Files: `nodejs/wishem/docs/flow-scripts/check-change.mjs` (the table `UI_SPLITS`), `nodejs/wishem/docs/flow-scripts/check-change.test.mjs`, `nodejs/wishem/docs/flow/scripts.md` (item "Long `test:ui`")
 
 - [x] 3.1 Check that #1954 is on `main` and that `main` is merged into the branch. If not, stop and report to the sublead.
-- [x] 3.2 Change the tests of `check-change.test.mjs` that name the parts of `workbench-app` to 3 style-guide shards (11 parts: `g1of11` to `g11of11`). Run them and record the failing run.
+- [x] 3.2 Change the tests of `check-change.test.mjs` that name the parts of `workbench-app` to 3 style-guide shards (11 parts: `g1of11` to `g11of11`); 3.4 set the count to 4 (12 parts). Run them and record the failing run.
 - [x] 3.3 Set the style-guide shards of `UI_SPLITS` to 3. Run `node --test nodejs/wishem/docs/flow-scripts/check-change.test.mjs` through `heavy.mjs` until it passes.
 - [x] 3.4 With the one UI test run, run `check-change.mjs run --ui --packages @thrashplay/wishem-workbench-app` (run it again after exit code 3). Run `ui-times.mjs --receipt <key>`. When a style-guide shard is longer than 90 s, set the count to 4, update the tests, and run again. Put the shard times in the report.
 - [x] 3.5 Update item "Long `test:ui`" of `docs/flow/scripts.md` with the count. Run Prettier on the changed files.
