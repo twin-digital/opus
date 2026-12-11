@@ -1355,6 +1355,11 @@ When the name with no spaces at its ends is empty, the store SHALL clear each `N
 - **WHEN** `ring` has no `Name` field, and the store gets `set-asset-name` for `ring` with the name `` and no `ids`
 - **THEN** the hub accepts the input, and the part is the same object as before
 
+#### Scenario: A Name value of spaces
+
+- **WHEN** the only `Name` field of `ring` holds `   `, and the store gets `set-asset-name` for `ring` with the name ``
+- **THEN** the hub accepts the input, the `Name` field holds no value, and the part is a new object
+
 ### Requirement: The store refuses a name input that it cannot apply
 
 The store SHALL refuse `set-asset-name`, and the part SHALL be the same object as before, when the payload is not an object, when `asset` is not a string, when no asset has the ID, when `name` is not a string, when `ids` is present and is not an object, when the input must add a thing and `ids` has no string for its ID, when the type `Name` has no `Name` field (the store adds no second type with the label `Name`), and when the model after the input is not correct.
@@ -1388,6 +1393,15 @@ The store SHALL refuse `set-asset-name`, and the part SHALL be the same object a
 
 - **WHEN** the store gets `set-asset-name` that must add the type `Name`, and `ids.componentType` is `Name`
 - **THEN** the store refuses the input with a problem of the validation that names the prefix `ct_`
+
+### Requirement: The store refuses a type ID that exists in a name input
+
+When `set-asset-name` must add the type `Name`, and a component type of the model has the ID `ids.componentType`, the store SHALL refuse the input with one problem `A component type has the ID "<ID>"` at the path `payload`, `ids`, `componentType`. The part SHALL be the same object as before.
+
+#### Scenario: A type ID that exists
+
+- **WHEN** the model has no type `Name`, the asset `ring` has no `Name` field, and the store gets `set-asset-name` for `ring` with the name `Gold ring` and an `ids.componentType` that the type `Image` has
+- **THEN** the store refuses the input with one problem `A component type has the ID "<ID>"` at the path `payload`, `ids`, `componentType`, and the part is the same object as before
 
 ### Requirement: A removal with clear clears each use of the asset
 
