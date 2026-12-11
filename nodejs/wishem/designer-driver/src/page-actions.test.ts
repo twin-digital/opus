@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clickProblem, replyResult } from './page-actions.js'
+import { clickProblem, countShownErrors, replyResult, scopeProblem, scopeSelector } from './page-actions.js'
 
 describe('replyResult', () => {
   const base = { text: 'Describe it', reply: 'One sentence.', now: new Date('2026-12-11T10:00:00.000Z') }
@@ -48,5 +48,37 @@ describe('clickProblem', () => {
 
   it('gives no problem for one enabled control', () => {
     expect(clickProblem('Run', [{ enabled: true }])).toBeUndefined()
+  })
+})
+
+describe('countShownErrors', () => {
+  const root = (visible: boolean[]) => ({
+    querySelectorAll: (selector: string) =>
+      selector === 'aside [data-shown-error]' ? visible.map((v) => ({ checkVisibility: () => v })) : [],
+  })
+
+  it('counts only the visible elements', () => {
+    expect(countShownErrors({ dockSelector: 'aside', root: root([false, true, true]) })).toBe(2)
+  })
+
+  it('counts 0 when each element is hidden', () => {
+    expect(countShownErrors({ dockSelector: 'aside', root: root([false]) })).toBe(0)
+  })
+})
+
+describe('scopeSelector', () => {
+  it('escapes the double quote and the backslash', () => {
+    expect(scopeSelector('a"b\\c')).toBe('[aria-label="a\\"b\\\\c"]')
+  })
+})
+
+describe('scopeProblem', () => {
+  it('says how many elements have the name', () => {
+    expect(scopeProblem('Panel', 2)).toBe('click: 2 elements have the name "Panel"')
+  })
+
+  it('gives no problem for 0 or 1 element', () => {
+    expect(scopeProblem('Panel', 0)).toBeUndefined()
+    expect(scopeProblem('Panel', 1)).toBeUndefined()
   })
 })

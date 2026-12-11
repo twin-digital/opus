@@ -77,7 +77,35 @@ const number = (body: object, key: string): number | undefined => {
 }
 
 const turnCount = (page: Page) => page.locator(`${DOCK} [aria-label="Conversation"] > *`).count()
-const errorCount = (page: Page) => page.locator(`${DOCK} [data-shown-error]:visible`).count()
+
+interface ErrorRoot {
+  querySelectorAll: (selector: string) => ArrayLike<{ checkVisibility: () => boolean }>
+}
+
+/**
+ * The count of visible refusal elements under the dock. The baseline and the wait of `wish` both run it in the page.
+ * The function holds no closure: Playwright serializes it. `root` is for tests.
+ */
+export const countShownErrors = (arg: { dockSelector: string; root?: ErrorRoot }): number => {
+  const root: ErrorRoot = arg.root ?? document
+  return Array.from(root.querySelectorAll(`${arg.dockSelector} [data-shown-error]`)).filter((el) =>
+    el.checkVisibility(),
+  ).length
+}
+
+/**
+ * The CSS selector of the element with the aria-label, with the backslash and the double quote escaped.
+ */
+export const scopeSelector = (name: string): string =>
+  `[aria-label="${name.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"]`
+
+/**
+ * The reason that `--in` does not give one scope, or `undefined` when the count is 0 or 1.
+ */
+export const scopeProblem = (name: string, count: number): string | undefined =>
+  count > 1 ? `click: ${String(count)} elements have the name "${name}"` : undefined
+
+const errorCount = (page: Page) => page.evaluate(countShownErrors, { dockSelector: DOCK })
 
 const isBusy = async (page: Page): Promise<boolean> =>
   (await page.locator(DOCK).getByRole('button', { name: 'Stop', exact: true }).count()) > 0 ||
@@ -127,9 +155,8 @@ export const createActions = (project: string): PageActions => {
       .then(() => 'started' as const)
     const refused = page
       .waitForFunction(
-        ({ dockSelector, errorsBefore }) =>
-          document.querySelectorAll(`${dockSelector} [data-shown-error]`).length > errorsBefore,
-        { dockSelector: DOCK, errorsBefore: errors },
+        `(${countShownErrors.toString()})(${JSON.stringify({ dockSelector: DOCK })}) > ${String(errors)}`,
+        undefined,
         { timeout: START_MS },
       )
       .then(() => 'refused' as const)
@@ -138,7 +165,7 @@ export const createActions = (project: string): PageActions => {
       return { exitCode: 0, out: 'wish: sent\n' }
     }
     if (outcome === 'refused') {
-      const shown = await dock.locator('[data-shown-error]').last().innerText({ timeout: LOCATOR_MS })
+      const shown = await dock.locator('[data-shown-error]:visible').last().innerText({ timeout: LOCATOR_MS })
       return fail('wish', shown.trim())
     }
     return fail('wish', 'the page did not start the wish')
@@ -175,8 +202,15 @@ export const createActions = (project: string): PageActions => {
   const click = async (page: Page, body: object): Promise<CallResult> => {
     const label = text(body, 'label')
     const scopeName = (body as { in?: unknown }).in
-    const scope =
-      typeof scopeName === 'string' ? page.locator(`[aria-label="${scopeName.replaceAll('"', '\\"')}"]`).first() : page
+    let scope: Locator | Page = page
+    if (typeof scopeName === 'string') {
+      const scopes = page.locator(scopeSelector(scopeName))
+      const problem = scopeProblem(scopeName, await scopes.count())
+      if (problem !== undefined) {
+        return { exitCode: 1, out: '', err: problem }
+      }
+      scope = scopes.first()
+    }
     const found: { locator: Locator; enabled: boolean }[] = []
     for (const role of ROLES) {
       const all = scope.getByRole(role, { name: label, exact: true })

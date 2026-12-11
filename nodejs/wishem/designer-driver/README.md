@@ -71,7 +71,7 @@ wishem-driver wish <text> [--project <folder>]
 wishem-driver wait-reply [--timeout <s>] [--project <folder>]
 ```
 
-`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. At the limit (default 900 s), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2.
+`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. At the limit (default 900 s), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once.
 
 ### The wish log
 
@@ -89,7 +89,7 @@ Each reply that `wait-reply` prints adds one JSON line to `<project>/.wishem/dri
 wishem-driver click <label> [--in <name>] [--project <folder>]
 ```
 
-`click` presses the one visible button, check box, radio button, tab, link, menu item, or switch whose accessible name is exactly the label. `--in <name>` limits the search to the element `[aria-label="<name>"]`. It then waits until the page has no `[aria-busy="true"]` element (at most 5 s) and prints `click: <label>`. With no match it prints `click: no control has the name "<label>"`. With more than one match it prints `click: <n> controls have the name "<label>"; use --in`. With a control that is not enabled it prints `click: the control "<label>" is not enabled`. Each of these ends with exit code 1.
+`click` presses the one visible button, check box, radio button, tab, link, menu item, or switch whose accessible name is exactly the label. `--in <name>` limits the search to the element `[aria-label="<name>"]`. It then waits until the page has no `[aria-busy="true"]` element (at most 5 s) and prints `click: <label>`. With no match it prints `click: no control has the name "<label>"`. With more than one match it prints `click: <n> controls have the name "<label>"; use --in`. With a control that is not enabled it prints `click: the control "<label>" is not enabled`. With `--in`, when more than one element has the name, it prints `click: <n> elements have the name "<name>"`. Each of these ends with exit code 1. The unit tests cover these messages. The UI test does not click a name with two matches or a control that is not enabled.
 
 ### Key
 
