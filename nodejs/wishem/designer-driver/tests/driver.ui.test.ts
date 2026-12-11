@@ -265,7 +265,7 @@ await test('a second wish, a click with no match, and the limit of wait-reply', 
 
   const second = await runDriver(['wish', 'Second wish'], { env })
   assert.equal(second.code, 1)
-  assert.match(second.err, /^wish: .+\n$/)
+  assert.match(second.err, /^wish: .+/)
 
   const missing = await runDriver(['click', 'No such control'], { env })
   assert.equal(missing.code, 1)

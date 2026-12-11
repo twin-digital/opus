@@ -151,7 +151,10 @@ export const makeTrial = async (fakeScript: object = { fixture: 'success' }): Pr
   trials.push(trial)
   mkdirSync(trial.bin, { recursive: true })
   await freshCopy(trial.copy)
-  writeFileSync(join(root, 'fake-claude.json'), JSON.stringify(fakeScript))
+  writeFileSync(
+    join(root, 'fake-claude.json'),
+    JSON.stringify({ record: join(root, 'fake-record.json'), ...fakeScript }),
+  )
   writeFileSync(join(trial.bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${FAKE_CLAUDE}" "$@"\n`)
   chmodSync(join(trial.bin, 'claude'), 0o755)
   return trial

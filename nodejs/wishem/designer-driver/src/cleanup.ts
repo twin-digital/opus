@@ -25,6 +25,33 @@ const signal = (pid: number, name: NodeJS.Signals, group = false) => {
   }
 }
 
+const containerExists = (name: string): boolean => {
+  try {
+    return execFileSync('docker', ['ps', '-a', '-q', '--filter', `name=^${name}$`], { encoding: 'utf8' }).trim() !== ''
+  } catch {
+    // Docker is not there.
+    return false
+  }
+}
+
+/**
+ * Removes a container and waits until Docker lists it no more (a removal that is already in progress fails the first call).
+ */
+const removeContainer = async (name: string, limitMs = 15_000): Promise<void> => {
+  const end = Date.now() + limitMs
+  do {
+    try {
+      execFileSync('docker', ['rm', '-f', name], { stdio: 'ignore' })
+    } catch {
+      // Docker has no such container, or the removal is in progress.
+    }
+    if (!containerExists(name)) {
+      return
+    }
+    await sleep(250)
+  } while (Date.now() < end)
+}
+
 export interface CleanupOptions {
   /**
    * Milliseconds that a live process of the session can take to end after SIGTERM. Default 20 000.
@@ -57,10 +84,6 @@ export const cleanupSession = async (project: string, { graceMs = 20_000 }: Clea
       signal(workbenchPid, 'SIGKILL', true)
     }
   }
-  try {
-    execFileSync('docker', ['rm', '-f', session?.container ?? containerName(project)], { stdio: 'ignore' })
-  } catch {
-    // Docker has no such container, or Docker is not there.
-  }
+  await removeContainer(session?.container ?? containerName(project))
   removeSession(project)
 }
