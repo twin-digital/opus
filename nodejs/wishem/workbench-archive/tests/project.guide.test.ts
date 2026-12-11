@@ -59,6 +59,7 @@ const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
 const IMAGE_TYPE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
+const POSITION_TYPE = 'ct_5994c154-8574-4b2e-a8ce-732c5d4c3159'
 const IMAGE_BYTES = 'fld_88820135-b958-4773-8066-73a2691fafa5'
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const ASSET_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
@@ -521,7 +522,7 @@ await test('the project of the installed workbench', async (t) => {
       ])
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
       assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
-      assert.deepEqual(definitionIds(reader), [IMAGE_TYPE])
+      assert.deepEqual(definitionIds(reader), [IMAGE_TYPE, POSITION_TYPE])
 
       // The agent writes the view Note into the project, and the list of the views has it.
       const installViews = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src', 'views')
@@ -625,6 +626,7 @@ await test('the project of the installed workbench', async (t) => {
       await stop(first)
       const definitionsFolder = join(project, 'product', 'model', 'definitions')
       await rm(join(definitionsFolder, `${IMAGE_TYPE}.json`))
+      await rm(join(definitionsFolder, `${POSITION_TYPE}.json`))
 
       const second = startWorkbench(project)
       const again = await addressesOf(second)
