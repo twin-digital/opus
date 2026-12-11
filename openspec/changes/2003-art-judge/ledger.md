@@ -15,6 +15,6 @@ UI tests: not run: UI run.
 | 3    | open                             |             |                             |
 | 4    | open                             |             |                             |
 | 5    | done (review fixed, re-review 0) | see git log | UI: not run: UI run         |
-| 6    | open                             |             |                             |
+| 6    | done (review fixed, re-review 0) | see git log | UI: not run: UI run         |
 | 7    | open                             |             |                             |
 | 8    | blocked by #2002                 |             | do only if #2002 is on main |

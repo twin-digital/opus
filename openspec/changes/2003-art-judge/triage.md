@@ -13,3 +13,6 @@ T5-M1 | M | scoring runs before the no-pairwise check | deferred | follow-up in 
 T5-M2 | M | cleanup assertion reads the wrong folder | deferred | follow-up in the minor log (R-042)
 T5-M3 | M | fake needs dist, no guard in runner test | deferred | follow-up in the minor log (R-042)
 T5-M4 | M | prompt carries more brief fields than the spec | deferred | follow-up in the minor log (R-042)
+T6-I1 | I | pairwise rating test limit under 3x run time | fixed | own limits 60 s and 48 s; re-review clean
+T6-M1 | M | five run results given with no duration or log | deferred | follow-up in the minor log (R-042)
+T6-M2 | M | pairwise makes 10 or more serial model calls, no note | deferred | follow-up in the minor log (R-042)
