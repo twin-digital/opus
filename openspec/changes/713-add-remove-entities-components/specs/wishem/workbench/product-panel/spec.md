@@ -140,7 +140,7 @@ While the input of `Create entity`, `Add component`, a remove button, or `Remove
 
 #### Scenario: A refused removal
 
-- **WHEN** a different client adds a reference to the entity after the check opens, and the designer presses `Remove`
+- **WHEN** the designer presses `Remove` of the check of an entity, and the store refuses the `remove-entity` input
 - **THEN** the check stays open and shows the alert `The entity is not removed.` with the problem of the store
 
 ### Requirement: The structure controls with no input port

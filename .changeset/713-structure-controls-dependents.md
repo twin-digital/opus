@@ -5,4 +5,4 @@
 '@thrashplay/wishem-three-renderers': patch
 ---
 
-Update the packages that depend on `@thrashplay/wishem-workbench-app`.
+Update the packages that depend on `@thrashplay/wishem-workbench-app` or `@thrashplay/wishem-ui`.
