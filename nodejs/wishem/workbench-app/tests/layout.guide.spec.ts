@@ -221,7 +221,8 @@ test('step 2: the layout survives a reload', async ({ page }) => {
     const widthHandle = handle(page, 'Panel width')
     await drag(page, widthHandle, 'x', 500 - (await valueOf(widthHandle)))
     await expect.poll(() => valueOf(widthHandle)).toBe(500)
-    for (const name of ['Packages', 'Settings']) {
+    // The server `--stage-fit` has no Packages panel.
+    for (const name of ['Settings']) {
       const fold = page.getByRole('button', { name: `Fold ${name}`, exact: true })
       const body = fold.getAttribute('aria-controls')
       await fold.click()
@@ -243,7 +244,6 @@ test('step 2: the layout survives a reload', async ({ page }) => {
     await larger(page).click()
     await expect(larger(page)).toHaveAttribute('aria-pressed', 'false')
     await expect.poll(async () => (await boxOf(left(page))).width).toBeCloseTo(500, 0)
-    await expect(page.getByRole('button', { name: 'Open Packages', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open Settings', exact: true })).toBeVisible()
   })
 })
