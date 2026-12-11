@@ -298,7 +298,7 @@ You can add these files while the workbench runs. The product panel and the list
 
 A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
 
-The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name starts with a letter and has only letters and digits. The code of the view uses only the names of the map. A change of a label does not change the map. A sidecar with no `props` entry gives an error.
+The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name starts with a letter and has only letters and digits. The code of the view uses only the names of the map. A change of a label does not change the map. While the workbench runs, it writes the prop map of each sidecar that has no `props` entry. It makes one name for each field, from the label of the field. It does not change a map that exists.
 
 ```json
 {
@@ -307,8 +307,6 @@ The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the
   "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }
 }
 ```
-
-The installed `wishem` command has no generator for the map. Write the map by hand until issue #733.
 
 ## Change a script while the construct runs
 

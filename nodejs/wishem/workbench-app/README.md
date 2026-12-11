@@ -15,20 +15,20 @@ The script starts one construct and the page server in one Node.js process. It p
 
 The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket at `/link` of the page address to the server of the construct, with the `Origin` header of the page. The Vite proxy also passes the paths below `/bytes/`, with the same rule. The Vite proxy passes no other path. The path `/constructs/<id>/link` has its own passage (see "Product constructs"). The page uses the client of the hub (`connectHub`) to open its link at `/link` on the origin of the page. The link has two subsystems: the output subsystem `page-<hex>` and the input subsystem `page-<hex>-input`. The client makes `<hex>` one time, and uses it for each link of the page load. It makes a new `<hex>` only after the hub refuses a link with `id-in-use`. The source of each input of the page is the ID of the input subsystem, so it is the same for the whole load. After each `welcome`, the client gives the two remote ports of the new link to `onPorts({ output, input })`. The page draws from `output`, and the views send inputs through `input`.
 
-| Option              | Default                                            | Meaning                                                              |
-| ------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
-| `--model`           | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                                    |
-| `--product`         | none                                               | The folder of a product model to mount.                              |
-| `--product-scripts` | none                                               | The folder of the scripts of the product.                            |
-| `--product-views`   | none                                               | The folder of the React views of the product.                        |
-| `--product-tests`   | none                                               | The folder of the kept play-tests of the product. Needs `--product`. |
-| `--port`            | `5173`                                             | The port of the page. `0`: the system selects.                       |
-| `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.                        |
-| `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files.                      |
-| `--no-view-types`   | off                                                | Do not keep the generated files current.                             |
-| `--scripts`         | `scripts/` of the base workbench (see below)       | The folder of the scripts of the workbench.                          |
-| `--no-scripts`      | off                                                | Run no script of the workbench.                                      |
-| `--sessions`        | none                                               | The folder of the session logs. With no folder, no log is written.   |
+| Option              | Default                                            | Meaning                                                                                                     |
+| ------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `--model`           | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                                                                           |
+| `--product`         | none                                               | The folder of a product model to mount.                                                                     |
+| `--product-scripts` | none                                               | The folder of the scripts of the product.                                                                   |
+| `--product-views`   | none                                               | The folder of the React views of the product.                                                               |
+| `--product-tests`   | none                                               | The folder of the kept play-tests of the product. Needs `--product`.                                        |
+| `--port`            | `5173`                                             | The port of the page. `0`: the system selects.                                                              |
+| `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.                                                               |
+| `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files.                                                             |
+| `--no-view-types`   | off                                                | Do not keep the generated files of the workbench views current. The prop maps of the product views stay on. |
+| `--scripts`         | `scripts/` of the base workbench (see below)       | The folder of the scripts of the workbench.                                                                 |
+| `--no-scripts`      | off                                                | Run no script of the workbench.                                                                             |
+| `--sessions`        | none                                               | The folder of the session logs. With no folder, no log is written.                                          |
 
 With `--product-tests`, the tool server also gets the folder as the tests folder of the product. A wish can then keep, list, read, run, and remove kept play-tests there, and one undo of the wish restores the files. `scripts/kept-play-test.e2e.test.ts` shows this with the scripted adapter and the built `wishem test` command (the package has `@thrashplay/wishem-command` as a development dependency).
 
@@ -175,7 +175,7 @@ The option `--product-views <folder>` names a folder of React views of the produ
 pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react
 ```
 
-While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. It reads the definitions of the store, because the storage subsystem writes each change of the definitions to the definition files. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
+While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. It reads the definitions of the store, because the storage subsystem writes each change of the definitions to the definition files. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--product` and `--product-views`, a second keeper does the same for the sidecars of the product views folder. It reads the definitions of the part `product`, writes only the prop maps, and starts each line with `wishem: product: `. It has no off option. With `--no-view-types`, the script writes no generated file of the workbench views, and the second keeper stays on.
 
 ### Bytes of an asset
 
