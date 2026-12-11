@@ -33,6 +33,6 @@ In the asset designer trial, a designer agent makes art only through the workben
 
 - New package `nodejs/wishem/designer-driver`. Dependencies: `@thrashplay/wishem-browser-server`, `@playwright/test` (catalog). Development dependencies: `@thrashplay/wishem` (the launcher of the checkout), `@thrashplay/wishem-trial-game` (the test project).
 - `nodejs/wishem/browser-server`: one optional field of `BrowserServerOptions`. The default container name does not change.
-- Registration of the new package: `.repo-kit.yml`, the root `README.md` list, `docs/architecture` (the layer "Checks and releases", the package table, the SVG files), `docs-check` (the tools that `@thrashplay/wishem` does not depend on), and `nodejs/wishem/CLAUDE.md`.
+- Registration of the new package: `.repo-kit.yml`, the root `README.md` list, `docs/architecture` (the layer "Checks and releases", the package table, the SVG files), the container diagram (the containers `Designer driver` and `Driver browser`, the store `Driver session files`, and their relationships), `docs-check` (the tools that `@thrashplay/wishem` does not depend on), and `nodejs/wishem/CLAUDE.md`.
 - No change to the workbench, the agent, or the trial game.
 - Separate changes: #2057 (the trial game at 3x scale) and #2059 (pin a trial to one commit). This change uses the trial game only through `freshCopy`.
