@@ -47,6 +47,11 @@ if (mode === 'garbage') {
   process.exit(0)
 }
 
+if (mode === 'pair-garbage' && prompt.includes('"better"')) {
+  answer('not json')
+  process.exit(0)
+}
+
 const line = (name) => new RegExp(`^${name}: (.*)$`, 'm').exec(prompt)?.[1]?.trim() ?? ''
 const palette = line('Palette')
   .split(',')

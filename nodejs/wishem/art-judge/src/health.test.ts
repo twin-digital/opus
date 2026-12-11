@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CRITERIA, spriteRequestImage } from './absolute.js'
-import { kendallTau, runHealth } from './health.js'
+import { PairwiseFailedError, kendallTau, runHealth } from './health.js'
 import { readBrief, readManifest } from './inputs.js'
 import type { Brief, Slot } from './inputs.js'
 import { generateLadder } from './ladder.js'
@@ -87,6 +87,28 @@ const health = () =>
   })
 
 describe('runHealth', () => {
+  it('throws PairwiseFailedError when a level has no valid pairwise answer', async () => {
+    const pairGarbage: ModelRunner = ({ prompt }) =>
+      Promise.resolve(
+        prompt.includes('"better"') ? 'not json' : (
+          JSON.stringify(Object.fromEntries(CRITERIA.map((name) => [name, 3])))
+        ),
+      )
+    const failure = runHealth({
+      runner: pairGarbage,
+      pack,
+      rubric: 'rubric',
+      brief,
+      slots,
+      ladder,
+      levels: [0],
+      repeats: 1,
+      judgeVersion: 'h2-test',
+    })
+    await expect(failure).rejects.toBeInstanceOf(PairwiseFailedError)
+    await expect(failure).rejects.toThrow('level 0, repeat 1')
+  })
+
   it('gives the spread of each level, a rank stability of 1, and the smallest differences of D12', async () => {
     const result = await health()
     expect(result.judgeVersion).toBe('h2-test')

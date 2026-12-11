@@ -76,7 +76,8 @@ const parseAnswer = (text: string): 'a' | 'b' | 'invalid' => {
 /**
  * Compares the sheet of the set with the sheet of each anchor, for each round of `pairRounds`, with the two
  * positions. One answer for the set and one for the anchor is a win (1) or a loss (0). Else the pair is a
- * tie (0.5), also for an invalid answer or a failed run. With no valid answer at all, the rating is `null`. A failed run puts its message in `errors`.
+ * tie (0.5), also for an invalid answer or a failed run. With no valid answer at all, the rating is `null`. A
+ * failed run puts its message in `errors`.
  * `ClaudeMissingError` passes through.
  */
 export const rateAgainstLadder = async ({

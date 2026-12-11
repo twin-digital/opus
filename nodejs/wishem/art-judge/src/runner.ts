@@ -38,11 +38,12 @@ const claudeArguments = (prompt: string, model: string) => [
 const killers = new Set<() => void>()
 const pending = new Set<Promise<unknown>>()
 
-/**
- * Stops each running model process (the whole group) and waits until each temporary folder is removed. Later requests fail at once.
- */
 let stopped = false
 
+/**
+ * Stops each running model process (the whole group) and waits until each temporary folder is removed. Later
+ * requests fail at once.
+ */
 export const stopModelRuns = async (): Promise<void> => {
   stopped = true
   for (const kill of killers) {

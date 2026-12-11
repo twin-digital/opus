@@ -147,4 +147,25 @@ describe('fake-claude quality', () => {
       LIMIT.timeout * 3,
     )
   })
+
+  describe('in the mode pair-garbage', () => {
+    it(
+      'answers a pair prompt with text that is not JSON and a one-image prompt with a score',
+      async () => {
+        const dir = join(folder, 'pair-garbage')
+        await exec('mkdir', ['-p', dir])
+        const image = spriteRequestImage(ladder.levels[0]?.images.get(slots[0]?.name ?? '') as Image, undefined)
+        await writeFile(join(dir, 'a.png'), writePng(image))
+        const env = { ...process.env, FAKE_CLAUDE_STATE: undefined, FAKE_CLAUDE_MODE: 'pair-garbage' }
+        const ask = async (text: string) => {
+          const { stdout } = await exec(FAKE, ['-p', text], { cwd: dir, timeout: LIMIT.wait, env })
+          return (JSON.parse(stdout.trim()) as { result: string }).result
+        }
+        expect(await ask('Palette: #000000\nAnswer with {"better":"a"} or {"better":"b"}.')).toBe('not json')
+        const score = JSON.parse(await ask('Palette: #000000\nScore the image.')) as Record<string, number>
+        expect(Object.keys(score).sort()).toEqual(['fit', 'form', 'mood', 'set', 'style'])
+      },
+      LIMIT.timeout,
+    )
+  })
 })

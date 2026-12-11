@@ -285,6 +285,24 @@ describe('wishem-art-judge judge', () => {
   )
 
   it(
+    'exits with 1 when the S total is valid and every pairwise answer is invalid',
+    async () => {
+      const good = await writeSet('pair-garbage')
+      const out = join(folder, 'j-pair-garbage')
+      const result = await run(judgeArgs(good, out, ['--samples', '3']), PAIRWISE.wait, {
+        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        FAKE_CLAUDE_MODE: 'pair-garbage',
+      })
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('no valid answer from the model')
+      const json = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as Scored
+      expect(typeof json.totals.s).toBe('number')
+      expect(json.totals.rating).toBeNull()
+    },
+    PAIRWISE.timeout,
+  )
+
+  it(
     'stops the model process and removes its folder on SIGINT',
     async () => {
       const good = await writeSet('interrupted')

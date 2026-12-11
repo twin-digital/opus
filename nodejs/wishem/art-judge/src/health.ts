@@ -27,6 +27,11 @@ export interface HealthResult {
  * Kendall tau-b of two lists of equal length. A tied pair counts 0 in the numerator, and the tie counts
  * in the denominator by the tau-b rule. With no pair that is not tied, the result is 0.
  */
+/**
+ * A level of the health run has no valid pairwise answer.
+ */
+export class PairwiseFailedError extends Error {}
+
 export const kendallTau = (xs: readonly number[], ys: readonly number[]): number => {
   let concordant = 0
   let discordant = 0
@@ -76,6 +81,7 @@ const pooled = (sets: readonly (readonly number[])[]) =>
 /**
  * Judges the selected levels of the ladder `repeats` times each, with the seed `repeat + 1`, and measures each
  * level two times. The order of the runs is by repeat, then by level. A total with no value counts 0.
+ * A level with no valid pairwise answer throws `PairwiseFailedError`.
  */
 export const runHealth = async ({
   runner,
@@ -110,7 +116,12 @@ export const runHealth = async ({
       const pairwise = await rateAgainstLadder({ runner, pack, brief, sheet, ladder, slots })
       const total = totalS(s) ?? 0
       totals.get(level)?.s.push(total)
-      totals.get(level)?.rating.push(pairwise.rating ?? 1500)
+      if (pairwise.rating === null) {
+        throw new PairwiseFailedError(
+          `level ${level}, repeat ${repeat + 1}: ${pairwise.errors.at(-1) ?? 'no valid answer'}`,
+        )
+      }
+      totals.get(level)?.rating.push(pairwise.rating)
       sOfLevels.push(total)
     }
     orders.push(sOfLevels)

@@ -6,7 +6,7 @@ import { scoreAbsolute } from './absolute.js'
 import { compareResults } from './compare.js'
 import type { Comparable, HealthNoise } from './compare.js'
 import { ClaudeMissingError } from './errors.js'
-import { runHealth } from './health.js'
+import { PairwiseFailedError, runHealth } from './health.js'
 import { InputError, readBrief, readManifest, readSet } from './inputs.js'
 import { generateLadder, writeLadder } from './ladder.js'
 import { measure } from './measure.js'
@@ -123,8 +123,8 @@ const runSet = async (verb: string, values: Values, withModel: boolean) => {
     s,
     pairwise,
   })
-  const unanswered =
-    withModel && result.totals.s === null && (values['no-pairwise'] === true || result.totals.rating === null)
+  const pairwiseFailed = withModel && values['no-pairwise'] !== true && result.totals.rating === null
+  const unanswered = pairwiseFailed || (withModel && values['no-pairwise'] === true && result.totals.s === null)
   if (unanswered && result.s !== null) {
     result.s.errors.push(NO_ANSWER)
   }
@@ -180,6 +180,11 @@ const runHealthVerb = async (values: Values) => {
     levels,
     repeats,
     judgeVersion,
+  }).catch((error: unknown) => {
+    if (error instanceof PairwiseFailedError) {
+      throw new ModelError(`${NO_ANSWER} in the pairwise part (${error.message}). No health.json is written.`)
+    }
+    throw error
   })
   await mkdir(out, { recursive: true })
   const file = join(out, 'health.json')

@@ -114,6 +114,22 @@ describe('wishem-art-judge health', () => {
   )
 
   it(
+    'exits with 1 and writes no health.json when a level has no valid pairwise answer',
+    async () => {
+      const out = join(folder, 'health-garbage')
+      const result = await run(
+        ['health', '--repeats', '1', '--samples', '1', '--levels', '0', '--out', out],
+        SHORT.wait * 2,
+        { WISHEM_ART_JUDGE_CLAUDE: FAKE, FAKE_CLAUDE_MODE: 'garbage' },
+      )
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('no valid answer from the model in the pairwise part (level 0, repeat 1')
+      expect(existsSync(join(out, 'health.json'))).toBe(false)
+    },
+    SHORT.timeout * 4,
+  )
+
+  it(
     'exits with 2 when --out is missing or --levels is wrong',
     async () => {
       const missing = await run(['health'], SHORT.wait)

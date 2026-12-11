@@ -77,7 +77,7 @@ The environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces the command `claude`
 
 - `FAKE_CLAUDE_SEED` (default 1) seeds the noise of the scores.
 - `FAKE_CLAUDE_STATE` is a file where it keeps the call count, and the arguments, folder, and files of each call.
-- `FAKE_CLAUDE_MODE` is `garbage` (the answer is `not json`), `fail` (exit code 3), or `echo`.
+- `FAKE_CLAUDE_MODE` is `garbage` (the answer is `not json`), `pair-garbage` (`not json` for a pair prompt, a score for a one-image prompt), `fail` (exit code 3), or `echo`.
 
 ```
 $ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/set --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --out /tmp/aj/out
@@ -131,6 +131,8 @@ wishem-art-judge health --out <dir> [--repeats n] [--samples n] [--levels 0,2,4]
 ```
 
 `--levels` (default `0,1,2,3,4`) selects the levels. `--samples` replaces the number of samples of the judge pack. A score needs 3 valid samples, so use `--samples 3` or more. The repeat `r` uses the seed `r + 1` for the order of the sprite requests.
+
+A level with no valid pairwise answer stops the run with exit code 1 and the message `no valid answer from the model in the pairwise part (level <n>, repeat <r>): <last error>`. The run writes no `health.json`.
 
 `health.json` has these keys:
 
