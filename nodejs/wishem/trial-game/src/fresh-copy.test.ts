@@ -1,0 +1,110 @@
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { afterEach, describe, expect, it } from 'vitest'
+import { freshCopy, projectFolder } from './index.js'
+
+const run = promisify(execFile)
+const SCRIPT = fileURLToPath(new URL('../scripts/fresh-copy.ts', import.meta.url))
+const folders: string[] = []
+
+const temporary = async (): Promise<string> => {
+  const folder = await mkdtemp(join(tmpdir(), 'trial-game-copy-'))
+  folders.push(folder)
+  return folder
+}
+
+/**
+ * The text of each file of a folder, by its path in the folder.
+ */
+const filesOf = async (folder: string): Promise<Record<string, string>> => {
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true })
+  const files = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+  return Object.fromEntries(
+    await Promise.all(
+      files.sort().map(async (file) => [relative(folder, file), (await readFile(file)).toString('base64')] as const),
+    ),
+  )
+}
+
+afterEach(async () => {
+  await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
+})
+
+describe('freshCopy', () => {
+  it('copies each file of the project to the folder and gives its absolute path', async () => {
+    const target = join(await temporary(), 'run-1')
+
+    expect(await freshCopy(target)).toBe(target)
+
+    const copied = await filesOf(target)
+    expect(Object.keys(copied)).toContain('asset-slots.json')
+    expect(Object.keys(copied)).toContain(join('product', 'model', 'state.json'))
+    expect(Object.keys(copied)).toContain(join('workbench', 'model', 'state.json'))
+    expect(copied).toEqual(await filesOf(projectFolder))
+  })
+
+  it('makes a new folder in the temporary folder when it gets no folder', async () => {
+    const target = await freshCopy()
+    folders.push(target)
+
+    expect(target.startsWith(join(tmpdir(), 'wishem-trial-game-'))).toBe(true)
+    expect(await filesOf(target)).toEqual(await filesOf(projectFolder))
+  })
+
+  it('gives two runs the same state: a change of one copy is not in the next copy', async () => {
+    const parent = await temporary()
+    const first = await freshCopy(join(parent, 'run-1'))
+    await writeFile(join(first, 'product', 'model', 'assets', 'player-ship.png'), 'changed')
+
+    const second = await freshCopy(join(parent, 'run-2'))
+
+    expect(await filesOf(second)).toEqual(await filesOf(projectFolder))
+  })
+
+  it('refuses a folder that is not empty, and changes no file of it', async () => {
+    const target = await temporary()
+    await writeFile(join(target, 'keep.txt'), 'keep')
+
+    await expect(freshCopy(target)).rejects.toThrow(`${target} exists and is not empty`)
+    expect(await filesOf(target)).toEqual({ 'keep.txt': Buffer.from('keep').toString('base64') })
+  })
+
+  it('copies no file that a run of the workbench leaves in the project', async () => {
+    const source = join(await temporary(), 'source')
+    await freshCopy(source)
+    for (const left of ['.wishem/blobs', 'node_modules/pkg', 'build/game', 'product/model/.wishem/blobs']) {
+      await mkdir(join(source, left), { recursive: true })
+      await writeFile(join(source, left, 'file'), 'left')
+    }
+    await writeFile(join(source, 'pnpm-lock.yaml'), 'left')
+    const target = join(await temporary(), 'run')
+
+    await freshCopy(target, source)
+
+    expect(await filesOf(target)).toEqual(await filesOf(projectFolder))
+  })
+})
+
+describe('The script fresh-copy', () => {
+  it('prints the absolute path of the new folder and nothing else', async () => {
+    const target = join(await temporary(), 'run-1')
+
+    const { stdout } = await run(process.execPath, [SCRIPT, target])
+
+    expect(stdout).toBe(`${target}\n`)
+    expect(await filesOf(target)).toEqual(await filesOf(projectFolder))
+  })
+
+  it('prints one line and ends with exit code 1 for a folder that is not empty', async () => {
+    const target = await temporary()
+    await writeFile(join(target, 'keep.txt'), 'keep')
+
+    const failed = await run(process.execPath, [SCRIPT, target]).catch((error: unknown) => error)
+
+    expect(failed).toMatchObject({ code: 1, stdout: '', stderr: `fresh-copy: ${target} exists and is not empty\n` })
+  })
+})

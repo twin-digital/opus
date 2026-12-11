@@ -120,7 +120,11 @@ export const WishDock = ({
           Undo last wish
         </Button>
       </div>
-      {undoLine !== undefined && <p className='shrink-0 text-small break-words text-danger-text'>{undoLine}</p>}
+      {undoLine !== undefined && (
+        <p data-shown-error='' className='shrink-0 text-small break-words text-danger-text'>
+          {undoLine}
+        </p>
+      )}
       <div
         role='log'
         aria-label='Conversation'
@@ -153,7 +157,11 @@ export const WishDock = ({
           onStop={onStop}
         />
       </div>
-      {sendLine !== undefined && <p className='shrink-0 text-small break-words text-danger-text'>{sendLine}</p>}
+      {sendLine !== undefined && (
+        <p data-shown-error='' className='shrink-0 text-small break-words text-danger-text'>
+          {sendLine}
+        </p>
+      )}
     </aside>
   )
 }

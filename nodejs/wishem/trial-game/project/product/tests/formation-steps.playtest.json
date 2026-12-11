@@ -1,0 +1,107 @@
+{
+  "rule": "The formation steps sideways, and at an edge it moves down one step and turns.",
+  "steps": [
+    {
+      "advance": {
+        "ticks": 7
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "set": {
+        "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+        "field": "fld_595e9ad7-53de-470f-8ade-2911f86a9cba",
+        "value": 56
+      }
+    },
+    {
+      "set": {
+        "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+        "field": "fld_e96e79ea-43e0-41ed-865a-a3ac59bc1975",
+        "value": 7
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "advance": {
+        "ticks": 8
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 1,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_595e9ad7-53de-470f-8ade-2911f86a9cba",
+      "value": 32
+    },
+    {
+      "step": 2,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_595e9ad7-53de-470f-8ade-2911f86a9cba",
+      "value": 36
+    },
+    {
+      "step": 2,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_d5d39c19-10d5-4ccc-8934-7123e1a8bd73",
+      "value": 40
+    },
+    {
+      "step": 2,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_22a729d7-4264-4602-8e8e-dc46ca830352",
+      "value": 36
+    },
+    {
+      "step": 2,
+      "component": "c_618731c4-fa4d-4b32-8ce0-8db4e351f7a7",
+      "field": "fld_22a729d7-4264-4602-8e8e-dc46ca830352",
+      "value": 180
+    },
+    {
+      "step": 5,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_595e9ad7-53de-470f-8ade-2911f86a9cba",
+      "value": 56
+    },
+    {
+      "step": 5,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_d5d39c19-10d5-4ccc-8934-7123e1a8bd73",
+      "value": 48
+    },
+    {
+      "step": 5,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_4d852876-2629-4ce8-8164-256448a63c9b",
+      "value": -1
+    },
+    {
+      "step": 5,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_84e3ef98-7bc9-4b77-8998-755b256b2def",
+      "value": 48
+    },
+    {
+      "step": 6,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_595e9ad7-53de-470f-8ade-2911f86a9cba",
+      "value": 52
+    },
+    {
+      "step": 6,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_d5d39c19-10d5-4ccc-8934-7123e1a8bd73",
+      "value": 48
+    }
+  ]
+}

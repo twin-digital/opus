@@ -1,0 +1,11 @@
+{
+  "componentType": "ct_a9cbf527-17c9-4701-80b6-f7cb66aa5846",
+  "props": {
+    "x": "fld_595e9ad7-53de-470f-8ade-2911f86a9cba",
+    "y": "fld_d5d39c19-10d5-4ccc-8934-7123e1a8bd73",
+    "direction": "fld_4d852876-2629-4ce8-8164-256448a63c9b",
+    "timer": "fld_e96e79ea-43e0-41ed-865a-a3ac59bc1975",
+    "wave": "fld_7bf69417-dadc-4105-81f3-dfaf388d927c",
+    "landed": "fld_3b3a0f67-0d92-487f-8a61-38986f3a91f9"
+  }
+}

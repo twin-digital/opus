@@ -163,6 +163,14 @@ describe('WishDock', () => {
       expect(line?.className).toContain('text-danger-text')
     })
 
+    it('marks `sendLine` and `undoLine` as shown errors, and marks nothing with no line', () => {
+      draw({ sendLine: 'Not sent. A problem.', undoLine: 'Not undone. A problem.' })
+      const marked = Array.from(view.container.querySelectorAll('[data-shown-error]')).map((item) => item.textContent)
+      expect(marked).toEqual(['Not undone. A problem.', 'Not sent. A problem.'])
+      draw()
+      expect(view.container.querySelector('[data-shown-error]')).toBeNull()
+    })
+
     it('shows `Not undone.` and its problem', () => {
       draw({ undoLine: 'Not undone. The record no longer holds the start of the wish, so the wish cannot be undone.' })
       expect(text()).toContain(

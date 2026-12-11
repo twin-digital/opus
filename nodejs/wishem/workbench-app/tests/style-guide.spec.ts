@@ -579,10 +579,24 @@ test.describe('components section', only(IN_TEST), () => {
       expect(assetsBox?.width).toBe(listBox?.width)
       expect(assetsBox?.x).toBe(listBox?.x)
       expect(assetsBox?.y ?? 0).toBeGreaterThanOrEqual((listBox?.y ?? 0) + (listBox?.height ?? 0))
-      const inspector = panel.getByText('Select an entity to change it.').or(panel.getByRole('group').first())
+      const inspector = panel
+        .getByText('Select an entity or an asset to change it.')
+        .or(panel.getByRole('group').first())
       expect((await inspector.first().boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(
         (assetsBox?.x ?? 0) + (assetsBox?.width ?? 0),
       )
+    })
+
+    test(`${id}: the specimen with an asset selected marks the option and shows the header`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      await imagesLoaded(page, id)
+      const panel = specimen(page, id, 'Product panel, asset selected')
+      const assets = panel.getByRole('region', { name: 'Assets', exact: true })
+      await expect(assets.locator('[aria-selected="true"]')).toHaveCount(1)
+      await expect(assets.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+      await expect(panel.getByRole('navigation', { name: 'Entities' }).locator('[aria-current]')).toHaveCount(0)
+      await expect(panel.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
+      await expect(panel.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '0 uses'])
     })
 
     test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {
@@ -716,6 +730,21 @@ test.describe('components section', only(IN_TEST), () => {
       expect([square?.width, square?.height]).toEqual([48, 48])
     })
 
+    test(`${id}: the large thumbnails are 128 pixels in each state`, async ({ page }) => {
+      await open(page, `components-assets-${theme}`)
+      await imagesLoaded(page, id)
+      const large = specimen(page, id, 'Thumbnail, large')
+      const tiles = ['loading', 'shown', 'none', 'not-shown']
+      for (const tile of tiles) {
+        const box = await large.getByTestId(`thumbnail-large-${tile}`).locator('> div').boundingBox()
+        expect([tile, box?.width, box?.height]).toEqual([tile, 128, 128])
+      }
+      await expect(large.getByTestId('thumbnail-large-none')).toHaveText('no image')
+      await expect(large.getByTestId('thumbnail-large-not-shown')).toHaveText('not shown')
+      await expect(large.getByTestId('thumbnail-large-loading').locator('img')).toBeHidden()
+      await expect(large.getByTestId('thumbnail-large-shown').locator('img')).toBeVisible()
+    })
+
     test(`${id}: a drag of a thumbnail starts no dragstart`, async ({ page }) => {
       await open(page, `components-assets-${theme}`)
       await imagesLoaded(page, id)
@@ -744,10 +773,32 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(list.locator('li')).toHaveCount(3)
       await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
       await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
-      await expect(
-        list.locator('button, a, input, select, li[tabindex], li [tabindex], [tabindex]:not([tabindex="-1"])'),
-      ).toHaveCount(0)
+      await expect(list.locator('button, a, input, select, li [tabindex]')).toHaveCount(0)
+      await expect(list.getByRole('listbox', { name: 'Assets' }).getByRole('option')).toHaveCount(3)
+      await expect(list.locator('[tabindex="0"]')).toHaveCount(1)
+      await expect(list.locator('[aria-selected="true"]')).toHaveCount(0)
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
+    })
+
+    test(`${id}: the selected asset option has the accent bar, and the forced focus shows a ring on a different option`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const selected = specimen(page, id, 'Asset list, selected')
+      await expect(selected.locator('[aria-selected="true"]')).toHaveCount(1)
+      await expect(selected.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expect(selected.getByRole('option').nth(1).locator('[data-asset-label]')).toHaveClass(/text-accent-text/)
+      const focus = specimen(page, id, 'Asset list, selected, focus')
+      await expect(focus.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expect(focus.locator('[data-force="focus"]')).toHaveCount(1)
+      await expect(focus.getByRole('option').nth(2)).toHaveAttribute('data-force', 'focus')
+      const outline = (index: number) =>
+        focus
+          .getByRole('option')
+          .nth(index)
+          .evaluate((node) => getComputedStyle(node).outlineStyle)
+      expect(await outline(2)).toBe('solid')
+      expect(await outline(1)).toBe('none')
     })
 
     test(`${id}: at 390 pixels the asset list wraps a long label and needs no horizontal scroll`, async ({ page }) => {
@@ -767,6 +818,37 @@ test.describe('components section', only(IN_TEST), () => {
       const label = specimen(page, id, 'Asset list, narrow').locator('[data-asset-label]').last()
       const lineHeight = await label.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
       expect((await label.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5)
+    })
+
+    test(`${id}: the inspector of an asset shows the header, and with no image shows no image, none, and none`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const inspector = specimen(page, id, 'Inspector, an asset')
+      await expect(inspector.getByRole('heading', { name: 'ring' })).toBeVisible()
+      await expect(inspector.locator('dt')).toHaveText(['Media type', 'Size', 'Uses'])
+      await expect(inspector.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '1 use'])
+      await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
+      await expect(inspector.locator('fieldset')).toHaveCount(1)
+      const none = specimen(page, id, 'Inspector, an asset, no image')
+      await expect(none.getByText('no image', { exact: true })).toBeVisible()
+      await expect(none.locator('dd')).toHaveText(['none', 'none', '0 uses'])
+    })
+
+    test(`${id}: at 390 pixels the list of the asset header is below the picture and needs no horizontal scroll`, async ({
+      page,
+    }) => {
+      await open(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const box = specimen(page, id, 'Inspector, an asset').getByTestId('inspector-asset')
+      await expect(box).toBeVisible()
+      expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+      const picture = await box.locator('img').boundingBox()
+      const list = await box.locator('dl').boundingBox()
+      expect(list?.y ?? 0).toBeGreaterThanOrEqual((picture?.y ?? 0) + (picture?.height ?? 0))
     })
 
     test(`${id}: the specimens of a long list show the count text, the button, and the numbers`, async ({ page }) => {
@@ -2060,6 +2142,23 @@ test.describe('menu', only('components-menu'), () => {
       await expect(menu).toHaveCount(0, { timeout: MENU_MS })
       await expect(target(page)).toBeFocused({ timeout: MENU_MS })
       await expect(line(page)).toHaveText('Last choice: Remove', { timeout: MENU_MS })
+    })
+
+    test(`${theme}: type-ahead skips a disabled item`, async ({ page }) => {
+      await center(page)
+      await target(page).focus()
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('d')
+      await settle(page)
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('r')
+      await expect(item(menu, 'Replace')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('Enter')
+      await expect(menu).toHaveCount(0, { timeout: MENU_MS })
+      await expect(line(page)).toHaveText('Last choice: Replace', { timeout: MENU_MS })
     })
 
     test(`${theme}: the menu key opens the menu`, async ({ page }) => {

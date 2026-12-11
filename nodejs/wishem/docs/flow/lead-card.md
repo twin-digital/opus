@@ -31,6 +31,7 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 - A subagent does no background work and starts no subagent. The sublead is the one exception.
 - An issue with the label `agent:fable` goes only to a Fable slot. A Fable slot takes no other issue.
 - At the return of an agent, run `agent-return.mjs <worktree> <dest folder>` before you remove the worktree. Then update the row of the lead sheet.
+- Remove a worktree only with `after-merge.mjs` or `worktree-remove.mjs`. Do not run `git worktree remove --force`.
 
 The path of a change: an opus planner (outline first), one plan review, one fix round, a draft pull request when the plan is committed, one sonnet sublead for the task loop, one sonnet gate runner, the opus final review only after `GATE pass`, the final fix wave, a sonnet finisher, then the merge.
 
@@ -56,7 +57,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 - **The lead sheet.** `dispatch-check.mjs --row` adds a row, and `land.mjs --row` drops it. Use `sheet.mjs` for each other change. Trust the sheet over the summary.
 - **The board.** Create an issue for each task, and add it to the project at once. Set `Blocked` with a comment that links the cause. `board-sync.mjs` (run at each hourly heartbeat) sets the status; `land.mjs` and the dispatch make no board write.
 - **The ledger.** Commit `ledger.md` in the folder of the change after each task and before each push.
-- **A rule of the owner.** Add a note with the rule and its time to Process notes (#521) at once.
+- **A rule of the owner.** The concierge posts the note of a rule. Add no second note.
 - **A note on #521**, of one or two lines, at once after each of these 7 events:
   1. A pull request needs more than two rounds of corrections.
   2. A review finds a fault that an earlier step could find.
@@ -69,7 +70,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 
 ## The hard limits
 
-- Never set or remove a label of the owner (`autonomous:ready`, `agent:fable`). Do not plan or build a feature of a held milestone.
+- Never set or remove a label of the owner (`agent:fable`). Do not plan or build a feature of a held milestone.
 - Change only the permitted paths: `nodejs/wishem/`, `openspec/changes/`, `openspec/specs/wishem/`, `.changeset/`, the lock file and the catalog, and the Wishem entries of `.repo-kit.yml`, `turbo.json`, `.gitignore`, and the package list of the root `README.md`. Each other place needs a question to the owner first.
 - When the credentials do not work, try no other way to get access. Tell the owner one time, and go on with the local work.
 - No opus agent writes implementation code.
@@ -79,16 +80,17 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 - Each new package is private. Do not publish to npm.
 - Do not close or rewrite an issue that this work did not create.
 - Run each lint, type check, test, and build command through `heavy.mjs`.
-- A task does what its issue and its plan say. Each other finding gets a follow-up issue.
+- A task does what its issue and its plan say. Each other Critical or Important finding gets a follow-up issue. A Minor finding is logged with `minor-log.mjs`.
 - Ask the owner only when more than one option is correct, a user of Wishem sees the difference, and the decision is very difficult to change later.
 
 ## When to stop
 
-Stop and tell the owner in each of these 3 cases:
+Stop and tell the owner in each of these 2 cases:
 
 1. A milestone fails its final review two times.
 2. The checks on `main` stay red after one attempt to correct them.
-3. The credentials do not work.
+
+A credential stall is not a stop. Send one `notice` mail, and go on with the local work (`flow/discovery-and-notices.md` > "A stall of the credentials").
 
 Tell the owner one time, by the channel that the control block gives. After each stop, do a retrospective.
 
@@ -126,7 +128,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - You need the arguments of a script for a dispatch, a merge, or a return: `autonomous-flow.md` > "How a change is made"
 - You use a flow script that this card does not show: `flow/scripts.md` > "The scripts"
 - You create an issue or a milestone: `autonomous-flow.md` > "The record of the work"
-- You choose the next milestone, or a label of a milestone changes: `autonomous-flow.md` > "When a milestone is ready"
+- You choose the next milestone, or `control/milestones.json` changes: `autonomous-flow.md` > "When a milestone is ready"
 - A change needs a path that is not permitted, or a package release: `autonomous-flow.md` > "Where a change is permitted"
 - A question can go to the owner: `autonomous-flow.md` > "When to ask the owner"
 - You create a discovery issue or apply an answer of the owner: `flow/discovery-and-notices.md` > "Discovery issues"
@@ -142,7 +144,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - You merge the Version Packages pull request, or make a release: `flow/release.md` > "Release of Wishem"
 - `state.mjs` prints `RETROSPECTIVE DUE`, or a stop occurred: `flow/retrospective.md` > "How to do a retrospective"
 
-## Wake and crons (R-022, R-023, R-024)
+## Wake and crons
 
-- At each session start, create again two crons with CronCreate: a pace-check every 4 h, and a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, does each item (skip 'For the concierge only'), then runs `due.mjs done <id>`. The heartbeat ends with a dispatch into each free slot (`dispatch-check.mjs` first).
+- At each session start, create again one cron with CronCreate: a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, does each item (skip 'For the concierge only'), then runs `due.mjs done <id>` (for `board-sync`, add `--step2 <text>`: the result of step 2). The heartbeat ends with a dispatch into each free slot (`dispatch-check.mjs` first).
 - Do not end a turn unless a cron, a ScheduleWakeup, or a running background job will wake you.

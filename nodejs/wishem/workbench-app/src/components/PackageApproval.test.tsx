@@ -147,6 +147,15 @@ describe('PackageApproval', () => {
     expect(line?.className).toContain('text-small')
   })
 
+  it('marks the problem as a shown error, and marks nothing with no problem', () => {
+    draw({ problem: 'Not answered. The workbench does not run.' })
+    expect(view.container.querySelector('[data-shown-error]')?.textContent).toBe(
+      'Not answered. The workbench does not run.',
+    )
+    draw()
+    expect(view.container.querySelector('[data-shown-error]')).toBeNull()
+  })
+
   it('keeps the buttons enabled with a problem', () => {
     const props = draw({ problem: 'Not answered. The workbench does not run.' })
     button('Allow')?.click()

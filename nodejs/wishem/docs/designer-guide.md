@@ -239,6 +239,8 @@ The product has no component type for PNG images. Make the wish "Add an image ty
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
+Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
+
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
 Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
@@ -772,6 +774,65 @@ The command runs each file in the order of the names, in a new product construct
 | `2`       | The command has a wrong option.                                                  |
 
 With no kept play-test, or with no folder `product/tests`, the command prints `wishem: no kept play-test in <path>` and ends with exit code 0. In a folder that is not a project, it prints the line of "Start the workbench" and ends with exit code 1.
+
+## Count the actions of a session
+
+Each run of `wishem workbench` writes one session log: `<project>/.wishem/sessions/<session>.jsonl`. The session ID is the start time, for example `2026-12-11T09-14-02-118Z`. Each line is one JSON object with its time in UTC. The first line is `session-start`. Each other line is one action that you did.
+
+| Kind           | What it counts                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `wish`         | A wish that you send to the agent.                                                                   |
+| `undo`         | An undo of a wish.                                                                                   |
+| `generation`   | The first result of a generator. The line holds the generator and the number of new images.          |
+| `regeneration` | A later result of the same generator in the session, with its number of new images.                  |
+| `import`       | An asset that you add to the product from the page.                                                  |
+| `asset-change` | An asset of the product that you add, remove, or change from the page, or with a file in `assets/`.  |
+| `select`       | A generated image that you pick with the field of a generator.                                       |
+| `error`        | An error that the page shows (an alert, a red callout, a failed task, or the error text of a field). |
+
+The log holds no change that the agent makes in a wish, and no change that the start makes before it prints `workbench at`. It holds no click that changes no state.
+
+The page reports each error in each open tab. An error that two places of the page show, for example a failed task and its row in the list of problems, is two lines. Two tabs give two lines for one error. Use one tab when you count the errors.
+
+Run this command in the project, or give the folder:
+
+```bash
+wishem actions
+wishem actions my-game
+wishem actions --session 2026-12-11T09-14-02-118Z
+wishem actions --json
+```
+
+```
+wishem: session 2026-12-11T09-14-02-118Z
+file: /home/ana/invaders/.wishem/sessions/2026-12-11T09-14-02-118Z.jsonl
+wish           3
+generation     1   (2 images)
+regeneration   2   (2 images)
+import         1
+asset-change   2
+select         1
+undo           1
+error          2
+time: 12m 31s (09:14:40 to 09:27:11 UTC)
+errors:
+  09:20:03 The wish failed. The agent ended with no answer.
+  09:25:47 The asset is not added. The name image-3 is in use.
+```
+
+Without `--session`, the command reads the newest log. The time is from the first action to the last action. With no action it is `0s`. `--json` prints the same summary as one JSON object. A line of the log that is not correct is skipped, and the command prints `wishem: 1 line of the session log is not correct and is skipped` to stderr.
+
+An error gives one line and exit code 1:
+
+```
+wishem: no session 2026-01-01T00-00-00-000Z in /home/ana/invaders/.wishem/sessions
+```
+
+| Exit code | Meaning                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| `0`       | The command printed a summary.                                                                 |
+| `1`       | The folder is not a Wishem project, the project has no session log, or the session is unknown. |
+| `2`       | The command has a wrong option.                                                                |
 
 ## Build your product
 
