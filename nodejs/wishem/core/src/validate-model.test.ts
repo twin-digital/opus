@@ -345,7 +345,7 @@ describe('validateModel', () => {
     })
 
     it('keeps the path of the ID for an owner ID of a wrong form', () => {
-      const problems = errors(model([appBar()], [entity(), entity([], 'x_wrong' as string)]))
+      const problems = errors(model([appBar()], [entity(), entity([], 'x_wrong')]))
       expect(problems.map((problem) => problem.path)).toEqual([['entities', 1, 'id']])
     })
 
