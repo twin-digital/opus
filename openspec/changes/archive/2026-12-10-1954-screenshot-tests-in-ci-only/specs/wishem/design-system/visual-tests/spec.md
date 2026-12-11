@@ -8,7 +8,7 @@ A run of the UI tests with the `CI` variable set SHALL compare each screenshot w
 
 #### Scenario: A local run of the workbench application
 
-- **WHEN** a person runs `pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide` with no `CI` variable
+- **WHEN** a person runs `pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide` with no `CI` variable
 - **THEN** each test whose title ends with `: screenshot` is not run, each accessibility test runs, and no file in `tests/__screenshots__/` changes
 
 #### Scenario: A local run with a changed component

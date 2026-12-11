@@ -111,12 +111,29 @@ Changesets: one for `browser-server` (the helper); one for `workbench-app` and `
 
 No open `Bug` issue of `app:wishem` touches the Playwright configs or the baselines. #1693 (a 320 px check of `asset-list.guide.spec.ts`) is a behavior test; this change does not touch it.
 
+#1976 (`test:ui -- <args>` adds `--list` after the `--`) touches the same command. This change does not fix it. The scenarios and the test guide use the form with no `--`, or the direct call `node scripts/browser-server.ts playwright test`.
+
+## Plans of other changes
+
+Four open changes have steps that use `test:ui:update` or `--update-snapshots`:
+
+- `1638-view-problems/tasks.md:41`
+- `1641-problems-filters/tasks.md:14` and `:37`
+- `1658-panel-sizes/tasks.md:14` and `:60`
+- `713-add-remove-entities-components/tasks.md:26` and `:38`
+
+This change does not edit these files. After the merge, each such step takes its baselines with `ci-baselines.mjs <run-id>` from the failed CI run of its pull request. A local `test:ui` verifies only the accessibility and behavior tests.
+
+## Follow-up
+
+- Update the UI tasks of the open changes 713, 1638, 1641, and 1658 to take baselines from CI (the lines above). The finisher creates the issue and sets it as a block of each of the four issues.
+
 ## The test guide
 
 Results are the results after the change.
 
-1. In the worktree, run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide`. Result: the list shows each `: accessibility` test and no `: screenshot` test; the run passes; `git status --short nodejs/wishem/workbench-app/tests/__screenshots__` prints nothing.
-2. Run `CI=1 node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --grep "components-forms-light: screenshot"`. Result: one test runs and passes (the comparison runs).
+1. In the worktree, run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/browser-server.ts playwright test --project=style-guide --fully-parallel --shard=<n>/3` for n = 1, 2, 3 (one shard fits in one slot; `test:ui -- <options>` through pnpm starts the list of the tests with the options after `--` as filters, and the list of the whole project does not end in 30 s). Result: the list shows each `: accessibility` test and no `: screenshot` test; the three runs pass (112, 112, and 111 tests); `git status --short nodejs/wishem/workbench-app/tests/__screenshots__` prints nothing.
+2. Run `CI=1 node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/browser-server.ts playwright test --project=style-guide --grep "components-forms-light: screenshot"`. Result: one test runs and passes (the comparison runs). The same run with no `CI` ends with "No tests found".
 3. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-pixi-page test:ui -- tests/pixi-page.spec.ts`. Result: the tests pass with no `CI`.
 4. Run `node nodejs/wishem/docs/flow-scripts/ci-baselines.mjs 48484789101 --dry-run`. Result: lines for `components-menu-light.png` and `components-menu-dark.png` of `workbench-app`, a count line, and `git status --short` prints no change.
 5. Run `node nodejs/wishem/docs/flow-scripts/ci-baselines.mjs 48651727281`. Result: "ci-baselines: run 48651727281 has no images of a failed screenshot", exit 0, no file change.

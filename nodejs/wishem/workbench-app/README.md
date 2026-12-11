@@ -769,7 +769,9 @@ The tests need Docker. They run in the Playwright image `mcr.microsoft.com/playw
 3. It runs `playwright test` and connects to the browser in the container.
 4. It removes the container, also when the script gets SIGINT, SIGTERM, or SIGHUP.
 
-The pull request checks run the same command on runners that have Docker, in three parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), each other test of this package (`--grep-invert=style-guide\.spec\.ts`), and the `test:ui` of each other package. The job `ui-tests` passes only when each part passed. A baseline from a development computer passes in the checks. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
+A run with no `CI` variable compares no screenshot with a baseline and skips each test whose title ends with `: screenshot`. Each other test runs. The pull request checks set `CI` and compare each screenshot.
+
+The pull request checks run the same command on runners that have Docker, in three parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), each other test of this package (`--grep-invert=style-guide\.spec\.ts`), and the `test:ui` of each other package. The job `ui-tests` passes only when each part passed. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
 
 The environment variable `WISHEM_BROWSER_HOST` replaces the host name of the browser server. By default, the host is the host of `DOCKER_HOST`. When `DOCKER_HOST` is not set, it is the host of the active Docker context. When the endpoint is not `ssh://` or `tcp://`, it is `127.0.0.1`.
 
@@ -841,15 +843,17 @@ The default export of a view file is a React component, and the renderer mounts 
 
 ### Baselines of the page
 
-`tests/__screenshots__/workbench-light.png` and `workbench-dark.png` hold the screenshots of the page. `product-light.png` and `product-dark.png` hold the screenshots of the page with the sample entity selected. The browser takes them from the Vite development server, in the pinned browser image.
+`tests/__screenshots__/workbench-light.png` and `workbench-dark.png` hold the screenshots of the page. `product-light.png` and `product-dark.png` hold the screenshots of the page with the sample entity selected. The pull request checks take them from the Vite development server, in the pinned browser image.
 
 ## Update the baselines
 
-```
-pnpm --filter @thrashplay/wishem-workbench-app test:ui:update
-```
+The baselines come from the images of a run of the pull request checks. A local run compares no screenshot.
 
-The command writes the baseline images in `tests/__screenshots__/`. Commit the images that change.
+1. Push the change.
+2. Let the checks fail on the screenshots that changed.
+3. Run `node nodejs/wishem/docs/flow-scripts/ci-baselines.mjs <run-id>` with the ID of the failed run. The command writes the new images in `tests/__screenshots__/` and changes no other file.
+4. Look at each image.
+5. Commit the images and push.
 
 Before each screenshot, the test hides every part of the page except the section and its ancestors. The section then starts at the same offset whatever the other sections hold. A change to one section changes only the baselines of that section. The test also makes the viewport as high as the section, so an open menu has room below its trigger and does not move with the scroll position.
 
@@ -933,7 +937,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 A popup draws itself in the element of the nearest `ThemeScope`. The hook `useThemeScopeElement` gives that element, or `null` when there is no scope. The popup then has the token values of the scope, the screenshot of the scope shows it, and axe checks it. A later popup follows the same rule.
 
-A new component goes in the Components section of the style guide, in each of its states, in the same change. Each group of components is one file in `src/style-guide/sections/components/`. The helpers `Specimen`, `Forced`, and `StateMatrix` in `src/style-guide/` draw the specimens. The section shows the real component. It adds a screenshot test and an accessibility test for each theme. Run `test:ui:update` and commit the new baselines.
+A new component goes in the Components section of the style guide, in each of its states, in the same change. Each group of components is one file in `src/style-guide/sections/components/`. The helpers `Specimen`, `Forced`, and `StateMatrix` in `src/style-guide/` draw the specimens. The section shows the real component. It adds a screenshot test and an accessibility test for each theme. Take the new baselines from the failed checks (see "Update the baselines").
 
 A state that a person uses has a row in `src/components/state-contrast.test.ts`. The row gives the foreground and the background of the text. The test calculates the contrast ratio from `tokens.css` in each theme. It fails when the ratio is less than 4.5, and it names the state and the theme. The `Section` of the style guide has the prop `stacked`, which draws the two scopes one above the other. The components section uses it.
 
@@ -945,7 +949,7 @@ The components section holds `SpecimenGroup` elements. Each group has the test i
 2. Add the name to a group in `src/tokens.ts`.
 3. For a color role, add `--color-<name>: var(--<name>);` to `../ui/src/styles/theme.css`.
 4. Run `pnpm test --filter @thrashplay/wishem-workbench-app`. The tests check that the two files have the same names. They also check the contrast rules of the specification.
-5. Run `test:ui:update` and commit the new baselines. The style guide shows the new token with no other change.
+5. Take the new baselines from the failed checks (see "Update the baselines"). The style guide shows the new token with no other change.
 
 ## Fonts
 
