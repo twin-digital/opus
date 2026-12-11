@@ -28,7 +28,7 @@ const left = (page: Page) => page.locator('[data-column=left]')
 const handle = (page: Page, name: 'Panel width' | 'Dock height') => page.getByRole('separator', { name })
 const larger = (page: Page) => page.getByRole('button', { name: 'Larger stage', exact: true })
 const entityButton = (page: Page) => page.getByRole('button', { name: /Counter, Color/ })
-const inspector = (page: Page) => main(page).locator('section[aria-label]:not([data-assets]):has(> div > h2)')
+const inspector = (page: Page) => main(page).locator('section[aria-label]:not([data-assets]):has(> div > div > h2)')
 
 const control = (page: Page, name: string) =>
   run(page).getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
@@ -406,7 +406,7 @@ test('step 4: the entity list and the inspector have room at 1024 by 700 with th
         const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
         const area = rect('main')
         const nav = rect('nav[aria-label="Entities"]')
-        const detail = rect('main section[aria-label]:not([data-assets]):has(> div > h2)')
+        const detail = rect('main section[aria-label]:not([data-assets]):has(> div > div > h2)')
         if (!area || !nav || !detail) {
           return 0
         }
