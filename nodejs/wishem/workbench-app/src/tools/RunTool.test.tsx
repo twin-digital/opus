@@ -663,6 +663,16 @@ describe('RunTool', () => {
       expect(lastInputs()).toHaveLength(before)
     })
 
+    it('prevents Ctrl+P while a control is busy', async () => {
+      draw()
+      await running()
+      await press('Pause')
+      expect(button('Pause').getAttribute('aria-busy')).toBe('true')
+      const event = runKey(ctrlP)
+      await settle()
+      expect(event.defaultPrevented).toBe(true)
+    })
+
     it('removes the listener when the tool unmounts', () => {
       draw()
       act(() => {
