@@ -34,12 +34,22 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 
 The path of a change: an opus planner (outline first), one plan review, one fix round, a draft pull request when the plan is committed, one sonnet sublead for the task loop, one sonnet gate runner, the opus final review only after `GATE pass`, the final fix wave, a sonnet finisher, then the merge.
 
+## The brief head
+
+The first three lines of each brief are these lines. When a brief has no valid head, the hooks show this block with the Check line of the role: `--delegation --total <n> --row "<row>"` for a delegation role (DELEGATION_ROLES of role.mjs), else the form below.
+
+```text
+Role: <role>
+Issue: #<n>
+Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"
+```
+
 ## The merge
 
 - Run `land.mjs <number> ...` one time, in the background, for each pull request. It prints one line. Read the log only after exit code 1. Do no step after the merge by hand unless the line names it as failed.
 - Start no second watcher. After a merge, run one `ci-log.mjs --run <id> --wait` in the background for the run of `main`.
 - A CI flake gets a rerun, not an empty commit. Rerun a run of `main` one time, and only when its `head_sha` is the head of `origin/main`.
-- Push with `ship.mjs`. Commit and push with `--no-verify`.
+- Push with `ship.mjs`. Commit and push with `--no-verify`. Each agent session must have `HUSKY=0` in its environment (the `env` of `lead-settings.json` and `concierge-settings.json`), so that no hook starts.
 
 ## The record
 

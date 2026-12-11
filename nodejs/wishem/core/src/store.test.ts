@@ -142,7 +142,7 @@ const sameType = (): Model => ({
 const validateModelOk = (model: Model): boolean => validateModel(model).ok
 
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and nineteen input types', () => {
+  it('is a model subsystem with the ID store and twenty-one input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -158,6 +158,7 @@ describe('createStore', () => {
       'store/add-asset',
       'store/remove-asset',
       'store/set-asset-enabled',
+      'store/set-asset-name',
       'store/add-component-type',
       'store/remove-component-type',
       'store/add-field',
@@ -3779,6 +3780,473 @@ describe('write-fields', () => {
       expect(refusal(() => run('store/write-fields', { writes })).problems.map((problem) => problem.path)).toEqual([
         ['entities', 0, 'components', 0, 'fields', IMAGES, 0, 'image'],
       ])
+    })
+  })
+})
+
+describe('set-asset-name', () => {
+  const IMG = 'ct_30000000-0000-4000-8000-0000000000a1'
+  const LABEL = 'ct_30000000-0000-4000-8000-0000000000a2'
+  const NAME_T = 'ct_30000000-0000-4000-8000-0000000000a3'
+  const NUM_T = 'ct_30000000-0000-4000-8000-0000000000a4'
+  const F_BYTES = 'fld_30000000-0000-4000-8000-0000000000b1'
+  const F_NAME = 'fld_30000000-0000-4000-8000-0000000000b2'
+  const F_NAME2 = 'fld_30000000-0000-4000-8000-0000000000b3'
+  const F_NUM = 'fld_30000000-0000-4000-8000-0000000000b4'
+  const NEW_T = 'ct_30000000-0000-4000-8000-0000000000e1'
+  const NEW_F = 'fld_30000000-0000-4000-8000-0000000000e2'
+  const NEW_C = 'c_30000000-0000-4000-8000-0000000000e3'
+  const RING = 'a_30000000-0000-4000-8000-0000000000c1'
+  const GEM = 'a_30000000-0000-4000-8000-0000000000c2'
+  const CI = 'c_30000000-0000-4000-8000-0000000000d1'
+  const CL = 'c_30000000-0000-4000-8000-0000000000d2'
+  const CL2 = 'c_30000000-0000-4000-8000-0000000000d3'
+  const CG = 'c_30000000-0000-4000-8000-0000000000d4'
+  const CE = 'c_30000000-0000-4000-8000-0000000000d5'
+  const MISSING_A = 'a_00000000-0000-4000-8000-000000000000'
+  const ALL_IDS = { componentType: NEW_T, field: NEW_F, component: NEW_C }
+
+  const imageDef = { id: IMG, label: 'Image', fields: [{ id: F_BYTES, label: 'bytes', type: 'string' as const }] }
+  const labelDef = { id: LABEL, label: 'Label', fields: [{ id: F_NAME, label: 'Name', type: 'string' as const }] }
+  const nameDef = { id: NAME_T, label: ' name ', fields: [{ id: F_NAME2, label: 'NAME', type: 'string' as const }] }
+  const comp = (id: string, type: string, fields: Record<string, string> = {}, enabled = true) => ({
+    id,
+    type,
+    enabled,
+    fields,
+  })
+
+  const build = (
+    ring: ReturnType<typeof comp>[],
+    options: { definitions?: Model['definitions']; enabled?: boolean } = {},
+  ): Model => ({
+    definitions: options.definitions ?? [imageDef, labelDef],
+    entities: [{ id: ENT, enabled: true, components: [comp(CE, IMG, { [F_BYTES]: 'x' })] }],
+    assets: [
+      { id: RING, enabled: options.enabled ?? true, components: ring },
+      { id: GEM, enabled: true, components: [comp(CG, IMG, { [F_BYTES]: 'y' })] },
+    ],
+  })
+  const rename = (model: Model, payload: unknown): Model => {
+    const store = createStore({ model })
+    return send(store, store.initial, 'store/set-asset-name', payload)
+  }
+  const refusedBy = (model: Model, payload: unknown) => {
+    const store = createStore({ model })
+    const refused = refusal(() => send(store, store.initial, 'store/set-asset-name', payload))
+    return refused.problems
+  }
+  const ringOf = (part: Model) => part.assets[0]
+  const labeled = (name: string) => build([comp(CI, IMG), comp(CL, LABEL, { [F_NAME]: name })])
+
+  it('makes the input with the ID of the store', () => {
+    const payload = { asset: RING, name: 'Gold ring', ids: ALL_IDS }
+    expect(storeInputs().setAssetName(payload)).toEqual({ type: 'store/set-asset-name', payload })
+    expect(storeInputs('product').setAssetName({ asset: RING, name: 'x' })).toEqual({
+      type: 'product/set-asset-name',
+      payload: { asset: RING, name: 'x' },
+    })
+  })
+
+  it('renames and keeps the components, the definitions, and the other owners', () => {
+    const before = labeled('Ring')
+    const store = createStore({ model: before })
+    const next = send(store, store.initial, 'store/set-asset-name', { asset: RING, name: 'Gold ring' })
+    expect(ringOf(next).components.map((component) => component.id)).toEqual([CI, CL])
+    expect(ringOf(next).components[1]?.fields).toEqual({ [F_NAME]: 'Gold ring' })
+    expect(next.definitions).toBe(store.initial.definitions)
+    expect(next.entities).toBe(store.initial.entities)
+    expect(next.assets[1]).toBe(store.initial.assets[1])
+    expect(ringOf(next).components[0]).toBe(store.initial.assets[0]?.components[0])
+  })
+
+  it('trims the spaces at the ends of the name', () => {
+    expect(ringOf(rename(labeled('Ring'), { asset: RING, name: '  Gold ring  ' })).components[1]?.fields).toEqual({
+      [F_NAME]: 'Gold ring',
+    })
+  })
+
+  it('writes to the only Name field when it holds only spaces, and adds no component', () => {
+    const next = rename(labeled('   '), { asset: RING, name: 'Gold ring' })
+    expect(ringOf(next).components).toHaveLength(2)
+    expect(ringOf(next).components[1]?.fields).toEqual({ [F_NAME]: 'Gold ring' })
+  })
+
+  it('writes to the name field, which is the second field with a Name label', () => {
+    const model = build([comp(CL, LABEL, { [F_NAME]: ' ' }), comp(CL2, NAME_T, { [F_NAME2]: 'Old' })], {
+      definitions: [imageDef, labelDef, nameDef],
+    })
+    const next = rename(model, { asset: RING, name: 'New' })
+    expect(ringOf(next).components[0]?.fields).toEqual({ [F_NAME]: ' ' })
+    expect(ringOf(next).components[1]?.fields).toEqual({ [F_NAME2]: 'New' })
+  })
+
+  it('writes to the first Name field when none holds a value', () => {
+    const model = build([comp(CL2, NAME_T), comp(CL, LABEL)], { definitions: [imageDef, labelDef, nameDef] })
+    const next = rename(model, { asset: RING, name: 'New' })
+    expect(ringOf(next).components[0]?.fields).toEqual({ [F_NAME2]: 'New' })
+    expect(ringOf(next).components[1]?.fields).toEqual({})
+  })
+
+  it('gives the same part for the same name', () => {
+    const store = createStore({ model: labeled('Gold ring') })
+    expect(send(store, store.initial, 'store/set-asset-name', { asset: RING, name: 'Gold ring' })).toBe(store.initial)
+    expect(send(store, store.initial, 'store/set-asset-name', { asset: RING, name: ' Gold ring ' })).toBe(store.initial)
+  })
+
+  it('renames a disabled asset and keeps the flag', () => {
+    const model = build([comp(CI, IMG), comp(CL, LABEL, { [F_NAME]: 'Ring' })], { enabled: false })
+    const next = rename(model, { asset: RING, name: 'Gold ring' })
+    expect(ringOf(next).enabled).toBe(false)
+    expect(ringOf(next).components[1]?.fields).toEqual({ [F_NAME]: 'Gold ring' })
+  })
+
+  it('adds the type Name and a component when the model has no such type', () => {
+    const before = build([comp(CI, IMG)], { definitions: [imageDef] })
+    const store = createStore({ model: before })
+    const next = send(store, store.initial, 'store/set-asset-name', { asset: RING, name: 'Gold ring', ids: ALL_IDS })
+    expect(next.definitions).toEqual([
+      imageDef,
+      { id: NEW_T, label: 'Name', fields: [{ id: NEW_F, label: 'Name', type: 'string' }] },
+    ])
+    expect(next.definitions[0]).toBe(store.initial.definitions[0])
+    expect(ringOf(next).components).toEqual([
+      comp(CI, IMG),
+      { id: NEW_C, type: NEW_T, enabled: true, fields: { [NEW_F]: 'Gold ring' } },
+    ])
+    expect(next.entities).toBe(store.initial.entities)
+    expect(next.assets[1]).toBe(store.initial.assets[1])
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('uses the type that exists and adds only a component', () => {
+    const store = createStore({ model: build([comp(CI, IMG)], { definitions: [imageDef, nameDef] }) })
+    const next = send(store, store.initial, 'store/set-asset-name', {
+      asset: RING,
+      name: 'Red gem',
+      ids: { component: NEW_C },
+    })
+    expect(next.definitions).toBe(store.initial.definitions)
+    expect(ringOf(next).components[1]).toEqual({
+      id: NEW_C,
+      type: NAME_T,
+      enabled: true,
+      fields: { [F_NAME2]: 'Red gem' },
+    })
+  })
+
+  it('uses the first Name field of the type that exists', () => {
+    const wide = {
+      id: NAME_T,
+      label: 'Name',
+      fields: [{ id: F_NUM, label: 'Name', type: 'number' as const }, ...nameDef.fields],
+    }
+    const next = rename(build([comp(CI, IMG)], { definitions: [imageDef, wide] }), {
+      asset: RING,
+      name: 'X',
+      ids: { component: NEW_C },
+    })
+    expect(ringOf(next).components[1]?.fields).toEqual({ [F_NAME2]: 'X' })
+  })
+
+  it('uses none of the ids when the asset has a Name field', () => {
+    const before = labeled('Ring')
+    const next = rename(before, { asset: RING, name: 'Gold ring', ids: ALL_IDS })
+    expect(ringOf(next).components).toHaveLength(2)
+    expect(next.definitions).toHaveLength(2)
+  })
+
+  it('clears the value and keeps the component', () => {
+    const next = rename(labeled('Gold ring'), { asset: RING, name: '  ' })
+    expect(ringOf(next).components.map((component) => component.id)).toEqual([CI, CL])
+    expect(ringOf(next).components[1]?.fields).toEqual({})
+    expect(next.definitions).toHaveLength(2)
+  })
+
+  it('clears each Name value', () => {
+    const model = build([comp(CL, LABEL, { [F_NAME]: 'Ring' }), comp(CL2, NAME_T, { [F_NAME2]: 'Gold ring' })], {
+      definitions: [imageDef, labelDef, nameDef],
+    })
+    const next = rename(model, { asset: RING, name: '' })
+    expect(ringOf(next).components.map((component) => component.fields)).toEqual([{}, {}])
+  })
+
+  it('gives the same part when there is no name to clear', () => {
+    const store = createStore({ model: build([comp(CI, IMG)]) })
+    expect(send(store, store.initial, 'store/set-asset-name', { asset: RING, name: '' })).toBe(store.initial)
+    const empty = createStore({ model: build([comp(CI, IMG), comp(CL, LABEL)]) })
+    expect(send(empty, empty.initial, 'store/set-asset-name', { asset: RING, name: '' })).toBe(empty.initial)
+  })
+
+  it('refuses a payload that is not an object', () => {
+    expect(refusedBy(build([]), 5)).toEqual([{ message: 'The payload is not an object', path: ['payload'] }])
+  })
+
+  it('refuses an asset that is not a string', () => {
+    expect(refusedBy(build([]), { asset: 3, name: 'x' })).toEqual([
+      { message: 'The payload has no string "asset" key', path: ['payload', 'asset'] },
+    ])
+  })
+
+  it('refuses an asset that does not exist', () => {
+    expect(refusedBy(build([]), { asset: MISSING_A, name: 'x' })).toEqual([
+      { message: `No asset has the ID "${MISSING_A}"`, path: ['payload', 'asset'] },
+    ])
+  })
+
+  it('refuses a name that is not a string', () => {
+    expect(refusedBy(build([]), { asset: RING, name: 5 })).toEqual([
+      { message: 'The payload has no string "name" key', path: ['payload', 'name'] },
+    ])
+  })
+
+  it('refuses ids that is not an object', () => {
+    expect(refusedBy(build([]), { asset: RING, name: 'x', ids: 'no' })).toEqual([
+      { message: 'The payload has an "ids" key that is not an object', path: ['payload', 'ids'] },
+    ])
+  })
+
+  it('refuses a missing ID for the type, the field, and the component', () => {
+    const model = build([comp(CI, IMG)], { definitions: [imageDef] })
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: { component: NEW_C } })).toEqual([
+      { message: 'The payload has no string "componentType" key in "ids"', path: ['payload', 'ids', 'componentType'] },
+    ])
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: { componentType: NEW_T, component: NEW_C } })).toEqual([
+      { message: 'The payload has no string "field" key in "ids"', path: ['payload', 'ids', 'field'] },
+    ])
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: { componentType: NEW_T, field: NEW_F } })).toEqual([
+      { message: 'The payload has no string "component" key in "ids"', path: ['payload', 'ids', 'component'] },
+    ])
+    expect(refusedBy(model, { asset: RING, name: 'x' })).toEqual([
+      { message: 'The payload has no string "componentType" key in "ids"', path: ['payload', 'ids', 'componentType'] },
+    ])
+  })
+
+  it('refuses a type Name that has no string Name field, and the part stays the same', () => {
+    const numeric = { id: NUM_T, label: 'Name', fields: [{ id: F_NUM, label: 'count', type: 'number' as const }] }
+    const model = build([comp(CI, IMG)], { definitions: [imageDef, numeric] })
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: ALL_IDS })).toEqual([
+      { message: 'The component type "Name" has no string field "Name"', path: ['payload', 'asset'] },
+    ])
+  })
+
+  it('writes the label of the type as the definition writes it in the refusal', () => {
+    const numeric = { id: NUM_T, label: ' name ', fields: [{ id: F_NUM, label: 'count', type: 'number' as const }] }
+    const model = build([comp(CI, IMG)], { definitions: [imageDef, numeric] })
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: ALL_IDS })[0]?.message).toBe(
+      'The component type " name " has no string field "Name"',
+    )
+  })
+
+  it('refuses an ID of a component that exists', () => {
+    const model = build([comp(CI, IMG)], { definitions: [imageDef, nameDef] })
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: { component: CG } })).toEqual([
+      { message: `A component has the ID "${CG}"`, path: ['payload', 'ids', 'component'] },
+    ])
+  })
+
+  it('refuses an ID of the wrong form with a problem that names the prefix', () => {
+    const model = build([comp(CI, IMG)], { definitions: [imageDef] })
+    const problems = refusedBy(model, { asset: RING, name: 'x', ids: { ...ALL_IDS, componentType: 'Name' } })
+    expect(problems.length).toBeGreaterThan(0)
+    expect(problems.some((problem) => problem.message.includes('ct_'))).toBe(true)
+  })
+
+  it('refuses an ID of a type that exists', () => {
+    const model = build([comp(CI, IMG)], { definitions: [imageDef] })
+    expect(
+      refusedBy(model, { asset: RING, name: 'x', ids: { ...ALL_IDS, componentType: IMG } }).length,
+    ).toBeGreaterThan(0)
+  })
+})
+
+describe('remove-asset with clear', () => {
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const USER = 'ct_99999999-aaaa-4bbb-8ccc-dddddddddddd'
+  const STEP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const PICK = 'fld_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+  const BAG = 'fld_cccccccc-1111-4222-8333-444444444444'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const TITLE = 'fld_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const RING = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const GEM = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const SHEET = 'a_7b2a3f4e-5d6c-4e7f-8a0b-1c2d3e4f5a6b'
+  const HERO = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+  const DOOR = 'e_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  const CR = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CG = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CH = 'c_2a1f0e9d-8c7b-4a6f-9e5d-4c3b2a1f0e9d'
+  const CH2 = 'c_3b2a1f0e-9d8c-4b7a-8f6e-5d4c3b2a1f0e'
+  const CS = 'c_1f0e9d8c-7b6a-4f5e-8d4c-3b2a1f0e9d8c'
+  const CD = 'c_4c3b2a1f-0e9d-4c8b-9a7f-6e5d4c3b2a1f'
+  const NOTES = { mood: 'calm' }
+
+  const ring = { id: RING, enabled: true, components: [{ id: CR, type: IMG, enabled: true, fields: { [BYTES]: H1 } }] }
+  const gem = { id: GEM, enabled: true, components: [{ id: CG, type: IMG, enabled: true, fields: { [BYTES]: H1 } }] }
+  const definitions = (): Model['definitions'] => [
+    { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    {
+      id: USER,
+      label: 'User',
+      fields: [
+        { id: PICK, label: 'pick', type: 'asset' },
+        { id: BAG, label: 'bag', type: 'asset-list' },
+      ],
+    },
+    {
+      id: STEP,
+      label: 'Step',
+      fields: [
+        { id: IMAGES, label: 'images', type: 'image-list' },
+        { id: TITLE, label: 'title', type: 'string' },
+      ],
+    },
+  ]
+  const heroUse = { id: CH, type: USER, enabled: true, fields: { [PICK]: RING, [BAG]: [RING, GEM] } }
+  const hero: Model['entities'][number] = {
+    id: HERO,
+    enabled: true,
+    components: [
+      heroUse,
+      {
+        id: CH2,
+        type: STEP,
+        enabled: true,
+        fields: { [IMAGES]: [{ image: H1, candidate: RING, notes: NOTES }], [TITLE]: 'x' },
+      },
+    ],
+  }
+  const model = (entities: Model['entities'] = [hero], assets: Model['assets'] = [ring, gem]): Model => ({
+    definitions: definitions(),
+    entities,
+    assets,
+  })
+  const fieldsOf = (part: Model, owner = 0, component = 0) => part.entities[owner]?.components[component]?.fields
+
+  it('clears an asset field, a list item, and a candidate and keeps the image and the notes', () => {
+    const store = createStore({ model: model() })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(next.assets.map((asset) => asset.id)).toEqual([GEM])
+    expect(fieldsOf(next)).toEqual({ [BAG]: [GEM] })
+    expect(fieldsOf(next, 0, 1)).toEqual({ [IMAGES]: [{ image: H1, notes: NOTES }], [TITLE]: 'x' })
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('clears the use in a different asset and keeps its components', () => {
+    const sheet = {
+      id: SHEET,
+      enabled: true,
+      components: [{ id: CS, type: USER, enabled: true, fields: { [PICK]: GEM } }],
+    }
+    const store = createStore({ model: model([hero], [ring, gem, sheet]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: GEM, clear: true })
+    expect(next.assets.map((asset) => asset.id)).toEqual([RING, SHEET])
+    expect(next.assets[1]?.components).toHaveLength(1)
+    expect(next.assets[1]?.components[0]?.fields).toEqual({})
+  })
+
+  it('clears the use in a disabled component', () => {
+    const off = { ...hero, components: [{ ...heroUse, enabled: false }] }
+    const store = createStore({ model: model([off]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(fieldsOf(next)).toEqual({ [BAG]: [GEM] })
+    expect(next.entities[0]?.components[0]?.enabled).toBe(false)
+  })
+
+  it('keeps [] for the last item of a list', () => {
+    const only = { ...hero, components: [{ ...heroUse, fields: { [BAG]: [RING] } }] }
+    const store = createStore({ model: model([only]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(fieldsOf(next)).toEqual({ [BAG]: [] })
+  })
+
+  it('keeps an owner with no use as the same object', () => {
+    const door = {
+      id: DOOR,
+      enabled: true,
+      components: [{ id: CD, type: USER, enabled: true, fields: { [PICK]: GEM } }],
+    }
+    const store = createStore({ model: model([hero, door]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(next.entities[0]).not.toBe(store.initial.entities[0])
+    expect(next.assets[0]).toBe(store.initial.assets[1])
+  })
+
+  it('removes an asset with no use and keeps each owner as the same object', () => {
+    const door = {
+      id: DOOR,
+      enabled: true,
+      components: [{ id: CD, type: USER, enabled: true, fields: { [PICK]: RING } }],
+    }
+    const store = createStore({ model: model([door], [ring, gem]) })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: GEM, clear: true })
+    expect(next.assets).toEqual([ring])
+    expect(next.entities).toEqual(store.initial.entities)
+    expect(next.entities[0]).toBe(store.initial.entities[0])
+    expect(next.assets[0]).toBe(store.initial.assets[0])
+  })
+
+  it('keeps the value of a component field', () => {
+    const withReference = {
+      ...model(),
+      definitions: [
+        ...definitions(),
+        {
+          id: 'ct_5d4c3b2a-1f0e-4d9c-8b8a-7f6e5d4c3b2a',
+          label: 'Link',
+          fields: [{ id: 'fld_6e5d4c3b-2a1f-4e0d-9c9b-8a7f6e5d4c3b', label: 'to', type: 'component' }],
+        },
+      ],
+      entities: [
+        {
+          id: DOOR,
+          enabled: true,
+          components: [
+            {
+              id: CD,
+              type: 'ct_5d4c3b2a-1f0e-4d9c-8b8a-7f6e5d4c3b2a',
+              enabled: true,
+              fields: { 'fld_6e5d4c3b-2a1f-4e0d-9c9b-8a7f6e5d4c3b': CR },
+            },
+          ],
+        },
+      ],
+    } as Model
+    const store = createStore({ model: withReference })
+    const next = send(store, store.initial, 'store/remove-asset', { asset: RING, clear: true })
+    expect(next.assets.map((asset) => asset.id)).toEqual([GEM])
+    expect(next.entities[0]).toBe(store.initial.entities[0])
+  })
+
+  it('refuses a clear that is not a boolean, before the check of the asset ID', () => {
+    const store = createStore({ model: model() })
+    const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: 7, clear: 'yes' }))
+    expect(error.problems).toEqual([{ message: 'The payload has no boolean "clear" key', path: ['payload', 'clear'] }])
+  })
+
+  it('refuses a use with clear false and names the entity, the field, and the ID', () => {
+    const store = createStore({ model: model() })
+    const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: RING, clear: false }))
+    expect(error.problems).toHaveLength(3)
+    expect(error.problems[0]?.message).toContain(`Entity ${HERO} has the field "pick" of "User"`)
+    expect(error.problems[0]?.message).toContain(`"${RING}"`)
+  })
+
+  it('makes the input with and without options', () => {
+    const inputs = storeInputs('product')
+    expect(inputs.removeAsset(RING)).toEqual({ type: 'product/remove-asset', payload: { asset: RING } })
+    expect(inputs.removeAsset(RING).payload).not.toHaveProperty('clear')
+    expect(inputs.removeAsset(RING, {})).toEqual({ type: 'product/remove-asset', payload: { asset: RING } })
+    expect(inputs.removeAsset(RING, { clear: true })).toEqual({
+      type: 'product/remove-asset',
+      payload: { asset: RING, clear: true },
+    })
+    expect(inputs.removeAsset(RING, { clear: false })).toEqual({
+      type: 'product/remove-asset',
+      payload: { asset: RING, clear: false },
     })
   })
 })

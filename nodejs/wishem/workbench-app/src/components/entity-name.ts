@@ -1,23 +1,7 @@
-import type { ComponentOwner, ComponentTypeDefinition, Entity, FieldDefinition, Id } from '@thrashplay/wishem-core'
+import { nameOf } from '@thrashplay/wishem-core'
+import type { ComponentOwner, ComponentTypeDefinition, Entity, Id } from '@thrashplay/wishem-core'
 
-const isNameField = (field: FieldDefinition): boolean =>
-  field.type === 'string' && field.label.trim().toLowerCase() === 'name'
-
-/**
- * The value of the first `string` field with the label `Name` that is not empty, with no spaces at its ends.
- */
-export const nameOf = (owner: ComponentOwner, definitions: readonly ComponentTypeDefinition[]): string | undefined => {
-  for (const component of owner.components) {
-    const definition = definitions.find(({ id }) => id === component.type)
-    for (const field of definition?.fields ?? []) {
-      const value = component.fields[field.id]
-      if (isNameField(field) && typeof value === 'string' && value.trim() !== '') {
-        return value.trim()
-      }
-    }
-  }
-  return undefined
-}
+export { nameOf }
 
 /**
  * The labels of the component types of the owner, in the order of the components.

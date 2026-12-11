@@ -17,7 +17,11 @@
 // A light run gets VITEST_MAX_WORKERS 2, or the caller value when it is 1 or 2. There are LIGHT_LANES (3) light locks.
 // When the processes of the cgroup hold more than LIGHT_MEMORY_PCT (80) percent of its memory, the run takes a slot.
 // The log shows the slot `light`, or `light-busy` when no lane was free.
-// Waits at most 15 seconds for a free slot or lane. Exits 75 with no run when each slot stays busy; then try again.
+// A slot run that starts turbo (or a root pnpm script that starts turbo) gets `--concurrency=<n>` before `--`, unless it has its own: `testWorkers` of limits.json, or 1
+// when a task is lint or typecheck. With no `testWorkers`, the command gets no flag.
+// A new slot run waits while the anon memory of the cgroup is at or above `stops.anonPct` of limits.json.
+// Waits at most 15 seconds for a free slot or lane, or for the anon memory to go below the stop. Exits 75 with no run
+// when each slot stays busy or the memory stays at or above the stop; then try again.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
@@ -30,7 +34,7 @@ import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
-import { heavySlotCount } from './limits.mjs'
+import { heavySlotCount, loadLimits, limitsFile, testWorkerCount } from './limits.mjs'
 import { STATE_DIR as STATE } from './state-dir.mjs'
 
 const LOG = join(STATE, 'heavy-log.csv')
@@ -333,6 +337,29 @@ const runInSlot = (slot, env) =>
 
 const MAX_WORKERS = 8
 const slots = ALL_SLOTS.slice(0, slotCount())
+
+/** The index of `turbo` (also after `pnpm exec`), or of the root package.json script that starts turbo (`pnpm lint`, `pnpm run test`). */
+const turboAt = (words) => {
+  if (words[0] !== 'pnpm') return words.indexOf('turbo')
+  if (words[1] === 'exec') return words[2] === 'turbo' ? 2 : -1
+  const at = words[1] === 'run' ? 2 : 1
+  try {
+    const scripts = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')).scripts ?? {}
+    return typeof scripts[words[at]] === 'string' && scripts[words[at]].startsWith('turbo ') ? at : -1
+  } catch {
+    return -1
+  }
+}
+
+/** The command with `--concurrency` when it starts turbo, has no such flag, and limits.json gives `testWorkers`. */
+const withConcurrency = (words) => {
+  const at = turboAt(words)
+  const workers = testWorkerCount(STATE)
+  if (at === -1 || workers === undefined || words.some((word) => /^--concurrency(=|$)/.test(word))) return words
+  const end = words.indexOf('--', at) === -1 ? words.length : words.indexOf('--', at)
+  const small = words.slice(at, end).some((word) => /(^|[#:])(lint|typecheck)(:|$)/.test(word))
+  return [...words.slice(0, end), `--concurrency=${small ? 1 : workers}`, ...words.slice(end)]
+}
 const lanes = Array.from({ length: LIGHT_LANES }, (_, index) => join(LOCK_DIR, `wishem-light-${index + 1}.lock`))
 const env = { ...process.env, TURBO_CONCURRENCY: process.env.TURBO_CONCURRENCY ?? turboConcurrency() }
 if (light) {
@@ -352,7 +379,19 @@ if (/^\d+$/.test(env.VITEST_MAX_WORKERS ?? '') && (light || !ownLimit)) {
   const restore = `--import=data:text/javascript,process.env.VITEST_MAX_WORKERS??=${env.VITEST_MAX_WORKERS}`
   env.NODE_OPTIONS = [env.NODE_OPTIONS, restore].filter(Boolean).join(' ')
 }
-const start = Date.now()
+const startedAt = Date.now()
+if (!light) {
+  const { stops } = loadLimits(limitsFile(STATE)).limits
+  const memoryDeadline = startedAt + WAIT_MS
+  while (memoryShare() * 100 >= stops.anonPct && Date.now() < memoryDeadline) await delay(POLL_MS)
+  if (memoryShare() * 100 >= stops.anonPct) {
+    log('busy', Date.now() - startedAt, 0, 75, slots.length)
+    console.error(`heavy: the anon memory is at or above ${stops.anonPct} %. Run the same command again later.`)
+    process.exit(75)
+  }
+  command.splice(0, command.length, ...withConcurrency(command))
+}
+const start = startedAt
 const deadline = start + WAIT_MS
 const names = light ? lanes : slots
 for (;;) {

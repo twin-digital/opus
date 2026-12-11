@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
+import { visualRunOptions } from '@thrashplay/wishem-browser-server/visual-runs'
 import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
 import { listedProjects, listOutput, serverNames } from './scripts/e2e-server-selection.ts'
 
@@ -64,6 +65,8 @@ const MORE_SERVERS: Record<string, string[]> = {
 }
 
 const config = defineConfig({
+  // A run with no `CI` compares no screenshot and skips each `: screenshot` test.
+  ...visualRunOptions(process.env),
   // The Vitest unit tests are in src/.
   testDir: './tests',
   // One baseline for each name: the pinned image is the only browser and platform.
