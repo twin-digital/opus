@@ -181,28 +181,28 @@ The page address serves the bytes of a hash at two paths. `GET /bytes/<hash>` re
 
 The option `plugins` of `startWorkbench` adds Vite plugins to the page server. The option `onAssetScan` gives a test the scans of the asset files. The option `onAssetWrite` gives it the writes of the asset files and the byte files.
 
-### Import of a PNG file
+### Import of an image file
 
 The plugin in `scripts/import-bytes.ts` answers `POST /import?name=<file name>` at the page address. It is in `startWorkbench` after the plugin of the product bytes. The pathname must be exactly `/import`. Each other path goes to the next handler. The plugin keeps the body with `put` of `Construct.bytes.product` and answers `200` with `{ "hash", "entry" }`. It sends no other input.
 
 The plugin checks the request in this order. The status of the first failure is the answer.
 
-| Check                                                                                    | Status                   |
-| ---------------------------------------------------------------------------------------- | ------------------------ |
-| The method is `POST`                                                                     | `405` with `Allow: POST` |
-| `Origin` is present and the link permits it (`isAllowedOrigin`)                          | `403`                    |
-| `Content-Type` is exactly `image/png`                                                    | `415`                    |
-| `name` has 1 to 255 UTF-16 units and no control character                                | `400`                    |
-| `Content-Length`, when present, is at most 33 554 432                                    | `413`                    |
-| The workbench has a product                                                              | `503`                    |
-| Fewer than 2 imports run                                                                 | `429`                    |
-| The body has at most 33 554 432 bytes                                                    | `413`                    |
-| The body is complete in 30 seconds                                                       | `408`                    |
-| The body is a PNG with a width and a height of 1 to 16384, and at most 67 108 864 pixels | `415`                    |
+| Check                                                                                                                    | Status                   |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| The method is `POST`                                                                                                     | `405` with `Allow: POST` |
+| `Origin` is present and the link permits it (`isAllowedOrigin`)                                                          | `403`                    |
+| `Content-Type` is exactly `image/png`, `image/jpeg`, or `image/webp`                                                     | `415`                    |
+| `name` has 1 to 255 UTF-16 units and no control character                                                                | `400`                    |
+| `Content-Length`, when present, is at most 33 554 432                                                                    | `413`                    |
+| The workbench has a product                                                                                              | `503`                    |
+| Fewer than 2 imports run                                                                                                 | `429`                    |
+| The body has at most 33 554 432 bytes                                                                                    | `413`                    |
+| The body is complete in 30 seconds                                                                                       | `408`                    |
+| The media type of the body is the `Content-Type`, with a width and a height of 1 to 16384, and at most 67 108 864 pixels | `415`                    |
 
 A refusal before the end of the body has `Connection: close`. Each answer is JSON with `Cache-Control: no-store`. When `put` refuses, the answer is `503` and the process writes one line with the reason. When `put` throws, the answer is `500` and the process writes one line with the message. The answer has no text of the reason or of the error.
 
-The name that `put` gets is the stem of `name`: the part after the last `/` or `\`, with no last `.png`. An empty stem gives `put` no name. The asset file of a later asset is `assets/<slug>.png`.
+The name that `put` gets is the stem of `name`: the part after the last `/` or `\`, with no last `.png`, `.jpg`, `.jpeg`, or `.webp` (removed one time, in any case). An empty stem gives `put` no name. The asset file of a later asset is `assets/<slug>.<extension of the media type>`.
 
 A client that sends bytes but no `product/add-asset` leaves the blob in `.wishem/blobs/` and the entry in `product-bytes`. The asset folder has no new file. The same bytes later give the same hash and no second `product-bytes/add` input.
 
