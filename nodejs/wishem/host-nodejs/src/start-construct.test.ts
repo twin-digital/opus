@@ -870,8 +870,9 @@ describe('startConstruct with a product', () => {
       await writeModel(folder, [generator], generatorState(E, NONE))
       await writeModel(productFolder, [spriteType], spriteState)
       await start()
+      const text = JSON.stringify(generatorState(E, NONE))
       expect(warnings()).toEqual([
-        `wishem: warning in state.json: Entity ${E} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+        `wishem: warning in state.json:1:${String(text.indexOf(`"${NONE}"`) + 1)}: Entity ${E} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
       ])
     })
 

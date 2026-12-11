@@ -151,7 +151,7 @@ echo '{ nope' > /tmp/a1-model/definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d3
 pnpm --filter @thrashplay/wishem-workbench exec wishem start /tmp/a1-model
 ```
 
-Result (exit code 1). This is the result after #1656: the line and the column follow the file name.
+Result (exit code 1).
 
 ```text
 wishem: model /tmp/a1-model
@@ -232,7 +232,7 @@ In terminal 3, add a comma after the value. The JSON is then not valid:
 sed -i 's/"Hello"/"Hello",/' /tmp/a1-model/state.json
 ```
 
-Result in terminal 1. This is the result after #1656: the line and the column follow the file name.
+Result in terminal 1.
 
 ```text
 wishem: problem in state.json:13:11: the text is not valid JSON

@@ -291,7 +291,13 @@ describe('the problems of the model folder storage with real files', () => {
       const text = stateWith(true)
       fs.writeFileSync(stateFile(), text)
       await eventually(() => calls.length === 1)
-      const rows = (last() ?? []).filter((row) => row.message === 'Entity ' + E + ' has an ID that another entity has')
+      const checked = validateModel((await readModelFolder(folder)).data)
+      const duplicate =
+        checked.ok ? undefined : (
+          checked.problems.find((problem) => problem.path[0] === 'entities' && problem.path[1] === 1)
+        )
+      expect(duplicate).toBeDefined()
+      const rows = (last() ?? []).filter((row) => row.message === duplicate?.message)
       expect(rows).toHaveLength(1)
       const starts = text.split('\n').flatMap((row, index) => (row === '    {' ? [index + 1] : []))
       expect(starts).toStrictEqual([3, 20])

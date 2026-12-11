@@ -7,4 +7,4 @@
 '@thrashplay/wishem-three-renderers': patch
 ---
 
-Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`. The message of text that is not valid JSON has no `(line N)`.
+Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`.

@@ -59,6 +59,30 @@ Each problem and each warning of a file of the product folder SHALL name the abs
 - **WHEN** the construct runs, and a person adds the file `definitions/b.json` to the product folder `/tmp/a4-product` with the label of the component type in `definitions/a.json` and a different ID
 - **THEN** the terminal shows a line that starts with `wishem: warning in /tmp/a4-product/definitions/b.json:`, and no line that starts with `wishem: product: warning`
 
+### Requirement: A problem names its file
+
+When the model data from a folder is not correct, each problem that comes from one file SHALL name that file. When the model data from a folder is correct, each warning that comes from one file SHALL name that file.
+
+#### Scenario: A field type that is not known
+
+- **WHEN** a definition file declares a field with the type `number`
+- **THEN** the problem names that definition file
+
+#### Scenario: A component type that is not defined
+
+- **WHEN** an entity in `state.json` uses a component type that no definition file declares
+- **THEN** the problem names `state.json`
+
+#### Scenario: Two definition files with the same label
+
+- **WHEN** the definition files `definitions/a.json` and `definitions/b.json` of the model folder have the label `AppBar` and different IDs
+- **THEN** the terminal shows a line that starts with `wishem: warning in definitions/b.json:` and holds the text of the warning, and the model is correct
+
+#### Scenario: A problem of an asset
+
+- **WHEN** an asset in `state.json` has a `bytes` field with a value that is not a content hash
+- **THEN** the problem names `state.json`
+
 ## ADDED Requirements
 
 ### Requirement: The terminal line of a problem names its line

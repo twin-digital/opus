@@ -93,9 +93,9 @@ The pass of D6 alone takes 4.7 ms on a text of 1.85 MB (the quoted 3.6 ms of the
 
 The limit of AC 5 is 1.6. AC 5 of the issue compares with the read before this change. Before this change, the read with a problem located with `parseTree` and had the ratio 3.65 to 3.99. D5 measures against the read with no location, which is a stricter base. The exact pass of D6 gives 1.36 to 1.48, which is below 1.6 and about 2.7 times faster than the location before this change. A model with no problem gets no location. Alternative: skip an array element by the indent of its line. Rejected: a person edits `state.json`, and a file with a different indent gives a wrong line in the row. Alternative: the limit 1.2. Rejected: the loop that only visits the quotes takes 1.4 ms of the 2.7 ms that 1.2 allows.
 
-### D6: A cheaper location, only when the test of D5 fails
+### D6: A cheaper location
 
-When the ratio of D5 is more than the limit of AC 5 with `parseTree`, a new module `host-nodejs/src/locate-json.ts` replaces `parseTree` and `findNodeAtLocation` in `locateProblems`:
+A new module `host-nodejs/src/locate-json.ts` replaces `parseTree` and `findNodeAtLocation` in `locateProblems`:
 
 - One pass over the text for each file, for all paths of the problems of that file. The paths go into a tree of keys (a trie).
 - The pass reads only valid JSON: `locateProblems` gets only texts that `JSON.parse` accepted. It skips a string with `indexOf('"')` and a count of the `\` before the quote. It skips a value that no wanted path enters by a count of the depth of `{`/`[` and `}`/`]`.
@@ -106,9 +106,9 @@ When the ratio of D5 is more than the limit of AC 5 with `parseTree`, a new modu
 
 `parseFailureAt` keeps `parse` of `jsonc-parser`, so the dependency stays.
 
-The probe of the Context gives 3.6 ms for a pass over all of 2 MB. `parseTree` gives 34.7 ms.
+The pass takes 4.7 ms on a text of 1.85 MB (D5). `parseTree` gives 34.7 ms.
 
-Alternative: `createScanner` of `jsonc-parser` with the same trie. Rejected: the probe gives 15.5 ms for a full pass, which can be more than 20 % of a read.
+Alternative: `createScanner` of `jsonc-parser` with the same trie. Rejected: the probe gives 15.5 ms for a full pass, about 3 times the pass of D6.
 
 ## Interfaces
 
@@ -124,7 +124,7 @@ export const locateProblems: (
   result: Pick<ModelFolderResult, 'texts' | 'definitionFiles'>,
 ) => Problem[]
 
-// locate-json.ts (new, only with D6; not exported from the package).
+// locate-json.ts (new; not exported from the package).
 export type JsonPath = readonly (string | number)[]
 export interface JsonPosition {
   line: number

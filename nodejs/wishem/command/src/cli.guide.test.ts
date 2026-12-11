@@ -71,7 +71,7 @@ describe('wishem start names the definition file of a duplicate label (test guid
     return process_
   }
   const warnings = (process_: Run) => process_.lines().filter((line) => line.includes('warning'))
-  const modelLine = `wishem: warning in definitions/zz-copy.json: ${MESSAGE}`
+  const modelLine = `wishem: warning in definitions/zz-copy.json:${COPY_PLACE}: ${MESSAGE}`
 
   beforeEach(async () => {
     running = []
@@ -92,7 +92,7 @@ describe('wishem start names the definition file of a duplicate label (test guid
   it('names the relative file at the start, the absolute file after a copy, and each file once after a restart', async () => {
     const productCopy = path.join(product, 'definitions', 'zz-copy.json')
     const productLine = `wishem: warning in ${productCopy}:${COPY_PLACE}: ${MESSAGE}`
-    const startLine = `wishem: warning in ${productCopy}: ${MESSAGE}`
+    const startLine = `wishem: warning in ${productCopy}:${COPY_PLACE}: ${MESSAGE}`
 
     const first = start()
     await until(() => first.lines().some((line) => line.includes('link at')))
