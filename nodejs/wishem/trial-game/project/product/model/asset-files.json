@@ -1,0 +1,64 @@
+{
+  "files": [
+    {
+      "path": "assets/player-ship.png",
+      "asset": "a_c23f2adb-71d2-4724-80cc-917f4c099973",
+      "component": "c_fa61b532-317d-4698-8093-42a19fb534a5",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-a.png",
+      "asset": "a_1b24195b-fb23-4f8f-8450-f30573b6ad6c",
+      "component": "c_442ab3d6-f2c6-47c2-8920-a7cf3ba433f2",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-b.png",
+      "asset": "a_648462d2-9d3a-4b30-85c4-e98f5f9bac51",
+      "component": "c_dbb0f4d9-48b1-4332-8390-82da294318be",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-c.png",
+      "asset": "a_8d38730a-6e88-4ca6-86b5-4286cc53f406",
+      "component": "c_393f907c-3ab0-46e2-894b-c877d786e873",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/player-shot.png",
+      "asset": "a_e64a5ddf-3e0a-4a04-8ea7-dafc3c516134",
+      "component": "c_b7624de7-a345-4120-8129-6aeb7611df06",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-shot.png",
+      "asset": "a_71c839b4-08a5-4e5f-8d9b-6f5be2dbd27a",
+      "component": "c_be5ea7be-b685-4655-8f74-3fffa317b36a",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/explosion.png",
+      "asset": "a_9d980fae-e3fc-422c-8895-9ec83a88bb5d",
+      "component": "c_aa58ac13-b813-49f5-883a-6d5876d513a7",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/shield-block.png",
+      "asset": "a_4f16c74a-1613-486b-84f2-3e6b1dfb34ac",
+      "component": "c_c73d0c1a-e47b-4a2e-8fba-86bee7c66bb2",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/lives-icon.png",
+      "asset": "a_f6830138-75ce-46ad-89fc-6ac05dc85436",
+      "component": "c_11885930-6dae-4cff-8051-4ff6d46105d0",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/background.png",
+      "asset": "a_c6771471-e14a-4f01-881b-0b83653a2e08",
+      "component": "c_a302745c-3268-4ea5-884f-c5480f30f18e",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    }
+  ]
+}

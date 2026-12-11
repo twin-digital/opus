@@ -4,7 +4,7 @@
 
 ### Requirement: The inspector shows the live values during a run
 
-The run mode of the panel is on while the construct `play` runs or is paused, the select `Model` is `Game`, and the stage link has a port. In the run mode, each field row of the inspector SHALL show the value of its field in the part `store` of the stage link as its main value. The row SHALL show a new live value in one second. A row of a component that the part `store` does not hold SHALL show the saved value.
+The run mode of the panel is on while the construct `play` runs or is paused, the select `Model` is `Game`, and the stage link has a port. In the run mode, each field row of the inspector of an entity SHALL show the value of its field in the part `store` of the stage link as its main value. The row SHALL show a new live value in one second. A row of a component that the part `store` does not hold SHALL show the saved value.
 
 #### Scenario: A script changes the count
 
@@ -26,9 +26,14 @@ The run mode of the panel is on while the construct `play` runs or is paused, th
 - **WHEN** the construct `play` runs, and the stage link connects and has no port
 - **THEN** the product panel shows no run mark, and each row shows the saved value
 
+#### Scenario: An asset during a run
+
+- **WHEN** the panel is in the run mode, and the designer selects the asset `ring`
+- **THEN** each row of `ring` shows its saved value, with no text `Saved value` and no button `Keep live value`
+
 ### Requirement: The shown value of a row
 
-The shown value of a field row SHALL be its live value in the run mode (see "The inspector shows the live values during a run"), and else the value of its field in the model of the panel.
+The shown value of a field row of an entity SHALL be its live value in the run mode (see "The inspector shows the live values during a run"), and else the value of its field in the model of the panel. The shown value of a row of an asset SHALL be the value of its field in the model of the panel.
 
 #### Scenario: The shown value during a run
 
@@ -116,7 +121,7 @@ When the construct `play` is stopped, is starting, or failed, or the select `Mod
 
 ### Requirement: The use of each part of the product panel
 
-The product panel SHALL read the parts `store` and `asset-files` of the page port only for the model `Workbench (tools)` of the select `Model` and for the options of a `component` field of the workbench. It SHALL read the part `constructs` of the page port only for the run status of the entry `play`. It SHALL read the part `store` of the stage link only in the run mode (see "The inspector shows the live values during a run").
+The product panel SHALL read `store` and `asset-files` only for the model `Workbench (tools)` and for the options of a `component` field of the workbench, and `bytes` and `product-bytes` only for the asset header (see "The header reads one entry of the byte index"). It SHALL read `constructs` only for the run status of `play`, and the part `store` of the stage link only in the run mode (see "The inspector shows the live values during a run").
 
 #### Scenario: The run status from the part constructs
 
@@ -270,7 +275,7 @@ The product panel SHALL show the select `Model` above the entity list, with the 
 
 ### Requirement: The parts that the product panel reads
 
-The product panel SHALL read only the parts `product`, `store`, `constructs`, `product-asset-files`, and `asset-files` of the page port and the part `store` of the stage link. It SHALL NOT read the parts `bytes` and `product-bytes`. The requirement "The use of each part of the product panel" limits the reads. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
+The product panel SHALL read only the parts `product`, `store`, `constructs`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` of the page port and the part `store` of the stage link. The requirement "The use of each part of the product panel" limits the reads. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
 
 #### Scenario: A part of the asset files that is not valid
 
