@@ -4,7 +4,7 @@ Apply of #2057 in the worktree `.claude/worktrees/2057-apply`, branch `2057-appl
 
 ## Tasks
 
-- Task 1: pending.
+- Task 1: done (commit 12e19de22; review: 0 findings). Checks: asset-slots and art-swap tests pass; views.test.ts fails until Task 2.
 - Task 2: pending.
 - Task 3: pending.
 
