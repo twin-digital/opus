@@ -241,7 +241,7 @@ Stop the server with Ctrl+C.
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=input-map
    ```
 
-   Result: `6 passed` and `3 passed`.
+   Result: `7 passed` and `3 passed`.
 
 ## What the milestone did not build
 
