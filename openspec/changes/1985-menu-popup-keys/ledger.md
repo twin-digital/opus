@@ -6,5 +6,5 @@ Not run: UI run (the browser test of Task 2, screenshots, axe). The gate runner 
 
 ## Tasks
 
-- [ ] Task 1: The menu keeps its keys
+- [x] Task 1: The menu keeps its keys
 - [ ] Task 2: Type-ahead skips a disabled item
