@@ -2370,7 +2370,7 @@ const P_MID = (n) => P_ROW(n) + CARD_H / 2
 const P_SETTINGS_LANE_X = 862
 const P_SETTINGS_CATALOG_X = 562
 const P_PROBLEMS_LANE_X = 853
-const P_PROBLEMS_CATALOG_X = 541
+const P_PROBLEMS_CATALOG_X = 502
 const P_LEGEND_Y = P_ROW(9) + CARD_H + 66
 
 const componentsPage = {
@@ -2503,7 +2503,7 @@ const componentsPage = {
         [P_SETTINGS_CATALOG_X, P_ROW(5) + 40],
         left(pCatalog, P_ROW(5) + 40),
       ],
-      'Draws with',
+      'Draws\nwith',
       [P_SETTINGS_CATALOG_X, P_ROW(8) - 20],
     ),
 
@@ -2511,13 +2511,14 @@ const componentsPage = {
     rel(
       'quiet',
       [
-        right(pProblems, P_ROW(9) + 40),
-        [P_PROBLEMS_LANE_X, P_ROW(9) + 40],
+        top(pProblems, 600),
+        [600, P_ROW(9) - 47],
+        [P_PROBLEMS_LANE_X, P_ROW(9) - 47],
         [P_PROBLEMS_LANE_X, P_ROW(1) + 92],
         right(pClient, P_ROW(1) + 92),
       ],
       'Reads\n[ports]',
-      [P_PROBLEMS_LANE_X, P_ROW(9) - 40],
+      [726, P_ROW(9) - 47],
     ),
     rel(
       'quiet',

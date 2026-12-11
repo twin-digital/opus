@@ -171,17 +171,18 @@
 <text x="746" y="1787.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">secrets [HTTP]</text>
 <path d="M582 1872 L572 1872 Q562 1872 562 1862 L562 1261 Q562 1256 567 1256 L572 1256" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="582,1256 571,1261.5 571,1250.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="515" y="1784" width="94" height="24" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="562" y="1800.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Draws with</text>
-<path d="M832 2056 L843 2056 Q853 2056 853 2046 L853 513.5 Q853 508 847.5 508 L842 508" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="533" y="1776" width="58" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="562" y="1793" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Draws</text>
+<text x="562" y="1808" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">with</text>
+<path d="M600 2016 L600 1979 Q600 1969 610 1969 L843 1969 Q853 1969 853 1959 L853 513.5 Q853 508 847.5 508 L842 508" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="832,508 843,502.5 843,513.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="816.8" y="1956" width="72.4" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="853" y="1973" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads</text>
-<text x="853" y="1988" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[ports]</text>
-<path d="M582 2072 L551 2072 Q541 2072 541 2062 L541 1322 Q541 1312 551 1312 L572 1312" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="689.8" y="1949" width="72.4" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="726" y="1966" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads</text>
+<text x="726" y="1981" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[ports]</text>
+<path d="M582 2072 L512 2072 Q502 2072 502 2062 L502 1322 Q502 1312 512 1312 L572 1312" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="582,1312 571,1317.5 571,1306.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="494" y="1984" width="94" height="24" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="541" y="2000.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Draws with</text>
+<rect x="455" y="1984" width="94" height="24" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="502" y="2000.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Draws with</text>
 <path d="M124 1840 L89 1840 Q79 1840 79 1830 L79 84 Q79 74 89 74 L572 74" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="582,74 571,79.5 571,68.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="167.4" y="54" width="281.2" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>

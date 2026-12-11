@@ -14,3 +14,8 @@ Apply of #1864. Worktree `.claude/worktrees/1864-apply`, branch `1864-apply`. Dr
 
 - Guide test, project `tasks`: the failing run with `workbenchTaskRows` broken on purpose (restored after): `1 failed` (row not found). 5 runs with no CI: `1 passed (4.2s)`, `(4.3s)`, `(4.3s)`, `(4.2s)`, `(4.3s)`; test time 3.5 s to 3.7 s, far below the limit of 420 s. 1 run with `CI=1`: `1 passed`.
 - Not done: the light and dark images of the page component diagram (T2-M2), no SVG viewer.
+
+## Images of box 2.3
+
+- Images: `/workspace/.agent/wishem/reports/1864/images/components-page-light.png` and `/workspace/.agent/wishem/reports/1864/images/components-page-dark.png` (880 px, rasterize.mjs). Light: pass, dark: pass.
+- The first images showed a fault in the Problems panel arrows: the chip "Reads [ports]" crossed the border of the Page boundary, and the lane of "Draws with" crossed the chip of the Settings panel. Fixed in `render.mjs`; `render.mjs` and `render.mjs --check` run again.
