@@ -140,6 +140,16 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
+## The layout of the page
+
+The page has these handles and buttons. The workbench keeps each setting in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
+
+- `Fold dock` folds the dock to one line with the tabs `Wishes` and `Problems`. The panels stay mounted, so the text of the prompt box stays. `Open dock` or a click on a tab opens the dock again.
+- `Dock height` is the handle above the dock. Drag it, or press the arrow keys (16 pixels, 64 with Shift), Home, or End. Enter or a double click removes the set height.
+- `Panel width` is the handle between the left column and the run area. It works in the same way. It shows only in a window that is at least 1200 pixels wide.
+- `Larger stage` hides the left column, so that the run area takes the width of the main area. Press it again to show the column. It shows only in a window that is at least 1200 pixels wide.
+- `Fold Packages` and `Fold Settings` fold these panels to their header.
+
 ## What the agent checks
 
 The tool server checks the code of a script or of a view for the agent before the agent says that the code is correct. The check writes no file and runs no code of your product. You have nothing to set up and nothing to do for it.
