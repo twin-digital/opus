@@ -146,7 +146,7 @@ describe('ProductPanel', () => {
 
   it('shows the zero state of the inspector with no selection', () => {
     draw()
-    expect(container.textContent).toContain('Select an entity to change it.')
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
     expect(container.querySelector('fieldset')).toBeNull()
   })
 
@@ -163,7 +163,7 @@ describe('ProductPanel', () => {
 
   it('shows the zero state when the selected ID is not an entity', () => {
     draw({ selected: 'e_missing' })
-    expect(container.textContent).toContain('Select an entity to change it.')
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
   })
 
   it('gives a reference row one option for each entity, as name · short ID', () => {
@@ -502,7 +502,7 @@ describe('ProductPanel', () => {
 
     it('shows the zero state of the inspector with no selection of the workbench model', () => {
       drawWorkbench(workbench(IMAGE), { selected: undefined })
-      expect(container.textContent).toContain('Select an entity to change it.')
+      expect(container.textContent).toContain('Select an entity or an asset to change it.')
     })
 
     it('gives a field of the workbench the group Product with only the Sprite option', () => {

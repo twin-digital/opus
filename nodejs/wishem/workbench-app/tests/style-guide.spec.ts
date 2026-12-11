@@ -577,7 +577,9 @@ test.describe('components section', only(IN_TEST), () => {
       expect(assetsBox?.width).toBe(listBox?.width)
       expect(assetsBox?.x).toBe(listBox?.x)
       expect(assetsBox?.y ?? 0).toBeGreaterThanOrEqual((listBox?.y ?? 0) + (listBox?.height ?? 0))
-      const inspector = panel.getByText('Select an entity to change it.').or(panel.getByRole('group').first())
+      const inspector = panel
+        .getByText('Select an entity or an asset to change it.')
+        .or(panel.getByRole('group').first())
       expect((await inspector.first().boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(
         (assetsBox?.x ?? 0) + (assetsBox?.width ?? 0),
       )
@@ -802,6 +804,37 @@ test.describe('components section', only(IN_TEST), () => {
       const label = specimen(page, id, 'Asset list, narrow').locator('[data-asset-label]').last()
       const lineHeight = await label.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
       expect((await label.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5)
+    })
+
+    test(`${id}: the inspector of an asset shows the header, and with no image shows no image, none, and none`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const inspector = specimen(page, id, 'Inspector, an asset')
+      await expect(inspector.getByRole('heading', { name: 'ring' })).toBeVisible()
+      await expect(inspector.locator('dt')).toHaveText(['Media type', 'Size', 'Uses'])
+      await expect(inspector.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '1 use'])
+      await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
+      await expect(inspector.locator('fieldset')).toHaveCount(1)
+      const none = specimen(page, id, 'Inspector, an asset, no image')
+      await expect(none.getByText('no image')).toBeVisible()
+      await expect(none.locator('dd')).toHaveText(['none', 'none', '0 uses'])
+    })
+
+    test(`${id}: at 390 pixels the list of the asset header is below the picture and needs no horizontal scroll`, async ({
+      page,
+    }) => {
+      await open(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const box = specimen(page, id, 'Inspector, an asset').getByTestId('inspector-asset')
+      await expect(box).toBeVisible()
+      expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+      const picture = await box.locator('img').boundingBox()
+      const list = await box.locator('dl').boundingBox()
+      expect(list?.y ?? 0).toBeGreaterThanOrEqual((picture?.y ?? 0) + (picture?.height ?? 0))
     })
 
     test(`${id}: the specimens of a long list show the count text, the button, and the numbers`, async ({ page }) => {

@@ -1,7 +1,10 @@
 import { DropOverlay } from '../../../components/DropOverlay.js'
 import { ImportControls, type ImportControlsProps, type ImportResult } from '../../../components/ImportControls.js'
 import { AssetList } from '../../../components/AssetList.js'
+import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
+import type { ChangeOutcome } from '../../../components/FieldRow.js'
 import type { AssetItem } from '../../../components/assets.js'
+import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { Thumbnail } from '@thrashplay/wishem-ui'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Specimen } from '../../Specimen.js'
@@ -20,6 +23,28 @@ export const specimenBytesUrl = (hash: string): string => {
   const data = hash === WIDE_HASH ? WIDE_PNG : RING_PNG
   return `data:image/png;base64,${data}`
 }
+
+const IMAGE_TYPE = 'ct_7a1e5c30-2b4d-4e6f-8a9b-0c1d2e3f4a5b'
+const PICTURE_FIELD = 'fld_4d2c6b10-9e8f-4a7b-b5c3-1a0d9e8f7c6b'
+const CREDIT_FIELD = 'fld_0b9a8c7d-6e5f-4d3c-a2b1-9f8e7d6c5b4a'
+const IMAGE_COMPONENT = 'c_6e4d2b80-1f3a-4c5e-9d7b-8a6c4e2f0b13'
+const imageType: ComponentTypeDefinition = {
+  id: IMAGE_TYPE,
+  label: 'Image',
+  fields: [
+    { id: PICTURE_FIELD, label: 'picture', type: 'bytes', accept: ['image/png'] },
+    { id: CREDIT_FIELD, label: 'credit', type: 'string' },
+  ],
+}
+const imageComponent = (hash?: string): InspectedComponent[] => [
+  {
+    id: IMAGE_COMPONENT,
+    definition: imageType,
+    enabled: true,
+    values: { ...(hash === undefined ? {} : { [PICTURE_FIELD]: hash }), [CREDIT_FIELD]: 'Made in the studio' },
+  },
+]
+const keep = (): Promise<ChangeOutcome> => Promise.resolve({ saved: true })
 
 export const specimenItems: AssetItem[] = [
   { id: 'a_5f0e1d2c-0001', label: 'Image', shortId: 'a_5f0e1d2c', enabled: true, uses: 1, hash: RING_HASH },
@@ -125,6 +150,37 @@ export const AssetSpecimens = () => (
           <AssetList items={specimenItems} bytesUrl={specimenBytesUrl} selected={specimenItems[1]?.id} />
         </ForcedOption>
       </div>
+    </Specimen>
+    <Specimen label='Inspector, an asset'>
+      <div data-testid='inspector-asset'>
+        <EntityInspector
+          entity={{ id: 'a_5f0e1d2c-0001', name: 'ring', enabled: true, components: imageComponent(RING_HASH) }}
+          options={[]}
+          asset={{
+            hash: RING_HASH,
+            bytesUrl: specimenBytesUrl,
+            entry: { mediaType: 'image/png', size: 70, width: 2, height: 2 },
+            uses: 1,
+          }}
+          bytesUrl={specimenBytesUrl}
+          onChange={keep}
+          onClear={keep}
+          onSetEntityEnabled={keep}
+          onSetComponentEnabled={keep}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Inspector, an asset, no image'>
+      <EntityInspector
+        entity={{ id: 'a_77aa12bc-0002', name: 'Image', enabled: true, components: imageComponent() }}
+        options={[]}
+        asset={{ bytesUrl: specimenBytesUrl, uses: 0 }}
+        bytesUrl={specimenBytesUrl}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+      />
     </Specimen>
     <Specimen label='Asset list, empty'>
       <div className='w-72' data-testid='asset-list-empty'>
