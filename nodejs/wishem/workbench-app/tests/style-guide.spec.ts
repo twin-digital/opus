@@ -829,7 +829,7 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
       await expect(inspector.locator('fieldset')).toHaveCount(1)
       const none = specimen(page, id, 'Inspector, an asset, no image')
-      await expect(none.getByText('no image')).toBeVisible()
+      await expect(none.getByText('no image', { exact: true })).toBeVisible()
       await expect(none.locator('dd')).toHaveText(['none', 'none', '0 uses'])
     })
 
