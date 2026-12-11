@@ -782,7 +782,7 @@ pnpm --filter @thrashplay/wishem-workbench-app test:ui
 
 The tests need Docker. They run in the Playwright image `mcr.microsoft.com/playwright:v<version>-noble`, where `<version>` is the installed version of `@playwright/test`. The command does these steps:
 
-1. It makes the test build (`vite build --mode style-guide`) in `dist-style-guide/`.
+1. It makes the test build (`vite build --mode style-guide`) in `dist-style-guide/`. When the whole worktree is clean and `dist-style-guide/.wishem-build-key` holds the tree of `HEAD`, it makes no build and prints `browser-server: reused the style-guide build <key>`. After a build that passed on a clean worktree, it writes the key. A build of a worktree with changes writes no key. Delete `dist-style-guide/` to force a new build, for example after a change of an ignored file.
 2. It starts the image on the Docker host and copies the test build into the container.
 3. It runs `playwright test` and connects to the browser in the container.
 4. It removes the container, also when the script gets SIGINT, SIGTERM, or SIGHUP.
