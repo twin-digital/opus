@@ -107,9 +107,11 @@ describe('the problems of the model folder storage with real files', () => {
   })
 
   afterEach(async () => {
-    await storage.close()
-    if (hub.status === 'running') {
-      hub.stop()
+    // a failed start leaves both unset
+    const started: { hub?: Hub; storage?: ModelFolderStorage } = { hub, storage }
+    await started.storage?.close()
+    if (started.hub?.status === 'running') {
+      started.hub.stop()
     }
     fs.rmSync(folder, { recursive: true, force: true })
   })
@@ -198,6 +200,112 @@ describe('the problems of the model folder storage with real files', () => {
       thing: { kind: 'component-type', componentType: CT, field: FLD, label: 'AppBar · title' },
     })
     expect(last()?.[0]?.line).toBeGreaterThan(1)
+  })
+
+  describe('the line and the column of a problem in the row and in the terminal line', () => {
+    const lineOf = (text: string, needle: string) => text.split('\n').findIndex((row) => row.includes(needle)) + 1
+    const columnOf = (text: string, line: number, needle: string) =>
+      (text.split('\n')[line - 1] ?? '').indexOf(needle) + 1
+    const problemLine = () => lines.filter((entry) => entry.startsWith('wishem: problem in '))
+
+    it('gives text in a number field at line 14 the line and the column of the text', async () => {
+      const [A, B, MAX] = [
+        'fld_00000001-8b47-4d0a-9e51-6c2f7a1b0d34',
+        'fld_00000002-8b47-4d0a-9e51-6c2f7a1b0d34',
+        'fld_00000003-8b47-4d0a-9e51-6c2f7a1b0d34',
+      ]
+      const numbers = {
+        ...definition,
+        fields: [A, B, MAX].map((id) => ({ id, label: id, type: 'number' })),
+      }
+      const stateWith = (max: unknown) =>
+        `${JSON.stringify(
+          { entities: [{ id: E, enabled: true, components: [comp(E, CT, { [A]: 1, [B]: 2, [MAX]: max as number })] }] },
+          null,
+          2,
+        )}\n`
+      fs.writeFileSync(definitionFile(), JSON.stringify(numbers))
+      fs.writeFileSync(stateFile(), stateWith(3))
+      await start()
+      const text = stateWith('ten')
+      fs.writeFileSync(stateFile(), text)
+      await eventually(() => calls.length === 1)
+      const line = lineOf(text, '"ten"')
+      const column = columnOf(text, line, '"ten"')
+      expect(line).toBe(14)
+      expect(last()?.[0]).toMatchObject({ severity: 'error', file: 'state.json', line: 14, column })
+      const message = last()?.[0]?.message ?? ''
+      expect(message).toContain('"number"')
+      await eventually(() => problemLine().length >= 1)
+      expect(problemLine()).toContain(`wishem: problem in state.json:14:${String(column)}: ${message}`)
+    }, 20_000)
+
+    it('gives a field type that does not exist at line 6 the file of the definition and the line', async () => {
+      await start()
+      const text = [
+        '{',
+        `  "id": "${CT}",`,
+        '  "label": "AppBar",',
+        '  "fields": [',
+        `    { "id": "${FLD}", "label": "title",`,
+        '      "type": "money" }',
+        '  ]',
+        '}',
+        '',
+      ].join('\n')
+      fs.writeFileSync(definitionFile(), text)
+      await eventually(() => calls.length === 1)
+      const line = lineOf(text, '"money"')
+      const column = columnOf(text, line, '"money"')
+      expect(line).toBe(6)
+      expect(last()?.[0]).toMatchObject({ severity: 'error', file: `definitions/${CT}.json`, line: 6, column })
+      const message = last()?.[0]?.message ?? ''
+      expect(message).toContain('"money"')
+      await eventually(() => problemLine().length >= 1)
+      expect(problemLine()).toContain(`wishem: problem in definitions/${CT}.json:6:${String(column)}: ${message}`)
+    }, 20_000)
+
+    it('gives a second entity with the ID of the first entity the line and the column of its brace', async () => {
+      const [F2, F3, F4] = [2, 3, 4].map((n) => `fld_0000000${String(n)}-8b47-4d0a-9e51-6c2f7a1b0d34`) as [
+        string,
+        string,
+        string,
+      ]
+      const fields = (title: string) => ({ [FLD]: title, [F2]: 'b', [F3]: 'c', [F4]: 'd' })
+      const definitionOf = {
+        ...definition,
+        fields: [FLD, F2, F3, F4].map((id) => ({ id, label: id, type: 'string' })),
+      }
+      const stateWith = (second: boolean) => {
+        const first = { id: E, enabled: true, components: [comp(E, CT, fields('a'))] }
+        const other = {
+          id: E,
+          enabled: true,
+          components: [comp('e_aaaaaaaa-7a82-4b93-a104-5d6e7f8091a2', CT, fields('b'))],
+        }
+        return `${JSON.stringify({ entities: second ? [first, other] : [first] }, null, 2)}\n`
+      }
+      fs.writeFileSync(definitionFile(), JSON.stringify(definitionOf))
+      fs.writeFileSync(stateFile(), stateWith(false))
+      await start()
+      const text = stateWith(true)
+      fs.writeFileSync(stateFile(), text)
+      await eventually(() => calls.length === 1)
+      const rows = (last() ?? []).filter((row) => row.message === 'Entity ' + E + ' has an ID that another entity has')
+      expect(rows).toHaveLength(1)
+      const starts = text.split('\n').flatMap((row, index) => (row === '    {' ? [index + 1] : []))
+      expect(starts).toStrictEqual([3, 20])
+      expect(rows[0]).toMatchObject({
+        file: 'state.json',
+        line: 20,
+        column: columnOf(text, 20, '{'),
+        thing: { kind: 'entity', entity: E },
+      })
+      await eventually(() => problemLine().length >= 1)
+      expect(problemLine()).toContain(
+        `wishem: problem in state.json:20:${String(rows[0]?.column)}: ${rows[0]?.message ?? ''}`,
+      )
+    }, 20_000)
   })
 
   it('gives each problem of a refusal of the store, and the message row', async () => {
