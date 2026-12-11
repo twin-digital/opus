@@ -450,7 +450,7 @@ Each call sends at most one input to the hub, through the port of the wish sessi
 | `clearField`          | `component`, `field`                                               |                                                    |
 | `setEnabled`          | `id` (`e_`, `a_`, or `c_`), `enabled`                              |                                                    |
 | `addAsset`            | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
-| `removeAsset`         | `asset`                                                            |                                                    |
+| `removeAsset`         | `asset`, `clear?`                                                  |                                                    |
 
 A field is `{ label, type, accept?, requires? }`. `type` is one of the ten field types. `accept` is for `bytes` only. `requires` is the ID of a component type for an `asset` field and for an `asset-list` field, and a list of `{ name, type, accept? }` for a `component` field (`accept` of an item is one media type). A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values. The value of an `image-list` field is a list of items `{ image, candidate?, notes }`: `image` is a content hash, `candidate` is the optional ID of an asset of the same model, and `notes` is an object of strings, numbers, and booleans (`{}` is correct).
 
