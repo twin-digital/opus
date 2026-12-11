@@ -1949,15 +1949,13 @@ test.describe('menu-button', only('components-menu-button'), () => {
       })
       const opened = page.getByTestId(`components-${theme}`).locator('[role="menu"]:not([data-specimen])')
       const build = opened.getByRole('menuitem', { name: 'Build' })
-      for (let tabs = 0; tabs < 5; tabs++) {
-        if (await button.evaluate((e) => e === document.activeElement, undefined, limit)) {
-          break
-        }
-        await page.keyboard.press('Tab')
-      }
+      // A click on the line after the button sets the start of the Tab order.
+      await box.getByText(/^Last choice:/).click(limit)
+      await page.keyboard.press('Shift+Tab')
       await expect(button).toBeFocused(limit)
       await page.keyboard.press('Enter')
       await expect(build).toHaveAttribute('data-highlighted', '', limit)
+      await expect(build).toBeFocused(limit)
       await page.keyboard.press('ArrowDown')
       await expect(opened.getByRole('menuitem', { name: 'Guide' })).toHaveAttribute('data-highlighted', '', limit)
       await page.keyboard.press('Escape')
@@ -1966,6 +1964,7 @@ test.describe('menu-button', only('components-menu-button'), () => {
       await expect(box.getByText(/^Last choice:/)).toHaveText('Last choice: none', limit)
       await page.keyboard.press('Enter')
       await expect(build).toHaveAttribute('data-highlighted', '', limit)
+      await expect(build).toBeFocused(limit)
       await page.keyboard.press('Enter')
       await expect(opened).toHaveCount(0, limit)
       await expect(button).toBeFocused(limit)
