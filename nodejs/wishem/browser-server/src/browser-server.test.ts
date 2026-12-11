@@ -120,6 +120,24 @@ describe('runBrowserServer', () => {
     expect(child.kill).toHaveBeenCalledExactlyOnceWith('SIGINT')
   })
 
+  it('names the container with the option container, for the run, the removal, and the hook', async () => {
+    let hookContainer = ''
+    await runBrowserServer({
+      packageDir: '/fake',
+      container: 'wishem-playwright-driver-abc',
+      afterStart: ({ container }) => {
+        hookContainer = container
+        return Promise.resolve()
+      },
+    })
+    const run = dockerCalls.find(([verb]) => verb === 'run') ?? []
+    expect(run[run.indexOf('--name') + 1]).toBe('wishem-playwright-driver-abc')
+    expect(dockerCalls).toContainEqual(['rm', '-f', 'wishem-playwright-driver-abc'])
+    expect(hookContainer).toBe('wishem-playwright-driver-abc')
+    handlers.exit?.()
+    expect(dockerCalls.at(-1)).toEqual(['rm', '-f', 'wishem-playwright-driver-abc'])
+  })
+
   it('removes the browser container when the process exits', async () => {
     await start()
     handlers.exit?.()

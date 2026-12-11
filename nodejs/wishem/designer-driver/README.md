@@ -31,6 +31,28 @@ wishem-driver close [--project <folder>]
 
 An error line is `<command>: <message>` on the error output. A usage error prints the usage and ends with exit code 1.
 
-## State
+## Open a project
 
-The commands are not complete yet. Each command parses its arguments, then prints `<command>: not implemented` and ends with exit code 1.
+```
+wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] [--width <px>] [--start-limit <s>]
+```
+
+- `open` starts the workbench of the project folder, opens its page in the pinned browser, prints `open: <url>`, and ends with exit code 0. The session stays open after the command ends.
+- `open` starts the workbench of the checkout that holds the driver. With `--wishem <command>`, it starts `<command> workbench <project> --port <n> --hub-port <n>` instead (for example an installed `wishem`).
+- One project has at most one live session. A second `open` prints `open: <project> has an open session; run close first` and ends with exit code 1. The session file of a session process that has ended does not block `open`.
+- The browser container is `wishem-playwright-driver-<12 hex>`. The hex comes from the real path of the project, so two projects have two containers.
+- When the workbench ends before it serves the page, or the page does not show the wish dock, `open` prints the last 20 lines of `<project>/.wishem/driver/session.log` and ends with exit code 1. No process and no container stays.
+- When the session does not start in the start limit (default 180 seconds, `--start-limit <s>`), `open` stops each started process, prints the last lines of the log, and ends with exit code 1.
+- When the workbench or the browser of an open session ends, each later command except `close` prints `<command>: the session failed: <reason>` and ends with exit code 1.
+
+## Close
+
+```
+wishem-driver close [--project <folder>]
+```
+
+`close` stops the workbench, the browser, the browser container, and the session process, removes the session file, prints `close: done`, and ends with exit code 0. When the session process has already ended, `close` removes what is left. `close` is safe to run again.
+
+## Tests
+
+`pnpm test` runs the unit tests. `pnpm test:ui` runs `tests/driver.ui.test.ts`: it starts the browser container, so it needs Docker.

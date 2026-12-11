@@ -45,6 +45,10 @@ export interface BrowserServerOptions {
    */
   packageDir: string
   /**
+   * The name of the browser container. The default comes from the host name and `packageDir`.
+   */
+  container?: string
+  /**
    * Runs after the Docker check and before the container starts, for example a test build.
    */
   prepare?: (context: Pick<BrowserServerContext, 'fail'>) => void
@@ -69,7 +73,9 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
     version: string
   }
   const image = `mcr.microsoft.com/playwright:v${version}-noble`
-  const container = `wishem-playwright-${createHash('sha1').update(`${hostname()}:${packageDir}`).digest('hex').slice(0, 8)}`
+  const container =
+    options.container ??
+    `wishem-playwright-${createHash('sha1').update(`${hostname()}:${packageDir}`).digest('hex').slice(0, 8)}`
 
   const log = (message: string) => {
     console.log(`browser-server: ${message}`)

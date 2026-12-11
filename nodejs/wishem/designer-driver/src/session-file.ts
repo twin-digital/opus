@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import type { SessionFile } from './index.js'
 
@@ -10,9 +11,21 @@ export const writeSession = (session: SessionFile): void => {
   const folder = sessionFolder(session.project)
   mkdirSync(folder, { recursive: true, mode: 0o700 })
   chmodSync(folder, 0o700)
-  writeFileSync(sessionPath(session.project), JSON.stringify(session, null, 2), { mode: 0o600 })
-  chmodSync(sessionPath(session.project), 0o600)
+  const temporary = `${sessionPath(session.project)}.${String(process.pid)}.tmp`
+  writeFileSync(temporary, JSON.stringify(session, null, 2), { mode: 0o600 })
+  chmodSync(temporary, 0o600)
+  renameSync(temporary, sessionPath(session.project))
 }
+
+export const removeSession = (project: string): void => {
+  rmSync(sessionPath(project), { force: true })
+}
+
+/**
+ * The name of the browser container of a project (the project is an absolute real path).
+ */
+export const containerName = (project: string): string =>
+  `wishem-playwright-driver-${createHash('sha1').update(project).digest('hex').slice(0, 12)}`
 
 export const readSession = (project: string): SessionFile | undefined => {
   try {

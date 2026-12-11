@@ -1,0 +1,6 @@
+{
+  "compilerOptions": {
+    // The tests import each other with the `.ts` extension, as Node.js needs. The build rewrites it to `.js`.
+    "rewriteRelativeImportExtensions": true
+  }
+}

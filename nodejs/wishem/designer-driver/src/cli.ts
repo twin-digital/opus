@@ -1,4 +1,14 @@
-import { parseCommand, UsageError, USAGE } from './args.js'
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseCommand, UsageError, USAGE, type ParsedCommand } from './args.js'
+import { cleanupSession } from './cleanup.js'
+import { callSession } from './client.js'
+import type { CallResult, SessionFile } from './index.js'
+import type { PageHostOptions } from './page-host.js'
+import { containerName, findProject, isLive, readSession, sessionFolder, writeSession } from './session-file.js'
 
 export interface CliIo {
   out: (text: string) => void
@@ -10,20 +20,195 @@ const processIo: CliIo = {
   err: (text) => process.stderr.write(text),
 }
 
+const POLL_MS = 250
+const LOG_LINES = 20
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolveSleep) => {
+    setTimeout(resolveSleep, ms)
+  })
+
+const logTail = (project: string): string => {
+  try {
+    const lines = readFileSync(join(sessionFolder(project), 'session.log'), 'utf8')
+      .trimEnd()
+      .split('\n')
+    return `${lines.slice(-LOG_LINES).join('\n')}\n`
+  } catch {
+    return ''
+  }
+}
+
+const readSessionSafe = (project: string): SessionFile | undefined => {
+  try {
+    return readSession(project)
+  } catch {
+    return undefined
+  }
+}
+
+const print = (io: CliIo, result: CallResult): number => {
+  if (result.out !== '') {
+    io.out(result.out)
+  }
+  if (result.err !== undefined) {
+    io.err(`${result.err}\n`)
+  }
+  return result.exitCode
+}
+
+const runOpen = async (parsed: Extract<ParsedCommand, { command: 'open' }>, io: CliIo): Promise<number> => {
+  let project: string
+  try {
+    project = realpathSync(resolve(process.cwd(), parsed.project))
+    if (!statSync(project).isDirectory()) {
+      throw new Error('not a folder')
+    }
+  } catch {
+    io.err(`open: ${parsed.project} is not a folder\n`)
+    return 1
+  }
+  const existing = readSessionSafe(project)
+  if (existing !== undefined && isLive(existing.sessionPid)) {
+    io.err(`open: ${project} has an open session; run close first\n`)
+    return 1
+  }
+  await cleanupSession(project)
+
+  const options: PageHostOptions = {
+    token: randomBytes(32).toString('hex'),
+    container: containerName(project),
+    width: parsed.width,
+    startLimit: parsed.startLimit,
+    ...(parsed.wishem === undefined ? {} : { wishem: parsed.wishem }),
+    ...(parsed.port === undefined ? {} : { port: parsed.port }),
+    ...(parsed.hubPort === undefined ? {} : { hubPort: parsed.hubPort }),
+  }
+  mkdirSync(sessionFolder(project), { recursive: true, mode: 0o700 })
+  const log = openSync(join(sessionFolder(project), 'session.log'), 'w')
+  const sessionFile = join(dirname(fileURLToPath(import.meta.url)), 'session.js')
+  const child = spawn(process.execPath, [sessionFile, project, JSON.stringify(options)], {
+    detached: true,
+    stdio: ['ignore', log, log],
+  })
+  closeSync(log)
+  child.unref()
+  const sessionPid = child.pid
+  if (sessionPid === undefined) {
+    io.err('open: the session process did not start\n')
+    return 1
+  }
+  writeSession({
+    version: 1,
+    state: 'starting',
+    project,
+    token: options.token,
+    sessionPid,
+    container: options.container,
+    startedAt: new Date().toISOString(),
+  })
+
+  const end = Date.now() + parsed.startLimit * 1000
+  for (;;) {
+    const session = readSessionSafe(project)
+    if (session?.state === 'open' && session.url !== undefined) {
+      io.out(`open: ${session.url}\n`)
+      return 0
+    }
+    if (session?.state === 'failed' || !isLive(sessionPid)) {
+      const reason = session?.reason ?? 'the session process ended before the page opened'
+      await cleanupSession(project)
+      io.err(`${logTail(project)}open: ${reason}\n`)
+      return 1
+    }
+    if (Date.now() >= end) {
+      await cleanupSession(project)
+      io.err(`${logTail(project)}open: the session did not start in ${String(parsed.startLimit)} s\n`)
+      return 1
+    }
+    await sleep(POLL_MS)
+  }
+}
+
+const runClose = async (project: string, io: CliIo): Promise<number> => {
+  const session = readSessionSafe(project)
+  if (session?.endpoint !== undefined && isLive(session.sessionPid)) {
+    try {
+      await callSession(session, 'close', {})
+    } catch {
+      // The cleanup below stops the session.
+    }
+  }
+  await cleanupSession(project)
+  io.out('close: done\n')
+  return 0
+}
+
+const bodyOf = (parsed: ParsedCommand): object => {
+  const { command: _command, ...rest } = parsed
+  const body: Record<string, unknown> = { ...rest }
+  delete body.project
+  if (parsed.command === 'shot') {
+    body.file = resolve(process.cwd(), parsed.file)
+  }
+  return body
+}
+
+const runCall = async (
+  parsed: Exclude<ParsedCommand, { command: 'open' }>,
+  project: string,
+  io: CliIo,
+): Promise<number> => {
+  const session = readSessionSafe(project)
+  const { command } = parsed
+  if (session === undefined || !isLive(session.sessionPid)) {
+    io.err(`${command}: no open session for ${project}\n`)
+    return 1
+  }
+  if (session.endpoint === undefined) {
+    io.err(
+      session.state === 'failed' ?
+        `${command}: the session failed: ${session.reason ?? 'unknown reason'}\n`
+      : `${command}: the session is not open yet\n`,
+    )
+    return 1
+  }
+  try {
+    return print(io, await callSession(session, command, bodyOf(parsed)))
+  } catch (error) {
+    io.err(`${command}: ${error instanceof Error ? error.message : String(error)}\n`)
+    return 1
+  }
+}
+
 /**
  * Runs one command and returns its exit code:
  * 0 done, 1 error or refusal, 2 the limit of `wait-reply`.
  */
-export const runCli = (argv: string[], io: CliIo = processIo): Promise<number> => {
+export const runCli = async (argv: string[], io: CliIo = processIo): Promise<number> => {
+  let parsed: ParsedCommand
   try {
-    const parsed = parseCommand(argv)
-    io.err(`${parsed.command}: not implemented\n`)
-    return Promise.resolve(1)
+    parsed = parseCommand(argv)
   } catch (error) {
     if (error instanceof UsageError) {
       io.err(`wishem-driver: ${error.message}\n${USAGE}`)
-      return Promise.resolve(1)
+      return 1
     }
     throw error
   }
+  if (parsed.command === 'open') {
+    return runOpen(parsed, io)
+  }
+  let project: string
+  try {
+    project = findProject({
+      ...(parsed.project === undefined ? {} : { project: parsed.project }),
+      env: process.env,
+      cwd: process.cwd(),
+    })
+  } catch {
+    io.err(`${parsed.command}: the project folder is not there\n`)
+    return 1
+  }
+  return parsed.command === 'close' ? runClose(project, io) : runCall(parsed, project, io)
 }
