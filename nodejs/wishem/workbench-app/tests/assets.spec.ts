@@ -112,7 +112,7 @@ test('a 404 for the bytes of the page address shows not shown', async ({ page })
   await expect(thumbnail(page, STYLED)).toHaveJSProperty('naturalWidth', 4, { timeout: WAIT_MS })
 })
 
-test('step 7a: a drag of the image of the stage starts no import, and the next drag of files does', async ({
+test('step 7a: a press and move on the image of the stage starts no drag and no import, and the next drag of files does', async ({
   page,
 }) => {
   test.setTimeout(270_000)
@@ -140,7 +140,7 @@ test('step 7a: a drag of the image of the stage starts no import, and the next d
     await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
     await page.mouse.down()
     await page.mouse.move(100, 500, { steps: 5 })
-    expect(await page.evaluate(() => (window as unknown as { dragstarts: number }).dragstarts)).toBe(1)
+    expect(await page.evaluate(() => (window as unknown as { dragstarts: number }).dragstarts)).toBe(0)
     expect(await dragEventOf(page, 'dragenter', 'files')).toBe(false)
     expect(await dragEventOf(page, 'dragover', 'files')).toBe(false)
     await expect(page.locator('[data-drop-overlay]')).toHaveCount(0, { timeout: WAIT_MS })
