@@ -16,7 +16,9 @@ const PATH = `${G} -> ${T} -> ${G}`
 const problemsTab = (page: Page) => page.getByRole('tab', { name: /^Problems/ })
 const errorCount = async (page: Page) => {
   await quickExpect(problemsTab(page)).toContainText(/\d+ errors?/)
-  return Number(/(\d+) errors?/.exec(await problemsTab(page).innerText())?.[1])
+  const count = Number(/(\d+) errors?/.exec((await problemsTab(page).textContent()) ?? '')?.[1])
+  if (Number.isNaN(count)) throw new Error('The Problems tab shows no error count.')
+  return count
 }
 
 test.use({ actionTimeout: QUICK_MS })
@@ -96,7 +98,7 @@ test('steps 6 to 9: a rewind, the secret guard, the chain, and the cycle', async
   ).toContainText(
     `The task of the workbench script Trim failed: The write through the reference "next" enters a cycle: ${PATH}.`,
   )
-  await expect(problemsTab(page)).toContainText(`${String(errorsBefore + 1)} error`)
+  await expect(problemsTab(page)).toContainText(new RegExp(`(^|\\D)${String(errorsBefore + 1)} errors?\\b`))
   await quickExpect(page.getByRole('complementary', { name: 'Run' }).getByText('Paused')).toHaveCount(0)
   expect(server.lines().join('\n')).not.toContain(KEY)
 })
