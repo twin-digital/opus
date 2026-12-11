@@ -8,6 +8,7 @@ import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { Thumbnail } from '@thrashplay/wishem-ui'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Specimen } from '../../Specimen.js'
+import { specimenTypes } from './specimen-types.js'
 
 export const RING_HASH = `sha256-${'1'.repeat(64)}`
 export const WIDE_HASH = `sha256-${'2'.repeat(64)}`
@@ -156,6 +157,7 @@ export const AssetSpecimens = () => (
         <EntityInspector
           entity={{ id: 'a_5f0e1d2c-0001', name: 'ring', enabled: true, components: imageComponent(RING_HASH) }}
           options={[]}
+          types={specimenTypes}
           asset={{
             hash: RING_HASH,
             bytesUrl: specimenBytesUrl,
@@ -174,6 +176,7 @@ export const AssetSpecimens = () => (
       <EntityInspector
         entity={{ id: 'a_77aa12bc-0002', name: 'Image', enabled: true, components: imageComponent() }}
         options={[]}
+        types={specimenTypes}
         asset={{ bytesUrl: specimenBytesUrl, uses: 0 }}
         bytesUrl={specimenBytesUrl}
         onChange={keep}

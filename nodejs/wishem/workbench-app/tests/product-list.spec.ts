@@ -74,7 +74,7 @@ const selectDeck = async (page: Page) => {
 test.beforeEach(async ({ page }) => {
   await writeFile(statePath, await readFile(fixturePath, 'utf8'))
   await page.goto('/')
-  await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveCount(4)
+  await expect(page.getByRole('navigation', { name: 'Entities' }).locator('li button')).toHaveCount(4)
   await expect.poll(cardsInFile).toEqual([GOAT, OWL])
 })
 
@@ -180,10 +180,10 @@ test('a rewind before remove-reference shows the card again in the row and in st
     const change = applied.find((recorded) => recorded.type === 'product/remove-reference')
     const removed = await port.submit({ type: 'product/remove-entity', payload: { entity: OWL } })
     expect(removed.ok).toBe(true)
-    await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveCount(3)
+    await expect(page.getByRole('navigation', { name: 'Entities' }).locator('li button')).toHaveCount(3)
     const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
     expect(result.ok).toBe(true)
-    await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveCount(4)
+    await expect(page.getByRole('navigation', { name: 'Entities' }).locator('li button')).toHaveCount(4)
     await expect(rows(page)).toHaveCount(2)
     await expect(rows(page).nth(1)).toContainText(/Card\s*e_3b4c5d6e/)
     await expect.poll(cardsInFile).toEqual([GOAT, OWL])
