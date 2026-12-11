@@ -105,6 +105,8 @@ const expectPanelsHidden = async (page: Page) => {
   }
 }
 
+const EMPTY_VIEW = `const ClearColor = () => null\n\nexport default ClearColor\n`
+
 const viewOf = () => `import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
 interface Props {
@@ -123,16 +125,21 @@ export default Count
 `
 
 /**
- * Runs the body, and restores the original view of `Count`.
+ * Runs the body with a picture of one view: `Count` of 1280 by 720 pixels, and `ClearColor` with no drawing. Restores
+ * both views at the end, also on a failure.
  */
 const withView = async (body: () => Promise<void>) => {
-  const path = join(await folderOfViews(), 'Count.tsx')
-  const original = await readFile(path, 'utf8')
+  const folder = await folderOfViews()
+  const count = join(folder, 'Count.tsx')
+  const color = join(folder, 'ClearColor.tsx')
+  const originals = [await readFile(count, 'utf8'), await readFile(color, 'utf8')]
   try {
-    await writeFile(path, viewOf())
+    await writeFile(count, viewOf())
+    await writeFile(color, EMPTY_VIEW)
     await body()
   } finally {
-    await writeFile(path, original)
+    await writeFile(count, originals[0])
+    await writeFile(color, originals[1])
   }
 }
 
