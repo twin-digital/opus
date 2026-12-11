@@ -18,6 +18,7 @@ const BRIEF = join(PKG, 'fixtures', 'brief.json')
 // The expected time of a child process is 0.5 s. Each wait has 80 % of the test timeout.
 const STEPS_3_TO_5 = { timeout: 15_000, wait: 12_000 }
 const SHORT = { timeout: 10_000, wait: 8_000 }
+const STEP_7 = { timeout: 30_000, wait: 24_000 }
 
 interface Run {
   code: number | null
@@ -35,8 +36,14 @@ const killGroup = (pid: number) => {
   }
 }
 
-const run = async (args: string[], wait: number): Promise<Run> => {
-  const child = spawn(process.execPath, [BIN, ...args], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+const FAKE = join(PKG, 'fake', 'fake-claude.mjs')
+
+const run = async (args: string[], wait: number, env: Record<string, string> = {}): Promise<Run> => {
+  const child = spawn(process.execPath, [BIN, ...args], {
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, ...env },
+  })
   const pid = child.pid as number
   groups.add(pid)
   let stdout = ''
@@ -209,6 +216,83 @@ describe('wishem-art-judge measure', () => {
         expect(result.code, wrong.join(' ')).toBe(2)
         expect(result.stderr).toContain('wishem-art-judge')
       }
+    },
+    SHORT.timeout,
+  )
+})
+
+const judgeArgs = (set: string, out: string, extra: string[] = []) => [
+  'judge',
+  '--set',
+  set,
+  '--manifest',
+  MANIFEST,
+  '--brief',
+  BRIEF,
+  '--out',
+  out,
+  ...extra,
+]
+
+type Criteria = Record<'fit' | 'style' | 'set' | 'form' | 'mood', { mean: number; sd: number }>
+interface Scored {
+  totals: { h: number; s: number | null; rating: number | null }
+  s: {
+    sprites: Record<string, { criteria: Criteria; total: number; valid: number }>
+    set: { criteria: Criteria; total: number; valid: number }
+    seed: number
+    errors: string[]
+  }
+}
+
+describe('wishem-art-judge judge', () => {
+  it(
+    'scores each sprite and the set with the fake command, with no pairwise part',
+    async () => {
+      const good = await writeSet('judged')
+      const out = join(folder, 'j1')
+      const result = await run(judgeArgs(good, out, ['--samples', '3', '--no-pairwise']), STEP_7.wait, {
+        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+      })
+      expect(result.stderr).toBe('')
+      expect(result.code).toBe(0)
+      expect(result.stdout.split('\n')[0]).toMatch(
+        /^floors pass · H \d+\.\d{2} · S \d+\.\d{2} · judge h1-[0-9a-f]{12}$/,
+      )
+      const json = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as Scored
+      const sprites = Object.entries(json.s.sprites)
+      expect(sprites.map(([name]) => name)).toEqual(slots.filter((s) => s.name !== 'background').map((s) => s.name))
+      for (const [, score] of [...sprites, ['set', json.s.set] as const]) {
+        expect(score.valid).toBe(3)
+        for (const criterion of Object.values(score.criteria)) {
+          expect(criterion.mean).toBeGreaterThanOrEqual(0)
+          expect(criterion.mean).toBeLessThanOrEqual(4)
+          expect(criterion.sd).toBeGreaterThanOrEqual(0)
+        }
+      }
+      expect(json.s.errors).toEqual([])
+      expect(json.s.seed).toBe(1)
+      expect(json.totals.s).toBeGreaterThan(0)
+      expect(json.totals.rating).toBeNull()
+      expect(existsSync(join(out, 'sheet.png'))).toBe(true)
+    },
+    STEP_7.timeout,
+  )
+
+  it(
+    'exits with 1 and writes no result when the Claude command is not on the path',
+    async () => {
+      const good = await writeSet('none')
+      const empty = join(folder, 'empty-path')
+      await mkdir(empty, { recursive: true })
+      const out = join(folder, 'none-out')
+      const result = await run(judgeArgs(good, out, ['--no-pairwise']), SHORT.wait, {
+        PATH: empty,
+        WISHEM_ART_JUDGE_CLAUDE: '',
+      })
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('Install Claude Code')
+      expect(existsSync(join(out, 'result.json'))).toBe(false)
     },
     SHORT.timeout,
   )

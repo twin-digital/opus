@@ -56,3 +56,33 @@ Exit codes: 0 when the run is complete (also when a floor fails), 1 for a fault 
 ### The judge version
 
 The judge version is `h<Part H version>-<12 hex characters>`. The characters are the start of the sha256 of `judge/judge.json` and `judge/rubric.md`. A change of the model ID, a threshold, the rubric text, or the Part H version gives a new judge version. Compare only results with the same judge version.
+
+## Judge a set
+
+The `judge` command runs Part H and Part S. Part S asks a model to score each sprite and the set against `judge/rubric.md`, with 5 criteria (`fit`, `style`, `set`, `form`, `mood`) from 0 to 4. Each score is the mean of the samples of the judge pack, with the population standard deviation. A sample is a new model session that sees only the rubric, the brief, and one image with the blind name `a.png`.
+
+```
+wishem-art-judge judge --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]
+```
+
+`--samples` replaces the number of samples of the judge pack. `--seed` (default 1) sets the order of the sprite requests. Use `--no-pairwise`: the rating against the anchor ladder is not available yet, and a run without this option ends with exit code 2.
+
+The model runs through the Claude command (`claude -p`) with the model ID of `judge/judge.json` and the `Read` tool only. The repository holds no API key. Install Claude Code and log in with `claude` before the first run. When the command is not on the path, the `judge` command writes no result and ends with exit code 1.
+
+The environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces the command `claude` with one program path. A sample that has no valid answer after one retry is invalid, and a score with fewer than 3 valid samples is `no-result`. A model run that fails (a timeout, a non-zero exit) is an invalid sample, and its message is in `s.errors`.
+
+### The fake
+
+`fake/fake-claude.mjs` is a program with the arguments of `claude -p`. It scores an image by its palette distance, blends, lone pixels, and light, so a damaged image scores lower. It needs a built package. The tests use it as `WISHEM_ART_JUDGE_CLAUDE`. These variables set it:
+
+- `FAKE_CLAUDE_SEED` (default 1) seeds the noise of the scores.
+- `FAKE_CLAUDE_STATE` is a file where it keeps the call count, and the arguments, folder, and files of each call.
+- `FAKE_CLAUDE_MODE` is `garbage` (the answer is `not json`), `fail` (exit code 3), or `echo`.
+
+```
+$ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/set --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --out /tmp/aj/out
+floors pass · H 87.50 · S 95.00 · judge h1-85a7984bfbdc
+wrote /tmp/aj/out/result.json and /tmp/aj/out/sheet.png
+```
+
+`result.json` holds `s.sprites` and `s.set` (for each criterion a `mean` and an `sd`, and a `total` from 0 to 100 and the count `valid`), `s.seed`, and `s.errors`. `totals.s` is the mean of the totals that have a result.

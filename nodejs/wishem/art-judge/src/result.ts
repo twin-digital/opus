@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { PartS } from './absolute.js'
+import { totalS } from './absolute.js'
 import type { HResult } from './measure.js'
 import type { Image } from './png.js'
 import { writePng } from './png.js'
@@ -16,22 +18,24 @@ export interface JudgeResult {
   set: HResult['set']
   floors: HResult['floors']
   totals: { h: number; s: number | null; rating: number | null }
-  s: null
+  s: PartS | null
 }
 
 /**
- * Makes the result of a `measure` run: Part S is `null`.
+ * Makes the result of a run. With no `s` (a `measure` run), Part S is `null`.
  */
 export const buildResult = ({
   judgeVersion,
   input,
   ignored,
   h,
+  s = null,
 }: {
   judgeVersion: string
   input: JudgeResult['input']
   ignored: string[]
   h: HResult
+  s?: PartS | null
 }): JudgeResult => ({
   judgeVersion,
   input: { set: input.set, manifest: input.manifest, brief: input.brief, sha256: input.sha256 },
@@ -39,8 +43,8 @@ export const buildResult = ({
   slots: h.slots,
   set: h.set,
   floors: h.floors,
-  totals: { h: h.h, s: null, rating: null },
-  s: null,
+  totals: { h: h.h, s: s === null ? null : totalS(s), rating: null },
+  s,
 })
 
 /**
