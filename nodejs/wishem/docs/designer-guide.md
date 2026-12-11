@@ -35,7 +35,7 @@ This is the path of a first game. Each step has its own section.
 3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
 4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage says so and tells how to make one.
 5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
-6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
+6. Build the game: select `Build` in the menu `Project` of the app bar, or run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
 7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
 
 The commands, in order. The command `wishem workbench` keeps running:
@@ -783,6 +783,25 @@ wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
 The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build, with the product packages that the scripts import, and holds their licences. The build holds no `node_modules` folder, and it runs with Node.js 24 and no install.
 
 If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
+
+### Build from the page
+
+The app bar of the workbench of a project shows the name of the project folder after the title, for example `wishem. / my-game`. The menu button `Project` is at the end of the bar, before `Reset title`. The menu has the item `Build`.
+
+1. Select `Project`, then `Build`.
+2. While the build runs, the bar shows `Building`, and `Build` is disabled. The stage keeps running.
+3. At the end, a line under the bar shows `Built: build/my-game`.
+
+The build writes the same files as the command above, with `--name my-game --out build/my-game --replace`, in the project folder: the folder `build/my-game` and the archive `build/my-game.tar.gz`. A second build replaces the first build with the same checks as `--replace` (see "Build again"). A folder `build/my-game` that is not a Wishem build stops the build, and the folder does not change.
+
+When the build fails, an alert under the bar shows `The build failed.` and the lines of the failure. They are the lines that the command prints, with the project folder removed. Example:
+
+```
+The build failed.
+wishem: the product scripts product/scripts cannot be loaded: boom
+```
+
+The next build hides the line of the last result. A workbench that stops during a build shows `wishem: the workbench stopped during the build. Build again.` after the next start.
 
 ### Build again
 

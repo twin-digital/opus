@@ -17,3 +17,4 @@ T5-M2 | M | forced second choice checked after a roundtrip of another link | def
 T5-M3 | M | build/start goes through a test link client, not the browser | deferred | follow-up (minor-log)
 T5-M4 | M | the budget comment lists fewer waits than the spec has | deferred | follow-up (minor-log)
 T5-M5 | M | the spec has no check for a stale dist of the two packages | deferred | follow-up (minor-log)
+T6-M1 | M | the milestone guide uses fixed ports 5199 and 5198 | deferred | follow-up (minor-log, logged by the reviewer)

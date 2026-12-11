@@ -73,6 +73,6 @@ Read: design.md "Context", D3, D6, "Examples", "UI", "The test guide"; spec `wis
 
 Files: `nodejs/wishem/docs/designer-guide.md` (step 6 and "Build your product": the build from the page), `nodejs/wishem/docs/milestones/manual-game-creation-r1.md` (a section of the name and the build, with steps by hand and the program of Task 5), `nodejs/wishem/workbench-app/README.md` (the option `--project`, the part `build`, the mode `--project-build`), `nodejs/wishem/docs/glossary.md` (the entry "Product build": also a build from the page); `.changeset/1664-07-docs.md`
 
-- [ ] 6.1 Write the documents in ASD-STE100. Each example line is a line that the code gives (copy them from the tests of Tasks 2, 4, and 5).
-- [ ] 6.2 Run Prettier on the changed files, and `pnpm --filter @thrashplay/wishem-docs-check test` with `heavy.mjs` when the package checks the changed documents.
-- [ ] 6.3 Add the changeset (`@thrashplay/wishem-workbench-app` patch: README).
+- [x] 6.1 Write the documents in ASD-STE100. Each example line is a line that the code gives (copy them from the tests of Tasks 2, 4, and 5).
+- [x] 6.2 Run Prettier on the changed files, and `pnpm --filter @thrashplay/wishem-docs-check test` with `heavy.mjs` when the package checks the changed documents.
+- [x] 6.3 Add the changeset (`@thrashplay/wishem-workbench-app` patch: README).

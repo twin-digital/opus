@@ -86,6 +86,42 @@ Stop the workbench with Ctrl+C.
 
    Result: `8 passed`.
 
+## The name and the build in the app bar
+
+This section needs a project that has a React view. Make one as in the designer guide, section "Make a view".
+
+1. Run `wishem new my-game` in a temporary folder. Add a React view. Run `cd my-game && wishem workbench --port 5199 --hub-port 5198`. Open the page.
+
+   Result: the app bar shows `wishem. / my-game`.
+
+2. Press Tab until `Project` has the focus. Press Enter.
+
+   Result: the menu opens with `Build` highlighted. Press Down Arrow, then Up Arrow. Press Escape: the menu closes and `Project` has the focus.
+
+3. Press `Run`. Open `Project` and select `Build`.
+
+   Result: the bar shows `Building`, and `Build` is disabled. The stage still runs.
+
+4. Wait for the end of the build.
+
+   Result: the line under the bar shows `Built: build/my-game`. The folder `build/my-game` and the archive `build/my-game.tar.gz` exist. The stage still runs.
+
+5. Add `product/scripts/broken.ts` with the text `throw new Error('broken at load')`. Build again.
+
+   Result: an alert shows `The build failed.` and lines with `product/scripts/`. No line holds an absolute path.
+
+Stop the workbench with Ctrl+C.
+
+### The build as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=project-build
+   ```
+
+   The test `tests/project-build.guide.spec.ts` does steps 1 to 5. It also builds the same project with the command `wishem build`, and compares the two folders. The result of this run is not in this guide yet.
+
 ## The limits of the closed area
 
 - An element that a view puts outside its own tree is not in the stage, for example with `createPortal` to `document.body`.

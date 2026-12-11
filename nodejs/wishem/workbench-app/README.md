@@ -22,6 +22,7 @@ The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket
 | `--product-scripts` | none                                               | The folder of the scripts of the product.                            |
 | `--product-views`   | none                                               | The folder of the React views of the product.                        |
 | `--product-tests`   | none                                               | The folder of the kept play-tests of the product. Needs `--product`. |
+| `--project`         | none                                               | The project root. Needs `--product`. Adds the part `build`.          |
 | `--port`            | `5173`                                             | The port of the page. `0`: the system selects.                       |
 | `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.                        |
 | `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files.                      |
@@ -133,6 +134,16 @@ The script prints these lines:
 The standard output and the standard error of the child process go to the terminal as raw text. The stop closes the script host after the construct: a `close` message to the child process, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the child process ends, and a reaper kills it also when a handler blocks it.
 
 Only tests set these environment variables of the `start` script: `WISHEM_TEST_HOLD_SCRIPT_HOST=1` holds the start of the child process until `SIGINT` or `SIGTERM` arrives (the script prints `wishem: the script host start is held`), and `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS` sets the limit of the start. `WISHEM_TEST_CALL_LIMIT_MS` sets the limit of a call of a package tool (`callLimitMs`), and `WISHEM_TEST_APPROVAL_LIMIT_MS` sets the limit of a package request (`approvalLimitMs`).
+
+### The build of a project
+
+With `--project <folder>`, the construct keeps the part `build` and the script runs the builds of the product. The option needs `--product`. Without it, the script prints `wishem: --project needs --product` and stops with exit code 1. The command `wishem workbench` gives the project root as `--project`.
+
+The part `build` is `{ project, state }`. `project` is the name of the project folder, with no path. `state` is `{ status: 'idle' }` at the start, then `running`, then `done` with `folder`, or `failed` with `lines`. With no `--project`, the joined state has no part `build`.
+
+The build runner attaches to the hub after the construct manager. When the state is `running`, it calls `buildProduct` with `--product`, `--product-scripts`, and `--product-views`, `name` = the name of the project, `out` = `<root>/build/<name>`, and `replace: true`. It sets `done` with `build/<name>`, or `failed` with the lines of the `BuildError`. It removes the project root from each line. A part that is `running` at the start gets `failed` with `wishem: the workbench stopped during the build. Build again.` The stop of the script waits for a build that runs.
+
+The view `src/views/AppBar.tsx` reads the part and gives the app bar the name, the state, and `onBuild`. `onBuild` submits the input that starts the build. The tests are `scripts/build-runner.test.ts` and `src/start.project.test.ts`. The mode `--project-build` of `scripts/e2e-server.ts` starts the server of `tests/project-build.guide.spec.ts`, with the options `--build-root` and `--hold-build`.
 
 ### Product constructs
 
