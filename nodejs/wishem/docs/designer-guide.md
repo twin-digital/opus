@@ -140,6 +140,16 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
+## The layout of the page
+
+The page has these handles and buttons. The workbench keeps each setting in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
+
+- `Fold dock` folds the dock to one line with the tabs `Wishes` and `Problems`. The panels stay mounted, so the text of the prompt box stays. `Open dock` or a click on a tab opens the dock again.
+- `Dock height` is the handle above the dock. Drag it, or press the arrow keys (16 pixels, 64 with Shift), Home, or End. Enter or a double click removes the set height.
+- `Panel width` is the handle between the left column and the run area. It works in the same way. It shows only in a window that is at least 1200 pixels wide.
+- `Larger stage` hides the left column, so that the run area takes the width of the main area. Press it again to show the column. It shows only in a window that is at least 1200 pixels wide.
+- `Fold Packages` and `Fold Settings` fold these panels to their header.
+
 ## What the agent checks
 
 The tool server checks the code of a script or of a view for the agent before the agent says that the code is correct. The check writes no file and runs no code of your product. You have nothing to set up and nothing to do for it.
@@ -290,7 +300,7 @@ You can add these files while the workbench runs. The product panel and the list
 
 A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
 
-The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name starts with a letter and has only letters and digits. The code of the view uses only the names of the map. A change of a label does not change the map. A sidecar with no `props` entry gives an error.
+The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name starts with a letter and has only letters and digits. The code of the view uses only the names of the map. A change of a label does not change the map. While the workbench runs, it writes the prop map of each sidecar that has no `props` entry. It makes one name for each field, from the label of the field. It does not change a map that exists.
 
 ```json
 {
@@ -299,8 +309,6 @@ The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the
   "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }
 }
 ```
-
-The installed `wishem` command has no generator for the map. Write the map by hand until issue #733.
 
 ## Change a script while the construct runs
 
