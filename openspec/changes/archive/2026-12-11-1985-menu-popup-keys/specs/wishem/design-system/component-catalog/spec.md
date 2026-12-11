@@ -30,7 +30,7 @@ A person SHALL be able to use the menu with a keyboard only: open it with Shift+
 
 ### Requirement: The menu keeps its keys
 
-A key event in the open menu SHALL NOT reach a key handler of an element that contains the target of the menu. Escape SHALL still close the menu and move the focus back to the target.
+A key event in the open menu, except Tab, SHALL NOT reach a key handler of an element that contains the target of the menu. Tab SHALL go on to these handlers. Escape SHALL still close the menu and move the focus back to the target.
 
 #### Scenario: Enter in the menu
 
@@ -46,3 +46,8 @@ A key event in the open menu SHALL NOT reach a key handler of an element that co
 
 - **WHEN** the target is in a list that clears its selection on Escape, the menu is open, and a person presses Escape
 - **THEN** the menu closes, the focus is on the target, and the selection of the list does not change
+
+#### Scenario: Tab in the menu
+
+- **WHEN** the target is in a list with a key handler for Tab, the menu is open, and a person presses Tab
+- **THEN** the key handler of the list receives the Tab key
