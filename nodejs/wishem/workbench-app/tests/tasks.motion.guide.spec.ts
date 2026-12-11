@@ -2,7 +2,8 @@
  * Steps 2 to 7 of "The test guide" of the change 1556-draw-between-ticks: the stage draws a smooth value between two
  * ticks. Each read of the drawn values is one `page.evaluate` with its own frame loop. It starts before the action
  * that it observes.
- * Limits (see `tasks-support.ts`): each read lasts 1 s, with a limit of 5 s; the sum of the waits is about 60 s; the
+ * Limits (see `tasks-support.ts`): each read lasts 1 s, with a limit of 5 s; the reads of steps 2, 5, and 6 end early on their condition, so the sum of
+ * the waits is about 56 s; the
  * timeout of the test is 300 s.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -21,6 +22,12 @@ const EDIT_MS = 6 * EDIT_EXPECTED_MS
 // The field `x` of `Ball` in the fixture `motion`.
 const X_FIELD = 'fld_b597e73c-a192-4313-b72f-39d0b6981cf5'
 
+/**
+ * The end condition of a read. `moving`: more values than ticks and one value that is not a multiple of 3. `smooth`:
+ * more values than ticks. `see`: the read sees the value, and then reads `thenMs` more.
+ */
+type Until = 'moving' | 'smooth' | { see: string; thenMs: number }
+
 interface Drawn {
   /**
    * The different values of `data-x`, in the order of the first sight. `null` is no ball.
@@ -33,17 +40,34 @@ interface Drawn {
 }
 
 /**
- * Reads the drawn values with a frame loop in the page for `ms` (hard limit 5 s). Call it before the action.
+ * Reads the drawn values with a frame loop in the page for `ms` (hard limit 5 s). With `until`, the read ends at the
+ * first frame where the condition is true. Call it before the action.
  */
-const read = (page: Page, ms = READ_MS): Promise<Drawn> =>
+const read = (page: Page, ms = READ_MS, until?: Until): Promise<Drawn> =>
   page.evaluate(
-    ({ ms, limit }) =>
+    ({ ms, limit, until }) =>
       new Promise<Drawn>((resolve) => {
         const tick = () => /Tick (\d+)/i.exec(document.body.innerText)?.[1] ?? null
         const seen: (string | null)[] = []
         let ticks = 0
         let last = tick()
+        let seenAt: number | null = null
         const start = performance.now()
+        const done = (elapsed: number) => {
+          if (until === 'moving') {
+            return ticks > 0 && seen.length > ticks && seen.some((value) => !Number.isInteger(Number(value) / 3))
+          }
+          if (until === 'smooth') {
+            return ticks > 0 && seen.length > ticks
+          }
+          if (until !== undefined) {
+            if (seenAt === null && seen.includes(until.see)) {
+              seenAt = elapsed
+            }
+            return seenAt !== null && elapsed - seenAt >= until.thenMs
+          }
+          return false
+        }
         const frame = () => {
           const value = document.querySelector('[data-ball]')?.getAttribute('data-x') ?? null
           if (!seen.includes(value)) {
@@ -55,7 +79,7 @@ const read = (page: Page, ms = READ_MS): Promise<Drawn> =>
           }
           last = now ?? last
           const elapsed = performance.now() - start
-          if (elapsed < ms && elapsed < limit) {
+          if (elapsed < ms && elapsed < limit && !done(elapsed)) {
             requestAnimationFrame(frame)
           } else {
             resolve({ values: seen, ticks })
@@ -63,7 +87,7 @@ const read = (page: Page, ms = READ_MS): Promise<Drawn> =>
         }
         requestAnimationFrame(frame)
       }),
-    { ms, limit: READ_LIMIT_MS },
+    { ms, limit: READ_LIMIT_MS, until },
   )
 
 const multipleOf3 = (value: string | null) => Number.isInteger(Number(value) / 3)
@@ -114,7 +138,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   const sameDocument = () => page.evaluate(() => (window as unknown as { mark?: number }).mark === 1)
 
   // Step 2: more values than ticks, and some are not a multiple of 3.
-  const running = read(page)
+  const running = read(page, READ_MS, 'moving')
   await control('Run').click()
   const run = await running
   expect(run.ticks).toBeGreaterThan(0)
@@ -155,7 +179,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   await expect
     .poll(async () => (await read(page, 300)).values.some((value) => !multipleOf3(value)), { timeout: EDIT_MS })
     .toBe(true)
-  const smooth = await read(page)
+  const smooth = await read(page, READ_MS, 'smooth')
   expect(smooth.values.length).toBeGreaterThan(smooth.ticks)
   expect(await sameDocument()).toBe(true)
 
@@ -167,7 +191,7 @@ test('steps 2 to 7: the stage draws a smooth value between two ticks', async ({ 
   // Differs from the paused x by construction; both are multiples of 3 in range.
   const editValue = oldValue === '150' ? 60 : 150
   const editText = String(editValue)
-  const edit = read(page, SETTLE_MS)
+  const edit = read(page, SETTLE_MS, { see: editText, thenMs: READ_MS })
   const file = JSON.parse(readFileSync(stateFile, 'utf8')) as {
     entities: { components: { fields: Record<string, number> }[] }[]
   }
