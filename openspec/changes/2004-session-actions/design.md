@@ -346,7 +346,7 @@ No breaking change. No new package and no new dependency between packages.
 - The test stops each process in `afterEach`, also on a failure, and checks that no child process of the test stays (the check of `start.generators.guide.test.ts`).
 - Each new test file with real processes runs 5 times with a pass before the task ends. The report has the result line of each run.
 - The observer tests run in jsdom. They wait for the observer with `await` on a microtask or a `vi.waitFor`, never a fixed wait.
-- Step 3 of the test guide has one UI test, `tests/session-errors.guide.spec.ts` of `workbench-app`. Only the agent that has the one UI test run runs it.
+- Step 3 of the test guide has one UI test, `tests/session-errors.guide.spec.ts` of `workbench-app`. It uses a new e2e server `session-errors` (`scripts/e2e-server.ts --session-errors`), which starts the workbench with `sessions` and lets the test read the log. Only the agent that has the one UI test run runs it.
 - The known session test (spec "A known session") writes the lines with `createSessionLog` and a fixed `now`, and checks the text and the JSON of `wishem actions`.
 
 ## The test guide
