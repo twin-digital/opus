@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import '@thrashplay/wishem-ui/theme.css'
+import { drivenEvents } from './Drive.js'
 import { Components } from './sections/Components.js'
 import { Principles } from './sections/Principles.js'
 import { Tokens } from './sections/Tokens.js'
@@ -15,7 +16,7 @@ if (root) {
     }
     // A driven specimen sends events that a script made. They do not end the reset.
     const stop = (event: Event) => {
-      if (!event.isTrusted) {
+      if (drivenEvents.has(event)) {
         return
       }
       document.removeEventListener('focusin', reset)

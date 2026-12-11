@@ -108,6 +108,12 @@ const IN_TEST = 'in the test'
 const open = async (page: Page, ...ids: string[]) => {
   await page.goto(ids.length === 0 ? '/style-guide.html' : `/style-guide.html?only=${ids.join(',')}`)
   await page.evaluate(async () => document.fonts.ready)
+  // The driven specimens move the focus and the scroll until their steps end.
+  await page.waitForFunction(
+    () =>
+      (document.getElementById('root')?.childElementCount ?? 0) > 0 &&
+      document.querySelector('[data-drive="running"]') === null,
+  )
 }
 
 test.beforeEach(async ({ page }, testInfo) => {

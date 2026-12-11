@@ -12,9 +12,16 @@ const frame = () =>
 
 const nameOf = (button: HTMLButtonElement) => button.getAttribute('aria-label') ?? button.textContent
 
+/**
+ * The events that a driven specimen sends. They are not the input of a person.
+ */
+export const drivenEvents = new WeakSet<Event>()
+
 const pointer = (element: Element) => {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-    element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 })
+    drivenEvents.add(event)
+    element.dispatchEvent(event)
   }
 }
 
@@ -97,10 +104,19 @@ export const Drive = ({ drive, children }: { drive: (steps: DriveSteps) => Promi
   useEffect(() => {
     if (root.current !== null) {
       const element = root.current
-      queue = queue.then(() => drive(steps(element))).catch(() => undefined)
+      queue = queue
+        .then(() => drive(steps(element)))
+        .catch(() => undefined)
+        .then(() => {
+          element.dataset.drive = 'done'
+        })
     }
     // The steps run once, when the specimen mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  return <div ref={root}>{children}</div>
+  return (
+    <div ref={root} data-drive='running'>
+      {children}
+    </div>
+  )
 }
