@@ -277,14 +277,15 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     const area = stage(page)
     const shown = area.locator('p', { hasText: /^x / })
 
-    // Step 2: no input map, so no focus on the stage.
+    // Step 2: no input map and no control in the picture, so a click focuses the frame and shows the note.
     await control(page, 'Run').click()
     let play = await session.play()
     await pause(page)
     await expect(shown).toHaveText(line('0.0', '0,0', false, 0))
     await area.click()
-    await expect(area).not.toHaveAttribute('tabindex')
-    await expect(area).not.toBeFocused()
+    await expect(area).toHaveAttribute('tabindex', '-1')
+    await expect(area).toBeFocused()
+    await expect(area).toContainText('No part of the game takes the keys.')
 
     // Step 3: the wish writes the map, and the stage takes the keys with no reload.
     const marked = page.evaluate(() => {
@@ -295,6 +296,7 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     await wishBox(page).press('Enter')
     await expect(dock(page)).toContainText(REPLY)
     await expect(area).toHaveAttribute('tabindex', '0')
+    await expect(area).not.toContainText('No part of the game takes the keys.')
     await expect(page.locator('body')).toHaveAttribute('data-same-load', 'true')
 
     // Step 4: the focus look, with the same size.
@@ -412,13 +414,16 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     expect(written).toContain('"Space"')
     await writeFile(file, written.replace('"Space"', '"Tab"'))
     await expect(area).toContainText(NOTE)
-    await expect(area).not.toHaveAttribute('tabindex')
+    await expect(area).toHaveAttribute('tabindex', '-1')
     const unused = play.sends().length
     await area.click()
+    await expect(area).toBeFocused()
+    await expect(area).toContainText('No part of the game takes the keys.')
     await keyPress(page, 'Space')
     await writeFile(file, written.replace('"Space"', '"KeyJ"'))
     await expect(area).not.toContainText('The input map')
     await expect(area).toHaveAttribute('tabindex', '0')
+    await expect(area).not.toContainText('No part of the game takes the keys.')
     await area.click()
     await tap(page, play, 'KeyJ')
     expect(play.sends().slice(unused)).toEqual([values(0, 0, true), values(0, 0)])
