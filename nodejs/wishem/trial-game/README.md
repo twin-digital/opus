@@ -87,6 +87,37 @@ The PNG file of a slot is `product/model/assets/<name>.png`. `slotFile(name)` gi
 
 To change the art of a slot, save a new PNG file of the same size over the file of the slot. The workbench reads the new file, also while it runs, and sets the hash of the image of that asset. Only the pieces of that slot change on the stage. Change no script, no view, and no model file.
 
+## Pin a trial
+
+A pin fixes the workbench of a trial to one commit. All runs of one trial use the same pin folder, so each run uses the same workbench.
+
+The script `trial-pin` has two commands. Run them from the root of the repository. The folder of a pin must be an absolute path.
+
+```sh
+pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin pin asset-trial-1 --out /home/ana/trials/pin-1
+pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check /home/ana/trials/pin-1
+```
+
+`pin <trial> --out <folder> [--commit <ref>]` builds the workbench archive of a commit in a temporary worktree through `heavy.mjs`, and installs it into the folder. With no `--commit`, it fetches `origin main` and uses `origin/main`. The trial name matches `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. A pin takes about 15 to 40 minutes. It prints one line, with the trial, the commit, and the sha256 of `trial-pin.json`:
+
+```
+trial-pin: asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 3f5a...e2c1
+```
+
+`check <folder>` checks that the folder is still the pin of its record. It prints `trial-pin: ok <trial> <commit> <sha256>` and ends with exit code 0. For each fault, it prints one line and ends with exit code 1, for example `trial-pin: /home/ana/trials/pin-2/trial-pin.json does not exist`.
+
+The folder holds:
+
+- the archive `wishem-workbench-<version>.tgz`;
+- the install of the archive (`node_modules/.bin/wishem`);
+- `trial-pin.json` with the fields `trial`, `tag`, `commit`, `version`, `archive`, `sha256` (of the archive), `builtAt`, and `bin`.
+
+The version is `0.0.0-<trial>.g<commit12>`, so the installed version names the commit.
+
+The pin makes the local annotated tag `wishem/trial/<trial>` on the commit. A tag on the same commit is kept. A tag on another commit stops the pin. The lead pushes the tag with `git push origin wishem/trial/<trial>`. `check` reads the local tag. On another clone, run `git fetch origin --tags` before `check`.
+
+A pin that fails leaves no tag that it made, no worktree, and no folder. An interrupt (`SIGINT` or `SIGTERM`) cleans up the same way and ends with exit code 130 or 143.
+
 ## Start a trial run
 
 Each trial run starts from a fresh copy of the project, so that each run starts from the same state. Do not open `project/` of the repository in the workbench.
@@ -103,7 +134,7 @@ Each trial run starts from a fresh copy of the project, so that each run starts 
 
    With no folder, the script makes a new folder `wishem-trial-game-<id>` in the temporary folder of the system. For a folder that exists and is not empty, the script prints `fresh-copy: <folder> exists and is not empty`, changes no file, and ends with exit code 1.
 
-2. Start the installed workbench in the copy: `wishem workbench /home/ana/trials/run-1`. Open the address after `workbench at` in a web browser.
+2. Run `trial-pin check <pin>` for the pin folder of the trial. When it prints `trial-pin: ok`, start the workbench of the pin in the copy: `/home/ana/trials/pin-1/node_modules/.bin/wishem workbench /home/ana/trials/run-1`. Open the address after `workbench at` in a web browser.
 3. Press `Run` in the region `Run`. Select the stage to give it the keys. Play with the arrow keys and Space.
 4. The designer changes the PNG files in `product/model/assets/` of the copy, with the tools of the workbench or with an image editor.
 5. Give the folder `product/model/assets/` of the copy and the file `asset-slots.json` to the art judge.

@@ -43,5 +43,5 @@ export const slotFile = (name: string): string => `product/model/assets/${name}.
 export const readAssetSlots = async (project: string = projectFolder): Promise<AssetSlots> =>
   JSON.parse(await readFile(join(project, ASSET_SLOTS_FILE), 'utf8')) as AssetSlots
 
-export { checkPin, defaultRunner, TrialPinError } from './trial-pin.js'
-export type { CommandResult, PinCheck, Runner, TrialPin, TrialPinReason } from './trial-pin.js'
+export { checkPin, defaultRunner, pinTrial, TrialPinError } from './trial-pin.js'
+export type { CommandResult, PinCheck, PinOptions, Runner, TrialPin, TrialPinReason } from './trial-pin.js'

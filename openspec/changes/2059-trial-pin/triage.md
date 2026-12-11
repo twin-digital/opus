@@ -8,3 +8,4 @@ T2-I2 | I | new tag stays when abort comes during git tag | fixed | madeTag is s
 T2-M1 | M | restore test passes even if madeTag is always true | fixed | test with an existing same-commit tag and a throwing now
 T2-M2 | M | empty out removed before a failed rename | fixed | rm of out removed; rename onto the empty folder; test with content that appears before the rename
 T2-M3 | M | a file at out is treated as absent | fixed | only ENOENT gives absent; test with a file at out
+T3-G1 | M | 3.5 real pin not run; pinTrial logs only the last line, not the build and archive lines of the Examples | open | report of the T3 implementer
