@@ -93,6 +93,15 @@ describe('findWorkbenchModule', () => {
     ).toBeUndefined()
   })
 
+  it('passes the child end of construct-manager', () => {
+    expect(
+      findWorkbenchModule([
+        `${REPO}/construct-manager/src/child-ended.ts`,
+        `${REPO}/construct-manager/dist/child-ended.js`,
+      ]),
+    ).toBeUndefined()
+  })
+
   it('passes the secret guard of construct-manager', () => {
     expect(
       findWorkbenchModule([
