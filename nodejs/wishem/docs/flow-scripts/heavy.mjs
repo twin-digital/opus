@@ -19,10 +19,13 @@
 // The log shows the slot `light`, or `light-busy` when no lane was free.
 // A slot run that starts turbo (or a root pnpm script that starts turbo) gets `--concurrency=<n>` before `--`, unless it has its own: `testWorkers` of limits.json, or 1
 // when a task is lint or typecheck. With no `testWorkers`, the command gets no flag.
-// A new slot run waits while the anon memory of the cgroup is at or above `stops.anonPct` of limits.json.
-// Waits at most 15 seconds for a free slot or lane, or for the anon memory to go below the stop. Exits 75 with no run
-// when each slot stays busy or the memory stays at or above the stop; then try again.
+// A request that finds each slot (or light lane) busy, or the anon memory at or above `stops.anonPct` of limits.json, waits in a
+// queue, first in, first out, at most QUEUE_WAIT_MS (100 seconds). Only the first request of the queue tries a slot, and it checks
+// the anon memory before each try. When the limit ends, it exits 75 with no run. One call lasts at most 250 seconds (100 + 140 + 10).
+// A retry gets a new ticket at the end of the queue (a known limit). A ticket file in WISHEM_LOCK_DIR marks each waiting request;
+// a ticket of a process that ended is ignored.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
+// WISHEM_HEAVY_WAIT_MS sets the queue limit in milliseconds (at least 1000). check-change.mjs and finish-change.mjs set it; a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
 // no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for each part.
@@ -31,7 +34,16 @@
 // 30 seconds late (the host stopped) has its run_ms reduced by the delay, and one more line with the slot `stopped` and the delay as run_ms.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
 import { heavySlotCount, loadLimits, limitsFile, testWorkerCount } from './limits.mjs'
@@ -44,7 +56,9 @@ export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-he
   (name) => join(LOCK_DIR, name),
 )
 const BUSY = 201
-const WAIT_MS = Math.min(Number(process.env.WISHEM_HEAVY_WAIT_MS) || 15_000, 15_000)
+export const QUEUE_WAIT_MS = 100_000
+const WAIT_OVERRIDE = Number(process.env.WISHEM_HEAVY_WAIT_MS)
+const QUEUE_LIMIT_MS = Number.isInteger(WAIT_OVERRIDE) && WAIT_OVERRIDE >= 1000 ? WAIT_OVERRIDE : QUEUE_WAIT_MS
 const POLL_MS = 500
 
 const command = process.argv.slice(2)
@@ -283,13 +297,19 @@ const endLeftovers = async (groupSignaled, group) => {
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Runs the command in the slot, in its own process group. Gives the exit code, or BUSY. */
-const runInSlot = (slot, env) =>
+const runInSlot = (slot, env, onAcquired = () => {}) =>
   new Promise((resolve) => {
-    const child = spawn('flock', ['-n', '-E', String(BUSY), slot, ...command], {
-      stdio: 'inherit',
-      env: { ...env, [MARK_NAME]: MARK_VALUE },
-      detached: true,
-    })
+    // The wrapper writes one byte to fd 3 when flock holds the lock, closes fd 3, and runs the command.
+    const child = spawn(
+      'flock',
+      ['-n', '-E', String(BUSY), slot, 'sh', '-c', 'echo >&3; exec 3>&-; exec "$@"', 'sh', ...command],
+      {
+        stdio: ['inherit', 'inherit', 'inherit', 'pipe'],
+        env: { ...env, [MARK_NAME]: MARK_VALUE },
+        detached: true,
+      },
+    )
+    child.stdio[3].once('data', onAcquired)
     const signalGroup = (signal) => {
       try {
         process.kill(-child.pid, signal)
@@ -380,24 +400,57 @@ if (/^\d+$/.test(env.VITEST_MAX_WORKERS ?? '') && (light || !ownLimit)) {
   env.NODE_OPTIONS = [env.NODE_OPTIONS, restore].filter(Boolean).join(' ')
 }
 const startedAt = Date.now()
-if (!light) {
-  const { stops } = loadLimits(limitsFile(STATE)).limits
-  const memoryDeadline = startedAt + WAIT_MS
-  while (memoryShare() * 100 >= stops.anonPct && Date.now() < memoryDeadline) await delay(POLL_MS)
-  if (memoryShare() * 100 >= stops.anonPct) {
-    log('busy', Date.now() - startedAt, 0, 75, slots.length)
-    console.error(`heavy: the anon memory is at or above ${stops.anonPct} %. Run the same command again later.`)
-    process.exit(75)
-  }
-  command.splice(0, command.length, ...withConcurrency(command))
-}
+const anonStop = light ? undefined : loadLimits(limitsFile(STATE)).limits.stops.anonPct
+if (!light) command.splice(0, command.length, ...withConcurrency(command))
 const start = startedAt
-const deadline = start + WAIT_MS
+const deadline = start + QUEUE_LIMIT_MS
 const names = light ? lanes : slots
+
+// The queue: one ticket file per waiting request. The ticket with the smallest name, of a live process, is first.
+const queuePrefix = `wishem-queue-${light ? 'light' : 'heavy'}-`
+const ticket = join(
+  LOCK_DIR,
+  `${queuePrefix}${String(Date.now()).padStart(15, '0')}-${String(process.pid).padStart(8, '0')}`,
+)
+const leaves = Object.entries(SIGNALS).map(([signal, number]) => {
+  const leave = () => process.exit(128 + number)
+  process.on(signal, leave)
+  return [signal, leave]
+})
+/** Leaves the queue: the run holds the lock, so the signals go to the command. */
+const leaveQueue = () => {
+  for (const [signal, leave] of leaves) process.off(signal, leave)
+  rmSync(ticket, { force: true })
+}
+const isAlive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+/** True when this request is the first of the queue. Removes the tickets of ended processes. */
+const isFirst = () => {
+  for (const name of safeList(LOCK_DIR)
+    .filter((item) => item.startsWith(queuePrefix))
+    .sort()) {
+    const pid = Number(name.split('-').at(-1))
+    if (join(LOCK_DIR, name) === ticket) return true
+    if (isAlive(pid)) return false
+    rmSync(join(LOCK_DIR, name), { force: true })
+  }
+  return true
+}
+writeFileSync(ticket, '')
+process.on('exit', () => rmSync(ticket, { force: true }))
+let memoryHigh = false
 for (;;) {
-  for (const [index, slot] of names.entries()) {
+  const first = isFirst()
+  memoryHigh = first && !light && memoryShare() * 100 >= anonStop
+  for (const [index, slot] of first && !memoryHigh ? names.entries() : []) {
     const began = now()
-    const status = await runInSlot(slot, env)
+    const status = await runInSlot(slot, env, leaveQueue)
     if (status !== BUSY) {
       const slotName = light ? 'light' : index + 1
       log(slotName, began - start, now() - began - stoppedMs, status, slots.length)
@@ -409,5 +462,9 @@ for (;;) {
   await delay(POLL_MS)
 }
 log(light ? 'light-busy' : 'busy', Date.now() - start, 0, 75, slots.length)
-console.error(`heavy: each ${light ? 'light lane' : 'slot'} is busy. Run the same command again.`)
+if (memoryHigh) console.error(`heavy: the anon memory is at or above ${anonStop} %. Run the same command again later.`)
+else
+  console.error(
+    `heavy: waited ${Math.round((Date.now() - start) / 1000)} seconds in the queue. Each ${light ? 'light lane' : 'slot'} is busy. Run the same command again.`,
+  )
 process.exit(75)
