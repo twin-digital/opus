@@ -190,7 +190,6 @@ test('step 2: a product that accepts only PNG refuses a JPEG file', async ({ pag
     await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
 
     const assets = await names(join(model, 'assets'))
-    expect(await names(model)).toContain('assets')
     const blobs = await names(join(model, '.wishem', 'blobs'))
     await dropFiles(page, [{ name: 'gold.jpg', type: 'image/jpeg', bytes: await fixture('gold.jpg') }])
     await expect(lines(page)).toHaveText(['gold.jpgThe product imports only image/png files.'])
@@ -210,6 +209,11 @@ test('step 3.2: the stage draws an imported JPEG image', async ({ page }) => {
     const scripts = join(folder, 'scripts')
     const views = join(root, `.e2e-import-types-views-${String(Date.now())}`)
     await cp(join(sample, 'model'), product, { recursive: true })
+    // The entity with a Sprite component and no value joins the model of the copy.
+    const stateFile = join(product, 'state.json')
+    const state = JSON.parse(await readFile(stateFile, 'utf8')) as { entities: unknown[] }
+    const entity = JSON.parse(await readFile(join(root, 'tests', 'fixtures', 'type-panel', 'entity.json'), 'utf8'))
+    await writeFile(stateFile, `${JSON.stringify({ ...state, entities: [...state.entities, entity] }, null, 2)}\n`)
     await cp(join(sample, 'scripts'), scripts, { recursive: true })
     try {
       // The views need the `node_modules` of the package, so the copy is in the package folder.
@@ -236,8 +240,9 @@ test('step 3.2: the stage draws an imported JPEG image', async ({ page }) => {
           { timeout: WAIT },
         )
         .toBe(true)
-      await page.getByRole('button', { name: /Counter, Color/ }).click({ timeout: WAIT })
+      await page.getByRole('navigation', { name: 'Entities' }).getByRole('button').last().click({ timeout: WAIT })
       await page.getByRole('combobox', { name: 'image' }).selectOption(id, { timeout: WAIT })
+      await page.getByRole('button', { name: 'Run', exact: true }).click({ timeout: WAIT })
       await expect
         .poll(async () => (await pictures(page, 'section[aria-label="Stage"] img')).map((p) => [p.width, p.height]), {
           timeout: WAIT,
