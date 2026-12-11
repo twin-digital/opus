@@ -1,4 +1,4 @@
-import { watch } from 'node:fs'
+import { watch, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -446,6 +446,20 @@ describe('pinTrial', () => {
   )
 
   it(
+    'fails with the reason exists when a file is at the output path, before any command',
+    async () => {
+      const made = await makeRepo()
+      await mkdir(dirname(made.out), { recursive: true })
+      await writeFile(made.out, 'file\n')
+      const fake = makeFake()
+      const error = await failureOf(pinTrial(options(made, fake)))
+      expect(error.reason).toBe('exists')
+      expect(fake.calls).toEqual([])
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'stops before pnpm install on two different store paths and leaves no worktree',
     async () => {
       const made = await makeRepo()
@@ -499,6 +513,29 @@ describe('pinTrial', () => {
     it('during the heavy call of the second package leaves no state', () => abortAt(MID), TEST_TIMEOUT_MS)
     it('during the archive step leaves no state', () => abortAt('archive'), TEST_TIMEOUT_MS)
 
+    const abortAfterGit = async (subcommand: string): Promise<void> => {
+      const made = await makeRepo()
+      const controller = new AbortController()
+      const fake = makeFake()
+      let aborted = false
+      const run: Runner = async (command, args, runOptions) => {
+        const result = await fake.run(command, args, runOptions)
+        if (command === 'git' && args[0] === subcommand && result.code === 0) {
+          aborted = true
+          controller.abort()
+        }
+        return result
+      }
+      const error = await failureOf(pinTrial(options(made, fake, { signal: controller.signal, run })))
+      expect(aborted).toBe(true)
+      expect(error.message).toBe('trial-pin: aborted')
+      await expectNoState(made)
+      expect(await exists(made.out)).toBe(false)
+    }
+
+    it('after git worktree add ended leaves no worktree', () => abortAfterGit('worktree'), TEST_TIMEOUT_MS)
+    it('after git tag ended leaves no tag', () => abortAfterGit('tag'), TEST_TIMEOUT_MS)
+
     it(
       'at the hold point leaves no state',
       async () => {
@@ -539,6 +576,57 @@ describe('pinTrial', () => {
         await git(made.repo, 'tag', '-a', '--no-sign', 'wishem/trial/asset-trial-1', '-m', 'old', first)
         await failureOf(pinTrial(options(made, makeFake({ installCode: 1 }), { commit: first })))
         expect(await git(made.repo, 'rev-parse', 'refs/tags/wishem/trial/asset-trial-1^{commit}')).toBe(first)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'leaves a tag of the same commit that existed when now throws',
+      async () => {
+        const made = await makeRepo()
+        const first = made.commits[0] ?? ''
+        await git(made.repo, 'tag', '-a', '--no-sign', 'wishem/trial/asset-trial-1', '-m', 'old', first)
+        const failing = pinTrial(
+          options(made, makeFake(), {
+            commit: first,
+            now: () => {
+              throw new Error('no clock')
+            },
+          }),
+        )
+        await expect(failing).rejects.toThrow('no clock')
+        expect(await git(made.repo, 'rev-parse', 'refs/tags/wishem/trial/asset-trial-1^{commit}')).toBe(first)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'does not remove an existing folder that gets content before the rename',
+      async () => {
+        const made = await makeRepo()
+        await mkdir(made.out, { recursive: true })
+        const failing = pinTrial(
+          options(made, makeFake(), {
+            now: () => {
+              writeFileSync(join(made.out, 'late.txt'), 'late\n')
+              return new Date('2026-12-12T03:00:00.000Z')
+            },
+          }),
+        )
+        await expect(failing).rejects.toThrow()
+        expect(await readdir(made.out)).toEqual(['late.txt'])
+        await expectNoState(made)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'pins into an existing empty folder',
+      async () => {
+        const made = await makeRepo()
+        await mkdir(made.out, { recursive: true })
+        await pinTrial(options(made, makeFake()))
+        expect(await exists(join(made.out, 'trial-pin.json'))).toBe(true)
       },
       TEST_TIMEOUT_MS,
     )

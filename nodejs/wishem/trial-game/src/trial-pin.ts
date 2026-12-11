@@ -238,8 +238,11 @@ export const pinTrial = async (options: PinOptions): Promise<{ pin: TrialPin; pi
   if (!isAbsolute(out)) {
     throw new TrialPinError('usage', `trial-pin: ${out} is not an absolute path`)
   }
-  const existing = await readdir(out).catch(() => null)
-  if (existing !== null && existing.length > 0) {
+  const taken = await readdir(out).then(
+    (names) => names.length > 0,
+    (error: unknown) => (error as NodeJS.ErrnoException).code !== 'ENOENT',
+  )
+  if (taken) {
     throw new TrialPinError('exists', `trial-pin: ${out} exists and is not empty`)
   }
 
@@ -311,8 +314,8 @@ export const pinTrial = async (options: PinOptions): Promise<{ pin: TrialPin; pi
     if (ignored.code !== 0) {
       throw new TrialPinError('build', `trial-pin: ${buildPath} is not ignored by git`)
     }
-    const added = await call('git', ['worktree', 'add', '--detach', buildPath, commit], main)
     build = buildPath
+    const added = await call('git', ['worktree', 'add', '--detach', buildPath, commit], main)
     if (added.code !== 0) {
       throw new TrialPinError('build', `trial-pin: git worktree add failed: ${added.stderr.trim()}`)
     }
@@ -380,11 +383,12 @@ export const pinTrial = async (options: PinOptions): Promise<{ pin: TrialPin; pi
 
     reason = 'tag'
     if (!tagExists) {
+      madeTag = true
       const tagged = await call('git', ['tag', '-a', '--no-sign', '-m', `Wishem trial ${trial}`, tag, commit], repo)
       if (tagged.code !== 0) {
+        madeTag = false
         throw new TrialPinError('tag', `trial-pin: git tag ${tag} failed (exit ${String(tagged.code)})`)
       }
-      madeTag = true
     }
 
     const archiveData = await readFile(join(stage, archive))
@@ -400,9 +404,6 @@ export const pinTrial = async (options: PinOptions): Promise<{ pin: TrialPin; pi
     }
     const recordData = Buffer.from(`${JSON.stringify(pin, null, 2)}\n`)
     await writeFile(join(stage, PIN_FILE), recordData, { flag: 'wx' })
-    if (existing !== null) {
-      await rm(out, { recursive: true, force: true })
-    }
     await mkdir(dirname(out), { recursive: true })
     await rename(stage, out)
     staging = null

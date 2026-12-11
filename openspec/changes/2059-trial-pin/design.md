@@ -58,6 +58,8 @@ Alternative: a script in `workbench-archive`. Rejected: the pin serves only the 
 
 `runHeavy(args, cwd)` runs `node <heavy> ...args`. Exit 0: done. Exit 75: run again, at most 40 calls in total. Exit 124, the 40th exit 75, or another code: `TrialPinError('build', 'trial-pin: build of <package> failed (exit <code>)')`. The archive step uses the name `archive` in place of a package name.
 
+Each heavy call, and `pnpm install`, has a limit of 1,800,000 ms (30 minutes), because the slot wait of `heavy.mjs` is inside the call.
+
 ### D5 `trial-pin.json`
 
 ```json
