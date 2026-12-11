@@ -2003,7 +2003,8 @@ test.describe('menu', only('components-menu'), () => {
 
     test(`${theme}: a right click opens the menu at the point`, async ({ page }) => {
       const position = { x: 20, y: 10 }
-      await center(page)
+      const y = await center(page)
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
       await target(page).click({ button: 'right', position })
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })
@@ -2049,8 +2050,9 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: the menu key opens the menu`, async ({ page }) => {
-      await center(page)
+      const y = await center(page)
       await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
       await page.keyboard.press('ContextMenu')
       await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
       await expect(item(opened(page), 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
@@ -2069,7 +2071,8 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: Escape after a right click closes the menu and the target has the focus`, async ({ page }) => {
-      await center(page)
+      const y = await center(page)
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
       await target(page).click({ button: 'right', position: { x: 20, y: 10 } })
       await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
       await page.keyboard.press('Escape')
