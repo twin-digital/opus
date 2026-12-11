@@ -45,7 +45,7 @@ The row `Add component` ends the inspector of an entity. The texts, the options,
 
 ### D4: The remove buttons
 
-- `Remove entity`: a quiet button at the end of the heading line of the inspector. Its accessible name is `Remove the entity <name> <short ID>`.
+- `Remove entity`: a quiet button at the end of the heading line of the inspector. Its accessible name is `Remove entity <name> <short ID>`.
 - `Remove`: a quiet button at the end of the legend line of each group. Its accessible name is `Remove the component <type label> <short ID>`.
 
 A press computes the impact (D5). With no impact, the page sends the input at once. Else it shows the check (D6) in place of nothing: the check of the entity below the heading, the check of a component below its legend. One check shows at a time. A new press of a different remove button replaces it.

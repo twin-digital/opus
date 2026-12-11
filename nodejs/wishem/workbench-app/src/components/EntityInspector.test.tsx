@@ -1027,7 +1027,7 @@ describe('EntityInspector', () => {
       draw({ onRemoveEntity: () => undefined })
       const button = entityButton()
       expect(button?.textContent).toBe('Remove entity')
-      expect(button?.getAttribute('aria-label')).toBe(`Remove the entity Color, Counter ${short(SAMPLE_ENTITY)}`)
+      expect(button?.getAttribute('aria-label')).toBe(`Remove entity Color, Counter ${short(SAMPLE_ENTITY)}`)
       expect(button?.classList.contains('text-fg-muted')).toBe(true)
       const heading = container.querySelector('h2')
       expect(heading?.parentElement?.contains(button ?? null)).toBe(true)

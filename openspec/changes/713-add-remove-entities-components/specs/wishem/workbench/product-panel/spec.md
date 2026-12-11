@@ -53,7 +53,7 @@ The select `Component type` SHALL have one option for each component type of the
 
 ### Requirement: The inspector removes an entity and a component
 
-The inspector SHALL show the button `Remove entity` at the end of the heading line, with the accessible name `Remove the entity <name> <short ID>`, and the button `Remove` at the end of the legend line of each group, with the accessible name `Remove the component <type label> <short ID>`. A press SHALL send one `<store>/remove-entity` or `<store>/remove-component` input at once when the removal has no impact, and SHALL show the check first when it has an impact.
+The inspector SHALL show the button `Remove entity` at the end of the heading line, with the accessible name `Remove entity <name> <short ID>`, and the button `Remove` at the end of the legend line of each group, with the accessible name `Remove the component <type label> <short ID>`. A press SHALL send one `<store>/remove-entity` or `<store>/remove-component` input at once when the removal has no impact, and SHALL show the check first when it has an impact.
 
 #### Scenario: A component with no value
 

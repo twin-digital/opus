@@ -8,7 +8,7 @@ import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { Thumbnail } from '@thrashplay/wishem-ui'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Specimen } from '../../Specimen.js'
-import { specimenTypes } from './ProductPanelSpecimens.js'
+import { specimenTypes } from './specimen-types.js'
 
 export const RING_HASH = `sha256-${'1'.repeat(64)}`
 export const WIDE_HASH = `sha256-${'2'.repeat(64)}`

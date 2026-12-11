@@ -323,7 +323,7 @@ export const EntityInspector = ({
             <Button
               variant='quiet'
               data-remove-entity=''
-              accessibleName={`Remove the entity ${entity.name} ${shortId(entity.id)}`}
+              accessibleName={`Remove entity ${entity.name} ${shortId(entity.id)}`}
               disabled={!onRemoveEntity}
               loading={removing === 'entity'}
               onClick={onRemoveEntity}
