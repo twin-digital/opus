@@ -189,10 +189,11 @@ test('steps 1 to 8: create an entity, add and remove a component and an entity, 
     // Step 3: Run, and change the count of the new component.
     await control('Run').click()
     await expect(status).toHaveText('Running', WAIT)
-    await expect.poll(async () => (await counts(stage)).length, WAIT).toBe(2)
+    await expect.poll(async () => (await counts(stage)).length, WAIT).toBe(1)
     const countField = groups(page).first().getByRole('textbox', { name: 'count' })
     await countField.fill('5')
     await countField.press('Enter')
+    await expect.poll(async () => (await counts(stage)).length, WAIT).toBe(2)
     await expect.poll(async () => (await counts(stage))[1] ?? 0, WAIT).toBeGreaterThanOrEqual(5)
     const second = (await counts(stage))[1]
     await expect.poll(async () => (await counts(stage))[1] ?? 0, WAIT).toBeGreaterThanOrEqual(second + 3)
@@ -239,7 +240,7 @@ test('steps 1 to 8: create an entity, add and remove a component and an entity, 
     await page.getByRole('button', { name: /^Remove the entity Counter, Color/ }).click()
     await expect(page.getByText('It loses 2 values.')).toBeVisible(WAIT)
     await expect(page.getByText('These fields name the entity. Clear each one first:')).toBeVisible(WAIT)
-    const holder = page.getByRole('button', { name: /^Select to of Link · c_[0-9a-f]{8}$/ })
+    const holder = page.getByRole('button', { name: /^Select Link · e_[0-9a-f]{8}$/ })
     await expect(holder).toBeVisible(WAIT)
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible(WAIT)
     await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0, WAIT)
