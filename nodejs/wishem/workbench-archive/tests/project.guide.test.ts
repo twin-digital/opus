@@ -45,6 +45,8 @@ const LINK_MS = 5_000
 const STEP_START_MS = 15_000
 // The list `/@wishem/workbench-views.json` after the write of the view, 0.5 s in the unit test of the start.
 const LIST_MS = 10_000
+// Step 15: the line of the prop map after the write of the sidecar, 0.5 s in the unit test of the start.
+const PROP_MAP_MS = 10_000
 const FAKE = join(REPO, 'nodejs', 'wishem', 'agent', 'tests', 'fake-claude.mjs')
 // The component type of the app bar of the workbench model.
 const APP_BAR_TYPE = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
@@ -892,6 +894,44 @@ await test('the project of the installed workbench', async (t) => {
         await rm(noteFile, { force: true })
         await rm(join(viewsFolder, 'Note.view.json'), { force: true })
       }
+    },
+  )
+
+  await t.test(
+    'step 15: the workbench writes the prop map of a new sidecar of the product, and nothing else',
+    { timeout: 60_000 },
+    async (sub) => {
+      const sidecar = join(project, 'product', 'views', 'react', 'Picture.view.json')
+      const before = join(work, 'before-step-15')
+      await writeFile(before, '')
+      const proc = startWorkbench(project)
+      sub.after(() => {
+        proc.kill('SIGKILL')
+      })
+      await addressesOf(proc, STEP_START_MS)
+      await writeFile(sidecar, JSON.stringify({ kind: 'react', componentType: IMAGE_TYPE }))
+      const line = await waitFor(
+        'the line of the prop map',
+        lineWith(proc, 'wishem: product: changed Picture.view.json'),
+        PROP_MAP_MS,
+      )
+      assert.match(line, /bytes/)
+      assert.deepEqual(JSON.parse(await readFile(sidecar, 'utf8')), {
+        kind: 'react',
+        componentType: IMAGE_TYPE,
+        props: { bytes: IMAGE_BYTES },
+      })
+      await stop(proc, VIEW_MS)
+      const generated = await run(
+        'find generated',
+        'find',
+        [project, '-name', '*.view.gen.ts', '-not', '-path', '*/.wishem/*', '-not', '-path', '*/node_modules/*'],
+        COMMAND_MS,
+      )
+      assert.deepEqual(generated.lines, [])
+      const newer = await run('find newer', 'find', [root, '-newer', before], COMMAND_MS)
+      assert.deepEqual(newer.lines, [])
+      await rm(sidecar, { force: true })
     },
   )
 
