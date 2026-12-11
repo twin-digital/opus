@@ -261,4 +261,56 @@ describe('RunBar', () => {
     expect(document.activeElement).toBe(buttons()[2])
     expect(buttons()[2]?.getAttribute('aria-disabled')).toBe('true')
   })
+
+  describe('key names', () => {
+    const named = (label: string) => buttons().find((b) => b.textContent === label) as HTMLButtonElement
+    const cases: [RunState['status'], [string, string, string][]][] = [
+      [
+        'Stopped',
+        [
+          ['Run', 'Run (Ctrl+P)', 'Control+P'],
+          ['Pause', 'Pause (Ctrl+P)', 'Control+P'],
+          ['Step', 'Step (F10)', 'F10'],
+          ['Step back', 'Step back (Ctrl+F10)', 'Control+F10'],
+        ],
+      ],
+      [
+        'Running',
+        [
+          ['Stop', 'Stop (Ctrl+Shift+P)', 'Control+Shift+P'],
+          ['Pause', 'Pause (Ctrl+P)', 'Control+P'],
+          ['Step', 'Step (F10)', 'F10'],
+          ['Step back', 'Step back (Ctrl+F10)', 'Control+F10'],
+        ],
+      ],
+      [
+        'Paused',
+        [
+          ['Stop', 'Stop (Ctrl+Shift+P)', 'Control+Shift+P'],
+          ['Resume', 'Resume (Ctrl+P)', 'Control+P'],
+          ['Step', 'Step (F10)', 'F10'],
+          ['Step back', 'Step back (Ctrl+F10)', 'Control+F10'],
+        ],
+      ],
+    ]
+    it.each(cases)('gives the title and the key shortcut of each control when %s', (status, rows) => {
+      draw({ state: state({ status }) })
+      for (const [label, title, keys] of rows) {
+        expect(named(label).getAttribute('title')).toBe(title)
+        expect(named(label).getAttribute('aria-keyshortcuts')).toBe(keys)
+      }
+    })
+
+    it('keeps the label as the accessible name', () => {
+      draw()
+      expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([null, null, null, null])
+      expect(labels()).toEqual(['Stop', 'Resume', 'Step', 'Step back'])
+    })
+
+    it('gives the disabled button Step its title', () => {
+      draw({ state: state({ status: 'Running', enabled: new Set<RunControl>(['stop', 'pause']) }) })
+      expect(named('Step').getAttribute('aria-disabled')).toBe('true')
+      expect(named('Step').getAttribute('title')).toBe('Step (F10)')
+    })
+  })
 })

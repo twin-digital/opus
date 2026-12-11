@@ -233,6 +233,23 @@ The page opens the stage link one time, in `Content` of `src/Page.tsx`, and give
 
 The stage gives its `Renderer` an input port (`createStageInput` in `src/tools/stage-input.ts`). The port accepts only `update/send` and `tasks/stop` (the call `wishem.stopTask()`). It sends the input to `play` as `constructs/send` through the input port of the page, waits for `lastSend` of `play` with `waitForSend`, and gives the result of the product construct (accepted, or the rejection with its problems). Each other input type gives `not-permitted`, and the component `StageRefusal` shows the message `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` below the stage (`createStageInput` calls `onRefused` for each refusal; `RunTool` keeps the start of the run of the first refusal, so the message stays the same element for the next refusals of that run, and a stop or a new start removes it). The link of the stage keeps no input subsystem, so a button of a product view that calls `wishem.send('reset')` reaches the handler `reset` of its script, and the record of the workbench holds one `constructs/send` for each call. The port sends an `update/send` with values as it is, so `wishem.send('add', { by: 5 })` gives the handler `add` the value `by`. The product construct checks the values: values that are not correct give the rejection `invalid` with its problem. `lastSendOf`, `waitForSend`, and `reasonOf` are in `src/tools/stage-input.ts`, and the run controls use the same copy.
 
+#### The keys of the run controls
+
+While the page shows the run controls, `useRunKeys` of `src/tools/run-keys.ts` presses a control with a key. `RunTool` calls it with its `onControl`, so a key has the same effect as a click and the same guard.
+
+| Key          | Control                                                                            |
+| ------------ | ---------------------------------------------------------------------------------- |
+| Ctrl+P       | `Run` when the bar shows `Run`, `Resume` when the product is paused, else `Pause`. |
+| Ctrl+Shift+P | `Stop`.                                                                            |
+| F10          | `Step`.                                                                            |
+| Ctrl+F10     | `Step back`.                                                                       |
+
+The listener is on `window` in the capture phase, so a view that stops an event does not block a run key. It prevents the default action of each run key that it reads, also when the key does nothing, so no print dialog opens. It ignores a repeated key, a key with Alt or Meta, and a key during a text composition. It does not move the focus. Space is no run key.
+
+In a text box, only Ctrl+P acts. F10 and Ctrl+F10 keep their default action, and Ctrl+Shift+P is prevented and presses no control. The stage ignores a key that is prevented, so a run key does not change the held keys of an input map. A workbench with no part `constructs` reads no run key.
+
+Each button has the `title` `<label> (<key>)` and the attribute `aria-keyshortcuts`. The accessible name stays the label. The browser test is `tests/run-keys.guide.spec.ts` (project `run-keys`).
+
 #### The keys of the stage
 
 The stage takes the keys of the input maps of the product. The files are `views/<Name>.input.json` of the part `product-code` (see "The input map" in the README of `@thrashplay/wishem-renderer-react`). A write of the agent or a hand edit applies with no reload of the page.
@@ -780,7 +797,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has thirty-six projects:
+`playwright.config.ts` has thirty-seven projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench of the server `workbench`.
@@ -797,6 +814,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `wish-box` runs `tests/wish-box.guide.spec.ts` on the server `scripts/e2e-server.ts --wish-box`, which runs a scripted adapter. The file runs two tests in serial mode: the steps 1 to 7 and 9 of the test guide of the change 877, and a long conversation with an undo check at 1280 by 720 pixels.
 - `stage-fit` runs `tests/stage-fit.guide.spec.ts` on the server `scripts/e2e-server.ts --stage-fit` (with the folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`, as for `--wish-box`) in a window of 1500 by 950 pixels. The first test writes a view of 900 by 480 pixels over the view `Count`, sends the wish `make a long reply` three times, and checks the limits of the dock and of the stage, the scroll of the stage in both directions, and a key of the game. The second test checks that a view of 150 pixels keeps the stage at the height of its content. The third test checks that a view with no focusable element gives the stage `tabindex` 0, and that the arrow keys scroll it.
 - `input-map` runs `tests/input-map.guide.spec.ts` on the server `scripts/e2e-server.ts --input-map` (with the folders `.e2e-input-map-{model,product,scripts,views}-<id>/`, and the routes of `--wish-box`). The product is a copy of the fixture `input-map` of the sample product with no input map. The scripted adapter writes the map for the wish `add the keys of the runner` (`tests/fixtures/input-map/scripts.json`). The file runs three tests in serial mode: a product with no input map, the steps 2 to 11 of the test guide of the change `1572-keyboard-input-map`, and the keys of a stage that overflows.
+- `run-keys` runs `tests/run-keys.guide.spec.ts` on the server `scripts/e2e-server.ts --run-keys` (with the folders `.e2e-run-keys-{model,product,scripts,views}-<id>/`). The server is `--input-map` with its own folders: the product is a copy of the fixture `input-map` of the sample product with no input map, and the scripted adapter writes the map for the wish `add the keys of the runner`. The file runs two tests in serial mode. The first test presses Ctrl+P, Ctrl+Shift+P, F10, and Ctrl+F10 at each place of the page (no focus, the stage with the keys of the input map, and the wish box), holds the right arrow key after a pause and a resume, and checks the `defaultPrevented` value of each key that a `keydown` listener of the page records. Each wait has its own limit of 10 seconds. The second test checks the `title` and `aria-keyshortcuts` of each run button in each status.
 - `type-panel` runs `tests/type-panel.guide.spec.ts` on the server `scripts/e2e-server.ts --type-panel`. The file runs four tests in serial mode: the steps 1 to 6 (the stored wish of `Color`, a hand edit, and the undo), the steps 7 to 9 (a type with no script, a stored wish of the agent, and one wish at a time), the steps 10 and 11 (a stored wish with HTML, and an error of the handler), and a check at 320 by 720 pixels.
 - `image-list` runs `tests/image-list.guide.spec.ts` and `tests/image-list.limit.guide.spec.ts` on the server `scripts/e2e-server.ts --image-list`. Each file runs one test. The first file runs the steps 7 to 9 (the row of a list of images, a `set-field` and a rewind, `Clear`, and a page 320 pixels wide). The second file runs the steps 1 to 4 of the change `1354-image-list-limit` (20 items show the last 8, the keyboard, a rewind to a short list, and a page 320 pixels wide).
 - `problems` runs `tests/problems.guide.spec.ts` on the server `scripts/e2e-server.ts --problems`. The file runs one test with the steps 1 to 9 of the test guide of the tab `Problems`.
@@ -824,7 +842,7 @@ A run starts only the servers that it needs (`scripts/e2e-server-selection.ts`).
 
 Each server stops when the Playwright test runner ends (`scripts/runner-watch.ts`). Thus a run that a person or a time limit cuts leaves no server.
 
-The environment variable `WISHEM_E2E_SERVERS` gives the exact list of the servers in place of this selection. It is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `scripts`, `stage-send`, `refs`, `refs-write`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `image-list`, `stage-fit`, `input-map`, `packages`, `agent-packages`, `secrets`, `project-views`, `problems`). A name that no server has (`none`) starts no server. Turbo does not pass `WISHEM_E2E_SERVERS` to the script. To use it from the root of the repository, run `WISHEM_E2E_SERVERS=<names> pnpm --dir nodejs/wishem/workbench-app run test:ui`.
+The environment variable `WISHEM_E2E_SERVERS` gives the exact list of the servers in place of this selection. It is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `scripts`, `stage-send`, `refs`, `refs-write`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `image-list`, `stage-fit`, `input-map`, `run-keys`, `packages`, `agent-packages`, `secrets`, `project-views`, `problems`). A name that no server has (`none`) starts no server. Turbo does not pass `WISHEM_E2E_SERVERS` to the script. To use it from the root of the repository, run `WISHEM_E2E_SERVERS=<names> pnpm --dir nodejs/wishem/workbench-app run test:ui`.
 
 Each run selects a free port for each server (`runPorts` in `playwright.config.ts`), so two worktrees can run the tests at the same time. A spec file reads the address of a server with `e2eUrl` or `e2eLink` of `tests/e2e-urls.ts`.
 

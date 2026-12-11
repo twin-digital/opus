@@ -27,10 +27,20 @@ const statusClass: Record<RunState['status'], string> = {
   Stopped: 'text-fg-muted',
 }
 
+const KEYS: Record<RunControl, { title: string; aria: string }> = {
+  run: { title: 'Ctrl+P', aria: 'Control+P' },
+  pause: { title: 'Ctrl+P', aria: 'Control+P' },
+  resume: { title: 'Ctrl+P', aria: 'Control+P' },
+  stop: { title: 'Ctrl+Shift+P', aria: 'Control+Shift+P' },
+  step: { title: 'F10', aria: 'F10' },
+  back: { title: 'Ctrl+F10', aria: 'Control+F10' },
+}
+
 const labelClass = 'font-mono text-label font-medium uppercase'
 
 /**
  * The toolbar that runs, pauses, and steps the product, with its status and its readout.
+ * Each button has a tooltip with its label and its key, and `aria-keyshortcuts` with its key.
  */
 export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBarProps) => {
   const bar = useRef<HTMLDivElement>(null)
@@ -105,6 +115,8 @@ export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBar
               disabled={!enabled.has(control)}
               focusableWhenDisabled
               loading={busy === control}
+              title={`${label} (${KEYS[control].title})`}
+              aria-keyshortcuts={KEYS[control].aria}
               tabIndex={index === stop ? 0 : -1}
               onClick={() => onControl?.(control)}
             >

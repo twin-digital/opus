@@ -927,5 +927,15 @@ describe('Page', () => {
       expect(container.querySelector('aside')).toBeNull()
       expect(container.querySelector('[role="toolbar"]')).toBeNull()
     })
+
+    it('does not prevent Ctrl+P with no part constructs', () => {
+      const hub = baseHub()
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const event = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true })
+      act(() => {
+        document.body.dispatchEvent(event)
+      })
+      expect(event.defaultPrevented).toBe(false)
+    })
   })
 })
