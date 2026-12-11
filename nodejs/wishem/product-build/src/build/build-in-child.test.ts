@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildProductInChild } from './build-in-child.js'
@@ -39,6 +40,8 @@ const inEnv = async <T>(value: string | undefined, run: () => Promise<T>) => {
     }
   }
 }
+
+const execFileAsync = promisify(execFile)
 
 describe('buildProductInChild', () => {
   let root: string
@@ -107,20 +110,10 @@ describe('buildProductInChild', () => {
       const deep = join(root, 'a', 'b', 'c', 'd')
       await mkdir(deep, { recursive: true })
       const here = (cwd: string, name: string, productScripts = scripts) =>
-        new Promise<void>((done, fail) => {
-          execFile(
-            'node',
-            [script, JSON.stringify(options(name, { productScripts }))],
-            { cwd, env: { ...process.env, NODE_ENV: 'production' } },
-            (error) => {
-              if (error) {
-                fail(error)
-              } else {
-                done()
-              }
-            },
-          )
-        })
+        execFileAsync('node', [script, JSON.stringify(options(name, { productScripts }))], {
+          cwd,
+          env: { ...process.env, NODE_ENV: 'production' },
+        }).then(() => undefined)
       await here(root, 'cwd-near')
       await cp(scripts, join(deep, 'scripts'), { recursive: true })
       await here(deep, 'cwd-deep', join(deep, 'scripts'))
