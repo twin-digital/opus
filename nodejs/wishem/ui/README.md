@@ -42,6 +42,10 @@ A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first. It does
 
 `onSelect` runs one time with the ID of the chosen item, after the menu closes and the focus is back on the target. A close with no choice (Escape, or a click outside) does not call it. So `onSelect` can move the focus, for example to a rename input.
 
+A key in the open menu does not reach a key handler of an ancestor of `<Menu>`, except Tab. Escape closes the menu, and the focus goes back to the target.
+
+Type-ahead, the arrow keys, Home, and End skip a disabled item.
+
 ## Table
 
 `Table` shows a `table` in a region that has the name `label` and the focus order 0. The region scrolls across when the table is wider than its container, so that the arrow keys scroll it. `columns` give the header and an optional CSS `width` for each column. A column with no width takes the rest. `rows` give a `key` and the `cells` by column ID, in the order to show. With no row, `Table` shows `empty` and no table.

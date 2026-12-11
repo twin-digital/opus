@@ -1,5 +1,5 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
-import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { itemDisabledClass, itemHighlightClass, popupClass } from './popup.js'
 import { useThemeScopeElement } from './ThemeScope.js'
 
@@ -7,7 +7,7 @@ export interface MenuItem {
   id: string
   label: string
   /**
-   * Dims the item. A person cannot choose it, and the arrow keys skip it.
+   * Dims the item. A person cannot choose it, and the arrow keys and type-ahead skip it.
    */
   disabled?: boolean
   /**
@@ -63,10 +63,12 @@ const itemClass = [
   itemDisabledClass,
 ].join(' ')
 
+const TYPE_AHEAD_RESET_MS = 500
+
 /**
  * Moves the focus over the items that are not disabled, as Base UI keeps a disabled item in the arrow order.
  */
-const moveOverEnabled = (event: KeyboardEvent<HTMLElement>) => {
+const moveByArrow = (event: KeyboardEvent<HTMLElement>) => {
   const step = { ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 }[event.key]
   if (step === undefined) {
     return
@@ -91,6 +93,37 @@ const moveOverEnabled = (event: KeyboardEvent<HTMLElement>) => {
   enabled[next]?.focus()
 }
 
+/**
+ * Keeps each key of the open menu from the React ancestors of the menu, except Tab.
+ */
+const keepKeys = (event: KeyboardEvent<HTMLElement>) => {
+  if (event.key !== 'Tab') {
+    event.stopPropagation()
+  }
+}
+
+const isTypeAheadKey = (event: KeyboardEvent, typed: string) =>
+  event.key.length === 1 && !(event.key === ' ' && typed === '') && !event.ctrlKey && !event.altKey && !event.metaKey
+
+/**
+ * Returns the index of the item to focus for the typed text, or -1. The search runs over the enabled items, with a wrap.
+ */
+const findTypeAhead = (labels: readonly string[], current: number, typed: string) => {
+  const repeated = typed.length > 1 && typed.split('').every((character) => character === typed[0])
+  const query = repeated ? typed.slice(0, 1) : typed
+  const start =
+    current === -1 ? 0
+    : typed.length === 1 || repeated ? current + 1
+    : current
+  for (let offset = 0; offset < labels.length; offset++) {
+    const index = (start + offset) % labels.length
+    if (labels[index].startsWith(query)) {
+      return index
+    }
+  }
+  return -1
+}
+
 const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
 
 /**
@@ -98,6 +131,7 @@ const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popu
  * the target opens it. The caller spreads the `MenuTarget` on its own element, so the menu adds no element.
  * A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first, and acts only when
  * `event.defaultPrevented` is false. The menu is drawn in the nearest theme scope.
+ * A key in the open menu does not reach an ancestor of the menu, except Tab.
  */
 export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, children }: MenuProps) => {
   const scope = useThemeScopeElement()
@@ -108,7 +142,48 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
   const closeReasonRef = useRef<string>('')
   const openReasonRef = useRef<'pointer' | 'keyboard'>('pointer')
   const pendingRef = useRef<string | null>(null)
+  const typedRef = useRef('')
+  const typedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const isOpen = forcedOpen === true || opened
+
+  const clearTyped = () => {
+    clearTimeout(typedTimerRef.current)
+    typedTimerRef.current = undefined
+    typedRef.current = ''
+  }
+
+  useEffect(
+    () => () => {
+      clearTimeout(typedTimerRef.current)
+    },
+    [],
+  )
+
+  /**
+   * Type-ahead over the enabled items, then the arrow keys. It stops the event, so Base UI does not run its own.
+   */
+  const moveOverEnabled = (event: KeyboardEvent<HTMLElement>) => {
+    if (!isTypeAheadKey(event, typedRef.current)) {
+      moveByArrow(event)
+      return
+    }
+    const enabled = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-disabled])'),
+    )
+    const labels = items.filter((item) => item.disabled !== true).map((item) => item.label.toLowerCase())
+    const typed = typedRef.current + event.key.toLowerCase()
+    const index = findTypeAhead(labels, enabled.indexOf(document.activeElement as HTMLElement), typed)
+    event.preventDefault()
+    event.stopPropagation()
+    if (index === -1) {
+      clearTyped()
+      return
+    }
+    typedRef.current = typed
+    clearTimeout(typedTimerRef.current)
+    typedTimerRef.current = setTimeout(clearTyped, TYPE_AHEAD_RESET_MS)
+    enabled[index]?.focus()
+  }
 
   const ref = useCallback((element: HTMLElement | null) => {
     setTargetElement(element)
@@ -173,6 +248,7 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
         onOpenChange={(next, details) => {
           if (!next) {
             closeReasonRef.current = details.reason
+            clearTyped()
           }
           setOpened(next)
         }}
@@ -200,6 +276,7 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
               ref={focusFirstItem}
               aria-label={label}
               onKeyDownCapture={moveOverEnabled}
+              onKeyDown={keepKeys}
               className={menuPopupClass}
               finalFocus={() => {
                 const reason = closeReasonRef.current
