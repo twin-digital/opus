@@ -405,6 +405,42 @@ describe('the start script of the workbench', () => {
     })
   })
 
+  describe('a failed start with a session log', () => {
+    const sessionFolder = () => join(mkdtempSync(join(tmpdir(), 'wishem-sessions-')), 'sessions')
+
+    it('leaves no session file when the page port is in use', { timeout: 30000 }, async () => {
+      const actual = await vi.importActual<typeof import('vite')>('vite')
+      vite.createServer.mockImplementation(actual.createServer)
+      const blocker = createServer()
+      blockers.push(blocker)
+      await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+      const pagePort = (blocker.address() as { port: number }).port
+      const sessions = sessionFolder()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: pagePort, hubPort: 0, sessions, log: () => undefined }),
+      ).rejects.toThrow('the port of the page is in use')
+
+      expect(readdirSync(sessions)).toEqual([])
+      rmSync(resolve(sessions, '..'), { recursive: true, force: true })
+    })
+
+    it('leaves no session file when the page server cannot listen', { timeout: 30000 }, async () => {
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.reject(new Error('listen failed')),
+        close: () => Promise.resolve(),
+      })
+      const sessions = sessionFolder()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: 0, hubPort: 0, sessions, log: () => undefined }),
+      ).rejects.toThrow('listen failed')
+
+      expect(readdirSync(sessions)).toEqual([])
+      rmSync(resolve(sessions, '..'), { recursive: true, force: true })
+    })
+  })
+
   it('does not pass a path that only starts with /link to the construct', { timeout: 30000 }, async () => {
     const { page } = await startReady()
 
