@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
+import { visualRunOptions } from '@thrashplay/wishem-browser-server/visual-runs'
 import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
 import { listedProjects, listOutput, serverNames } from './scripts/e2e-server-selection.ts'
 
@@ -50,6 +51,7 @@ const servers = [
   server('image-list'),
   server('stage-fit'),
   server('input-map'),
+  server('run-keys'),
   server('packages'),
   server('agent-packages'),
   server('secrets'),
@@ -64,6 +66,8 @@ const MORE_SERVERS: Record<string, string[]> = {
 }
 
 const config = defineConfig({
+  // A run with no `CI` compares no screenshot and skips each `: screenshot` test.
+  ...visualRunOptions(process.env),
   // The Vitest unit tests are in src/.
   testDir: './tests',
   // One baseline for each name: the pinned image is the only browser and platform.
@@ -241,6 +245,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'run-keys',
+      testMatch: 'run-keys.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run-keys'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

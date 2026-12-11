@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 
 const huskyIndex = createRequire(import.meta.url).resolve('husky')
 
@@ -63,7 +64,7 @@ export const probe = (envChanges = {}, hooks = ['pre-commit', 'pre-push']) => {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   let r
   try {
     r = probe()

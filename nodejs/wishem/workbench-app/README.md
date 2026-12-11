@@ -233,6 +233,23 @@ The page opens the stage link one time, in `Content` of `src/Page.tsx`, and give
 
 The stage gives its `Renderer` an input port (`createStageInput` in `src/tools/stage-input.ts`). The port accepts only `update/send` and `tasks/stop` (the call `wishem.stopTask()`). It sends the input to `play` as `constructs/send` through the input port of the page, waits for `lastSend` of `play` with `waitForSend`, and gives the result of the product construct (accepted, or the rejection with its problems). Each other input type gives `not-permitted`, and the component `StageRefusal` shows the message `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` below the stage (`createStageInput` calls `onRefused` for each refusal; `RunTool` keeps the start of the run of the first refusal, so the message stays the same element for the next refusals of that run, and a stop or a new start removes it). The link of the stage keeps no input subsystem, so a button of a product view that calls `wishem.send('reset')` reaches the handler `reset` of its script, and the record of the workbench holds one `constructs/send` for each call. The port sends an `update/send` with values as it is, so `wishem.send('add', { by: 5 })` gives the handler `add` the value `by`. The product construct checks the values: values that are not correct give the rejection `invalid` with its problem. `lastSendOf`, `waitForSend`, and `reasonOf` are in `src/tools/stage-input.ts`, and the run controls use the same copy.
 
+#### The keys of the run controls
+
+While the page shows the run controls, `useRunKeys` of `src/tools/run-keys.ts` presses a control with a key. `RunTool` calls it with its `onControl`, so a key has the same effect as a click and the same guard.
+
+| Key          | Control                                                                            |
+| ------------ | ---------------------------------------------------------------------------------- |
+| Ctrl+P       | `Run` when the bar shows `Run`, `Resume` when the product is paused, else `Pause`. |
+| Ctrl+Shift+P | `Stop`.                                                                            |
+| F10          | `Step`.                                                                            |
+| Ctrl+F10     | `Step back`.                                                                       |
+
+The listener is on `window` in the capture phase, so a view that stops an event does not block a run key. It prevents the default action of each run key that it reads, also when the key does nothing, so no print dialog opens. It ignores a repeated key, a key with Alt or Meta, and a key during a text composition. It does not move the focus. Space is no run key.
+
+In a text box, only Ctrl+P acts. F10 and Ctrl+F10 keep their default action, and Ctrl+Shift+P is prevented and presses no control. The stage ignores a key that is prevented, so a run key does not change the held keys of an input map. A workbench with no part `constructs` reads no run key.
+
+Each button has the `title` `<label> (<key>)` and the attribute `aria-keyshortcuts`. The accessible name stays the label. The browser test is `tests/run-keys.guide.spec.ts` (project `run-keys`).
+
 #### The keys of the stage
 
 The stage takes the keys of the input maps of the product. The files are `views/<Name>.input.json` of the part `product-code` (see "The input map" in the README of `@thrashplay/wishem-renderer-react`). A write of the agent or a hand edit applies with no reload of the page.
@@ -490,7 +507,7 @@ With the part `product` in the joined state of the link, the page shows the prod
 
 - The select `Model` is above the list, in the column of the list. Its options are `Game` (the first value, also after a reload) and `Workbench (tools)`. With `Game`, the panel shows the part `product` and sends `product/<operation>` inputs. With `Workbench (tools)`, the panel shows a warning callout (`WorkbenchModelCallout`) at its top, shows the part `store`, and sends `store/<operation>` inputs, where `<operation>` is `set-field`, `clear-field`, `add-reference`, `remove-reference`, `set-entity-enabled`, or `set-component-enabled`. A change of the select clears the selection. With `Workbench (tools)`, the panel shows no script fault. The select is state of the page. `ProductTool` reads the parts `product` and `store`, and holds the value of the select. `ProductPanel` gets the model of the panel (`model`), the models that a `component` field can name (`scope`, with the name of the store of each), and the select (`source`, `onSource`).
 
-- The name of an entity or of an asset is the value of its name field, with no spaces at its ends. The name field is the first field, in the order of the components and then of the fields of each type, that has the type `string`, the label `Name` (the case and the spaces at the ends of the label do not count), and a value that is not empty. A disabled component counts. `nameOf` in `src/components/entity-name.ts` gives the name.
+- The name of an entity or of an asset is the value of its name field, with no spaces at its ends. The name field is the first field, in the order of the components and then of the fields of each type, that has the type `string`, the label `Name` (the case and the spaces at the ends of the label do not count), and a value that is not empty. A disabled component counts. `nameOf` of `@thrashplay/wishem-core` gives the name, and `src/components/entity-name.ts` re-exports it.
 - The name of an entity in the panel is its name, or else the labels of the types of its components (in the order of the components, also for two components of one type), or else `No components`.
 - The label of an asset is its name, or else the stem of its first path in the part of the asset files of its store (`iron-ring` for `assets/iron-ring.png`), or else the labels of the types of its components, or else `Asset`. The text of an asset is `<label> · <short ID>`.
 - The list shows each entity with its name and the first 10 characters of its ID. An entity that is not enabled shows the badge `Disabled` after its name. The entity of a script fault shows the badge `Script error` after its name. Each entity with a component of a waiting script shows the badge `Script waits`, after the badge `Script error`. Select an entity to see its inspector. The selection is state of the page. A reload clears it.
@@ -769,7 +786,9 @@ The tests need Docker. They run in the Playwright image `mcr.microsoft.com/playw
 3. It runs `playwright test` and connects to the browser in the container.
 4. It removes the container, also when the script gets SIGINT, SIGTERM, or SIGHUP.
 
-The pull request checks run the same command on runners that have Docker, in three parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), each other test of this package (`--grep-invert=style-guide\.spec\.ts`), and the `test:ui` of each other package. The job `ui-tests` passes only when each part passed. A baseline from a development computer passes in the checks. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
+A run with no `CI` variable compares no screenshot with a baseline and skips each test whose title ends with `: screenshot`. Each other test runs. The pull request checks set `CI` and compare each screenshot.
+
+The pull request checks run the same command on runners that have Docker, in three parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), each other test of this package (`--grep-invert=style-guide\.spec\.ts`), and the `test:ui` of each other package. The job `ui-tests` passes only when each part passed. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
 
 The environment variable `WISHEM_BROWSER_HOST` replaces the host name of the browser server. By default, the host is the host of `DOCKER_HOST`. When `DOCKER_HOST` is not set, it is the host of the active Docker context. When the endpoint is not `ssh://` or `tcp://`, it is `127.0.0.1`.
 
@@ -777,7 +796,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has thirty-six projects:
+`playwright.config.ts` has thirty-seven projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench of the server `workbench`.
@@ -794,6 +813,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `wish-box` runs `tests/wish-box.guide.spec.ts` on the server `scripts/e2e-server.ts --wish-box`, which runs a scripted adapter. The file runs two tests in serial mode: the steps 1 to 7 and 9 of the test guide of the change 877, and a long conversation with an undo check at 1280 by 720 pixels.
 - `stage-fit` runs `tests/stage-fit.guide.spec.ts` on the server `scripts/e2e-server.ts --stage-fit` (with the folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`, as for `--wish-box`) in a window of 1500 by 950 pixels. The first test writes a view of 900 by 480 pixels over the view `Count`, sends the wish `make a long reply` three times, and checks the limits of the dock and of the stage, the scroll of the stage in both directions, and a key of the game. The second test checks that a view of 150 pixels keeps the stage at the height of its content. The third test checks that a view with no focusable element gives the stage `tabindex` 0, and that the arrow keys scroll it.
 - `input-map` runs `tests/input-map.guide.spec.ts` on the server `scripts/e2e-server.ts --input-map` (with the folders `.e2e-input-map-{model,product,scripts,views}-<id>/`, and the routes of `--wish-box`). The product is a copy of the fixture `input-map` of the sample product with no input map. The scripted adapter writes the map for the wish `add the keys of the runner` (`tests/fixtures/input-map/scripts.json`). The file runs three tests in serial mode: a product with no input map, the steps 2 to 11 of the test guide of the change `1572-keyboard-input-map`, and the keys of a stage that overflows.
+- `run-keys` runs `tests/run-keys.guide.spec.ts` on the server `scripts/e2e-server.ts --run-keys` (with the folders `.e2e-run-keys-{model,product,scripts,views}-<id>/`). The server is `--input-map` with its own folders: the product is a copy of the fixture `input-map` of the sample product with no input map, and the scripted adapter writes the map for the wish `add the keys of the runner`. The file runs two tests in serial mode. The first test presses Ctrl+P, Ctrl+Shift+P, F10, and Ctrl+F10 at each place of the page (no focus, the stage with the keys of the input map, and the wish box), holds the right arrow key after a pause and a resume, and checks the `defaultPrevented` value of each key that a `keydown` listener of the page records. Each wait has its own limit of 10 seconds. The second test checks the `title` and `aria-keyshortcuts` of each run button in each status.
 - `type-panel` runs `tests/type-panel.guide.spec.ts` on the server `scripts/e2e-server.ts --type-panel`. The file runs four tests in serial mode: the steps 1 to 6 (the stored wish of `Color`, a hand edit, and the undo), the steps 7 to 9 (a type with no script, a stored wish of the agent, and one wish at a time), the steps 10 and 11 (a stored wish with HTML, and an error of the handler), and a check at 320 by 720 pixels.
 - `image-list` runs `tests/image-list.guide.spec.ts` and `tests/image-list.limit.guide.spec.ts` on the server `scripts/e2e-server.ts --image-list`. Each file runs one test. The first file runs the steps 7 to 9 (the row of a list of images, a `set-field` and a rewind, `Clear`, and a page 320 pixels wide). The second file runs the steps 1 to 4 of the change `1354-image-list-limit` (20 items show the last 8, the keyboard, a rewind to a short list, and a page 320 pixels wide).
 - `problems` runs `tests/problems.guide.spec.ts` on the server `scripts/e2e-server.ts --problems`. The file runs one test with the steps 1 to 9 of the test guide of the tab `Problems`.
@@ -821,7 +841,7 @@ A run starts only the servers that it needs (`scripts/e2e-server-selection.ts`).
 
 Each server stops when the Playwright test runner ends (`scripts/runner-watch.ts`). Thus a run that a person or a time limit cuts leaves no server.
 
-The environment variable `WISHEM_E2E_SERVERS` gives the exact list of the servers in place of this selection. It is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `scripts`, `stage-send`, `refs`, `refs-write`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `image-list`, `stage-fit`, `input-map`, `packages`, `agent-packages`, `secrets`, `project-views`, `problems`). A name that no server has (`none`) starts no server. Turbo does not pass `WISHEM_E2E_SERVERS` to the script. To use it from the root of the repository, run `WISHEM_E2E_SERVERS=<names> pnpm --dir nodejs/wishem/workbench-app run test:ui`.
+The environment variable `WISHEM_E2E_SERVERS` gives the exact list of the servers in place of this selection. It is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `scripts`, `stage-send`, `refs`, `refs-write`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `image-list`, `stage-fit`, `input-map`, `run-keys`, `packages`, `agent-packages`, `secrets`, `project-views`, `problems`). A name that no server has (`none`) starts no server. Turbo does not pass `WISHEM_E2E_SERVERS` to the script. To use it from the root of the repository, run `WISHEM_E2E_SERVERS=<names> pnpm --dir nodejs/wishem/workbench-app run test:ui`.
 
 Each run selects a free port for each server (`runPorts` in `playwright.config.ts`), so two worktrees can run the tests at the same time. A spec file reads the address of a server with `e2eUrl` or `e2eLink` of `tests/e2e-urls.ts`.
 
@@ -841,15 +861,17 @@ The default export of a view file is a React component, and the renderer mounts 
 
 ### Baselines of the page
 
-`tests/__screenshots__/workbench-light.png` and `workbench-dark.png` hold the screenshots of the page. `product-light.png` and `product-dark.png` hold the screenshots of the page with the sample entity selected. The browser takes them from the Vite development server, in the pinned browser image.
+`tests/__screenshots__/workbench-light.png` and `workbench-dark.png` hold the screenshots of the page. `product-light.png` and `product-dark.png` hold the screenshots of the page with the sample entity selected. The pull request checks take them from the Vite development server, in the pinned browser image.
 
 ## Update the baselines
 
-```
-pnpm --filter @thrashplay/wishem-workbench-app test:ui:update
-```
+The baselines come from the images of a run of the pull request checks. A local run compares no screenshot.
 
-The command writes the baseline images in `tests/__screenshots__/`. Commit the images that change.
+1. Push the change.
+2. Let the checks fail on the screenshots that changed.
+3. Run `node nodejs/wishem/docs/flow-scripts/ci-baselines.mjs <run-id>` with the ID of the failed run. The command writes the new images in `tests/__screenshots__/` and changes no other file.
+4. Look at each image.
+5. Commit the images and push.
 
 Before each screenshot, the test hides every part of the page except the section and its ancestors. The section then starts at the same offset whatever the other sections hold. A change to one section changes only the baselines of that section. The test also makes the viewport as high as the section, so an open menu has room below its trigger and does not move with the scroll position.
 
@@ -933,7 +955,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 A popup draws itself in the element of the nearest `ThemeScope`. The hook `useThemeScopeElement` gives that element, or `null` when there is no scope. The popup then has the token values of the scope, the screenshot of the scope shows it, and axe checks it. A later popup follows the same rule.
 
-A new component goes in the Components section of the style guide, in each of its states, in the same change. Each group of components is one file in `src/style-guide/sections/components/`. The helpers `Specimen`, `Forced`, and `StateMatrix` in `src/style-guide/` draw the specimens. The section shows the real component. It adds a screenshot test and an accessibility test for each theme. Run `test:ui:update` and commit the new baselines.
+A new component goes in the Components section of the style guide, in each of its states, in the same change. Each group of components is one file in `src/style-guide/sections/components/`. The helpers `Specimen`, `Forced`, and `StateMatrix` in `src/style-guide/` draw the specimens. The section shows the real component. It adds a screenshot test and an accessibility test for each theme. Take the new baselines from the failed checks (see "Update the baselines").
 
 A state that a person uses has a row in `src/components/state-contrast.test.ts`. The row gives the foreground and the background of the text. The test calculates the contrast ratio from `tokens.css` in each theme. It fails when the ratio is less than 4.5, and it names the state and the theme. The `Section` of the style guide has the prop `stacked`, which draws the two scopes one above the other. The components section uses it.
 
@@ -945,7 +967,7 @@ The components section holds `SpecimenGroup` elements. Each group has the test i
 2. Add the name to a group in `src/tokens.ts`.
 3. For a color role, add `--color-<name>: var(--<name>);` to `../ui/src/styles/theme.css`.
 4. Run `pnpm test --filter @thrashplay/wishem-workbench-app`. The tests check that the two files have the same names. They also check the contrast rules of the specification.
-5. Run `test:ui:update` and commit the new baselines. The style guide shows the new token with no other change.
+5. Take the new baselines from the failed checks (see "Update the baselines"). The style guide shows the new token with no other change.
 
 ## Fonts
 
