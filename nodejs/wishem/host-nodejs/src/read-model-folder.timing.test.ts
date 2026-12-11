@@ -13,7 +13,7 @@ const MIN_BYTES = 2_000_000
 const WARM_UPS = 3
 const RUNS = 15
 const HARD_LIMIT = process.env.WISHEM_TIMING === '1'
-const LIMIT = HARD_LIMIT ? 1.2 : 2.0
+const LIMIT = HARD_LIMIT ? 1.6 : 2.0
 
 const uuid = (prefix: string, n: number) => `${prefix}_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 

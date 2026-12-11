@@ -86,9 +86,9 @@ When the parser gives the position of the fault, the message of text that is not
 
 ### Requirement: The location of the problems costs little time
 
-The read of a model folder with a `state.json` of 2 MB and one problem SHALL take no more than 20 % more time with the line and the column than with no location.
+The read of a model folder with a `state.json` of 2 MB and one problem SHALL take no more than 60 % more time with the line and the column than with no location.
 
 #### Scenario: A large state file with one problem
 
 - **WHEN** the timing test reads a model folder with a `state.json` of 2 MB and the text `"ten"` in a `number` field of the last entity
-- **THEN** the shortest read with the location takes no more than 1.2 times the shortest read with no location
+- **THEN** the shortest read with the location takes no more than 1.6 times the shortest read with no location

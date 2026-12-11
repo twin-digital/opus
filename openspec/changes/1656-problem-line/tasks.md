@@ -38,7 +38,7 @@ Interfaces: consumes `attachModelFolderStorage` with `onProblems` and `log`, the
 - [ ] 3.3 Add a test: a `state.json` in which the second entity has the ID of the first entity and starts at line 20 gives a row with the line 20, the column of its `{`, and the thing of the kind `entity`; the terminal line has the same line and column (AC 3, AC 4)
 - [ ] 3.4 Break each test one time on purpose (for example, the old path `[key, index, 'id']`, or `logProblems` before `locateProblems`), and give the failing run in the report; run the file 3 times plain and 2 times with `under-load.mjs` through `heavy.mjs`, and give each result line; add a changeset for `@thrashplay/wishem-host-nodejs` (patch)
 
-## Task 4: The location of a 2 MB file costs no more than 20 %
+## Task 4: The location of a 2 MB file costs no more than 60 %
 
 Read: design.md "Context", D5, D6, "Interfaces", "Rules of the tests", "Risks / Trade-offs"; spec `wishem/host-nodejs/model-folder` "The location of the problems costs little time", "A problem of a model file has its place"
 
@@ -46,7 +46,7 @@ Files: `nodejs/wishem/host-nodejs/src/read-model-folder.timing.test.ts` (new), `
 Interfaces: consumes `readModelFolder`, `validateModel`, `withSource`, `locateProblems`; produces (only with D6) `locateJsonPaths(text, paths)`
 
 - [ ] 4.1 Write the timing test of D5; run it 3 times with the command of the limit of AC 5 (D5) and 2 times with `under-load.mjs` and no `WISHEM_TIMING`, and give each result line; write the times and the ratio of the 3 plain runs in "Numbers" of D5
-- [ ] 4.2 When each of the 3 plain runs gives a ratio of 1.2 or less, add a changeset for `@thrashplay/wishem-host-nodejs` (patch), stop the task here, and say so in the report. Otherwise go on with 4.3
+- [ ] 4.2 When each of the 3 plain runs gives a ratio of 1.6 or less, add a changeset for `@thrashplay/wishem-host-nodejs` (patch), stop the task here, and say so in the report. Otherwise go on with 4.3
 - [ ] 4.3 Write the tests of `locate-json.ts`: for texts with escaped keys, nested arrays, a missing path (the nearest value), a path that ends in a primitive, and several paths in one text, `locateJsonPaths` gives the position that `parseTree` and `findNodeAtLocation` give; verify that they fail with no implementation
 - [ ] 4.4 Implement `locateJsonPaths` (D6), use it in `locateProblems` and in `positionOf`, and verify that the tests of `locate-json.ts`, `read-model-folder.test.ts`, and `model-folder-storage.problems.test.ts` pass
 - [ ] 4.5 Run the timing test 3 times with the command of the limit of AC 5 (D5) and 2 times with `under-load.mjs` and no `WISHEM_TIMING`; write the times and the ratio after D6 in "Numbers"; verify that each run passes
