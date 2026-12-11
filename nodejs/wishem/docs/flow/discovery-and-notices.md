@@ -85,4 +85,9 @@ If the request fails, add a note to **Process notes** and continue. A notice tha
 ## A stall of the credentials
 
 - A stall is a matter of operation. Send one `notice` mail to the concierge with the state word of `<creds-status>/`. The mail sends a notice of the stall, in the limit of "When to send a notice". `mail.mjs` needs no access to GitHub.
+- Report the stall one time: one `notice` mail, and no second mail for the same stall.
+- Do all work that needs no GitHub: local builds, tests, local reviews, and plans. Try no other way to get access.
+- Queue each GitHub step (a push, a pull request, a merge, an issue, the board). Write each queued step in the lead sheet.
+- Check `<creds-status>/` every 15 to 30 minutes.
+- When the credentials work again, run the queue in order.
 - On 2026-11-28 the credentials stalled from about 07:29 UTC. The lead agent sent one notice and finished the apply of #607 and three break-tests while it waited for the owner.
