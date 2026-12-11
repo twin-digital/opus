@@ -7,7 +7,8 @@ import {
 } from '../../../components/ComponentTypePanel.js'
 import { ScriptStatusBadge } from '../../../components/ScriptStatusBadge.js'
 import type { ScriptInfo, ScriptStatus } from '../../../components/script-status.js'
-import { fieldLabelError } from '../../../components/type-edit.js'
+import { fieldLabelError, typeLabelError } from '../../../components/type-edit.js'
+import type { OwnerCount } from '../../../components/type-edit.js'
 import { Drive } from '../../Drive.js'
 import { Specimen } from '../../Specimen.js'
 
@@ -39,7 +40,26 @@ const done = (): Promise<EditOutcome> => Promise.resolve({ ok: true })
 /**
  * The edit callbacks of a specimen. `type` is the type that the checks read.
  */
-const editOf = (type: { label: string; fields: TypeEditProps['fields'] }): NonNullable<TypeEditProps['edit']> => ({
+const editOf = (
+  type: { label: string; fields: TypeEditProps['fields'] },
+  uses: OwnerCount = { entities: 0, assets: 0 },
+): NonNullable<TypeEditProps['edit']> => ({
+  rename: done,
+  remove: done,
+  labelError: (label) =>
+    typeLabelError(
+      label,
+      {
+        assets: [],
+        entities: [],
+        definitions: [
+          { id: 'ct_specimen', label: type.label, fields: [] },
+          { id: 'ct_other', label: 'Enemy', fields: [] },
+        ],
+      },
+      'ct_specimen',
+    ),
+  uses,
   addField: done,
   renameField: done,
   removeField: done,
@@ -252,6 +272,34 @@ export const ComponentTypePanelSpecimens = () => (
         <PlayerPanel
           drive={async ({ press }) => {
             await press('Remove field x')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, rename type'>
+      <div data-testid='ctp-rename-type'>
+        <PlayerPanel
+          drive={async ({ press }) => {
+            await press('Rename')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, remove type check'>
+      <div data-testid='ctp-remove-type'>
+        <PlayerPanel
+          drive={async ({ press }) => {
+            await press('Remove component type')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, remove type refused'>
+      <div data-testid='ctp-remove-type-refused'>
+        <PlayerPanel
+          edit={editOf(player, { entities: 2, assets: 0 })}
+          drive={async ({ press }) => {
+            await press('Remove component type')
           }}
         />
       </div>

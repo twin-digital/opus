@@ -372,14 +372,16 @@ describe('ComponentTypePanel secrets', () => {
       (element) => element.getAttribute('aria-label') ?? element.textContent,
     )
     expect(order[0]).toContain('Back to the product panel')
-    expect(order.slice(1, 6)).toEqual([
+    expect(order.slice(1, 8)).toEqual([
+      'Rename',
+      'Remove component type',
       'Rename field color',
       'Remove field color',
       'Add field',
       '',
       'Save key of fake-image',
     ])
-    expect(order.indexOf('Wish')).toBeGreaterThan(5)
+    expect(order.indexOf('Wish')).toBeGreaterThan(7)
   })
 
   it('shows Reading the secret store, no form, no badge, and no header badge while it loads', () => {

@@ -31,21 +31,21 @@ const EMPTY_TYPE = { id: '', label: '', fields: [] }
 
 const key = (kind: string, id?: Id) => (id === undefined ? kind : `${kind}:${id}`)
 
-const Refusal = ({ text }: { text: string | undefined }) =>
+export const Refusal = ({ text }: { text: string | undefined }) =>
   text === undefined ? null : (
     <p role='alert' className='text-small break-words text-danger-text'>
       {text}
     </p>
   )
 
-interface FormProps {
+export interface FormProps {
   onSubmit: () => void
   onCancel: () => void
   sending: boolean
   children: React.ReactNode
 }
 
-const Form = ({ onSubmit, onCancel, sending, children }: FormProps) => (
+export const Form = ({ onSubmit, onCancel, sending, children }: FormProps) => (
   <form
     noValidate
     data-field-form=''
@@ -66,7 +66,7 @@ const Form = ({ onSubmit, onCancel, sending, children }: FormProps) => (
   </form>
 )
 
-const onEnter = (submit: () => void) => (event: KeyboardEvent<HTMLInputElement>) => {
+export const onEnter = (submit: () => void) => (event: KeyboardEvent<HTMLInputElement>) => {
   if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
     event.preventDefault()
     submit()

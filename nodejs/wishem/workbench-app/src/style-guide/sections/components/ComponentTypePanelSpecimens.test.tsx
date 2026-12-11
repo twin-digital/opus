@@ -34,6 +34,14 @@ describe('the field specimens of the component type panel', () => {
     expect(text('Component type panel, remove field check')).toContain(
       'Remove the field x?2 entities have a value for x. The values are removed with the field.',
     )
+    expect(region('Component type panel, rename type').querySelector<HTMLInputElement>('input')?.value).toBe('Player')
+    expect(region('Component type panel, rename type').querySelector('h2')).toBeNull()
+    expect(text('Component type panel, remove type check')).toContain(
+      'Remove the component type Player?Its definition file is removed.',
+    )
+    expect(text('Component type panel, remove type refused')).toContain(
+      'Player cannot be removed. 2 entities have a Player component. Remove these components first.',
+    )
     expect(region('Component type panel, saving').querySelector('button[aria-busy="true"]')?.textContent).toBe('Add')
     const off = Array.from(
       region('Component type panel, edit disabled').querySelectorAll<HTMLButtonElement>('dd button'),

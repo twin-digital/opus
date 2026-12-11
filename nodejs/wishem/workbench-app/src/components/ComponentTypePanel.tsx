@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Id, FieldType } from '@thrashplay/wishem-core'
 import { Button, Badge, Callout, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
 import { FieldEditor, type RunSend } from './FieldEditor.js'
+import { TypeHeader } from './TypeHeader.js'
 import { PromptBox } from './PromptBox.js'
 import { SecretKeyForm } from './SecretKeyForm.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
@@ -34,6 +35,16 @@ export interface TypeEditProps {
    * With no value, each edit control is disabled.
    */
   edit?: {
+    rename: (label: string) => Promise<EditOutcome>
+    remove: () => Promise<EditOutcome>
+    /**
+     * The check of a type label against the other types of the model.
+     */
+    labelError: (label: string) => string | undefined
+    /**
+     * The entities and assets with a component of the type, from the model of the target.
+     */
+    uses: OwnerCount
     addField: (draft: FieldDraft) => Promise<EditOutcome>
     renameField: (field: Id, label: string) => Promise<EditOutcome>
     removeField: (field: Id) => Promise<EditOutcome>
@@ -303,15 +314,19 @@ export const ComponentTypePanel = ({
   return (
     <section aria-label={`Component type ${label}`} className={sectionClass}>
       <BackButton onBack={onBack} />
-      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
-        <h2 tabIndex={-1} className='min-w-0 text-ui font-semibold break-words text-fg'>
-          {label}
-        </h2>
-        <span className='flex flex-wrap items-center gap-1.5'>
-          <Badge>Component type</Badge>
-          {needsKey && <Badge variant='warning'>Needs a key</Badge>}
-        </span>
-      </div>
+      <TypeHeader
+        label={label}
+        codePath={info.codePath}
+        edit={edit}
+        sending={sending}
+        run={run}
+        badges={
+          <>
+            <Badge>Component type</Badge>
+            {needsKey && <Badge variant='warning'>Needs a key</Badge>}
+          </>
+        }
+      />
       <dl className='@container grid gap-2'>
         <Row name='Fields'>
           <FieldEditor fields={fields} assetTypes={assetTypes} edit={edit} sending={sending} run={run} />

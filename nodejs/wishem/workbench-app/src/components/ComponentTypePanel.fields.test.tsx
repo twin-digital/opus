@@ -23,6 +23,10 @@ const ok = () => Promise.resolve({ ok: true as const })
 
 const makeEdit = (fields: TypeEditProps['fields'] = FIELDS, over: Partial<Edit> = {}) =>
   ({
+    rename: vi.fn(ok),
+    remove: vi.fn(ok),
+    labelError: () => undefined,
+    uses: { entities: 0, assets: 0 },
     addField: vi.fn(ok),
     renameField: vi.fn(ok),
     removeField: vi.fn(ok),

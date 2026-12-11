@@ -6,7 +6,13 @@ import type { UpdatePart } from '@thrashplay/wishem-update'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ComponentTypePanel, type EditOutcome, type TypeEditProps } from '../components/ComponentTypePanel.js'
 import { scriptStatus } from '../components/script-status.js'
-import { fieldFromDraft, fieldLabelError, valueCount } from '../components/type-edit.js'
+import {
+  fieldFromDraft,
+  fieldLabelError,
+  typeLabelError,
+  useCount as countUses,
+  valueCount,
+} from '../components/type-edit.js'
 import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
 import { newId } from './new-id.js'
@@ -141,6 +147,16 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
     input === undefined || definition === undefined ?
       undefined
     : {
+        rename: (label) => sendEdit(inputs.setComponentTypeLabel({ componentType: type, label })),
+        remove: async () => {
+          const outcome = await sendEdit(inputs.removeComponentType({ componentType: type }))
+          if (outcome.ok) {
+            onBack()
+          }
+          return outcome
+        },
+        labelError: (label) => (model === undefined ? undefined : typeLabelError(label, model, type)),
+        uses: model === undefined ? { entities: 0, assets: 0 } : countUses(model, type),
         addField: (draft) => {
           const made = fieldFromDraft(draft, definition, newId('fld'))
           return made.ok ?
