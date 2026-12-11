@@ -1,0 +1,17 @@
+{
+  "model": "claude-sonnet-5-5",
+  "samples": 5,
+  "pairRounds": 1,
+  "floors": { "paletteShare": 0.98 },
+  "thresholds": { "outlineLightness": 0.35, "outlineCoverage": 0.9, "contrast": 0.2, "largestShare": 0.95 },
+  "weights": {
+    "palette": 1,
+    "grid": 1,
+    "size": 1,
+    "scale": 1,
+    "outline": 1,
+    "contrast": 1,
+    "silhouette": 1,
+    "light": 1
+  }
+}
