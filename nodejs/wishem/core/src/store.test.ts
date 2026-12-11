@@ -4061,9 +4061,25 @@ describe('set-asset-name', () => {
 
   it('refuses an ID of a type that exists', () => {
     const model = build([comp(CI, IMG)], { definitions: [imageDef] })
-    expect(
-      refusedBy(model, { asset: RING, name: 'x', ids: { ...ALL_IDS, componentType: IMG } }).length,
-    ).toBeGreaterThan(0)
+    const store = createStore({ model })
+    const refused = refusal(() =>
+      send(store, store.initial, 'store/set-asset-name', {
+        asset: RING,
+        name: 'x',
+        ids: { ...ALL_IDS, componentType: IMG },
+      }),
+    )
+    expect(refused.problems).toEqual([
+      { message: `A component type has the ID "${IMG}"`, path: ['payload', 'ids', 'componentType'] },
+    ])
+    expect(store.initial).toEqual(model)
+  })
+
+  it('refuses a missing component ID before the check of a type ID that exists', () => {
+    const model = build([comp(CI, IMG)], { definitions: [imageDef] })
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: { componentType: IMG, field: NEW_F } })).toEqual([
+      { message: 'The payload has no string "component" key in "ids"', path: ['payload', 'ids', 'component'] },
+    ])
   })
 })
 

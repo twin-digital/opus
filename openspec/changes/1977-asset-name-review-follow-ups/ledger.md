@@ -10,5 +10,5 @@ Apply of #1977, branch `1977-apply`.
 ## Tasks
 
 - [x] Task 1: done, review 0 findings (commit see git log). Build, typecheck, lint, test of core: exit 0. UI: not run: UI run
-- [ ] Task 2: not started
+- [x] Task 2: done, review 1 Minor (deferred). Core checks exit 0. UI: not run: UI run
 - [ ] Task 3: not started

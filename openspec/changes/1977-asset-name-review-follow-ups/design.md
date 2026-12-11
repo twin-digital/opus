@@ -45,7 +45,7 @@ In the add path, when the model has no type `Name`, read `ids.componentType` wit
 - Message: `A component type has the ID "<ID>"`.
 - Path: `payload`, `ids`, `componentType`.
 
-The refusal comes after the refusals of the missing IDs, and before the check of `ids.component`. An `ids.componentType` of the wrong form (for example `Name`) is not the ID of a definition, so the check of the whole model still refuses it with the problem that names the prefix `ct_`.
+The refusal comes after the read of `ids.component` (so after the refusals of the missing IDs), and before the check `takenComponentIds`. An `ids.componentType` of the wrong form (for example `Name`) is not the ID of a definition, so the check of the whole model still refuses it with the problem that names the prefix `ct_`.
 
 Alternative: filter the second problem out of the result of `check`. Rejected: the store then reads the text of the problems of the validation.
 

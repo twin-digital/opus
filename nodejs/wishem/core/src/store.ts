@@ -633,6 +633,9 @@ const setAssetName = (part: Model, payload: unknown): Model => {
     fields: [{ id: fieldId, label: 'Name', type: 'string' }],
   }
   const component = requireId(nameIds, 'component')
+  if (nameType === undefined && part.definitions.some((definition) => definition.id === typeId)) {
+    return refuse(`A component type has the ID "${typeId}"`, ['payload', 'ids', 'componentType'])
+  }
   if (takenComponentIds(part).has(component)) {
     return refuse(`A component has the ID "${component}"`, ['payload', 'ids', 'component'])
   }

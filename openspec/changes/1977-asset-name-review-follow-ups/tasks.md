@@ -16,8 +16,8 @@ Read: design.md "Context", D3, "Rules of the tests"; spec `wishem/core/store` re
 
 Files: `core`: `src/store.ts` (the handler `setAssetName`), `src/store.test.ts`; `.changeset/1977-02-core-name-type-id.md`
 
-- [ ] 2.1 In `describe('set-asset-name')` of `store.test.ts`, change the test "refuses an ID of a type that exists" first: it expects exactly one problem, the message `A component type has the ID "<ID>"`, the path `payload`, `ids`, `componentType`, and the same part object. Show the failing run, then write D3. Verify that each other refusal test of `set-asset-name` passes with no change (the order of D3).
-- [ ] 2.2 Add the changeset (patch of `@thrashplay/wishem-core`: `set-asset-name` refuses a type ID that exists with one problem). Run build, typecheck, lint, and test of `@thrashplay/wishem-core`, each in a slot.
+- [x] 2.1 In `describe('set-asset-name')` of `store.test.ts`, change the test "refuses an ID of a type that exists" first: it expects exactly one problem, the message `A component type has the ID "<ID>"`, the path `payload`, `ids`, `componentType`, and the same part object. Show the failing run, then write D3. Add the case ids `{componentType: IMG, field: NEW_F}` (no `component`): it expects only the problem `The payload has no string "component" key in "ids"`. Verify that each other refusal test of `set-asset-name` passes with no change (the order of D3).
+- [x] 2.2 Add the changeset (patch of `@thrashplay/wishem-core`: `set-asset-name` refuses a type ID that exists with one problem). Run build, typecheck, lint, and test of `@thrashplay/wishem-core`, each in a slot.
 
 ## Task 3: A record replay of the name inputs and the clear
 
