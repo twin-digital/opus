@@ -1,7 +1,12 @@
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { scopeCssText, WORKBENCH_SCOPE } from '../src/components/stage-scope.ts'
+
+// An installed workbench has `scripts/stage-scope.js`. A checkout has the `.ts` file.
+const builtFile = new URL('../scripts/stage-scope.js', import.meta.url)
+const { scopeCssText, WORKBENCH_SCOPE } = await import(
+  existsSync(builtFile) ? builtFile.href : new URL('../src/components/stage-scope.ts', import.meta.url).href
+)
 
 const themeFile = realpathSync(
   createRequire(fileURLToPath(new URL('../package.json', import.meta.url))).resolve('@thrashplay/wishem-ui/theme.css'),
