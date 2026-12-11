@@ -66,10 +66,19 @@ const productFolder = async (): Promise<string> =>
 const definitionFiles = (folder: string): string[] =>
   existsSync(join(folder, 'definitions')) ? readdirSync(join(folder, 'definitions')).sort() : []
 
+// A file that the product is writing can be half-written: the read skips it, and the poll reads again.
+const readDefinition = (folder: string, name: string): Definition | undefined => {
+  try {
+    return JSON.parse(readFileSync(join(folder, 'definitions', name), 'utf8')) as Definition
+  } catch {
+    return undefined
+  }
+}
+
 const definitionsOf = (folder: string): Definition[] =>
-  definitionFiles(folder).map(
-    (name) => JSON.parse(readFileSync(join(folder, 'definitions', name), 'utf8')) as Definition,
-  )
+  definitionFiles(folder)
+    .map((name) => readDefinition(folder, name))
+    .filter((definition): definition is Definition => definition !== undefined)
 
 const definitionOf = (folder: string, label: string): Definition | undefined =>
   definitionsOf(folder).find((definition) => definition.label === label)
@@ -86,6 +95,12 @@ const rowOf = (page: Page, label: string, name: string) =>
     .locator('xpath=following-sibling::dd[1]')
 const entities = (page: Page) => page.getByRole('navigation', { name: 'Entities' })
 const entityButton = (page: Page, name: RegExp) => entities(page).getByRole('button', { name })
+const toLists = async (page: Page) => {
+  if ((await backButton(page).count()) > 0) {
+    await backButton(page).click()
+  }
+  await expect(backButton(page)).toHaveCount(0)
+}
 const typeButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const backButton = (page: Page) => page.getByRole('button', { name: 'Back to the product panel' })
 const newTypeButton = (page: Page) => page.getByRole('button', { name: 'New component type', exact: true })
@@ -103,9 +118,11 @@ const addField = async (page: Page, type: string, label: string, kind: string, a
   const area = panel(page, type)
   await area.getByRole('button', { name: 'Add field', exact: true }).click()
   await area.getByRole('textbox', { name: 'Label', exact: true }).fill(label)
-  await area.getByLabel('Type', { exact: true }).selectOption({ label: kind })
+  await area.getByRole('combobox', { name: 'Type', exact: true }).click()
+  await page.getByRole('option', { name: kind, exact: true }).click()
   if (assetType !== undefined) {
-    await area.getByLabel('Asset type', { exact: true }).selectOption({ label: assetType })
+    await area.getByRole('combobox', { name: 'Asset type', exact: true }).click()
+    await page.getByRole('option', { name: assetType, exact: true }).click()
   }
   await area.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(area.getByText(`${label} · ${kind}`, { exact: true })).toBeVisible()
@@ -159,7 +176,7 @@ test('action 1: New component type makes Player and opens its panel', async () =
   expect(before).toHaveLength(4)
   await makeType(page, 'Player')
   const area = panel(page, 'Player')
-  await expect(area.getByText('No fields', { exact: true })).toBeVisible()
+  await expect(rowOf(page, 'Player', 'Fields')).toContainText('No fields')
   await expect(rowOf(page, 'Player', 'Used by')).toHaveText('No entity')
   await expect.poll(() => definitionFiles(folder).length).toBe(5)
   expect(definitionOf(folder, 'Player')?.label).toBe('Player')
@@ -235,6 +252,7 @@ test('action 5: Remove field x checks the values and removes them', async () => 
   await expect(area.getByText('x · number', { exact: true })).toHaveCount(0)
   await expect.poll(() => fieldOf(folder, 'Player', 'x')).toBeUndefined()
   await expect.poll(() => stateText(folder).includes(x?.id ?? 'missing')).toBe(false)
+  await toLists(page)
   await entityButton(page, /^Player/)
     .first()
     .click()
@@ -250,6 +268,7 @@ test('action 6: Rename component type Player to Hero', async () => {
   await box.fill('Hero')
   await box.press('Enter')
   await expect(panel(page, 'Hero').getByRole('heading', { name: 'Hero' })).toBeVisible()
+  await toLists(page)
   await expect(entityButton(page, /^Hero/)).toHaveCount(2)
   await expect.poll(() => definitionOf(folder, 'Hero')?.label).toBe('Hero')
   expect(definitionFiles(folder)).toEqual(names)
@@ -271,6 +290,7 @@ test('action 8: a script that uses the removed field waits while the product run
   await usable(page)
   await control(page, 'Run').click()
   await expect(state(page)).toHaveText('Running')
+  await toLists(page)
   await entityButton(page, /Counter, Color/).click()
   await typeButton(page, 'Color').click()
   const area = panel(page, 'Color')
@@ -278,12 +298,13 @@ test('action 8: a script that uses the removed field waits while the product run
   await area.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect.poll(() => definitionOf(folder, 'Color')?.fields).toEqual([])
   await expect(state(page)).toHaveText('Running')
-  await expect(entityButton(page, /Counter, Color/)).toHaveAccessibleName(/Script waits/)
   await usable(page)
+  await expect(entityButton(page, /Counter, Color/)).toHaveAccessibleName(/Script waits/)
   await expect(control(page, 'Stop')).toBeVisible()
 })
 
 test('action 9: a type that is made and removed while the product runs', async () => {
+  await toLists(page)
   await makeType(page, 'Enemy')
   await addField(page, 'Enemy', 'speed', 'number')
   const area = panel(page, 'Enemy')
