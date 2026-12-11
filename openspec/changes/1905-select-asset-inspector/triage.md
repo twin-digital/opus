@@ -7,3 +7,6 @@ T3-M2 | M | min-w-56 of the facts list not in D4 | deferred | follow-up logged i
 T4-M1 | M | report counts of failing runs are wrong | deferred | follow-up logged in minor log (R-042)
 T4-M2 | M | no unit test for long list leaving selected asset | deferred | follow-up logged in minor log (R-042)
 T4-M3 | M | use-byte-entry has no test of its own | deferred | follow-up logged in minor log (R-042)
+T5-M1 | M | Tab loop and evaluate calls have no own limit | deferred | follow-up logged in minor log (R-042)
+T5-M2 | M | step 2 no-reload and accent bar not asserted | deferred | follow-up logged in minor log (R-042)
+T5-M3 | M | spec never ran, locator guesses unverified | deferred | follow-up logged in minor log (R-042); UI run by the gate runner

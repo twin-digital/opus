@@ -542,6 +542,8 @@ The browser tests of the panel are in the Playwright project `product` (`tests/p
 
 The browser test of the names is in the Playwright project `names` (`tests/names.guide.spec.ts`).
 
+The browser test of the selection of an asset is in the Playwright project `asset-select` (`tests/asset-select.guide.spec.ts`).
+
 ## The wish box
 
 When the port reads the part `agent`, the page shows the region `Wishes` as the tab `Wishes` of the dock below the main area, across the full width (`WishTool` in `src/tools/WishTool.tsx` gives its props to `WishDock`). The region shows with no product too. `Page` keeps the selection of the product panel (`onSelection` of `ProductTool`: `[]` or `["<source>:<id>"]`, with `source` `product` or `workbench`, and `[]` when the panel goes away) and gives it to the wish tool.
