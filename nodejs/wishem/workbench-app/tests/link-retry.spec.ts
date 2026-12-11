@@ -23,9 +23,7 @@ test('the page connects the link again when the first handshake stalls', async (
         await page.clock.runFor(STEP_MS)
         return sockets >= 2 && (await heading.isVisible())
       },
-      { timeout: RETRY_MS },
+      { timeout: RETRY_MS, intervals: [0] },
     )
     .toBe(true)
-  await expect(heading).toBeVisible()
-  expect(sockets).toBeGreaterThanOrEqual(2)
 })

@@ -2,9 +2,8 @@
  * Steps 2 to 7 of "The test guide" of the change 1556-draw-between-ticks: the stage draws a smooth value between two
  * ticks. Each read of the drawn values is one `page.evaluate` with its own frame loop. It starts before the action
  * that it observes.
- * Limits (see `tasks-support.ts`): each read lasts 1 s, with a limit of 5 s; the reads of steps 2, 5, and 6 end early on their condition, so the sum of
- * the waits is about 56 s; the
- * timeout of the test is 300 s.
+ * Limits (see `tasks-support.ts`): each read lasts 1 s, with a limit of 5 s. The reads of steps 2, 5, and 6 end early
+ * on their condition, so the sum of the waits is about 56 s. The timeout of the test is 300 s.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
