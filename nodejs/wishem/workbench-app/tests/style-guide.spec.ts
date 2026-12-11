@@ -2160,6 +2160,23 @@ test.describe('menu', only('components-menu'), () => {
       await expect(line(page)).toHaveText('Last choice: Remove', { timeout: MENU_MS })
     })
 
+    test(`${theme}: type-ahead skips a disabled item`, async ({ page }) => {
+      await center(page)
+      await target(page).focus()
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('d')
+      await settle(page)
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('r')
+      await expect(item(menu, 'Replace')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('Enter')
+      await expect(menu).toHaveCount(0, { timeout: MENU_MS })
+      await expect(line(page)).toHaveText('Last choice: Replace', { timeout: MENU_MS })
+    })
+
     test(`${theme}: the menu key opens the menu`, async ({ page }) => {
       const y = await center(page)
       await target(page).focus()
