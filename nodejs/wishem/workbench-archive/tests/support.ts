@@ -409,7 +409,9 @@ export const writeArchive = async (
   }
 }
 
-/** The env variable that holds the path of the archive that the global setup wrote. */
+/**
+ * The env variable that holds the path of the archive that the global setup wrote.
+ */
 export const ARCHIVE_ENV = 'WISHEM_TEST_ARCHIVE' as const
 
 /**

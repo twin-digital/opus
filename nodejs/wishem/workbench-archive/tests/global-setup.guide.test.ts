@@ -14,7 +14,7 @@ await test(
   { timeout: SETUP_MS + 30_000 },
   async () => {
     const before = process.env[ARCHIVE_ENV]
-    delete process.env[ARCHIVE_ENV]
+    Reflect.deleteProperty(process.env, ARCHIVE_ENV)
     try {
       await globalSetup()
       const archive = String(process.env[ARCHIVE_ENV])
@@ -24,7 +24,7 @@ await test(
       assert.equal(existsSync(dirname(archive)), false, 'the teardown removes the folder of the archive')
     } finally {
       if (before === undefined) {
-        delete process.env[ARCHIVE_ENV]
+        Reflect.deleteProperty(process.env, ARCHIVE_ENV)
       } else {
         process.env[ARCHIVE_ENV] = before
       }
@@ -45,7 +45,7 @@ await test('installWorkbench installs the archive of the variable and writes non
     assert.deepEqual(lines, [], 'the writer did not run')
   } finally {
     if (before === undefined) {
-      delete process.env[ARCHIVE_ENV]
+      Reflect.deleteProperty(process.env, ARCHIVE_ENV)
     } else {
       process.env[ARCHIVE_ENV] = before
     }
