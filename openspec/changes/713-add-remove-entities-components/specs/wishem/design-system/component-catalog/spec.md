@@ -39,7 +39,7 @@ The remove check SHALL be a warning callout with the question, the line of the v
 #### Scenario: A blocking field
 
 - **WHEN** the check gets an entity that the field `to` of `Link` names
-- **THEN** it shows the quiet button `to of Link · <short ID>` with the accessible name `Select Link · <short ID>`, and `Cancel` only
+- **THEN** it shows the quiet button `to of Link · <short ID>` with that text as its accessible name, and `Cancel` only
 
 ### Requirement: The states of the remove check
 

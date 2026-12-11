@@ -240,7 +240,7 @@ test('steps 1 to 8: create an entity, add and remove a component and an entity, 
     await page.getByRole('button', { name: /^Remove entity Counter, Color/ }).click()
     await expect(page.getByText('It loses 2 values.')).toBeVisible(WAIT)
     await expect(page.getByText('These fields name the entity. Clear each one first:')).toBeVisible(WAIT)
-    const holder = page.getByRole('button', { name: /^Select Link · e_[0-9a-f]{8}$/ })
+    const holder = page.getByRole('button', { name: /^to of Link · e_[0-9a-f]{8}$/ })
     await expect(holder).toBeVisible(WAIT)
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible(WAIT)
     await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0, WAIT)

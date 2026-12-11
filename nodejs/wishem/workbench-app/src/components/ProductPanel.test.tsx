@@ -1528,7 +1528,9 @@ describe('ProductPanel', () => {
       pressElement(rmEntity() as Element)
       expect(checkText()).toContain('These fields name the entity. Clear each one first:')
       expect(checkRemove()).toBeNull()
-      const owner = container.querySelector<HTMLButtonElement>(`button[aria-label="Select Link · ${E2.slice(0, 10)}"]`)
+      const owner = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent === `to of Link · ${E2.slice(0, 10)}`,
+      )
       expect(owner?.textContent).toBe(`to of Link · ${E2.slice(0, 10)}`)
       pressElement(owner as Element)
       expect(onSelect).toHaveBeenCalledExactlyOnceWith(E2)

@@ -106,10 +106,10 @@ describe('RemoveCheck', () => {
     expect(text()).toContain('x of A · e_1 (Product)')
   })
 
-  it('shows a blocking field as a quiet button with the accessible name, and no Remove', () => {
+  it('shows a blocking field as a quiet button named by its text, and no Remove', () => {
     const value = draw({ impact: { values: 2, blocking: [holder()], broken: [] } })
     expect(text()).toContain('These fields name the entity. Clear each one first:')
-    const select = buttonOf(view.container, 'Select Link · e_00000000')
+    const select = buttonOf(view.container, 'to of Link · e_00000000')
     expect(select?.textContent).toBe('to of Link · e_00000000')
     expect(select?.className).not.toContain('bg-danger')
     pressElement(select as HTMLElement)

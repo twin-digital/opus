@@ -97,7 +97,6 @@ export const RemoveCheck = ({
                   {holder.ownerKind === 'entity' ?
                     <Button
                       variant='quiet'
-                      accessibleName={`Select ${holder.ownerText}`}
                       onClick={() => {
                         onSelectHolder(holder)
                       }}

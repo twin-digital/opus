@@ -1809,7 +1809,11 @@ describe('ProductTool', () => {
         pressElement(rmEntity() as Element)
         expect(checkText()).toContain('These fields name the entity. Clear each one first:')
         expect(checkRemove()).toBeNull()
-        pressElement(container.querySelector(`button[aria-label="Select Link · ${P2.slice(0, 10)}"]`) as Element)
+        pressElement(
+          [...container.querySelectorAll('button')].find(
+            (button) => button.textContent === `to of Link · ${P2.slice(0, 10)}`,
+          ) as Element,
+        )
         expect(cancel()).toBeNull()
         expect(current()).toEqual([null, 'true', null, null])
         expect(container.querySelector('h2')?.textContent).toBe('Link')
