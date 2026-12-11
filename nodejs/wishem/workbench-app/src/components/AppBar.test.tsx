@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { AppBar, type AppBarProps, type RenameOutcome } from './AppBar.js'
+import { useRender } from '../test/render.js'
 
 const render = (title: string) => {
   const container = document.createElement('div')
@@ -510,5 +511,114 @@ describe('AppBar with the button Reset title', () => {
     await press()
     expect(alert()?.textContent).toBe('The title is not reset. The workbench failed to apply the change.')
     expect(reset()?.getAttribute('aria-busy')).toBeNull()
+  })
+})
+
+describe('AppBar with a project and a build', () => {
+  const view = useRender()
+  const { draw } = view
+
+  const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+  const trigger = () =>
+    Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent.startsWith('Project'),
+    ) as HTMLButtonElement
+
+  const openMenu = async () => {
+    act(() => {
+      trigger().focus()
+    })
+    act(() => {
+      trigger().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    })
+    await act(async () => {
+      for (let frame = 0; frame < 6; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+    })
+  }
+
+  it('shows a separator and the project name in the mono typeface after the title', () => {
+    draw(<AppBar title='Wishem' project='my-game' />)
+    const header = view.container.querySelector('header')
+    expect(header?.textContent).toBe('Wishem./my-game')
+    const separator = header?.querySelector('[aria-hidden="true"].opacity-60')
+    expect(separator?.textContent).toBe('/')
+    const name = Array.from(header?.querySelectorAll('span') ?? []).find((s) => s.textContent === 'my-game')
+    expect(name?.classList.contains('font-mono')).toBe(true)
+    expect(name?.classList.contains('truncate')).toBe(true)
+    expect(name?.getAttribute('title')).toBe('my-game')
+    expect(view.container.querySelector('h1')?.textContent).toBe('Wishem.')
+  })
+
+  it('is as before with no project and no build function', () => {
+    draw(<AppBar title='Wishem' />)
+    expect(view.container.querySelector('header')?.textContent).toBe('Wishem.')
+    expect(trigger()).toBeUndefined()
+  })
+
+  it('has the menu button Project with Build, and Build calls onBuild', async () => {
+    const onBuild = vi.fn()
+    draw(<AppBar title='Wishem' project='my-game' onBuild={onBuild} />)
+    await openMenu()
+    expect(menuItems().map((item) => item.textContent)).toEqual(['Build'])
+    act(() => {
+      menuItems()[0]?.click()
+    })
+    expect(onBuild).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds the menu open with menuOpen and no interaction', async () => {
+    draw(<AppBar title='Wishem' project='my-game' onBuild={vi.fn()} menuOpen />)
+    await act(async () => {
+      for (let frame = 0; frame < 6; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+    })
+    expect(menuItems().map((item) => item.textContent)).toEqual(['Build'])
+  })
+
+  it('shows Guide as a link only with guideHref', async () => {
+    draw(<AppBar title='Wishem' project='my-game' onBuild={vi.fn()} guideHref='/guide/' />)
+    await openMenu()
+    expect(menuItems().map((item) => item.textContent)).toEqual(['Build', 'Guide'])
+    expect(menuItems()[1]?.getAttribute('href')).toBe('/guide/')
+  })
+
+  it('shows Building as a status and disables Build while the build runs', async () => {
+    draw(<AppBar title='Wishem' project='my-game' onBuild={vi.fn()} build={{ state: 'running' }} />)
+    const status = view.container.querySelector('[role="status"]')
+    expect(status?.textContent).toContain('Building')
+    await openMenu()
+    expect(menuItems()[0]?.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('shows the folder of a finished build as a status line', () => {
+    draw(
+      <AppBar title='Wishem' project='my-game' onBuild={vi.fn()} build={{ state: 'done', folder: 'build/my-game' }} />,
+    )
+    const line = view.container.querySelector('p[role="status"]')
+    expect(line?.textContent).toBe('Built: build/my-game')
+    expect(view.container.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('shows an alert with the message and each line of a failed build', () => {
+    draw(
+      <AppBar
+        title='Wishem'
+        project='my-game'
+        onBuild={vi.fn()}
+        build={{ state: 'failed', lines: ['first line', 'second line'] }}
+      />,
+    )
+    const alert = view.container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('The build failed.')
+    expect(alert?.querySelector('pre')?.textContent).toBe('first line\nsecond line')
+  })
+
+  it('shows no result line while idle', () => {
+    draw(<AppBar title='Wishem' project='my-game' onBuild={vi.fn()} build={{ state: 'idle' }} />)
+    expect(view.container.querySelector('[role="status"]')).toBeNull()
+    expect(view.container.querySelector('[role="alert"]')).toBeNull()
   })
 })

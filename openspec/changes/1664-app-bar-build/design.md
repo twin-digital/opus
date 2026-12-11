@@ -52,7 +52,7 @@ At the attach, a part with the status `running` at the attach (a `build/start` b
 
 - `project`: `part.project`;
 - `build`: `{ state: part.state.status, folder, lines }`;
-- `onBuild`: `() => void wishem.submit(buildInputs.start())`. A refused submit changes nothing (AC5).
+- `onBuild`: `() => void wishem.submit(startBuild())`. `startBuild` is `buildInputs.start` and `tools/page-parts.ts` exports it, because `checkView` refuses a product import in a view. A refused submit changes nothing (AC5).
 
 With no part, it passes none of them, and the bar is the same as now.
 
@@ -168,7 +168,11 @@ project?: string
 build?: { state: 'idle' | 'running' | 'done' | 'failed'; folder?: string; lines?: readonly string[] }
 onBuild?: () => void
 guideHref?: string
+/** Holds the menu open with no interaction, for the style guide. */
+menuOpen?: boolean
 ```
+
+`workbench-app/src/tools/page-parts.ts` exports `startBuild: () => Input` (the value of `buildInputs.start`) for the `AppBar` view.
 
 ## Data Model
 

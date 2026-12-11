@@ -15,6 +15,7 @@ const groups = [
   'tabs',
   'menu',
   'menu-button',
+  'app-bar',
   'tables',
   'problems',
   'type-panel',

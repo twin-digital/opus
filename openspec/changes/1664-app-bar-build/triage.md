@@ -8,3 +8,7 @@ T3-I1 | I | group id menu-button collides by prefix with menu in shows | fixed |
 T3-M1 | M | jsdom Enter and Space cases do not prove the keys open | deferred | follow-up (minor-log); the browser test covers it at the UI run
 T3-M2 | M | failing run lacks result lines of the later 2 cases | deferred | follow-up (minor-log)
 T3-M3 | M | fix report gives no failing line of the break run | deferred | follow-up (minor-log)
+T4-I1 | I | prop menuOpen not in the design and not tested | fixed | design line and unit test added; re-review clean
+T4-M1 | M | startBuild export differs from D5 text | fixed | text-only: design D5 and Interfaces name it
+T4-M2 | M | edit phase hides separator and project name | deferred | follow-up (minor-log)
+T4-M3 | M | report gives only totals for the failing run | deferred | follow-up (minor-log)
