@@ -12,7 +12,7 @@ Plan of #1660.
 
 ## Apply
 
-- Task 1: done, commit 2bfec6bd9. Review: 0 Critical, 0 Important, 2 Minor (logged). Step 1.1 (browser probe): not run: UI run.
+- Task 1: done, commit 2bfec6bd9. Review: 0 Critical, 0 Important, 2 Minor (logged). Step 1.1: run (.superpowers/probe2-run.txt): the result that D1 needs; the first page of the task had no limit and is corrected.
 - Task 2: done, commit 61b945275. Review: 0 Critical, 0 Important, 2 Minor (logged).
 - Task 3: done, commits 7b8e28a0b and fix fbf46f18c. Review: 1 Important (fixed, re-review 0), 2 Minor (logged).
 - Task 4: done, commits b63810817 and fix 6b44f7249. Review: 1 Important (fixed), 4 Minor (2 fixed, 2 logged). Re-review: T4-I2 Important, escalated: the new test never ran. Not run: UI run: step 1.1, 4.1 failing run, 4.2, and the steps of the guide. The gate runner with the UI run does these.

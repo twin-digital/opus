@@ -254,7 +254,7 @@ test('the error state of a view keeps its look', async ({ page }) => {
     const guide = await page.context().newPage()
     try {
       await guide.goto('/style-guide.html')
-      const specimen = guide.getByTestId('view-error').getByRole('group')
+      const specimen = guide.getByTestId('components-views-light').getByTestId('view-error').getByRole('group')
       await expect(specimen).toBeVisible(WITHIN)
       const borders = (callout: ReturnType<Page['locator']>) =>
         callout
