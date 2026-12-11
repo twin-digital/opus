@@ -8,3 +8,7 @@ T2-M2 | M | label checks are case-sensitive and no test states it | deferred | f
 T3-M1 | M | opening the remove check sets no focus target | deferred | follow-up in the minor log
 T3-M2 | M | Drive ignores step errors and missing controls | deferred | follow-up in the minor log
 T3-M3 | M | run lock is not reset if send rejects | deferred | follow-up in the minor log
+T4-I1 | I | screenshots of type-panel not updated and UI check not run | escalated | brief forbids the UI run; the gate runner runs step 4.3 (test:ui:update, then test:ui)
+T4-M1 | M | needless braces JSX container in TypeHeader | deferred | follow-up in the minor log
+T4-M2 | M | Remove while the rename form is open drops the form with no focus move | deferred | follow-up in the minor log
+T4-M3 | M | no test for focus after Cancel on the rename form | deferred | follow-up in the minor log
