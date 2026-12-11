@@ -13,7 +13,11 @@ if (root) {
     const reset = () => {
       window.scrollTo(0, 0)
     }
-    const stop = () => {
+    // A driven specimen sends events that a script made. They do not end the reset.
+    const stop = (event: Event) => {
+      if (!event.isTrusted) {
+        return
+      }
       document.removeEventListener('focusin', reset)
       for (const input of inputs) {
         document.removeEventListener(input, stop)

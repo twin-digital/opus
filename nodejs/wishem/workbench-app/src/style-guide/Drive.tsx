@@ -27,12 +27,28 @@ export interface DriveSteps {
   choose: (label: string, option: string) => Promise<void>
 }
 
+// A step moves the focus and the scroll of the page. The page keeps both as they were before the step.
+const quiet = async (root: HTMLElement, step: () => Promise<void>) => {
+  const before = document.activeElement
+  const { scrollX, scrollY } = window
+  await step()
+  const active = document.activeElement
+  if (active instanceof HTMLElement && root.contains(active)) {
+    if (before instanceof HTMLElement && before !== document.body && before.isConnected) {
+      before.focus({ preventScroll: true })
+    } else {
+      active.blur()
+    }
+  }
+  window.scrollTo(scrollX, scrollY)
+}
+
 const steps = (root: HTMLElement): DriveSteps => {
   const control = (label: string) => {
     const id = Array.from(root.querySelectorAll('label')).find((item) => item.textContent === label)?.htmlFor
     return id === undefined ? null : root.querySelector<HTMLElement>(`[id="${id}"]`)
   }
-  return {
+  const raw: DriveSteps = {
     press: async (name) => {
       Array.from(root.querySelectorAll('button'))
         .find((button) => nameOf(button) === name)
@@ -64,6 +80,11 @@ const steps = (root: HTMLElement): DriveSteps => {
       }
       await frame()
     },
+  }
+  return {
+    press: (name) => quiet(root, () => raw.press(name)),
+    type: (label, value) => quiet(root, () => raw.type(label, value)),
+    choose: (label, option) => quiet(root, () => raw.choose(label, option)),
   }
 }
 
