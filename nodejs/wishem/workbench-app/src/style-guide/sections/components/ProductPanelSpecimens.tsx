@@ -699,6 +699,24 @@ export const ProductPanelSpecimens = () => (
         />
       </div>
     </Specimen>
+    <Specimen label='Product panel, asset selected'>
+      <div className='w-[720px] max-w-full'>
+        <ProductPanel
+          model={model}
+          scope={[{ store: 'product', model }]}
+          source='product'
+          bytesUrl={specimenBytesUrl}
+          imports={idleImports}
+          onSource={select}
+          onSelect={select}
+          selectedAsset={model.assets[0].id}
+          onSelectAsset={select}
+          assetEntry={{ mediaType: 'image/png', size: 70, width: 2, height: 2 }}
+          onChange={keep}
+          onClear={keep}
+        />
+      </div>
+    </Specimen>
     <Specimen label='Product panel, workbench'>
       <div className='w-[720px] max-w-full'>
         <ProductPanel

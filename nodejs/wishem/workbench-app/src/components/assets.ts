@@ -1,6 +1,7 @@
 import {
   isBytesHash,
   type Asset,
+  type ByteEntry,
   type AssetFilesPart,
   type ComponentTypeDefinition,
   type FieldDefinition,
@@ -90,6 +91,60 @@ export const assetUses = (model: Model): Map<Id, number> => {
     }
   }
   return uses
+}
+
+const isSize = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0
+
+const entries = new WeakMap<object, ByteEntry | undefined>()
+
+/**
+ * The valid byte entry of a hash in the part of a byte index, else `undefined`.
+ *
+ * A `width` or `height` that is not a positive integer gives an entry with no size. The same entry object gives the same result object.
+ */
+export const byteEntryOf = (part: unknown, hash: string | undefined): ByteEntry | undefined => {
+  if (hash === undefined || typeof part !== 'object' || part === null || !Object.hasOwn(part, hash)) {
+    return undefined
+  }
+  const raw = (part as Record<string, unknown>)[hash]
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined
+  }
+  if (entries.has(raw)) {
+    return entries.get(raw)
+  }
+  const { mediaType, size, width, height } = raw as Record<string, unknown>
+  const entry: ByteEntry | undefined =
+    typeof mediaType !== 'string' ? undefined
+    : isSize(width) && isSize(height) ? { mediaType, size: size as number, width, height }
+    : { mediaType, size: size as number }
+  entries.set(raw, entry)
+  return entry
+}
+
+export interface HeaderFacts {
+  mediaType: string
+  size: string
+  uses: string
+}
+
+/**
+ * The texts of the header of an asset: `none` with no hash, `unknown` with no entry or no picture size.
+ */
+export const headerFacts = (hash: string | undefined, entry: ByteEntry | undefined, uses: number): HeaderFacts => {
+  const count = uses === 1 ? '1 use' : `${uses} uses`
+  if (hash === undefined) {
+    return { mediaType: 'none', size: 'none', uses: count }
+  }
+  if (!entry) {
+    return { mediaType: 'unknown', size: 'unknown', uses: count }
+  }
+  return {
+    mediaType: entry.mediaType,
+    size:
+      entry.width === undefined || entry.height === undefined ? 'unknown' : `${entry.width} \u00d7 ${entry.height} px`,
+    uses: count,
+  }
 }
 
 const acceptsImage = (item: string): boolean => item === '*/*' || item.startsWith('image/')
