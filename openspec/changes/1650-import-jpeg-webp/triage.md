@@ -6,3 +6,4 @@ T4-I1 | I | step 2 checks the wrong blobs folder | fixed | path corrected; re-re
 T4-M1 | M | temp folders of the guide spec not removed | deferred | follow-up: logged with minor-log (R-042)
 T4-M2 | M | fixtures hand-built, no decoder read them | deferred | follow-up: first UI run decides; logged with minor-log
 T4-M3 | M | steps 1, 2, 3.2 keep their temp folders | deferred | follow-up: logged by the re-reviewer with minor-log
+T5-M1 | M | render.mjs description drops 'and assets' | deferred | follow-up: logged with minor-log by the reviewer
