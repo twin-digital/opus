@@ -80,9 +80,6 @@ export interface RunConfigOptions {
 }
 
 /**
- * The Vite settings that build one process of the product into one file. Only `construct.mjs` holds the scripts.
- */
-/**
  * Drops the path from each region comment of the bundle, so the bundle does not depend on the folder of the project.
  * The line count stays the same, so the source map stays correct.
  */
@@ -91,6 +88,9 @@ const plainRegionsPlugin = (): Plugin => ({
   renderChunk: (code) => ({ code: code.replace(/^\/\/#region .*$/gm, '//#region'), map: null }),
 })
 
+/**
+ * The Vite settings that build one process of the product into one file. Only `construct.mjs` holds the scripts.
+ */
 export const runConfig = (options: RunConfigOptions): InlineConfig => ({
   root: PACKAGE_ROOT,
   configFile: false,

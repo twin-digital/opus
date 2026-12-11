@@ -2128,7 +2128,7 @@ test.describe('menu', only('components-menu'), () => {
     }
 
     test.beforeEach(async ({ page }) => {
-      const specimens = scope(page).locator('[role="menu"]')
+      const specimens = scope(page).getByRole('menu', { name: 'Actions of hero.png' })
       await expect(specimens).toHaveCount(3, { timeout: MENU_MS })
       await specimens.evaluateAll((menus) => {
         for (const menu of menus) {
