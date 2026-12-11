@@ -180,6 +180,8 @@ Each wish carries the last 6 wishes of the conversation with their replies. It a
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
 
+The bar `Changes` is below the views and above the panels. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
+
 ## A problem in a model file
 
 A problem in a model file shows in two places while the workbench runs. The terminal shows one line for each problem, for example `wishem: problem in /home/ana/games/my-game/product/model/state.json: the text is not valid JSON (line 18)`. The tab `Problems` of the dock shows the same problems as a table. The page keeps the last correct picture.

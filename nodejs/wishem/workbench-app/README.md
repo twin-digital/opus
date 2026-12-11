@@ -562,6 +562,10 @@ When the port reads the part `agent`, the page shows the region `Wishes` as the 
 
 The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product.spec.ts` (also at 320 px wide), and `tests/run.guide.spec.ts`. The test guide of the wish box is in `tests/wish-box.guide.spec.ts` (mode `--wish-box`) and `src/start.wish-box.guide.test.ts` (the Claude adapter with the fake command).
 
+## The undo of the last change
+
+`ChangeUndoTool` (`src/tools/ChangeUndoTool.tsx`) is the tool of the bar `Changes`. `Page` draws it after `ScriptFault`, below the views and above the main area. It reads the parts `changes` and `agent` and draws nothing when the port reads no part `changes`. The bar gets the items of `last`. It is disabled with `Not connected.` when the page has no input port, and with `A wish runs.` while an entry of the part `agent` is `running` or `stopping`. The button sends `changes/undo` with the `seq` of `last` (`changesInputs.undo`, imported from `@thrashplay/wishem-agent/changes/change-list`). The bar is busy from the press until the part `changes` shows `undo` with the `seq` of that input and a status other than `pending`. A second press while busy sends no input. A refusal of the input, or `undo.status` `refused` for the own input, shows `Not undone. <problem>`. The `undo` of another page shows nothing. After a done undo, the focus stays on the button when it is enabled, else it goes to the section. The start script runs the runner of the undo (`attachChangeUndo`).
+
 ## The undo bar
 
 `UndoBar` (`src/components/UndoBar.tsx`) is the bar of the last change: a `section` with the label `Changes`, the border `border-b border-line`, the button `Undo last change`, and a line in `text-small text-fg-muted`. It takes all its content as props (`UndoBarProps`):
