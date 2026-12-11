@@ -171,6 +171,7 @@ test('step 1: a JPEG and a WebP file in a new project', async ({ page }) => {
     expect(await names(join(model, 'assets'))).toEqual(before)
   } finally {
     await stopAll(started)
+    await rm(folder, { recursive: true, force: true })
   }
 })
 
@@ -197,6 +198,7 @@ test('step 2: a product that accepts only PNG refuses a JPEG file', async ({ pag
     expect(await names(join(model, '.wishem', 'blobs'))).toEqual(blobs)
   } finally {
     await stopAll(started)
+    await rm(folder, { recursive: true, force: true })
   }
 })
 
@@ -256,5 +258,6 @@ test('step 3.2: the stage draws an imported JPEG image', async ({ page }) => {
     }
   } finally {
     await stopAll(started)
+    await rm(folder, { recursive: true, force: true })
   }
 })
