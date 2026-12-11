@@ -20,6 +20,12 @@ describe('StageFrame', () => {
     }
   })
 
+  it('marks the picture element with data-stage-picture', () => {
+    const picture = render({ children: <i /> }).querySelector('[data-stage-picture]')
+    expect(picture?.firstElementChild?.tagName).toBe('I')
+    expect(picture?.classList.contains('isolate')).toBe(true)
+  })
+
   it('scrolls in both directions and takes the height of the picture up to the free room', () => {
     const section = render({ message: 'x' }).querySelector('section')
     for (const name of ['overflow-auto', 'flex-initial', 'min-h-[212px]']) {

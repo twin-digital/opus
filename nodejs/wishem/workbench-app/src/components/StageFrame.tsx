@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ZeroState } from '@thrashplay/wishem-ui'
 import { stageScale } from './stage-scale.js'
+import { PICTURE_ATTRIBUTE } from './stage-scope.js'
 
 export interface StageFrameProps {
   /**
@@ -165,6 +166,7 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
             {/* `translate` makes the picture the containing block of `fixed` elements. 178 px is the room of the lowest frame. */}
             <div
               ref={picture}
+              {...{ [PICTURE_ATTRIBUTE]: '' }}
               className='relative isolate flow-root min-h-[178px] origin-top-left font-body text-[initial] [translate:0]'
             >
               {children}
