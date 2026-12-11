@@ -220,7 +220,7 @@ Correct a finding in the task only when one of these conditions is true:
 
 One more case: the final fix wave of a change can fix a Minor finding when the finding is in a file that the change already touches and the fix takes less than about 15 minutes. A scoped re-review checks the fix, except a text-only fix (see [Reviews](flow/briefs-and-reviews.md#reviews)). The owner decided this on 2026-11-28 (#704).
 
-For each other finding, create a follow-up issue, and add it to the project. The rules are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
+For each other finding, create a follow-up issue, and add it to the project. A follow-up issue of an Important finding that blocks no outcome of the change gets the milestone `[WSH] R1 Tech Debt`, not the milestone of the feature. An Important finding that blocks an outcome is fixed in the change. The rules are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
 
 The brief of each subagent says: report each thing that is not in the scope of the task, and do not correct it. The lead agent decides which findings go into the final fix wave.
 
