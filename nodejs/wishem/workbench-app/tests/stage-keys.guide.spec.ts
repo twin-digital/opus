@@ -213,7 +213,21 @@ test('a key that the view prevents does not scroll the page or the stage', async
       })
       await stage(page).click({ position: FREE })
       await expect(move(page)).toBeFocused()
-      // Read after the click: the click can scroll. The page scrolls only when the layout lets it.
+      // The page gets its own room to scroll, so the guard does not depend on the layout.
+      await page.evaluate(() => {
+        const spacer = document.createElement('div')
+        spacer.id = 'ac8-spacer'
+        spacer.style.cssText = `height:${String(window.innerHeight * 2)}px;width:1px`
+        document.body.append(spacer)
+      })
+      const room = () => page.evaluate(() => (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight)
+      await expect.poll(room).toBeGreaterThan(100)
+      // Scroll the page by a known amount outside the click.
+      await page.evaluate(() => {
+        window.scrollTo(0, 50)
+      })
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(50)
+      // Read after the click and the scroll: the click can scroll.
       const before = await page.evaluate(() => ({
         page: window.scrollY,
         stage: document.querySelector('[aria-label="Stage"]')?.scrollTop,
@@ -237,6 +251,9 @@ test('a key that the view prevents does not scroll the page or the stage', async
       }))
       expect(after.downs).toEqual([true])
       expect({ page: after.page, stage: after.stage }).toEqual(before)
+      await page.evaluate(() => {
+        document.getElementById('ac8-spacer')?.remove()
+      })
     },
   )
 })
