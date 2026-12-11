@@ -81,10 +81,55 @@ Stop the workbench with Ctrl+C.
 6. Run:
 
    ```bash
-   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit stage-fit.guide.spec.ts
    ```
 
    Result: `8 passed`.
+
+## An entity has a position
+
+A component of the type `Position` gives an entity a place in the picture of the stage. This section needs a new project with the type `Coin` and its view. Each Result line below is the result after this change (no run on `main` is possible).
+
+1. Get the type `Coin` and its view. Send the wish `Make a component type Coin with a view of a yellow box of 40 by 40 px`. Or copy the files `Coin` and `Coin.tsx` of `nodejs/wishem/product-build/tests/fixtures/position/` to the folders of the project.
+
+   Result: the type `Coin` is in the model, and the view draws a box of 40 by 40 px.
+
+2. Add the components `Position` and `Coin` to an entity. Set `x` to 200 and `y` to 120.
+
+   Result: the coin is at 200, 120 from the top left corner of the picture. The code of `Coin.tsx` has no `position` style.
+
+3. Add a second entity with `Position` at 210, 130 and a `Coin`.
+
+   Result: the second coin is at 210, 130 and is on top of the first coin.
+
+4. Add a third entity with a `Coin` and no `Position`.
+
+   Result: the coin of the third entity is in the flow at the top left corner of the picture.
+
+5. Change `x` of the first entity to 260 in the state file.
+
+   Result: the first coin moves to 260, 120 within 2 seconds.
+
+6. Set `x` of the first entity to 1500.
+
+   Result: the stage shows the picture at a smaller size, and a click on the coin reads a position in game pixels.
+
+7. Disable the `Position` component of the second entity.
+
+   Result: the view of the second entity goes to the flow at the top left corner of the picture.
+
+Stop the workbench with Ctrl+C.
+
+### The same steps as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit position.guide.spec.ts
+   pnpm --dir nodejs/wishem/product-build run test:ui position.page.ui.test.ts
+   ```
+
+   Result: not run: UI run. The program `position.guide.spec.ts` holds 4 tests. The program `position.page.ui.test.ts` holds 1 test.
 
 ## The limits of the closed area
 
