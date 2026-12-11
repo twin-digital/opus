@@ -1,0 +1,7 @@
+{
+  "id": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
+  "label": "Image",
+  "fields": [
+    { "id": "fld_88820135-b958-4773-8066-73a2691fafa5", "label": "bytes", "type": "bytes", "accept": ["image/*"] }
+  ]
+}

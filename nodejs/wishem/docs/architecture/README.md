@@ -324,8 +324,9 @@ node nodejs/wishem/docs/architecture/render.mjs --check
 | `docs-check`         | 6     | Tests that this document agrees with the packages.                                                                                                                                                                                                                                                                                                       |
 | `fake-image-service` | 6     | The fake image service: a local HTTP service that stands in for PixelLab in tests. It needs a key, gives one known PNG, and logs each request. It has the bin `wishem-fake-image-service`.                                                                                                                                                               |
 | `lint-rules`         | 6     | The ESLint rules of Wishem for comments and for the waits of tests. Each package turns them on in `eslint.config.d/`.                                                                                                                                                                                                                                    |
+| `trial-game`         | 6     | The fixture game of the asset designer trial: a Wishem project of a fixed shooter with placeholder art, the manifest of its art slots, and the script `fresh-copy` that copies the project for a trial run.                                                                                                                                              |
 
-`@thrashplay/wishem` (the folder `workbench-archive`) is not in the view. It depends on each other package except `docs-check`, `lint-rules`, and `bench`, only for its version (`docs/diagrams.md`).
+`@thrashplay/wishem` (the folder `workbench-archive`) is not in the view. It depends on each other package except `docs-check`, `lint-rules`, `bench`, and `trial-game`, only for its version (`docs/diagrams.md`).
 
 ## Entity diagram: the model folder
 
