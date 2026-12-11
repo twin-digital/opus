@@ -12,12 +12,15 @@ import { parseArgs } from 'node:util'
 import {
   AGENT_RUNNER_ID,
   attachAgent,
+  attachChangeUndo,
+  createChangeList,
   createClaudeAdapter,
   createWishList,
   isWishId,
   startToolServer,
   type AgentAdapter,
   type AgentRunner,
+  type ChangeUndoRunner,
   type CodeCheckerOptions,
   type PackageView,
   type ToolServer,
@@ -1169,6 +1172,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       subsystems: [
         ...(product === undefined ? [] : [createConstructList()]),
         createWishList(),
+        createChangeList(),
         ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
       ],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
@@ -1220,13 +1224,25 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   started.packageStorage = construct.packageStorage
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
-  // The task storage writes its last facts before the hub stops.
+  let changeUndo: ChangeUndoRunner | undefined
+  // The change runner ends first, then the task storage writes its last facts, then the hub stops.
   const closeConstruct = async () => {
     try {
-      await taskStorage?.close()
+      try {
+        await changeUndo?.close()
+      } finally {
+        await taskStorage?.close()
+      }
     } finally {
       await construct.close()
     }
+  }
+  try {
+    changeUndo = attachChangeUndo({ hub: construct.hub, log })
+  } catch (error) {
+    await closeConstruct()
+    await closeScripts().catch(() => undefined)
+    throw error
   }
 
   if (product !== undefined) {

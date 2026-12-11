@@ -109,7 +109,8 @@ test('steps 6, 7, and 9: the page loads again for a file that it cannot follow, 
       await rm(join(views, 'Lamp.view.json'))
       await loaded(page)
       await reload(page.getByText('Note: First note')).toBeVisible()
-      await now(page.getByText('Lamp')).toHaveCount(0)
+      await now(page.getByText('Lamp is on')).toHaveCount(0)
+      await now(page.getByRole('group', { name: 'The view Lamp.tsx cannot be drawn.' })).toHaveCount(0)
       await now(page.getByText('cannot be drawn')).toHaveCount(0)
     })
 

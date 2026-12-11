@@ -832,6 +832,7 @@ describe('the start script of the workbench', () => {
             'agent',
             'asset-files',
             'bytes',
+            'changes',
             'code',
             'constructs',
             'problems',
@@ -1017,6 +1018,7 @@ describe('the start script of the workbench', () => {
             'agent',
             'asset-files',
             'bytes',
+            'changes',
             'code',
             'constructs',
             'problems',
@@ -1820,6 +1822,7 @@ describe('the start script of the workbench', () => {
           'agent',
           'asset-files',
           'bytes',
+          'changes',
           'code',
           'constructs',
           'problems',
@@ -2002,10 +2005,22 @@ describe('the start script of the workbench', () => {
     })
     const workbench = await startWorkbench({ model, views, port: 0, hubPort: 0, log: () => undefined })
 
-    expect(attached).toEqual(['agent-runner:input', 'agent-runner-reader:output', 'view-types:output'])
+    expect(attached).toEqual([
+      'change-runner:input',
+      'change-runner-reader:output',
+      'agent-runner:input',
+      'agent-runner-reader:output',
+      'view-types:output',
+    ])
     await workbench.close()
 
-    expect(closed).toEqual(['view-types', 'agent-runner', 'agent-runner-reader'])
+    expect(closed).toEqual([
+      'view-types',
+      'agent-runner',
+      'agent-runner-reader',
+      'change-runner',
+      'change-runner-reader',
+    ])
   })
 
   describe('the prop maps of the product views', () => {
