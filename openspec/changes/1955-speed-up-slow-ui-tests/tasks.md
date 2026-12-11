@@ -33,7 +33,7 @@ Files: `nodejs/wishem/docs/flow-scripts/check-change.mjs` (the table `UI_SPLITS`
 - [x] 3.1 Check that #1954 is on `main` and that `main` is merged into the branch. If not, stop and report to the sublead.
 - [x] 3.2 Change the tests of `check-change.test.mjs` that name the parts of `workbench-app` to 3 style-guide shards (11 parts: `g1of11` to `g11of11`). Run them and record the failing run.
 - [x] 3.3 Set the style-guide shards of `UI_SPLITS` to 3. Run `node --test nodejs/wishem/docs/flow-scripts/check-change.test.mjs` through `heavy.mjs` until it passes.
-- [ ] 3.4 With the one UI test run, run `check-change.mjs run --ui --packages @thrashplay/wishem-workbench-app` (run it again after exit code 3). Run `ui-times.mjs --receipt <key>`. When a style-guide shard is longer than 90 s, set the count to 4, update the tests, and run again. Put the shard times in the report.
+- [x] 3.4 With the one UI test run, run `check-change.mjs run --ui --packages @thrashplay/wishem-workbench-app` (run it again after exit code 3). Run `ui-times.mjs --receipt <key>`. When a style-guide shard is longer than 90 s, set the count to 4, update the tests, and run again. Put the shard times in the report.
 - [x] 3.5 Update item "Long `test:ui`" of `docs/flow/scripts.md` with the count. Run Prettier on the changed files.
 
 ## Task 4: Faster Playwright specs
@@ -55,8 +55,8 @@ Files: `nodejs/wishem/workbench-archive/tests/global-setup.ts` (new), `nodejs/wi
 
 - [x] 5.1 Show the failing run first: a test of the setup module, or the count of writer runs in the log of the part (6 or more before the change). Record the line.
 - [x] 5.2 Write the setup module and change `installWorkbench` as D5 says. Run the test until it passes.
-- [ ] 5.3 With the one UI test run, run `check-change.mjs run --ui --packages @thrashplay/wishem`, then `ui-times.mjs --receipt <key>`. Record the part time before and after, and the count of writer runs.
-  - Not run: UI run (R-005). The lead agent runs it.
+- [x] 5.3 With the one UI test run, run `check-change.mjs run --ui --packages @thrashplay/wishem`, then `ui-times.mjs --receipt <key>`. Record the part time before and after, and the count of writer runs.
+  - Run in the full head run (receipt `112b619b-9da567690f05`): the part `wishem` `ui` took 90.1 s before and 49.8 s after; the writer runs are 6 before and 2 after.
 - [x] 5.4 Add the patch changeset `.changeset/1955-one-archive-write.md` for `@thrashplay/wishem` only. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm turbo run build lint --filter @thrashplay/wishem`. An error of Bug #1761 is reported, not corrected.
 
 ## Task 6: The numbers before and after
@@ -65,7 +65,7 @@ Read: design.md D6, D1, "Order with #1954", D5, D4
 
 Files: none (a comment on #1955)
 
-- [ ] 6.1 Commit each change, so that the worktree is clean.
-- [ ] 6.2 With the one UI test run, check out the merge base of the branch with `main` (detached), and run the full local UI run of D6. Run it again after exit code 3. Record the key of the receipt.
-- [ ] 6.3 Check out the head of the branch, and run the same command. Record the key of the receipt.
-- [ ] 6.4 Run `ui-times.mjs --receipt <key>` for each key. Post the comment of D6 on #1955 with `GH_ORG=twin-digital gh api repos/twin-digital/opus/issues/1955/comments -F body=@<file>` (the file in `.superpowers/`). Put the URL of the comment in the report.
+- [x] 6.1 Commit each change, so that the worktree is clean.
+- [x] 6.2 With the one UI test run, check out the merge base of the branch with `main` (detached), and run the full local UI run of D6. Run it again after exit code 3. Record the key of the receipt.
+- [x] 6.3 Check out the head of the branch, and run the same command. Record the key of the receipt.
+- [x] 6.4 Run `ui-times.mjs --receipt <key>` for each key. Post the comment of D6 on #1955 with `GH_ORG=twin-digital gh api repos/twin-digital/opus/issues/1955/comments -F body=@<file>` (the file in `.superpowers/`). Put the URL of the comment in the report.
