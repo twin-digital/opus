@@ -72,7 +72,10 @@ export interface TasksOptions {
   store?: string
 }
 
-const STOPPED = 'The task was stopped.'
+/**
+ * The error of an entry that a view stopped with `tasks/stop`.
+ */
+export const TASK_STOPPED = 'The task was stopped.'
 const INTERRUPTED = 'The task was interrupted.'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
@@ -345,7 +348,7 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
       }
       case TASKS_STOP: {
         const { id, entry } = working(part, input.type, input.payload, false)
-        return { ...part, [id]: { ...entry, status: 'failed', error: STOPPED, pending: [] } }
+        return { ...part, [id]: { ...entry, status: 'failed', error: TASK_STOPPED, pending: [] } }
       }
       case TASKS_INTERRUPT: {
         const { id, entry } = working(part, input.type, input.payload, true)
