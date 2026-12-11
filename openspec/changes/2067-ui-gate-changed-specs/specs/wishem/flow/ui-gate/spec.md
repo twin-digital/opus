@@ -40,12 +40,17 @@ A changed file that matches a source of an entry of the UI map SHALL select the 
 
 ### Requirement: A spec and its support files select the specs that they hold
 
-In a spec-level package (`@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-pixi-page`), a changed spec file SHALL select itself. A changed file under `tests/` that is not a spec SHALL select each spec that imports it, directly or through other files of `tests/`. When no spec imports it, it SHALL select `all` for the package.
+In a spec-level package (`@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-pixi-page`), a changed spec file SHALL select itself. A changed file under `tests/` that is not a spec SHALL select each spec that imports it, directly or through other files of `tests/`. When no spec imports it, it SHALL select `all` for the package. A spec file that the change deletes SHALL select nothing. A list SHALL hold only spec files that exist at the commit.
 
 #### Scenario: A changed spec file selects itself
 
 - **WHEN** a change touches only `nodejs/wishem/pixi-page/tests/reconnect.spec.ts`
 - **THEN** the selection of `@thrashplay/wishem-pixi-page` is `['tests/reconnect.spec.ts']`, and each other package has `none`
+
+#### Scenario: A deleted spec file selects nothing
+
+- **WHEN** a change deletes `nodejs/wishem/pixi-page/tests/reconnect.spec.ts`
+- **THEN** the selection of `@thrashplay/wishem-pixi-page` holds no `tests/reconnect.spec.ts`
 
 #### Scenario: A support file selects the specs that import it
 

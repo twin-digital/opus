@@ -39,7 +39,9 @@ Alternative: a map file in each package. Rejected: it changes package files, nee
 
 `selectUi(packages, files, root)` applies the rules of the spec `wishem/flow/ui-gate`. The import scan of the requirement "A spec and its support files select the specs that they hold" reads each file of `tests/` of the package with one regular expression for `import ... from '<relative path>'` and `import('<relative path>')`, and follows the relative paths. A spec-level package is a package in `SPEC_LEVEL` (`@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-pixi-page`). Each other package with `test:ui` is package-level: it gets `none` or `all`.
 
-A change in a package with no `test:ui` selects UI specs only through the UI map. Its dependents with `test:ui` get no automatic run. The sweep (D5) finds a fault that the map misses within 2 hours.
+A change in a package with no `test:ui` selects UI specs only through the UI map. A dependent with `test:ui` of a changed package gets no automatic run (for example `three-renderers` and `@thrashplay/wishem` for a change of `workbench-app`). The required CI check `ui-tests` runs `turbo run test:ui --affected` on each pull request, so a fault that the map misses fails the pull request before the merge. The sweep (D5) finds a fault on `main` that CI does not find.
+
+A spec file that the change deletes (a rename is a delete and an add) selects nothing, and a list holds only spec files that exist at the commit.
 
 ### D3: The parts of a selection
 
@@ -133,17 +135,17 @@ UI-SWEEP idle
 
 ## Failure Modes
 
-| Failure                                     | Behavior                                                         | Recovery                                                |
-| ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------- |
-| Fetch or `pnpm install` fails               | `error` row, `notice` mail                                       | The next due run tries again.                           |
-| No slot after 40 tries, or a cut part       | `error` row with the reason                                      | The next due run. A cut part: increase its shard count. |
-| A run passes 3 hours                        | The run stops after its current command, `error` row             | The next due run.                                       |
-| Two `start` calls at one time               | The second `run` cannot take the lock and ends with one log line | None needed.                                            |
-| The host stops during a run                 | The lock holds a dead process ID                                 | The next `start` removes it.                            |
-| The issue creation fails (credential stall) | `not-filed` in the row; the mail says to run `ui-sweep.mjs bug`  | `bug` after the credentials work.                       |
-| A second run of the same SHA fails          | It finds the open issue of the same title                        | No duplicate bug. `bug` is idempotent in the same way.  |
-| The mail write fails                        | One line in the run log                                          | The row and the bug exist; `status` shows them.         |
-| The map misses a source                     | The gate runs fewer specs; the sweep finds the fault             | The fixer adds the entry.                               |
+| Failure                                     | Behavior                                                                  | Recovery                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Fetch or `pnpm install` fails               | `error` row, `notice` mail                                                | The next due run tries again.                           |
+| No slot after 40 tries, or a cut part       | `error` row with the reason                                               | The next due run. A cut part: increase its shard count. |
+| A run passes 3 hours                        | The run stops after its current command, `error` row                      | The next due run.                                       |
+| Two `start` calls at one time               | The second `run` cannot take the lock and ends with one log line          | None needed.                                            |
+| The host stops during a run                 | The lock holds a dead process ID                                          | The next `start` removes it.                            |
+| The issue creation fails (credential stall) | `not-filed` in the row; the mail says to run `ui-sweep.mjs bug`           | `bug` after the credentials work.                       |
+| A second run of the same SHA fails          | It finds the open issue of the same title                                 | No duplicate bug. `bug` is idempotent in the same way.  |
+| The mail write fails                        | One line in the run log                                                   | The row and the bug exist; `status` shows them.         |
+| The map misses a source                     | The gate runs fewer specs; the CI check `ui-tests` fails the pull request | The fixer adds the entry.                               |
 
 ```mermaid
 sequenceDiagram
@@ -170,7 +172,7 @@ sequenceDiagram
 
 ## Risks / Trade-offs
 
-- A fault that the UI map misses reaches `main` and stays there for at most about 2 hours plus the run time. The bug rule limits the damage.
+- A fault that the UI map misses passes the gate and fails the CI check `ui-tests` of the pull request. The fixer then adds the map entry.
 - The sweep takes heavy slots for about 40 minutes every 2 hours. The gates take fewer slots.
 - The detached process outlives the turn of the lead agent. A process of a session that ended keeps its lock until it ends.
 
@@ -184,13 +186,13 @@ No package changes. `nodejs/wishem/docs/` is in no package. The change has one e
 
 ## Open Bug issues
 
-#1756 (a lock for UI runs in `heavy.mjs`) touches `heavy.mjs`. This change does not add the lock. #2076 (`finish-change.mjs` waits for a heavy slot) does not touch the files of this change.
+No open Bug issue touches the files of this change. #1756 (a lock for UI runs in `heavy.mjs`) and #2076 (`finish-change.mjs` waits for a heavy slot) are Task issues. #1756 touches `heavy.mjs`, and this change does not add the lock. #2069 (Task) touches `mail-lib.mjs`.
 
 ## The test guide
 
-Run the steps from the root of the worktree, in one shell. `S` is a fresh state folder: `S=$PWD/$(mktemp -d .superpowers/tg-XXXX)`.
+Each result is the result after the change. Run the steps from the root of the worktree, in one shell. `S` is a fresh state folder: `S=$PWD/$(mktemp -d .superpowers/tg-XXXX)`.
 
-1. Make a scratch branch with one change of `nodejs/wishem/docs/flow/ports.md`, commit it, and run `WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/check-change.mjs run --ui`. Result: a `CHECK not needed` line or a run with no line `CHECK ui: ... all|specs`, and no part of the kind `ui`.
+1. On a scratch branch, add one comment line to a unit test file of `workbench-app` (for example `nodejs/wishem/workbench-app/src/<a file>.test.ts`), commit, and run `WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/check-change.mjs run --ui` (again after exit code 3). Result: the line `CHECK ui: @thrashplay/wishem-workbench-app none`, a `CHECK ui: ... none` line for each dependent with `test:ui`, no part of the kind `ui`, and `CHECK passed`.
 2. On a scratch branch, change one test title of `nodejs/wishem/pixi-page/tests/reconnect.spec.ts`, commit, and run the same command (again after exit code 3). Result: `CHECK ui: @thrashplay/wishem-pixi-page 1 specs`, one UI part whose command ends with `-- tests/reconnect.spec.ts`, and `CHECK passed`.
 3. Run `check-change.mjs verify <receipt> --need build,typecheck,lint,test,ui` with the receipt of step 2. Result: `RECEIPT valid` and no `NARROWED` line.
 4. Set `export WISHEM_STATE_DIR=$S WISHEM_SWEEP_NO_GITHUB=1 WISHEM_SWEEP_WORKTREE=/workspace/opus/.claude/worktrees/ui-sweep-guide`. Run `node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs start --packages @thrashplay/wishem-pixi-page`, then the same command again at once. Result: `UI-SWEEP started <sha> log <path>` in less than 10 seconds, then `UI-SWEEP running since`.
