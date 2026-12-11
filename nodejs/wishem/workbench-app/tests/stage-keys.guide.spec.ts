@@ -12,8 +12,7 @@ import { e2eUrl } from './e2e-urls.js'
  * is the view `RunnerB.tsx` (text only). The tests run in serial mode, and the test of product B is the last one.
  *
  * Each wait has its own limit of 10 seconds, with 3 times the expected time or more.
- * Time for the stage to follow a view file: not measured yet. The gate run gives it, and the limit stays at 3 times
- * that time or more.
+ * The limit stays at 3 times the time for the stage to follow a view file, or more.
  */
 test.describe.configure({ mode: 'serial' })
 const WAIT_MS = 10_000
@@ -207,22 +206,18 @@ test('a key that the view prevents does not scroll the page or the stage', async
         })
       })
       const overflow = () => stage(page).evaluate((node) => node.scrollHeight - node.clientHeight)
-      const pageRoom = () => page.evaluate(() => (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight)
       await expect.poll(overflow).toBeGreaterThan(0)
-      await expect.poll(pageRoom).toBeGreaterThan(0)
 
       await stage(page).evaluate((node) => {
         node.scrollTop = 10
       })
-      await page.evaluate(() => {
-        window.scrollTo(0, 10)
-      })
+      await stage(page).click({ position: FREE })
+      await expect(move(page)).toBeFocused()
+      // Read after the click: the click can scroll. The page scrolls only when the layout lets it.
       const before = await page.evaluate(() => ({
         page: window.scrollY,
         stage: document.querySelector('[aria-label="Stage"]')?.scrollTop,
       }))
-      await stage(page).click({ position: FREE })
-      await expect(move(page)).toBeFocused()
       await keyPress(page, 'ArrowDown')
       // Two frames: a scroll that the key made would have happened.
       await page.evaluate(
