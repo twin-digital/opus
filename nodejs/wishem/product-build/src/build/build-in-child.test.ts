@@ -1,7 +1,9 @@
 // @vitest-environment node
-import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildProductInChild } from './build-in-child.js'
 import { BuildError } from './build-error.js'
@@ -91,6 +93,41 @@ describe('buildProductInChild', () => {
       expect((error as BuildError).reason).toBe((direct as BuildError).reason)
     },
     BUILD_MS,
+  )
+
+  it(
+    'gives the same files in each working folder and each folder of the product scripts',
+    async () => {
+      const entry = pathToFileURL(resolve(import.meta.dirname, '..', '..', 'dist', 'index.js')).href
+      const script = join(root, 'build-here.mjs')
+      await writeFile(
+        script,
+        `import { buildProduct } from ${JSON.stringify(entry)}\nawait buildProduct(JSON.parse(process.argv[2]))\n`,
+      )
+      const deep = join(root, 'a', 'b', 'c', 'd')
+      await mkdir(deep, { recursive: true })
+      const here = (cwd: string, name: string, productScripts = scripts) =>
+        new Promise<void>((done, fail) => {
+          execFile(
+            'node',
+            [script, JSON.stringify(options(name, { productScripts }))],
+            { cwd, env: { ...process.env, NODE_ENV: 'production' } },
+            (error) => {
+              if (error) {
+                fail(error)
+              } else {
+                done()
+              }
+            },
+          )
+        })
+      await here(root, 'cwd-near')
+      await cp(scripts, join(deep, 'scripts'), { recursive: true })
+      await here(deep, 'cwd-deep', join(deep, 'scripts'))
+
+      expect(await files(join(root, 'cwd-deep'))).toEqual(await files(join(root, 'cwd-near')))
+    },
+    3 * BUILD_MS,
   )
 
   it('rejects an option that is a function', async () => {

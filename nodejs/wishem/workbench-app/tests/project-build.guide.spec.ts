@@ -319,7 +319,7 @@ test('the app bar shows the project, and a build from the page gives the build o
 
     // AC4: a product script that throws at load gives the same lines in the page and in the command.
     for (const where of [project, copy]) {
-      await writeFile(join(where, 'product', 'scripts', 'broken.ts'), "throw new Error('broken at load')\n")
+      await writeFile(join(where, 'product', 'scripts', 'Roll.ts'), "throw new Error('broken at load')\n")
     }
     await (await openMenu(page)).click({ timeout: MENU_MS })
     await expect(page.getByRole('alert').filter({ hasText: 'The build failed.' })).toBeVisible({ timeout: BUILD_MS })
@@ -330,7 +330,7 @@ test('the app bar shows the project, and a build from the page gives the build o
     expect(shown.length).toBeGreaterThan(0)
     expect(shown).toEqual(relative(printed, copy))
     expect(shown.filter((line) => line.includes(project) || line.includes(copy))).toEqual([])
-    expect(shown.some((line) => line.includes('product/scripts/'))).toBe(true)
+    expect(shown.some((line) => line.includes('Roll.ts: the code file cannot be loaded: broken at load'))).toBe(true)
   } finally {
     await runEach([
       () => {
