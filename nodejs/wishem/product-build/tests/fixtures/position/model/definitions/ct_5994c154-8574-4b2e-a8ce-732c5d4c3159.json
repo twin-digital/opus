@@ -1,0 +1,8 @@
+{
+  "id": "ct_5994c154-8574-4b2e-a8ce-732c5d4c3159",
+  "label": "Position",
+  "fields": [
+    { "id": "fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88", "label": "x", "type": "number" },
+    { "id": "fld_1ed7b2ab-88ad-4ac3-a18c-296b7f42b0e5", "label": "y", "type": "number" }
+  ]
+}
