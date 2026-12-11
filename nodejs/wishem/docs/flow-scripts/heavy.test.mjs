@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -854,4 +855,74 @@ test('a root pnpm script that starts turbo gets --concurrency, a package script 
   assert.doesNotMatch(filtered.output, /--concurrency/)
   const plain = await run(['plain'])
   assert.doesNotMatch(plain.output, /--concurrency/)
+})
+
+const tickets = (lockDir) => readdirSync(lockDir).filter((name) => name.startsWith('wishem-queue-heavy-'))
+
+test('two requests that find each slot busy run in the order of their arrival when a slot frees', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const order = join(lockDir, 'order.txt')
+  const stopOne = await holdLocks(lockDir, ['wishem-heavy.lock'])
+  const stopTwo = await holdLocks(lockDir, ['wishem-heavy-2.lock'])
+  try {
+    const env = { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000', WISHEM_HEAVY_TIMEOUT_MS: '30000' }
+    const first = runHeavy(['sh', '-c', `echo first >> ${order}; sleep 1`], env)
+    assert.ok(await waitFor(() => tickets(lockDir).length === 1), 'the first request waits')
+    const second = runHeavy(['sh', '-c', `echo second >> ${order}`], env)
+    assert.ok(await waitFor(() => tickets(lockDir).length === 2), 'the second request waits')
+    assert.equal(existsSync(order), false, 'no request runs while each slot is busy')
+    stopOne()
+    stopTwo()
+    const results = await Promise.all([first, second])
+    assert.deepEqual(
+      results.map((result) => result.code),
+      [0, 0],
+      results.map((result) => result.output).join('\n'),
+    )
+    assert.equal(readFileSync(order, 'utf8'), 'first\nsecond\n')
+    assert.deepEqual(tickets(lockDir), [])
+  } finally {
+    stopOne()
+    stopTwo()
+  }
+})
+
+test('a request waits for a slot that frees, and runs with exit code 0', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const stopOne = await holdLocks(lockDir, ['wishem-heavy.lock'])
+  const stopTwo = await holdLocks(lockDir, ['wishem-heavy-2.lock'])
+  try {
+    const waiting = runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000' })
+    assert.ok(await waitFor(() => tickets(lockDir).length === 1), 'the request waits')
+    stopTwo()
+    const result = await waiting
+    assert.equal(result.code, 0, result.output)
+    assert.match(result.output, /ran/)
+  } finally {
+    stopOne()
+    stopTwo()
+  }
+})
+
+test('a request that waits for the limit exits 75 with a message and leaves no ticket', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const stop = await holdLocks(lockDir, ['wishem-heavy.lock', 'wishem-heavy-2.lock'])
+  try {
+    const began = Date.now()
+    const result = await runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '2500' })
+    assert.equal(result.code, 75, result.output)
+    assert.ok(Date.now() - began >= 2400, 'the request waited for the limit')
+    assert.match(result.output, /queue.*slot is busy/s)
+    assert.doesNotMatch(result.output, /^ran$/m)
+    assert.deepEqual(tickets(lockDir), [])
+  } finally {
+    stop()
+  }
+})
+
+test('a ticket of a process that ended does not block the queue', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  writeFileSync(join(lockDir, 'wishem-queue-heavy-000000000000001-00999999'), '')
+  const result = await runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000' })
+  assert.equal(result.code, 0, result.output)
 })
