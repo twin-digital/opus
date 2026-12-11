@@ -37,10 +37,6 @@ const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', imp
  */
 const WAIT_MS = 15_000
 /**
- * The time without a load of the old process that shows that it is quiet: at least 3 times the quiet time of the watch (50 ms).
- */
-const QUIET_MS = 300
-/**
  * The start limit of the tests that reach it: at least 3 times the expected start of less than 3 seconds.
  */
 const START_MS = 10_000
@@ -330,23 +326,6 @@ export default {
     await save('Count.ts', countOfNoise())
     await until(() => {
       expect(opened.calls).toEqual([['noise']])
-    })
-  }
-
-  /**
-   * Waits until the old process ends each load of the broken `Count.ts`. A save can give more than one
-   * scan, and each scan fails again. A scan after the restart starts gives a new call.
-   */
-  const quietLoads = async (opened: Awaited<ReturnType<typeof open>>) => {
-    const failures = () => opened.applied.filter((type) => type === 'update/reload-failed').length
-    let seen = -1
-    let since = Date.now()
-    await until(() => {
-      if (failures() !== seen) {
-        seen = failures()
-        since = Date.now()
-      }
-      expect(Date.now() - since).toBeGreaterThanOrEqual(QUIET_MS)
     })
   }
 
@@ -698,6 +677,51 @@ export default {
     })
   })
 
+  it(
+    'calls no more after a failed restart for a scan of the same scripts during it',
+    { timeout: TEST_MS },
+    async () => {
+      await makeProject()
+      let port = 0
+      let held: NetServer | undefined
+      const opened = await open({
+        holdRestart: async (point) => {
+          if (point === 'serve') {
+            held = await occupy(port)
+            servers.push(held)
+          } else if (point === 'thaw') {
+            await free(held)
+          }
+        },
+      })
+      const old = opened.construct
+      port = portOf(old)
+      await wantNoise(opened)
+      const broken = `await fetch('${gate.url}/load')\n${countOfNoise()}`
+      await save('Count.ts', broken)
+      await until(() => {
+        expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(2)
+      })
+
+      const load = gate.arm('load')
+      const pending = restart(old)
+      await load.reached()
+      await save('Count.ts', broken)
+      await until(() => {
+        expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(3)
+      })
+      await barrier(old)
+      load.release()
+
+      expect(await pending).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string })
+      await setCount(old, 99)
+      await advance(old)
+      await submit(old, { type: 'update/resume', payload: {} })
+      await barrier(old)
+      expect(opened.calls).toEqual([['noise']])
+    },
+  )
+
   it('calls no more after a failed restart with no load during it', { timeout: TEST_MS }, async () => {
     await makeProject()
     const opened = await open()
@@ -707,7 +731,6 @@ export default {
     await until(() => {
       expect(opened.calls).toEqual([['noise']])
     })
-    await quietLoads(opened)
 
     expect(await restart(old)).toMatchObject({ ok: false })
 
