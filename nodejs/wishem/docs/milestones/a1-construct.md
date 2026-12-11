@@ -162,8 +162,8 @@ wishem: the model is not correct, so the hub did not start
 The writer did a similar check with a `state.json` that has an entity of a component type that does not exist. The result was two problem lines for `state.json` and the same last line. The exact lines were:
 
 ```text
-wishem: problem in state.json: Entity e_1 has the ID "e_1", which is not "e_" and a UUID in lowercase
-wishem: problem in state.json: Entity e_1 has a component of the type ct_unknown, which is not defined
+wishem: problem in state.json:<line>:<column>: Entity e_1 has the ID "e_1", which is not "e_" and a UUID in lowercase
+wishem: problem in state.json:<line>:<column>: Entity e_1 has a component of the type ct_unknown, which is not defined
 ```
 
 Put the copy back before the next section.

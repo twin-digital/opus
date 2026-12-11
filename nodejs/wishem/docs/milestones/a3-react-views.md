@@ -525,7 +525,7 @@ sed -i 's/"fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102": *3/"fld_6f7a8b9c-0d1e-4f2a
 Result: terminal 1 prints these lines. The page does not change, and still shows `Draw the goat (3 points)`:
 
 ```text
-wishem: problem in state.json: Entity e_b2c3d4e5-... has the value "many" for the field "Points" of "Task", but the type of the field is "number"
+wishem: problem in state.json:<line>:<column>: Entity e_b2c3d4e5-... has the value "many" for the field "Points" of "Task", but the type of the field is "number"
 wishem: the last correct model stays
 ```
 
@@ -548,7 +548,7 @@ sed -i 's/\("fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f": "\)e_c3d4e5f6-a7b8-4c9d-
 Result: terminal 1 prints these lines. The page does not change.
 
 ```text
-wishem: problem in state.json: Entity e_a1b2c3d4-... has the field "Second" of "List", which refers to the entity "e_00000000-0000-4000-8000-000000000000", and no entity has that ID
+wishem: problem in state.json:<line>:<column>: Entity e_a1b2c3d4-... has the field "Second" of "List", which refers to the entity "e_00000000-0000-4000-8000-000000000000", and no entity has that ID
 wishem: the last correct model stays
 ```
 
