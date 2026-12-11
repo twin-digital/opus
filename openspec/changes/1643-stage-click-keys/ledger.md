@@ -6,9 +6,11 @@ Blocker #1572: closed. UI tests: not run: UI run (a later gate runner runs them)
 ## Tasks
 
 - [x] Task 1 (be807dc5f; review 0 findings; UI baselines: not run: UI run): The stage gives the keys to the game
-- [ ] Task 2: The browser test of the two products and the test guide
+- [x] Task 2 (45b90796b; 2 fix rounds; 3 Important fixed; UI runs, 5 runs, failing runs, input-map, test:ui, measured follow time: not run: UI run): The browser test of the two products and the test guide
 
 ## Log
 
 - Start: worktree made, ledger created.
 - T1 done. Observation: full workbench-app vitest fails generate/start*/call-tools/e2e-server.modes (child exits 1), not in the diff; cause not found, main not compared.
+- T2 done. Open for the gate: design.md line 105 text still true after fix 2. Pre-existing: 9 failures of e2e-server.modes.test.ts (unbuilt workbench dist).
+- Workflow follow-up left to the lead: break-test of StageFrame.tsx, sync specs, archive, finish.
