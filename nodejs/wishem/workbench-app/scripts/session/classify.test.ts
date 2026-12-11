@@ -235,6 +235,27 @@ describe('classifyInput', () => {
     ])
   })
 
+  it('gives a select for a pick on a component of an entity', () => {
+    const entityOf = (picked: string): Model => ({
+      ...model([candidate(1), candidate(2)]),
+      entities: [
+        {
+          id: uid('e', 1),
+          enabled: true,
+          components: [{ id: generatorComponent(1), type: CT_PICKER, enabled: true, fields: { [F_PICKED]: picked } }],
+        },
+      ],
+    })
+    const input = workbench.setField({ component: generatorComponent(1), field: F_PICKED, value: candidateId(1) })
+    expect(
+      classify(
+        recorded(PAGE, 'store/set-field', input.payload),
+        state(entityOf(candidateId(2))),
+        state(entityOf(candidateId(1))),
+      ),
+    ).toEqual([{ kind: 'select', seq: 7, asset: candidateId(1) }])
+  })
+
   it('gives no select for an asset field set to an asset with no Generation component', () => {
     const input = workbench.setField({ component: generatorComponent(1), field: F_PICKED, value: plainId(1) })
     const { before, after } = workbenchStep(model([plain(1), plain(2), generator(1, plainId(2))]), [input])

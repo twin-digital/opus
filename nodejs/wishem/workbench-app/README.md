@@ -28,6 +28,7 @@ The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket
 | `--no-view-types`   | off                                                | Do not keep the generated files current.                             |
 | `--scripts`         | `scripts/` of the base workbench (see below)       | The folder of the scripts of the workbench.                          |
 | `--no-scripts`      | off                                                | Run no script of the workbench.                                      |
+| `--sessions`        | none                                               | The folder of the session logs. With no folder, no log is written.   |
 
 With `--product-tests`, the tool server also gets the folder as the tests folder of the product. A wish can then keep, list, read, run, and remove kept play-tests there, and one undo of the wish restores the files. `scripts/kept-play-test.e2e.test.ts` shows this with the scripted adapter and the built `wishem test` command (the package has `@thrashplay/wishem-command` as a development dependency).
 
@@ -62,6 +63,7 @@ The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both t
 - `claudeCommand` is the program and its first arguments that replace `claude` in the Claude adapter. The default is `claude`. Only a test sets it. No environment variable sets it. `tests/start-fake.ts` starts the workbench with the fake command of `agent/tests/fake-claude.mjs`.
 - `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
 - `cacheDir` is the cache folder of the page server. It goes to the option `cacheDir` of Vite. The default is the default of Vite, `node_modules/.vite` of the package. Set it when the folder of the package is read-only.
+- `sessions` is the folder of the session logs (`--sessions <folder>` on the command line). The default is none: the workbench writes no session log. With a folder, each run writes one file `<session id>.jsonl` with the line `session-start` and one line for each action of the person. The log attaches after the line `workbench at` and the first asset scan of each mounted store, so the inputs of the start give no line. When the folder cannot be written, the start prints `wishem: the session log cannot be written (<reason>). The workbench goes on with no session log.` and goes on. `wishem workbench` sets the folder `<project>/.wishem/sessions`.
 - `serveFolders` is a list of more folders that the page server can serve through `/@fs/`. The default is none. The page server also serves the workspace root and `productViews`. A request for a file of a different folder gets the status 403.
 
 ```ts

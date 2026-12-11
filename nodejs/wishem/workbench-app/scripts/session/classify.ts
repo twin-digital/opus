@@ -53,18 +53,19 @@ const changedAssets = (before: readonly Asset[], after: readonly Asset[]): reado
 ]
 
 /**
- * The new values of the fields of the type `asset` that name a candidate (a workbench asset with a `Generation` component).
+ * The new values of the fields of the type `asset` of the components of entities and assets that name a candidate (a workbench asset with a `Generation` component).
  */
+const componentsOfModel = (model: Model | undefined) => [
+  ...(model?.entities ?? []).flatMap((entity) => entity.components),
+  ...(model?.assets ?? []).flatMap((asset) => asset.components),
+]
+
 const selected = (before: Model | undefined, after: Model): readonly string[] => {
   const types = generationTypes(after)
   const typeOf = (id: string) => after.definitions.find((definition) => definition.id === id)
-  const old = new Map(
-    assetsOf(before)
-      .flatMap((asset) => asset.components)
-      .map((component) => [component.id, component]),
-  )
+  const old = new Map(componentsOfModel(before).map((component) => [component.id, component]))
   const values: string[] = []
-  for (const component of after.assets.flatMap((asset) => asset.components)) {
+  for (const component of componentsOfModel(after)) {
     for (const field of typeOf(component.type)?.fields ?? []) {
       const value = component.fields[field.id]
       if (field.type !== 'asset' || typeof value !== 'string') {
