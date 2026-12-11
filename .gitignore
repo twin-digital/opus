@@ -103,6 +103,7 @@ nodejs/wishem/workbench-app/.e2e-run-model/
 nodejs/wishem/workbench-app/.e2e-run-product/
 nodejs/wishem/workbench-app/.e2e-run-scripts/
 nodejs/wishem/workbench-app/.e2e-run-views/
+nodejs/wishem/workbench-app/.e2e-code-guide/
 
 # Godot renderer: import cache, screenshots, and test output
 nodejs/wishem/renderer-godot/godot/.godot/
