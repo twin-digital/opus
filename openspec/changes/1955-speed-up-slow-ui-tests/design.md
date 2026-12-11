@@ -78,6 +78,7 @@ Task 3 starts only after #1954 is on `main`, and after a merge of `main` into th
   - Step 5 (`smooth`, `'smooth'`): `ticks > 0` and `values.length > ticks`.
   - Step 6 (`edit`, `{ see: editText, thenMs: READ_MS }`): the read sees `editText`, and then reads for 1 s more. The window after the edit proves that no third value comes.
   - The expected saving is at most 1 s, 1 s, and 2 s (steps 2, 5, 6) of the 15.7 s. Task 6 checks it.
+  - Measured: `tasks.motion` was 12.9 s before and 12.6 to 13.4 s after. There is no measured saving.
   - Each other read keeps its full window. They prove that nothing changes (a hold point).
   - Each `expect` stays as it is. The header comment gives the new sum of the waits.
 
@@ -122,7 +123,7 @@ When #1954 is not on `main` at the time that Task 3 is next, the sublead reports
 
 - `ui-times.test.mjs` (node:test, in `docs/flow-scripts/`) writes fake receipts and logs in a new folder under `.superpowers/` of the worktree, as `heavy-stats.test.mjs` does.
 - `src/test/style-guide-build.test.ts` (vitest) gives `prepareStyleGuide` a fake io (git answers, a key file in memory, a build function that counts its calls). It runs no git, no vite, and no Docker.
-- Each new test shows a failing run before the code (the implementer report has the failing line). For D4, the failing run is a run of the changed test with the code under test broken (for `link-retry`: a route that never connects the second socket), then put back. For D5, the failing run is the count of writer runs in the log of the part (6 or more before the change).
+- Each new test shows a failing run before the code (the implementer report has the failing line). For D4, the failing run is a run of the changed test with the code under test broken (for `link-retry`: a route that connects no socket, with no `route.connectToServer()` call; for `tasks.motion`: the condition `'moving'` always true, so the read ends at the first frame), then put back. For D5, the failing run is the count of writer runs in the log of the part (6 or more before the change).
 - D4 and D5 change UI tests. The full `test:ui` of `workbench-archive` runs only through `check-change.mjs run --ui --packages <package>`. That run, and each narrow `test:ui` run, needs the one UI test run of the lead agent (R-005). The sublead asks the lead agent for it before the task.
 - The margin rule: each new limit is at least 3 times its measured expected time.
 

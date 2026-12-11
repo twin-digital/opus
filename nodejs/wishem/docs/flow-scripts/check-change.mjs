@@ -75,7 +75,7 @@ export const READERS = [
 const UI_SPLITS = {
   '@thrashplay/wishem-workbench-app': [
     // The tests of the style guide are independent and use no server of the computer.
-    { shards: 3, args: ['--project=style-guide', '--fully-parallel'], env: ['WISHEM_E2E_SERVERS=none'] },
+    { shards: 4, args: ['--project=style-guide', '--fully-parallel'], env: ['WISHEM_E2E_SERVERS=none'] },
     // Each other file stays whole in one shard.
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],

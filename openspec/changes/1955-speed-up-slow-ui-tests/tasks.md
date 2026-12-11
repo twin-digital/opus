@@ -43,8 +43,8 @@ Read: design.md "Context", D4, "Rules of the tests", "Package Impact"
 Files: `nodejs/wishem/workbench-app/tests/link-retry.spec.ts`, `nodejs/wishem/workbench-app/tests/tasks.motion.guide.spec.ts`, `.changeset/1955-faster-ui-specs.md`
 
 - [x] 4.1 With the one UI test run, run `link-retry.spec.ts` and `tasks.motion.guide.spec.ts` (narrow runs) and record the time of each test.
-- [ ] 4.2 Change `link-retry.spec.ts` as D4 says. Show the failing run with a route that never connects the second socket, then put the route back. Run it 5 times (3 plain, 2 under load) and record the times.
-- [ ] 4.3 Change `tasks.motion.guide.spec.ts` as D4 says. Show the failing run with one condition changed so that it is false, then put it back. Run it 5 times (3 plain, 2 under load) and record the times.
+- [x] 4.2 Change `link-retry.spec.ts` as D4 says. Show the failing run with a route that connects no socket (no `route.connectToServer()` call; expected: the poll fails at `RETRY_MS`), then put the route back. Run it 5 times (3 plain, 2 under load) and record the times.
+- [x] 4.3 Change `tasks.motion.guide.spec.ts` as D4 says. Show the failing run with the condition `'moving'` always true (the read ends at the first frame; expected: step 2 fails on `run.ticks > 0`), then put it back. Run it 5 times (3 plain, 2 under load) and record the times.
 - [x] 4.4 Add the patch changeset `.changeset/1955-faster-ui-specs.md` for `@thrashplay/wishem-workbench-app`. Run typecheck and lint of the package.
 
 ## Task 5: One archive write for each run

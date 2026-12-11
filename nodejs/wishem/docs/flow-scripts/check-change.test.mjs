@@ -1251,9 +1251,9 @@ test('--ui runs the long test:ui of workbench-app as shards, and verify needs ea
   assert.equal(await main(UI_RUN, world.io), 0)
   const turbo = `pnpm exec turbo run test:ui --filter ${APP} --only --cache=local:,remote:`
   const guide = Array.from(
-    { length: 3 },
+    { length: 4 },
     (_, at) =>
-      `env WISHEM_E2E_SERVERS=none ${turbo} --env-mode=loose -- --project=style-guide --fully-parallel --shard=${at + 1}/3`,
+      `env WISHEM_E2E_SERVERS=none ${turbo} --env-mode=loose -- --project=style-guide --fully-parallel --shard=${at + 1}/4`,
   )
   const rest = Array.from(
     { length: 8 },
@@ -1264,7 +1264,7 @@ test('--ui runs the long test:ui of workbench-app as shards, and verify needs ea
   const ids = json.parts.filter((part) => part.kind === 'ui').map((part) => part.id)
   assert.deepEqual(
     ids,
-    Array.from({ length: 11 }, (_, at) => `ui:g${at + 1}of11`),
+    Array.from({ length: 12 }, (_, at) => `ui:g${at + 1}of12`),
   )
   assert.equal(verify(world, path, '--packages', APP, '--need', 'test,ui').code, 0)
   cleanup(world)
@@ -1278,12 +1278,12 @@ test('a ui shard that is missing or has another command makes the receipt not va
     writeFileSync(path, JSON.stringify({ ...json, parts }))
     return verify(world, path, '--packages', APP, '--need', 'ui')
   }
-  const missing = check(json.parts.filter((part) => part.id !== 'ui:g7of11'))
+  const missing = check(json.parts.filter((part) => part.id !== 'ui:g7of12'))
   assert.equal(missing.code, 1)
   assert.match(missing.text, /part ui missing or not passed/)
   const other = check(
     json.parts.map((part) =>
-      part.id === 'ui:g11of11' ? { ...part, command: [...part.command.slice(0, -1), '--shard=1/8'] } : part,
+      part.id === 'ui:g11of12' ? { ...part, command: [...part.command.slice(0, -1), '--shard=1/8'] } : part,
     ),
   )
   assert.equal(other.code, 1)
@@ -1300,9 +1300,9 @@ test('a ui shard that runs no test fails the part', async () => {
   const none = { status: 0, output: '@t/w:test:ui: Running 0 tests using 1 worker\n@t/w:test:ui:   2 skipped\n' }
   const world = makeWorld({ withWorkbench: true, script: [0, none] })
   assert.equal(await main(UI_RUN, world.io), 1)
-  assert.match(world.out.join('\n'), /ui:g1of11 \(0 TESTS RAN/)
+  assert.match(world.out.join('\n'), /ui:g1of12 \(0 TESTS RAN/)
   const { path, json } = lastReceipt(world)
-  assert.equal(json.parts.find((part) => part.id === 'ui:g1of11').result, 'zero')
+  assert.equal(json.parts.find((part) => part.id === 'ui:g1of12').result, 'zero')
   assert.equal(verify(world, path, '--packages', APP, '--need', 'ui').code, 1)
   cleanup(world)
 })
@@ -1312,7 +1312,7 @@ test('the tests of a ui shard are counted in the colored output of turbo', async
   const world = makeWorld({ withWorkbench: true, output })
   await main(UI_RUN, world.io)
   const { json } = lastReceipt(world)
-  assert.equal(json.parts.find((part) => part.id === 'ui:g1of11').tests, 8)
+  assert.equal(json.parts.find((part) => part.id === 'ui:g1of12').tests, 8)
   cleanup(world)
 })
 
