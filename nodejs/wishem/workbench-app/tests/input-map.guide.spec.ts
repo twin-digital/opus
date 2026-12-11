@@ -300,6 +300,8 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     await expect(page.locator('body')).toHaveAttribute('data-same-load', 'true')
 
     // Step 4: the focus look, with the same size.
+    // The Run area can scroll at 720 px; the step checks the focus look, not the scroll.
+    await area.scrollIntoViewIfNeeded()
     const before = await area.boundingBox()
     await area.click()
     await expect(area).toBeFocused()
