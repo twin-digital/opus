@@ -3,3 +3,5 @@ T1-M1 | M | empty-label tests assert only a non-empty problem list | deferred | 
 T1-M2 | M | two sibling describe blocks storeInputs in store.test.ts | deferred | follow-up in the minor log
 T1-M3 | M | red run in the report gives only totals | deferred | follow-up in the minor log
 T1-M4 | M | spec scenario wording differs from the real warning text | deferred | follow-up in the minor log
+T2-M1 | M | countText of zero entities and zero assets has no test | deferred | follow-up in the minor log
+T2-M2 | M | label checks are case-sensitive and no test states it | deferred | follow-up in the minor log
