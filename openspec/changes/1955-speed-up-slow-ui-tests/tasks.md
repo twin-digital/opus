@@ -22,7 +22,7 @@ Files: `nodejs/wishem/workbench-app/src/test/style-guide-build.ts` (new), `nodej
 - [x] 2.1 Write `style-guide-build.test.ts` with a fake io: a clean tree with no key file builds and writes the key; a second call with the same key makes no build and logs the `reused` line; a different key builds again; a dirty worktree always builds and writes no key; a failed git gives no key; a failed build gives `failed`, writes no key, and leaves no old key; the fake io sees the exact args `['status', '--porcelain']` and `['rev-parse', 'HEAD^{tree}']`. Run it and record the failing run.
 - [x] 2.2 Write `style-guide-build.ts` as the Interfaces of the design say. Make `browser-server.ts` use it with the real io (git, the key file in `dist-style-guide/`, `pnpm exec vite build --mode style-guide`). Run the test until it passes.
 - [x] 2.3 Update the README section of the browser server: step 1 says when the build is reused. Add the patch changeset `.changeset/1955-style-guide-build-reuse.md` for `@thrashplay/wishem-workbench-app`.
-- [ ] 2.4 Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with a turbo filter. With the one UI test run, run step 3 of "The test guide" two times in a clean worktree (commit first) and record the `reused` line.
+- [x] 2.4 Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with a turbo filter. With the one UI test run, run step 3 of "The test guide" two times in a clean worktree (commit first) and record the `reused` line.
 
 ## Task 3: Fewer style-guide shards
 
@@ -42,7 +42,7 @@ Read: design.md "Context", D4, "Rules of the tests", "Package Impact"
 
 Files: `nodejs/wishem/workbench-app/tests/link-retry.spec.ts`, `nodejs/wishem/workbench-app/tests/tasks.motion.guide.spec.ts`, `.changeset/1955-faster-ui-specs.md`
 
-- [ ] 4.1 With the one UI test run, run `link-retry.spec.ts` and `tasks.motion.guide.spec.ts` (narrow runs) and record the time of each test.
+- [x] 4.1 With the one UI test run, run `link-retry.spec.ts` and `tasks.motion.guide.spec.ts` (narrow runs) and record the time of each test.
 - [ ] 4.2 Change `link-retry.spec.ts` as D4 says. Show the failing run with a route that never connects the second socket, then put the route back. Run it 5 times (3 plain, 2 under load) and record the times.
 - [ ] 4.3 Change `tasks.motion.guide.spec.ts` as D4 says. Show the failing run with one condition changed so that it is false, then put it back. Run it 5 times (3 plain, 2 under load) and record the times.
 - [x] 4.4 Add the patch changeset `.changeset/1955-faster-ui-specs.md` for `@thrashplay/wishem-workbench-app`. Run typecheck and lint of the package.
