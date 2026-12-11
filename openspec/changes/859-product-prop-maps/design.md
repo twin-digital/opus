@@ -133,9 +133,7 @@ The expected results are the results after the change.
 
 ### Step 1: the generator option
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-renderer-react exec vitest run src/view-types.test.ts -t "types false"`
-
-Result: the tests of `types: false` pass. Automated in `renderer-react/src/view-types.test.ts`.
+1. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-renderer-react exec vitest run src/view-types.test.ts -t "types false"`. Result: the tests of `types: false` pass. Automated in `renderer-react/src/view-types.test.ts`.
 
 ### Step 2: the start script with --product-views
 
@@ -146,16 +144,16 @@ D=$(mktemp -d) && cp -r nodejs/wishem/sample-product/{model,scripts,views} "$D"/
 pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views/react" --port 0 --hub-port 0
 ```
 
-1. Write `{ "kind": "react", "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d" }` (the type `Counter`) to `$D/views/react/Hero.view.json`. Result: the terminal shows `wishem: product: changed Hero.view.json: added count`. The file holds the prop map of the field `count`, with an indent of two spaces. `ls "$D/views/react"` shows no `.view.gen.ts` file.
-2. Write a sidecar `Ghost.view.json` with the component type `ct_00000000-0000-4000-8000-000000000000`. Result: the warning line of D1 with the prefix `wishem: product: `, and the file does not change.
-3. Copy the definition file of `Counter` (`ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d.json`) to `$D/model/definitions/ct_00000000-0000-4000-8000-000000000000.json`, with that ID as its `id` and a new field ID. Result: `Ghost.view.json` gets its prop map with no restart.
-4. Stop with Ctrl+C and start again. Result: no line names `Hero.view.json` or `Ghost.view.json`, and the files do not change.
+2. Write `{ "kind": "react", "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d" }` (the type `Counter`) to `$D/views/react/Hero.view.json`. Result: the terminal shows `wishem: product: changed Hero.view.json: added count`. The file holds the prop map of the field `count`, with an indent of two spaces. `ls "$D/views/react"` shows no `.view.gen.ts` file.
+3. Write a sidecar `Ghost.view.json` with the component type `ct_00000000-0000-4000-8000-000000000000`. Result: the warning line of D1 with the prefix `wishem: product: `, and the file does not change.
+4. Copy the definition file of `Counter` (`ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d.json`) to `$D/model/definitions/ct_00000000-0000-4000-8000-000000000000.json`, with that ID as its `id` and a new field ID. Result: `Ghost.view.json` gets its prop map with no restart.
+5. Stop with Ctrl+C and start again. Result: no line names `Hero.view.json` or `Ghost.view.json`, and the files do not change.
 
 Automated in `workbench-app/src/start.test.ts` ("the prop maps of the product views").
 
 ### Step 3: the installed workbench
 
-Make a project with `wishem new` and start it with `wishem workbench --port 0 --hub-port 0`. Write `product/views/react/Picture.view.json` with the kind `react` and the component type `Image` of the project, with no `props`. Result: the terminal shows `wishem: product: changed Picture.view.json` with the props of the fields of `Image`, the file holds the prop map, and no file in the folder of the installed workbench changed. Automated in `workbench-archive/tests/project.guide.test.ts` (a new step).
+6. Make a project with `wishem new` and start it with `wishem workbench --port 0 --hub-port 0`. Write `product/views/react/Picture.view.json` with the kind `react` and the component type `Image` of the project, with no `props`. Result: the terminal shows `wishem: product: changed Picture.view.json` with the props of the fields of `Image`, the file holds the prop map, and no file in the folder of the installed workbench changed. Automated in `workbench-archive/tests/project.guide.test.ts` (a new step).
 
 ## Risks / Trade-offs
 
