@@ -93,6 +93,26 @@ A report with an `answer` that is not a `WishAnswer` gives the problem `The repo
 
 The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gives the reason `invalid` and the problem `A wish runs. Stop it or wait for its reply.` After the end, the entry has the status `done`, the tool names, `changes`, and the `reply`.
 
+## The change list and the change runner
+
+`createChangeList()` makes the model subsystem `changes`. The part holds `last` (the last change step that no wish made: `seq`, `first`, `source`, and `items`) and `undo` (the pending or last undo: `seq`, `step`, `status`, and optional `problem` and `rewind`). `lastStep` (see `src/changes/last-step.ts`) finds the step in the live inputs. The part `changes` is separate from the part `agent`.
+
+| Input            | Payload                                                                               | Effect                                                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changes/undo`   | `seq` (the `seq` of `last`)                                                           | Sets `undo` to `{ seq, step, status: 'pending' }`. The input is refused when `seq` is not an integer, when the part has no `last`, when `seq` is not the `seq` of `last`, or when an undo is pending. |
+| `changes/report` | `{ kind: 'last', last? }` or `{ kind: 'undo', seq, step, status, problem?, rewind? }` | Sets `last`, or sets `undo` with no check against the current `undo`. Only the source `change-runner` can send it.                                                                                    |
+
+`changesInputs` makes each input. A refused input changes nothing.
+
+`attachChangeUndo({ hub, log })` attaches the input `change-runner` and the output `change-runner-reader`. After each applied input, it computes `lastStep` and sends `changes/report` when the step differs from `last`. It does the same one time at the attach. For a pending `changes/undo`, it checks the wish list and the step again, sends `hub/rewind` to `first - 1`, and reports `done` with `step` and `rewind`. It reports `refused` with these problems:
+
+- `Stop the wish before you undo a change.` An entry of the part `agent` runs or stops.
+- `The last change is not the same now.` The step differs from `undo.step`.
+- The problems of the hub, when the hub refuses the rewind.
+- `The workbench restarted.` The part holds a pending undo at the attach.
+
+`close()` ends the chain, and the runner sends no input after it. The terminal line is `wishem: changes: undid the change <seq>`.
+
 ## The agent subsystem
 
 `attachAgent({ hub, tools, adapter })` attaches the input `agent-runner` and the output `agent-runner-reader` to the hub. It gives each accepted `agent/wish` to the adapter and reports the result with `agent/report`. Only this subsystem reports. The options `timeoutMs` (default 15 minutes), `approvalLimitMs` (default `APPROVAL_LIMIT_MS`, 10 minutes), and `log` (default `console.log`) are optional. `close()` stops the running wish, waits for the adapter, and sends no input.
