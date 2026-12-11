@@ -44,5 +44,6 @@ Decomposition: 4 tasks, and no part that can merge alone and gives the person a 
 
 - 2026-12-11: apply starts. Vitest workers 4. No UI test run by the sublead: each `test:ui` step is "not run: UI run" (the gate runner runs them).
 
-| Task | Status | Commit | Notes |
-| --- | --- | --- | --- |
+| Task | Status                                 | Commit  | Notes                                                                                    |
+| ---- | -------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| 1    | done (review T1-I1 fixed, re-review 0) | pending | 1.3 baselines components-structure-{light,dark} and the new narrow test: not run: UI run |

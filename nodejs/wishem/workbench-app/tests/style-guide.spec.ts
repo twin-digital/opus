@@ -9,6 +9,7 @@ const groups = [
   'forms',
   'panels',
   'product',
+  'structure',
   'assets',
   'long-lists',
   'run',
@@ -157,6 +158,13 @@ test('the narrow view of a task wraps, keeps Stop in view, and needs no horizont
   const [outer, inner] = [await column.boundingBox(limit), await stop.boundingBox(limit)]
   expect(outer?.width).toBe(320)
   expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual((outer?.x ?? 0) + 320)
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
+test('the narrow remove check is 390 pixels wide and needs no horizontal scroll', async ({ page }) => {
+  const column = page.getByTestId('components-structure-light').getByTestId('remove-check-narrow')
+  const limit = { timeout: SPECIMEN_MS }
+  expect((await column.boundingBox(limit))?.width).toBe(390)
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
