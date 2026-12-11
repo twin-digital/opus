@@ -31,7 +31,7 @@ With no `--commit`, the commit SHALL be `origin/main` after `git fetch origin ma
 
 ### Requirement: The arguments of a pin
 
-The trial name SHALL match `^[a-z0-9]+(-[a-z0-9]+)*$` and have at most 40 characters. The folder SHALL be an absolute path. A bad argument SHALL give one error line, the usage, and exit code 2, before any step. A folder that exists and is not empty SHALL give `trial-pin: <folder> exists and is not empty` and exit code 1, before any step.
+The trial name SHALL match `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` and have at most 40 characters. The folder SHALL be an absolute path. A bad argument SHALL give one error line, the usage, and exit code 2, before any step. A folder that exists and is not empty SHALL give `trial-pin: <folder> exists and is not empty` and exit code 1, before any step.
 
 #### Scenario: A trial name with a capital letter
 
@@ -49,12 +49,21 @@ The pin SHALL build each package of `@thrashplay/wishem...` with one call of `he
 
 ### Requirement: A pin leaves no temporary state
 
-The pin SHALL build in a temporary detached git worktree outside the repository, and SHALL write into a staging folder next to the folder. On each end (a pass, a fault, `SIGINT`, or `SIGTERM`), the pin SHALL remove the temporary worktree (and its entry in `git worktree list`) and the temporary folders. On a fault or a signal, the folder of the pin SHALL not exist, or stay empty when it was empty, and the pin SHALL create no tag.
+The pin SHALL build in a temporary detached git worktree in `.claude/worktrees/` of the main checkout of the repository, which git ignores, with the pnpm store of the repository, and SHALL write into a staging folder next to the folder. On each end (a pass, a fault, `SIGINT`, or `SIGTERM`), the pin SHALL remove the temporary worktree (and its entry in `git worktree list`) and the temporary folders.
 
 #### Scenario: The install fails
 
 - **WHEN** `npm install` of the archive ends with exit code 1
 - **THEN** the pin prints `trial-pin: install failed (exit 1)`, ends with exit code 1, creates no tag, and leaves no temporary worktree, no staging folder, and no file in the folder
+
+### Requirement: A failed pin leaves no state
+
+On a fault or a signal, the folder of the pin SHALL not exist, or stay empty when it was empty, and the pin SHALL create no tag. A tag that existed on the commit of the pin before the pin SHALL stay.
+
+#### Scenario: A signal before the install
+
+- **WHEN** the pin gets `SIGTERM` after the build worktree exists
+- **THEN** the folder does not exist, the tag does not exist, and the exit code is 143
 
 ### Requirement: Check a pin
 

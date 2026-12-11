@@ -17,13 +17,13 @@
 **Non-Goals:**
 
 - No push of the tag. No change to `write-archive.ts` or to the launcher.
-- No release of the archive. No change to the art judge or the run report.
+- No release of the archive. No change to the art judge or the run report (#2064).
 
 ## Decisions
 
 ### D1 The place and the command
 
-`src/trial-pin.ts` holds `pinTrial` and `checkPin`. `src/index.ts` exports them. `scripts/trial-pin.ts` is the CLI, and the package script is `"trial-pin": "node scripts/trial-pin.ts"`. The repository root is `git rev-parse --show-toplevel` from the folder of the script. The folder of the pin must be absolute, because `pnpm --filter` runs the script in the package folder.
+`src/trial-pin.ts` holds `pinTrial` and `checkPin`. `src/index.ts` exports them. `scripts/trial-pin.ts` is the CLI, and the package script is `"trial-pin": "node scripts/trial-pin.ts"`. The repository root is `git rev-parse --show-toplevel` from the folder of the script. When the environment variable `WISHEM_TRIAL_PIN_REPO` is set, the CLI uses its value as the repository root. Only the tests set it. The usage does not name it. The folder of the pin must be absolute, because `pnpm --filter` runs the script in the package folder.
 
 ```
 usage: trial-pin pin <trial> --out <folder> [--commit <ref>]
@@ -40,16 +40,16 @@ Alternative: a script in `workbench-archive`. Rejected: the pin serves only the 
 
 ### D3 The steps of `pinTrial`
 
-1. Check the arguments (exit 2) and the folder (exit 1 when it exists and is not empty).
+1. Check the arguments (exit 2; the trial name matches `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`) and the folder (exit 1 when it exists and is not empty).
 2. Commit: with no `--commit`, run `git fetch origin main` and use `origin/main`. Resolve with `git rev-parse --verify <ref>^{commit}`. A ref that does not resolve gives `trial-pin: <ref> is not a commit` and exit 1.
 3. Tag check: `git rev-parse --verify --quiet refs/tags/<tag>^{commit}`. On a different commit, stop (spec). On the same commit, keep the tag and skip step 9.
-4. Temporary folder `mkdtemp(<tmpdir>/wishem-trial-pin-)`. `git worktree add --detach <tmp>/src <commit>`. Then `pnpm install --frozen-lockfile --prefer-offline` in `<tmp>/src` (no slot).
-5. Package list: `pnpm exec turbo run build --filter=@thrashplay/wishem... --dry=json` in `<tmp>/src`. Read `tasks[].package`, `tasks[].taskId`, and `tasks[].dependencies`. Order the build tasks so that each dependency is first.
-6. For each package: `node <heavy> pnpm exec turbo run build --filter=<package> --only` in `<tmp>/src` (D4).
-7. Staging folder `<out>.pin-<8 hex>`. `node <heavy> node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version <version> --out <staging>` in `<tmp>/src` (D4).
+4. Build worktree. `<main>` is the parent folder of `git rev-parse --path-format=absolute --git-common-dir` in the repository (the main checkout, also when the script runs in a linked worktree). `<build>` is `<main>/.claude/worktrees/trial-pin-<8 hex>`. Run `git check-ignore -q .claude/worktrees/trial-pin-<8 hex>` in `<main>`; exit not 0 gives `trial-pin: <build> is not ignored by git` and exit 1 (reason `build`), before any write. `git worktree add --detach <build> <commit>`. Run `pnpm store path` in `<main>` and in `<build>` (no slot); two different paths give `trial-pin: the build tree uses the pnpm store <b>, not <a>` and exit 1. Then `pnpm install --frozen-lockfile --prefer-offline` in `<build>` with `HUSKY=0` in its env (no slot).
+5. Package list: `pnpm exec turbo run build --filter=@thrashplay/wishem... --dry=json` in `<build>`. Read `tasks[].package`, `tasks[].taskId`, and `tasks[].dependencies`. Order the build tasks so that each dependency is first.
+6. For each package: `node <heavy> pnpm exec turbo run build --filter=<package> --only` in `<build>` (D4).
+7. Staging folder `<out>.pin-<8 hex>`. `node <heavy> node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version <version> --out <staging>` in `<build>` (D4).
 8. `npm install --prefix <staging> --no-audit --no-fund <staging>/<archive>`. A fault gives `trial-pin: install failed (exit <code>)`.
 9. `git tag -a <tag> -m "Wishem trial <trial>" <commit>` in the repository.
-10. Write `<staging>/trial-pin.json` (D5) with the flag `wx`. Rename the staging folder to `<out>` (remove an empty `<out>` first).
+10. Take `builtAt` from `now()` after step 9. Write `<staging>/trial-pin.json` (D5) with the flag `wx`. Rename the staging folder to `<out>` (remove an empty `<out>` first).
 11. Print `trial-pin: <trial> <commit> <sha256 of trial-pin.json>`.
 
 `<heavy>` is `nodejs/wishem/docs/flow-scripts/heavy.mjs` of the repository that runs the script (not of the build tree), so the slots are the slots of the machine.
@@ -73,7 +73,7 @@ Alternative: a script in `workbench-archive`. Rejected: the pin serves only the 
 }
 ```
 
-The JSON is written with two spaces and a final newline. The pin SHA that the art judge and the run report record is the `commit` field. The line of the pin and of the check also gives the sha256 of the file.
+The JSON is written with two spaces and a final newline. The `commit` field is the SHA of the pin. The line of the pin and of the check also gives the sha256 of the file.
 
 ### D6 `checkPin`
 
@@ -90,11 +90,13 @@ The JSON is written with two spaces and a final newline. The pin SHA that the ar
 
 ### D7 The cleanup
 
-`pinTrial` holds its temporary folder, its worktree, its staging folder, and whether it made the tag. A `finally` block runs `git worktree remove --force <tmp>/src`, `git worktree prune`, and removes `<tmp>` and (on a fault) the staging folder, and the tag when the pin made it and did not finish. The CLI listens for `SIGINT` and `SIGTERM`: it aborts the `AbortSignal` of `pinTrial`, which kills the running child, waits for the cleanup, and ends with exit code 130 or 143. Each child runs with `spawn` (no shell) and the signal.
+`pinTrial` holds its build worktree, its staging folder, and whether it made the tag. A `finally` block runs `git worktree remove --force <build>` (and `git worktree prune` only when that remove fails), and removes (on a fault) the staging folder, and the tag when the pin made it and did not finish. The CLI listens for `SIGINT` and `SIGTERM`: it aborts the `AbortSignal` of `pinTrial`, which kills the running child, waits for the cleanup, and ends with exit code 130 or 143. Each child runs with `spawn` (no shell) and the signal. When `hold` is set, `pinTrial` writes the file `hold` after `git worktree add` and before `pnpm install`, and then waits for the abort of its signal. Only a test sets it: the CLI passes the value of `WISHEM_TRIAL_PIN_HOLD`.
 
 ### D8 Testability
 
 `pinTrial` and `checkPin` take `run?: Runner` (default: `spawn` with the abort signal, which collects stdout and stderr) and `heavy?: string`. The unit tests use a real temporary git repository (`git init`, one commit, a bare `origin`) and a runner that runs `git` for real and fakes `pnpm`, `node <heavy>`, and `npm`: the fake archive step writes a small file, and the fake install writes `node_modules/@thrashplay/wishem/package.json` and a `bin/wishem.js` that prints the usage of the launcher. Each test removes its temporary folders in `afterEach`, also on a failure.
+
+Margin rule. Each wait on a child process has its own time limit, and each limit is less than the timeout of the test: a real `git` call 10 s (expected below 1 s), a run of `node scripts/trial-pin.ts` 20 s (expected below 3 s), a wait for a marker file 10 s; the timeout of each test is 60 s. `afterEach` sends SIGKILL to each child of the test that is still alive and waits for its exit (limit 5 s), then runs `git worktree remove --force` for each test worktree and removes the temporary folders, also on a failure.
 
 ## Interfaces
 
@@ -109,7 +111,7 @@ export interface CommandResult {
 export type Runner = (
   command: string,
   args: readonly string[],
-  options: { cwd: string; signal?: AbortSignal },
+  options: { cwd: string; signal?: AbortSignal; env?: NodeJS.ProcessEnv },
 ) => Promise<CommandResult>
 
 export interface TrialPin {
@@ -136,6 +138,7 @@ export interface PinOptions {
   heavy?: string
   run?: Runner
   signal?: AbortSignal
+  hold?: string
   now?: () => Date
   log?: (line: string) => void
 }
@@ -189,10 +192,10 @@ From the root of a worktree at the commit of the change, with `T=$(mktemp -d)`:
 2. `pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check $T/pin` → exit 0, `trial-pin: ok ...` with the same values.
 3. `pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy $T/copy`, then `$T/pin/node_modules/.bin/wishem actions $T/copy` → exit 1 with `has no session log` (the subcommand exists).
 4. Append one byte to `$T/pin/<archive>`. Run step 2 again → exit 1 with `has sha256`.
-5. `git worktree list` has no `wishem-trial-pin-` entry. Clean up: `git tag -d wishem/trial/gate-check-<n>` and remove `$T`.
+5. `git worktree list` has no `trial-pin-` entry, and `.claude/worktrees/` of the main checkout has no `trial-pin-` folder. Clean up: `git tag -d wishem/trial/gate-check-<n>` and remove `$T`.
 
 ## Risks / Trade-offs
 
 - [A full build of `@thrashplay/wishem...` in a fresh tree takes many heavy calls] → One package for each call keeps each call below 140 seconds. The turbo cache of the build tree is empty, so a pin takes about 15 to 40 minutes.
-- [`--prefer-offline` install needs the pnpm store of the machine] → It falls back to the network.
+- [The install needs the pnpm store of the repository] → The build worktree is in `.claude/worktrees/` of the main checkout, on the file system of the repository store; the pin stops when the two store paths differ.
 - [The tag is local until the lead pushes it] → The guide says to push it, and `check` reads the local tag.

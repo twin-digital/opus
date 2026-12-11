@@ -32,4 +32,5 @@ None.
 
 - `nodejs/wishem/trial-game`: new `src/trial-pin.ts`, `scripts/trial-pin.ts`, tests, the package script `trial-pin`, and two sections of `README.md`.
 - No new package and no new dependency between packages. No change to `@thrashplay/wishem` (`workbench-archive`).
-- Out of scope: the page driver (#2058) and the scale of the trial game (#2057). The art judge and the run report read `trial-pin.json`, but this change does not change them.
+- The row `trial-game` of the architecture document and the bullet `trial-game` of `nodejs/wishem/CLAUDE.md`.
+- Out of scope: the page driver (#2058) and the scale of the trial game (#2057). The record of the pin in the art judge result and in the run report is issue #2064.
