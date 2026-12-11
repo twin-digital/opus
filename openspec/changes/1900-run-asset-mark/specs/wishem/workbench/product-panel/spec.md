@@ -1,3 +1,48 @@
+## MODIFIED Requirements
+
+### Requirement: The assets section shows its last assets
+
+When the model of the panel holds more than `LIST_LIMIT` (8) assets, the assets section SHALL show the last 8 assets in the order of the model. A line above the items SHALL show the text `<shown> of <count> shown` and the button `Show all <count>`. With 8 assets or fewer, the section SHALL show each asset and no such line. The header SHALL show the number of all assets of the model, plus the run-only assets in the run mode. The run-only assets count as the last items of the list.
+
+#### Scenario: Twenty-three assets
+
+- **WHEN** the workbench model holds 23 assets, and the designer selects `Workbench (tools)`
+- **THEN** the section shows the assets 16 to 23, the header number `23`, the text `8 of 23 shown`, and the button `Show all 23`
+
+#### Scenario: Eight assets
+
+- **WHEN** the model of the panel holds 8 assets
+- **THEN** the section shows the 8 items, and no count text and no button `Show all`
+
+#### Scenario: Nine assets
+
+- **WHEN** the model of the panel holds 9 assets
+- **THEN** the section shows the assets 2 to 9, the text `8 of 9 shown`, and the button `Show all 9`
+
+#### Scenario: A new asset of a long model
+
+- **WHEN** the section shows the last 8 of 23 assets, and a client of the link sends `store/add-asset` for a new asset
+- **THEN** the section shows the new asset last, the first of the 8 earlier shown assets goes out of view, and the text is `8 of 24 shown`, with no reload
+
+#### Scenario: A run-only asset in a long list
+
+- **WHEN** the model holds 8 assets and the run adds `glow`
+- **THEN** the section shows the assets 2 to 8 and `glow`, the text `8 of 9 shown`, and the button `Show all 9`
+
+### Requirement: A click on an asset selects it
+
+A click on an item of the assets section, or Enter or Space while the item has the focus, SHALL select its asset, except an item of a run-only asset (see "A run-only asset cannot be selected"). The item of the selected asset SHALL be marked as selected. A second selection of the same asset SHALL keep it selected. A selection SHALL send no input.
+
+#### Scenario: A click on the row
+
+- **WHEN** the designer clicks the item `ring` of the assets section
+- **THEN** the item `ring` is marked as selected, the inspector shows the asset `ring`, and the hub records no input
+
+#### Scenario: Enter on the row
+
+- **WHEN** the item `ring` has the focus, and the designer presses Enter
+- **THEN** the item `ring` is marked as selected, and the focus stays on it
+
 ## ADDED Requirements
 
 ### Requirement: The assets section shows the run-only assets during a run

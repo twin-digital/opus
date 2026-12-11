@@ -27,6 +27,7 @@ None.
 ### Modified Capabilities
 
 - `wishem/workbench/product-panel`: the assets section shows the run-only assets with a mark during a run.
+- `wishem/design-system/component-catalog`: the asset list shows the badge `Added in run`, and a run-only option is not selected by Enter, Space, or a click.
 
 ## Impact
 
