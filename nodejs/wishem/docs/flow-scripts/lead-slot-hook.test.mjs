@@ -123,3 +123,44 @@ test('the script blocks with the stub agents-lib of the state folder', () => {
   assert.ok(out.reason.endsWith(briefHead()))
   assert.match(rows(state)[1], /,lead-slot-hook,stop,"2 implementation slot/)
 })
+
+const limitsWith = (state, caps) =>
+  writeFileSync(join(state, 'control/limits.json'), JSON.stringify({ caps, pace: {} }))
+const agentsOf = (work, fable, other) => ({
+  work: Array(work).fill(1),
+  fable: Array(fable).fill(1),
+  other: Array(other).fill(1),
+})
+
+test('free implementer slots and a full total give no block and no row', async () => {
+  const state = fresh()
+  limitsWith(state, { implementers: 4, total: 6, fableSlots: 2 })
+  const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => agentsOf(3, 2, 1) })
+  assert.equal(await hook({}, deps(state, { lib: full })), null)
+  assert.equal(rows(state).length, 0)
+  assert.equal(read(state, 'lead-stops.csv'), '')
+})
+
+test('free implementer slots and room in the total block', async () => {
+  const state = fresh()
+  limitsWith(state, { implementers: 4, total: 7, fableSlots: 2 })
+  const room = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => agentsOf(3, 2, 1) })
+  const out = await hook({}, deps(state, { lib: room }))
+  assert.equal(out.decision, 'block')
+  assert.ok(out.reason.startsWith('1 implementation slot(s) are free (3 of 4'))
+})
+
+test('a free Fable slot and a full total give no block', async () => {
+  const state = fresh()
+  limitsWith(state, { implementers: 4, total: 6, fableSlots: 2 })
+  const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => agentsOf(4, 1, 1) })
+  assert.equal(await hook({}, deps(state, { lib: full })), null)
+  assert.equal(rows(state).length, 0)
+})
+
+test('the total room limits the free count', () => {
+  const slotView = () => agentsOf(1, 1, 1)
+  const slots = freeSlots({ agents: [], caps: { implementers: 4, total: 5 }, soft: {}, slotView })
+  assert.equal(slots.free, 2)
+  assert.equal(freeSlots({ agents: [], caps: { implementers: 4, total: 3 }, soft: {}, slotView }).free, 0)
+})

@@ -1,0 +1,5 @@
+#2005 lead-slot-hook total check.
+Tests first: 3 of 4 new tests failed before the code (full total blocked; free count 3 not 2).
+Code: freeSlots caps free with caps.total minus (work + fable + other).
+Result: node --test lead-slot-hook.test.mjs: 3 plain runs and 2 loaded runs, each pass 14 fail 0.
+Gap: the hook has no block for a free Fable slot. A free Fable slot alone does not block, with or without room in the total.
