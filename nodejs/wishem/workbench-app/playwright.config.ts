@@ -441,6 +441,15 @@ const config = defineConfig({
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
+    {
+      name: 'structure',
+      testMatch: 'structure.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
   ],
 })
 
