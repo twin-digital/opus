@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-workbench-app",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "The Wishem workbench application: the page and the style guide.",
   "type": "module",
   "scripts": {
@@ -16,7 +16,6 @@
     "style-guide": "vite --open /style-guide.html",
     "test": "opus-test",
     "test:ui": "node scripts/browser-server.ts playwright test",
-    "test:ui:update": "node scripts/browser-server.ts playwright test --update-snapshots",
     "test:watch": "opus-test-watch",
     "typecheck": "tsc --noEmit"
   },

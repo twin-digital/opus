@@ -1,5 +1,107 @@
 # @thrashplay/wishem-agent
 
+## 0.5.0
+
+### Minor Changes
+
+- 22aa4fd: Add the guide topic `generators`: the pattern of a generator and a complete image generator.
+- d792cd6: The tools `addField` and `addComponentType` take the key `smooth` for a new `number` field.
+- e0d829a: The tool `readGame` reads the game that the designer plays: its time, the values of listed components, its held fault, and its waiting scripts. The option `game` of `startToolServer` gives the reader of the game.
+- 3311ae3: The run of a play-test moves to `construct-manager` as `runPlayTest`. The tool `playTest` calls it.
+- 3311ae3: The agent has the tools `keepPlayTest`, `listPlayTests`, `readPlayTest`, and `removePlayTest`. A kept play-test is a file of the product that one undo of the wish removes.
+- 3311ae3: Add the tool `runPlayTests`, which runs the kept play-tests of the product.
+- 3311ae3: The system prompt names the five kept play-test tools.
+- a03146d: The agent tools `readInputMap`, `checkInputMap`, and `writeInputMap` read, check, and write an input map of the product. The check of a script gives the names of its handlers.
+- 4a116c3: The guide topic `script-api` gives the lookup `assetComponent`.
+- 4a116c3: The select step of the guide topic `generators` pushes each shared field of the candidate image, such as `prompt`, into the product image.
+- 0280cab: The topic `view-api` has the section "The toolkit of a workbench view", and its workbench view examples use the toolkit.
+- 0280cab: The system prompt tells the agent to write each view of the target `workbench` with the toolkit `@thrashplay/wishem-ui`.
+- 5c1c974: Add the batch size, the list setting, and the select step `Latest` to the guide topic `generators`.
+- 80ea38b: The agent has the guide topic `image-filters`, with an example of a snap step, a fill step, and a select step.
+
+### Patch Changes
+
+- fc7daed: A workbench script, and the check of the product scripts, read only the packages of their side.
+- 22aa4fd: The system prompt tells the agent to read the topic `generators` before it builds a generator.
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: The guide gives the key `smooth` of a `number` field and the value that a view gets for it.
+- 7df1742: The guide topic of the script API describes the wait of a script whose prop map names a missing field.
+- 3311ae3: The code part has the role `tests` (`tests/<name>.playtest.json`).
+- a03146d: The guide and the system prompt tell the agent to put the keys of the player into an input map.
+- 5875dff: The check of a script reports an import that reaches a `node_modules` folder in the scripts folder, a link in the scripts folder, and a value import of a `.js` file with a `.ts` file beside it.
+- c28a206: The check of a script reports a value import or a `require` in a helper file when Node.js cannot load the path, and a `require` that loads a different file from the file whose types the check reads.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- 2dbc939: The check of a script gives no "Cannot find module" problem for a `require` in a JavaScript helper file that Node.js loads.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- 857b47f: Updated for the restart fixes of the workbench script process.
+- a4196b9: The guide topic `image-filters` agrees with the topic `generators`. The select step writes `bytes`, and the generator writes its own list.
+- 3601685: fix(wishem): remove the package callout after an install with a restart and a rewind
+- 0280cab: The view example of the topic generators in the guide uses the toolkit of a workbench view.
+- eaf68d2: Save the prompt of the generator view on Enter and on blur.
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 8f53cb9: The guide topic `image-filters` records that PixelLab gives a transparent background. The test guide of the milestone Static sprite pipeline shows the sample pipeline.
+- 6e830b6: The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start. `call-tools.ts` waits 40 seconds for an input of a construct.
+- 8fddd46: A restart of `play` clears a `reloadError` when the scripts equal the version of the part `update`.
+- 0f0c029: The example select step of the guide topic `generators` copies each shared field of each type. The topic limits the pushed fields to those whose values the target accepts. The topic `script-api` tells a script to keep its list in its own field.
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [c795ff8]
+- Updated dependencies [4a116c3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [9cf517c]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [857b47f]
+- Updated dependencies [857b47f]
+- Updated dependencies [a988acb]
+- Updated dependencies [a99ad21]
+- Updated dependencies [3601685]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [6e830b6]
+- Updated dependencies [2f5a237]
+- Updated dependencies [8fddd46]
+- Updated dependencies [fa1baf8]
+- Updated dependencies [ac8de5a]
+- Updated dependencies [ba39647]
+  - @thrashplay/wishem-scripts@0.5.0
+  - @thrashplay/wishem-construct-manager@0.5.0
+  - @thrashplay/wishem-renderer-react@0.4.0
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes

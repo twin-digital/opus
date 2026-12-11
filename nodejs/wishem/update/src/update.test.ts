@@ -122,6 +122,7 @@ describe('createUpdate: the store', () => {
       'product/add-asset',
       'product/remove-asset',
       'product/set-asset-enabled',
+      'product/set-asset-name',
       'product/add-component-type',
       'product/remove-component-type',
       'product/add-field',

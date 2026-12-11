@@ -1,5 +1,220 @@
 # @thrashplay/wishem
 
+## 0.5.0
+
+### Minor Changes
+
+- e0d829a: With `--product`, the workbench gives the tool server a reader of the product construct `play`, so the tool `readGame` reads the game that the designer plays. The object of `startWorkbench` has `hub`. An item `input` of a calls file of `call-tools.ts` sends an input to the workbench construct.
+- 3311ae3: The installed command `wishem test [<folder>]` runs the kept play-tests of a project.
+- 3311ae3: `wishem new` makes `product/tests/`.
+- 3311ae3: `wishem workbench` makes `product/tests/` when it does not exist and gives it to the workbench.
+
+### Patch Changes
+
+- fc7daed: A workbench script, and the check of the product scripts, read only the packages of their side.
+- fc7daed: The workbench scripts start again after an install, at the next load of the scripts.
+- 22aa4fd: Take the guide topic `generators` of `@thrashplay/wishem-agent` and the changes of `@thrashplay/wishem-workbench-app`.
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- 7df1742: A script whose prop map names a missing field waits in place of a fault.
+- a03146d: The agent tools `readInputMap`, `checkInputMap`, and `writeInputMap` read, check, and write an input map of the product. The check of a script gives the names of its handlers.
+- a03146d: The stage takes the keys of the input maps of the product while it has the focus. It shows a note for an input map that is not correct.
+- a03146d: The page of a product build takes the keys of the input maps of the product after `Start`. `wishem build` refuses an input map that is not correct.
+- 5875dff: Use the script check of `@thrashplay/wishem-agent` that reports package copies and links in the scripts folder.
+- c795ff8: The terminal line of a write into a component of an asset shows the field label.
+- c28a206: The check of a script reports a value import or a `require` in a helper file when Node.js cannot load the path, and a `require` that loads a different file from the file whose types the check reads.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 4a116c3: Use the updated guide topics of `@thrashplay/wishem-agent`.
+- 4a116c3: Take the changes of `@thrashplay/wishem-workbench-app`.
+- 0691377: The bundled workbench starts `play` again to load a new product package. A product script cannot read `node_modules/.pnpm/lock.yaml`.
+- 4536d71: A product view that throws shows an error box on the stage, and the rest of the workbench page stays usable.
+- 2dbc939: The check of a script gives no "Cannot find module" problem for a `require` in a JavaScript helper file that Node.js loads.
+- cce8dd0: The stage draws a repaired product view, also after a repair of a component module that the view imports, and the workbench page does not load again.
+- 9cf517c: A view that throws shows an error box in its place on the product page and on the React page.
+- 6ffb39c: Add a browser test: a workbench project view that throws on the first load draws again after its repair.
+- 37bc1b1: The stage is a closed area: a positioned element of a product view stays inside the stage frame.
+- f269512: Update the dependency on workbench-app for the problems panel.
+- f1d770c: The select `Model` has the options `Game` and `Workbench (tools)`. The product panel shows a warning while it shows the entities of the workbench.
+- 16e8038: A text field of the product panel that does not have the focus shows the value of the model, and names the text that is not saved.
+- 857b47f: Updated for the restart fixes of the workbench script process.
+- a4196b9: The guide topic `image-filters` agrees with the topic `generators`. The select step writes `bytes`, and the generator writes its own list.
+- a988acb: A save of a workbench script loads each changed package version, and the callout `New versions` then removes the workbench entries.
+- 410af75: After a rejection, a check box and a select of the product panel show the value of the model. The alert of a refused text escapes each quote and backslash.
+- 7cc89a5: In the product panel, a check box and a select of a field keep the focus after a change.
+- a99ad21: A screen reader reads the view error of the React page. Each guard of a view shows its own error box.
+- 3601685: fix(wishem): remove the package callout after an install with a restart and a rewind
+- 0280cab: Take the guide topics of `@thrashplay/wishem-agent` and the changes of `@thrashplay/wishem-workbench-app`.
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 5c1c974: Update the dependencies for the batch and the list of the example generator.
+- 80ea38b: A task can call `eachImage` to run a step on each image of a list.
+- 6e830b6: The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start. `call-tools.ts` waits 40 seconds for an input of a construct.
+- 958804a: fix(wishem): the list step of a UI test run ends with an error after 30 seconds
+- 753dbe5: A UI test run of a file or a title starts only the e2e servers of the selected tests.
+- 8fddd46: A restart of `play` clears a `reloadError` when the scripts equal the version of the part `update`.
+- 612ca27: The run bar and the stage show `Stopped` before the first run and after Stop.
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [22aa4fd]
+- Updated dependencies [22aa4fd]
+- Updated dependencies [22aa4fd]
+- Updated dependencies [22aa4fd]
+- Updated dependencies [22aa4fd]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [e0d829a]
+- Updated dependencies [e0d829a]
+- Updated dependencies [e0d829a]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [5875dff]
+- Updated dependencies [5875dff]
+- Updated dependencies [c795ff8]
+- Updated dependencies [c28a206]
+- Updated dependencies [4a116c3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [4536d71]
+- Updated dependencies [2dbc939]
+- Updated dependencies [cce8dd0]
+- Updated dependencies [9cf517c]
+- Updated dependencies [6ffb39c]
+- Updated dependencies [37bc1b1]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f1d770c]
+- Updated dependencies [16e8038]
+- Updated dependencies [eb7904e]
+- Updated dependencies [97c655c]
+- Updated dependencies [857b47f]
+- Updated dependencies [857b47f]
+- Updated dependencies [857b47f]
+- Updated dependencies [9651072]
+- Updated dependencies [dc99156]
+- Updated dependencies [a4196b9]
+- Updated dependencies [a988acb]
+- Updated dependencies [410af75]
+- Updated dependencies [145ffa5]
+- Updated dependencies [7cc89a5]
+- Updated dependencies [a99ad21]
+- Updated dependencies [3601685]
+- Updated dependencies [44d2cb1]
+- Updated dependencies [0280cab]
+- Updated dependencies [0280cab]
+- Updated dependencies [0280cab]
+- Updated dependencies [0280cab]
+- Updated dependencies [eaf68d2]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [5c1c974]
+- Updated dependencies [5c1c974]
+- Updated dependencies [5c1c974]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [8f53cb9]
+- Updated dependencies [6e830b6]
+- Updated dependencies [958804a]
+- Updated dependencies [753dbe5]
+- Updated dependencies [c43f53c]
+- Updated dependencies [2f5a237]
+- Updated dependencies [8fddd46]
+- Updated dependencies [fa1baf8]
+- Updated dependencies [ac8de5a]
+- Updated dependencies [ba39647]
+- Updated dependencies [9deb03a]
+- Updated dependencies [0f0c029]
+- Updated dependencies [612ca27]
+- Updated dependencies [0f49d58]
+  - @thrashplay/wishem-scripts@0.5.0
+  - @thrashplay/wishem-construct-manager@0.5.0
+  - @thrashplay/wishem-agent@0.5.0
+  - @thrashplay/wishem-product-build@0.4.0
+  - @thrashplay/wishem-update@0.5.0
+  - @thrashplay/wishem-host-nodejs@0.4.0
+  - @thrashplay/wishem-workbench-app@0.4.0
+  - @thrashplay/wishem-command@0.4.0
+  - @thrashplay/wishem-pixi-page@0.1.4
+  - @thrashplay/wishem-renderer-godot@0.3.2
+  - @thrashplay/wishem-renderer-react@0.4.0
+  - @thrashplay/wishem-sample-product@0.3.0
+  - @thrashplay/wishem-three-renderers@0.2.3
+  - @thrashplay/wishem-workbench@0.2.3
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-clock@0.1.3
+  - @thrashplay/wishem-renderer-pixi@0.3.1
+  - @thrashplay/wishem-ui@0.2.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.1
 
 ### Patch Changes

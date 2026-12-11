@@ -4,8 +4,8 @@ This guide is the test plan of the milestone `[WSH] Image generation` (milestone
 
 A generator is a workbench component that asks an outside image service for images. The agent builds each generator from a wish. The milestone has these features:
 
-1. The secret `pixellab` is in the secret store of the user.
-2. The wish "build me a panel that generates sprites with PixelLab" makes a generator, a select step, and a panel.
+1. The wish "build me a panel that generates sprites with PixelLab" makes a generator, a select step, and a panel.
+2. The secret `pixellab` is in the secret store of the user.
 3. **Generate** shows "working", then the image.
 4. The first result makes an asset of the product. A sprite on the stage draws it.
 5. A change of the prompt shows "out of date". The product shows nothing.
@@ -18,6 +18,7 @@ A generator is a workbench component that asks an outside image service for imag
 - A step has a command or an action. After it, the guide gives the result that you see.
 - The writer did each step on `main` (commit `bd7619611`) with real processes: the real `claude` agent and the real PixelLab service. The writer did the page actions in a browser that a program controls, and used 2 generations. Each generation costs about $0.01.
 - The writer used a temporary folder in place of `/tmp/imagegen`, and ports that the system selects in place of the default ports.
+- The audit of the milestone (commit `f8215b3f8`) changed sections 1, 2, and 5 to agree with #1842 (the panel uses the toolkit) and #1843 (Enter saves the prompt), and with the panels of the secrets. The audit checked these steps against the code and the automatic tests. It did not do them again in a browser.
 - The text that the agent writes (the labels, the sentences of the reply) changes from run to run. The result lines name the parts that stay the same.
 - "Terminal 1" runs the workbench. "Terminal 2" runs the other commands. Run each command of terminal 2 from the root of the repository.
 
@@ -39,7 +40,7 @@ Result: the build ends with no failed task.
 
 ### The secret store
 
-Skip this part when `~/.config/wishem/secrets.json` has the secret `pixellab`. Else do section 1.
+The token goes into the secret store after the wish, in section 2. The panel `Settings` cannot add a new secret: it only replaces or removes a secret that the store has. When `~/.config/wishem/secrets.json` already has the secret `pixellab`, section 2 only checks it.
 
 ### The project
 
@@ -65,19 +66,7 @@ node scripts/start.ts --model /tmp/imagegen/wb --scripts /tmp/imagegen/scripts -
 
 Result: the lines `wishem: link at ws://127.0.0.1:4747/link`, `wishem: secret store at <home>/.config/wishem/secrets.json`, and `wishem: workbench at http://127.0.0.1:5173/`. Open that page. Keep the command running to the end of the guide.
 
-## 1. The key of the service
-
-1. In the section `Settings` of the page, find the row `Secrets`. If it has no row `pixellab`, type the API token in the form, and select **Save**.
-
-   Result: the row `pixellab` shows. The page shows no value, and no file of `/tmp/imagegen` holds the token. To check:
-
-   ```sh
-   grep -rlF "$(node -e "console.log(require(process.env.HOME+'/.config/wishem/secrets.json').secrets.pixellab)")" /tmp/imagegen
-   ```
-
-   Result: no output (the command does not print the token).
-
-## 2. The wish
+## 1. The wish
 
 1. In the wish box at the bottom of the page, type `build me a panel that generates sprites with PixelLab`. Press Enter.
 
@@ -93,7 +82,25 @@ Result: the lines `wishem: link at ws://127.0.0.1:4747/link`, `wishem: secret st
 
 3. Look at the page.
 
-   Result: the top of the page has a panel with a prompt field, **Generate**, the status `IDLE`, a picture area with `no image`, and `0 candidates`. The reply of the agent lists its assumptions.
+   Result: the top of the page has the panel `Generator`. It has the field `Prompt`, the field `Batch size` with a number box, **Generate**, the status `IDLE`, a picture area with `no image`, and `0 candidates`. The panel has the layout and the colors of the toolkit. The reply of the agent lists its assumptions.
+
+## 2. The key of the service
+
+1. In the select `Model`, select `Workbench (tools)`. In the list `Entities`, select the entity of the generator. In the inspector, press the name `Generator`.
+
+   Result: the component type panel of `Generator` shows in the place of the product panel. When the store has no secret `pixellab`, its header and its row `Secrets` show the badge `Needs a key`, and the row has the field `Key of pixellab`. Else the row shows `Stored`. Go to step 3.
+
+2. Type the API token in the field `Key of pixellab`, and press `Save key`.
+
+   Result: the row `Secrets` shows `Stored`, and the header has no badge. The page does not show the token.
+
+3. Press `Back to the product panel`. In the select `Model`, select `Game`. In terminal 2, check that no file of the project holds the token:
+
+   ```sh
+   grep -rlF "$(node -e "console.log(require(process.env.HOME+'/.config/wishem/secrets.json').secrets.pixellab)")" /tmp/imagegen
+   ```
+
+   Result: no output (the command does not print the token).
 
 ## 3. Generate
 
@@ -121,7 +128,7 @@ Result: the lines `wishem: link at ws://127.0.0.1:4747/link`, `wishem: secret st
 
 ## 5. A change of the prompt
 
-1. Replace the prompt with `a small blue fox, side view`. Click outside the field. The panel saves the prompt when the field loses focus. Pressing Enter in the field does not save it.
+1. Replace the prompt with `a small blue fox, side view`. Press Enter. The panel saves the prompt on Enter and when the field loses focus.
 
    Result: the status shows `IDLE` and `OUT OF DATE`. The picture, the asset, and the stage still show the red fox. The terminal shows no new line `generate`.
 
@@ -182,4 +189,3 @@ The writer did not run this case with the real service. The automatic test `src/
 - The removal of old candidates and of old bytes (#902).
 - Generators that make entities.
 - A second service, Retro Diffusion.
-- A style for the panel of the agent: the panel of the writer showed no layout, only the plain controls.

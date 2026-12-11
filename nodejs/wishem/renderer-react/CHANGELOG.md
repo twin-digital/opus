@@ -1,5 +1,53 @@
 # @thrashplay/wishem-renderer-react
 
+## 0.4.0
+
+### Minor Changes
+
+- d792cd6: `Renderer` draws a smooth number value between two ticks, with the new prop `frames`.
+- d792cd6: `Renderer` does not call again a view whose props and tools are the same.
+- a03146d: The input map: the file `<Name>.input.json`, its rules, the values of each action, and `collectInputMaps`, in the root entry and in the entry `input-map`.
+- a03146d: The player input subsystem: `attachPlayerInput` and the hook `usePlayerInput` send the values of the input maps with `update/send`.
+- 9cf517c: A view that throws shows an error box in its place on the product page and on the React page.
+
+### Patch Changes
+
+- fc7daed: Update the Wishem dependencies for the read paths of the sides.
+- 87f514b: Update the dependencies for the part of the asset files and the names in the product panel.
+- d792cd6: A smooth value that gets a tick during a blend queues the new blend after the running one. Two ticks that arrive together draw at the speed of one tick.
+- 3311ae3: Update the dependencies for the kept play-test and the command `wishem test`.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 0691377: Update the Wishem dependencies for the restart of `play` with the read paths of its side.
+- f269512: Update the Wishem dependencies for the problem list and the part `problems`.
+- a99ad21: A screen reader reads the view error of the React page. Each guard of a view shows its own error box.
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 80ea38b: A task can call `eachImage` to run a step on each image of a list.
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [a988acb]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [80ea38b]
+- Updated dependencies [fa1baf8]
+  - @thrashplay/wishem-scripts@0.5.0
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes
