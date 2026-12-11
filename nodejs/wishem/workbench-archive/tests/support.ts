@@ -410,23 +410,22 @@ export const writeArchive = async (
 }
 
 /**
- * Writes the archive and installs it with npm in a new prefix, outside the repository.
+ * Installs the archive of the global setup (`WISHEM_TEST_ARCHIVE`), or writes its own archive when the variable is not set,
+ * with npm in a new prefix, outside the repository.
  */
 export const installWorkbench = async (t: Pick<TestContext, 'diagnostic'>, installMs: number): Promise<Installed> => {
   const out = await tempFolder()
   const prefix = await tempFolder()
   const work = await tempFolder()
-  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out])
-  if (written.code !== 0) {
-    throw new Error(`The writer failed:\n${written.lines.join('\n')}`)
+  let archive = process.env.WISHEM_TEST_ARCHIVE
+  if (archive === undefined || archive === '') {
+    const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out])
+    if (written.code !== 0) {
+      throw new Error(`The writer failed:\n${written.lines.join('\n')}`)
+    }
+    archive = join(out, 'wishem-workbench-0.1.0-test.tgz')
   }
-  const install = await run(
-    'the install',
-    'npm',
-    ['install', '--global', '--prefix', prefix, join(out, 'wishem-workbench-0.1.0-test.tgz')],
-    installMs,
-    out,
-  )
+  const install = await run('the install', 'npm', ['install', '--global', '--prefix', prefix, archive], installMs, out)
   if (install.code !== 0) {
     throw new Error(`The install failed:\n${install.lines.join('\n')}`)
   }

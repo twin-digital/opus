@@ -53,10 +53,11 @@ Read: design.md "Context", D5, "Slow tests with no lever", "Rules of the tests",
 
 Files: `nodejs/wishem/workbench-archive/tests/global-setup.ts` (new), `nodejs/wishem/workbench-archive/tests/support.ts`, `nodejs/wishem/workbench-archive/package.json` (the `test:ui` script), `.changeset/1955-one-archive-write.md` (new)
 
-- [ ] 5.1 Show the failing run first: a test of the setup module, or the count of writer runs in the log of the part (6 or more before the change). Record the line.
-- [ ] 5.2 Write the setup module and change `installWorkbench` as D5 says. Run the test until it passes.
+- [x] 5.1 Show the failing run first: a test of the setup module, or the count of writer runs in the log of the part (6 or more before the change). Record the line.
+- [x] 5.2 Write the setup module and change `installWorkbench` as D5 says. Run the test until it passes.
 - [ ] 5.3 With the one UI test run, run `check-change.mjs run --ui --packages @thrashplay/wishem`, then `ui-times.mjs --receipt <key>`. Record the part time before and after, and the count of writer runs.
-- [ ] 5.4 Add the patch changeset `.changeset/1955-one-archive-write.md` for `@thrashplay/wishem` only. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm turbo run build lint --filter @thrashplay/wishem`. An error of Bug #1761 is reported, not corrected.
+  - Not run: UI run (R-005). The lead agent runs it.
+- [x] 5.4 Add the patch changeset `.changeset/1955-one-archive-write.md` for `@thrashplay/wishem` only. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm turbo run build lint --filter @thrashplay/wishem`. An error of Bug #1761 is reported, not corrected.
 
 ## Task 6: The numbers before and after
 
