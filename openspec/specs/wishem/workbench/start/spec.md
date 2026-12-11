@@ -335,7 +335,7 @@ The scripts folder of the workbench that the tool server gets SHALL be the folde
 
 ### Requirement: The tool server gets the views of the installed workbench as only read
 
-When the code storage only reads the views folder of the workbench (`writeViews: false`, as for `wishem workbench`), the `start` script SHALL give that folder to the tool server as only read.
+When the code storage only reads the views folder of the workbench (`writeViews: false`), the `start` script SHALL give that folder to the tool server as only read.
 
 #### Scenario: The views of the installed workbench
 

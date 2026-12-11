@@ -81,7 +81,7 @@ T3-I1 | I | the claim in about 10 words | fixed | the reason
 
 Rules for the dispositions:
 
-- The sublead can defer a Minor finding only. The reason has the text `follow-up`, for example `follow-up #123`.
+- The sublead can defer a Minor finding only. The reason has the text `follow-up`, for example `follow-up logged`. The reviewer already logged the finding with `minor-log.mjs` (rule R-042, see [Reviews](briefs-and-reviews.md#reviews)). The sublead does not log it again and creates no issue for it.
 - The sublead rejects no Critical or Important finding.
 - An Important finding is fixed and re-reviewed, or escalated. A text-only fix needs no re-review.
 - A Critical finding has the disposition `escalated`, at once. This is a stop. Any other disposition of a Critical finding is a failure.

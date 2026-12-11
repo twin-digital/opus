@@ -88,6 +88,7 @@ my-game/
   workbench/package.json      the packages of the workbench scripts (none)
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
+  workbench/views/react/      the workbench views of your project (empty)
   product/package.json        the packages of your product scripts (none)
   product/model/definitions/  the component types of your product (Image)
   product/model/state.json    the entities of your product (none)
@@ -115,6 +116,7 @@ wishem: install the packages with pnpm 11.25.0
 wishem: the packages are installed
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: scripts /home/ana/games/my-game/workbench/scripts
+wishem: workbench views /home/ana/games/my-game/workbench/views/react
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
@@ -133,6 +135,10 @@ Use `--port <number>` and `--hub-port <number>` to select other ports (default 5
 ```
 wishem: /home/ana/games is not a Wishem project: workbench/model does not exist. Make one with: wishem new <folder>
 ```
+
+## The panels of the workbench
+
+The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
 ## What the agent checks
 
@@ -410,7 +416,7 @@ Some limits apply:
 - When the file system of a folder has no hard links, the terminal shows `wishem: the folder <path> has no hard links, so a save at the moment of a write can be lost`. The line comes before the first write. Wishem keeps the text that it replaces.
 - When the workbench stops during the removal of a file, the file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
 - When the start of a product construct failed with edited code, a rewind restores the files. Press `Run` (`Stop`, then `Run`) after the rewind to run the restored code.
-- In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. A save of a workbench view in the install is in the state, and an undo does not restore it. The terminal shows `wishem: the folder <path> is only read, so the state follows its files`.
+- In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. The views of the install are in no state: an undo does not restore a save of a view in the install. An undo restores the views in `workbench/views/react/` of your project.
 
 ### What a workbench script can reach
 
