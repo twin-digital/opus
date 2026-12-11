@@ -31,6 +31,7 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 - A subagent does no background work and starts no subagent. The sublead is the one exception.
 - An issue with the label `agent:fable` goes only to a Fable slot. A Fable slot takes no other issue.
 - At the return of an agent, run `agent-return.mjs <worktree> <dest folder>` before you remove the worktree. Then update the row of the lead sheet.
+- Remove a worktree only with `after-merge.mjs` or `worktree-remove.mjs`. Do not run `git worktree remove --force`.
 
 The path of a change: an opus planner (outline first), one plan review, one fix round, a draft pull request when the plan is committed, one sonnet sublead for the task loop, one sonnet gate runner, the opus final review only after `GATE pass`, the final fix wave, a sonnet finisher, then the merge.
 

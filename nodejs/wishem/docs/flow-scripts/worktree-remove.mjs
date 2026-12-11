@@ -1,7 +1,12 @@
-// Usage: node worktree-remove.mjs <worktree-path>
-// Removes a worktree and its branch. Exit 2 and no change when the worktree has
-// uncommitted files or commits that are not on origin/main.
+// Usage: node worktree-remove.mjs <worktree-path> [--pr <number>] [--reports-copied]
+// Removes a linked worktree and its branch.
+// Exits 2 and changes nothing when the worktree has uncommitted or untracked files,
+// has files in .superpowers/ (unless --reports-copied), has commits that are not on origin/main,
+// or is the main checkout.
+// A branch that a squash merge put on origin/main is refused. With --pr <number>, the script accepts
+// a branch whose head is the head of that pull request or an ancestor of it (compare API).
 import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,8 +20,28 @@ const refuse = (message) => {
   return 2
 }
 
-export const worktreeRemove = (input) => {
-  if (!input) return refuse('usage: worktree-remove.mjs <worktree-path>')
+const REPO = 'twin-digital/opus'
+
+/** Returns true when the head is the head of the pull request or an ancestor of it. */
+const inPullRequest = (cwd, pr) => {
+  try {
+    const gh = (...args) =>
+      execFileSync('gh', args, { cwd, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] })
+    const sha = JSON.parse(gh('api', `repos/${REPO}/pulls/${pr}`)).head.sha
+    const head = git(cwd, 'rev-parse', 'HEAD')
+    return JSON.parse(gh('api', `repos/${REPO}/compare/${head}...${sha}`)).behind_by === 0
+  } catch {
+    return false
+  }
+}
+
+const filesIn = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? filesIn(resolve(dir, entry.name)) : [resolve(dir, entry.name)],
+  )
+
+export const worktreeRemove = (input, { pr, reportsCopied = false } = {}) => {
+  if (!input) return refuse('usage: worktree-remove.mjs <worktree-path> [--pr <number>] [--reports-copied]')
   const path = resolve(input)
   let gitDir
   let commonDir
@@ -39,12 +64,32 @@ export const worktreeRemove = (input) => {
   } catch {
     return refuse(`cannot compare with ${BASE}`)
   }
-  if (unmerged) return refuse(`worktree has commits that are not on ${BASE}:\n${unmerged}`)
+  if (unmerged && !(pr && inPullRequest(path, pr)))
+    return refuse(`worktree has commits that are not on ${BASE}:\n${unmerged}`)
 
-  git(mainTree, 'worktree', 'remove', path)
-  if (branch !== 'HEAD') git(mainTree, 'branch', '-D', branch)
+  const reports = existsSync(`${path}/.superpowers`) ? filesIn(`${path}/.superpowers`) : []
+  if (reports.length > 0 && !reportsCopied) {
+    const names = reports.slice(0, 3).map((file) => file.slice(path.length + 1))
+    return refuse(`.superpowers/ holds files (${names.join(', ')}); run agent-return.mjs, then give --reports-copied`)
+  }
+
+  try {
+    git(mainTree, 'worktree', 'remove', path)
+    if (branch !== 'HEAD') git(mainTree, 'branch', '-D', branch)
+  } catch (error) {
+    return refuse(`remove failed: ${String(error.stderr ?? error.message).trim()}`)
+  }
   process.stdout.write(`removed worktree ${path}${branch === 'HEAD' ? '' : ` and branch ${branch}`}\n`)
   return 0
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = worktreeRemove(process.argv[2])
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2)
+  const at = args.indexOf('--pr')
+  const pr = at === -1 ? undefined : args[at + 1]
+  const rest = args.filter((arg, i) => arg !== '--pr' && (at === -1 || i !== at + 1) && arg !== '--reports-copied')
+  process.exitCode =
+    at !== -1 && !/^\d+$/.test(pr ?? '') ?
+      refuse('--pr needs a number')
+    : worktreeRemove(rest[0], { pr, reportsCopied: args.includes('--reports-copied') })
+}

@@ -1,7 +1,7 @@
 // Usage: node --test worktree-remove.test.mjs
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,7 +37,21 @@ const makeRepo = () => {
   return { root, tree }
 }
 
-const run = (tree) => spawnSync('node', [script, tree], { encoding: 'utf8', timeout: 30000 })
+const run = (tree, args = [], env = {}) =>
+  spawnSync('node', [script, tree, ...args], { encoding: 'utf8', timeout: 30000, env: { ...process.env, ...env } })
+
+// A fake `gh` that answers the pull request and compare reads.
+const fakeGh = (behindBy) => {
+  const dir = mkdtempSync(join(tmpdir(), 'worktree-remove-gh-'))
+  temps.push(dir)
+  const file = join(dir, 'gh')
+  writeFileSync(
+    file,
+    `#!/bin/sh\ncase "$2" in\n*/pulls/*) echo '{"head":{"sha":"abc"}}';;\n*/compare/*) echo '{"behind_by":${behindBy}}';;\nesac\n`,
+  )
+  chmodSync(file, 0o755)
+  return { PATH: `${dir}:${process.env.PATH}` }
+}
 const branches = (root) => git(root, 'branch', '--list', 'feat')
 
 test('removes a clean worktree with no unmerged commit, and its branch', () => {
@@ -96,4 +110,65 @@ test('refuses a path that is not a worktree', () => {
   const r = run(join(root, 'missing'))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /not a worktree/)
+})
+
+test('refuses the main checkout', () => {
+  const { root } = makeRepo()
+  const r = run(root)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /main checkout/)
+  assert.equal(existsSync(join(root, 'a.txt')), true)
+})
+
+// A squash merge puts the change on origin/main as a new commit, so the branch commit stays off it.
+const squashed = () => {
+  const { root, tree } = makeRepo()
+  writeFileSync(join(tree, 'b.txt'), 'b')
+  git(tree, 'add', '.')
+  git(tree, 'commit', '-q', '-m', 'work')
+  const other = join(dirname(root), 'other')
+  git(dirname(root), 'clone', '-q', join(dirname(root), 'origin.git'), other)
+  writeFileSync(join(other, 'b.txt'), 'b')
+  git(other, 'add', '.')
+  git(other, 'commit', '-q', '-m', 'squash')
+  git(other, 'push', '-q', 'origin', 'HEAD:main')
+  git(root, 'fetch', '-q', 'origin')
+  return { root, tree }
+}
+
+test('refuses a squash-merged branch without --pr', () => {
+  const { root, tree } = squashed()
+  const r = run(tree)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /not on origin\/main/)
+  assert.match(branches(root), /feat/)
+})
+
+test('removes a squash-merged branch with --pr when its head is in the pull request', () => {
+  const { root, tree } = squashed()
+  const r = run(tree, ['--pr', '5'], fakeGh(0))
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(tree), false)
+  assert.equal(branches(root), '')
+})
+
+test('refuses with --pr when the head is not in the pull request', () => {
+  const { tree } = squashed()
+  const r = run(tree, ['--pr', '5'], fakeGh(2))
+  assert.equal(r.status, 2)
+  assert.equal(existsSync(tree), true)
+})
+
+test('refuses a worktree with a file in .superpowers/ unless --reports-copied', () => {
+  const { root, tree } = makeRepo()
+  writeFileSync(join(root, '.git', 'info', 'exclude'), '.superpowers/\n', { flag: 'a' })
+  mkdirSync(join(tree, '.superpowers'))
+  writeFileSync(join(tree, '.superpowers', 'review.txt'), 'r')
+  const refused = run(tree)
+  assert.equal(refused.status, 2)
+  assert.match(refused.stderr, /\.superpowers\/ holds files \(\.superpowers\/review\.txt\)/)
+  assert.equal(existsSync(tree), true)
+  const copied = run(tree, ['--reports-copied'])
+  assert.equal(copied.status, 0, copied.stderr)
+  assert.equal(existsSync(tree), false)
 })
