@@ -1183,7 +1183,7 @@ The default thumbnail (size `small`) SHALL be a square of 48 pixels on `ground` 
 
 ### Requirement: The import controls
 
-The button `Import PNG` SHALL be the maker variant, as an action of the designer. Each result SHALL show the name of the file and its state: waiting and importing in `fg-muted`, imported in `success-text`, and a failure in `danger-text`. The list of results SHALL be in an element with the role `status`. The button `Clear results` SHALL be a quiet button. The overlay SHALL cover the viewport, SHALL NOT take pointer events, and SHALL show its text on `surface` with a dashed border in `maker`.
+The button `Import images` SHALL be the maker variant, as an action of the designer. Each result SHALL show the name of the file and its state: waiting and importing in `fg-muted`, imported in `success-text`, and a failure in `danger-text`. The list of results SHALL be in an element with the role `status`. The button `Clear results` SHALL be a quiet button. The overlay SHALL cover the viewport, SHALL NOT take pointer events, and SHALL show its text on `surface` with a dashed border in `maker`.
 
 #### Scenario: The overlay in forced states
 
@@ -1610,7 +1610,7 @@ The button of the long asset list SHALL be a native button with `aria-expanded` 
 #### Scenario: The Tab order of the section
 
 - **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets, no selected asset, and no import result
-- **THEN** the focus goes to `Import PNG`, then to the button of the long list, then to the first shown option, and then out of the section
+- **THEN** the focus goes to `Import images`, then to the button of the long list, then to the first shown option, and then out of the section
 
 ### Requirement: The task status
 
