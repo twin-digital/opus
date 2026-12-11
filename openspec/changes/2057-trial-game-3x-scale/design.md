@@ -99,7 +99,7 @@ The users are the agents of the trial. Run each step from the root of the reposi
 
 1. Run `pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /tmp/t2057/copy`. Expected: the command prints `/tmp/t2057/copy`. The file `asset-slots.json` of the copy lists `player-ship` with `"width": 48` and `"height": 48`.
 2. Run `node --input-type=module -e "import {readFileSync, readdirSync} from 'node:fs'; const d = '/tmp/t2057/copy/product/model/assets'; for (const f of readdirSync(d).sort()) { const b = readFileSync(d + '/' + f); console.log(f, b.readUInt32BE(16) + ' x ' + b.readUInt32BE(20)) }"`. Expected: each file has the size of its slot, for example `background.png 448 x 512` and `player-shot.png 4 x 16`.
-3. Run `wishem test /tmp/t2057/copy` with the workbench of the checkout. Expected: the nine kept play-tests pass.
+3. Run `node nodejs/wishem/command/bin/wishem.js test --product /tmp/t2057/copy/product/model --product-scripts /tmp/t2057/copy/product/scripts --tests /tmp/t2057/copy/product/tests` from the root of the repository, after `pnpm --filter '@thrashplay/wishem...' build`. Expected: the nine kept play-tests pass.
 4. Run `measure` of the art judge on the copy:
 
    ```

@@ -8,10 +8,10 @@ Files: `nodejs/wishem/trial-game/project/asset-slots.json`, `nodejs/wishem/trial
 
 Interfaces: produces the slot sizes and the new hashes that Task 2 and Task 3 read.
 
-- [ ] 1.1 Change the expected sizes in `src/asset-slots.test.ts` to the new sizes: 48 x 48 for `player-ship`, `enemy-a`, `enemy-b`, `enemy-c`, and `explosion`; 4 x 16 for `player-shot`; 8 x 16 for `enemy-shot`; 16 x 16 for `shield-block`; 24 x 24 for `lives-icon`; 448 x 512 for `background`. Run the test. Verify that it fails on the sizes.
-- [ ] 1.2 Write the new sizes in `asset-slots.json`. Write the ten PNG files and the hashes in `state.json` (D5, D3). Verify that `src/asset-slots.test.ts` and `src/art-swap.test.ts` pass.
-- [ ] 1.3 Update the table and the text of the section "The art slots" of `README.md` for the new sizes.
-- [ ] 1.4 Add a changeset for `@thrashplay/wishem-trial-game` (minor), as in "Package Impact".
+- [x] 1.1 Change the expected sizes in `src/asset-slots.test.ts` to the new sizes: 48 x 48 for `player-ship`, `enemy-a`, `enemy-b`, `enemy-c`, and `explosion`; 4 x 16 for `player-shot`; 8 x 16 for `enemy-shot`; 16 x 16 for `shield-block`; 24 x 24 for `lives-icon`; 448 x 512 for `background`. Run the test. Verify that it fails on the sizes.
+- [x] 1.2 Write the new sizes in `asset-slots.json`. Write the ten PNG files and the hashes in `state.json` (D5, D3). Verify that `src/asset-slots.test.ts` and `src/art-swap.test.ts` pass.
+- [x] 1.3 Update the table and the text of the section "The art slots" of `README.md` for the new sizes.
+- [x] 1.4 Add a changeset for `@thrashplay/wishem-trial-game` (minor), as in "Package Impact".
 
 ## Task 2: The game at the new scale
 
@@ -21,10 +21,10 @@ Files: `nodejs/wishem/trial-game/project/product/scripts/rules.ts`, `nodejs/wish
 
 Interfaces: consumes the slot sizes of Task 1.
 
-- [ ] 2.1 Change `src/views.test.ts` for D1 and D4: `SCALE` 1, the new places (the player at 200, 448; the first enemy at 32, 48; the first shield block at 76, 376), the new slot sizes, and the lives icons at 408 and 376. Change the numbers of the nine kept play-tests (D6). Run the tests. Verify that they fail.
-- [ ] 2.2 Change `rules.ts` (D2), `picture.tsx` and `Game.tsx` (D1, D4), and each other view (D4). Change the start places in `state.json` (D3). Verify that `src/play-tests.test.ts`, `src/views.test.ts`, and `src/input-map.test.ts` pass, and that each comment gives the new sizes.
-- [ ] 2.3 Update the section "The game" of `README.md` (the stage size, one screen pixel for each pixel of the art, the speeds, the formation steps) and each number of `project/README.txt`. Verify with `grep -n -E "224|256|2 by 2" nodejs/wishem/trial-game/README.md nodejs/wishem/trial-game/project/README.txt` that no old number stays.
-- [ ] 2.4 Run all tests of `@thrashplay/wishem-trial-game`, also `src/fresh-copy.test.ts`. Verify that they pass.
+- [x] 2.1 Change `src/views.test.ts` for D1 and D4: `SCALE` 1, the new places (the player at 200, 448; the first enemy at 32, 48; the first shield block at 76, 376), the new slot sizes, and the lives icons at 408 and 376. Change the numbers of the nine kept play-tests (D6). Run the tests. Verify that they fail.
+- [x] 2.2 Change `rules.ts` (D2), `picture.tsx` and `Game.tsx` (D1, D4), and each other view (D4). Change the start places in `state.json` (D3). Verify that `src/play-tests.test.ts`, `src/views.test.ts`, and `src/input-map.test.ts` pass, and that each comment gives the new sizes.
+- [x] 2.3 Update the section "The game" of `README.md` (the stage size, one screen pixel for each pixel of the art, the speeds, the formation steps) and each number of `project/README.txt`. Verify with `grep -n -E "224|256|2 by 2" nodejs/wishem/trial-game/README.md nodejs/wishem/trial-game/project/README.txt` that no old number stays.
+- [x] 2.4 Run all tests of `@thrashplay/wishem-trial-game`, also `src/fresh-copy.test.ts`. Verify that they pass.
 
 ## Task 3: The art judge and the trial game
 
