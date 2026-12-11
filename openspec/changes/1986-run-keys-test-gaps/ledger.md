@@ -9,4 +9,4 @@ Apply of #1986. Worktree `.claude/worktrees/1986-apply`, branch `1986-apply`. Th
 
 ## Not run
 
-- Task 1 step 1.5 (the failing runs of M3 and M4, and 5 runs of the spec file): not run: UI run. The gate runner does them.
+- Task 1 step 1.5: done by the gate runner (see the gate report).
