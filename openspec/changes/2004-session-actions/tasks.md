@@ -56,10 +56,10 @@ Read: design.md D6, D7, "Interfaces", "Examples", "Rules of the tests", "Step 2:
 Files: `workbench-archive`: `src/launcher/actions.ts` (new), `src/launcher/actions.test.ts` (new), `src/launcher/cli.ts` (the subcommand `actions`), `src/launcher/usage.ts`, `README.md` (the command `wishem actions` in the launcher section, and "the five usage lines" becomes six); `docs/designer-guide.md` (a section `## Count the actions of a session` after "Keep a play-test": what the log holds, each kind, the note on tabs and on errors that two places show, the command with an example of its output and of an error); `.changeset/2004-05-actions-command.md`
 Interfaces: consumes `listSessions`, `summarizeSession`, `formatSummary`; produces `runActions` and `wishem actions`.
 
-- [ ] 5.1 Write `actions.test.ts` first, in a temporary project folder: the known session of the spec (written with `createSessionLog` and a fixed `now`) gives the text of design "Examples" and exit code 0; `--json` gives the same summary as JSON; with two sessions the newest is used, and `--session` picks the older one; no sessions folder, an empty folder, an unknown `--session`, and a folder that is not a project each give their line and exit code 1; `--all` gives the usage and exit code 2; a line that is not complete gives the stderr line and the summary. Show the failing run.
-- [ ] 5.2 Write `actions.ts`, the subcommand, and the usage line, and update `README.md` of `workbench-archive`. The tests pass.
-- [ ] 5.3 Write the guide section. Its example output is the output of the test of 5.1.
-- [ ] 5.4 Add the changeset (`@thrashplay/wishem` minor). Run `pnpm build --filter ./nodejs/wishem/workbench-archive` before its lint (#1761). Run typecheck, lint, and test of `@thrashplay/wishem` with `heavy.mjs`.
+- [x] 5.1 Write `actions.test.ts` first, in a temporary project folder: the known session of the spec (written with `createSessionLog` and a fixed `now`) gives the text of design "Examples" and exit code 0; `--json` gives the same summary as JSON; with two sessions the newest is used, and `--session` picks the older one; no sessions folder, an empty folder, an unknown `--session`, and a folder that is not a project each give their line and exit code 1; `--all` gives the usage and exit code 2; a line that is not complete gives the stderr line and the summary. Show the failing run.
+- [x] 5.2 Write `actions.ts`, the subcommand, and the usage line, and update `README.md` of `workbench-archive`. The tests pass.
+- [x] 5.3 Write the guide section. Its example output is the output of the test of 5.1.
+- [x] 5.4 Add the changeset (`@thrashplay/wishem` minor). Run `pnpm build --filter ./nodejs/wishem/workbench-archive` before its lint (#1761). Run typecheck, lint, and test of `@thrashplay/wishem` with `heavy.mjs`.
 
 ## Task 6: The architecture document and the diagrams
 
@@ -67,6 +67,6 @@ Read: design.md "Context", D1, D4, D6, D7, "Data Model"; spec `wishem/architectu
 
 Files: `docs/architecture/render.mjs`, `docs/architecture/README.md`, `docs/architecture/containers-*.svg`, `docs/architecture/components-workbench-process-*.svg`, `docs/architecture/components-page-*.svg`, `docs/architecture/entities-session-log-light.svg` and `-dark.svg` (new); `.changeset/2004-06-architecture.md` (empty)
 
-- [ ] 6.1 With the `diagrams` skill, add to `render.mjs` the container "Session log" and its two relationships, the session log writer and the route in the component diagram of the workbench process, the reporter of shown errors in the component diagram of the page, and the entity diagram of the session log. Add the rows and the text of the specs to `README.md`, and the count of containers in the `alt` text.
-- [ ] 6.2 Run `node nodejs/wishem/docs/architecture/render.mjs`, then `--check`. Look at each changed image in each theme. Run the test of `@thrashplay/wishem-docs-check` with `heavy.mjs`.
-- [ ] 6.3 Add an empty changeset (`pnpm exec changeset --empty`).
+- [x] 6.1 With the `diagrams` skill, add to `render.mjs` the container "Session log" and its two relationships, the session log writer and the route in the component diagram of the workbench process, the reporter of shown errors in the component diagram of the page, and the entity diagram of the session log. Add the rows and the text of the specs to `README.md`, and the count of containers in the `alt` text.
+- [x] 6.2 Run `node nodejs/wishem/docs/architecture/render.mjs`, then `--check`. Look at each changed image in each theme. Run the test of `@thrashplay/wishem-docs-check` with `heavy.mjs`.
+- [x] 6.3 Add an empty changeset (`pnpm exec changeset --empty`).
