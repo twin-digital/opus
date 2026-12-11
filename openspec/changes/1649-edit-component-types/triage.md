@@ -15,3 +15,9 @@ T4-M3 | M | no test for focus after Cancel on the rename form | deferred | follo
 T5-M1 | M | no test for entity-list focus fallback after origin new | deferred | follow-up in the minor log
 T5-M2 | M | no test that the definition file is written for a new type | deferred | follow-up in the minor log
 T5-M3 | M | double send guarded by state not a ref | deferred | follow-up in the minor log
+T6-I1 | I | action 4 expects 2 target options, model has 3 | fixed | count set to 3, re-review closed it
+T6-M1 | M | afterAll has no guard after beforeAll failure | deferred | follow-up in the minor log
+T6-M2 | M | no-input-before-Remove check cannot fail | deferred | follow-up in the minor log
+T6-M3 | M | clicks and fills use default timeout not WAIT_MS | deferred | follow-up in the minor log
+T6-M4 | M | no check of the running product in the scenario | deferred | follow-up in the minor log
+T6-M5 | M | design Step 2 button names differ from real ones | deferred | follow-up in the minor log

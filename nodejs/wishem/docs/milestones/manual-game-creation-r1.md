@@ -213,6 +213,49 @@ Stop the server with Ctrl+C.
 
    Result: `2 passed`.
 
+## Make and change a component type
+
+The component type panel makes, changes, and removes component types and their fields. Each step has its result. The automated test is `nodejs/wishem/workbench-app/tests/type-edit.guide.spec.ts`.
+
+1. Make a copy of the sample product, and start the workbench:
+
+   ```bash
+   D=$(mktemp -d) && cp -r nodejs/wishem/sample-product/{model,scripts,views} "$D"/
+   pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views"
+   ```
+
+   Open the page address that the command prints.
+
+2. Press `New component type`, type `Player`, press `Create`. Result: the panel of `Player` shows `No fields` and `No entity`. `ls "$D/model/definitions"` shows a fifth file, and it holds `"label": "Player"`.
+3. Press `Add field`, type `x`, select `number`, press `Add`. Add `title` of the type `string`. Result: the rows `x · number` and `title · string`; the definition file holds both fields.
+4. Add `target` of the type `reference`, and `sprite` of the type `asset` with the asset type `Image`. Result: two more rows.
+5. Add two entities with a `Player` component and the values `x` 10 and 20. Run this command (when the issue #713 is merged, use `Create entity` and `Add component`):
+
+   ```bash
+   node -e "const fs=require('fs'),p=process.argv[1],t=fs.readdirSync(p+'/definitions').map(f=>JSON.parse(fs.readFileSync(p+'/definitions/'+f,'utf8'))).find(d=>d.label==='Player'),x=t.fields.find(f=>f.label==='x').id,s=JSON.parse(fs.readFileSync(p+'/state.json','utf8'));for(const n of [1,2])s.entities.push({id:'e_0000000'+n+'-0000-4000-8000-000000000000',enabled:true,components:[{id:'c_0000000'+n+'-0000-4000-8000-000000000000',type:t.id,enabled:true,fields:{[x]:n*10}}]});fs.writeFileSync(p+'/state.json',JSON.stringify(s,null,2))" "$D/model"
+   ```
+
+   Result: the entity list has two `Player` entities. Select one: the inspector shows `x` (10), `title`, `target` (a select of the entities), and `sprite` (a select of the image assets only).
+
+6. Press `Player` in the inspector, then press `Remove field x`. Result: the check says `2 entities have a value for x. The values are removed with the field.` Press `Remove`. Result: no row `x` in the panel or in the inspector; the definition file and `state.json` have no `x`.
+7. Press `Rename`, type `Hero`, press Enter. Result: the heading, the entity list, and the inspector show `Hero`. The file name of the definition does not change.
+8. Press `Remove component type`. Result: `Hero cannot be removed. 2 entities have a Hero component. Remove these components first.` The definition file stays.
+9. Press Run. Open the panel of `Color`. Press `Remove field color`, then `Remove` of the check. Result: the run state stays `Running`; the entity of `Color` shows the badge `Script waits`; the page stays usable (`Back to the product panel` responds).
+10. While the product runs, make the type `Enemy`, add the field `speed` of the type `number`, then press `Remove component type` and `Remove`. Result: the run state stays `Running`; the panel closes, the focus is on `New component type`, and the definition file of `Enemy` is gone.
+11. Make a type with the label `Color2`, then rename it to `Sprite`. Result: `A component type has the label Sprite.` and no change of the file.
+
+Stop the server with Ctrl+C.
+
+### The same steps as a program
+
+12. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-edit
+    ```
+
+    Result: `10 passed`.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).

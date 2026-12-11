@@ -65,6 +65,11 @@
 .e2e-stage-fit-scripts-*/
 .e2e-stage-fit-views-*/
 .e2e-stage-fit-wb-views/
+.e2e-type-edit-model-*/
+.e2e-type-edit-product-*/
+.e2e-type-edit-scripts-*/
+.e2e-type-edit-views-*/
+.e2e-type-edit-wb-views/
 .e2e-input-map-model-*/
 .e2e-input-map-product-*/
 .e2e-input-map-scripts-*/

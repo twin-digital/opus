@@ -27,3 +27,4 @@ Worktree: `.claude/worktrees/1649-apply`, branch `1649-apply`, from `origin/main
 | ---- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1   | done  | commit chain 036a50094 + spec text + fix; plan fault: scenario "A label that another type has" said refuse, validation warns; spec and design line 8 corrected, see triage |
 | T5   | done  | 3 Minor deferred; screenshots and test:ui of 5.2 not run: UI run (gate runner)                                                                                             |
+| T6   | done  | I1 fixed; 5 Minor deferred; 6.1 red run and 6.2 five runs not run: UI run (gate runner)                                                                                    |
