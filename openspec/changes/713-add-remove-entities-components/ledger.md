@@ -39,3 +39,10 @@ Decomposition: 4 tasks, and no part that can merge alone and gives the person a 
 - 2026-12-08: Ruling: R8 (M2): accept. `holders` holds only the parts that the page reads.
 - 2026-12-08: Ruling: R9 (M3): accept. The tasks run in sequence: 1, 2, 3, 4.
 - 2026-12-08: Ruling: R10 (M4): accept. `Create entity` is below `ZeroState`, and `@thrashplay/wishem-ui` does not change.
+
+## Apply (sublead, branch `713-apply` from `origin/main` `16be69229`)
+
+- 2026-12-11: apply starts. Vitest workers 4. No UI test run by the sublead: each `test:ui` step is "not run: UI run" (the gate runner runs them).
+
+| Task | Status | Commit | Notes |
+| --- | --- | --- | --- |
