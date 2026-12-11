@@ -173,7 +173,7 @@ Start the style guide: `pnpm --dir nodejs/wishem/workbench-app exec vite --port 
 2. Right-click the target `hero.png` of "Menu, try it" (light). The menu opens at the pointer. The menu of the browser does not show.
 3. Press Escape. The menu closes. The target has the focus ring.
 4. Press Shift+F10. The menu opens below the target, and `Rename` is highlighted. Press the Down Arrow key two times. `Remove` is highlighted (`Duplicate` is skipped). Press Enter. The menu closes, the target has the focus, and the line shows `Last choice: Remove`.
-5. Press the menu key (or `xdotool key Menu` when the keyboard has no menu key). The menu opens below the target. Click `Duplicate`. The menu stays open. Click outside the menu. The menu closes.
+5. Press the menu key or Shift+F10 (or `xdotool key Menu` when the keyboard has no menu key). The menu opens below the target. Click `Duplicate`. The menu stays open. Click outside the menu. The menu closes.
 6. Make the window 390 pixels wide. Open "Menu, try it" with Shift+F10. The whole menu is in the window.
 
 Stop the server with Ctrl+C.

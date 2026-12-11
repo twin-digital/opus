@@ -2057,7 +2057,9 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: Escape closes the menu and the target has the focus`, async ({ page }) => {
+      const y = await center(page)
       await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
       await page.keyboard.press('Shift+F10')
       await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
       await page.keyboard.press('Escape')
@@ -2066,8 +2068,40 @@ test.describe('menu', only('components-menu'), () => {
       await expect(line(page)).toHaveText('Last choice: none')
     })
 
-    test(`${theme}: a click on a disabled item keeps the menu open`, async ({ page }) => {
+    test(`${theme}: Escape after a right click closes the menu and the target has the focus`, async ({ page }) => {
+      await center(page)
+      await target(page).click({ button: 'right', position: { x: 20, y: 10 } })
+      await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
+      await page.keyboard.press('Escape')
+      await expect(opened(page)).toHaveCount(0, { timeout: MENU_MS })
+      await expect(target(page)).toBeFocused({ timeout: MENU_MS })
+      expect(await target(page).evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+      await expect(line(page)).toHaveText('Last choice: none')
+    })
+
+    test(`${theme}: at 390 pixels Shift+F10 on the try-it target opens a menu in the viewport`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 })
+      const y = await center(page)
       await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect
+        .poll(
+          async () => {
+            const box = await menu.boundingBox()
+            return box !== null && box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 720
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
+    })
+
+    test(`${theme}: a click on a disabled item keeps the menu open`, async ({ page }) => {
+      const y = await center(page)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
       await page.keyboard.press('Shift+F10')
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })
@@ -2091,7 +2125,9 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: a click outside closes the menu and the target has no focus`, async ({ page }) => {
+      const y = await center(page)
       await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
       await page.keyboard.press('Shift+F10')
       await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
       await scope(page)
@@ -2123,7 +2159,9 @@ test.describe('menu', only('components-menu'), () => {
           element.style.minHeight = '0'
         })
       // A wheel event is the first input of a person: the page then keeps its scroll at a focus.
-      await page.mouse.wheel(0, 1)
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event('wheel'))
+      })
       await target(page).evaluate((element, above) => {
         window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - above)
       }, ABOVE_PX)
@@ -2131,7 +2169,9 @@ test.describe('menu', only('components-menu'), () => {
       const box = await target(page).boundingBox({ timeout: MENU_MS })
       expect(box?.y).toBeGreaterThanOrEqual(ABOVE_PX - 2)
       expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThan(KEY_MARGIN + 2)
+      const scrollBefore = await page.evaluate(() => window.scrollY)
       await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
       await page.keyboard.press('Shift+F10')
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })
