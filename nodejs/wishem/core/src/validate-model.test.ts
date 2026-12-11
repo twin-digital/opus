@@ -340,8 +340,13 @@ describe('validateModel', () => {
     it('names a duplicate entity ID', () => {
       const problems = errors(model([appBar()], [entity(), entity()]))
       expect(problems).toHaveLength(1)
-      expect(problems[0]?.path).toEqual(['entities', 1, 'id'])
+      expect(problems[0]?.path).toEqual(['entities', 1])
       expect(problems[0]?.message).toContain(ENT)
+    })
+
+    it('keeps the path of the ID for an owner ID of a wrong form', () => {
+      const problems = errors(model([appBar()], [entity(), entity([], 'x_wrong' as string)]))
+      expect(problems.map((problem) => problem.path)).toEqual([['entities', 1, 'id']])
     })
 
     it('names the field with an empty label', () => {
@@ -1033,8 +1038,13 @@ describe('validateModel: assets', () => {
       const two = asset([component({ [FLD]: 'b' }, CT, { id: CB })], ASSET)
       const problems = errors(withAssets([one, two]))
       expect(problems).toHaveLength(1)
-      expect(problems[0]?.path).toEqual(['assets', 1, 'id'])
+      expect(problems[0]?.path).toEqual(['assets', 1])
       expect(problems[0]?.message).toBe(`Asset ${ASSET} has an ID that another asset has`)
+    })
+
+    it('keeps the path of the ID for an asset ID of a wrong form', () => {
+      const problems = errors(withAssets([asset(), asset([], ENT)]))
+      expect(problems.map((problem) => problem.path)).toEqual([['assets', 1, 'id']])
     })
 
     it('does not share an array with the input', () => {

@@ -1,0 +1,13 @@
+# Ledger
+
+Ruling: `1656-plan-rulings.txt` I-4 and I-5: 5 runs for each test with real files (3 plain, 2 with `under-load.mjs`); the timing test has a CI limit of 2.0 and the limit 1.2 only with `WISHEM_TIMING=1`.
+
+Not run: UI run (a later gate runner runs each UI test).
+
+## Tasks
+
+- [x] Task 1 (review: 0 findings)
+- [ ] Task 2
+- [ ] Task 3
+- [ ] Task 4
+- [ ] Task 5
