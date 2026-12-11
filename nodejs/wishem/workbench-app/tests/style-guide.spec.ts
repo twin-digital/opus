@@ -1582,8 +1582,28 @@ test.describe('prompt box', only('components-forms', 'components-panels'), () =>
   }
 })
 
-test('the page is at the top after it loads, although the open menus take focus', async ({ page }) => {
-  await expect(page.locator('[role="option"]:focus, [role="menu"]:focus')).toHaveCount(1)
+test('the page is at the top after it loads, although the open menus take focus', only(IN_TEST), async ({ page }) => {
+  // The driven specimens give the focus back when their steps end, so the test records the focus events from the start.
+  await page.addInitScript(() => {
+    const seen = { menus: 0, scrolled: 0 }
+    Object.assign(window, { seen })
+    document.addEventListener(
+      'focusin',
+      (event) => {
+        if (event.target instanceof Element && event.target.matches('[role="option"], [role="menu"]')) {
+          seen.menus += 1
+        }
+        setTimeout(() => {
+          seen.scrolled = Math.max(seen.scrolled, window.scrollY)
+        }, 0)
+      },
+      true,
+    )
+  })
+  await open(page)
+  const seen = await page.evaluate(() => (window as unknown as { seen: { menus: number; scrolled: number } }).seen)
+  expect(seen.menus).toBeGreaterThan(0)
+  expect(seen.scrolled).toBe(0)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   const highest = await page.evaluate(
     async () =>
