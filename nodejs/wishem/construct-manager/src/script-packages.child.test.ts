@@ -1,3 +1,4 @@
+import { fork } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,13 +8,14 @@ import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { ensurePackageFolders } from '@thrashplay/wishem-scripts/node'
 import { COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { checkProductScripts, childProcessLauncher } from './node.js'
+import { checkProductScripts, childProcessLauncher, scriptProcessOptions } from './node.js'
 import { SIDECAR, context, input, send, untilNone } from './script-host/host-test-support.js'
 import { startScriptHost } from './script-host/host.js'
 import type { ScriptHost } from './script-host/host.js'
 import type { LaunchedConstruct } from './node.js'
 import { NOISE, PNG, addPackage, makeLayout } from './script-packages-support.js'
 
+const PROCESS_FILE = fileURLToPath(new URL('../dist/product-construct-process.js', import.meta.url))
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 
 const SECRET = 'wishem-packages-model-secret-4d1e'
@@ -355,4 +357,92 @@ export default { read: () => ({ title: readFileSync(${JSON.stringify(path)}, 'ut
     )
     expect(colorOf(construct.reader.read())).not.toBe('n42')
   })
+
+  /**
+   * Forks the product construct process with the options that exist before the package `noise` is added, adds
+   * `noise`, sends `request`, and gives the first answer of the type `type`.
+   */
+  const afterInstall = async (request: (scripts: string) => object, type: string): Promise<Record<string, unknown>> => {
+    const scripts = await makeProject([])
+    ensurePackageFolders(root)
+    await writeFile(join(scripts, 'Count.script.json'), JSON.stringify({ componentType: COLOR_TYPE, props: {} }))
+    await writeFile(
+      join(scripts, 'Count.ts'),
+      "import { noise } from 'noise'\nexport default { start: () => noise() }\n",
+    )
+    const { execArgv, env } = scriptProcessOptions(scripts, { link: true, slots: true })
+    await addPackage(root, NOISE)
+    const child = fork(PROCESS_FILE, [], {
+      execArgv,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      serialization: 'json',
+    })
+    if (child.pid !== undefined) {
+      pids.push(child.pid)
+    }
+    try {
+      const answer = within(
+        new Promise<Record<string, unknown>>((resolve) => {
+          child.on('message', (message: Record<string, unknown>) => {
+            if (message.t === type) {
+              resolve(message)
+            }
+          })
+        }),
+        type,
+      )
+      child.send(request(scripts))
+      return await answer
+    } finally {
+      child.kill('SIGKILL')
+    }
+  }
+
+  const start = (scripts: string, playTest: boolean) => ({
+    t: 'start',
+    id: 'play-test',
+    model,
+    running: false,
+    productScripts: scripts,
+    ...(playTest ? { playTest: true } : {}),
+  })
+
+  it(
+    'fails with the text of the play-test for a package that an install adds in a play-test',
+    { timeout: TEST_MS },
+    async () => {
+      const answer = await afterInstall((scripts) => start(scripts, true), 'failed')
+      expect(answer.message).toBe(
+        'Count.ts: the code file cannot be loaded: The package noise was installed after the start of the play-test. ' +
+          'Start the play-test again to load noise.',
+      )
+      expect(String(answer.message)).not.toContain('Play starts again')
+    },
+  )
+
+  it(
+    'refuses with the text of the check for a package that an install adds in the check',
+    { timeout: TEST_MS },
+    async () => {
+      const answer = await afterInstall((scripts) => ({ t: 'check-scripts', folder: scripts }), 'refused')
+      expect(answer).toMatchObject({ reason: 'scripts' })
+      expect(answer.message).toBe(
+        'Count.ts: the code file cannot be loaded: The package noise was installed after the start of the check. ' +
+          'Check the scripts again to load noise.',
+      )
+    },
+  )
+
+  it(
+    'fails with the text of play in play when the read path of a package is absent',
+    { timeout: TEST_MS },
+    async () => {
+      const answer = await afterInstall((scripts) => start(scripts, false), 'failed')
+      expect(answer.message).toBe(
+        'Count.ts: the code file cannot be loaded: The package noise was installed after the start of play. ' +
+          'Play starts again to load noise when no task runs and no fault is held.',
+      )
+    },
+  )
 })

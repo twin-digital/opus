@@ -61,10 +61,23 @@ const projectSide = (folder: string): { root: string; side: ScriptSide } | undef
   return { root: dirname(sideFolder), side }
 }
 
-const NEW_PACKAGE_TEXT: Record<ScriptSide, (name: string) => string> = {
-  product: (name) =>
+/**
+ * The product process that loads the scripts: the text of a new package names the next step of the process.
+ */
+export type ProductProcess = 'play' | 'play-test' | 'check'
+
+const PRODUCT_TEXT: Record<ProductProcess, (name: string) => string> = {
+  play: (name) =>
     `The package ${name} was installed after the start of play. ` +
     `Play starts again to load ${name} when no task runs and no fault is held.`,
+  'play-test': (name) =>
+    `The package ${name} was installed after the start of the play-test. Start the play-test again to load ${name}.`,
+  check: (name) =>
+    `The package ${name} was installed after the start of the check. Check the scripts again to load ${name}.`,
+}
+
+const NEW_PACKAGE_TEXT: Record<ScriptSide, (name: string, productProcess: ProductProcess) => string> = {
+  product: (name, productProcess) => PRODUCT_TEXT[productProcess](name),
   workbench: (name) =>
     `The package ${name} was installed after the start of the workbench scripts. ` +
     `Restart the workbench to load ${name}.`,
@@ -73,7 +86,7 @@ const NEW_PACKAGE_TEXT: Record<ScriptSide, (name: string) => string> = {
 /**
  * The text for a refused read of a package folder of the side of the scripts folder, or `undefined`.
  */
-const newPackageText = (folder: string, error: unknown): string | undefined => {
+const newPackageText = (folder: string, error: unknown, productProcess: ProductProcess): string | undefined => {
   const project = projectSide(folder)
   const name = deniedPackage(error)
   const packageFolder = deniedFolder(error)
@@ -83,7 +96,7 @@ const newPackageText = (folder: string, error: unknown): string | undefined => {
   if (!linkedPackageFolders(project.root, project.side).has(packageFolder)) {
     return undefined
   }
-  return NEW_PACKAGE_TEXT[project.side](name)
+  return NEW_PACKAGE_TEXT[project.side](name, productProcess)
 }
 
 /**
@@ -132,6 +145,10 @@ export interface ReadScriptSourcesOptions {
    * Gets the content of each file of the folder that the call reads as a sidecar or loads as a module.
    */
   onRead?: (file: string, content: string | Uint8Array) => void
+  /**
+   * The product process that loads, for the text of a new package. Default: `'play'`.
+   */
+  productProcess?: ProductProcess
 }
 
 type OnRead = NonNullable<ReadScriptSourcesOptions['onRead']>
@@ -175,7 +192,10 @@ export const readScriptSources = async (
       const url = `${pathToFileURL(join(folder, codeFile)).href}?load=${token}`
       code = await inScript(scope, () => import(/* @vite-ignore */ url) as Promise<unknown>)
     } catch (error) {
-      const text = inScript(scope, () => newPackageText(folder, error) ?? errorText(error))
+      const text = inScript(
+        scope,
+        () => newPackageText(folder, error, options.productProcess ?? 'play') ?? errorText(error),
+      )
       const packageFolder = inScript(scope, () => failedPackage(folder, error))
       throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${text}`, { packageFolder })
     } finally {
