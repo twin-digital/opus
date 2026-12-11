@@ -969,8 +969,8 @@ const holdBuild =
     while (!existsSync(release)) {
       await new Promise((done) => setTimeout(done, 50))
     }
-    const { buildProduct } = await import('@thrashplay/wishem-product-build')
-    return buildProduct(options)
+    const { buildProductInChild } = await import('@thrashplay/wishem-product-build')
+    return buildProductInChild(options)
   }
 
 // The generator stays off so that the tests change no file of the repository.
