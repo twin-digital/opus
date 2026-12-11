@@ -80,9 +80,10 @@ The agent `fixer` holds the fixed rules of a fix: it finds each instance of the 
 For each other finding, create a follow-up issue:
 
 - Give the issue the type, the label `app:wishem`, and a milestone. Add it to the project.
-- The milestone of a follow-up issue of an Important finding that blocks no outcome of the change is `[WSH] R1 Tech Debt` (milestone 11), not the milestone of the feature. R1 Tech Debt is not released: its issues wait until the owner releases them. The owner decided this on 2026-12-11 (R-041).
+- The milestone of a follow-up issue of an Important finding that blocks no outcome of the change is `[WSH] R1 Tech Debt` (milestone 11), not the milestone of the feature. R1 Tech Debt is not in the list `released`. Its work that is not a `Bug` issue starts only when no feature work can start, with a notice to the owner (see [The token budget](../autonomous-flow.md#the-token-budget)). The owner decided this on 2026-12-11 (#1988).
 - An Important finding that blocks an outcome of the change is fixed in the change. It gets no follow-up issue.
-- A Minor finding gets no change of this rule: choose the milestone of the outcome that the finding belongs to, or `[WSH] R1 Tech Debt`.
+- An Important finding blocks an outcome when, while it is open, the change does not do what its specification or its test guide says. The reviewer states this for each Important finding, and the lead agent decides when the reviewer does not.
+- A Minor finding gets no follow-up issue. It stays in the review report, and the lead agent logs it in the state folder. The owner decided this on 2026-12-11.
 - Put a link to the pull request or to the review that found it in the issue.
 - Put related findings of one review in one issue.
 - Start a follow-up issue in its turn, as each other task. A follow-up issue that changes no behavior does not need an OpenSpec change.

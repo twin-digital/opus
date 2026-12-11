@@ -213,7 +213,7 @@ A task does what its issue and its plan say. Work on a task finds other things: 
 
 Correct a finding in the task only when one of these conditions is true:
 
-- The review of the task gives the finding the level Critical or Important. The task is not complete until its review approves it.
+- The review of the task gives the finding the level Critical, or the level Important and the finding blocks an outcome of the change. The task is not complete until its review approves it. A review can approve the task with an open Important finding that blocks no outcome. That finding gets a follow-up issue in `[WSH] R1 Tech Debt`.
 - The change does not do what its specification says.
 - A check of the pull request fails.
 - A later correction needs a breaking change to an interface that the task adds.
