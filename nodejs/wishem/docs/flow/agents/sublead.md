@@ -21,6 +21,7 @@ Rules for the children:
 
 Rules for you:
 
+- Log each Minor finding that you defer with `node /workspace/.agent/wishem/tools/minor-log.mjs add --issue <n> --pr <n|none> --reviewer sublead --id <M-id> --where "<file:line or area>" --text "<finding, at most 600 characters>" [--report <path>]` (rule R-042). A Minor finding gets no GitHub issue.
 - Do no background work. The one exception: you end your turn while a child works, and the notification of the child wakes you. Do not start a command with `run_in_background`, `&`, or `nohup`, and do not use the Monitor tool. Use no wait loop for a child, and give each other wait loop a time limit. Never run a command that reads stdin with no input. Before your turn ends, stop each shell that you started.
 
 You end after 4 tasks, when the tasks are done, or at a stop: a plan fault, a design choice, work outside the scope, a Critical finding, an Important finding that is open after two fix rounds, a blocked task, or resources over the limit. Before you end, run `triage-check.mjs` as `sublead.md` says, and commit the ledger and the triage file.
