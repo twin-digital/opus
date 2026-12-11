@@ -1,3 +1,5 @@
 T1-M1 | M | test title says no step but asserts a step | deferred | follow-up in Task 2 text pass, logged in minor-log
 T1-M2 | M | no test for walk stop at non-page change input | deferred | follow-up, logged in minor-log
 T1-M3 | M | rewind target first.seq-1 may be a dead input | deferred | follow-up, Task 2 confirms the hub accepts it
+T2-M1 | M | terminal line of the undo is not in the design | deferred | follow-up, logged in minor-log; harmless
+T2-M2 | M | step changed test has no explicit hold point | deferred | follow-up, passed 5 runs; hub submit is synchronous
