@@ -174,31 +174,101 @@ const shadow = (deps, limits, lead) => {
   } catch {}
 }
 
+const COUNT_OPTIONS = ['--milestone-slot', '--implementers', '--total', '--issue-number']
+const TEXT_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue', '--row']
+// The order of the texts: the order of the options of USAGE.
+const FAULT_ORDER = [
+  '--agent',
+  '--role',
+  '--model',
+  '--owner-rule',
+  'mode',
+  '--milestone-slot',
+  '--implementers',
+  '--total',
+  '--stability-running',
+  '--stability-ready',
+  '--fable-running',
+  '--issue-number',
+  '--issue',
+  '--row',
+]
+
+/**
+ * Returns one text for each fault of the options in `argv`, in the order of the options of USAGE, or `[]` when they are valid.
+ * It has no side effect and reads no file.
+ */
+export const argvFaults = (argv) => {
+  const found = new Map()
+  const add = (key, text) => {
+    if (!found.has(key)) found.set(key, text)
+  }
+  const present = (name) => argv.includes(name)
+  const option = (name) => {
+    const value = argv[argv.indexOf(name) + 1]
+    return present(name) && value !== undefined && !value.startsWith('--') ? value : undefined
+  }
+  for (const name of TEXT_OPTIONS) if (present(name) && option(name) === undefined) add(name, `${name} needs a value`)
+  for (const name of COUNT_OPTIONS) {
+    if (present(name) && !/^\d+$/.test(option(name) ?? '')) add(name, `${name} needs a number`)
+  }
+  // A count that the line needs: it is present and a number.
+  const countNeeded = (name) => {
+    if (!present(name)) add(name, `${name} is missing`)
+    else if (!/^\d+$/.test(option(name) ?? '')) add(name, `${name} needs a number`)
+  }
+  const forTokenUse = present('--for-token-use')
+  const delegation = present('--delegation')
+  const agent = option('--agent')
+  const named = option('--role')
+  const brief = named === undefined ? '' : `Role: ${named}`
+  const role = agent === undefined ? named : dispatchRole({ agent, brief })
+  if (present('--issue') !== present('--row')) {
+    add(present('--issue') ? '--row' : '--issue', '--issue and --row go together')
+  }
+  if (forTokenUse && delegation) add('mode', '--for-token-use and --delegation cannot go together')
+  if (!present('--model')) add('--model', '--model is missing')
+  if (role === undefined) {
+    if (!present('--role')) add('--role', '--role is missing')
+  } else if (!Object.hasOwn(ROLE_MODELS, role)) add('--role', '--role names no role')
+  const ownerRule = option('--owner-rule')
+  if (ownerRule !== undefined && !OWNER_MODEL_RULES.some((entry) => entry.date === ownerRule)) {
+    add('--owner-rule', '--owner-rule names no owner rule')
+  }
+  const kind = slotKind({ role, forTokenUse, delegation })
+  if (role === FABLE_ROLE) {
+    if (forTokenUse || delegation) add('--role', `--role ${FABLE_ROLE} cannot go with --for-token-use or --delegation`)
+    countNeeded('--fable-running')
+  }
+  const takesIssue =
+    kind === 'fable' ||
+    kind === 'implementation' ||
+    WORK_ROLES.has(role) ||
+    present('--near-merge') ||
+    present('--issue')
+  if (takesIssue && !present('--issue-number')) add('--issue-number', '--issue-number is missing')
+  for (const [name, needed] of [
+    ['--implementers', kind === 'implementation'],
+    ['--total', kind !== 'milestone'],
+    ['--milestone-slot', kind === 'milestone'],
+  ]) {
+    if (needed && !present(name)) add(name, `${name} is missing`)
+  }
+  const nearMerge = NEAR_MERGE.has(role) || present('--near-merge')
+  const takesSlot = kind === 'implementation' && !nearMerge
+  if (!present('--stability') && (takesSlot || role === 'planner')) {
+    for (const name of ['--stability-running', '--stability-ready']) countNeeded(name)
+  }
+  return FAULT_ORDER.filter((key) => found.has(key)).map((key) => found.get(key))
+}
+
 /** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, the limits, and the shadow log switch. */
 export const dispatch = (argv, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
+  const invalid = argvFaults(argv)
+  if (invalid.length > 0) return { output: `not valid: ${invalid.join('; ')}\n${USAGE}`, code: 2 }
   const { limits, faults } = deps.limits()
   const { caps, stops } = limits
-  const valueOptions = [
-    '--implementers',
-    '--total',
-    '--milestone-slot',
-    '--issue',
-    '--row',
-    '--role',
-    '--agent',
-    '--model',
-    '--owner-rule',
-    '--stability-running',
-    '--stability-ready',
-    '--fable-running',
-    '--issue-number',
-  ]
-  const badValue = valueOptions.some((name) => {
-    const index = argv.indexOf(name)
-    return index !== -1 && (argv[index + 1] === undefined || argv[index + 1].startsWith('--'))
-  })
-  if (badValue) return { output: USAGE, code: 2 }
   const option = (name) => {
     const index = argv.indexOf(name)
     return index === -1 ? undefined : argv[index + 1]
@@ -215,30 +285,16 @@ export const dispatch = (argv, overrides = {}) => {
   const model = option('--model')
   const ownerRule = option('--owner-rule')
   const checks = []
-  let bad = (issue === undefined) !== (row === undefined) || (forTokenUse && delegation)
-  if (model === undefined || !Object.hasOwn(ROLE_MODELS, role ?? '')) bad = true
-  const rule = OWNER_MODEL_RULES.find((entry) => entry.date === ownerRule)
-  if (ownerRule !== undefined && rule === undefined) bad = true
   const kind = slotKind({ role, forTokenUse, delegation })
   const fableSlot = kind === 'fable'
   const issueNumber = option('--issue-number')
   const fableRunning = count('--fable-running')
-  if (issueNumber !== undefined && !/^\d+$/.test(issueNumber)) bad = true
-  if (role === FABLE_ROLE && (fableRunning === undefined || forTokenUse || delegation)) bad = true
-  const takesIssue =
-    kind === 'fable' ||
-    kind === 'implementation' ||
-    WORK_ROLES.has(role) ||
-    argv.includes('--near-merge') ||
-    issue !== undefined
-  if (takesIssue && issueNumber === undefined) bad = true
   for (const [flag, name, cap, needed] of [
     ['--implementers', 'implementers', caps.implementers, kind === 'implementation'],
     ['--total', 'total', caps.total, kind !== 'milestone'],
     ['--milestone-slot', 'milestone slot', caps.milestoneSlot, kind === 'milestone'],
   ]) {
     const value = count(flag)
-    if ((needed || option(flag) !== undefined) && value === undefined) bad = true
     if (needed && value !== undefined) checks.push([name, value, cap])
   }
   if (fableSlot && fableRunning !== undefined) checks.push(['fable slots', fableRunning, caps.fableSlots])
@@ -247,8 +303,6 @@ export const dispatch = (argv, overrides = {}) => {
   const split = !argv.includes('--stability') && (takesSlot || role === 'planner')
   const running = count('--stability-running')
   const ready = count('--stability-ready')
-  if (split && (running === undefined || ready === undefined)) bad = true
-  if (bad) return { output: USAGE, code: 2 }
   const fault = (agent === undefined ? null : roleFault({ agent, brief })) ?? modelFault(role, model, ownerRule)
   if (fault !== null) return { output: `DISPATCH no: ${fault}`, code: 1 }
   if (faults.length > 0)

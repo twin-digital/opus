@@ -52,7 +52,7 @@ The `reason` is the text after `flow-hook: <what> refused: `. A `PostToolUse` in
 
 ### D3: One source of the brief head
 
-`brief-head.mjs` exports `checkLine(role)` and `briefHead(role, issue)`. `role.mjs` exports `DELEGATION_ROLES`, the roles that the flow starts with `--delegation`: `ruling`, `break-test`, `plan-review`, `flow-review`, `ci-fix-review`, `diagnosis`, `audit`, `escalation`, `ab-judge`, `scout-runner`, `scout`, and `tester`. The implementer of the task checks the list against `flow/rulings.md`, `flow/break-tests.md`, `flow/limits.md`, and the briefs of the plan review and the flow review, and reports each role that differs. `checkLine(role)` gives `Check: --delegation --total <n> --row "<row>"` for a role of `DELEGATION_ROLES`. For each other role it gives `Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"`, and for the role `fable-slot` it adds ` --fable-running <n>` before `--row`. `briefHead` (the lead card and the Stop text) uses `checkLine(role)`, so it shows the form of the role; with the default role `<role>` it shows the implementation form. `briefHead` gives three lines: `Role: <role>`, `Issue: #<issue>`, and `checkLine(role)`. The defaults are `<role>` and `<n>`. The line is valid for each role of `ROLE_MODELS` (with the option `--delegation` for a role of `DELEGATION_ROLES`) when each `<n>` is a number and `<row>` is a text: a test proves it with `argvFaults` (D4) and the options that the hook gives.
+`brief-head.mjs` exports `checkLine(role)` and `briefHead(role, issue)`. `role.mjs` exports `DELEGATION_ROLES`, the roles that the flow starts with `--delegation`: `ruling`, `break-test`, `plan-review`, `flow-review`, `final-review`, `ci-fix-review`, `re-review`, `test-review`, `gate-runner`, `audit`, `diagnosis`, and `scout`. The implementer of the task checks the list against `flow/rulings.md`, `flow/break-tests.md`, `flow/limits.md`, and the briefs of the plan review and the flow review, and reports each role that differs. `checkLine(role)` gives `Check: --delegation --total <n> --row "<row>"` for a role of `DELEGATION_ROLES`. For each other role it gives `Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"`, and for the role `fable-slot` it adds ` --fable-running <n>` before `--row`. `briefHead` (the lead card and the Stop text) uses `checkLine(role)`, so it shows the form of the role; with the default role `<role>` it shows the implementation form. `briefHead` gives three lines: `Role: <role>`, `Issue: #<issue>`, and `checkLine(role)`. The defaults are `<role>` and `<n>`. The line is valid for each role of `ROLE_MODELS` (with the option `--delegation` for a role of `DELEGATION_ROLES`) when each `<n>` is a number and `<row>` is a text: a test proves it with `argvFaults` (D4) and the options that the hook gives.
 
 ### D4: dispatch-check names each fault of its options
 
@@ -114,14 +114,14 @@ export const hook = async (input, deps) => object | null
 Results after the change. A Check line with faults (one deny, two lines of reason):
 
 ```text
-flow-hook: dispatch refused: dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.
+flow-hook: dispatch refused: dispatch check: the line Check is not valid: --agent is an option that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.
 A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"
 ```
 
 The row of it:
 
 ```text
-2026-12-11T09:14:03.120Z,flow-hook,usage,"dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total"
+2026-12-11T09:14:03.120Z,flow-hook,usage,"dispatch check: the line Check is not valid: --agent is an option that the line must not have; --implementers is missing; --total needs a number; --stability-ru"
 ```
 
 A model refusal: `flow-hook: dispatch refused: the role other (the brief has no Role line, so the role is other) uses the model sonnet or haiku, not opus. Give model "sonnet" on the Agent call.`
@@ -188,4 +188,4 @@ All tests use `node --test`, `control-fixture.mjs` (`fresh`, `run`), and a state
 - `lead-slot-hook.test.mjs`: `hook` with an injected `lib`: a block with its reason and its row; a second stop (`stop_hook_active`) passes with no row; no free slot gives no block and no row; `hold` and `hook-off` give nothing; a `lib` that throws gives one `hook-errors.log` line and no block. One run of the script with a stub `tools/agents-lib.mjs` in the state folder.
 - `lead-card.test.mjs`: the block of "The brief head" equals `briefHead()`; the item "At a dispatch" of `autonomous-flow.md` links it.
 
-**Margins and repeat runs.** Each run of a script by a test (`run()` of `control-fixture.mjs`) has a `timeout` of 10 s: the run takes less than 1 to 2 s, so the limit is at least 3 times the expected time. The command of the tests sets `--test-timeout=30000`, which is more than the limit of one run. Each `lead-slot-hook` test injects `notify`, so no detached process starts, and the run of the main block has no stop-ping file. No test leaves a process behind, on a pass or on a failure. No test has a hold point, a signal, a start event, or a restored value. Run each new or changed test file 5 times (one `heavy.mjs` call with a loop of 5 runs of `node --test --test-timeout=30000 <files>`), and the 5 runs pass.
+**Margins and repeat runs.** The command of the tests sets `--test-timeout=30000`, which is more than 3 times the 1 to 2 s that one run takes. Each `lead-slot-hook` test injects `notify`, so no detached process starts, and the run of the main block has no stop-ping file. No test leaves a process behind, on a pass or on a failure. No test has a hold point, a signal, a start event, or a restored value. Run each new or changed test file 5 times (one `heavy.mjs` call with a loop of 5 runs of `node --test --test-timeout=30000 <files>`), and the 5 runs pass.
