@@ -21,6 +21,7 @@ const groups = [
   'wish-box',
   'views',
   'tasks',
+  'layout',
 ] as const
 const themes = ['light', 'dark'] as const
 
