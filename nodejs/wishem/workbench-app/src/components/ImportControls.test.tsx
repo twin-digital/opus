@@ -65,6 +65,17 @@ describe('ImportControls', () => {
     expect(status().textContent).toContain('3 files were not imported. At most 20 files at a time.')
   })
 
+  it('marks the text of a failed result and the skipped line as shown errors', () => {
+    draw({ results, skipped: 2 })
+    const marked = Array.from(view.container.querySelectorAll('[data-shown-error]')).map((item) => item.textContent)
+    expect(marked).toEqual([
+      'Only a PNG file can be imported.',
+      '2 files were not imported. At most 20 files at a time.',
+    ])
+    draw({ results: results.slice(0, 1), skipped: 0 })
+    expect(view.container.querySelector('[data-shown-error]')).toBeNull()
+  })
+
   it('shows the note', () => {
     draw({ note: 'An import adds an asset to the product.' })
     expect(view.container.textContent).toContain('An import adds an asset to the product.')

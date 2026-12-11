@@ -63,10 +63,12 @@ const many: ProductProblem[] = Array.from({ length: 130 }, (_, index) => ({
   column: 1,
 }))
 
-const dockOf = (problems: readonly ProductProblem[]) => (
+const dockOf = (problems: readonly ProductProblem[], folded = false) => (
   <Dock
     selected='problems'
     onSelect={noop}
+    folded={folded}
+    onFold={noop}
     tabs={[
       { id: 'wishes', label: 'Wishes', panel: <p className='text-ui text-fg-muted'>No wishes yet.</p> },
       {
@@ -80,7 +82,7 @@ const dockOf = (problems: readonly ProductProblem[]) => (
 )
 
 /**
- * The problems panel in five states, and the dock with the tab `Problems` selected, wide and narrow.
+ * The problems panel in five states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
  */
 export const ProblemsSpecimens = () => (
   <div className='grid items-start gap-4'>
@@ -110,6 +112,7 @@ export const ProblemsSpecimens = () => (
       </div>
     </Specimen>
     <Specimen label='Dock, problems tab'>{dockOf(eachSeverity)}</Specimen>
+    <Specimen label='Dock, folded with problems'>{dockOf(eachSeverity, true)}</Specimen>
     <Specimen label='Dock, narrow'>
       <div className='w-[320px]' data-testid='dock-narrow'>
         {dockOf(eachSeverity)}

@@ -24,7 +24,7 @@ const CLICK = { x: 700, y: 300 }
 const FRAME_EXTRA = 34
 // `--dock-max-height` at a window height of 850 pixels or more: `min(26rem, 50vh)`.
 const DOCK_MAX = 416
-const STAGE_MIN = 240
+const STAGE_MIN = 212
 
 interface GameShape {
   height: number

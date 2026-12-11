@@ -44,6 +44,15 @@ describe('TaskStatus', () => {
     return { onStop, answer }
   }
 
+  it('marks only the failed state as a shown error', () => {
+    const states = ['idle', 'working', 'failed', 'interrupted'] as const
+    const marked = states.filter((status) => {
+      view.draw(<TaskStatus task={task({ status })} />)
+      return view.container.querySelector('[data-shown-error]') !== null
+    })
+    expect(marked).toEqual(['failed'])
+  })
+
   it('shows an idle task with a neutral badge, no event, and no Stop', () => {
     view.draw(<TaskStatus task={task()} onStop={accept} />)
     expect(badge('Idle')?.classList.contains('text-fg-muted')).toBe(true)

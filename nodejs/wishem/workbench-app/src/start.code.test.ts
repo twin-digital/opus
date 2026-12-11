@@ -20,6 +20,16 @@ import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import { startWorkbench, type Workbench, type WorkbenchOptions } from '../scripts/start.js'
 
+const watcher = () => {
+  const self: Record<string, unknown> = {
+    add: () => undefined,
+    unwatch: () => undefined,
+    on: () => self,
+    off: () => self,
+  }
+  return self
+}
+
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
 const hostModule = vi.hoisted(() => ({ startConstruct: vi.fn() }))
 const digestModule = vi.hoisted(() => ({ calls: 0 }))
@@ -167,6 +177,7 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
       listen: () => Promise.resolve(),
       httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
       close: () => Promise.resolve(),
+      watcher: watcher(),
     })
     hostModule.startConstruct.mockClear()
     folder = mkdtempSync(join(tmpdir(), 'workbench-code-'))
