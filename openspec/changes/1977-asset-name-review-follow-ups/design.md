@@ -53,7 +53,7 @@ Alternative: filter the second problem out of the result of `check`. Rejected: t
 
 Add one test to `describe('remove-asset with clear in a hub')` of `store.hub.test.ts`, on the model `useModel` (the entity `HERO` uses `RING`, and `GEM` is a second asset):
 
-1. `set-asset-name` for `GEM` with the name `Gem` and `ids` (the model has no type `Name`, so the input adds the type and a component).
+1. `set-asset-name` for `GEM` with the name `Gem` and `ids` (the model has no type `Name`, so the input adds the type and a component). The test uses the IDs `NAME_T` `ct_50000000-0000-4000-8000-0000000000a3`, `NAME_F` `fld_50000000-0000-4000-8000-0000000000b3`, and `NAME_C` `c_50000000-0000-4000-8000-0000000000d4` for `ids`.
 2. `set-asset-name` for `GEM` with the name `Blue gem`.
 3. `remove-asset` for `RING` with `clear: true`.
 

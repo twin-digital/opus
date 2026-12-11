@@ -1273,6 +1273,9 @@ describe('remove-asset with clear in a hub', () => {
   const CRING = 'c_50000000-0000-4000-8000-0000000000d1'
   const CGEM = 'c_50000000-0000-4000-8000-0000000000d2'
   const CHERO = 'c_50000000-0000-4000-8000-0000000000d3'
+  const NAME_T = 'ct_50000000-0000-4000-8000-0000000000a3'
+  const NAME_F = 'fld_50000000-0000-4000-8000-0000000000b3'
+  const NAME_C = 'c_50000000-0000-4000-8000-0000000000d4'
   const HERO = 'e_50000000-0000-4000-8000-0000000000e1'
   const useModel: Model = {
     definitions: [
@@ -1319,6 +1322,28 @@ describe('remove-asset with clear in a hub', () => {
       record: { start: { seq: 0, state: { store: useModel } }, inputs: record },
     })
     expect(replay.read().store).toEqual(first.hub.read().store)
+    expect(pickOf(replay)).toBeUndefined()
+  })
+
+  it('gives the same part in a new hub that replays a record with an asset name and clear', async () => {
+    const first = startUse()
+    const ids = { componentType: NAME_T, field: NAME_F, component: NAME_C }
+    await first.form.submit(storeInputs().setAssetName({ asset: GEM, name: 'Gem', ids }))
+    await first.form.submit(storeInputs().setAssetName({ asset: GEM, name: 'Blue gem' }))
+    await first.form.submit(storeInputs().removeAsset(RING, { clear: true }))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual([
+      'store/set-asset-name',
+      'store/set-asset-name',
+      'store/remove-asset',
+    ])
+    const replay = createHub({
+      subsystems: [createStore({ model: useModel })],
+      record: { start: { seq: 0, state: { store: useModel } }, inputs: record },
+    })
+    expect(replay.read().store).toEqual(first.hub.read().store)
+    const gem = partOf(replay).assets.find((asset) => asset.id === GEM)
+    expect(gem?.components.find((component) => component.id === NAME_C)?.fields[NAME_F]).toBe('Blue gem')
     expect(pickOf(replay)).toBeUndefined()
   })
 })

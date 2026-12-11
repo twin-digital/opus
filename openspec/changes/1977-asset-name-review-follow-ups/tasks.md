@@ -25,8 +25,8 @@ Read: design.md "Context", D4, "Rules of the tests"; spec `wishem/core/store` re
 
 Files: `core`: `src/store.hub.test.ts`
 
-- [ ] 3.1 In `describe('remove-asset with clear in a hub')` of `store.hub.test.ts`, write the test of D4 (scenario "A replay"): three inputs in the first hub, a new hub from the record, an equal part, the name `Blue gem` of `GEM`, and no value in the field `pick` of `HERO`. Its name holds "asset name" and "clear". Break the code on purpose one time (for example, the clear path of `remove-asset` keeps the use), show the failing run, and restore the code.
-- [ ] 3.2 Run typecheck, lint, and test of `@thrashplay/wishem-core`, each in a slot.
+- [x] 3.1 In `describe('remove-asset with clear in a hub')` of `store.hub.test.ts`, write the test of D4 (scenario "A replay"): three inputs in the first hub, a new hub from the record, an equal part, the name `Blue gem` of `GEM`, and no value in the field `pick` of `HERO`. Its name holds "asset name" and "clear". Break the code on purpose one time (for example, the clear path of `remove-asset` keeps the use), show the failing run, and restore the code.
+- [x] 3.2 Run typecheck, lint, and test of `@thrashplay/wishem-core`, each in a slot.
 
 ## Workflow follow-up
 
