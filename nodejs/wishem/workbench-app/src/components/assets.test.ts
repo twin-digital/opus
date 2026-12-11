@@ -1,6 +1,6 @@
 import type { Asset, ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { assetImageHash, assetItems, assetLabel, assetText, assetUses } from './assets.js'
+import { assetImageHash, assetItems, assetLabel, assetText, assetUses, byteEntryOf, headerFacts } from './assets.js'
 
 const HASH_A = `sha256-${'a'.repeat(64)}`
 const HASH_B = `sha256-${'b'.repeat(64)}`
@@ -360,5 +360,73 @@ describe('the label of an asset with a name or a file', () => {
 
   it('gives no path of Object.prototype to an asset with such an ID', () => {
     expect(assetItems(model({ assets: [asset('constructor')] }), {})[0]?.label).toBe('Asset')
+  })
+})
+
+describe('byteEntryOf', () => {
+  const entry = { mediaType: 'image/png', size: 70, width: 2, height: 2 }
+
+  it('gives undefined with no hash, no part, or a part that is not an object', () => {
+    expect(byteEntryOf({ [HASH_A]: entry }, undefined)).toBeUndefined()
+    expect(byteEntryOf(undefined, HASH_A)).toBeUndefined()
+    expect(byteEntryOf('text', HASH_A)).toBeUndefined()
+    expect(byteEntryOf(null, HASH_A)).toBeUndefined()
+  })
+
+  it('gives undefined with no entry for the hash, and for an entry that is not an object', () => {
+    expect(byteEntryOf({ [HASH_B]: entry }, HASH_A)).toBeUndefined()
+    expect(byteEntryOf({ [HASH_A]: 'x' }, HASH_A)).toBeUndefined()
+    expect(byteEntryOf({}, 'constructor')).toBeUndefined()
+  })
+
+  it('gives undefined for a media type that is not a string', () => {
+    expect(byteEntryOf({ [HASH_A]: { ...entry, mediaType: 3 } }, HASH_A)).toBeUndefined()
+  })
+
+  it('gives the entry with its size', () => {
+    expect(byteEntryOf({ [HASH_A]: entry }, HASH_A)).toEqual(entry)
+  })
+
+  it('gives an entry with no size for a width or a height that is not a positive integer', () => {
+    const bad = [0, -1, 1.5, '2', Number.NaN]
+    for (const width of bad) {
+      expect(byteEntryOf({ [HASH_A]: { ...entry, width } }, HASH_A)).toEqual({ mediaType: 'image/png', size: 70 })
+    }
+    expect(byteEntryOf({ [HASH_A]: { ...entry, height: 0 } }, HASH_A)).toEqual({ mediaType: 'image/png', size: 70 })
+  })
+
+  it('gives the same object while the entry is the same object', () => {
+    const part = { [HASH_A]: entry, [HASH_B]: { ...entry, width: 0 } }
+    expect(byteEntryOf(part, HASH_A)).toBe(byteEntryOf(part, HASH_A))
+    expect(byteEntryOf(part, HASH_B)).toBe(byteEntryOf(part, HASH_B))
+    expect(byteEntryOf({ [HASH_A]: entry }, HASH_A)).toBe(byteEntryOf(part, HASH_A))
+  })
+})
+
+describe('headerFacts', () => {
+  it('gives none and none with no hash', () => {
+    expect(headerFacts(undefined, undefined, 0)).toEqual({ mediaType: 'none', size: 'none', uses: '0 uses' })
+  })
+
+  it('gives unknown and unknown for a hash with no entry', () => {
+    expect(headerFacts(HASH_A, undefined, 2)).toEqual({ mediaType: 'unknown', size: 'unknown', uses: '2 uses' })
+  })
+
+  it('gives the media type and unknown for an entry with no width or no height', () => {
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 7 }, 1).size).toBe('unknown')
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 7, width: 2 }, 1)).toEqual({
+      mediaType: 'image/png',
+      size: 'unknown',
+      uses: '1 use',
+    })
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 7, height: 2 }, 1).size).toBe('unknown')
+  })
+
+  it('gives the media type and the width and height with the sign U+00D7', () => {
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 70, width: 3, height: 1 }, 1)).toEqual({
+      mediaType: 'image/png',
+      size: '3 \u00d7 1 px',
+      uses: '1 use',
+    })
   })
 })

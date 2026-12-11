@@ -167,7 +167,7 @@ test('does the steps 7 to 14: a component field shows its options and its reason
       [/^AppBar/, /^Generator/],
       { timeout: 100 },
     )
-    await expect(page.getByText('Select an entity to change it.')).toBeVisible({ timeout: 100 })
+    await expect(page.getByText('Select an entity or an asset to change it.')).toBeVisible({ timeout: 100 })
   })
   await page.getByRole('button', { name: /^Generator/ }).click()
   await settled(async () => {
