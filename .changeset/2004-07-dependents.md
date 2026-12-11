@@ -8,6 +8,7 @@
 '@thrashplay/wishem-product-build': patch
 '@thrashplay/wishem-renderer-godot': patch
 '@thrashplay/wishem-three-renderers': patch
+'@thrashplay/wishem-trial-game': patch
 '@thrashplay/wishem-workbench': patch
 ---
 
