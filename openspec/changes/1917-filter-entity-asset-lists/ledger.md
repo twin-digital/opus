@@ -22,3 +22,12 @@ Tasks:
 Dependencies: 1 and 2 before 3 and 4; 3 before 5; 3, 4, and 5 before 6. Task 3 after #713 merges.
 
 Decomposition: 6 tasks, and no part that can merge alone and gives the person a full result (Tasks 3 and 4 share Tasks 1 and 2). One change. The specimens of task 6 of the outline of #1668 are in Tasks 2, 3, and 4, because `openspec/config.yaml` puts the style guide work in the task of the component.
+
+## Apply
+
+Branch `1917-apply` from `origin/main` `2910ae054`. Sublead run 1. #713 (pull request #1800) is open on 2026-12-11, so Task 3 waits.
+
+| Task | State                        | Notes                                                         |
+| ---- | ---------------------------- | ------------------------------------------------------------- |
+| 1    | done (review: 0 C, 0 I, 2 M) | list-filter.ts and its test; reports in .superpowers/T1-*.txt |
+| 2    | started                      |                                                               |
