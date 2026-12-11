@@ -110,7 +110,7 @@ The users are the agents of the trial. Run each step from the root of the reposi
 
    Expected: in `result.json`, the `size` of each slot has `width` and `height` equal to `expected`, for example `{ "width": 48, "height": 48, "expected": { "width": 48, "height": 48 } }` for `player-ship`.
 
-5. Start the workbench on the copy, press `Run`, select the stage, and play with the arrow keys and Space. Expected: the stage is 448 x 512 screen pixels. The ship moves, a shot rises, a shot removes an enemy and a shield block, and the formation steps and drops.
+5. Start the workbench on the copy, press `Run`, select the stage, and play with the arrow keys and Space. Use a window of 2600 x 1600 pixels or more: the workbench scales the stage down to fit a smaller window. Expected: the stage is 448 x 512 screen pixels. The ship moves, a shot rises, a shot removes an enemy and a shield block, and the formation steps and drops.
 6. Save a PNG file of 48 x 48 in a new colour over `product/model/assets/enemy-b.png` of the copy while the workbench runs. Expected: only the enemies of the middle row change.
 
 ## Risks / Trade-offs
