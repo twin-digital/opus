@@ -13,4 +13,4 @@
 '@thrashplay/wishem-workbench': patch
 ---
 
-Update the packages that depend on the view types generator and on the workbench start script. They use the new prop map option and keeper.
+Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.

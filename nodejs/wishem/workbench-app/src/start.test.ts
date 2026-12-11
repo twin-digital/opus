@@ -2009,7 +2009,11 @@ describe('the start script of the workbench', () => {
         .map((name) => [name, readFileSync(join(dir, name), 'utf8')])
     const stop = async (run: Run) => {
       run.child.kill('SIGINT')
-      await run.exit
+      await until(
+        () => run.child.exitCode !== null || run.child.signalCode !== null,
+        () => run.output(),
+        20000,
+      )
     }
 
     it('writes the prop map of a new product sidecar, and writes no generated file', { timeout: 60000 }, async () => {
