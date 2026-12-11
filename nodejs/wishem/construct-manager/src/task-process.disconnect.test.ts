@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
@@ -52,11 +53,14 @@ process.on('message', (message) => {
 `
 
 /**
- * An entry that writes a large output and then the line `last`, and exits in the callback of the write.
+ * An entry that sends the progress `up` at the message `run`. At the message `go` it writes the lines `first` and `last`, and exits in the callback of the write.
  */
 const LAST_ENTRY = `process.on('message', (message) => {
   if (message.t === 'run') {
-    process.stdout.write('x'.repeat(300000) + '\\nlast\\n', () => process.exit(0))
+    process.send({ t: 'progress', task: message.task, message: 'up' })
+  }
+  if (message.t === 'go') {
+    process.stdout.write('first\\nlast\\n', () => process.exit(0))
   }
 })
 `
@@ -150,12 +154,31 @@ describe('a task process after a disconnect of its IPC channel', () => {
     async () => {
       const lines: string[] = []
       const { task, request } = await setup(LAST_ENTRY, (line) => lines.push(line))
-      const outcome: TaskOutcome = await within(
-        task.execute(request, new AbortController().signal, () => undefined),
-        WAIT_MS,
-      )
-      expect(outcome).toEqual({ error: 'The task process ended (0).' })
-      expect(lines.at(-1)).toBe('last')
+      let up!: () => void
+      const reached = new Promise<void>((resolve) => {
+        up = resolve
+      })
+      const outcome = task.execute(request, new AbortController().signal, (message) => {
+        if (message === 'up') {
+          up()
+        }
+      })
+      let lastAtEnd: string | undefined
+      void outcome.then(() => {
+        lastAtEnd = lines.at(-1)
+      })
+      await within(reached, WAIT_MS)
+      const [child] = forked.children
+      // The stop of the read keeps the output in the pipe until the child has exited.
+      const handle = (child.stdout as unknown as { _handle: { readStart: () => number; readStop: () => number } })
+        ._handle
+      handle.readStop()
+      child.send({ t: 'go' })
+      await within(once(child, 'exit'), WAIT_MS)
+      handle.readStart()
+      const result: TaskOutcome = await within(outcome, WAIT_MS)
+      expect(result).toEqual({ error: 'The task process ended (0).' })
+      expect(lastAtEnd).toBe('last')
     },
     TEST_MS,
   )
