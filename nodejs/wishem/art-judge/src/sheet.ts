@@ -8,8 +8,9 @@ const FACTOR_MAX = 4
 
 /**
  * Renders the contact sheet: one cell of 72 by 72 for each sprite, 4 cells in a row, in manifest order.
- * A cell holds the background image, tiled from its top-left. The sprite has the largest whole factor
- * up to 4 that fits in 64, with nearest neighbour, and is centred. A pixel of the sprite with alpha 0
+ * A cell holds the background image, tiled from its top-left. All sprites have one factor: the largest
+ * whole factor up to 4 at which the largest sprite of the set fits in 64. Each sprite uses nearest
+ * neighbour and is centred. A pixel of the sprite with alpha 0
  * shows the background. Each other pixel is the source pixel, opaque. A missing slot gives a cell of
  * background only. With no background image the cell is transparent.
  */
@@ -29,6 +30,9 @@ export const renderSheet = ({
   const width = columns * CELL
   const height = rows * CELL
   const data = new Uint8Array(width * height * 4)
+  const present = sprites.flatMap((slot) => images.get(slot.name) ?? [])
+  const largest = Math.max(1, ...present.map((image) => Math.max(image.width, image.height)))
+  const factor = Math.max(1, Math.min(FACTOR_MAX, Math.floor(SPRITE_MAX / largest)))
 
   sprites.forEach((slot, index) => {
     const left = (index % COLUMNS) * CELL
@@ -45,10 +49,6 @@ export const renderSheet = ({
     if (image === undefined) {
       return
     }
-    const factor = Math.max(
-      1,
-      Math.min(FACTOR_MAX, Math.floor(SPRITE_MAX / image.width), Math.floor(SPRITE_MAX / image.height)),
-    )
     const offsetX = Math.floor((CELL - image.width * factor) / 2)
     const offsetY = Math.floor((CELL - image.height * factor) / 2)
     for (let y = 0; y < CELL; y++) {
