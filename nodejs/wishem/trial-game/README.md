@@ -57,16 +57,16 @@ The placeholder image of a slot is a filled rectangle of one color, at the size 
 
 | Slot           | Size (pixels) | Use                                                                      |
 | -------------- | ------------- | ------------------------------------------------------------------------ |
-| `player-ship`  | 16 x 16       | The player.                                                              |
-| `enemy-a`      | 16 x 16       | The enemies of the top row.                                              |
-| `enemy-b`      | 16 x 16       | The enemies of the middle row.                                           |
-| `enemy-c`      | 16 x 16       | The enemies of the bottom row.                                           |
-| `player-shot`  | 2 x 8         | The shot of the player.                                                  |
-| `enemy-shot`   | 4 x 8         | The shot of an enemy.                                                    |
-| `explosion`    | 16 x 16       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
-| `shield-block` | 8 x 8         | One block of a shield. Each of the 3 shields has 6 blocks.               |
-| `lives-icon`   | 8 x 8         | One icon for each life.                                                  |
-| `background`   | 224 x 256     | The whole stage.                                                         |
+| `player-ship`  | 48 x 48       | The player.                                                              |
+| `enemy-a`      | 48 x 48       | The enemies of the top row.                                              |
+| `enemy-b`      | 48 x 48       | The enemies of the middle row.                                           |
+| `enemy-c`      | 48 x 48       | The enemies of the bottom row.                                           |
+| `player-shot`  | 4 x 16        | The shot of the player.                                                  |
+| `enemy-shot`   | 8 x 16        | The shot of an enemy.                                                    |
+| `explosion`    | 48 x 48       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
+| `shield-block` | 16 x 16       | One block of a shield. Each of the 3 shields has 6 blocks.               |
+| `lives-icon`   | 24 x 24       | One icon for each life.                                                  |
+| `background`   | 448 x 512     | The whole stage.                                                         |
 
 The manifest `asset-slots.json` lists the slots. The art judge reads it. It has this form:
 
@@ -75,8 +75,8 @@ The manifest `asset-slots.json` lists the slots. The art judge reads it. It has 
   "slots": [
     {
       "name": "player-ship",
-      "width": 16,
-      "height": 16,
+      "width": 48,
+      "height": 48,
       "description": "The ship of the player, at the bottom of the stage."
     }
   ]
