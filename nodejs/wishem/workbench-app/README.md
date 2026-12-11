@@ -320,7 +320,9 @@ When the start has a session log (the option `sessions`), the page server also a
 - The route has the trust checks of `/@wishem/secrets`: the `Host` of the page and the exact `Origin` of the page. Else the answer is `403`. The `Origin` is required.
 - The text is the text after the trim. A body that is not JSON, not an object, or has no `text` of 1 to 500 characters gets `400`. A method that is not `POST` gets `405` with `Allow`. A body of more than 4096 bytes gets `413`. A refusal writes no line.
 - `src/session/shown-errors.ts` (`watchShownErrors`) starts from `src/main.tsx`. One `MutationObserver` on `document.body` finds each element with the role `alert` or the attribute `data-shown-error`. It posts the text of an element (white space made single, at most 500 characters) when the element has a text that it did not report. A text that changes posts again. A failed post writes one `console.warn` for each page load and is not tried again.
-- The toolkit `ui` marks a `danger` `Callout`, a `failed` `TaskStatus`, and the error text of a `Field` with `data-shown-error`. `WishDock` (`undoLine`, `sendLine`), `PackageApproval` (`problem`), and `ImportControls` (the text of a failed result, and the skipped line) mark their danger texts that have no role. An attribute has no look.
+- The toolkit `ui` marks a `danger` `Callout`, a `failed` `TaskStatus`, and the error text of a `Field` with `data-shown-error`. `WishDock` (`undoLine`, `sendLine`), `PackageApproval` (`problem`), `ImportControls` (the text of a failed result, and the skipped line), `ComponentTypePanel` (the secrets problem, the stored problem, and `sendLine`), and `FieldRow` (the reference problem) mark their danger texts that have no role. An attribute has no look.
+- A new element that shows an error needs `role="alert"`, a `danger` `Callout`, or the attribute `data-shown-error`.
+- A match inside another match is reported as the outer match.
 - Each open tab of the page reports its own shown errors. An error that two places show is two lines.
 
 ### The agent subsystem

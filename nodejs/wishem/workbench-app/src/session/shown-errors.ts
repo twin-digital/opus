@@ -58,16 +58,23 @@ export const watchShownErrors = ({ root, post, warn = console.warn }: ShownError
       fail(error)
     }
   }
+  const outermost = (element: Element): Element => {
+    let top = element
+    for (let up = top.parentElement?.closest(SELECTOR); up; up = up.parentElement?.closest(SELECTOR)) {
+      top = up
+    }
+    return top
+  }
   const candidates = (records: readonly MutationRecord[]): Set<Element> => {
     const found = new Set<Element>()
     const add = (node: Node) => {
       const element = elementOf(node)
       const own = element?.closest(SELECTOR)
       if (own) {
-        found.add(own)
+        found.add(outermost(own))
       }
       if (node.nodeType === 1) {
-        ;(node as Element).querySelectorAll(SELECTOR).forEach((inner) => found.add(inner))
+        ;(node as Element).querySelectorAll(SELECTOR).forEach((inner) => found.add(outermost(inner)))
       }
     }
     for (const record of records) {

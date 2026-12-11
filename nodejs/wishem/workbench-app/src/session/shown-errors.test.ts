@@ -39,6 +39,16 @@ describe('watchShownErrors', () => {
     post.mockClear()
   }
 
+  it('posts one line for a match inside another match', async () => {
+    show('<div role="alert"><div data-shown-error>Script error X</div></div>')
+    await vi.waitFor(() => {
+      expect(post).toHaveBeenCalledWith('Script error X')
+    })
+    const count = post.mock.calls.length
+    await settle()
+    expect(count).toBe(1)
+  })
+
   it('posts the text of an alert that shows, one time', async () => {
     show('<p role="alert">The wish failed.</p>')
     await vi.waitFor(() => {

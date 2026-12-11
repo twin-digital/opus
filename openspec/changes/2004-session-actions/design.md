@@ -61,7 +61,7 @@ Rejected: a regeneration when the generator already has candidates in the state.
 
 `src/session/shown-errors.ts` starts one `MutationObserver` on `document.body` (`childList`, `subtree`, `characterData`, attribute filter `role` and `data-shown-error`). After each batch it finds each element that matches `[role="alert"], [data-shown-error]`, takes its `textContent` with the white space made single and trimmed, cuts it to 500 characters, and posts it when the element has a text that it did not report for that element. A `WeakMap<Element, string>` keeps the last reported text. The post is `fetch('/@wishem/session/errors', { method: 'POST', keepalive: true })`. A failed post writes one `console.warn` for each page load and is not tried again.
 
-The marks: `ui` adds `data-shown-error` to the root of `Callout` when `variant` is `danger`, and to the root of `TaskStatus` when `status` is `failed`, and to the error `<p>` of `Field` when the field has an error. `workbench-app` adds `data-shown-error` to the `text-danger-text` paragraphs with no role in `WishDock` (`undoLine`, `sendLine`), `PackageApproval` (`problem`), and `ImportControls` (the text of a `failed` result, and the skipped line). An attribute has no look, so no style guide screenshot changes.
+The marks: `ui` adds `data-shown-error` to the root of `Callout` when `variant` is `danger`, and to the root of `TaskStatus` when `status` is `failed`, and to the error `<p>` of `Field` when the field has an error. `workbench-app` adds `data-shown-error` to the `text-danger-text` paragraphs with no role in `WishDock` (`undoLine`, `sendLine`), `PackageApproval` (`problem`), `ImportControls` (the text of a `failed` result, and the skipped line), `ComponentTypePanel` (the secrets problem, the stored problem, and `sendLine`), and `FieldRow` (the reference problem). When a match is inside another match, the observer reports only the outer match. An attribute has no look, so no style guide screenshot changes.
 
 The page reports an element in each open tab of the page, and an error that two places show (for example the `failed` task status and its row in the problems panel) is two lines. The summary counts what the page showed.
 
@@ -368,6 +368,7 @@ Start the workbench again, open the page, and add a package with the name `-bad`
 - #1761 "The lint of workbench-archive fails before its own build": Tasks 3 and 5 run `pnpm build --filter ./nodejs/wishem/workbench-archive` before the lint of `@thrashplay/wishem`. The change does not fix the bug.
 - #1931 "The example generator does not follow the error and size rules of the topic pixellab": not changed. D2 rule 4 and D3 need only the `Generation` component and the `tasks/result` input, which the bug does not change.
 - #1691 "A start removes a second asset file that has the same bytes": not changed. The inputs of the start give no action (D1), so the bug has no effect on the counts.
+- #1591 "No undo control for a change that no wish made": not changed. The kind undo counts only `agent/undo`; a later undo input of #1591 needs a rule in `classify.ts`.
 
 ## Risks / Trade-offs
 
