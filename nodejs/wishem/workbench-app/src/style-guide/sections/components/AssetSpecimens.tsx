@@ -3,6 +3,7 @@ import { ImportControls, type ImportControlsProps, type ImportResult } from '../
 import { AssetList } from '../../../components/AssetList.js'
 import type { AssetItem } from '../../../components/assets.js'
 import { Thumbnail } from '@thrashplay/wishem-ui'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Specimen } from '../../Specimen.js'
 
 export const RING_HASH = `sha256-${'1'.repeat(64)}`
@@ -56,6 +57,18 @@ export const longItems: AssetItem[] = [
 ]
 
 /**
+ * Forces the focus look on one option of the list inside: the option gets the wrapper attribute of `Forced`.
+ */
+const ForcedOption = ({ id, children }: { id: string | undefined; children: ReactNode }) => {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const options = Array.from(box.current?.querySelectorAll<HTMLElement>('[data-asset-option]') ?? [])
+    options.find((option) => option.dataset.assetOption === id)?.setAttribute('data-force', 'focus')
+  }, [id])
+  return <div ref={box}>{children}</div>
+}
+
+/**
  * The thumbnail in each state and in the size `large`, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
  * The loading state is the thumbnail that holds its first state (`held`): an empty square with an image that is not visible.
  */
@@ -99,6 +112,18 @@ export const AssetSpecimens = () => (
     <Specimen label='Asset list'>
       <div className='w-72' data-testid='asset-list'>
         <AssetList items={specimenItems} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, selected'>
+      <div className='w-72' data-testid='asset-list-selected'>
+        <AssetList items={specimenItems} bytesUrl={specimenBytesUrl} selected={specimenItems[1]?.id} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, selected, focus'>
+      <div className='w-72' data-testid='asset-list-selected-focus'>
+        <ForcedOption id={specimenItems[2]?.id}>
+          <AssetList items={specimenItems} bytesUrl={specimenBytesUrl} selected={specimenItems[1]?.id} />
+        </ForcedOption>
       </div>
     </Specimen>
     <Specimen label='Asset list, empty'>

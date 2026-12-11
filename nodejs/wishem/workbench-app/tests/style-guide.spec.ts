@@ -757,10 +757,32 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(list.locator('li')).toHaveCount(3)
       await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
       await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
-      await expect(
-        list.locator('button, a, input, select, li[tabindex], li [tabindex], [tabindex]:not([tabindex="-1"])'),
-      ).toHaveCount(0)
+      await expect(list.locator('button, a, input, select, li [tabindex]')).toHaveCount(0)
+      await expect(list.getByRole('listbox', { name: 'Assets' }).getByRole('option')).toHaveCount(3)
+      await expect(list.locator('[tabindex="0"]')).toHaveCount(1)
+      await expect(list.locator('[aria-selected="true"]')).toHaveCount(0)
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
+    })
+
+    test(`${id}: the selected asset option has the accent bar, and the forced focus shows a ring on a different option`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const selected = specimen(page, id, 'Asset list, selected')
+      await expect(selected.locator('[aria-selected="true"]')).toHaveCount(1)
+      await expect(selected.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expect(selected.getByRole('option').nth(1).locator('[data-asset-label]')).toHaveClass(/text-accent-text/)
+      const focus = specimen(page, id, 'Asset list, selected, focus')
+      await expect(focus.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expect(focus.locator('[data-force="focus"]')).toHaveCount(1)
+      await expect(focus.getByRole('option').nth(2)).toHaveAttribute('data-force', 'focus')
+      const outline = (index: number) =>
+        focus
+          .getByRole('option')
+          .nth(index)
+          .evaluate((node) => getComputedStyle(node).outlineStyle)
+      expect(await outline(2)).toBe('solid')
+      expect(await outline(1)).toBe('none')
     })
 
     test(`${id}: at 390 pixels the asset list wraps a long label and needs no horizontal scroll`, async ({ page }) => {
