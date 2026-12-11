@@ -10,7 +10,7 @@ Not run: UI run (a later gate runner runs each UI test).
 - [x] Task 1 (review: 0 findings)
 - [x] Task 2 (review: I1 fixed by five runs, M1 deferred; UI: not run: UI run)
 - [x] Task 3 (review: I1 fixed, re-review M1 deferred; UI: not run: UI run)
-- [ ] Task 4 (fix: limit 1.6 by ruling R1; not reviewed yet; timing runs below)
+- [x] Task 4 (review: I1 fixed by ruling R1 limit 1.6, review 2: M1-M3 deferred; UI: not run: UI run)
 - [ ] Task 5
 
 ## Task 4 timing runs (limit 1.6)
