@@ -22,8 +22,8 @@ Plan of #1638. The branch is based on `origin/1636-problems-panel` (the plan of 
 
 Worktree `.claude/worktrees/1638-apply`, branch `1638-apply`, from `origin/main` (d044b712d). #1636 is merged (core/src/problems.ts exists).
 
-| Task | State |
-| --- | --- |
-| 1 | done (review: 1 Minor, deferred) |
-| 2 | not started |
-| 3 | not started |
+| Task | State                            |
+| ---- | -------------------------------- |
+| 1    | done (review: 1 Minor, deferred) |
+| 2    | not started                      |
+| 3    | not started                      |
