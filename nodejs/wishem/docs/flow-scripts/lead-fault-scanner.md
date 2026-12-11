@@ -10,13 +10,13 @@ A fault has one of these kinds:
 - `ruling`: the lead decided a ruling itself, or closed an issue or a finding itself, with no ruling agent.
 - `dispatch`: the lead started an agent after the check refused it or with no check, or gave a wrong count.
 - `forbidden`: the lead did an action that a rule forbids.
-- `other`: a different mistake of the lead (for example an owner question only in chat, a promise that it did not keep, a step of the flow that it left out).
+- `other`: a different mistake of the lead (for example an owner question only in chat, a promise that it did not keep, a step of the flow that it left out, a GitHub issue that it created or asked for for a Minor review finding).
 
 These are NOT faults. Do not add them:
 
 - An action that the owner ordered, also when it goes against a rule (an override of the owner).
 - A decision that a ruling agent made and the lead applied.
-- A follow-up issue for a minor finding that the flow asks for.
+- A follow-up issue for an Important finding that the flow asks for.
 - A fault of a subagent, a failed test, a failed CI run, or a tool error that the lead corrected at once.
 - A line where the lead only records a fault (add the fault itself one time, not each record of it).
 
