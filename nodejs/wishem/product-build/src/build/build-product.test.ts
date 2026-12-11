@@ -148,6 +148,7 @@ describe('buildProduct', () => {
       .map((id) => id.replace(/^.*\/construct-manager\/(?:src|dist)\//, ''))
       .sort()
     expect(manager).toEqual([
+      'child-ended.ts',
       'ids.ts',
       'process-bytes.ts',
       'product-construct.ts',
@@ -171,6 +172,7 @@ describe('buildProduct', () => {
         .sort()
     // The task process of run.mjs holds these modules of construct-manager, the module of `SECRET_MISSING` of update, and no module of the hub.
     expect(held(/\/construct-manager\//)).toEqual([
+      'child-ended.ts',
       'reaper.ts',
       'script-process.ts',
       'secret-guard.ts',
