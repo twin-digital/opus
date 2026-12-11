@@ -130,7 +130,9 @@ const files = readdirSync('.')
   .sort()
 if (prompt.includes('"better"')) {
   const [a, b] = files.map(quality)
-  answer(JSON.stringify({ better: (a ?? 0) >= (b ?? 0) ? 'a' : 'b' }))
+  // On equal quality the pick is random, from the seed and the call count.
+  const first = (a ?? 0) === (b ?? 0) ? random(99) < 0.5 : (a ?? 0) > (b ?? 0)
+  answer(JSON.stringify({ better: first ? 'a' : 'b' }))
 } else {
   const q = quality(files[0] ?? 'a.png')
   const scores = {}

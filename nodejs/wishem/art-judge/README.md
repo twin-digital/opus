@@ -121,3 +121,57 @@ $ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs node node
 floors pass · H 73.33 · S 98.00 · rating 2108 · judge h2-85a7984bfbdc
 wrote /tmp/aj/out/result.json and /tmp/aj/out/sheet.png
 ```
+
+## The health check
+
+The `health` command measures how much the judge varies between runs. It generates the ladder of the fixture brief and the fixture manifest, and then runs the judge (the Part S samples and the pairwise rating) on each selected level `--repeats` times (default 3). It measures each level two times for the Part H check.
+
+```
+wishem-art-judge health --out <dir> [--repeats n] [--samples n] [--levels 0,2,4]
+```
+
+`--levels` (default `0,1,2,3,4`) selects the levels. `--samples` replaces the number of samples of the judge pack. A score needs 3 valid samples, so use `--samples 3` or more. The repeat `r` uses the seed `r + 1` for the order of the sprite requests.
+
+`health.json` has these keys:
+
+- `levels`: for each level, the `mean` and the `sd` of `totals.s` (`s`) and of `totals.rating` (`rating`).
+- `rankStability`: the mean Kendall tau-b between the order of the levels by `totals.s` in each repeat and the damage order. A tie of two levels counts 0.
+- `hSpread`: 0 when the two Part H results are equal, else 1.
+- `minDiff` and `ratingMinDiff`: 2 times the pooled standard deviation of `totals.s` and of `totals.rating`. The pooled standard deviation is the square root of the mean of the variances of the levels.
+- `judgeVersion`.
+
+The fake runs below use `FAKE_CLAUDE_STATE`, so the noise differs between calls. A run with the fake is real output of the command, and the model call is not real.
+
+```
+$ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs FAKE_CLAUDE_STATE=/tmp/aj/state.json node nodejs/wishem/art-judge/bin/wishem-art-judge.js health --repeats 2 --samples 3 --levels 0,2,4 --out /tmp/aj/health
+rank stability 1.00 · H spread 0 · noise S 0.99, rating 139.65 · judge h2-85a7984bfbdc
+wrote /tmp/aj/health/health.json
+```
+
+## Compare two results
+
+The `compare` command reads two `result.json` files and a `health.json` file. It prints one line for each total.
+
+```
+wishem-art-judge compare <old result.json> <new result.json> --health <health.json>
+```
+
+- `H total`: `no change` for a change of 0, else `up` or `down`, with the change to 2 decimals.
+- `S total`: `no change` when the change is smaller than `minDiff`, else `up` or `down`, with the change and the noise to 1 decimal.
+- `Rating`: the same with `ratingMinDiff`.
+- A total that one of the two results does not have gives `not compared (no value)`.
+
+Different judge versions in any of the three files give exit code 1, and the message names the versions.
+
+```
+$ node nodejs/wishem/art-judge/bin/wishem-art-judge.js compare /tmp/aj/j1/result.json /tmp/aj/j2/result.json --health /tmp/aj/health/health.json
+H total: no change (+0.00)
+S total: up (+1.5, noise 1.0)
+Rating: no change (+0.0, noise 139.6)
+
+$ node nodejs/wishem/art-judge/bin/wishem-art-judge.js compare /tmp/aj/j1/result.json /tmp/aj/j3/result.json --health /tmp/aj/health/health.json
+different judge versions: old h2-85a7984bfbdc, new h1-85a7984bfbdc, health h2-85a7984bfbdc
+(exit code 1)
+```
+
+`j1` and `j2` are runs of `judge --samples 3` with the fake and the seeds 1 and 2 on the level 0 set. `j3` is `j2` with an edited judge version.

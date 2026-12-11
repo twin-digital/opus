@@ -1,7 +1,12 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { scoreAbsolute } from './absolute.js'
+import { compareResults } from './compare.js'
+import type { Comparable, HealthNoise } from './compare.js'
 import { ClaudeMissingError } from './errors.js'
+import { runHealth } from './health.js'
 import { InputError, readBrief, readManifest, readSet } from './inputs.js'
 import { generateLadder, writeLadder } from './ladder.js'
 import { measure } from './measure.js'
@@ -15,7 +20,9 @@ import { renderSheet } from './sheet.js'
 const USAGE = `usage:
   wishem-art-judge measure --set <dir> --manifest <file> --brief <file> --out <dir>
   wishem-art-judge judge   --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]
-  wishem-art-judge anchors --manifest <file> --brief <file> --out <dir>`
+  wishem-art-judge anchors --manifest <file> --brief <file> --out <dir>
+  wishem-art-judge health  --out <dir> [--repeats n] [--samples n] [--levels 0,2,4]
+  wishem-art-judge compare <old result.json> <new result.json> --health <health.json>`
 
 class UsageError extends Error {}
 
@@ -32,6 +39,9 @@ const parse = (argv: string[]) => {
         samples: { type: 'string' },
         seed: { type: 'string' },
         'no-pairwise': { type: 'boolean' },
+        repeats: { type: 'string' },
+        levels: { type: 'string' },
+        health: { type: 'string' },
       },
     })
   } catch (error) {
@@ -125,6 +135,71 @@ const runAnchors = async (values: Values) => {
   process.stdout.write(`wrote level-0 to level-4 with ${slots.length} files each in ${out}\n`)
 }
 
+const FIXTURES = new URL('../fixtures/', import.meta.url)
+
+const parseLevels = (text: string | boolean | undefined): number[] => {
+  if (text === undefined) {
+    return [0, 1, 2, 3, 4]
+  }
+  const levels = typeof text === 'string' ? text.split(',').map((part) => Number(part)) : []
+  if (levels.length === 0 || levels.some((level) => !Number.isInteger(level) || level < 0 || level > 4)) {
+    throw new UsageError('--levels needs levels from 0 to 4 as a list, for example 0,2,4')
+  }
+  return [...new Set(levels)].sort((a, b) => a - b)
+}
+
+const runHealthVerb = async (values: Values) => {
+  const { out } = values
+  if (typeof out !== 'string') {
+    throw new UsageError('health needs --out')
+  }
+  const repeats = wholeNumber('repeats', values.repeats, 3)
+  const samples = wholeNumber('samples', values.samples, 0)
+  const levels = parseLevels(values.levels)
+  const slots = await readManifest(fileURLToPath(new URL('asset-slots.json', FIXTURES)))
+  const brief = await readBrief(fileURLToPath(new URL('brief.json', FIXTURES)), slots)
+  const { pack, rubric, judgeVersion } = await loadPack()
+  const health = await runHealth({
+    runner: createClaudeRunner(),
+    pack: samples > 0 ? { ...pack, samples } : pack,
+    rubric,
+    brief,
+    slots,
+    ladder: generateLadder(brief, slots),
+    levels,
+    repeats,
+    judgeVersion,
+  })
+  await mkdir(out, { recursive: true })
+  const file = join(out, 'health.json')
+  await writeFile(file, `${JSON.stringify(health, null, 2)}\n`)
+  process.stdout.write(
+    `rank stability ${health.rankStability.toFixed(2)} · H spread ${health.hSpread} · noise S ${health.minDiff.toFixed(2)}, rating ${health.ratingMinDiff.toFixed(2)} · judge ${judgeVersion}\nwrote ${file}\n`,
+  )
+}
+
+const readJson = async <T>(file: string): Promise<T> => {
+  try {
+    return JSON.parse(await readFile(file, 'utf8')) as T
+  } catch (error) {
+    throw new InputError(`${file}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+const runCompare = async (files: string[], values: Values) => {
+  const { health } = values
+  const [before, after] = files
+  if (files.length !== 2 || typeof health !== 'string') {
+    throw new UsageError('compare needs two result files and --health <file>')
+  }
+  const lines = compareResults(
+    await readJson<Comparable>(before),
+    await readJson<Comparable>(after),
+    await readJson<HealthNoise>(health),
+  )
+  process.stdout.write(`${lines.join('\n')}\n`)
+}
+
 const main = async (argv: string[]) => {
   const { values, positionals } = parse(argv)
   if (positionals.length === 1 && positionals[0] === 'measure') {
@@ -137,6 +212,14 @@ const main = async (argv: string[]) => {
   }
   if (positionals.length === 1 && positionals[0] === 'anchors') {
     await runAnchors(values)
+    return
+  }
+  if (positionals.length === 1 && positionals[0] === 'health') {
+    await runHealthVerb(values)
+    return
+  }
+  if (positionals[0] === 'compare') {
+    await runCompare(positionals.slice(1), values)
     return
   }
   throw new UsageError(positionals.length === 0 ? 'no command' : `unknown command ${positionals.join(' ')}`)

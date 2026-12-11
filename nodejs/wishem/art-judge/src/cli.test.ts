@@ -371,3 +371,66 @@ describe('wishem-art-judge judge with the pairwise part', () => {
     PAIRWISE.timeout,
   )
 })
+
+// Step 9. Measured: 21 s for the test, 10 s for a judge run.
+const STEP_9 = { timeout: 120_000, wait: 60_000 }
+
+describe('wishem-art-judge compare', () => {
+  it(
+    'reports no change below the noise for two judge runs with different seeds',
+    async () => {
+      folder = folder === '' ? await mkdtemp(join(tmpdir(), 'art-judge-cli-')) : folder
+      const ladder = join(folder, 'compare-ladder')
+      expect((await run(anchorsArgs(ladder), STEPS_3_TO_5.wait)).code).toBe(0)
+      const level0 = join(ladder, 'level-0')
+      const one = join(folder, 'cmp-1')
+      const two = join(folder, 'cmp-2')
+      const first = await run(judgeArgs(level0, one, ['--samples', '3']), STEP_9.wait, {
+        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+      })
+      expect(first.code).toBe(0)
+      const second = await run(judgeArgs(level0, two, ['--samples', '3']), STEP_9.wait, {
+        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        FAKE_CLAUDE_SEED: '2',
+      })
+      expect(second.code).toBe(0)
+      const { judgeVersion } = JSON.parse(await readFile(join(one, 'result.json'), 'utf8')) as {
+        judgeVersion: string
+      }
+      const healthFile = join(folder, 'health.json')
+      await writeFile(healthFile, JSON.stringify({ judgeVersion, minDiff: 50, ratingMinDiff: 500 }))
+
+      const compared = await run(
+        ['compare', join(one, 'result.json'), join(two, 'result.json'), '--health', healthFile],
+        SHORT.wait,
+      )
+      expect(compared.stderr).toBe('')
+      expect(compared.code).toBe(0)
+      const lines = compared.stdout.trimEnd().split('\n')
+      expect(lines[0]).toBe('H total: no change (+0.00)')
+      expect(lines[1]).toMatch(/^S total: no change \([+-]\d+\.\d, noise 50\.0\)$/)
+      expect(lines[2]).toMatch(/^Rating: no change \([+-]\d+\.\d, noise 500\.0\)$/)
+      expect(lines).toHaveLength(3)
+
+      await writeFile(healthFile, JSON.stringify({ judgeVersion: 'h2-other', minDiff: 50, ratingMinDiff: 500 }))
+      const refused = await run(
+        ['compare', join(one, 'result.json'), join(two, 'result.json'), '--health', healthFile],
+        SHORT.wait,
+      )
+      expect(refused.code).toBe(1)
+      expect(refused.stderr).toContain('h2-other')
+      expect(refused.stderr).toContain(judgeVersion)
+    },
+    STEP_9.timeout,
+  )
+
+  it(
+    'exits with 2 when the health file is missing',
+    async () => {
+      const result = await run(['compare', 'a.json', 'b.json'], SHORT.wait)
+      expect(result.code).toBe(2)
+      expect(result.stderr).toContain('compare needs')
+    },
+    SHORT.timeout,
+  )
+})
