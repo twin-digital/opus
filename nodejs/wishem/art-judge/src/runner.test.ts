@@ -132,7 +132,7 @@ describe('createClaudeRunner', () => {
           'setInterval(() => {}, 1000)',
         ].join('\n'),
       )
-      const runner = createClaudeRunner({ command: [process.execPath, script], timeoutMs: 100, stopMs: 100 })
+      const runner = createClaudeRunner({ command: [process.execPath, script], timeoutMs: 1500, stopMs: 300 })
       const started = Date.now()
       await expect(runner({ prompt: 'p', images: [png()], model: 'm' })).rejects.toThrow(/timeout/)
       expect(Date.now() - started).toBeLessThan(WAIT)
