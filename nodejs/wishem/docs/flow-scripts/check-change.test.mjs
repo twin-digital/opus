@@ -410,6 +410,31 @@ test('exit 75 for 40 tries fails the part', async () => {
   cleanup(world)
 })
 
+test('each try gets a queue wait of at most the rest of --max-minutes less 140 seconds', async () => {
+  const world = makeWorld({ stepMs: 5000 })
+  const waits = []
+  const exec = world.exec
+  world.exec = (request) => {
+    waits.push(request.wait)
+    return exec(request)
+  }
+  const code = await main(['run', '--packages', '@t/d', '--max-minutes', '3'], world.io)
+  assert.equal(code, 0)
+  assert.ok(waits.length > 1)
+  assert.equal(waits[0], 40_000)
+  assert.ok(waits.every((wait) => wait >= 1000 && wait <= 100_000))
+  assert.ok(waits.every((wait, at) => at === 0 || wait < waits[at - 1]))
+  cleanup(world)
+})
+
+test('a run stops with exit 3 when less than 1 second of the queue wait remains', async () => {
+  const world = makeWorld({ stepMs: 39_500 })
+  const code = await main(['run', '--packages', '@t/d', '--max-minutes', '3'], world.io)
+  assert.equal(code, 3)
+  assert.equal(world.execCalls.length, 1)
+  cleanup(world)
+})
+
 test('exit 124 is a failed part with the word CUT', async () => {
   const world = makeWorld()
   world.script = [124]
