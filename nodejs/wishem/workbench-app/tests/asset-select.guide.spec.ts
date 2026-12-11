@@ -166,7 +166,7 @@ test('steps 1 to 8: the selection of an asset and the asset inspector', async ({
     const inspector = inspectorOf(page, 'hero')
     await expect(inspector.getByRole('heading', { level: 2, name: 'hero' })).toBeVisible()
     await expect(inspector.getByText(heroId, { exact: true })).toBeVisible()
-    await expect.poll(async () => (await inspector.locator('img').first().boundingBox())?.width).toBe(128)
+    await expect.poll(async () => (await inspector.locator('img').first().locator('..').boundingBox())?.width).toBe(128)
     await expect(inspector.locator('dt')).toHaveText(['Media type', 'Size', 'Uses'])
     await expect(inspector.locator('dd')).toHaveText(['image/png', `2 ${TIMES} 2 px`, '0 uses'])
     await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeChecked()
