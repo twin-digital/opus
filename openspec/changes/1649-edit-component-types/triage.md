@@ -5,3 +5,6 @@ T1-M3 | M | red run in the report gives only totals | deferred | follow-up in th
 T1-M4 | M | spec scenario wording differs from the real warning text | deferred | follow-up in the minor log
 T2-M1 | M | countText of zero entities and zero assets has no test | deferred | follow-up in the minor log
 T2-M2 | M | label checks are case-sensitive and no test states it | deferred | follow-up in the minor log
+T3-M1 | M | opening the remove check sets no focus target | deferred | follow-up in the minor log
+T3-M2 | M | Drive ignores step errors and missing controls | deferred | follow-up in the minor log
+T3-M3 | M | run lock is not reset if send rejects | deferred | follow-up in the minor log
