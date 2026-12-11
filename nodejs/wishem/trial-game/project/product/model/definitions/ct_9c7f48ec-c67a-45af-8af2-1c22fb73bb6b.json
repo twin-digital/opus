@@ -1,0 +1,27 @@
+{
+  "id": "ct_9c7f48ec-c67a-45af-8af2-1c22fb73bb6b",
+  "label": "Explosion",
+  "fields": [
+    {
+      "id": "fld_07af1d5b-25f2-4854-8513-9d5e05206b69",
+      "label": "x",
+      "type": "number"
+    },
+    {
+      "id": "fld_e9f49a82-49fd-4b2d-8312-f5c613122725",
+      "label": "y",
+      "type": "number"
+    },
+    {
+      "id": "fld_54637823-6f9c-4a84-8b0a-5990d2431773",
+      "label": "timer",
+      "type": "number"
+    },
+    {
+      "id": "fld_6c93b501-f0e2-4566-8dcf-b4096d0787bb",
+      "label": "image",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    }
+  ]
+}

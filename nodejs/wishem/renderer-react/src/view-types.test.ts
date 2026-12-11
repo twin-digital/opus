@@ -1018,6 +1018,90 @@ describe('generateViewTypes', () => {
       expect(result.files.map((file) => file.status)).toEqual(['current', 'current'])
     })
   })
+
+  describe('with types false', () => {
+    const runWithoutTypes = (definitions: ComponentTypeDefinition[], check = false) =>
+      generateViewTypes({ definitions, views, command: COMMAND, check, types: false })
+
+    it('writes only the prop map of a new sidecar', async () => {
+      bare('Header')
+      const result = await runWithoutTypes([appBar('title')])
+      expect(text('Header')).toBe(
+        `{\n  "kind": "react",\n  "componentType": "${APP_BAR}",\n  "props": {\n    "title": "${TITLE}"\n  }\n}\n`,
+      )
+      expect(existsSync(generated('Header'))).toBe(false)
+      expect(result.errors).toEqual([])
+      expect(result.files).toEqual([entry('Header.view.json', 'changed', ['title'])])
+    })
+
+    it('writes the map of a sidecar of the kind pixi', async () => {
+      bare('ClearColor', 'pixi', COLOR_TYPE)
+      const result = await runWithoutTypes([color()])
+      expect(JSON.parse(text('ClearColor'))).toMatchObject({ props: { color: COLOR } })
+      expect(result.files).toEqual([entry('ClearColor.view.json', 'changed', ['color'])])
+    })
+
+    it('changes no file on a second run, and gives the sidecar as current', async () => {
+      bare('Header')
+      await runWithoutTypes([appBar('title')])
+      const before = text('Header')
+      const old = new Date('2020-01-01T00:00:00Z')
+      utimesSync(join(views, 'Header.view.json'), old, old)
+      const result = await runWithoutTypes([appBar('title')])
+      expect(result.files).toEqual([entry('Header.view.json', 'current')])
+      expect(text('Header')).toBe(before)
+      expect(statSync(join(views, 'Header.view.json')).mtimeMs).toBe(old.getTime())
+    })
+
+    it('keeps each generated file as it is, and names none', async () => {
+      sidecar('AppBar')
+      const appBarText = renderViewTypes('AppBar.view.json', APP_BAR, COMMAND, appBar('title'), MAP)
+      writeFileSync(generated('AppBar'), appBarText)
+      writeFileSync(generated('Old'), 'old text\n')
+      const result = await runWithoutTypes([appBar('title')])
+      expect(readFileSync(generated('AppBar'), 'utf8')).toBe(appBarText)
+      expect(readFileSync(generated('Old'), 'utf8')).toBe('old text\n')
+      expect(result.files).toEqual([entry('AppBar.view.json', 'current')])
+    })
+
+    it('warns for a react sidecar with no map and no definition, and changes no file', async () => {
+      bare('Ghost')
+      const before = text('Ghost')
+      const result = await runWithoutTypes([])
+      expect(result.warnings).toEqual([
+        `Ghost.view.json: the component type ${APP_BAR} has no definition, so the prop map is not written`,
+      ])
+      expect(result.errors).toEqual([])
+      expect(result.files).toEqual([])
+      expect(text('Ghost')).toBe(before)
+      expect(existsSync(generated('Ghost'))).toBe(false)
+    })
+
+    it('gives no warning for a react sidecar with a map and no definition', async () => {
+      sidecar('Ghost')
+      const result = await runWithoutTypes([])
+      expect(result.warnings).toEqual([])
+      expect(result.files).toEqual([])
+    })
+
+    it('gives the same errors as types true for a label with no usable name', async () => {
+      bare('Header')
+      const result = await runWithoutTypes([appBar('???')])
+      expect(result.errors).toEqual((await run([appBar('???')])).errors)
+      expect(result.errors).toHaveLength(1)
+    })
+
+    it('with check, finds a sidecar with no map not current, and changes no file', async () => {
+      bare('Header')
+      writeFileSync(generated('Old'), 'old text\n')
+      const before = text('Header')
+      const result = await runWithoutTypes([appBar('title')], true)
+      expect(result.files).toEqual([entry('Header.view.json', 'not-current', ['title'])])
+      expect(text('Header')).toBe(before)
+      expect(existsSync(generated('Header'))).toBe(false)
+      expect(readFileSync(generated('Old'), 'utf8')).toBe('old text\n')
+    })
+  })
 })
 
 describe('viewTypesLines', () => {

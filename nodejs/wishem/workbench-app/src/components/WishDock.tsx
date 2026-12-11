@@ -120,14 +120,18 @@ export const WishDock = ({
           Undo last wish
         </Button>
       </div>
-      {undoLine !== undefined && <p className='shrink-0 text-small break-words text-danger-text'>{undoLine}</p>}
+      {undoLine !== undefined && (
+        <p data-shown-error='' className='shrink-0 text-small break-words text-danger-text'>
+          {undoLine}
+        </p>
+      )}
       <div
         role='log'
         aria-label='Conversation'
         tabIndex={0}
         ref={logRef}
         hidden={checkOpen}
-        className='grid min-h-8 flex-1 content-start gap-3 overflow-y-auto'
+        className='grid min-h-0 flex-1 content-start gap-3 overflow-y-auto'
       >
         {turns.length === 0 ?
           <p className='text-ui text-fg-muted'>No wishes yet. Type a wish below.</p>
@@ -153,7 +157,11 @@ export const WishDock = ({
           onStop={onStop}
         />
       </div>
-      {sendLine !== undefined && <p className='shrink-0 text-small break-words text-danger-text'>{sendLine}</p>}
+      {sendLine !== undefined && (
+        <p data-shown-error='' className='shrink-0 text-small break-words text-danger-text'>
+          {sendLine}
+        </p>
+      )}
     </aside>
   )
 }

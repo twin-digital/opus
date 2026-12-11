@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
-import { NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../../../components/StageFrame.js'
+import { KEYLESS_NOTE, NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../../../components/StageFrame.js'
 import { StageRefusal } from '../../../components/StageRefusal.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
@@ -218,6 +218,26 @@ export const RunControls = () => (
           <div style={ACCENT_BOX} />
           <p style={COUNT_LINE}>Count 7</p>
         </StageFrame>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, the game has the keys'>
+      <div className='w-[672px] p-4'>
+        <Forced state='focus-within' testId='stage-game-keys'>
+          <StageFrame>
+            <div className='h-[180px] w-[320px] bg-accent' />
+            <Button>Move</Button>
+          </StageFrame>
+        </Forced>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, no part of the game takes the keys'>
+      <div className='w-[672px] p-4'>
+        <Forced state='focus' testId='stage-no-keys'>
+          <StageFrame notes={[KEYLESS_NOTE]}>
+            <div className='h-[180px] w-[320px] bg-accent' />
+            <p className='text-fg'>Count 7</p>
+          </StageFrame>
+        </Forced>
       </div>
     </Specimen>
   </>

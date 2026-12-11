@@ -4,6 +4,7 @@ import { onAfterUpdate, startFastRefresh } from './hot.js'
 import { connectHub } from './hub-client.js'
 import { Page } from './Page.js'
 import { reloadOnRestore } from './reload-on-restore.js'
+import { reportShownError, watchShownErrors } from './session/shown-errors.js'
 import type { PagePort } from './tools/page-port.js'
 import { loadProductViews, type ProductViews } from './tools/product-views.js'
 import { loadProjectViews } from './tools/project-views.js'
@@ -27,6 +28,7 @@ const withoutQuery = (path: string): string => path.split('?', 1)[0] ?? path
 
 const root = document.getElementById('root')
 if (root) {
+  watchShownErrors({ root: document.body, post: reportShownError })
   const builtIn = loadViews()
   const notices: string[] = []
   let views = guardViews(builtIn)

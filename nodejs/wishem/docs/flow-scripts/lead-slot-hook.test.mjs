@@ -41,6 +41,12 @@ test('stopLine, throttled, and decide', () => {
   assert.ok(decide({}, slots).reason.endsWith(`A valid brief head:\n${briefHead()}`))
 })
 
+test('the stop text names R-037 and no expired rule', () => {
+  const { reason } = decide({}, { free: 1, limit: 2, used: 1 })
+  assert.match(reason, /Choose the work by R-037\./)
+  assert.doesNotMatch(reason, /R-023|R-029|R-035/)
+})
+
 test('a first stop with a free slot blocks and adds one stop row', async () => {
   const state = fresh()
   const out = await hook({}, deps(state))

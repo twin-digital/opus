@@ -61,6 +61,10 @@ export interface ProjectWorkbenchOptions {
    */
   writeViews: true
   cacheDir: string
+  /**
+   * The folder of the session logs of the workbench.
+   */
+  sessions?: string
   serveFolders: readonly string[]
   /**
    * The links that give no package, from the walk of `prepareProject`. The processes of the start reuse them.
@@ -128,6 +132,7 @@ export const workbenchOptions = (
   viewTypes: false,
   writeViews: true,
   cacheDir: join(project.root, '.wishem', 'vite'),
+  sessions: join(project.root, '.wishem', 'sessions'),
   serveFolders: [installRoot, project.root],
 })
 
