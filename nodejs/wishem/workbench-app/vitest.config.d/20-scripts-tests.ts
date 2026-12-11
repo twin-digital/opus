@@ -1,2 +1,2 @@
-// the tests of the start script in scripts/ run with the tests of src/
-export default { test: { include: ['scripts/**/*.e2e.test.ts'] } }
+// the tests in scripts/ run with the tests of src/
+export default { test: { include: ['scripts/**/*.test.ts'] } }

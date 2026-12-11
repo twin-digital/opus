@@ -1,2 +1,6 @@
 T1-M1 | M | the node: import test misses dynamic import and require | deferred | follow-up (minor-log)
 T1-M2 | M | the report lacks the full package lint and test result | deferred | follow-up (minor-log); the 34 failures are a worktree gap, not the change
+T2-I1 | I | the report lacks result lines for the failing run and the five runs | fixed | rerun, results in .superpowers/T2-fix.txt; the 20 s failures are a missing dist
+T2-M1 | M | a relativeLines test name says the opposite of what it checks | fixed | renamed
+T2-M2 | M | a stray doc comment in build-runner.test.ts | fixed | removed
+T2-M3 | M | the new diagram lane at x=1246 is 14 px from lane 1260 and the SVG was not looked at | deferred | follow-up (minor-log); no SVG converter here

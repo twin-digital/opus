@@ -10,7 +10,7 @@ Apply of #1664, branch `1664-apply`, sublead run 1.
 ## Tasks
 
 - [x] T1 part build (review: 0C 0I 2M, triage.md)
-- [ ] T2 build runner and option project
+- [x] T2 build runner and option project (review: 0C 1I fixed, 3M, triage.md)
 - [ ] T3 MenuButton (blocked by #1906)
 - [ ] T4 app bar (needs T3)
 - [ ] T5 guide test (needs T2, T4; UI run)
