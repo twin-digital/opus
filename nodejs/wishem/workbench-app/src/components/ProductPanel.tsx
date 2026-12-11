@@ -1,4 +1,6 @@
 import type {
+  AddComponentPayload,
+  AddEntityPayload,
   ClearFieldPayload,
   Id,
   Model,
@@ -8,6 +10,7 @@ import type {
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
+import { newId, type IdPrefix } from '../tools/new-id.js'
 import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
 import { assetItems, type AssetFilesByStore } from './assets.js'
@@ -29,6 +32,8 @@ export type ProductChange =
   | { operation: 'add-reference' | 'remove-reference'; payload: ReferencePayload }
   | { operation: 'set-entity-enabled'; payload: SetEntityEnabledPayload }
   | { operation: 'set-component-enabled'; payload: SetComponentEnabledPayload }
+  | { operation: 'add-entity'; payload: AddEntityPayload }
+  | { operation: 'add-component'; payload: AddComponentPayload }
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 
@@ -84,6 +89,14 @@ export interface ProductPanelProps {
    * With a value, the label of a component type in the inspector opens that type.
    */
   onOpenType?: (component: Id, type: Id) => void
+  /**
+   * Makes the ID of a new entity or component. Default: `newId`.
+   */
+  makeId?: (prefix: IdPrefix) => string
+  /**
+   * Called after the outcome `saved` of `add-entity`, with the new ID.
+   */
+  onCreated?: (entity: Id) => void
 }
 
 /**
@@ -104,6 +117,8 @@ export const ProductPanel = ({
   fault,
   waiting = [],
   onOpenType,
+  makeId = newId,
+  onCreated,
 }: ProductPanelProps) => {
   const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
@@ -169,7 +184,22 @@ export const ProductPanel = ({
             />
           </Field>
         </div>
-        <EntityList items={items} selected={entity?.id} onSelect={onSelect} />
+        <EntityList
+          items={items}
+          selected={entity?.id}
+          onSelect={onSelect}
+          onCreate={
+            onChange &&
+            (async () => {
+              const id = makeId('e')
+              const outcome = await onChange({ operation: 'add-entity', payload: { entity: { id, components: [] } } })
+              if (outcome.saved) {
+                onCreated?.(id)
+              }
+              return outcome
+            })
+          }
+        />
         <section aria-label='Assets' data-assets className='border-t border-line'>
           <AssetList
             key={source}
@@ -190,6 +220,16 @@ export const ProductPanel = ({
           }),
         )}
         options={options}
+        types={model.definitions}
+        onAddComponent={
+          onChange &&
+          entity &&
+          ((type) =>
+            onChange({
+              operation: 'add-component',
+              payload: { entity: entity.id, component: { id: makeId('c'), type, fields: {} } },
+            }))
+        }
         onOpenType={onOpenType}
         bytesUrl={bytesUrl}
         onChange={

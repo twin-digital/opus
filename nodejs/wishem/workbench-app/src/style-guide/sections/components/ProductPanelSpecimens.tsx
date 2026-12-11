@@ -77,6 +77,11 @@ const imageType = {
   fields: [{ id: IMAGE_BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/png'] }],
 } satisfies Model['definitions'][number]
 
+/**
+ * The component types of the specimens: the options of the select `Component type`.
+ */
+export const specimenTypes = [colorType, counterType, switchType].map(({ id, label }) => ({ id, label }))
+
 const model: Model = {
   assets: [
     {
@@ -245,32 +250,32 @@ export const ProductPanelSpecimens = () => (
   <>
     <Specimen label='Entity list'>
       <div className='w-[288px]'>
-        <EntityList items={listItems} onSelect={select} />
+        <EntityList items={listItems} onSelect={select} onCreate={keep} />
       </div>
     </Specimen>
     <Specimen label='Entity list, selected'>
       <div className='w-[288px]'>
-        <EntityList items={listItems} selected={SWITCH_ENTITY} onSelect={select} />
+        <EntityList items={listItems} selected={SWITCH_ENTITY} onSelect={select} onCreate={keep} />
       </div>
     </Specimen>
     <Specimen label='Entity list, empty'>
       <div className='w-[288px]'>
-        <EntityList items={[]} onSelect={select} />
+        <EntityList items={[]} onSelect={select} onCreate={keep} />
       </div>
     </Specimen>
     <Specimen label='Entity list, disabled entity'>
       <div className='w-[288px]'>
-        <EntityList items={disabledItems} onSelect={select} />
+        <EntityList items={disabledItems} onSelect={select} onCreate={keep} />
       </div>
     </Specimen>
     <Specimen label='Entity list, script fault'>
       <div className='w-[288px]'>
-        <EntityList items={scriptFaultItems} onSelect={select} />
+        <EntityList items={scriptFaultItems} onSelect={select} onCreate={keep} />
       </div>
     </Specimen>
     <Specimen label='Entity list, script waits'>
       <div className='w-[288px]'>
-        <EntityList items={scriptWaitItems} onSelect={select} />
+        <EntityList items={scriptWaitItems} onSelect={select} onCreate={keep} />
       </div>
     </Specimen>
     <Specimen label='Field row, string'>
@@ -566,22 +571,25 @@ export const ProductPanelSpecimens = () => (
       />
     </Specimen>
     <Specimen label='Inspector, nothing selected'>
-      <EntityInspector options={options} />
+      <EntityInspector options={options} types={specimenTypes} />
     </Specimen>
     <Specimen label='Inspector, an entity'>
       <EntityInspector
         entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
       />
     </Specimen>
     <Specimen label='Inspector, type button'>
       <EntityInspector
         entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
+        types={specimenTypes}
         onOpenType={select}
       />
     </Specimen>
@@ -590,6 +598,7 @@ export const ProductPanelSpecimens = () => (
         <EntityInspector
           entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
           options={options}
+          types={specimenTypes}
           onOpenType={select}
         />
       </Forced>
@@ -599,6 +608,7 @@ export const ProductPanelSpecimens = () => (
         <EntityInspector
           entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
           options={options}
+          types={specimenTypes}
           onOpenType={select}
         />
       </Forced>
@@ -607,10 +617,12 @@ export const ProductPanelSpecimens = () => (
       <EntityInspector
         entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color, Color', enabled: true, components: twoColors }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
       />
     </Specimen>
     <Specimen label='Inspector, disabled component'>
@@ -622,20 +634,24 @@ export const ProductPanelSpecimens = () => (
           components: [sampleComponents[0], { ...sampleComponents[1], enabled: false }],
         }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
       />
     </Specimen>
     <Specimen label='Inspector, script fault'>
       <EntityInspector
         entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
         fault={colorFault}
       />
     </Specimen>
@@ -643,10 +659,12 @@ export const ProductPanelSpecimens = () => (
       <EntityInspector
         entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
         waits={colorWaits}
       />
     </Specimen>
@@ -654,10 +672,12 @@ export const ProductPanelSpecimens = () => (
       <EntityInspector
         entity={{ id: POSTER_ENTITY, name: 'Sprite, Painter', enabled: true, components: posterComponents }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
         fault={referenceFault}
       />
     </Specimen>
@@ -665,10 +685,12 @@ export const ProductPanelSpecimens = () => (
       <EntityInspector
         entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
         initialFlag={{ state: 'saving' }}
       />
     </Specimen>
@@ -676,10 +698,12 @@ export const ProductPanelSpecimens = () => (
       <EntityInspector
         entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
+        types={specimenTypes}
         onChange={keep}
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+        onAddComponent={keep}
         initialFlag={{ state: 'not-saved', reason: reject }}
       />
     </Specimen>

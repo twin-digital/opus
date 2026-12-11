@@ -186,7 +186,7 @@ describe('ProductTool, the assets section', () => {
     const { output, other } = setup()
     draw(portOf(output, urlOf))
     act(() => {
-      container.querySelector<HTMLButtonElement>('nav button')?.click()
+      container.querySelector<HTMLButtonElement>('nav li button')?.click()
     })
     expect(container.querySelector('nav [aria-current="true"]')).not.toBeNull()
     const item = entries()[0]

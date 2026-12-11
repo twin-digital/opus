@@ -161,6 +161,18 @@ test('the narrow view of a task wraps, keeps Stop in view, and needs no horizont
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test('the narrow inspector is 390 pixels wide, puts Add component below the select, and needs no horizontal scroll', async ({
+  page,
+}) => {
+  const column = page.getByTestId('components-structure-light').getByTestId('inspector-structure-narrow')
+  const limit = { timeout: SPECIMEN_MS }
+  expect((await column.boundingBox(limit))?.width).toBe(390)
+  const select = await column.getByRole('combobox', { name: 'Component type' }).boundingBox(limit)
+  const add = await column.getByRole('button', { name: 'Add component' }).boundingBox(limit)
+  expect(add?.y ?? 0).toBeGreaterThanOrEqual((select?.y ?? 0) + (select?.height ?? 0))
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
 test('the narrow remove check is 390 pixels wide and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-structure-light').getByTestId('remove-check-narrow')
   const limit = { timeout: SPECIMEN_MS }

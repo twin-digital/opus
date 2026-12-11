@@ -20,6 +20,7 @@ import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
+import type { IdPrefix } from './new-id.js'
 import type { PagePort } from './page-port.js'
 import { faultText, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
@@ -36,6 +37,8 @@ export const PRODUCT_ADD_REFERENCE = 'product/add-reference'
 export const PRODUCT_REMOVE_REFERENCE = 'product/remove-reference'
 export const PRODUCT_SET_ENTITY_ENABLED = 'product/set-entity-enabled'
 export const PRODUCT_SET_COMPONENT_ENABLED = 'product/set-component-enabled'
+export const PRODUCT_ADD_ENTITY = 'product/add-entity'
+export const PRODUCT_ADD_COMPONENT = 'product/add-component'
 
 const EMPTY_MODEL: Model = { assets: [], definitions: [], entities: [] }
 
@@ -57,7 +60,18 @@ export interface ProductToolProps {
    * Gets the model, the component type, and the component when the designer presses the label of a type.
    */
   onOpenType?: (open: { target: PanelModel; type: Id; component: Id }) => void
+  /**
+   * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
+   */
+  makeId?: (prefix: IdPrefix) => string
 }
+
+const STRUCTURE = new Set(['add-entity', 'add-component'])
+
+const subjectOf = (operation: string): string =>
+  STRUCTURE.has(operation) ? 'the panel'
+  : operation.endsWith('-enabled') ? 'the flag'
+  : 'the value'
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
@@ -65,7 +79,7 @@ const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the
 /**
  * Draws nothing when the port reads no part `product`.
  */
-export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: ProductToolProps): ReactNode => {
+export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeId }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const workbenchPaths = usePart(port, ASSET_FILES_ID)
@@ -78,6 +92,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
   const rawWaiting = useWaiting(stage)
   const [selected, setSelected] = useState<Id>()
   const [source, setSource] = useState<PanelModel>('product')
+  const [created, setCreated] = useState<Id>()
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
@@ -93,6 +108,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
     : undefined
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
+  const focusNew = useRef(false)
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
   const imported = useImport(
     input,
@@ -104,6 +120,13 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
   const exists = model?.entities.some((entity) => entity.id === selected) ?? false
   if (selected !== undefined && !exists) {
     setSelected(undefined)
+  }
+
+  // The new entity is selected when the model holds it, whether the outcome or the part arrives first.
+  if (created !== undefined && model?.entities.some((entity) => entity.id === created)) {
+    setSelected(created)
+    setCreated(undefined)
+    focusNew.current = true
   }
 
   const selectionKey = selected !== undefined && exists ? `${source}:${selected}` : ''
@@ -126,6 +149,14 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
     if (selected === undefined && focusInInspector.current) {
       focusInInspector.current = false
       wrapper.current?.querySelector('nav')?.focus()
+    }
+  }, [selected])
+
+  // After the creation, the focus goes to the select `Component type` of the new entity.
+  useLayoutEffect(() => {
+    if (focusNew.current && selected !== undefined) {
+      focusNew.current = false
+      wrapper.current?.querySelector<HTMLElement>('[data-add-component] [role="combobox"]')?.focus()
     }
   }, [selected])
 
@@ -169,11 +200,14 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
         onSource={(next) => {
           setSource(next)
           setSelected(undefined)
+          setCreated(undefined)
         }}
         selected={exists ? selected : undefined}
         fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
         waiting={waiting}
         onSelect={setSelected}
+        makeId={makeId}
+        onCreated={setCreated}
         onOpenType={
           onOpenType &&
           ((component, type) => {
@@ -184,7 +218,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
           input &&
           (async (change) => {
             const outcome = await sendInput(input, { type: `${store}/${change.operation}`, payload: change.payload })
-            return toChange(outcome, change.operation.endsWith('-enabled') ? 'the flag' : 'the value')
+            return toChange(outcome, subjectOf(change.operation))
           })
         }
         onClear={

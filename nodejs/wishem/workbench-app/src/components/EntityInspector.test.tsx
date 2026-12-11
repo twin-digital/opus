@@ -59,7 +59,7 @@ describe('EntityInspector', () => {
 
   const draw = (props: Partial<EntityInspectorProps> = {}) => {
     act(() => {
-      root.render(<EntityInspector entity={entity} options={[]} {...props} />)
+      root.render(<EntityInspector entity={entity} options={[]} types={[]} {...props} />)
     })
   }
   const text = (name: string) =>
@@ -138,7 +138,7 @@ describe('EntityInspector', () => {
       const otherRoot = createRoot(other)
       draw({ onOpenType: vi.fn() })
       act(() => {
-        otherRoot.render(<EntityInspector entity={entity} options={[]} onOpenType={vi.fn()} />)
+        otherRoot.render(<EntityInspector entity={entity} options={[]} types={[]} onOpenType={vi.fn()} />)
       })
       const ids = [container, other].flatMap((box) =>
         Array.from(box.querySelectorAll('legend button')).map((b) => b.getAttribute('aria-describedby')),
@@ -814,6 +814,205 @@ describe('EntityInspector', () => {
     it('puts the callout Script waits after the callout Script error', () => {
       draw({ waits, fault })
       expect(titles(groups()[0]).map((title) => title.textContent)).toEqual(['Script error', 'Script waits'])
+    })
+  })
+
+  describe('Add component', () => {
+    const types = [
+      { id: COLOR_TYPE, label: 'Color' },
+      { id: COUNTER_TYPE, label: 'Counter' },
+    ]
+    const row = () => container.querySelector('[data-add-component]')
+    const trigger = () => row()?.querySelector<HTMLButtonElement>('[role="combobox"]')
+    const add = () => row()?.querySelector<HTMLButtonElement>('button:not([role="combobox"])')
+    const options = () => Array.from(document.querySelectorAll('[role="option"]')).map((option) => option.textContent)
+    // A click closes the menu and returns the focus to the select.
+    const choose = (label: string) => {
+      act(() => {
+        trigger()?.click()
+      })
+      const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+        (o) => o.textContent === label,
+      )
+      act(() => {
+        option?.click()
+      })
+    }
+    const settle = async () => {
+      await vi.waitFor(
+        () => {
+          expect(document.activeElement).toBe(trigger())
+        },
+        { timeout: 2000 },
+      )
+    }
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+
+    it('ends the inspector, after the last group, with the field Component type and the button Add component', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }) })
+      const last = Array.from(container.querySelectorAll('fieldset')).at(-1)
+      expect(last?.compareDocumentPosition(row() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('section')?.lastElementChild).toBe(row())
+      expect(row()?.querySelector('label')?.textContent).toBe('Component type')
+      expect(trigger()?.labels[0]?.textContent).toBe('Component type')
+      expect(trigger()?.textContent).toBe('Select a type')
+      expect(add()?.textContent).toBe('Add component')
+    })
+
+    it('disables the button while the select has no value', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }) })
+      expect(trigger()?.disabled).toBe(false)
+      expect(add()?.disabled).toBe(true)
+      choose('Counter')
+      expect(add()?.disabled).toBe(false)
+    })
+
+    it('offers one option for each type, in the order of the definitions', () => {
+      draw({
+        types: [
+          { id: COUNTER_TYPE, label: 'Counter' },
+          { id: COLOR_TYPE, label: 'Color' },
+          { id: 'ct_switch', label: 'Switch' },
+        ],
+        onAddComponent: () => Promise.resolve({ saved: true }),
+      })
+      pressElement(trigger() as Element)
+      expect(options()).toEqual(['Counter', 'Color', 'Switch'])
+    })
+
+    it('adds the short ID of the type to two types with one label only', () => {
+      draw({
+        types: [
+          { id: 'ct_d85ac71e-0000', label: 'Color' },
+          { id: 'ct_aaaaaaaa-0000', label: 'Color' },
+          { id: COUNTER_TYPE, label: 'Counter' },
+        ],
+        onAddComponent: () => Promise.resolve({ saved: true }),
+      })
+      pressElement(trigger() as Element)
+      expect(options()).toEqual(['Color · ct_d85ac71', 'Color · ct_aaaaaaa', 'Counter'])
+    })
+
+    it('shows the text and disables the select and the button when the model has no type', () => {
+      draw({ types: [], onAddComponent: () => Promise.resolve({ saved: true }) })
+      expect(trigger()?.disabled).toBe(true)
+      expect(add()?.disabled).toBe(true)
+      expect(row()?.textContent).toContain('The model has no component types.')
+      const note = Array.from(row()?.querySelectorAll('p') ?? []).find((p) => p.textContent.startsWith('The model'))
+      expect(note?.classList.contains('text-fg-muted')).toBe(true)
+    })
+
+    it('shows no text when the model has types', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }) })
+      expect(row()?.textContent).not.toContain('The model has no component types.')
+    })
+
+    it('disables the select and the button with no onAddComponent', () => {
+      draw({ types })
+      expect(trigger()?.disabled).toBe(true)
+      expect(add()?.disabled).toBe(true)
+    })
+
+    it('is not in the zero state with no entity', () => {
+      draw({ entity: undefined, types })
+      expect(row()).toBeNull()
+    })
+
+    it('calls onAddComponent once with the ID of the selected type', async () => {
+      const onAddComponent = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ types, onAddComponent })
+      choose('Counter')
+      pressElement(add() as Element)
+      await flush()
+      expect(onAddComponent).toHaveBeenCalledExactlyOnceWith(COUNTER_TYPE)
+    })
+
+    it('keeps the value and the focus after the outcome, so a second press adds a second component', async () => {
+      const onAddComponent = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ types, onAddComponent })
+      choose('Color')
+      await settle()
+      act(() => {
+        add()?.focus()
+      })
+      pressElement(add() as Element)
+      await flush()
+      expect(trigger()?.textContent).toBe('Color')
+      expect(document.activeElement).toBe(add())
+      pressElement(add() as Element)
+      await flush()
+      expect(onAddComponent.mock.calls).toEqual([[COLOR_TYPE], [COLOR_TYPE]])
+    })
+
+    it('shows the loading state while the input waits, keeps the focus, and sends nothing for a second press', async () => {
+      let finish: (outcome: { saved: true }) => void = () => undefined
+      const onAddComponent = vi.fn(() => new Promise<{ saved: true }>((resolve) => (finish = resolve)))
+      draw({ types, onAddComponent })
+      choose('Color')
+      await settle()
+      act(() => {
+        add()?.focus()
+      })
+      pressElement(add() as Element)
+      expect(add()?.getAttribute('aria-busy')).toBe('true')
+      expect(add()?.disabled).toBe(false)
+      expect(document.activeElement).toBe(add())
+      pressElement(add() as Element)
+      expect(onAddComponent).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        finish({ saved: true })
+        await Promise.resolve()
+      })
+      expect(add()?.hasAttribute('aria-busy')).toBe(false)
+      expect(document.activeElement).toBe(add())
+    })
+
+    it('shows the alert in danger-text below the row after a refusal, and the next press clears it', async () => {
+      const outcomes = [{ saved: false as const, reason: 'The type is unknown.' }, { saved: true as const }]
+      const onAddComponent = vi.fn(() => Promise.resolve(outcomes.shift() ?? { saved: true as const }))
+      draw({ types, onAddComponent })
+      choose('Color')
+      pressElement(add() as Element)
+      await flush()
+      const alert = container.querySelector('[role="alert"]')
+      expect(alert?.textContent).toBe('The component is not added. The type is unknown.')
+      expect(alert?.classList.contains('text-danger-text')).toBe(true)
+      expect(add()?.compareDocumentPosition(alert as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      pressElement(add() as Element)
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+      await flush()
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('shows the alert for a rejected input', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      draw({ types, onAddComponent: () => Promise.reject(new Error('x')) })
+      choose('Color')
+      pressElement(add() as Element)
+      await flush()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The component is not added. The workbench failed to apply the change.',
+      )
+      spy.mockRestore()
+    })
+    it('shows the first state waiting of the style guide', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }), initialAdd: { state: 'waiting' } })
+      expect(add()?.getAttribute('aria-busy')).toBe('true')
+    })
+
+    it('shows the first state refused of the style guide', () => {
+      draw({
+        types,
+        onAddComponent: () => Promise.resolve({ saved: true }),
+        initialAdd: { state: 'refused', reason: 'The type is unknown.' },
+      })
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The component is not added. The type is unknown.',
+      )
     })
   })
 })

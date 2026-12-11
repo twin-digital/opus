@@ -69,7 +69,7 @@ describe('ProductPanel', () => {
       )
     })
   }
-  const items = () => Array.from(container.querySelectorAll('nav button'))
+  const items = () => Array.from(container.querySelectorAll('nav li button'))
 
   it('shows one item for each entity, in order, with its name and short ID', () => {
     draw()
@@ -1018,6 +1018,138 @@ describe('ProductPanel', () => {
     it('shows no badge and no callout with no wait', () => {
       draw({ model: two, selected: SAMPLE_ENTITY, waiting: [] })
       expect(container.textContent).not.toContain('Script waits')
+    })
+  })
+
+  describe('the structure controls', () => {
+    const ok = () => Promise.resolve({ saved: true as const })
+    const create = () => container.querySelector<HTMLButtonElement>('[data-create-entity]')
+    const addRow = () => container.querySelector('[data-add-component]')
+    const trigger = () => addRow()?.querySelector<HTMLButtonElement>('[role="combobox"]')
+    const addButton = () => addRow()?.querySelector<HTMLButtonElement>('button:not([role="combobox"])')
+    const choose = (label: string) => {
+      pressElement(trigger() as Element)
+      const option = Array.from(document.querySelectorAll('[role="option"]')).find((o) => o.textContent === label)
+      pressElement(option as Element)
+    }
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+
+    it('sends add-entity with the ID of makeId and an entity with no component, and no index', async () => {
+      const onChange = vi.fn(ok)
+      const makeId = vi.fn(() => 'e_fixed-0001')
+      draw({ onChange, makeId })
+      pressElement(create() as Element)
+      await flush()
+      expect(makeId).toHaveBeenCalledExactlyOnceWith('e')
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'add-entity',
+        payload: { entity: { id: 'e_fixed-0001', components: [] } },
+      })
+    })
+
+    it('makes an ID e_<UUID> with no makeId', async () => {
+      const onChange = vi.fn(ok)
+      draw({ onChange })
+      pressElement(create() as Element)
+      await flush()
+      const change = onChange.mock.calls[0] as unknown as [{ payload: { entity: { id: string } } }]
+      expect(change[0].payload.entity.id).toMatch(/^e_[0-9a-f-]{36}$/)
+    })
+
+    it('calls onCreated with the new ID after the outcome saved, and not after a refusal', async () => {
+      const onCreated = vi.fn()
+      const outcomes = [{ saved: false as const, reason: 'No.' }, { saved: true as const }]
+      const ids = ['e_one', 'e_two']
+      const onChange = vi.fn(() => Promise.resolve(outcomes.shift() ?? { saved: true as const }))
+      draw({ onChange, onCreated, makeId: () => ids.shift() ?? 'e_x' })
+      pressElement(create() as Element)
+      await flush()
+      expect(onCreated).not.toHaveBeenCalled()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The entity is not created. No.')
+      pressElement(create() as Element)
+      await flush()
+      expect(onCreated).toHaveBeenCalledExactlyOnceWith('e_two')
+    })
+
+    it('shows Create entity in the zero state of a model with no entity', () => {
+      draw({ model: { ...model, entities: [] }, onChange: ok })
+      expect(create()?.disabled).toBe(false)
+      expect(container.textContent).toContain('No entities yet.')
+    })
+
+    it('disables Create entity with no onChange', () => {
+      draw()
+      expect(create()?.disabled).toBe(true)
+    })
+
+    it('sends add-component with the entity, the selected type, an ID of makeId, no field value, and no index', async () => {
+      const onChange = vi.fn(ok)
+      const makeId = vi.fn(() => 'c_fixed-0001')
+      draw({ selected: SAMPLE_ENTITY, onChange, makeId })
+      choose('Switch')
+      pressElement(addButton() as Element)
+      await flush()
+      expect(makeId).toHaveBeenCalledExactlyOnceWith('c')
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'add-component',
+        payload: { entity: SAMPLE_ENTITY, component: { id: 'c_fixed-0001', type: SWITCH_TYPE, fields: {} } },
+      })
+    })
+
+    it('offers the types of the model in the order of the definitions', () => {
+      draw({ selected: SAMPLE_ENTITY, onChange: ok })
+      pressElement(trigger() as Element)
+      expect(Array.from(document.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual([
+        'Color',
+        'Counter',
+        'Switch',
+      ])
+    })
+
+    it('offers the types of the workbench model with the model Workbench', () => {
+      const wb: Model = {
+        assets: [],
+        definitions: [{ id: 'ct_generator', label: 'Generator', fields: [] }],
+        entities: [{ id: 'e_gen', enabled: true, components: [] }],
+      }
+      draw({
+        model: wb,
+        scope: [
+          { store: 'store', model: wb },
+          { store: 'product', model },
+        ],
+        source: 'workbench',
+        selected: 'e_gen',
+        onChange: ok,
+      })
+      pressElement(trigger() as Element)
+      expect(Array.from(document.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual(['Generator'])
+    })
+
+    it('shows no type and a disabled row for a model with no definition', () => {
+      const empty: Model = { assets: [], definitions: [], entities: [{ id: 'e_a', enabled: true, components: [] }] }
+      draw({ model: empty, scope: [{ store: 'product', model: empty }], selected: 'e_a', onChange: ok })
+      expect(trigger()?.disabled).toBe(true)
+      expect(addButton()?.disabled).toBe(true)
+      expect(addRow()?.textContent).toContain('The model has no component types.')
+    })
+
+    it('disables the select and the button with no onChange', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      expect(trigger()?.disabled).toBe(true)
+      expect(addButton()?.disabled).toBe(true)
+    })
+
+    it('shows the alert of a refused add-component', async () => {
+      draw({ selected: SAMPLE_ENTITY, onChange: () => Promise.resolve({ saved: false, reason: 'Refused.' }) })
+      choose('Color')
+      pressElement(addButton() as Element)
+      await flush()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The component is not added. Refused.')
     })
   })
 })

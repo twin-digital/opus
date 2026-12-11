@@ -7,13 +7,15 @@ import {
   PRODUCT_ASSET_FILES_ID,
   storeInputs,
 } from '@thrashplay/wishem-core'
-import { createHub, hubInputs, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, LinkClosedError, type Hub, type Port, type SubmitResult } from '@thrashplay/wishem-hub'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  PRODUCT_ADD_COMPONENT,
+  PRODUCT_ADD_ENTITY,
   PRODUCT_ADD_REFERENCE,
   PRODUCT_CLEAR_FIELD,
   PRODUCT_REMOVE_REFERENCE,
@@ -97,7 +99,7 @@ describe('ProductTool', () => {
       )
     })
   }
-  const items = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))
+  const items = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav li button'))
   const select = (index: number) => {
     act(() => {
       items()[index]?.click()
@@ -193,6 +195,16 @@ describe('ProductTool', () => {
     const payload = { component: cid('e', 'c'), field: 'f', reference: 'r' }
     expect(PRODUCT_ADD_REFERENCE).toBe(storeInputs('product').addReference(payload).type)
     expect(PRODUCT_REMOVE_REFERENCE).toBe(storeInputs('product').removeReference(payload).type)
+  })
+
+  it('has the structure input types of the store `product`', () => {
+    expect(PRODUCT_ADD_ENTITY).toBe(storeInputs('product').addEntity({ id: 'e_a', components: [] }).type)
+    expect(PRODUCT_ADD_COMPONENT).toBe(
+      storeInputs('product').addComponent({
+        entity: 'e_a',
+        component: { id: 'c_a', type: 'ct_a', fields: {} },
+      }).type,
+    )
   })
 
   it('has the flag input types of the store `product`', () => {
@@ -1426,6 +1438,246 @@ describe('ProductTool', () => {
       })
       expect(callouts()).toHaveLength(0)
       expect(container.textContent).not.toContain('Script waits')
+    })
+  })
+
+  describe('the structure controls', () => {
+    const NEW_ENTITY = 'e_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+    const NEW_COMPONENT = 'c_1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e'
+    const WB_TYPE = 'ct_2c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f'
+    const makeId = (prefix: string) => (prefix === 'e' ? NEW_ENTITY : NEW_COMPONENT)
+    const workbenchModel: Model = {
+      assets: [],
+      definitions: [{ id: WB_TYPE, label: 'Generator', fields: [] }],
+      entities: [],
+    }
+
+    const render = (output: Pick<Port, 'read' | 'subscribe'>, input: InputPort | undefined) => {
+      act(() => {
+        root.render(
+          <ProductTool
+            port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+            input={input}
+            stage={STAGE_OFF}
+            makeId={makeId}
+          />,
+        )
+      })
+    }
+    const create = () => container.querySelector<HTMLButtonElement>('[data-create-entity]')
+    const typeTrigger = () => container.querySelector<HTMLButtonElement>('[data-add-component] [role="combobox"]')
+    const addButton = () =>
+      container.querySelector<HTMLButtonElement>('[data-add-component] button:not([role="combobox"])')
+    const pressAsync = async (element: Element | null | undefined) => {
+      pressElement(element as Element)
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+    const chooseOption = (trigger: Element | null | undefined, label: string) => {
+      pressElement(trigger as Element)
+      pressElement(
+        Array.from(document.querySelectorAll('[role="option"]')).find((o) => o.textContent === label) as Element,
+      )
+    }
+    const chooseModel = (name: string) => {
+      const label = Array.from(container.querySelectorAll('label')).find((l) => l.textContent === 'Model')
+      chooseOption(label?.control, name)
+    }
+    const withEntity = (model: Model): Model => ({
+      ...model,
+      entities: [...model.entities, { id: NEW_ENTITY, enabled: true, components: [] }],
+    })
+    const alertText = () => container.querySelector('[role="alert"]')?.textContent
+    const current = () => items().map((item) => item.getAttribute('aria-current'))
+
+    it('sends product/add-entity with the ID of makeId, selects the new entity, and focuses Component type', async () => {
+      const { hub, output, input } = setup()
+      render(output, input)
+      select(0)
+      await pressAsync(create())
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: 'product/add-entity',
+        payload: { entity: { id: NEW_ENTITY, components: [] } },
+      })
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Color, Countere_99969ed3',
+        'Countere_5f0c1d2e',
+        'No componentse_0a1b2c3d',
+      ])
+      expect(current()).toEqual([null, null, 'true'])
+      expect(document.activeElement).toBe(typeTrigger())
+      expect(container.querySelector('h2')?.textContent).toBe('No components')
+    })
+
+    it('sends store/add-entity with the model Workbench and does not change the part product', async () => {
+      const { hub, output, input } = setup()
+      render(output, input)
+      chooseModel('Workbench (tools)')
+      const before = output.read().product
+      await pressAsync(create())
+      expect(hub.record().map((entry) => entry.type)).toEqual(['store/add-entity'])
+      expect(output.read().product).toBe(before)
+      expect((output.read().store as Model).entities.map((entity) => entity.id)).toEqual([NEW_ENTITY])
+      expect(current()).toEqual(['true'])
+    })
+
+    it('sends product/add-component with the entity, the type, and the ID of makeId', async () => {
+      const { hub, output, input } = setup()
+      render(output, input)
+      select(1)
+      chooseOption(typeTrigger(), 'Color')
+      await pressAsync(addButton())
+      expect(hub.record()[0]).toMatchObject({
+        type: 'product/add-component',
+        payload: { entity: SECOND_ENTITY, component: { id: NEW_COMPONENT, type: COLOR_TYPE, fields: {} } },
+      })
+      expect(Array.from(container.querySelectorAll('legend')).map((l) => l.textContent)).toEqual([
+        `Counter ${cid(SECOND_ENTITY, COUNTER_TYPE).slice(0, 10)}`,
+        `Color ${NEW_COMPONENT.slice(0, 10)}`,
+      ])
+      expect(typeTrigger()?.textContent).toBe('Color')
+    })
+
+    it('sends store/add-component and offers the types of the workbench model with the model Workbench', async () => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: { ...workbenchModel, entities: [{ id: NEW_ENTITY, enabled: true, components: [] }] } }),
+          createStore({ id: 'product', model: productModel }),
+        ],
+      })
+      hub.start()
+      const output = hub.attach({ id: 'screen', kind: 'output' })
+      const input = hub.attach({ id: 'screen-input', kind: 'input' })
+      render(output, input)
+      chooseModel('Workbench (tools)')
+      select(0)
+      pressElement(typeTrigger() as Element)
+      expect(Array.from(document.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual(['Generator'])
+      pressElement(document.querySelector('[role="option"]') as Element)
+      await pressAsync(addButton())
+      expect(hub.record().map((entry) => entry.type)).toEqual(['store/add-component'])
+      expect((output.read().store as Model).entities[0]?.components.map((c) => c.type)).toEqual([WB_TYPE])
+    })
+
+    it('shows the alert and keeps the selection after a refusal of the store', async () => {
+      const { output, input } = setup()
+      render(output, input)
+      select(1)
+      const same = (prefix: string) => (prefix === 'e' ? SAMPLE_ENTITY : NEW_COMPONENT)
+      act(() => {
+        root.render(
+          <ProductTool
+            port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+            input={input}
+            stage={STAGE_OFF}
+            makeId={same}
+          />,
+        )
+      })
+      await pressAsync(create())
+      expect(alertText()).toMatch(/^The entity is not created\. /)
+      expect(current()).toEqual([null, 'true'])
+      expect(items()).toHaveLength(2)
+    })
+
+    it('names the panel in the text for the outcome unknown', async () => {
+      const { output } = setup()
+      render(output, { submit: () => Promise.reject(new LinkClosedError()) })
+      await pressAsync(create())
+      expect(alertText()).toBe(
+        'The entity is not created. The connection ended before an answer. Look at the panel after it connects.',
+      )
+    })
+
+    it('disables Create entity, Component type, and Add component with no input port', () => {
+      const { output } = setup()
+      render(output, undefined)
+      select(0)
+      expect(create()?.disabled).toBe(true)
+      expect(typeTrigger()?.disabled).toBe(true)
+      expect(addButton()?.disabled).toBe(true)
+    })
+
+    describe('the outcome and the change of the part, in each order', () => {
+      const deferred = () => {
+        let resolve: (outcome: SubmitResult) => void = () => undefined
+        const promise = new Promise<SubmitResult>((done) => (resolve = done))
+        return { promise, resolve }
+      }
+      const fake = () => {
+        const port = fakeStagePort({ product: productModel, store: workbenchModel })
+        const wait = deferred()
+        const submit = vi.fn(() => wait.promise)
+        return {
+          port,
+          wait,
+          submit,
+          input: { submit } satisfies InputPort,
+        }
+      }
+      const resolveOk = async (wait: ReturnType<typeof deferred>) => {
+        await act(async () => {
+          wait.resolve({ ok: true, seq: 1 })
+          await Promise.resolve()
+        })
+      }
+      const addToPart = (port: ReturnType<typeof fakeStagePort>) => {
+        act(() => {
+          port.set({ product: withEntity(productModel), store: workbenchModel })
+        })
+      }
+
+      it('the outcome first: selects the entity when the part holds it, and focuses Component type', async () => {
+        const { port, wait, input, submit } = fake()
+        render(port, input)
+        select(0)
+        pressElement(create() as Element)
+        expect(submit).toHaveBeenCalledTimes(1)
+        await resolveOk(wait)
+        expect(current()).toEqual(['true', null])
+        addToPart(port)
+        expect(current()).toEqual([null, null, 'true'])
+        expect(document.activeElement).toBe(typeTrigger())
+      })
+
+      it('the part first: keeps the selection until the outcome, then selects the entity and focuses Component type', async () => {
+        const { port, wait, input } = fake()
+        render(port, input)
+        select(0)
+        pressElement(create() as Element)
+        addToPart(port)
+        expect(current()).toEqual(['true', null, null])
+        expect(document.activeElement).not.toBe(typeTrigger())
+        await resolveOk(wait)
+        expect(current()).toEqual([null, null, 'true'])
+        expect(document.activeElement).toBe(typeTrigger())
+      })
+
+      it('the part first with no selection before: the entity is not selected until the outcome', async () => {
+        const { port, wait, input } = fake()
+        render(port, input)
+        pressElement(create() as Element)
+        addToPart(port)
+        expect(current()).toEqual([null, null, null])
+        await resolveOk(wait)
+        expect(current()).toEqual([null, null, 'true'])
+      })
+
+      it('a refusal does not change the selection, also when the part holds the entity later', async () => {
+        const { port, wait, input } = fake()
+        render(port, input)
+        select(1)
+        pressElement(create() as Element)
+        await act(async () => {
+          wait.resolve({ ok: false, reason: 'invalid', problems: [{ message: 'The ID is in use.' }] })
+          await Promise.resolve()
+        })
+        expect(alertText()).toBe('The entity is not created. The ID is in use.')
+        addToPart(port)
+        expect(current()).toEqual([null, 'true', null])
+      })
     })
   })
 })

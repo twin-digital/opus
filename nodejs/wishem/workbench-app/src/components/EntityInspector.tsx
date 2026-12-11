@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
-import { Button, Callout, Checkbox, ZeroState } from '@thrashplay/wishem-ui'
+import { Button, Callout, Checkbox, Field, Select, ZeroState, type SelectOption } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
 import {
@@ -11,6 +11,7 @@ import {
   type ReferenceOption,
   type ReferenceState,
 } from './FieldRow.js'
+import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface InspectedComponent {
   /**
@@ -43,6 +44,18 @@ export interface EntityInspectorProps {
    */
   entity?: { id: Id; name: string; enabled: boolean; components: readonly InspectedComponent[] }
   options: readonly ReferenceOption[]
+  /**
+   * The component types of the model, in the order of the definitions: the options of the select `Component type`.
+   */
+  types: readonly { id: Id; label: string }[]
+  /**
+   * Sends a new component of the type. With no value, the select `Component type` and the button `Add component` are disabled.
+   */
+  onAddComponent?: (type: Id) => Promise<ChangeOutcome>
+  /**
+   * The first state of the button `Add component`, for the style guide.
+   */
+  initialAdd?: InitialAction
   /**
    * With no value, the check box `Enabled` of the entity is disabled.
    */
@@ -178,12 +191,69 @@ const EnabledBox = ({ name, checked, onSet, initial }: EnabledBoxProps) => {
   )
 }
 
+interface AddComponentRowProps {
+  types: readonly { id: Id; label: string }[]
+  onAdd?: (type: Id) => Promise<ChangeOutcome>
+  initial?: InitialAction
+}
+
+const typeOptions = (types: readonly { id: Id; label: string }[]): SelectOption[] =>
+  types.map((type) => ({
+    value: type.id,
+    label:
+      types.filter((other) => other.label === type.label).length > 1 ?
+        `${type.label} · ${shortId(type.id)}`
+      : type.label,
+  }))
+
+/**
+ * The select `Component type` and the button `Add component`. The select keeps its value after an add.
+ */
+const AddComponentRow = ({ types, onAdd, initial }: AddComponentRowProps) => {
+  const [type, setType] = useState<Id>()
+  const action = useStructureAction(
+    'The component is not added.',
+    onAdd && type !== undefined ? () => onAdd(type) : undefined,
+    initial,
+  )
+  const none = types.length === 0
+  return (
+    <div data-add-component className='grid gap-1 px-4 py-3'>
+      <div className='flex flex-wrap items-end gap-2'>
+        <div className='min-w-0 flex-[1_1_16rem]'>
+          <Field label='Component type'>
+            <Select
+              options={typeOptions(types)}
+              value={type}
+              placeholder='Select a type'
+              disabled={!onAdd || none}
+              onChange={setType}
+            />
+          </Field>
+        </div>
+        <Button disabled={!onAdd || none || type === undefined} loading={action.pending} onClick={action.run}>
+          Add component
+        </Button>
+      </div>
+      {none && <p className='text-ui text-fg-muted'>The model has no component types.</p>}
+      {action.error !== undefined && (
+        <p role='alert' className='text-ui break-words text-danger-text'>
+          {action.error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /**
  * The name and the ID of an entity, its flag, and one group of field rows for each of its components.
  */
 export const EntityInspector = ({
   entity,
   options,
+  types,
+  onAddComponent,
+  initialAdd,
   onChange,
   onClear,
   onSetEntityEnabled,
@@ -269,6 +339,7 @@ export const EntityInspector = ({
           ))}
         </fieldset>
       ))}
+      <AddComponentRow types={types} onAdd={onAddComponent} initial={initialAdd} />
     </section>
   )
 }
