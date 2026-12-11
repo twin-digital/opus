@@ -18,7 +18,7 @@ export interface CommandResult {
 export type Runner = (
   command: string,
   args: readonly string[],
-  options: { cwd: string; signal?: AbortSignal; env?: NodeJS.ProcessEnv },
+  options: { cwd: string; signal?: AbortSignal; env?: NodeJS.ProcessEnv; timeoutMs?: number },
 ) => Promise<CommandResult>
 
 /**
@@ -57,11 +57,17 @@ export const PIN_FILE = 'trial-pin.json'
 
 const PIN_FIELDS = ['trial', 'tag', 'commit', 'version', 'archive', 'sha256', 'builtAt', 'bin'] as const
 
+const DEFAULT_TIMEOUT_MS = 120_000
+const GIT_TIMEOUT_MS = 10_000
+const NODE_TIMEOUT_MS = 20_000
+
 /**
  * Runs a command with `spawn`, with no shell, and collects stdout and stderr.
  * A command that cannot start gives code 127 and the error on stderr.
+ * A command that runs longer than `timeoutMs` (default 120 s), or whose signal aborts, gets SIGKILL.
+ * A timeout gives code 124.
  */
-export const defaultRunner: Runner = (command, args, { cwd, signal, env }) =>
+export const defaultRunner: Runner = (command, args, { cwd, signal, env, timeoutMs = DEFAULT_TIMEOUT_MS }) =>
   new Promise((resolve) => {
     const out: Buffer[] = []
     const err: Buffer[] = []
@@ -71,9 +77,25 @@ export const defaultRunner: Runner = (command, args, { cwd, signal, env }) =>
         return
       }
       settled = true
+      clearTimeout(timer)
       resolve(result)
     }
-    const child = spawn(command, args, { cwd, env, signal, shell: false, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(command, args, {
+      cwd,
+      env,
+      signal,
+      killSignal: 'SIGKILL',
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      finish({
+        code: 124,
+        stdout: Buffer.concat(out).toString(),
+        stderr: `${Buffer.concat(err).toString()}${command} timed out after ${String(timeoutMs)} ms`,
+      })
+    }, timeoutMs)
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk))
     child.stderr.on('data', (chunk: Buffer) => err.push(chunk))
     child.on('error', (error) => {
@@ -155,6 +177,7 @@ export const checkPin = async (folder: string, options: { repo: string; run?: Ru
 
   const tag = await run('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${pin.tag}^{commit}`], {
     cwd: options.repo,
+    timeoutMs: GIT_TIMEOUT_MS,
   })
   const tagSha = tag.stdout.trim()
   if (tag.code !== 0 || tagSha === '') {
@@ -163,7 +186,7 @@ export const checkPin = async (folder: string, options: { repo: string; run?: Ru
     faults.push(`trial-pin: tag ${pin.tag} is on ${tagSha}, not ${pin.commit}`)
   }
 
-  const usage = await run('node', [join(installed, 'bin', 'wishem.js')], { cwd: folder })
+  const usage = await run('node', [join(installed, 'bin', 'wishem.js')], { cwd: folder, timeoutMs: NODE_TIMEOUT_MS })
   if (!usage.stderr.includes('wishem actions')) {
     faults.push('trial-pin: the installed workbench has no wishem actions')
   }
