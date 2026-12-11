@@ -160,6 +160,34 @@ The isolation of the agent has limits. The options `--restricted` and `--disable
 
 The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product, each with its name and a short ID. A new project has none. To name your entities and assets, give a component type a field of the type `string` with the label `Name`, and set its value. An entity with no name shows the labels of its components. The run area has the run controls. The stage shows the views of your product.
 
+## Change the entities of your product
+
+You can change the structure of your product in the product panel. The change also applies while the product runs. One undo of the workbench restores the structure.
+
+### Create an entity
+
+Press `Create entity` at the end of the list header. The new entity has no component. Its name is `No components`. The panel selects it and puts the focus on the select `Component type`.
+
+### Add a component
+
+1. Select an entity.
+2. Select a type in the select `Component type` at the end of the inspector.
+3. Press `Add component`.
+
+The inspector shows a new group with a row for each field. A field has `no value` until you set it. You can add a second component of the same type.
+
+### Remove a component or an entity
+
+Press `Remove` in the group of a component, or press `Remove entity` in the heading line of the inspector.
+
+- When the component or the entity has no field value, the workbench removes it at once.
+- When it has field values, the panel shows a check: `Remove the component <name> · <short ID>?` and `It loses <n> values.` Press `Remove` to remove it. Press `Cancel` or Escape to keep it.
+- When a field of a `component` type names a component that you remove, the check lists the field. After the removal, that field shows as not valid. Select a different component for it.
+
+### An entity that a field names
+
+You cannot remove an entity while a field of a different entity names it. The check shows `These fields name the entity. Clear each one first:` and a button for each field. It has `Cancel` only. Press a button to select the owner of the field. Press `Clear` of the field, then press `Remove entity` again.
+
 ## Make a wish
 
 The tab `Wishes` is the first tab of the dock at the bottom of the page. Its panel has the header with `Undo last wish`, the conversation, and the prompt box.

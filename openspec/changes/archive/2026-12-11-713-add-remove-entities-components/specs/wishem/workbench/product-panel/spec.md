@@ -53,7 +53,7 @@ The select `Component type` SHALL have one option for each component type of the
 
 ### Requirement: The inspector removes an entity and a component
 
-The inspector SHALL show the button `Remove entity` at the end of the heading line, with the accessible name `Remove the entity <name> <short ID>`, and the button `Remove` at the end of the legend line of each group, with the accessible name `Remove the component <type label> <short ID>`. A press SHALL send one `<store>/remove-entity` or `<store>/remove-component` input at once when the removal has no impact, and SHALL show the check first when it has an impact.
+The inspector SHALL show the button `Remove entity` at the end of the heading line, with the accessible name `Remove entity <name> <short ID>`, and the button `Remove` at the end of the legend line of each group, with the accessible name `Remove the component <type label> <short ID>`. A press SHALL send one `<store>/remove-entity` or `<store>/remove-component` input at once when the removal has no impact, and SHALL show the check first when it has an impact.
 
 #### Scenario: A component with no value
 
@@ -94,7 +94,7 @@ For each `component` value that the removal leaves not valid, the check SHALL sh
 
 ### Requirement: The check lists the fields that block a removal
 
-For each `reference` value or `reference-list` item that names the entity, the check SHALL show one line below the text `These fields name the entity. Clear each one first:`, with the text `<field label> of <owner text>`. When the owner is an entity, the line SHALL be a button with the accessible name `Select <owner text>`, and a press SHALL close the check and select the entity. When the owner is an asset, the line SHALL be text. Then the check SHALL show `Cancel` and no `Remove`.
+For each `reference` value or `reference-list` item that names the entity, the check SHALL show one line below the text `These fields name the entity. Clear each one first:`, with the text `<field label> of <owner text>`. When the owner is an entity, the line SHALL be a button whose accessible name is its text, and a press SHALL close the check and select the entity. When the owner is an asset, the line SHALL be text. Then the check SHALL show `Cancel` and no `Remove`.
 
 #### Scenario: A field names the entity
 
@@ -140,7 +140,7 @@ While the input of `Create entity`, `Add component`, a remove button, or `Remove
 
 #### Scenario: A refused removal
 
-- **WHEN** a different client adds a reference to the entity after the check opens, and the designer presses `Remove`
+- **WHEN** the designer presses `Remove` of the check of an entity, and the store refuses the `remove-entity` input
 - **THEN** the check stays open and shows the alert `The entity is not removed.` with the problem of the store
 
 ### Requirement: The structure controls with no input port

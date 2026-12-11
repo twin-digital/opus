@@ -462,6 +462,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'structure',
+      testMatch: 'structure.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'asset-select',
       testMatch: 'asset-select.guide.spec.ts',
       use: {

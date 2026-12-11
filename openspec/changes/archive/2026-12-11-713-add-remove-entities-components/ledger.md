@@ -39,3 +39,16 @@ Decomposition: 4 tasks, and no part that can merge alone and gives the person a 
 - 2026-12-08: Ruling: R8 (M2): accept. `holders` holds only the parts that the page reads.
 - 2026-12-08: Ruling: R9 (M3): accept. The tasks run in sequence: 1, 2, 3, 4.
 - 2026-12-08: Ruling: R10 (M4): accept. `Create entity` is below `ZeroState`, and `@thrashplay/wishem-ui` does not change.
+
+## Apply (sublead, branch `713-apply` from `origin/main` `16be69229`)
+
+- 2026-12-11: apply starts. Vitest workers 4. No UI test run by the sublead: each `test:ui` step is "not run: UI run" (the gate runner runs them).
+
+| Task | Status                                 | Commit               | Notes                                                                                                                                                              |
+| ---- | -------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | done (review T1-I1 fixed, re-review 0) | eb389981d (PR #2009) | 1.3 baselines components-structure-{light,dark} and the new narrow test: not run: UI run                                                                           |
+| 2    | done (review T2-I1 fixed, re-review 0) | 44cf906e8            | 2.3 baselines components-{structure,product}, product-_, run-paused-_, run-narrow-dark: not run: UI run; props makeId, initialCreate, initialAdd added             |
+| 3    | done (4 Minor, no fix round)           | c05571855            | 3.3 baselines (list in T3-impl.txt): not run: UI run                                                                                                               |
+| 4    | done (7 Minor, no fix round)           | 726bf7a6b            | 4.2 (5 runs, break run) and 4.3 (projects product, list, run, order, refs, import, asset-list): not run: UI run; structure.guide.spec.ts unrun, selectors unproven |
+
+F4: dark danger-text #f2666a -> #f47377 (4.4:1 on the warning tint; the same latent fault is in RemoveSecretCheck on main).

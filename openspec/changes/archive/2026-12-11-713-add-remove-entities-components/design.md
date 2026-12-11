@@ -35,7 +35,7 @@
 
 ### D2: `Create entity` makes an empty entity
 
-The maker button `Create entity` is at the end of the header of the list (`ENTITIES`, the count, the button). With no entity, the list shows the zero state `No entities yet.` and the same button below it. A press sends one `<store>/add-entity` input with `{ entity: { id, components: [] } }` and no `index` (the store appends it). The button is outside `ZeroState`, below it, and the box of the zero state has no fixed height `h-32`. `@thrashplay/wishem-ui` does not change.
+The maker button `Create entity` is at the end of the header of the list (`ENTITIES`, the count, the button). With no entity, the list shows the zero state `No entities yet.` and the same button below it. A press sends one `<store>/add-entity` input with `{ entity: { id, components: [] } }` and no `index` (the store appends it). The button is outside `ZeroState`, below it, and the box of the zero state has no fixed height `h-32`.
 
 When the outcome is `ok` and the model holds the new entity, the entity is selected and the focus goes to the select `Component type` of the inspector. The outcome and the part change arrive in either order. `ProductTool` keeps the ID of the entity to select until the model holds it, so that the rule "the selection clears when the model does not hold the entity" does not clear it. The selection does not change after a refusal. The name of an entity with no component is `No components` (`entityName`). The reason for an empty entity is in `design-record.md`.
 
@@ -45,7 +45,7 @@ The row `Add component` ends the inspector of an entity. The texts, the options,
 
 ### D4: The remove buttons
 
-- `Remove entity`: a quiet button at the end of the heading line of the inspector. Its accessible name is `Remove the entity <name> <short ID>`.
+- `Remove entity`: a quiet button at the end of the heading line of the inspector. Its accessible name is `Remove entity <name> <short ID>`.
 - `Remove`: a quiet button at the end of the legend line of each group. Its accessible name is `Remove the component <type label> <short ID>`.
 
 A press computes the impact (D5). With no impact, the page sends the input at once. Else it shows the check (D6) in place of nothing: the check of the entity below the heading, the check of a component below its legend. One check shows at a time. A new press of a different remove button replaces it.
@@ -62,7 +62,7 @@ The removal of an entity removes its components, so a value in one of its own co
 
 ### D6: The check
 
-`RemoveCheck` (a new component of `workbench-app/src/components/`) is a warning callout. Its texts and buttons are in the spec requirements "The check before a removal", "The check lists the fields that a removal breaks", "The check lists the fields that block a removal", and "The focus of the check". `RemoveCheck` gets the impact of D5 and draws it: `values`, then `broken` as lines, then `blocking` as quiet buttons. With `blocking`, it has `Cancel` only. A refusal shows in the check as an alert (D9), and the check stays open. The reason for no `Remove` with `blocking` is in `design-record.md`. A blocking holder in an asset is a line with no button, because the page cannot select or edit an asset (#1666).
+`RemoveCheck` (a new component of `workbench-app/src/components/`) is a warning callout. Its texts and buttons are in the spec requirements "The check before a removal", "The check lists the fields that a removal breaks", "The check lists the fields that block a removal", and "The focus of the check". `RemoveCheck` gets the impact of D5 and draws it: `values`, then `broken` as lines, then `blocking` as quiet buttons. With `blocking`, it has `Cancel` only. A refusal shows in the check as an alert (D9), and the check stays open. The reason for no `Remove` with `blocking` is in `design-record.md`. A blocking holder in an asset is a line with no button, because `onSelect` selects an entity only.
 
 ### D7: The focus after a removal
 
@@ -159,7 +159,7 @@ export interface ProductPanelProps {
 
 ## UI
 
-The option: the buttons in the places that an editor user looks first (the list header, the inspector heading, each group), and a check only when a removal loses something. The controls reuse `Button`, `Select`, `Field`, `Callout`, and `ZeroState` with no change of `@thrashplay/wishem-ui`.
+The option: the buttons in the places that an editor user looks first (the list header, the inspector heading, each group), and a check only when a removal loses something. The controls reuse `Button`, `Select`, `Field`, `Callout`, and `ZeroState`.
 
 ```text
 ┌ Model [Product ▾] ───────────┐┌───────────────────────────────────────────────┐
@@ -201,6 +201,8 @@ The check of a component, below its legend:
 | `@thrashplay/wishem` (`workbench-archive`) | private   | patch | Depends on `workbench-app`                                              |
 | `@thrashplay/wishem-docs-check`            | private   | patch | Depends on `workbench-app`                                              |
 | `@thrashplay/wishem-three-renderers`       | private   | patch | Depends on `workbench-app`                                              |
+| `@thrashplay/wishem-ui`                    | private   | patch | The dark `danger-text` is `#f47377`                                     |
+| `@thrashplay/wishem-agent`                 | private   | patch | Depends on `wishem-ui`                                                  |
 
 The gate runner checks the dependents of `workbench-app` again before it writes the changesets, and adds each one that this table does not have. No published package changes. No breaking change.
 
@@ -236,7 +238,7 @@ The style guide steps (screenshots and axe of the groups `structure` and `produc
 - PR #1644 (#1636, the problems panel): it changes the bottom dock, not the product panel. No shared file is expected.
 - PR #1675 (#1649, the component types): it changes `ProductPanel.tsx`, `ProductTool.tsx`, `ProductPanelSpecimens.tsx`, `components-product-{light,dark}.png`, `product-{light,dark}.png`, and the spec `wishem/workbench/product-panel`, and it owns `src/tools/new-id.ts`. In the left column of `ProductPanel.tsx`, this change owns the button `Create entity` of the list header and of the zero state, and #1649 owns the section `Component types` between the entity list and `Assets`. In `ProductTool.tsx`, this change owns `holders`, `makeId`, `onCreated`, the pending selection, and the four structure operations, and #1649 owns `add-component-type` and `onOpenType`. The change that merges second merges `main`, keeps the code of both, and takes the shared baselines again. When #1649 merged first, Task 1 imports its `newId` and does not write `new-id.ts` and `new-id.test.ts`. When this change merged first, #1649 uses this `newId`. The spec requirements of the two changes have different names. The select `Component type` reads `model.definitions`, so it shows each type that #1649 adds.
 - #1654 (duplicate, menu, keys) and #840 (order) are blocked by this issue. They reuse the buttons and `RemoveCheck`.
-- Open `Bug` issues on the same files: #1434 (above) and #1651 (the select `Model`). This change does not change the select `Model`, and fixes neither bug.
+- Open `Bug` issues on the same behavior: #1591 (no undo control). This change does not fix it.
 
 ## Risks / Trade-offs
 

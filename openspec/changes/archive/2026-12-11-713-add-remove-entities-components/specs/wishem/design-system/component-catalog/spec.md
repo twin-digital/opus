@@ -39,7 +39,7 @@ The remove check SHALL be a warning callout with the question, the line of the v
 #### Scenario: A blocking field
 
 - **WHEN** the check gets an entity that the field `to` of `Link` names
-- **THEN** it shows the quiet button `to of Link · <short ID>` with the accessible name `Select Link · <short ID>`, and `Cancel` only
+- **THEN** it shows the quiet button `to of Link · <short ID>` with that text as its accessible name, and `Cancel` only
 
 ### Requirement: The states of the remove check
 
@@ -58,3 +58,14 @@ The style guide SHALL have the group `structure`, with a screenshot in each them
 
 - **WHEN** the style guide test opens the group `structure` in the light theme and in the dark theme
 - **THEN** the screenshot of each theme matches its baseline, and axe finds no violation
+
+## MODIFIED Requirements
+
+### Requirement: The status roles
+
+The status fills SHALL be `success` `#8FCB3A`, `warning` `#E8D44D`, `danger` `#E8555A`, and `info` `#7C9CF5`, in each theme. The status text roles SHALL be, as light mode then dark mode: `success-text` `#44700C` / `#8FCB3A`; `warning-text` `#735F00` / `#E8D44D`; `danger-text` `#C62828` / `#F47377`; `info-text` `#2F52C4` / `#7C9CF5`.
+
+#### Scenario: The status swatches
+
+- **WHEN** the style guide shows the tokens section
+- **THEN** it shows a swatch for each of the four status fills and a sample for each of the four status text roles
