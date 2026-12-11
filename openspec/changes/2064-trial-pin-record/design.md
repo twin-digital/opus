@@ -31,6 +31,8 @@ New file `art-judge/src/pin.ts` with `readPin` and `PinError` (see "Interfaces")
 4. `{ ok: false, faults }` gives `PinError` with the faults, in their order.
 5. `{ ok: true, pin, pinSha256 }` gives `{ trial: pin.trial, tag: pin.tag, commit: pin.commit, sha256: pinSha256 }`.
 
+`readPin` finds the repository from the current folder. Run the judge from the root of the same repository as `trial-pin check`, or the two can read different tags.
+
 `index.ts` exports `readPin`, `PinError`, and `ResultPin`. `package.json` gets `"@thrashplay/wishem-trial-game": "workspace:*"` in `dependencies`. Import from `@thrashplay/wishem-trial-game/trial-pin` (the `./*` export), so the judge does not load `project.ts`.
 
 Alternative: read `trial-pin.json` in the art judge with its own checks. Rejected: the issue requires the checks of `checkPin`, and two copies of the checks can differ.
@@ -63,7 +65,7 @@ With a pin, the CLI prints `pin <trial> <commit> <sha256>` between the summary l
 - Art judge result: <path of result.json>
 ```
 
-The text says: run `trial-pin check <pin>`; the line `trial-pin: ok <trial> <commit> <sha256>` gives the values of Trial, Commit, and sha256; the tag is `wishem/trial/<trial>`; the key `pin` of the art judge result has the same commit and sha256 when the judge ran with `--pin <pin>`.
+The text says: run `pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check <pin>` from the root of the repository (absolute `<pin>`); the line `trial-pin: ok <trial> <commit> <sha256>` gives the values of Trial, Commit, and sha256; the tag is `wishem/trial/<trial>`; the key `pin` of the art judge result has the same commit and sha256 when the judge ran with `--pin <pin>`.
 
 ## Interfaces
 
@@ -129,7 +131,7 @@ sequenceDiagram
 ```
 $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js measure --set /home/ana/trials/run-1/product/model/assets --manifest /home/ana/trials/run-1/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --pin /home/ana/trials/pin-1 --out /home/ana/trials/run-1-judge
 floors fail (palette: 10 slots) · H 69.04 · judge h2-85a7984bfbdc
-pin asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 3f5a0c9d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2e2c1
+pin asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 9e75367aa4c375345a5ed876150adb302dc8a2a11038355ddbfe29aa7e0b86e5
 wrote /home/ana/trials/run-1-judge/result.json and /home/ana/trials/run-1-judge/sheet.png
 $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js measure ... --pin /home/ana/trials/pin-2 --out /home/ana/trials/run-2-judge
 trial-pin: /home/ana/trials/pin-2/trial-pin.json does not exist
@@ -145,7 +147,7 @@ The part of `result.json`:
   "trial": "asset-trial-1",
   "tag": "wishem/trial/asset-trial-1",
   "commit": "7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9",
-  "sha256": "3f5a0c9d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2e2c1"
+  "sha256": "9e75367aa4c375345a5ed876150adb302dc8a2a11038355ddbfe29aa7e0b86e5"
 },
 ```
 
