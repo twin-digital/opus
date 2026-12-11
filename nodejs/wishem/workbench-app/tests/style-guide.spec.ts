@@ -1566,6 +1566,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, each severity',
     'Problems, long message',
     'Problems, no line and no thing',
+    'Problems, views',
     'Problems, more than the limit',
     'Dock, problems tab',
     'Dock, narrow',
@@ -1575,7 +1576,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the seven specimens show`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1627,6 +1628,18 @@ test.describe('problems specimens', only('components-problems'), () => {
       const row = specimen(page, 'Problems, no line and no thing').getByRole('row').nth(1)
       await expect(row.getByRole('cell').nth(3)).toHaveText('')
       await expect(row.getByRole('cell').nth(4)).toHaveText('')
+    })
+
+    test(`${theme}: the rows of the views show the warning, the line, and the thing`, async ({ page }) => {
+      const table = specimen(page, 'Problems, views').getByRole('table', { name: 'Problems' })
+      await expect(table.getByRole('row')).toHaveCount(4)
+      const rows = table.getByRole('row')
+      // In one file, the row with no line comes first.
+      await expect(rows.nth(1).getByRole('cell').nth(0)).toHaveText('Error')
+      await expect(rows.nth(1).getByRole('cell').nth(4)).toHaveText('View Count · Counter')
+      await expect(rows.nth(2).getByRole('cell').nth(3)).toHaveText('3:18')
+      await expect(rows.nth(3).getByRole('cell').nth(0)).toHaveText('Warning')
+      await expect(rows.nth(3).getByRole('cell').nth(2)).toHaveText('Leak.tsx')
     })
 
     test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {

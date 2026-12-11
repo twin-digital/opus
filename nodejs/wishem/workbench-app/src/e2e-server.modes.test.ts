@@ -13,6 +13,7 @@ import { endServer, FOLDER_LINE, runEach } from '../tests/server-cleanup.js'
 const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
 const ignored = readFileSync(resolve(root, '.gitignore'), 'utf8').split('\n')
+const rootIgnored = readFileSync(resolve(root, '..', '..', '..', '.gitignore'), 'utf8').split('\n')
 const playwrightConfig = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
 const sliceOf = (from: string, to: string) => {
   const start = source.indexOf(from)
@@ -168,6 +169,23 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig).toContain("testMatch: 'project-views.guide.spec.ts',")
     expect(playwrightConfig).toContain("testMatch: 'project-views-files.guide.spec.ts',")
     expect(playwrightConfig.match(/baseURL: e2eUrl\('project-views'\),/g)).toHaveLength(2)
+  })
+
+  it('has a mode for the view problems with its four folders, removed at the stop', () => {
+    expect(modes.find((mode) => mode.flag === 'withViewProblems')?.name).toBe('view-problems')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`owned(resolve(root, '.e2e-view-problems-${name}'))`)
+      expect(ignored).toContain(`.e2e-view-problems-${name}/`)
+      expect(rootIgnored).toContain(`nodejs/wishem/workbench-app/.e2e-view-problems-${name}/`)
+    }
+    expect(ignored).toContain('.e2e-view-problems-wb-views/')
+    expect(source).toContain(
+      'const withRun = values.run === true || withStageSend || withRefsWrite || withViewProblems',
+    )
+    expect(playwrightConfig).toContain("server('view-problems'),")
+    expect(playwrightConfig).toContain("testMatch: 'view-problems.guide.spec.ts',")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('view-problems'),")
+    expect(playwrightConfig).toContain("'view-problems': ['workbench'],")
   })
 
   it('has a mode for the tasks with its folder, and no server of the config', () => {

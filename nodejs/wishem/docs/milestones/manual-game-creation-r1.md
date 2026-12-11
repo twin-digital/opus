@@ -184,6 +184,114 @@ Stop the workbench with Ctrl+C.
 
     Result: `1 passed`.
 
+## The problems of the views
+
+The tab `Problems` shows each problem of the views of the product with the file in the views folder. The page shows no error overlay for a file of the product views. The stage shows the error state of the view, and the other views draw.
+
+1. Make copies of the sample product, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   S=nodejs/wishem/sample-product
+   cp -r "$S/model" "$D/model"
+   cp -r "$S/scripts" "$D/scripts"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   mkdir "$D/views"
+   cp "$S"/views/react/{ClearColor,Count,Sprite}.{tsx,view.json} "$D/views/"
+   cp "$D/views/Count.tsx" "$D/Count.tsx.orig"
+   cp "$D/views/Count.view.json" "$D/Count.view.json.orig"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/model" \
+     --product-scripts "$D/scripts" --product-views "$D/views" --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: a line is `wishem: workbench at http://127.0.0.1:4797/`. Open that address, press **Run**, and then **Pause**. The stage shows `Count`. Select the tab `Problems`.
+
+   Run on the branch: not run: UI run.
+
+2. In a second terminal, set `D` to the folder of step 1. Add a symbolic link:
+
+   ```bash
+   ln -s "$D/views/Count.tsx" "$D/views/Leak.tsx"
+   ```
+
+   Result: the tab shows `1 WARNING`, and the panel has a row `WARNING` with the file `Leak.tsx`. Remove the link with `rm "$D/views/Leak.tsx"`. The row goes away.
+
+   Run on the branch: not run: UI run.
+
+3. Save `Count.view.json` with no `props`:
+
+   ```bash
+   node -e 'const f=process.argv[1];const j=JSON.parse(require("fs").readFileSync(f,"utf8"));delete j.props;require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$D/views/Count.view.json"
+   ```
+
+   Result: the stage shows `The views of the product are not correct.` The panel has a row `ERROR` with the file `Count.view.json` and the message `the sidecar Count.view.json has no prop map. Run the generator to write it. No view is drawn.` Restore the file with `cp "$D/Count.view.json.orig" "$D/views/Count.view.json"`.
+
+   Run on the branch: not run: UI run.
+
+4. Save `Count.view.json` with the component type `ct_missing`:
+
+   ```bash
+   sed -i 's/"ct_[^"]*"/"ct_missing"/' "$D/views/Count.view.json"
+   ```
+
+   Result: the panel has a row `ERROR` with the message `the sidecar Count.view.json names the component type ct_missing, which does not exist.` The views `Sprite` and `ClearColor` draw. Restore the file as in step 3.
+
+   Run on the branch: not run: UI run.
+
+5. Save a `Count.tsx` with a syntax error:
+
+   ```bash
+   printf 'const Count = () => {\n  const x = 1\n  return <div>{x</div>\n}\n\nexport default Count\n' > "$D/views/Count.tsx"
+   ```
+
+   Result: the panel has a row `ERROR` with the file `Count.tsx`, the message `Unterminated regular expression`, and the line `3:18`. The page has no overlay of Vite. The stage shows `The view Count.tsx cannot be drawn.` The button **Step** works.
+
+   Run on the branch: not run: UI run.
+
+6. Restore the view: `cp "$D/Count.tsx.orig" "$D/views/Count.tsx"`.
+
+   Result: the row goes away, and the stage shows `Count` again. You press no key and reload no page.
+
+   Run on the branch: not run: UI run.
+
+7. Save a `Count.tsx` that reads a property of `undefined`:
+
+   ```bash
+   printf 'const Count = (props: { missing?: { value: string } }) => <p>{props.missing!.value}</p>\nexport default Count\n' > "$D/views/Count.tsx"
+   ```
+
+   Result: the stage shows the error box `The view Count.tsx cannot be drawn.` The panel has a row `ERROR` with the file `Count.tsx`, the thing `View Count · Counter`, and the message of the error. Restore the view as in step 6. Result: the row goes away when the stage draws `Count`.
+
+   Run on the branch: not run: UI run.
+
+8. Save a `Count.tsx` whose module throws when it loads, and reload the page:
+
+   ```bash
+   printf "throw new Error('boom')\nexport default () => null\n" > "$D/views/Count.tsx"
+   ```
+
+   Result: after the reload, the panel has a row `ERROR` with the file `Count.tsx` and the message `The view file cannot be loaded: boom`. The stage shows the error box of `Count`, and `Sprite` and `ClearColor` draw. Restore the view as in step 6. Result: the page loads again, the row goes away, and the stage shows `Count`.
+
+   Run on the branch: not run: UI run.
+
+9. Save the syntax error of step 5 again. Result: no text of the dock holds `$D`. The terminal can name the full path. Restore the view as in step 6.
+
+   Run on the branch: not run: UI run.
+
+Stop the workbench with Ctrl+C.
+
+### The views as a program
+
+10. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=view-problems
+    ```
+
+    Result: `9 passed`.
+
+    Run on the branch: not run: UI run.
+
 ## Keys of the run controls
 
 Start the e2e server on a free port. The server makes its own folders and removes them when it stops.
