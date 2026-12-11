@@ -23,7 +23,7 @@ While the page shows the run controls, a key SHALL press a control. Ctrl+P SHALL
 
 ### Requirement: A run key acts as a click on its control
 
-A run key SHALL have the same effect as a click on its control. A key for a control that is disabled, or that the bar does not show, SHALL do nothing. The page SHALL prevent the default action of each run key that it reads, also when the key does nothing, so that no print dialog opens.
+A run key SHALL have the same effect as a click on its control. A key for a control that is disabled, or that the bar does not show, SHALL do nothing. The page SHALL prevent the default action of each run key that it reads, also when the key does nothing, so that no print dialog opens. F10 and Ctrl+F10 in a text box are the exception: the page keeps their default action and presses no control.
 
 #### Scenario: A key for a disabled control
 

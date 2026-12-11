@@ -206,12 +206,12 @@ const startWatch = async (silentFirstScan: boolean): Promise<void> => {
     library.get(library.latest) as ScriptSet,
     {
       firstVersion: library.latest,
-      onScan: ({ submitted, error }) => {
+      onScan: ({ submitted, error, digest }) => {
         const skip = silent
         silent = false
         if (!skip && submitted !== undefined) {
           void submitted.then(
-            (result) => send({ t: 'scanned', loaded: error === undefined && (result as { ok: boolean }).ok }),
+            (result) => send({ t: 'scanned', loaded: error === undefined && (result as { ok: boolean }).ok, digest }),
             () => undefined,
           )
         }

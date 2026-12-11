@@ -51,6 +51,7 @@ const servers = [
   server('image-list'),
   server('stage-fit'),
   server('input-map'),
+  server('run-keys'),
   server('packages'),
   server('agent-packages'),
   server('secrets'),
@@ -244,6 +245,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'run-keys',
+      testMatch: 'run-keys.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run-keys'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
