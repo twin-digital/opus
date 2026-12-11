@@ -84,7 +84,7 @@ Stop the workbench with Ctrl+C.
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
    ```
 
-   Result: `16 passed` and `1 skipped`. The skipped test is the screenshot test. A run with the variable `CI` compares the screenshot too and gives `17 passed`.
+   Result: `33 passed`. The 3 screenshot tests do not run. A run with the variable `CI` runs the 3 screenshot tests too and gives `36 passed`.
 
    Run on the branch: not run: UI run.
 
