@@ -677,6 +677,51 @@ export default {
     })
   })
 
+  it(
+    'calls no more after a failed restart for a scan of the same scripts during it',
+    { timeout: TEST_MS },
+    async () => {
+      await makeProject()
+      let port = 0
+      let held: NetServer | undefined
+      const opened = await open({
+        holdRestart: async (point) => {
+          if (point === 'serve') {
+            held = await occupy(port)
+            servers.push(held)
+          } else if (point === 'thaw') {
+            await free(held)
+          }
+        },
+      })
+      const old = opened.construct
+      port = portOf(old)
+      await wantNoise(opened)
+      const broken = `await fetch('${gate.url}/load')\n${countOfNoise()}`
+      await save('Count.ts', broken)
+      await until(() => {
+        expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(2)
+      })
+
+      const load = gate.arm('load')
+      const pending = restart(old)
+      await load.reached()
+      await save('Count.ts', broken)
+      await until(() => {
+        expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(3)
+      })
+      await barrier(old)
+      load.release()
+
+      expect(await pending).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string })
+      await setCount(old, 99)
+      await advance(old)
+      await submit(old, { type: 'update/resume', payload: {} })
+      await barrier(old)
+      expect(opened.calls).toEqual([['noise']])
+    },
+  )
+
   it('calls no more after a failed restart with no load during it', { timeout: TEST_MS }, async () => {
     await makeProject()
     const opened = await open()

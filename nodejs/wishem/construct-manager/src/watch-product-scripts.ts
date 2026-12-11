@@ -20,6 +20,10 @@ export interface ScriptsScan {
    * The submit of the input of the scan. Not set when the scan sent no input.
    */
   submitted?: Promise<unknown>
+  /**
+   * The digest of the scripts that the scan read. Not set when the scan could not read it.
+   */
+  digest?: string
 }
 
 export interface WatchProductScriptsOptions {
@@ -107,20 +111,21 @@ export const watchProductScripts = (
     }
   }
 
-  const fail = async (message: string): Promise<void> => {
+  const fail = async (message: string, digest?: string): Promise<void> => {
     failed = true
     const submitted = port.reloadFailed(message)
-    options.onScan?.({ changed: [], error: message, submitted })
+    options.onScan?.({ changed: [], error: message, submitted, digest })
     logError(`the scripts cannot be loaded again: ${message}`)
     await done(submitted)
   }
 
   const scan = async (saved: boolean): Promise<void> => {
     let set: ScriptSet
+    let digest: string | undefined
     try {
-      const { digest } = await readScriptDigests(folder)
+      digest = (await readScriptDigests(folder)).digest
       if (digest === loaded.digest && !failed) {
-        options.onScan?.({ changed: [] })
+        options.onScan?.({ changed: [], digest })
         if (saved && options.reportUnchanged === true && port.unchanged !== undefined) {
           await done(port.unchanged())
         }
@@ -132,13 +137,13 @@ export const watchProductScripts = (
       }
       set = await loadScriptSet(folder)
     } catch (error) {
-      await fail(errorText(error))
+      await fail(errorText(error), digest)
       return
     }
     const changed = changedScripts(versioned, set)
     const next = changed.length === 0 ? version : version + 1
     const submitted = port.reload(set)
-    options.onScan?.({ version: next, changed, submitted })
+    options.onScan?.({ version: next, changed, submitted, digest })
     const result = await submitted.then(
       (value) => value,
       (error: unknown) => ({ ok: false as const, message: errorText(error) }),
