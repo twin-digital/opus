@@ -18,4 +18,5 @@ Apply of #2004 in the worktree `2004-apply`. Sublead on sonnet. No gate runner, 
 - [ ] T6 architecture
 
 ## Log
+
 - T1 done: implementer clean, review 0C 0I 2M (deferred, logged). Pushed.
