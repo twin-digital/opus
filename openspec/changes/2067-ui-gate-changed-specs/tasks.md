@@ -9,9 +9,9 @@ Read: design.md "Context", D1, D2, "Interfaces", "Tests and fixtures"; spec `wis
 Files: `ui-select.mjs`, `ui-select.test.mjs`
 Interfaces: produces `SPEC_LEVEL`, `UI_MAP`, `selectUi(packages, files, root)`, `specFiles(root, dir)`.
 
-- [ ] 1.1 Write `ui-select.test.mjs` with the fixture cases of design.md "Tests and fixtures" (one test for each rule and each scenario of the spec, with a deleted spec file that selects nothing), and show the failing run.
-- [ ] 1.2 Add `ui-select.mjs` with `selectUi` and `specFiles` (D2). Use `discoverPackages` of `check-change.mjs` for the packages in the tests. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-select.test.mjs`.
-- [ ] 1.3 Write `UI_MAP` (D1): one entry for each Playwright project of `nodejs/wishem/workbench-app/playwright.config.ts` (the `name` is the project name, the `specs` are its `testMatch` files) and one entry for `pixi-page`. For each entry, read its specs and list the source files and folders that they exercise. Keep a source out when it is not clear. Add the tests of the real map (each spec in an entry, each path exists). Verify with the command of 1.2.
+- [x] 1.1 Write `ui-select.test.mjs` with the fixture cases of design.md "Tests and fixtures" (one test for each rule and each scenario of the spec, with a deleted spec file that selects nothing), and show the failing run.
+- [x] 1.2 Add `ui-select.mjs` with `selectUi` and `specFiles` (D2). Use `discoverPackages` of `check-change.mjs` for the packages in the tests. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-select.test.mjs`.
+- [x] 1.3 Write `UI_MAP` (D1): one entry for each Playwright project of `nodejs/wishem/workbench-app/playwright.config.ts` (the `name` is the project name, the `specs` are its `testMatch` files) and one entry for `pixi-page`. For each entry, read its specs and list the source files and folders that they exercise. Keep a source out when it is not clear. Add the tests of the real map (each spec in an entry, each path exists). Verify with the command of 1.2.
 
 ## Task 2: The gate runs the selected UI specs
 
