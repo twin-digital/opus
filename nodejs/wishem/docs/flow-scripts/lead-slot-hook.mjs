@@ -27,7 +27,10 @@ export const freeSlots = ({ agents, caps, soft, slotView }) => {
   if (limit == null) return null
   const view = slotView(agents)
   const used = view.work.length
-  const inTotal = used + (view.fable?.length ?? 0) + (view.other?.length ?? 0)
+  const inTotal = [...view.work, ...(view.fable ?? []), ...(view.other ?? [])].reduce(
+    (n, agent) => n + 1 + (agent.children?.length ?? 0),
+    0,
+  )
   const room = caps?.total != null ? Math.max(0, caps.total - inTotal) : Infinity
   return { free: Math.min(Math.max(0, limit - used), room), limit, used }
 }

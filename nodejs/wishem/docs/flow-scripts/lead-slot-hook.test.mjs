@@ -164,3 +164,18 @@ test('the total room limits the free count', () => {
   assert.equal(slots.free, 2)
   assert.equal(freeSlots({ agents: [], caps: { implementers: 4, total: 3 }, soft: {}, slotView }).free, 0)
 })
+
+test('the children of a sublead count in the total', async () => {
+  const state = fresh()
+  limitsWith(state, { implementers: 4, total: 7 })
+  const sub = { children: [1] }
+  const view = { work: [sub, sub, sub], fable: [], other: [1] }
+  assert.equal(
+    freeSlots({ agents: [], caps: { implementers: 4, total: 7 }, soft: { implementers: 4 }, slotView: () => view })
+      .free,
+    0,
+  )
+  const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => view })
+  assert.equal(await hook({}, deps(state, { lib: full })), null)
+  assert.equal(rows(state).length, 0)
+})
