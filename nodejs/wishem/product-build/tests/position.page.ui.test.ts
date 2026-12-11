@@ -51,6 +51,18 @@ const offset = (page: Page, selector: string): Promise<Offset> =>
     return { left: box.left - origin.left, top: box.top - origin.top }
   }, selector)
 
+/**
+ * The id of the offset parent of an element. A placed box has `#root-views` as its offset parent.
+ */
+const offsetParentId = (page: Page, selector: string): Promise<string | undefined> =>
+  page.evaluate((selector) => {
+    const box = document.querySelector<HTMLElement>(selector)
+    if (box === null) {
+      throw new Error(`No element for ${selector}`)
+    }
+    return box.offsetParent?.id
+  }, selector)
+
 const expectOffset = (actual: Offset, left: number, top: number) => {
   expect(Math.abs(actual.left - left)).toBeLessThanOrEqual(TOLERANCE)
   expect(Math.abs(actual.top - top)).toBeLessThanOrEqual(TOLERANCE)
@@ -91,6 +103,11 @@ test('the page places two views, moves the first, and paints the later view on t
     const startButton = page.locator('#start')
     await expect(startButton).toBeVisible({ timeout: SHOW_MS })
 
+    expect(await offsetParentId(page, `[data-wishem-position="${FIRST}"]`)).toBe('root-views')
+    expect(await offsetParentId(page, `[data-wishem-position="${SECOND}"]`)).toBe('root-views')
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('#root-views') as Element).position)).toBe(
+      'relative',
+    )
     expectOffset(await offset(page, `[data-wishem-position="${FIRST}"]`), 200, 120)
     expectOffset(await offset(page, `[data-wishem-position="${SECOND}"]`), 210, 130)
     expectOffset(await offset(page, '[data-coin="3"]'), 0, 0)
