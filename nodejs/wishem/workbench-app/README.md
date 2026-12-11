@@ -564,10 +564,11 @@ When the port reads the part `problems`, the page shows the tab `Problems` in th
 
 - The tab shows the counts after its label, also while it is not selected: `<n> error(s)` in the danger role and `<n> warning(s)` in the warning role, or the neutral role at 0 (`ProblemCounts`). The counts are part of the name of the tab.
 - The panel (`ProblemsPanel`) shows the table `Problems` with the columns `Severity`, `Message`, `File`, `Line` (`line:column`), and `Thing`. A value that a problem does not have shows as an empty cell. With no problem, it shows `No problems.` and no table.
-- `joinProblems` (`src/tools/problem-sources.ts`) takes the rows of each key of the part in code-point order of the keys, then the page lists. `useProblems` gives the joined list. This place is where a source on the page adds its rows.
+- `joinProblems` (`src/tools/problem-sources.ts`) takes the rows of each key of the part in code-point order of the keys, then the page lists. `useProblems` reads the part `problems` and the part `tasks`, and gives the joined list with the rows of `workbenchTaskRows` (`src/tools/workbench-task-problems.ts`) as a page list. This place is where a source on the page adds its rows.
 - `orderProblems` (`src/components/problem-order.ts`) orders the rows: errors, warnings, then messages; in one severity by the file (no file last), in one file by the line (no line first), then by the message, by code point.
 - The panel shows at most 100 rows. With more problems, the line `100 of <count> problems shown.` shows above the table. The counts count each problem.
 - The table is at least 56rem wide. Its region scrolls across below that width and takes the focus, so that the arrow keys scroll it.
+- `workbenchTaskRows` gives one error row for each entry of the part `tasks` with the status `failed`, in code-point order of the component IDs: the source `task`, no file, no line, no thing, and the message `The task of the workbench script <script> failed: <error>`. An entry with no script uses `the component <ID>`. An entry with no error ends with `failed.`. A task that a view stopped (`TASK_STOPPED`) gives no row. The row goes away when the next result, a rewind, or a restore changes the entry.
 - A refusal of the problem list prints the line `wishem: the problems panel refused the problems of <key>: <message>` in the terminal.
 
 The browser test of the empty panel is in `tests/workbench.spec.ts`. The style guide shows the panel in the group `problems`.
