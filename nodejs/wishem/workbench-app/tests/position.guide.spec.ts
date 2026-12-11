@@ -265,11 +265,19 @@ test('a new value of x in the state file moves the box', async ({ page }) => {
 
 test('a coin far to the right scales the picture and a click reads a game position', async ({ page }) => {
   await withCoins(page, [{ entity: FIRST, value: 1, place: { x: FAR, y: FIRST_PLACE.y } }], async () => {
+    // The picture scales after the first layout: wait until the coin fits in the stage.
+    await expect
+      .poll(
+        async () => {
+          const [coinBox, stageBox] = [await boxOf(coin(page, 1)), await boxOf(stage(page))]
+          return coinBox.x + coinBox.width <= stageBox.x + stageBox.width
+        },
+        { timeout: MOVE_MS },
+      )
+      .toBe(true)
     const box = await boxOf(coin(page, 1))
     const factor = box.width / COIN_SIZE
     expect(factor).toBeLessThan(1)
-    const stageBox = await boxOf(stage(page))
-    expect(box.x + box.width).toBeLessThanOrEqual(stageBox.x + stageBox.width)
     const at = { x: 12, y: 25 }
     await page.mouse.click(box.x + at.x * factor, box.y + at.y * factor)
     await expect(coin(page, 1)).toHaveAttribute('data-at', /,/)
