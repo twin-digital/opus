@@ -17,7 +17,7 @@ The asset designer trial uses the fixture game of #2002. Its sprites are 16 x 16
 - The positions, the speeds, the formation, the hit boxes, the shields, the score text, and the lives row change with the art. A wave takes the same number of ticks as before.
 - The nine kept play-tests, the tests of the package, the package guide, and `project/README.txt` give the new sizes.
 - The example manifest `fixtures/asset-slots.json` of `@thrashplay/wishem-art-judge` and its tests give the new sizes. The guide section "Judge the trial game" shows the output of a run on the new placeholder set.
-- The shot slots stay rectangular. The image service makes no image with a side below 32 that is not square. The trial records that limit as a finding.
+- The shot slots stay rectangular. The image service makes no image with a side below 32 that is not square. The slots `player-shot` (4 x 16), `enemy-shot` (8 x 16), `shield-block` (16 x 16), `lives-icon` (24 x 24), and `background` (448 x 512) are outside the image service limits of `nodejs/wishem/agent/guide/pixellab.md` "Decisions" (sides 32 to 400). The trial records each of these slots as a finding.
 
 ## Capabilities
 

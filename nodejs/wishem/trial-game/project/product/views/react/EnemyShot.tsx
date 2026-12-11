@@ -9,8 +9,8 @@ interface Props {
   wishem: ViewTools
 }
 
-// The art slot enemy-shot: 4 by 8 pixels. A shot that is not on the stage draws nothing.
+// The art slot enemy-shot: 8 by 16 pixels. A shot that is not on the stage draws nothing.
 const EnemyShot = ({ x, y, active, image, wishem }: Props) =>
-  active === true ? <Picture image={image} x={x} y={y} width={4} height={8} wishem={wishem} /> : null
+  active === true ? <Picture image={image} x={x} y={y} width={8} height={16} wishem={wishem} /> : null
 
 export default EnemyShot

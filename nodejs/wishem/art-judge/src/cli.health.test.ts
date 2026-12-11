@@ -9,8 +9,8 @@ const PKG = new URL('../', import.meta.url).pathname
 const BIN = join(PKG, 'bin', 'wishem-art-judge.js')
 const FAKE = join(PKG, 'fake', 'fake-claude.mjs')
 
-// Step 8, short form. The measured time is 57 s (240 fake processes); the limits are at least 3 times that.
-const HEALTH = { timeout: 360_000, wait: 300_000 }
+// Step 8, short form. The measured time is 80 s plain and 93 s under load; the limits are at least 3 times that.
+const HEALTH = { timeout: 450_000, wait: 390_000 }
 const SHORT = { timeout: 10_000, wait: 8_000 }
 
 const groups = new Set<number>()

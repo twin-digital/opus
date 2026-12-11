@@ -179,7 +179,7 @@ describe('wishem-art-judge measure', () => {
       }
       expect(edit.floors).toEqual({ pass: false, failed: { size: ['player-ship'] } })
       expect(edit.slots.find((s) => s.name === 'player-ship')).toMatchObject({
-        size: { width: 8, height: 8, expected: { width: 16, height: 16 } },
+        size: { width: 24, height: 24, expected: { width: 48, height: 48 } },
       })
       for (const slot of edit.slots.filter((s) => s.name !== 'player-ship')) {
         expect(slot).toEqual(base.slots.find((s) => s.name === slot.name))
@@ -189,13 +189,51 @@ describe('wishem-art-judge measure', () => {
   )
 
   it(
+    'measures the placeholder set of the trial game',
+    async () => {
+      const trial = join(PKG, '..', 'trial-game', 'project')
+      expect(await readFile(MANIFEST)).toEqual(await readFile(join(trial, 'asset-slots.json')))
+      folder = folder === '' ? await mkdtemp(join(tmpdir(), 'art-judge-cli-')) : folder
+      const out = join(folder, 'trial-out')
+      const result = await run(
+        [
+          'measure',
+          '--set',
+          join(trial, 'product', 'model', 'assets'),
+          '--manifest',
+          MANIFEST,
+          '--brief',
+          BRIEF,
+          '--out',
+          out,
+        ],
+        SHORT.wait,
+      )
+      expect(result.code).toBe(0)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 10 slots\) · H /)
+      const measured = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as {
+        slots: { name: string; size: { width: number; height: number; expected: { width: number; height: number } } }[]
+      }
+      expect(measured.slots).toHaveLength(10)
+      for (const slot of measured.slots) {
+        expect(slot.size, slot.name).toEqual({
+          width: slot.size.expected.width,
+          height: slot.size.expected.height,
+          expected: slot.size.expected,
+        })
+      }
+    },
+    SHORT.timeout,
+  )
+
+  it(
     'names the failed floor and the count of slots',
     async () => {
-      // player-shot (2 by 8) is all border, so it keeps the palette
+      // the background is all border, so it keeps the palette
       const off = await writeSet('off', { inside: '#ff00ff' })
       const result = await run(args(off, join(folder, 'off-out')), SHORT.wait)
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 8 slots\) · H \d+\.\d{2} · judge h2-/)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 9 slots\) · H \d+\.\d{2} · judge h2-/)
     },
     SHORT.timeout,
   )
@@ -483,7 +521,7 @@ describe('wishem-art-judge judge with the pairwise part', () => {
   )
 })
 
-// Step 9. Measured: 21 s for the test, 10 s for a judge run.
+// Step 9. Measured: 27 s for the test (two judge runs, about 11 s each).
 const STEP_9 = { timeout: 120_000, wait: 60_000 }
 
 describe('wishem-art-judge compare', () => {
