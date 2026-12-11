@@ -28,7 +28,7 @@ Each of the three paths calls the local `commit`, which is `check` (`validateMod
 
 ### D1: The rename and the clear do not check the model
 
-In the clear path and the rename path, replace `commit(next)` with `deepFreeze(next)`. The add path keeps `commit`. Reason: each of the two paths writes or removes one string value of a `string` field that the model already has. That is a scalar write, and `isScalarWrite` gives no check for a scalar write either. The model before the input is correct, so the model after it is correct.
+In the clear path and the rename path, replace `commit(next)` with `deepFreeze(next)`. The add path keeps `commit`. Reason: the rename writes one string value, and the clear removes each held value (the string values of the string fields that the model already has). That is a scalar write, and `isScalarWrite` gives no check for a scalar write either. The model before the input is correct, so the model after it is correct.
 
 Alternative: keep `check` and change the text of D2 of #1904. Rejected, because the check costs a walk of the whole model for each key stroke of the name input, and the input of a field already has no check.
 

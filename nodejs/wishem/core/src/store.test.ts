@@ -3971,6 +3971,13 @@ describe('set-asset-name', () => {
     expect(ringOf(next).components.map((component) => component.fields)).toEqual([{}, {}])
   })
 
+  it('clears a Name value of spaces and gives a new part', () => {
+    const store = createStore({ model: labeled('   ') })
+    const next = send(store, store.initial, 'store/set-asset-name', { asset: RING, name: '' })
+    expect(next).not.toBe(store.initial)
+    expect(ringOf(next).components[1]?.fields).toEqual({})
+  })
+
   it('gives the same part when there is no name to clear', () => {
     const store = createStore({ model: build([comp(CI, IMG)]) })
     expect(send(store, store.initial, 'store/set-asset-name', { asset: RING, name: '' })).toBe(store.initial)
