@@ -57,7 +57,7 @@ A notice to the phone tells the owner that a question or a milestone waits for t
 - **Work of R1 Tech Debt starts.** No feature work can start, so the lead agent starts work of R1 Tech Debt that is not a `Bug` issue. Send one notice each time this occurs.
 - **A milestone is complete.** The lead agent creates the review issue of the milestone and assigns it to the owner. Send the notice then. A break-test issue also has the type `Review`, but it is not for the owner and gets no notice.
 - **The work is about to stop.** No task with the status `Todo` can start, and at least one task is `Blocked` by a discovery issue. Send the notice when this condition becomes true, also when an agent still works on a task. Reason: the owner can answer before that agent completes its task, and then the work does not stop.
-- **The work stopped.** Each case of [When to stop](../autonomous-flow.md#when-to-stop): a milestone fails its final review two times, the checks on `main` stay red, or the credentials do not work.
+- **The work stopped.** Each case of [When to stop](../autonomous-flow.md#when-to-stop): a milestone fails its final review two times, or the checks on `main` stay red after one attempt to correct them.
 - **A usage limit stopped a subagent.** A subagent reports that it stopped because of a usage limit of its model. The owner can reset the limit. Send one notice for each such event. The lead agent cannot read the usage, so it cannot send a notice before the limit. When the limit stops the lead agent, no notice is possible.
 
 Send one mail for each `Question` issue, and one notice for each complete milestone. When the lead agent assigns more than one `Question` issue at the same time, one mail names all of them. When a new issue also makes the work about to stop, one notice covers both events. Send one notice for each set of open discovery issues that is about to stop the work. Send a new one only when the set changes.
@@ -85,4 +85,9 @@ If the request fails, add a note to **Process notes** and continue. A notice tha
 ## A stall of the credentials
 
 - A stall is a matter of operation. Send one `notice` mail to the concierge with the state word of `<creds-status>/`. The mail sends a notice of the stall, in the limit of "When to send a notice". `mail.mjs` needs no access to GitHub.
+- Report the stall one time: one `notice` mail, and no second mail for the same stall.
+- Do all work that needs no GitHub: local builds, tests, local reviews, and plans. Try no other way to get access.
+- Queue each GitHub step (a push, a pull request, a merge, an issue, the board). Write each queued step in the lead sheet.
+- Check `<creds-status>/` every 15 to 30 minutes.
+- When the credentials work again, run the queue in order.
 - On 2026-11-28 the credentials stalled from about 07:29 UTC. The lead agent sent one notice and finished the apply of #607 and three break-tests while it waited for the owner.
