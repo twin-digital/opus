@@ -21,6 +21,7 @@ export const E2E_SERVERS = [
   'stage-fit',
   'input-map',
   'run-keys',
+  'stage-keys',
   'packages',
   'agent-packages',
   'secrets',
