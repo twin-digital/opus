@@ -74,7 +74,7 @@ describe('ImportControls', () => {
     draw({ results, skipped: 2 })
     const marked = Array.from(view.container.querySelectorAll('[data-shown-error]')).map((item) => item.textContent)
     expect(marked).toEqual([
-      'Only a PNG file can be imported.',
+      'The product imports only image/png, image/jpeg, and image/webp files.',
       '2 files were not imported. At most 20 files at a time.',
     ])
     draw({ results: results.slice(0, 1), skipped: 0 })
