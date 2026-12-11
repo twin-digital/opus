@@ -74,7 +74,9 @@ const readJson = async (folder: string, source: string): Promise<Parsed> => {
   try {
     return { ok: true, value: JSON.parse(text) as unknown, text }
   } catch (error) {
-    return { ok: false, problem: { ...fileProblem(source, describeParseError(error)), ...parseFailureAt(text) } }
+    const at = parseFailureAt(text)
+    const message = at === undefined ? describeParseError(error) : 'the text is not valid JSON'
+    return { ok: false, problem: { ...fileProblem(source, message), ...at } }
   }
 }
 

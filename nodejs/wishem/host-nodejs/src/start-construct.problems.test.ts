@@ -125,7 +125,9 @@ describe('startConstruct with the option problems', () => {
       })
       expect(
         lines.some((line) =>
-          line.startsWith(`wishem: problem in ${path.join(product, 'state.json')}: the text is not valid JSON`),
+          line.startsWith(
+            `wishem: problem in ${path.join(product, 'state.json')}:${String(secondLine)}:5: the text is not valid JSON`,
+          ),
         ),
       ).toBe(true)
       expect(lines).toContain('wishem: product: the last correct model stays')

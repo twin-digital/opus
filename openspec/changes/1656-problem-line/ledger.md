@@ -7,7 +7,7 @@ Not run: UI run (a later gate runner runs each UI test).
 ## Tasks
 
 - [x] Task 1 (review: 0 findings)
-- [ ] Task 2
+- [x] Task 2 (review: I1 fixed by five runs, M1 deferred; UI: not run: UI run)
 - [ ] Task 3
 - [ ] Task 4
 - [ ] Task 5

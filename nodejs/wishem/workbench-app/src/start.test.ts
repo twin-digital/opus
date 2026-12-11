@@ -297,7 +297,7 @@ describe('the start script of the workbench', () => {
     const run = start(['--port', '0', '--hub-port', '0'])
 
     expect(await run.exit).toBe(1)
-    expect(run.output()).toContain('wishem: problem in state.json: the text is not valid JSON')
+    expect(run.output()).toContain('wishem: problem in state.json:1:3: the text is not valid JSON')
     expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
     expect(run.output()).not.toContain('workbench at')
   })
@@ -821,7 +821,9 @@ describe('the start script of the workbench', () => {
         const run = start(['--port', '0', '--hub-port', '0', '--product', product])
 
         expect(await run.exit).toBe(1)
-        expect(run.output()).toContain(`wishem: problem in ${join(product, 'state.json')}: the text is not valid JSON`)
+        expect(run.output()).toContain(
+          `wishem: problem in ${join(product, 'state.json')}:1:3: the text is not valid JSON`,
+        )
         expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
         expect(run.output()).not.toContain('workbench at')
       },

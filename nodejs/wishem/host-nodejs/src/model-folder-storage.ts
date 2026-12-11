@@ -572,11 +572,12 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
       if (validation?.ok !== true) {
         const problems = validation === undefined ? result.problems : withSource(validation.problems, result)
-        logProblems(problems)
+        const located = locateProblems(problems, result)
+        logProblems(located)
         log('wishem: the last correct model stays')
         reportProblems(
           modelProblemRows({
-            problems: locateProblems(problems, result),
+            problems: located,
             data: result.data,
             stays: true,
             ...(editStopped ?
@@ -617,11 +618,10 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
             const refused = outcome.problems.flatMap((problem) =>
               withSource([{ severity: 'error', message: problem.message, path: [...(problem.path ?? [])] }], result),
             )
-            logProblems(refused)
+            const located = locateProblems(refused, result)
+            logProblems(located)
             log('wishem: the last correct model stays')
-            reportProblems(
-              modelProblemRows({ problems: locateProblems(refused, result), data: result.data, stays: true }),
-            )
+            reportProblems(modelProblemRows({ problems: located, data: result.data, stays: true }))
             correct = false
           }
           return
@@ -639,7 +639,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           texts.set(file, { text, hand: true })
         }
       }
-      const warnings = withSource(validation.warnings, result)
+      const warnings = locateProblems(withSource(validation.warnings, result), result)
       if (!quiet || changed) {
         logProblems(warnings)
       }
@@ -647,7 +647,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         log(`wishem: the model is correct: ${describeCounts(current())}`)
       }
       correct = true
-      reportProblems(modelProblemRows({ problems: locateProblems(warnings, result), data: result.data, stays: false }))
+      reportProblems(modelProblemRows({ problems: warnings, data: result.data, stays: false }))
       requestWrite()
     } catch (error) {
       log(`wishem: cannot read the model: ${String(error)}`)

@@ -172,6 +172,19 @@ describe('the problems of the model folder storage with real files', () => {
     expect(last()?.[1]).toStrictEqual({ severity: 'message', message: MESSAGE, source: 'model' })
   })
 
+  it('gives the terminal line of a problem of the check the line and the column of its row', async () => {
+    await start()
+    const text = textOf(42)
+    fs.writeFileSync(stateFile(), text)
+    await eventually(() => calls.length === 1)
+    const row = last()?.[0]
+    const line = text.split('\n').findIndex((entry) => entry.includes('42')) + 1
+    expect(row?.line).toBe(line)
+    expect(row?.column).toBeGreaterThan(1)
+    const problem = lines.find((entry) => entry.startsWith('wishem: problem in '))
+    expect(problem).toBe(`wishem: problem in state.json:${String(line)}:${String(row?.column)}: ${row?.message ?? ''}`)
+  })
+
   it('gives the error of a definition file with its relative file and its thing', async () => {
     await start()
     fs.writeFileSync(

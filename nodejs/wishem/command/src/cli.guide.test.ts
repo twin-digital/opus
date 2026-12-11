@@ -56,6 +56,9 @@ const writeBase = async (folder: string) => {
   )
 }
 
+const COPY_TEXT = JSON.stringify({ id: COPY, label: 'AppBar', fields: [] })
+const COPY_PLACE = `1:${String(COPY_TEXT.indexOf('"AppBar"') + 1)}`
+
 describe('wishem start names the definition file of a duplicate label (test guide)', () => {
   let root: string
   let model: string
@@ -77,10 +80,7 @@ describe('wishem start names the definition file of a duplicate label (test guid
     product = path.join(root, 'product')
     await writeBase(model)
     await writeBase(product)
-    await writeFile(
-      path.join(model, 'definitions', 'zz-copy.json'),
-      JSON.stringify({ id: COPY, label: 'AppBar', fields: [] }),
-    )
+    await writeFile(path.join(model, 'definitions', 'zz-copy.json'), COPY_TEXT)
   })
 
   afterEach(async () => {
@@ -91,7 +91,8 @@ describe('wishem start names the definition file of a duplicate label (test guid
 
   it('names the relative file at the start, the absolute file after a copy, and each file once after a restart', async () => {
     const productCopy = path.join(product, 'definitions', 'zz-copy.json')
-    const productLine = `wishem: warning in ${productCopy}: ${MESSAGE}`
+    const productLine = `wishem: warning in ${productCopy}:${COPY_PLACE}: ${MESSAGE}`
+    const startLine = `wishem: warning in ${productCopy}: ${MESSAGE}`
 
     const first = start()
     await until(() => first.lines().some((line) => line.includes('link at')))
@@ -118,9 +119,9 @@ describe('wishem start names the definition file of a duplicate label (test guid
 
     const second = start()
     await until(() => second.lines().some((line) => line.includes('link at')))
-    expect(warnings(second)).toEqual([modelLine, productLine])
+    expect(warnings(second)).toEqual([modelLine, startLine])
     const index = (line: string) => second.lines().indexOf(line)
-    expect(index(productLine)).toBeLessThan(index('wishem: 2 component types, 1 entity'))
+    expect(index(startLine)).toBeLessThan(index('wishem: 2 component types, 1 entity'))
     expect(index(modelLine)).toBeLessThan(index('wishem: 2 component types, 1 entity'))
   })
 })
