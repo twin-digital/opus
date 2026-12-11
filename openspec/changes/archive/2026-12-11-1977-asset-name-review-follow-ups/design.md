@@ -28,7 +28,7 @@ Each of the three paths calls the local `commit`, which is `check` (`validateMod
 
 ### D1: The rename and the clear do not check the model
 
-In the clear path and the rename path, replace `commit(next)` with `deepFreeze(next)`. The add path keeps `commit`. Reason: each of the two paths writes or removes one string value of a `string` field that the model already has. That is a scalar write, and `isScalarWrite` gives no check for a scalar write either. The model before the input is correct, so the model after it is correct.
+In the clear path and the rename path, replace `commit(next)` with `deepFreeze(next)`. The add path keeps `commit`. Reason: the rename writes one string value, and the clear removes each held value (the string values of the string fields that the model already has). That is a scalar write, and `isScalarWrite` gives no check for a scalar write either. The model before the input is correct, so the model after it is correct.
 
 Alternative: keep `check` and change the text of D2 of #1904. Rejected, because the check costs a walk of the whole model for each key stroke of the name input, and the input of a field already has no check.
 
@@ -45,7 +45,7 @@ In the add path, when the model has no type `Name`, read `ids.componentType` wit
 - Message: `A component type has the ID "<ID>"`.
 - Path: `payload`, `ids`, `componentType`.
 
-The refusal comes after the refusals of the missing IDs, and before the check of `ids.component`. An `ids.componentType` of the wrong form (for example `Name`) is not the ID of a definition, so the check of the whole model still refuses it with the problem that names the prefix `ct_`.
+The refusal comes after the read of `ids.component` (so after the refusals of the missing IDs), and before the check `takenComponentIds`. An `ids.componentType` of the wrong form (for example `Name`) is not the ID of a definition, so the check of the whole model still refuses it with the problem that names the prefix `ct_`.
 
 Alternative: filter the second problem out of the result of `check`. Rejected: the store then reads the text of the problems of the validation.
 
@@ -53,7 +53,7 @@ Alternative: filter the second problem out of the result of `check`. Rejected: t
 
 Add one test to `describe('remove-asset with clear in a hub')` of `store.hub.test.ts`, on the model `useModel` (the entity `HERO` uses `RING`, and `GEM` is a second asset):
 
-1. `set-asset-name` for `GEM` with the name `Gem` and `ids` (the model has no type `Name`, so the input adds the type and a component).
+1. `set-asset-name` for `GEM` with the name `Gem` and `ids` (the model has no type `Name`, so the input adds the type and a component). The test uses the IDs `NAME_T` `ct_50000000-0000-4000-8000-0000000000a3`, `NAME_F` `fld_50000000-0000-4000-8000-0000000000b3`, and `NAME_C` `c_50000000-0000-4000-8000-0000000000d4` for `ids`.
 2. `set-asset-name` for `GEM` with the name `Blue gem`.
 3. `remove-asset` for `RING` with `clear: true`.
 
