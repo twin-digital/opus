@@ -343,6 +343,19 @@ describe('pinTrial', () => {
   )
 
   it(
+    'pins into out given with a trailing slash and leaves no staging folder',
+    async () => {
+      const made = await makeRepo()
+      const fake = makeFake()
+      await pinTrial(options(made, fake, { out: `${made.out}/` }))
+      expect(await exists(join(made.out, 'trial-pin.json'))).toBe(true)
+      expect(await readdir(dirname(made.out))).toEqual(['pin-1'])
+      await expectNoState(made, 'wishem/trial/asset-trial-1')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'stops with the usage reason before any runner call on a bad argument',
     async () => {
       const made = await makeRepo()

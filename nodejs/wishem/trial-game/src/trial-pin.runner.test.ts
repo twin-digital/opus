@@ -90,4 +90,53 @@ describe('defaultRunner', () => {
     },
     TEST_TIMEOUT_MS,
   )
+
+  it(
+    'gives SIGTERM on an abort so that the command ends its own process group',
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'runner-test-'))
+      const pidFile = join(dir, 'pids')
+      const controller = new AbortController()
+      // The parent starts a detached grandchild and forwards SIGTERM to the group of the grandchild.
+      const parent = `
+        const { spawn } = require('node:child_process')
+        const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)'], { detached: true, stdio: 'ignore' })
+        process.on('SIGTERM', () => {
+          process.kill(-grandchild.pid, 'SIGTERM')
+          process.exit(143)
+        })
+        require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, process.pid + ' ' + grandchild.pid)
+        setInterval(() => undefined, 1000)`
+      let pids: number[] = []
+      try {
+        const running = defaultRunner('node', ['-e', parent], {
+          cwd: process.cwd(),
+          signal: controller.signal,
+          timeoutMs: TEST_TIMEOUT_MS,
+        })
+        pids = await vi.waitFor(async () => (await readFile(pidFile, 'utf8')).split(' ').map(parsePid), {
+          timeout: PID_WAIT_MS,
+          interval: 50,
+        })
+        controller.abort()
+        const result = await running
+        expect(result.code).toBe(143)
+        expect(pids).toHaveLength(2)
+        for (const pid of pids) {
+          expect(await waitDead(pid)).toBe(true)
+        }
+      } finally {
+        controller.abort()
+        for (const pid of pids) {
+          try {
+            process.kill(pid, 'SIGKILL')
+          } catch {
+            // Already ended.
+          }
+        }
+        await rm(dir, { recursive: true, force: true })
+      }
+    },
+    TEST_TIMEOUT_MS,
+  )
 })

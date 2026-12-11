@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 
 /**
  * The outcome of one command.
@@ -61,52 +61,63 @@ const DEFAULT_TIMEOUT_MS = 120_000
 const GIT_TIMEOUT_MS = 10_000
 const NODE_TIMEOUT_MS = 20_000
 
+const KILL_AFTER_MS = 15_000
+
 /**
  * Runs a command with `spawn`, with no shell, and collects stdout and stderr.
  * A command that cannot start gives code 127 and the error on stderr.
- * A command that runs longer than `timeoutMs` (default 120 s), or whose signal aborts, gets SIGKILL.
- * A timeout gives code 124.
+ * On a timeout (default 120 s, code 124) or an abort the command gets SIGTERM, and SIGKILL after 15 s.
+ * The promise resolves when the command has ended.
  */
 export const defaultRunner: Runner = (command, args, { cwd, signal, env, timeoutMs = DEFAULT_TIMEOUT_MS }) =>
-  new Promise((resolve) => {
+  new Promise((settle) => {
     const out: Buffer[] = []
     const err: Buffer[] = []
-    let settled = false
-    const finish = (result: CommandResult): void => {
-      if (settled) {
+    let timedOut = false
+    let killTimer: NodeJS.Timeout | undefined
+    let done = false
+    const finish = (code: number, extra = ''): void => {
+      if (done) {
         return
       }
-      settled = true
+      done = true
       clearTimeout(timer)
-      resolve(result)
-    }
-    const child = spawn(command, args, {
-      cwd,
-      env,
-      signal,
-      killSignal: 'SIGKILL',
-      shell: false,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL')
-      finish({
-        code: 124,
+      clearTimeout(killTimer)
+      signal?.removeEventListener('abort', stop)
+      settle({
+        code,
         stdout: Buffer.concat(out).toString(),
-        stderr: `${Buffer.concat(err).toString()}${command} timed out after ${String(timeoutMs)} ms`,
+        stderr: `${Buffer.concat(err).toString()}${extra}`,
       })
+    }
+    const child = spawn(command, args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] })
+    const stop = (): void => {
+      if (done || killTimer !== undefined) {
+        return
+      }
+      child.kill('SIGTERM')
+      killTimer = setTimeout(() => child.kill('SIGKILL'), KILL_AFTER_MS)
+    }
+    const timer = setTimeout(() => {
+      timedOut = true
+      stop()
     }, timeoutMs)
+    if (signal?.aborted === true) {
+      stop()
+    } else {
+      signal?.addEventListener('abort', stop, { once: true })
+    }
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk))
     child.stderr.on('data', (chunk: Buffer) => err.push(chunk))
     child.on('error', (error) => {
-      finish({
-        code: 127,
-        stdout: Buffer.concat(out).toString(),
-        stderr: `${Buffer.concat(err).toString()}${error.message}`,
-      })
+      finish(127, error.message)
     })
     child.on('close', (code) => {
-      finish({ code: code ?? 1, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(err).toString() })
+      if (timedOut) {
+        finish(124, `${command} timed out after ${String(timeoutMs)} ms`)
+      } else {
+        finish(code ?? 1)
+      }
     })
   })
 
@@ -238,12 +249,13 @@ export const pinTrial = async (options: PinOptions): Promise<{ pin: TrialPin; pi
   if (!isAbsolute(out)) {
     throw new TrialPinError('usage', `trial-pin: ${out} is not an absolute path`)
   }
-  const taken = await readdir(out).then(
+  const target = resolve(out)
+  const taken = await readdir(target).then(
     (names) => names.length > 0,
     (error: unknown) => (error as NodeJS.ErrnoException).code !== 'ENOENT',
   )
   if (taken) {
-    throw new TrialPinError('exists', `trial-pin: ${out} exists and is not empty`)
+    throw new TrialPinError('exists', `trial-pin: ${target} exists and is not empty`)
   }
 
   let reason: TrialPinReason = 'commit'
@@ -366,7 +378,7 @@ export const pinTrial = async (options: PinOptions): Promise<{ pin: TrialPin; pi
 
     const version = `0.0.0-${trial}.g${commit.slice(0, 12)}`
     const archive = `wishem-workbench-${version}.tgz`
-    const stage = `${out}.pin-${hex8()}`
+    const stage = `${target}.pin-${hex8()}`
     staging = stage
     await heavyCall('archive', ['node', ARCHIVE_SCRIPT, '--version', version, '--out', stage], buildPath)
 
@@ -404,8 +416,8 @@ export const pinTrial = async (options: PinOptions): Promise<{ pin: TrialPin; pi
     }
     const recordData = Buffer.from(`${JSON.stringify(pin, null, 2)}\n`)
     await writeFile(join(stage, PIN_FILE), recordData, { flag: 'wx' })
-    await mkdir(dirname(out), { recursive: true })
-    await rename(stage, out)
+    await mkdir(dirname(target), { recursive: true })
+    await rename(stage, target)
     staging = null
     finished = true
     const pinSha256 = sha256Of(recordData)
