@@ -1,0 +1,5 @@
+T4-I1: test "a CSS file of a view applies to the buttons of the views only" added: writes look.css (button { background: red }) in the views folder (from /__wish-requests), Count.tsx imports it; probe red, workbench look equal to before; look.css removed in finally. Not run: UI run.
+T4-M1: own limit (WITHIN) on the open view expect and the font-size expect; other expects/actions already had it.
+T4-M2: screenshot test split in 3 tests (one view each, same baseline), 220 s each; timeout 330 s with sum (font test 320 s) in the comment.
+T4-M3: report only, no change.
+Final runs: typecheck and lint (heavy.mjs, turbo, filter workbench-app): 4 successful, 0 failed. No Playwright run (order of the owner); break-test of the new test: not run (needs UI).

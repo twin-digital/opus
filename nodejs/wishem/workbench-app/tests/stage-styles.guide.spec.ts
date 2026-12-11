@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { e2eUrl } from './e2e-urls.js'
 
 /**
  * Each test writes a view over the view `Count` and restores it. The server `--stage-fit` serves the views folder.
- * The longest test (the screenshot test): READY_MS 40 s and 9 waits of WAIT_MS 20 s (expected under 2 s each): 220 s.
+ * The longest test (the font test) has 2 opens and 3 more waits. Each open has 1 fetch, 1 goto, 1 click and 1 view wait
+ * of WAIT_MS 20 s (expected under 2 s each) and 1 READY_MS 40 s. The sum: 20 (withView) + 2 x 120 + 3 x 20 = 320 s.
+ * Each other test has less. The timeout is 330 s.
  */
-test.setTimeout(220_000)
+test.setTimeout(330_000)
 const WAIT_MS = 20_000
 const READY_MS = 40_000
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS, viewport: { width: 1500, height: 950 } })
@@ -76,7 +78,7 @@ const open = async (page: Page) => {
   if ((await control(page, 'Run').count()) > 0) {
     await control(page, 'Run').click()
   }
-  await expect(stage(page).locator('[data-view], [role="group"]').first()).toBeVisible()
+  await expect(stage(page).locator('[data-view], [role="group"]').first()).toBeVisible(WITHIN)
 }
 
 /**
@@ -139,7 +141,7 @@ test('a rule for each button applies to the buttons of the view only', async ({ 
     expect(before.buttons.length).toBeGreaterThan(0)
     await addRules(page)
     await expect(probe(page)).toHaveCSS('background-color', RED, WITHIN)
-    await expect(probe(page)).toHaveCSS('font-size', '40px')
+    await expect(probe(page)).toHaveCSS('font-size', '40px', WITHIN)
     expect(await workbenchLook(page)).toEqual(before)
   })
 })
@@ -271,36 +273,67 @@ test('the error state of a view keeps its look', async ({ page }) => {
   })
 })
 
-// The workbench around the picture looks the same for a view with no rule and for each view with rules.
-test('the workbench around the picture does not change with the rules of a view: screenshot', async ({ page }) => {
-  const tick = run(page).getByText(/^Tick \d+$/)
-  const seconds = run(page).getByText(/^[\d.]+ s$/)
-  const shot = async () => {
-    if ((await control(page, 'Pause').count()) > 0) {
-      await control(page, 'Pause').click()
+test('a CSS file of a view applies to the buttons of the views only', async ({ page }) => {
+  await withView(async () => {
+    const file = join(await folderOfViews(), 'look.css')
+    try {
+      await openWith(page, viewOf('', '<button data-probe>View button</button>'))
+      const before = await workbenchLook(page)
+      expect(before.buttons.length).toBeGreaterThan(0)
+      await writeFile(file, 'button { background: red }\n')
+      const withFile = viewOf('', '<button data-probe>View button</button>').replace(
+        "import { useState } from 'react'",
+        "import { useState } from 'react'\nimport './look.css'",
+      )
+      await openWith(page, withFile)
+      await expect(probe(page)).toHaveCSS('background-color', RED, WITHIN)
+      expect(await workbenchLook(page)).toEqual(before)
+    } finally {
+      await rm(file, { force: true })
     }
-    await expect(run(page).getByRole('status', { name: 'Run state' })).toHaveText('Paused', WITHIN)
-    await page.evaluate(async () => document.fonts.ready)
-    // The pointer would show a hover state.
-    await page.mouse.move(0, 0)
-    await expect(page).toHaveScreenshot('stage-styles-workbench.png', { mask: [stage(page), tick, seconds], ...WITHIN })
-  }
-  const views = [
-    viewOf('', '<span data-probe>Probe</span>'),
+  })
+})
+
+/**
+ * The workbench around the picture looks the same for a view with no rule and for each view with rules.
+ * Each test has 1 withView fetch, 1 open (120 s), 1 toggle, 1 pause click, 1 status and 1 shot wait: 220 s.
+ */
+const SHOT_VIEWS: [string, string][] = [
+  ['a view with no rule', viewOf('', '<span data-probe>Probe</span>')],
+  [
+    'a view with rules for the button, the body, and a class',
     viewOf(
       'button { background: red; font-size: 40px } body { overflow: hidden } .text-fg { color: red }',
       '<button data-probe>View button</button><span className="text-fg bg-accent">Probe</span>',
     ),
+  ],
+  [
+    'a view with an image and an animation',
     viewOf(
       `.pic { display: block; width: 20px; height: 10px; background-image: url(${JSON.stringify(IMAGE)}) } @keyframes slide { from { margin-left: 0 } to { margin-left: 50px } } .mv { animation: slide 2s linear infinite }`,
       '<span data-probe className="pic mv" />',
     ),
-  ]
-  await withView(async () => {
-    for (const source of views) {
+  ],
+]
+
+for (const [name, source] of SHOT_VIEWS) {
+  test(`the workbench around the picture does not change with ${name}: screenshot`, async ({ page }) => {
+    const tick = run(page).getByText(/^Tick \d+$/)
+    const seconds = run(page).getByText(/^[\d.]+ s$/)
+    await withView(async () => {
       await openWith(page, source)
       await addRules(page)
-      await shot()
-    }
+      if ((await control(page, 'Pause').count()) > 0) {
+        await control(page, 'Pause').click()
+      }
+      await expect(run(page).getByRole('status', { name: 'Run state' })).toHaveText('Paused', WITHIN)
+      await page.evaluate(async () => document.fonts.ready)
+      // The pointer would show a hover state.
+      await page.mouse.move(0, 0)
+      await expect(page).toHaveScreenshot('stage-styles-workbench.png', {
+        mask: [stage(page), tick, seconds],
+        ...WITHIN,
+      })
+    })
   })
-})
+}
