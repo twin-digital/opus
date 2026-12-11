@@ -607,14 +607,16 @@ const setAssetName = (part: Model, payload: unknown): Model => {
 
   if (trimmed === '') {
     const held = places.filter(({ value }) => typeof value === 'string')
-    return held.length === 0 ? part : commit(withOwner(part, 'assets', index, setNameValues(asset, held, undefined)))
+    return held.length === 0 ?
+        part
+      : deepFreeze(withOwner(part, 'assets', index, setNameValues(asset, held, undefined)))
   }
   if (places.length > 0) {
     const target = nameFieldOf(asset, part.definitions) ?? places[0]
     if (target.value === trimmed) {
       return part
     }
-    return commit(withOwner(part, 'assets', index, setNameValues(asset, [target], trimmed)))
+    return deepFreeze(withOwner(part, 'assets', index, setNameValues(asset, [target], trimmed)))
   }
 
   const nameType = part.definitions.find((definition) => definition.label.trim().toLowerCase() === 'name')
@@ -631,6 +633,9 @@ const setAssetName = (part: Model, payload: unknown): Model => {
     fields: [{ id: fieldId, label: 'Name', type: 'string' }],
   }
   const component = requireId(nameIds, 'component')
+  if (nameType === undefined && part.definitions.some((definition) => definition.id === typeId)) {
+    return refuse(`A component type has the ID "${typeId}"`, ['payload', 'ids', 'componentType'])
+  }
   if (takenComponentIds(part).has(component)) {
     return refuse(`A component has the ID "${component}"`, ['payload', 'ids', 'component'])
   }
