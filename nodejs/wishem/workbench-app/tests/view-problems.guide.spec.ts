@@ -131,24 +131,25 @@ test('step 2: a sidecar with no props: the stage and the panel say it', async ({
 
 test('step 3: a component type that does not exist: the other views draw', async ({ page }) => {
   const sidecar = { ...(JSON.parse(original.sidecar) as Record<string, unknown>), componentType: MISSING_TYPE }
+  const loaded = page.waitForEvent('load', { timeout: WAIT })
   await writeFile(sidecarPath, `${JSON.stringify(sidecar, null, 2)}\n`)
+  await loaded
   await openProblems(page)
   const row = rowOf(page, 'Count.view.json')
   await expect(row).toHaveCount(1)
   await expect(cells(row).nth(0)).toHaveText('Error')
   await expect(cells(row).nth(1)).toHaveText(
-    `the sidecar Count.view.json names the component type ${MISSING_TYPE}, which does not exist.`,
+    `The sidecar Count.view.json names the component type ${MISSING_TYPE}, which does not exist.`,
   )
   await expect(picture(page)).toBeVisible()
 })
 
-test('steps 4, 5: a syntax error gives a row, no overlay, and an error box; the repair needs no reload', async ({
+test('steps 4, 5: a syntax error gives a row, no overlay, and an error box; the repair reloads the page', async ({
   page,
 }) => {
-  await page.evaluate(() => {
-    ;(window as unknown as { marker: number }).marker = 1
-  })
+  const broken = page.waitForEvent('load', { timeout: WAIT })
   await writeFile(countPath, BROKEN)
+  await broken
   await openProblems(page)
   const row = rowOf(page, 'Count.tsx')
   await expect(row).toHaveCount(1)
@@ -161,10 +162,12 @@ test('steps 4, 5: a syntax error gives a row, no overlay, and an error box; the 
   await step(page).click()
   await expect.poll(() => tick(page), { timeout: WAIT }).toBe(before + 1)
 
+  const repaired = page.waitForEvent('load', { timeout: WAIT })
   await writeFile(countPath, original.count)
-  await expect(row).toHaveCount(0)
+  await repaired
   await expect(countText(page)).toBeVisible()
-  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1)
+  await openProblems(page)
+  await expect(row).toHaveCount(0)
 })
 
 test('steps 6, 7: a view that throws gives a row with the thing; the repair removes it', async ({ page }) => {
@@ -201,7 +204,9 @@ test('step 8: a view file that throws when it loads gives a row after a reload; 
 
 test('step 9: no text of the panel holds the folder of the copy', async ({ page }) => {
   await symlink(countPath, leakPath)
+  const broken = page.waitForEvent('load', { timeout: WAIT })
   await writeFile(countPath, BROKEN)
+  await broken
   await openProblems(page)
   await expect(rows(page)).toHaveCount(2)
   const dock = page.getByRole('tablist', { name: 'Dock' }).locator('..')

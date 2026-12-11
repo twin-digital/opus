@@ -27,3 +27,5 @@ Worktree `.claude/worktrees/1638-apply`, branch `1638-apply`, from `origin/main`
 | 1    | done (review: 1 Minor, deferred) |
 | 2    | not started                      |
 | 3    | not started                      |
+
+Ruling: guide step 3 filter is -t "productViewsMiddleware" (the describe name; -t is case-sensitive).
