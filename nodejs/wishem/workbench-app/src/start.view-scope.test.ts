@@ -53,6 +53,15 @@ describe('viewScopePlugin', () => {
     expect(run(viewScopePlugin(product), CSS, join(link, 'a.css'))?.code).toContain(VIEW_SCOPE)
   })
 
+  it('returns undefined for a raw or url query, which is JavaScript', () => {
+    const plugin = viewScopePlugin(product)
+    const js = 'export default "button{}"'
+    expect(run(plugin, js, join(product, 'a.css?raw'))).toBeUndefined()
+    expect(run(plugin, js, join(product, 'a.css?url'))).toBeUndefined()
+    expect(run(plugin, js, join(product, 'a.css?v=1&raw'))).toBeUndefined()
+    expect(run(plugin, CSS, join(product, 'a.css?inline'))?.code).toContain(VIEW_SCOPE)
+  })
+
   it('returns undefined outside the product views folder', () => {
     const plugin = viewScopePlugin(product)
     expect(run(plugin, CSS, join(root, 'other', 'a.css'))).toBeUndefined()

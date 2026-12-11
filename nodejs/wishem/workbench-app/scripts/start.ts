@@ -437,8 +437,8 @@ export const viewScopePlugin = (folder: string | undefined): Plugin => {
   return {
     name: 'wishem-view-scope',
     transform(code, id) {
-      const file = id.split('?')[0] ?? ''
-      if (!file.endsWith('.css')) {
+      const [file = '', query = ''] = id.split('?')
+      if (!file.endsWith('.css') || /(?:^|&)(?:raw|url)(?:&|=|$)/.test(query)) {
         return undefined
       }
       const real = realOf(file)
