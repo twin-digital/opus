@@ -520,13 +520,13 @@ describe('Page', () => {
     })
 
     it('sets dockHeight to the current height plus 16 with ArrowUp, in the range', () => {
-      store({ dockHeight: 200 })
+      store({ dockHeight: 300 })
       drawBoth()
-      expect(handle()?.getAttribute('aria-valuenow')).toBe('200')
+      expect(handle()?.getAttribute('aria-valuenow')).toBe('300')
       press(handle(), 'ArrowUp')
-      expect(handle()?.getAttribute('aria-valuenow')).toBe('216')
-      expect(stored().dockHeight).toBe(216)
-      expect(dockFrame()?.style.height).toBe('216px')
+      expect(handle()?.getAttribute('aria-valuenow')).toBe('316')
+      expect(stored().dockHeight).toBe(316)
+      expect(dockFrame()?.style.height).toBe('316px')
     })
 
     it('starts from the measured height when no dockHeight is set', () => {
