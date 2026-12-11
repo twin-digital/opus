@@ -1,8 +1,22 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { defaultRunner } from './index.js'
 
 const TEST_TIMEOUT_MS = 30_000
-const HANG = 'console.log(process.pid); setInterval(() => undefined, 1000)'
+const START_DELAY_MS = 1_500
+const TIMEOUT_LIMIT_MS = 4 * START_DELAY_MS
+const PID_WAIT_MS = 10_000
+const DEAD_WAIT_MS = 5_000
+
+// A child that prints its pid after a start delay, then runs until killed.
+const hang = (pidFile?: string): string =>
+  `setTimeout(() => {
+    ${pidFile === undefined ? '' : `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))`}
+    console.log(process.pid)
+    setInterval(() => undefined, 1000)
+  }, ${String(START_DELAY_MS)})`
 
 const isAlive = (pid: number): boolean => {
   try {
@@ -13,6 +27,14 @@ const isAlive = (pid: number): boolean => {
   }
 }
 
+const parsePid = (text: string): number => {
+  const pid = Number(text.trim())
+  if (!Number.isInteger(pid) || pid <= 0) {
+    throw new Error(`the child gave no pid: "${text}"`)
+  }
+  return pid
+}
+
 const waitDead = async (pid: number): Promise<boolean> => {
   try {
     await vi.waitFor(
@@ -21,7 +43,7 @@ const waitDead = async (pid: number): Promise<boolean> => {
           throw new Error('alive')
         }
       },
-      { timeout: 5_000, interval: 50 },
+      { timeout: DEAD_WAIT_MS, interval: 50 },
     )
     return true
   } catch {
@@ -33,10 +55,10 @@ describe('defaultRunner', () => {
   it(
     'kills a child that runs past its time limit and gives code 124',
     async () => {
-      const result = await defaultRunner('node', ['-e', HANG], { cwd: process.cwd(), timeoutMs: 1_000 })
+      const result = await defaultRunner('node', ['-e', hang()], { cwd: process.cwd(), timeoutMs: TIMEOUT_LIMIT_MS })
       expect(result.code).toBe(124)
       expect(result.stderr).toContain('timed out')
-      expect(await waitDead(Number(result.stdout.trim()))).toBe(true)
+      expect(await waitDead(parsePid(result.stdout))).toBe(true)
     },
     TEST_TIMEOUT_MS,
   )
@@ -44,17 +66,27 @@ describe('defaultRunner', () => {
   it(
     'kills a child when the signal aborts',
     async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'runner-test-'))
+      const pidFile = join(dir, 'pid')
       const controller = new AbortController()
-      setTimeout(() => {
+      try {
+        const running = defaultRunner('node', ['-e', hang(pidFile)], {
+          cwd: process.cwd(),
+          signal: controller.signal,
+          timeoutMs: TEST_TIMEOUT_MS,
+        })
+        const pid = await vi.waitFor(async () => parsePid(await readFile(pidFile, 'utf8')), {
+          timeout: PID_WAIT_MS,
+          interval: 50,
+        })
         controller.abort()
-      }, 1_000)
-      const result = await defaultRunner('node', ['-e', HANG], {
-        cwd: process.cwd(),
-        signal: controller.signal,
-        timeoutMs: 20_000,
-      })
-      expect(result.code).not.toBe(0)
-      expect(await waitDead(Number(result.stdout.trim()))).toBe(true)
+        const result = await running
+        expect(result.code).not.toBe(0)
+        expect(await waitDead(pid)).toBe(true)
+      } finally {
+        controller.abort()
+        await rm(dir, { recursive: true, force: true })
+      }
     },
     TEST_TIMEOUT_MS,
   )
