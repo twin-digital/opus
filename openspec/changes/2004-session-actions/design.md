@@ -353,7 +353,7 @@ No breaking change. No new package and no new dependency between packages.
 
 1. Step 1: a session in the workbench
 
-Make a project (`wishem new /tmp/actions-guide`), start `wishem workbench /tmp/actions-guide`, send one wish, import one PNG file, rename the asset, and stop the workbench. The wish, the import, and the rename need a browser page. Open the address that the workbench prints in a browser that a program drives (Playwright with Chromium: `page.goto(<address>)`). Type the wish in the wish field and send it. Drop or select one PNG file in the product panel. Rename the asset in the asset inspector. Result: `/tmp/actions-guide/.wishem/sessions` has one file. Its lines are `session-start`, `wish`, `import`, `asset-change`.
+Make a project (`wishem new /tmp/actions-guide`), start `wishem workbench /tmp/actions-guide --port 31711 --hub-port 31712` (both ports must be free: check with `ss -ltn`), send one wish, import one PNG file, change the asset, and stop the workbench. The wish, the import, and the change need a browser page. Open the address that the workbench prints in a browser that a program drives (Playwright with Chromium: `page.goto(<address>)`). Type the wish in the wish field and send it. Drop or select one PNG file in the product panel. Select the asset, and clear the box "Asset enabled" in the asset inspector (the page has no field to rename an asset; the change is the input `product/set-asset-enabled`). Result: `/tmp/actions-guide/.wishem/sessions` has one file. Its lines are `session-start`, `wish`, `import`, `asset-change`.
 
 2. Step 2: the summary
 
