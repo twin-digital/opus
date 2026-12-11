@@ -145,9 +145,12 @@ describe('trial-pin script: arguments', () => {
       const bad = await run(['pin', 'Trial-1', '--out', join(tmpdir(), 'trial-pin-cli-never')])
       expect(bad.code).toBe(2)
       expect(bad.stderr).toContain('trial-pin: the trial name Trial-1 is not valid')
+      expect(bad.stderr).toContain('usage: trial-pin pin <trial> --out <folder> [--commit <ref>]')
+      expect(bad.stderr).toContain('trial-pin check <folder>')
       const relative = await run(['pin', 't', '--out', 'relative'])
       expect(relative.code).toBe(2)
       expect(relative.stderr).toContain('trial-pin: relative is not an absolute path')
+      expect(relative.stderr).toContain('usage: trial-pin pin <trial> --out <folder> [--commit <ref>]')
     },
     TEST_TIMEOUT_MS,
   )

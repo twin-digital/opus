@@ -98,7 +98,7 @@ pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin pin asset-trial-1
 pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check /home/ana/trials/pin-1
 ```
 
-`pin <trial> --out <folder> [--commit <ref>]` builds the workbench archive of a commit in a temporary worktree through `heavy.mjs`, and installs it into the folder. With no `--commit`, it fetches `origin main` and uses `origin/main`. The trial name matches `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. A pin takes about 15 to 40 minutes. It prints one line, with the trial, the commit, and the sha256 of `trial-pin.json`:
+`pin <trial> --out <folder> [--commit <ref>]` builds the workbench archive of a commit in a temporary worktree through `heavy.mjs`, and installs it into the folder. With no `--commit`, it fetches `origin main` and uses `origin/main`. The trial name matches `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. A pin takes about 15 to 40 minutes. It prints nothing until the end. Then it prints one line, with the trial, the commit, and the sha256 of `trial-pin.json`:
 
 ```
 trial-pin: asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 3f5a...e2c1

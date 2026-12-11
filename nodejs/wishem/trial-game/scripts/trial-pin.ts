@@ -65,8 +65,10 @@ if (command === 'pin' && first !== undefined && rest.length === 0 && out !== und
     if (received.code !== undefined) {
       fail('trial-pin: aborted', received.code)
     }
-    const code = error instanceof TrialPinError && error.reason === 'usage' ? 2 : 1
-    fail(error instanceof TrialPinError ? error.message : `trial-pin: ${String(error)}`, code)
+    if (error instanceof TrialPinError && error.reason === 'usage') {
+      fail(`${error.message}\n${USAGE}`, 2)
+    }
+    fail(error instanceof TrialPinError ? error.message : `trial-pin: ${String(error)}`, 1)
   } finally {
     clearInterval(keepAlive)
   }
