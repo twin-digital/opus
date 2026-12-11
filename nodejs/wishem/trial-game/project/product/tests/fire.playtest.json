@@ -1,0 +1,64 @@
+{
+  "rule": "Space fires one shot from the player, and the shot moves up 8 pixels at each tick.",
+  "steps": [
+    {
+      "set": {
+        "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+        "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
+        "value": 60
+      }
+    },
+    {
+      "send": {
+        "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+        "name": "player-input",
+        "values": {
+          "move": 0,
+          "fire": true
+        }
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "advance": {
+        "ticks": 3
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
+      "field": "fld_251a21cd-992b-4ae1-8105-375074f378e7",
+      "value": true
+    },
+    {
+      "step": 3,
+      "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
+      "field": "fld_0fade169-6dab-4575-8a4a-9e7645d10c5b",
+      "value": 67
+    },
+    {
+      "step": 3,
+      "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
+      "field": "fld_b4090f74-5fa8-42cf-8d4e-e764be1093fb",
+      "value": 216
+    },
+    {
+      "step": 4,
+      "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
+      "field": "fld_251a21cd-992b-4ae1-8105-375074f378e7",
+      "value": true
+    },
+    {
+      "step": 4,
+      "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
+      "field": "fld_b4090f74-5fa8-42cf-8d4e-e764be1093fb",
+      "value": 192
+    }
+  ]
+}

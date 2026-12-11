@@ -2,7 +2,7 @@
 // The due items of the control folder. Usage: node due.mjs <command>
 //   list                     each item with its last time and its next time
 //   lines [--mark]           one line for each item that is due; with --mark, at most one time in 30 minutes for each item
-//   done <id> [--by <who>]   record that the item was done; a one-time item (at) moves to due/done/
+//   done <id> [--by <who>] [--step2 <text>]   record that the item was done; board-sync needs the step-2 result; a one-time item (at) moves to due/done/
 import { isMain } from './main-guard.mjs'
 import { dueEvent, dueStatus, finishDue } from './control-lib.mjs'
 
@@ -10,6 +10,9 @@ const SHOW_EVERY_MS = 30 * 60_000
 const [command, ...rest] = process.argv.slice(2)
 const flagAt = rest.indexOf('--by')
 const by = flagAt >= 0 ? rest[flagAt + 1] : 'lead'
+const step2At = rest.indexOf('--step2')
+const step2Text = step2At >= 0 ? (rest[step2At + 1] ?? '--') : '--'
+const step2 = step2Text.startsWith('--') ? '' : step2Text.trim()
 const hours = (ms) => `${(ms / 3_600_000).toFixed(1)} h`
 const stamp = (ms) => (ms === 0 ? 'never' : new Date(ms).toISOString().slice(0, 16) + 'Z')
 
@@ -35,10 +38,16 @@ if (isMain(import.meta.url)) {
   } else if (command === 'lines') {
     for (const line of dueLines(rest.includes('--mark'))) console.log(line)
   } else if (command === 'done' && rest[0] && dueStatus().some((item) => item.id === rest[0])) {
-    finishDue(rest[0], by)
+    if (rest[0] === 'board-sync' && !step2) {
+      console.error('board-sync needs the step-2 result: --step2 <text>')
+      process.exit(1)
+    }
+    finishDue(rest[0], by, step2)
     console.log(`${rest[0]} done`)
   } else {
-    console.error('usage: node due.mjs <list | lines [--mark] | done <id> [--by <who>]> (the id must be a due item)')
+    console.error(
+      'usage: node due.mjs <list | lines [--mark] | done <id> [--by <who>] [--step2 <text>]> (the id must be a due item)',
+    )
     process.exit(1)
   }
 }

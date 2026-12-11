@@ -1,0 +1,32 @@
+{
+  "id": "ct_769bf195-d6f1-4b83-8a4a-572c095bf941",
+  "label": "Shield block",
+  "fields": [
+    {
+      "id": "fld_efbcfd81-bacf-4bcd-85ec-362c49926766",
+      "label": "x",
+      "type": "number"
+    },
+    {
+      "id": "fld_e8698964-eda4-4f12-869b-a2d1e0579b45",
+      "label": "y",
+      "type": "number"
+    },
+    {
+      "id": "fld_c1743b3b-94ed-44dc-853f-129effc53e6a",
+      "label": "alive",
+      "type": "boolean"
+    },
+    {
+      "id": "fld_62ef0482-1090-40ba-8289-deeaac6206a9",
+      "label": "wave",
+      "type": "number"
+    },
+    {
+      "id": "fld_880957b8-9a46-4764-89dd-1c4bfb4bce01",
+      "label": "image",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    }
+  ]
+}

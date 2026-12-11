@@ -87,7 +87,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('the list shows the sample entity, and the inspector shows its fields', async ({ page }) => {
-  await expect(page.getByText('Select an entity to change it.')).toBeVisible()
+  await expect(page.getByText('Select an entity or an asset to change it.')).toBeVisible()
   await expect(page.getByText('Nothing to show yet.')).toHaveCount(0)
   const item = page.getByRole('button', { name: /^Counter, Color/ })
   await expect(item).toContainText(SAMPLE_ENTITY.slice(0, 10))

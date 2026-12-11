@@ -14,6 +14,8 @@ import {
 import { pressElement } from '../test/press.js'
 import { EntityInspector, type EntityInspectorProps } from './EntityInspector.js'
 
+const ASSET_HASH = `sha256-${'1'.repeat(64)}`
+
 const color: ComponentTypeDefinition = {
   id: COLOR_TYPE,
   label: 'Color',
@@ -561,7 +563,7 @@ describe('EntityInspector', () => {
   it('shows the zero state with no entity', () => {
     draw({ entity: undefined })
     expect(container.textContent).toContain('Inspector')
-    expect(container.textContent).toContain('Select an entity to change it.')
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
     expect(container.querySelector('fieldset')).toBeNull()
     expect(container.querySelector('h2')).toBeNull()
   })
@@ -1183,6 +1185,106 @@ describe('EntityInspector', () => {
         b.getAttribute('aria-label'),
       )
       expect(new Set(names).size).toBe(2)
+    })
+  })
+
+  describe('an asset', () => {
+    const asset: NonNullable<EntityInspectorProps['asset']> = {
+      hash: ASSET_HASH,
+      bytesUrl: (hash) => `/bytes/${hash}`,
+      entry: { mediaType: 'image/png', size: 70, width: 2, height: 2 },
+      uses: 1,
+    }
+    const assetEntity = { ...entity, id: 'a_5f0e1d2c-aaaa', name: 'hero' }
+    const boxes = () => Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+    const box = (name: string) => boxes().find((input) => input.getAttribute('aria-label') === name)
+
+    it('shows the label as the heading, the full ID, and then the header', () => {
+      draw({ entity: assetEntity, asset })
+      expect(container.querySelector('h2')?.textContent).toBe('hero')
+      expect(container.querySelector('p.font-mono')?.textContent).toBe('a_5f0e1d2c-aaaa')
+      const section = container.querySelector('section')
+      const dl = section?.querySelector('dl')
+      expect(dl?.textContent).toContain('image/png')
+      expect(dl?.textContent).toContain('2 \u00d7 2 px')
+      expect(dl?.textContent).toContain('1 use')
+      const heading = section?.querySelector('h2') as Node
+      const header = dl?.parentElement as Node
+      const flag = box('Asset enabled') as Node
+      expect(heading.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(header.compareDocumentPosition(flag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('names the check box of the asset Asset enabled and keeps the groups', () => {
+      draw({ entity: assetEntity, asset })
+      expect(boxes().map((input) => input.getAttribute('aria-label'))).toEqual([
+        'Asset enabled',
+        `Color ${short(COLOR_COMPONENT)} enabled`,
+        `Counter ${short(COUNTER_COMPONENT)} enabled`,
+      ])
+      expect(container.querySelectorAll('fieldset')).toHaveLength(2)
+    })
+
+    it('calls onSetEntityEnabled with the new flag', async () => {
+      const onSetEntityEnabled = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ entity: assetEntity, asset, onSetEntityEnabled })
+      act(() => {
+        box('Asset enabled')?.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onSetEntityEnabled).toHaveBeenCalledExactlyOnceWith(false)
+    })
+
+    it('disables the check box with no change function', () => {
+      draw({ entity: assetEntity, asset })
+      expect(box('Asset enabled')?.disabled).toBe(true)
+    })
+
+    it('shows the saving state and the not-saved state of the check box', async () => {
+      let reject: (outcome: { saved: false; reason: string }) => void = () => undefined
+      const onSetEntityEnabled = vi.fn(
+        () =>
+          new Promise<{ saved: false; reason: string }>((done) => {
+            reject = done
+          }),
+      )
+      draw({ entity: assetEntity, asset, onSetEntityEnabled })
+      act(() => {
+        box('Asset enabled')?.click()
+      })
+      expect(box('Asset enabled')?.disabled).toBe(true)
+      expect(box('Asset enabled')?.getAttribute('aria-busy')).toBe('true')
+      await act(async () => {
+        reject({ saved: false, reason: 'The workbench does not run.' })
+        await Promise.resolve()
+      })
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The change is not saved. The workbench does not run.',
+      )
+    })
+
+    it('shows the first states of the check box from initialFlag', () => {
+      draw({ entity: assetEntity, asset, initialFlag: { state: 'saving' } })
+      expect(box('Asset enabled')?.getAttribute('aria-busy')).toBe('true')
+    })
+
+    it('shows no callout, also with a fault and with waits', () => {
+      draw({
+        entity: assetEntity,
+        asset,
+        fault: { component: COLOR_COMPONENT, text: 'boom' },
+        waits: { [COUNTER_COMPONENT]: 'waits' },
+      })
+      expect(container.textContent).not.toContain('Script error')
+      expect(container.textContent).not.toContain('Script waits')
+    })
+
+    it('shows no header for an entity', () => {
+      draw()
+      expect(container.querySelector('dl')).toBeNull()
+      expect(box('Entity enabled')).toBeDefined()
     })
   })
 })

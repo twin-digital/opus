@@ -2,13 +2,16 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type {
   AddComponentPayload,
   AddEntityPayload,
+  ByteEntry,
   ClearFieldPayload,
+  Entity,
   Id,
   Model,
   ReferencePayload,
   ReferenceScope,
   RemoveComponentPayload,
   RemoveEntityPayload,
+  SetAssetEnabledPayload,
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
@@ -16,7 +19,7 @@ import type {
 import { newId, type IdPrefix } from '../tools/new-id.js'
 import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
-import { assetItems, type AssetFilesByStore } from './assets.js'
+import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityName, shortId } from './entity-name.js'
@@ -42,6 +45,7 @@ export type ProductChange =
   | { operation: 'add-component'; payload: AddComponentPayload }
   | { operation: 'remove-entity'; payload: RemoveEntityPayload }
   | { operation: 'remove-component'; payload: RemoveComponentPayload }
+  | { operation: 'set-asset-enabled'; payload: SetAssetEnabledPayload }
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 
@@ -81,8 +85,20 @@ export interface ProductPanelProps {
    */
   source: PanelModel
   onSource: (source: PanelModel) => void
+  /**
+   * The selected entity.
+   */
   selected?: Id
   onSelect: (id: Id) => void
+  /**
+   * The selected asset. It shows in the inspector and the assets section.
+   */
+  selectedAsset?: Id
+  onSelectAsset?: (id: Id) => void
+  /**
+   * The byte entry of the picture of the selected asset.
+   */
+  assetEntry?: ByteEntry
   onChange?: (change: ProductChange) => Promise<ChangeOutcome>
   onClear?: (change: ClearFieldPayload) => Promise<ChangeOutcome>
   /**
@@ -125,6 +141,9 @@ export const ProductPanel = ({
   onSource,
   selected,
   onSelect,
+  selectedAsset,
+  onSelectAsset,
+  assetEntry,
   onChange,
   onClear,
   fault,
@@ -154,38 +173,45 @@ export const ProductPanel = ({
   }))
   const options: ReferenceOption[] = items.map((item) => ({ id: item.id, text: `${item.name} · ${item.shortId}` }))
 
-  const entity = model.entities.find((candidate) => candidate.id === selected)
-  const inspected =
-    entity &&
-    ({
-      id: entity.id,
-      name: entityName(entity, model.definitions),
-      enabled: entity.enabled,
-      components: entity.components.flatMap((component): InspectedComponent[] => {
-        const definition = model.definitions.find((candidate) => candidate.id === component.type)
-        return definition ?
-            [
-              {
-                id: component.id,
-                definition,
-                enabled: component.enabled,
-                values: component.fields,
-                targetFields: Object.fromEntries(
-                  definition.fields.flatMap((field): [Id, TargetField][] =>
-                    field.type === 'component' ?
-                      [[field.id, componentFieldView(scope, field, component.fields[field.id], files)]]
-                    : field.type === 'asset' ?
-                      [[field.id, assetFieldView(model, field, component.fields[field.id], modelFiles)]]
-                    : field.type === 'asset-list' || field.type === 'image-list' ?
-                      [[field.id, assetListView(model, field, modelFiles)]]
-                    : [],
-                  ),
+  const inspectedComponents = (owner: Entity): InspectedComponent[] =>
+    owner.components.flatMap((component): InspectedComponent[] => {
+      const definition = model.definitions.find((candidate) => candidate.id === component.type)
+      return definition ?
+          [
+            {
+              id: component.id,
+              definition,
+              enabled: component.enabled,
+              values: component.fields,
+              targetFields: Object.fromEntries(
+                definition.fields.flatMap((field): [Id, TargetField][] =>
+                  field.type === 'component' ?
+                    [[field.id, componentFieldView(scope, field, component.fields[field.id], files)]]
+                  : field.type === 'asset' ?
+                    [[field.id, assetFieldView(model, field, component.fields[field.id], modelFiles)]]
+                  : field.type === 'asset-list' || field.type === 'image-list' ?
+                    [[field.id, assetListView(model, field, modelFiles)]]
+                  : [],
                 ),
-              },
-            ]
-          : []
-      }),
+              ),
+            },
+          ]
+        : []
+    })
+
+  const entity = model.entities.find((candidate) => candidate.id === selected)
+  const asset = entity ? undefined : model.assets.find((candidate) => candidate.id === selectedAsset)
+  const owner = entity ?? asset
+  const paths = asset && pathsOf(modelFiles, asset.id)
+  const inspected =
+    owner &&
+    ({
+      id: owner.id,
+      name: entity ? entityName(entity, model.definitions) : assetLabel(owner, model.definitions, paths),
+      enabled: owner.enabled,
+      components: inspectedComponents(owner),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
+  const hash = asset && assetImageHash(asset, model.definitions)
 
   const store = scope[0]?.store ?? 'product'
   if (check && check.entity !== entity?.id) {
@@ -363,12 +389,22 @@ export const ProductPanel = ({
             items={assetItems(model, modelFiles)}
             bytesUrl={bytesUrl}
             controls={<ImportControls {...imports} />}
+            selected={asset?.id}
+            onSelect={onSelectAsset}
           />
         </section>
       </div>
       <EntityInspector
-        key={entity?.id}
+        key={owner && `${entity ? 'entity' : 'asset'}:${owner.id}`}
         entity={inspected}
+        asset={
+          asset && {
+            hash,
+            bytesUrl,
+            entry: assetEntry,
+            uses: assetUses(model).get(asset.id) ?? 0,
+          }
+        }
         fault={fault && { component: fault.component, text: fault.text }}
         waits={Object.fromEntries(
           (entity?.components ?? []).flatMap((component): [Id, string][] => {
@@ -413,7 +449,7 @@ export const ProductPanel = ({
         bytesUrl={bytesUrl}
         onChange={
           onChange &&
-          entity &&
+          owner &&
           ((component, field, change) =>
             onChange(
               change.operation === 'set-field' ?
@@ -423,15 +459,20 @@ export const ProductPanel = ({
         }
         onSetEntityEnabled={
           onChange &&
-          entity &&
-          ((enabled) => onChange({ operation: 'set-entity-enabled', payload: { entity: entity.id, enabled } }))
+          owner &&
+          ((enabled) =>
+            onChange(
+              asset ?
+                { operation: 'set-asset-enabled', payload: { asset: asset.id, enabled } }
+              : { operation: 'set-entity-enabled', payload: { entity: owner.id, enabled } },
+            ))
         }
         onSetComponentEnabled={
           onChange &&
-          entity &&
+          owner &&
           ((component, enabled) => onChange({ operation: 'set-component-enabled', payload: { component, enabled } }))
         }
-        onClear={onClear && entity && ((component, field) => onClear({ component, field }))}
+        onClear={onClear && owner && ((component, field) => onClear({ component, field }))}
       />
     </div>
   )

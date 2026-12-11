@@ -1,0 +1,13 @@
+{
+  "kind": "react",
+  "componentType": "ct_54497e35-ed03-4346-8d53-a363dbd5f8ee",
+  "props": {
+    "score": "fld_809fa8cb-ce4a-4023-8f01-eb95daf26878",
+    "lives": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+    "wave": "fld_1a522d70-92b3-4a17-8d6b-21fbf1434218",
+    "state": "fld_09c876b6-7a45-4f76-8adf-4a8665e5ea8b",
+    "background": "fld_7cf6d986-67cd-4641-8048-fe05109d6201",
+    "livesIcon": "fld_1c4df389-74f2-40e5-8c28-a06d809e0f96",
+    "sprites": "fld_7086daf4-4f75-447e-8e96-de956993518f"
+  }
+}

@@ -74,6 +74,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-sample-product](./nodejs/wishem/sample-product): The sample product of Wishem: a model with a color and a count, and the scripts that make the clock advance the count and change the color. Runs with no Node.js API.
 - [@thrashplay/wishem-scripts](./nodejs/wishem/scripts): The contract of a Wishem script: the types, the check, the lookups, and random. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-three-renderers](./nodejs/wishem/three-renderers): The sample construct of Wishem and its command, which the React, PixiJS, and Godot renderers draw.
+- [@thrashplay/wishem-trial-game](./nodejs/wishem/trial-game): The fixture game of the asset designer trial of Wishem: a Wishem project of a fixed shooter with placeholder art, the manifest of its art slots, and the script that makes a fresh copy for a trial run.
 - [@thrashplay/wishem-ui](./nodejs/wishem/ui): The general components of the Wishem catalog, with the design tokens and the CSS of the workbench.
 - [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the handlers of the scripts. Runs with no Node.js API.
 - [@thrashplay/wishem-workbench](./nodejs/wishem/workbench): The base workbench of Wishem. Holds the first model and a command to start it.
