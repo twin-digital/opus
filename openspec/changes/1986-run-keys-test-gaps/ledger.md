@@ -4,8 +4,8 @@ Apply of #1986. Worktree `.claude/worktrees/1986-apply`, branch `1986-apply`. Th
 
 ## Tasks
 
-- Task 1: in progress.
-- Task 2: not started.
+- Task 1: done (commit 9f1e8bc38, PR #2047 draft). Review: 0 C, 0 I, 2 M (deferred). Changesets added early so that ship.mjs passes.
+- Task 2: implemented (commit pending review).
 
 ## Not run
 
