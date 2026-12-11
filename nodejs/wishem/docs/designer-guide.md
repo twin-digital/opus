@@ -88,6 +88,7 @@ my-game/
   workbench/package.json      the packages of the workbench scripts (none)
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
+  workbench/views/react/      the workbench views of your project (empty)
   product/package.json        the packages of your product scripts (none)
   product/model/definitions/  the component types of your product (Image)
   product/model/state.json    the entities of your product (none)
@@ -115,6 +116,7 @@ wishem: install the packages with pnpm 11.25.0
 wishem: the packages are installed
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: scripts /home/ana/games/my-game/workbench/scripts
+wishem: workbench views /home/ana/games/my-game/workbench/views/react
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
@@ -133,6 +135,10 @@ Use `--port <number>` and `--hub-port <number>` to select other ports (default 5
 ```
 wishem: /home/ana/games is not a Wishem project: workbench/model does not exist. Make one with: wishem new <folder>
 ```
+
+## The panels of the workbench
+
+The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
 ## What the agent checks
 
@@ -180,7 +186,7 @@ A problem in a model file shows in two places while the workbench runs. The term
 
 The tab `Problems` shows the number of errors and the number of warnings after its label, also while another tab is selected. Select the tab, or press Right when the tab `Wishes` has the focus. The table has the columns `Severity`, `Message`, `File`, `Line`, and `Thing`. The file is the path in the model folder, for example `state.json` or `definitions/coin.json`. The line is `<line>:<column>`. The thing names the entity, the component type, or the field of the problem, for example `Entity e_1a2b3c4d · Health · Max`. The rows are in this order: errors, warnings, then messages. The row `Message` `The last correct model stays.` shows while a file is not correct. The panel shows at most 100 rows. With more problems, it shows `100 of <count> problems shown.` above the table. With no problem, it shows `No problems.`
 
-When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. The problems of the workbench model files show in the terminal only.
+When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. A failed task of a workbench step also shows in the tab `Problems`, as one error row with the message `The task of the workbench script <script> failed: <error>`. The row goes away when the task has a new result. The problems of the workbench model files show in the terminal only.
 
 ## The component type panel
 
@@ -221,6 +227,8 @@ The product has no component type for PNG images. Make the wish "Add an image ty
 ```
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+
+Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
@@ -410,7 +418,7 @@ Some limits apply:
 - When the file system of a folder has no hard links, the terminal shows `wishem: the folder <path> has no hard links, so a save at the moment of a write can be lost`. The line comes before the first write. Wishem keeps the text that it replaces.
 - When the workbench stops during the removal of a file, the file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
 - When the start of a product construct failed with edited code, a rewind restores the files. Press `Run` (`Stop`, then `Run`) after the rewind to run the restored code.
-- In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. A save of a workbench view in the install is in the state, and an undo does not restore it. The terminal shows `wishem: the folder <path> is only read, so the state follows its files`.
+- In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. The views of the install are in no state: an undo does not restore a save of a view in the install. An undo restores the views in `workbench/views/react/` of your project.
 
 ### What a workbench script can reach
 
@@ -755,6 +763,65 @@ The command runs each file in the order of the names, in a new product construct
 | `2`       | The command has a wrong option.                                                  |
 
 With no kept play-test, or with no folder `product/tests`, the command prints `wishem: no kept play-test in <path>` and ends with exit code 0. In a folder that is not a project, it prints the line of "Start the workbench" and ends with exit code 1.
+
+## Count the actions of a session
+
+Each run of `wishem workbench` writes one session log: `<project>/.wishem/sessions/<session>.jsonl`. The session ID is the start time, for example `2026-12-11T09-14-02-118Z`. Each line is one JSON object with its time in UTC. The first line is `session-start`. Each other line is one action that you did.
+
+| Kind           | What it counts                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `wish`         | A wish that you send to the agent.                                                                   |
+| `undo`         | An undo of a wish.                                                                                   |
+| `generation`   | The first result of a generator. The line holds the generator and the number of new images.          |
+| `regeneration` | A later result of the same generator in the session, with its number of new images.                  |
+| `import`       | An asset that you add to the product from the page.                                                  |
+| `asset-change` | An asset of the product that you add, remove, or change from the page, or with a file in `assets/`.  |
+| `select`       | A generated image that you pick with the field of a generator.                                       |
+| `error`        | An error that the page shows (an alert, a red callout, a failed task, or the error text of a field). |
+
+The log holds no change that the agent makes in a wish, and no change that the start makes before it prints `workbench at`. It holds no click that changes no state.
+
+The page reports each error in each open tab. An error that two places of the page show, for example a failed task and its row in the list of problems, is two lines. Two tabs give two lines for one error. Use one tab when you count the errors.
+
+Run this command in the project, or give the folder:
+
+```bash
+wishem actions
+wishem actions my-game
+wishem actions --session 2026-12-11T09-14-02-118Z
+wishem actions --json
+```
+
+```
+wishem: session 2026-12-11T09-14-02-118Z
+file: /home/ana/invaders/.wishem/sessions/2026-12-11T09-14-02-118Z.jsonl
+wish           3
+generation     1   (2 images)
+regeneration   2   (2 images)
+import         1
+asset-change   2
+select         1
+undo           1
+error          2
+time: 12m 31s (09:14:40 to 09:27:11 UTC)
+errors:
+  09:20:03 The wish failed. The agent ended with no answer.
+  09:25:47 The asset is not added. The name image-3 is in use.
+```
+
+Without `--session`, the command reads the newest log. The time is from the first action to the last action. With no action it is `0s`. `--json` prints the same summary as one JSON object. A line of the log that is not correct is skipped, and the command prints `wishem: 1 line of the session log is not correct and is skipped` to stderr.
+
+An error gives one line and exit code 1:
+
+```
+wishem: no session 2026-01-01T00-00-00-000Z in /home/ana/invaders/.wishem/sessions
+```
+
+| Exit code | Meaning                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| `0`       | The command printed a summary.                                                                 |
+| `1`       | The folder is not a Wishem project, the project has no session log, or the session is unknown. |
+| `2`       | The command has a wrong option.                                                                |
 
 ## Build your product
 

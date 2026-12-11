@@ -22,6 +22,7 @@ Reason: <one or two sentences>
 Do: <the exact step for the lead agent, a fixer, or the finisher>
 ```
 
+- Log only a Minor finding that you find yourself, with `node /workspace/.agent/wishem/tools/minor-log.mjs add --issue <n> --pr <n|none> --reviewer ruling --id <M-id> --where "<file:line or area>" --text "<finding, at most 600 characters>"` (rule R-042). Do not log a Minor finding of a review that a ruling defers: its reviewer already logged it. A Minor finding gets no GitHub issue.
 - A question that only the owner can answer gets `Ruling R1: ask the owner`, with the text of the Question issue.
 - Decide by the rules of the flow and the rules of the owner at the end of the brief. When a rule decides the question, name the rule.
 - Your report to the lead agent has at most 15 lines: one line for each ruling, and the path of the file.

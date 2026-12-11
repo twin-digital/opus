@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
+import { visualRunOptions } from '@thrashplay/wishem-browser-server/visual-runs'
 import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
-import { listedProjects, listOutput, serverNames } from './scripts/e2e-server-selection.ts'
+import { hasListOption, listArgs, listedProjects, listOutput, serverNames } from './scripts/e2e-server-selection.ts'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -50,8 +51,11 @@ const servers = [
   server('image-list'),
   server('stage-fit'),
   server('input-map'),
+  server('run-keys'),
+  server('stage-keys'),
   server('packages'),
   server('agent-packages'),
+  server('session-errors'),
   server('secrets'),
   server('project-views'),
   server('problems'),
@@ -64,6 +68,8 @@ const MORE_SERVERS: Record<string, string[]> = {
 }
 
 const config = defineConfig({
+  // A run with no `CI` compares no screenshot and skips each `: screenshot` test.
+  ...visualRunOptions(process.env),
   // The Vitest unit tests are in src/.
   testDir: './tests',
   // One baseline for each name: the pinned image is the only browser and platform.
@@ -245,6 +251,24 @@ const config = defineConfig({
       },
     },
     {
+      name: 'run-keys',
+      testMatch: 'run-keys.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run-keys'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'stage-keys',
+      testMatch: 'stage-keys.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('stage-keys'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'problems',
       testMatch: 'problems.guide.spec.ts',
       use: {
@@ -286,6 +310,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('packages'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'session-errors',
+      testMatch: 'session-errors.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('session-errors'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -428,6 +461,16 @@ const config = defineConfig({
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
+    {
+      name: 'asset-select',
+      testMatch: 'asset-select.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('asset-select'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
   ],
 })
 
@@ -436,11 +479,11 @@ const LIST_LIMIT_MS = 30_000
 // The projects of the tests of this command, or `undefined` when Playwright cannot list them.
 const listProjects = () => {
   // A list starts no server.
-  if (process.argv.includes('--list')) {
+  if (hasListOption(process.argv)) {
     return []
   }
   const output = listOutput(
-    [...process.argv.slice(1), '--list', '--reporter=list'],
+    listArgs(process.argv.slice(1)),
     { ...process.env, WISHEM_E2E_SERVERS: 'none' },
     LIST_LIMIT_MS,
   )

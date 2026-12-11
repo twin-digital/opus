@@ -7,7 +7,7 @@ const WORKBENCH = /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)(?:w
 const CONSTRUCT_MANAGER =
   /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)construct-manager\/(?:src|dist)\/(.+)$/
 const ALLOWED_CONSTRUCT_MANAGER =
-  /^(?:product-construct|ids|reaper|task-process|task-process-child|script-process|process-bytes|secret-guard)\.(?:ts|js)$/
+  /^(?:product-construct|ids|child-ended|reaper|task-process|task-process-child|script-process|process-bytes|secret-guard)\.(?:ts|js)$/
 
 /**
  * Removes the plugin mark of a module ID: a leading NUL and a query.

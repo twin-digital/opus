@@ -291,7 +291,7 @@ import { loadScripts, readScriptSources } from '@thrashplay/wishem-scripts/node'
 const scripts = await loadScripts('./scripts') // checked scripts, in the order of their names
 ```
 
-`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. The option `onRead` gets the content of each file of the folder that the call reads as a sidecar or loads as a module. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
+`readScriptSources(folder, { token, productProcess })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. The option `onRead` gets the content of each file of the folder that the call reads as a sidecar or loads as a module. The option `productProcess` (`'play'`, `'play-test'`, or `'check'`; default `'play'`) selects the text of a new package of a product folder. It has no effect on a workbench folder. `loadScriptSet(folder, { productProcess })` and `loadScripts(folder, { productProcess })` pass it to `readScriptSources`. `loadScripts(folder, options)` gives the scripts of `loadScriptSet(folder, options)`. Each failure is a `ScriptError`:
 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
@@ -300,10 +300,12 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 
 A process with the slot read paths cannot read a package that an install adds after its start. In place of `<errorText>`, the message then has the text of the side of the scripts folder:
 
-| Scripts folder             | Text                                                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `<root>/product/scripts`   | `The package <name> was installed after the start of play. Play starts again to load <name> when no task runs and no fault is held.` |
-| `<root>/workbench/scripts` | `The package <name> was installed after the start of the workbench scripts. Restart the workbench to load <name>.`                   |
+| Scripts folder                                          | Text                                                                                                                                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `<root>/product/scripts`                                | `The package <name> was installed after the start of play. Play starts again to load <name> when no task runs and no fault is held.` |
+| `<root>/product/scripts`, `productProcess: 'play-test'` | `The package <name> was installed after the start of the play-test. Start the play-test again to load <name>.`                       |
+| `<root>/product/scripts`, `productProcess: 'check'`     | `The package <name> was installed after the start of the check. Check the scripts again to load <name>.`                             |
+| `<root>/workbench/scripts`                              | `The package <name> was installed after the start of the workbench scripts. Restart the workbench to load <name>.`                   |
 
 The loader gives this text only when all of these conditions are true:
 
@@ -327,7 +329,8 @@ The entry `node` also gives the lookups for the packages of a project (`src/pack
 - When the flags `--allow-fs-read=<slot>`, with one space between them, have more characters than `limit` (default `READ_PATHS_LIMIT`, 24000), the result is that of `all`, with a `warning` line to print.
 - `missingPackages(packages, readPaths)` gives the sorted names of the packages of the side whose slot folder `readPaths.slots` does not hold, for example after an install that adds a package or changes a version. With `readPaths.all`, it gives none. Call `outsideLinks` first.
 - `linkedVersions(packages)` gives the version of each package that `<side>/node_modules` links, by name. Record it at the start of a process.
-- `packagesForNewProcess(packages, readPaths, atStart)` gives the sorted names of the packages of the side that need a new process: the names of `missingPackages`, and each package whose linked version differs from `atStart`, also with `readPaths.all`. Node.js keeps the real path of a package link, so only a new process loads a changed version. Call `outsideLinks` first.
+- `recordLinkedVersions(packages, atStart)` sets the base version of each package that `<side>/node_modules` links and `atStart` lacks, at its first record for the same `atStart` object. It never changes a base that exists. It gives the linked versions that it read.
+- `packagesForNewProcess(packages, readPaths, atStart)` gives the sorted names of the packages of the side that need a new process: the names of `missingPackages`, and each package whose linked version differs from `atStart`, also with `readPaths.all`. For a name that `atStart` lacks, the base is the first record of the name for the same `atStart` object. Node.js keeps the real path of a package link, so only a new process loads a changed version. Call `outsideLinks` first.
 - `ensurePackageFolders(root)` makes `<side>/node_modules` of each side and `node_modules/.pnpm` when they do not exist. `ensurePackageFolders` makes no folder through a link, and no `.pnpm` below a link at `node_modules`. After this call, a process with the option `all` reads a package that a later install adds. A process with slot folders reads only the slots of its start.
 - `installedVersions(root)` gives the version of each package in `<side>/node_modules` of each side (`InstalledVersions`). It lists the entries and the `@scope` folders, skips each name that `packageNameProblem` refuses and each entry that is not a package folder of the virtual store, and reads only `<side>/node_modules/<name>/package.json`. No name comes from a `package.json`.
 - `packagesStamp(packages)` gives a text that changes with each install, or `undefined`.

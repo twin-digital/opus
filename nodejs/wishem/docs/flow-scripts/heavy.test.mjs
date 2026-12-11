@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -94,14 +95,16 @@ const runHeavy = (command, env = {}, onStart = () => {}, [file, ...lead] = [proc
   new Promise((resolve) => {
     const folder = mkdtempSync(join(base, 'run-'))
     const { WISHEM_UI_GATE: _gate, ...inherited } = process.env
+    const { cwd, ...extra } = env
     const child = spawn(file, [...lead, heavy, ...command], {
+      cwd,
       env: {
         ...inherited,
         WISHEM_LOCK_DIR: folder,
         WISHEM_STATE_DIR: join(folder, 'missing-state'),
         WISHEM_HEAVY_TIMEOUT_MS: '1500',
         WISHEM_HEAVY_KILL_MS: '500',
-        ...env,
+        ...extra,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -733,4 +736,220 @@ test('a timer that fires on time writes no stopped row', async () => {
   const rows = logRows(folder)
   assert.equal(rows.length, 1)
   assert.ok(Number(rows[0][3]) >= 1_500)
+})
+
+/** Runs `echo <words>` through heavy.mjs with a limits.json. Gives the output and the exit code. */
+const cgroupAt = (percent) => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  writeFileSync(join(cgroup, 'memory.max'), '1000\n')
+  writeFileSync(join(cgroup, 'memory.stat'), `anon ${percent * 10}\nshmem 0\nfile 5000\n`)
+  return cgroup
+}
+
+const withLimits = async (words, limits, env = {}, run = ['echo']) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  if (limits !== undefined) {
+    mkdirSync(join(state, 'control'))
+    writeFileSync(join(state, 'control/limits.json'), JSON.stringify(limits))
+  }
+  const result = await runHeavy([...run, ...words], {
+    WISHEM_STATE_DIR: state,
+    WISHEM_CGROUP_DIR: cgroupAt(10),
+    ...env,
+  })
+  return { ...result, state }
+}
+
+/** A folder with a root package.json and a fake `pnpm` that prints its arguments. */
+const rootFolder = () => {
+  const folder = mkdtempSync(join(base, 'root-'))
+  const scripts = { lint: 'turbo run lint', test: 'turbo run test', plain: 'vitest run' }
+  writeFileSync(join(folder, 'package.json'), JSON.stringify({ scripts }))
+  mkdirSync(join(folder, 'bin'))
+  writeFileSync(join(folder, 'bin/pnpm'), '#!/bin/sh\necho "$@"\n', { mode: 0o755 })
+  return { cwd: folder, PATH: `${join(folder, 'bin')}:${process.env.PATH}` }
+}
+
+test('a turbo command gets --concurrency from testWorkers, and 1 for lint and typecheck', async () => {
+  const limits = { testWorkers: 3 }
+  const concurrency = async (task) => {
+    const { code, output } = await withLimits(['pnpm', 'exec', 'turbo', 'run', task, '--filter', 'a'], limits)
+    assert.equal(code, 0, output)
+    return /--concurrency=(\d+)/.exec(output)?.[1]
+  }
+  assert.equal(await concurrency('test'), '3')
+  assert.equal(await concurrency('build'), '3')
+  assert.equal(await concurrency('lint'), '1')
+  assert.equal(await concurrency('typecheck'), '1')
+  assert.equal(await concurrency('@x/y#lint'), '1')
+})
+
+test('pnpm exec turbo, as the first words, gets --concurrency', async () => {
+  const { cwd, PATH } = rootFolder()
+  const run = (words) => withLimits(words, { testWorkers: 3 }, { cwd, PATH }, ['pnpm'])
+  const lint = await run(['exec', 'turbo', 'run', 'lint', '--filter', 'a'])
+  assert.equal(lint.code, 0, lint.output)
+  assert.match(lint.output, /exec turbo run lint --filter a --concurrency=1/)
+  const test = await run(['exec', 'turbo', 'run', 'test'])
+  assert.match(test.output, /exec turbo run test --concurrency=3/)
+})
+
+test('a turbo command with its own --concurrency, and a command that is not turbo, get no flag', async () => {
+  const limits = { testWorkers: 3 }
+  const own = await withLimits(['turbo', 'run', 'test', '--concurrency=7'], limits)
+  assert.equal(own.output.match(/--concurrency/g).length, 1)
+  assert.match(own.output, /--concurrency=7/)
+  const other = await withLimits(['vitest', 'run'], limits)
+  assert.doesNotMatch(other.output, /--concurrency/)
+  const none = await withLimits(['turbo', 'run', 'test'], undefined)
+  assert.doesNotMatch(none.output, /--concurrency/)
+})
+
+test('the flag of a turbo command stands before --', async () => {
+  const { output } = await withLimits(['turbo', 'run', 'test', '--', 'vitest', '--x'], { testWorkers: 2 })
+  assert.match(output, /run test --concurrency=2 -- vitest --x/)
+})
+
+test('a slot run exits 75 while the anon memory is at or above stops.anonPct, and runs below it', async () => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  const attempt = async (anon, anonPct = 80) => {
+    writeFileSync(join(cgroup, 'memory.max'), '1000\n')
+    writeFileSync(join(cgroup, 'memory.stat'), `anon ${anon - 100}\nshmem 100\nfile 5000\n`)
+    return withLimits(['ran'], { stops: { anonPct } }, { WISHEM_CGROUP_DIR: cgroup, WISHEM_HEAVY_WAIT_MS: '1000' })
+  }
+  const stopped = await attempt(800)
+  assert.equal(stopped.code, 75, stopped.output)
+  assert.match(stopped.output, /anon/)
+  assert.doesNotMatch(stopped.output, /^ran$/m)
+  assert.deepEqual(logRows(stopped.state).at(-1).slice(1, 2), ['busy'])
+  assert.equal((await attempt(900)).code, 75)
+  const below = await attempt(799)
+  assert.equal(below.code, 0, below.output)
+  assert.match(below.output, /^ran$/m)
+  assert.equal((await attempt(850, 90)).code, 0)
+})
+
+test('a slot run waits for the anon memory to go below stops.anonPct, then runs', async () => {
+  const cgroup = cgroupAt(90)
+  const lower = setTimeout(() => {
+    writeFileSync(join(cgroup, 'memory.stat'), 'anon 100\nshmem 0\nfile 5000\n')
+  }, 1_000)
+  try {
+    const result = await withLimits(
+      ['ran'],
+      { stops: { anonPct: 80 } },
+      { WISHEM_CGROUP_DIR: cgroup, WISHEM_HEAVY_WAIT_MS: '10000' },
+    )
+    assert.equal(result.code, 0, result.output)
+    assert.match(result.output, /^ran$/m)
+  } finally {
+    clearTimeout(lower)
+  }
+})
+
+test('a root pnpm script that starts turbo gets --concurrency, a package script gets none', async () => {
+  const { cwd, PATH } = rootFolder()
+  const run = (words) => withLimits(words, { testWorkers: 3 }, { cwd, PATH }, ['pnpm'])
+  const lint = await run(['lint', '--filter', 'a', '--filter', 'b'])
+  assert.equal(lint.code, 0, lint.output)
+  assert.match(lint.output, /lint --filter a --filter b --concurrency=1/)
+  const test = await run(['run', 'test'])
+  assert.match(test.output, /run test --concurrency=3/)
+  const filtered = await run(['--filter', 'a', 'lint'])
+  assert.doesNotMatch(filtered.output, /--concurrency/)
+  const plain = await run(['plain'])
+  assert.doesNotMatch(plain.output, /--concurrency/)
+})
+
+const tickets = (lockDir) => readdirSync(lockDir).filter((name) => name.startsWith('wishem-queue-heavy-'))
+
+test('five requests that find each slot busy run in the order of their arrival when one slot frees', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const order = join(lockDir, 'order.txt')
+  const stopOne = await holdLocks(lockDir, ['wishem-heavy.lock'])
+  const stopTwo = await holdLocks(lockDir, ['wishem-heavy-2.lock'])
+  try {
+    const env = { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000', WISHEM_HEAVY_TIMEOUT_MS: '30000' }
+    const waiters = []
+    // Different run times move the next poll of the waiters away from the order of arrival.
+    for (const [index, [name, seconds]] of [
+      ['a', 0.65],
+      ['b', 0.35],
+      ['c', 0.8],
+      ['d', 0.5],
+      ['e', 0.3],
+    ].entries()) {
+      waiters.push(runHeavy(['sh', '-c', `echo ${name} >> ${order}; sleep ${seconds}`], env))
+      assert.ok(await waitFor(() => tickets(lockDir).length === index + 1), `the request ${name} waits`)
+    }
+    assert.equal(existsSync(order), false, 'no request runs while each slot is busy')
+    stopOne()
+    const results = await Promise.all(waiters)
+    assert.deepEqual(
+      results.map((result) => result.code),
+      [0, 0, 0, 0, 0],
+      results.map((result) => result.output).join('\n'),
+    )
+    assert.equal(readFileSync(order, 'utf8'), 'a\nb\nc\nd\ne\n')
+    assert.deepEqual(tickets(lockDir), [])
+  } finally {
+    stopOne()
+    stopTwo()
+  }
+})
+
+test('the queue wait defaults to 100 seconds', () => {
+  assert.match(readFileSync(heavy, 'utf8'), /^export const QUEUE_WAIT_MS = 100_000$/m)
+})
+
+test('a request with a free slot exits 75 with the memory message while the anon memory is at the stop', async () => {
+  const result = await withLimits(
+    ['ran'],
+    { stops: { anonPct: 80 } },
+    { WISHEM_CGROUP_DIR: cgroupAt(90), WISHEM_HEAVY_WAIT_MS: '2000' },
+  )
+  assert.equal(result.code, 75, result.output)
+  assert.match(result.output, /anon memory/)
+  assert.doesNotMatch(result.output, /^ran$/m)
+  assert.doesNotMatch(result.output, /slot is busy/)
+})
+
+test('a request waits for a slot that frees, and runs with exit code 0', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const stopOne = await holdLocks(lockDir, ['wishem-heavy.lock'])
+  const stopTwo = await holdLocks(lockDir, ['wishem-heavy-2.lock'])
+  try {
+    const waiting = runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000' })
+    assert.ok(await waitFor(() => tickets(lockDir).length === 1), 'the request waits')
+    stopTwo()
+    const result = await waiting
+    assert.equal(result.code, 0, result.output)
+    assert.match(result.output, /ran/)
+  } finally {
+    stopOne()
+    stopTwo()
+  }
+})
+
+test('a request that waits for the limit exits 75 with a message and leaves no ticket', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const stop = await holdLocks(lockDir, ['wishem-heavy.lock', 'wishem-heavy-2.lock'])
+  try {
+    const began = Date.now()
+    const result = await runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '2500' })
+    assert.equal(result.code, 75, result.output)
+    assert.ok(Date.now() - began >= 2400, 'the request waited for the limit')
+    assert.match(result.output, /queue.*slot is busy/s)
+    assert.doesNotMatch(result.output, /^ran$/m)
+    assert.deepEqual(tickets(lockDir), [])
+  } finally {
+    stop()
+  }
+})
+
+test('a ticket of a process that ended does not block the queue', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  writeFileSync(join(lockDir, 'wishem-queue-heavy-000000000000001-00999999'), '')
+  const result = await runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000' })
+  assert.equal(result.code, 0, result.output)
 })

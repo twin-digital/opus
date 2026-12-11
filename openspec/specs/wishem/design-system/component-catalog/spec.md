@@ -794,12 +794,17 @@ While a change of a field row waits for its outcome, the control SHALL be read-o
 
 ### Requirement: The inspector
 
-The inspector SHALL show the name of the entity as a heading, the full ID as a mono label in `fg-muted`, and one group for each component, with the label of the component type and the short ID of the component as the legend of the group and one field row for each field. With no entity, it SHALL show the zero state with the label `Inspector` and the text `Select an entity to change it.`. The legend label can be a quiet button that opens the component type.
+The inspector SHALL show the name of the entity as a heading, the full ID as a mono label in `fg-muted`, and one group for each component, with the label of the component type and the short ID of the component as the legend of the group and one field row for each field. With no entity and no asset, it SHALL show the zero state with the label `Inspector` and the text `Select an entity or an asset to change it.`. The legend label can be a quiet button that opens the component type.
 
 #### Scenario: The groups of the sample entity
 
 - **WHEN** the inspector gets the sample entity
 - **THEN** it shows the heading `Counter, Color`, the checkbox `Enabled` of the entity, the groups `Counter` and `Color` in this order, each with the short ID of its component and its checkbox `Enabled`, and one field row in each group
+
+#### Scenario: Nothing selected
+
+- **WHEN** the inspector gets no entity and no asset
+- **THEN** it shows the zero state with the label `Inspector` and the text `Select an entity or an asset to change it.`
 
 ### Requirement: The product panel
 
@@ -859,7 +864,7 @@ The status of the run bar SHALL use `success-text` for `Running`, `warning-text`
 
 ### Requirement: The stage frame
 
-The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size. With `takesKeys`, it SHALL have `tabIndex` `0` and a focus look. Notes form a list.
+The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. The picture keeps its layout size when the frame scales it. With `takesKeys`, it SHALL have `tabIndex` `0`. Else `wishem/workbench/stage` sets its `tabIndex`. Notes form a list.
 
 #### Scenario: No picture
 
@@ -883,7 +888,7 @@ The components section of the style guide SHALL show the button, the run bar, an
 #### Scenario: The specimens of the run controls
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", and "Stage, an input map that is not correct"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", "Stage, an input map that is not correct", "Stage, the game has the keys", and "Stage, no part of the game takes the keys"
 
 ### Requirement: A button can have an accessible name
 
@@ -1145,7 +1150,7 @@ The field row of an `asset` field SHALL use the select of the field row of a `co
 
 ### Requirement: The asset list
 
-The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`) in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
+The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`) in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. Each item SHALL be an option of a listbox with the name `Assets`. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
 
 #### Scenario: Two assets
 
@@ -1164,7 +1169,7 @@ The asset list SHALL show the mono label `Assets` and the number of assets in `f
 
 ### Requirement: The thumbnail
 
-The thumbnail SHALL be a square of 48 pixels on `ground` with a border in `line`. It SHALL show the full image with its aspect ratio, and an image that is smaller than the square SHALL be made larger with no smoothing. It SHALL have the states loading, shown, no image, and not shown. Loading SHALL be the empty square. The other two SHALL show the mono text `no image` and `not shown` in `fg-muted`. The image SHALL be decorative for a screen reader, and the browser SHALL NOT start a drag of it.
+The default thumbnail (size `small`) SHALL be a square of 48 pixels on `ground` with a border in `line`. It SHALL show the full image with its aspect ratio, and an image that is smaller than the square SHALL be made larger with no smoothing. Its states SHALL be loading (the empty square), shown, no image, and not shown. The last two SHALL show the mono text `no image` and `not shown` in `fg-muted`. The image SHALL be decorative for a screen reader, and the browser SHALL NOT start a drag of it.
 
 #### Scenario: A wide image
 
@@ -1595,7 +1600,7 @@ The components section SHALL have the group `long-lists`, in light mode and in d
 
 ### Requirement: The long asset list with a keyboard and a screen reader
 
-The button of the long asset list SHALL be a native button with `aria-expanded` (`false` for the last 8, `true` for all) and `aria-controls` that names the list. Its accessible name SHALL be its text and the word `assets`, for example `Show all 20 assets`. The list SHALL have the count text as its description. After an activation, the focus SHALL stay on the button. An item SHALL get no focus.
+The button of the long asset list SHALL be a native button with `aria-expanded` (`false` for the last 8, `true` for all) and `aria-controls` that names the list. Its accessible name SHALL be its text and the word `assets`, for example `Show all 20 assets`. The list SHALL have the count text as its description. After an activation, the focus SHALL stay on the button. The list SHALL be one stop of the Tab order (see "The asset list with a keyboard").
 
 #### Scenario: Activation with the keyboard
 
@@ -1604,8 +1609,8 @@ The button of the long asset list SHALL be a native button with `aria-expanded` 
 
 #### Scenario: The Tab order of the section
 
-- **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets and no import result
-- **THEN** the focus goes to `Import PNG`, then to the button of the long list, and to no item
+- **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets, no selected asset, and no import result
+- **THEN** the focus goes to `Import PNG`, then to the button of the long list, then to the first shown option, and then out of the section
 
 ### Requirement: The task status
 
@@ -1802,3 +1807,206 @@ The style guide SHALL have the groups `tables` and `problems`. Each group SHALL 
 
 - **WHEN** the style guide tests run in the pinned browser image
 - **THEN** the screenshots `components-tables-light.png`, `components-tables-dark.png`, `components-problems-light.png`, and `components-problems-dark.png` match the baselines, and the axe check of each group finds no violation
+
+### Requirement: The menu
+
+The catalog SHALL have a menu of actions for one target, such as a row of a list. Each item SHALL be data: an ID, a label, an optional disabled mark, and an optional shortcut text. The menu SHALL report the ID of the chosen item to the caller. The menu SHALL have the look of the menu of the select. A disabled item SHALL be dimmed, and a person SHALL NOT be able to choose it. An open menu SHALL NOT lock the page. The menu SHALL be drawn in the theme scope of its target.
+
+#### Scenario: The look
+
+- **WHEN** the menu is open, and the pointer or the keyboard is on an item
+- **THEN** the menu is a `surface` box with a `line` border, a radius of 8 pixels, the medium shadow, and the control text size, and the item has the highlight of the select menu
+
+#### Scenario: A person chooses an item with the pointer
+
+- **WHEN** the menu of the target `Asset hero` is open, and a person clicks `Rename`
+- **THEN** the menu closes, and the caller is told the ID of `Rename` one time
+
+#### Scenario: A disabled item
+
+- **WHEN** a person clicks the disabled item `Duplicate` of an open menu
+- **THEN** the caller is told nothing, and the menu stays open
+
+#### Scenario: The shortcut text
+
+- **WHEN** an item has the label `Rename` and the shortcut text `F2`
+- **THEN** the item shows `F2` at its end in `fg-muted`, and the item has `aria-keyshortcuts="F2"`
+
+#### Scenario: A menu in a dark scope of a light page
+
+- **WHEN** the target of a menu is in a part of the page that forces dark mode, the page is in light mode, and the menu is open
+- **THEN** the menu has the dark value of `surface`, and it is a descendant of the element that forces dark mode
+
+### Requirement: The menu opens at its target
+
+A right click on the target SHALL open the menu at the pointer, in place of the menu of the web browser. Shift+F10 or the menu key, while the focus is on the target or in it, SHALL open the menu below the target, at its start edge. In some cases the menu SHALL NOT open, and the menu of the web browser SHALL stay: the scenarios name them. While the menu is open, a second right click or key event on the target SHALL change nothing.
+
+#### Scenario: A right click
+
+- **WHEN** a person right-clicks the target at a point
+- **THEN** the menu opens with its top-left corner at that point, and the menu of the web browser does not show
+
+#### Scenario: Shift+F10
+
+- **WHEN** the target has the focus, and a person presses Shift+F10
+- **THEN** the menu opens below the target, and the first item that is not disabled is highlighted and has the focus
+
+#### Scenario: The menu key
+
+- **WHEN** the target has the focus, and a person presses the menu key
+- **THEN** the menu opens below the target, as with Shift+F10
+
+#### Scenario: A text control in the target
+
+- **WHEN** a text control in the target (an `input`, a `textarea`, or an element that a person can edit) has the focus, and a person presses Shift+F10 or right-clicks the input
+- **THEN** the menu does not open, and the web browser can show its own menu
+
+#### Scenario: A menu with no items
+
+- **WHEN** a person right-clicks the target of a menu that has no items
+- **THEN** the menu does not open, and the web browser can show its own menu
+
+#### Scenario: A disabled menu
+
+- **WHEN** a person right-clicks the target of a disabled menu, or presses Shift+F10 on it
+- **THEN** the menu does not open, and the web browser can show its own menu
+
+#### Scenario: A second right click on an open menu
+
+- **WHEN** the menu is open, and a person right-clicks the target again
+- **THEN** the menu stays where it is, and the web browser does not show its menu
+
+### Requirement: The menu with a keyboard and a screen reader
+
+A person SHALL be able to use the menu with a keyboard only: open it with Shift+F10 or the menu key, move the highlight with the Up and Down arrow keys, Home, and End, go to an item by typing its first letters, choose with Enter, and close with Escape. The arrow keys SHALL skip a disabled item. A screen reader SHALL announce the menu as a menu with its name, and each item as a menu item with its label.
+
+#### Scenario: Choose with the keyboard
+
+- **WHEN** the target has the focus, and a person presses Shift+F10, then the Down Arrow key, then Enter
+- **THEN** the menu closes, and the caller is told the ID of the second item that is not disabled
+
+#### Scenario: Close with Escape
+
+- **WHEN** the menu is open, and a person presses Escape
+- **THEN** the menu closes, the caller is told nothing, and the focus is on the target
+
+### Requirement: The menu returns the focus before it reports a choice
+
+When a person closes the menu with Escape or chooses an item, the focus SHALL go back to the element that had the focus when the menu opened. The menu SHALL tell the caller about a chosen item only after the menu is closed and the focus is back, so that an action can move the focus. When a person clicks outside the menu, the menu SHALL close and SHALL NOT move the focus back.
+
+#### Scenario: An action moves the focus
+
+- **WHEN** the caller moves the focus to a text input when it is told about `Rename`, and a person chooses `Rename`
+- **THEN** the text input has the focus after the menu closes
+
+#### Scenario: A click outside the menu
+
+- **WHEN** the menu is open, and a person clicks a button outside the menu
+- **THEN** the menu closes, and the focus does not go back to the target
+
+### Requirement: The menu is in view
+
+The whole menu SHALL be in the visible area of the page when it opens. When the menu does not fit below its point or its target, it SHALL open above. The menu SHALL be at most 320 pixels wide and at most the width of the window less 16 pixels, and a long label SHALL wrap.
+
+#### Scenario: A target near the bottom of the window
+
+- **WHEN** a person presses Shift+F10 on a target whose bottom edge is nearer to the bottom edge of the window than the height of the menu
+- **THEN** the menu opens above the target, and the whole menu is in the visible area
+
+#### Scenario: A narrow window
+
+- **WHEN** the window is 390 pixels wide, and a person opens a menu with a label that is longer than the window
+- **THEN** the label wraps, and the whole menu is in the visible area
+
+### Requirement: The style guide shows the menu
+
+The style guide SHALL have the group `menu` with the specimens "Menu, open", "Menu, highlighted item", "Menu, narrow", and "Menu, try it", in light mode and in dark mode. "Menu, open" SHALL show an open menu with an item that has a shortcut text, an item with no shortcut text, and a disabled item, with no interaction. "Menu, highlighted item" SHALL show the forced highlight. "Menu, try it" SHALL have a target that a person can focus, and a line that names the last chosen item.
+
+#### Scenario: The specimens with no interaction
+
+- **WHEN** a person opens the style guide and does not touch the page
+- **THEN** the group `menu` shows its four specimens in light and in dark, the three open menus of the group show at the same time, and a person can scroll the page
+
+#### Scenario: Try the menu
+
+- **WHEN** a person focuses the target of "Menu, try it", presses Shift+F10, and chooses `Remove`
+- **THEN** the line of the specimen shows `Last choice: Remove`, and the target has the focus
+
+### Requirement: The selected asset item
+
+The selected item of the asset list SHALL have `aria-selected="true"`, a bar in `accent` at its start edge, and its label in `accent-text`. Each other item SHALL have `aria-selected="false"` and a transparent bar. An item SHALL show `ground` on hover, and the option with the focus SHALL show a focus ring in `accent`.
+
+#### Scenario: The selected item
+
+- **WHEN** the asset list shows three assets and the second one is selected
+- **THEN** only the second option has `aria-selected="true"`, and its label has the color of `accent-text`
+
+### Requirement: The large thumbnail
+
+The thumbnail with the size `large` SHALL be a square of 128 pixels. It SHALL have the same colors, states, texts, and rules as the thumbnail of 48 pixels.
+
+#### Scenario: A large thumbnail
+
+- **WHEN** the thumbnail with the size `large` gets an image of 2 by 2 pixels
+- **THEN** the square is 128 pixels wide, and the image fills it with no smoothing
+
+#### Scenario: No image
+
+- **WHEN** the thumbnail with the size `large` gets no hash
+- **THEN** it shows the mono text `no image` in `fg-muted` in the square of 128 pixels
+
+### Requirement: The asset list with a keyboard
+
+The asset list SHALL have one option in the Tab order: the selected option when it is shown, else the option that last had the focus when it is shown, else the first shown option. Down and Up SHALL move the focus to the next and the previous shown option, and SHALL stop at the ends. Home and End SHALL move the focus to the first and the last shown option. Enter and Space SHALL select the option with the focus. A move of the focus SHALL NOT select.
+
+#### Scenario: Arrow keys and Enter
+
+- **WHEN** the first of three options has the focus, and the designer presses Down two times and then Enter
+- **THEN** the focus is on the third option, and the list calls its select function one time with the ID of the third asset
+
+#### Scenario: The ends of the list
+
+- **WHEN** the last option has the focus, and the designer presses Down, then Home
+- **THEN** the focus stays on the last option after Down, and goes to the first option after Home
+
+#### Scenario: The focused option goes away
+
+- **WHEN** an option has the focus, and its asset goes out of the shown items
+- **THEN** the focus goes to the option of the Tab order, or to the list when no option is shown
+
+### Requirement: The header of the asset inspector
+
+The inspector of an asset SHALL show the label of the asset as a heading, the full ID as a mono label in `fg-muted`, and below them the header: the large thumbnail and a list of the terms `Media type`, `Size`, and `Uses` as mono labels in `fg-muted`, each with its value in `fg` UI text. At a width of 390 pixels the list SHALL go below the picture. The check box `Enabled` of the asset and the groups of its components SHALL follow the header, as for an entity.
+
+#### Scenario: The header of an image asset
+
+- **WHEN** the inspector gets an asset with a PNG of 2 by 2 pixels and one use
+- **THEN** it shows the large thumbnail, `Media type` `image/png`, `Size` `2 × 2 px`, and `Uses` `1 use`
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the inspector of an asset is shown in a viewport 390 pixels wide
+- **THEN** the list of the header is below the picture, and no part needs a horizontal scroll
+
+### Requirement: The style guide shows the asset selection and the asset inspector
+
+The components section SHALL show, in light mode and in dark mode, the specimens "Thumbnail, large" in each state, "Asset list, selected", "Asset list, selected, focus", "Inspector, an asset", "Inspector, an asset, no image", and "Product panel, asset selected". The specimens SHALL use images of `data:` URLs. The screenshot tests and the accessibility tests of the components section SHALL cover them, at the full width and at a width of 390 pixels.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** it shows each specimen, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+
+#### Scenario: The selected row and the focus ring
+
+- **WHEN** a person looks at "Asset list, selected, focus"
+- **THEN** the selected option shows the bar in `accent`, and a different option shows the focus ring in `accent`
+
+### Requirement: The stage frame shows the focus look in each mode
+
+The stage frame SHALL show the focus look while the focus is on the frame or on an element of its picture, with `takesKeys` and with none. The look SHALL NOT change the size of the frame.
+
+#### Scenario: The focus in the picture
+
+- **WHEN** a stage frame that does not take the keys holds a button of the picture, and the button has the focus
+- **THEN** the frame shows the focus look, and the frame has the same size as before

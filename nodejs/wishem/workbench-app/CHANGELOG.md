@@ -1,5 +1,174 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.4.0
+
+### Minor Changes
+
+- 87f514b: The product panel shows the value of a `Name` field as the name of an entity and of an asset. An asset with no name shows the stem of its asset file.
+- 7df1742: The product panel shows a waiting script. Each entity with a component of its type has the badge `Script waits`, and the inspector shows the callout `Script waits` with the missing field.
+- e0d829a: With `--product`, the workbench gives the tool server a reader of the product construct `play`, so the tool `readGame` reads the game that the designer plays. The object of `startWorkbench` has `hub`. An item `input` of a calls file of `call-tools.ts` sends an input to the workbench construct.
+- 3311ae3: The `start` script and `call-tools.ts` take the option `--product-tests <folder>`.
+- 3311ae3: The tool server of the `start` script gets the folder of the kept play-tests of the product, so a wish can keep a play-test and one undo removes it.
+- a03146d: The stage takes the keys of the input maps of the product while it has the focus. It shows a note for an input map that is not correct.
+- f269512: The workbench page has a dock with the tabs `Wishes` and `Problems`, and the tab `Problems` shows the problems of the product.
+
+### Patch Changes
+
+- fc7daed: The workbench scripts start again after an install, at the next load of the scripts.
+- 22aa4fd: `call-tools.ts` takes `--topic <name>` with `--service <url>` and sends the calls of that guide topic.
+- 22aa4fd: A part `{{$n.path}}` inside a longer argument of a call of `call-tools.ts` gives the value from the result of call `n`.
+- d792cd6: Add a guide test of the stage that draws a smooth value between two ticks, with the fixture `motion`.
+- d792cd6: Update the dependencies for the key `smooth` and the motion of the renderer.
+- a03146d: The agent tools `readInputMap`, `checkInputMap`, and `writeInputMap` read, check, and write an input map of the product. The check of a script gives the names of its handlers.
+- 5875dff: Use the script check of `@thrashplay/wishem-agent` that reports package copies and links in the scripts folder.
+- c795ff8: The terminal line of a write into a component of an asset shows the field label.
+- c28a206: The check of a script reports a value import or a `require` in a helper file when Node.js cannot load the path, and a `require` that loads a different file from the file whose types the check reads.
+- 4a116c3: A script reads a component of an asset with the lookup `assetComponent`.
+- 4a116c3: Use the updated guide topics of `@thrashplay/wishem-agent`.
+- 4a116c3: The section of the generator example in the README gives the `prompt` that the select step pushes into the product image.
+- 0691377: The workbench marks the product packages as loaded after a restart of `play`.
+- 4536d71: A product view that throws shows an error box on the stage, and the rest of the workbench page stays usable.
+- 2dbc939: The check of a script gives no "Cannot find module" problem for a `require` in a JavaScript helper file that Node.js loads.
+- cce8dd0: The stage draws a repaired product view, also after a repair of a component module that the view imports, and the workbench page does not load again.
+- 9cf517c: A view that throws shows an error box in its place on the product page and on the React page.
+- 6ffb39c: Add a browser test: a workbench project view that throws on the first load draws again after its repair.
+- 37bc1b1: The stage is a closed area: a positioned element of a product view stays inside the stage frame.
+- f269512: The style guide shows the table and the tabs with content after a label.
+- f269512: The browser test project `problems` runs the test guide of the tab `Problems` on the server `scripts/e2e-server.ts --problems`, with the fixture `tests/fixtures/problems/model`.
+- f1d770c: The select `Model` has the options `Game` and `Workbench (tools)`. The product panel shows a warning while it shows the entities of the workbench.
+- 16e8038: A text field of the product panel that does not have the focus shows the value of the model, and names the text that is not saved.
+- eb7904e: The stage of a product with no React view tells the designer what a view is and how to make one.
+- 97c655c: The tests of the start script wait for the start of a product construct with no limit of their own. The tests of a refused start do not examine a port that the start does not bind.
+- 857b47f: Updated for the restart fixes of the workbench script process.
+- 9651072: The tests of the end-to-end server give the same result when other servers run at the same time.
+- dc99156: The tests of the start script and of the static server do not fail when a different process takes a port. The static server prints its port when it listens.
+- a4196b9: The guide topic `image-filters` agrees with the topic `generators`. The select step writes `bytes`, and the generator writes its own list.
+- a988acb: A save of a workbench script loads each changed package version, and the callout `New versions` then removes the workbench entries.
+- 410af75: After a rejection, a check box and a select of the product panel show the value of the model. The alert of a refused text escapes each quote and backslash.
+- 145ffa5: The UI test of the names of entities and of assets no longer fails when it opens the page after the restart of its server.
+- 7cc89a5: In the product panel, a check box and a select of a field keep the focus after a change.
+- 3601685: fix(wishem): remove the package callout after an install with a restart and a rewind
+- 0280cab: Take the guide topics of `@thrashplay/wishem-agent` and the changes of `@thrashplay/wishem-workbench-app`.
+- 27d84d1: Use the faster field writes of `@thrashplay/wishem-core` and `@thrashplay/wishem-update`.
+- 5c1c974: A code placeholder in the calls of a guide topic names the section of its block, for `call-tools.ts --topic`.
+- 80ea38b: A task can call `eachImage` to run a step on each image of a list.
+- 6e830b6: The start of a product construct no longer counts the start of its process in the limit of 10 seconds. The process has 20 seconds to start. `call-tools.ts` waits 40 seconds for an input of a construct.
+- 958804a: fix(wishem): the list step of a UI test run ends with an error after 30 seconds
+- 753dbe5: A UI test run of a file or a title starts only the e2e servers of the selected tests.
+- c43f53c: A shard of the UI tests starts only the servers that its tests use. Each e2e server stops when the test runner ends.
+- 8fddd46: A restart of `play` clears a `reloadError` when the scripts equal the version of the part `update`.
+- ba39647: The check of the product scripts no longer counts the start of its child process in the limit of 5 seconds. The child process has 20 seconds to start the check.
+- 9deb03a: The closed select of an `asset` field ends a long text with an ellipsis. The open list shows the full text.
+- 612ca27: The run bar and the stage show `Stopped` before the first run and after Stop.
+- 0f49d58: Each link of a browser test has its own subsystem IDs. A test no longer fails with `A subsystem ID is in use` when it opens a link before the hub sees the close of the last link.
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [fc7daed]
+- Updated dependencies [22aa4fd]
+- Updated dependencies [22aa4fd]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [87f514b]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [d792cd6]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [7df1742]
+- Updated dependencies [e0d829a]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [3311ae3]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [a03146d]
+- Updated dependencies [5875dff]
+- Updated dependencies [c795ff8]
+- Updated dependencies [c28a206]
+- Updated dependencies [4a116c3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [4a116c3]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [0691377]
+- Updated dependencies [2dbc939]
+- Updated dependencies [9cf517c]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [f269512]
+- Updated dependencies [857b47f]
+- Updated dependencies [857b47f]
+- Updated dependencies [857b47f]
+- Updated dependencies [a4196b9]
+- Updated dependencies [a988acb]
+- Updated dependencies [a99ad21]
+- Updated dependencies [3601685]
+- Updated dependencies [44d2cb1]
+- Updated dependencies [0280cab]
+- Updated dependencies [0280cab]
+- Updated dependencies [0280cab]
+- Updated dependencies [eaf68d2]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [27d84d1]
+- Updated dependencies [5c1c974]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [80ea38b]
+- Updated dependencies [8f53cb9]
+- Updated dependencies [6e830b6]
+- Updated dependencies [2f5a237]
+- Updated dependencies [8fddd46]
+- Updated dependencies [fa1baf8]
+- Updated dependencies [ac8de5a]
+- Updated dependencies [ba39647]
+- Updated dependencies [0f0c029]
+  - @thrashplay/wishem-scripts@0.5.0
+  - @thrashplay/wishem-construct-manager@0.5.0
+  - @thrashplay/wishem-agent@0.5.0
+  - @thrashplay/wishem-update@0.5.0
+  - @thrashplay/wishem-host-nodejs@0.4.0
+  - @thrashplay/wishem-renderer-react@0.4.0
+  - @thrashplay/wishem-workbench@0.2.3
+  - @thrashplay/wishem-core@0.4.0
+  - @thrashplay/wishem-clock@0.1.3
+  - @thrashplay/wishem-ui@0.2.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes

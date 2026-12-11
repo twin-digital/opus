@@ -257,7 +257,7 @@ describe('watchProductScripts', () => {
         })
         await eventually(() => scans.length >= 1, 'first scan')
         expect(sent.count).toBe(0)
-        expect(await burst()).toEqual({ changed: [] })
+        expect(await burst()).toEqual({ changed: [], digest: expect.any(String) as string })
         expect(sent.count).toBe(reportUnchanged ? 1 : 0)
         expect(reloads).toEqual([])
         expect(lines).toEqual([])
@@ -297,7 +297,7 @@ describe('watchProductScripts', () => {
     await first.submitted
     await eventually(() => lineCount() >= 1, 'line')
     const same = await change(2)
-    expect(same).toEqual({ changed: [] })
+    expect(same).toEqual({ changed: [], digest: expect.any(String) as string })
     expect(reloads).toHaveLength(1)
   })
 
@@ -316,7 +316,7 @@ describe('watchProductScripts', () => {
       ).submitted
       await eventually(() => lineCount() >= 2, 'line')
       const same = await change(1)
-      expect(same).toEqual({ changed: [] })
+      expect(same).toEqual({ changed: [], digest: expect.any(String) as string })
       expect(reloads).toHaveLength(2)
     },
   )

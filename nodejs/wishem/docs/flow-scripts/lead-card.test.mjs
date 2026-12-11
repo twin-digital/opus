@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { briefHead } from './brief-head.mjs'
 
 const docs = join(dirname(fileURLToPath(import.meta.url)), '..')
 const card = readFileSync(join(docs, 'flow', 'lead-card.md'), 'utf8')
@@ -38,4 +39,20 @@ test('each index line names a file and a section that exist', () => {
     assert.ok(existsSync(join(docs, file)), `no file ${file}: ${line}`)
     assert.ok(headings(file).has(section), `no section "${section}" in ${file}: ${line}`)
   }
+})
+
+test('the fenced block of "The brief head" equals briefHead()', () => {
+  const from = lines.indexOf('## The brief head')
+  assert.ok(from !== -1, 'no heading "## The brief head"')
+  const open = lines.findIndex((line, i) => i > from && line.startsWith('```'))
+  const close = lines.findIndex((line, i) => i > open && line.startsWith('```'))
+  assert.ok(open !== -1 && close !== -1, 'no fenced block in "The brief head"')
+  assert.equal(lines.slice(open + 1, close).join('\n'), briefHead())
+})
+
+test('autonomous-flow "At a dispatch" links the brief head of the card', () => {
+  const flow = readFileSync(join(docs, 'autonomous-flow.md'), 'utf8')
+  const item = flow.split('\n').find((line) => line.startsWith('- **At a dispatch**'))
+  assert.ok(item, 'no item "At a dispatch"')
+  assert.ok(item.includes('(flow/lead-card.md#the-brief-head)'))
 })

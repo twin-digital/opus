@@ -35,6 +35,8 @@ const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
 const FORMAT = 2
 const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
+// Same as heavy.mjs
+const QUEUE_WAIT_MS = 100_000
 const MAX_LINES = 40
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }
 // Longer than the wait of heavy.mjs between SIGTERM and SIGKILL.
@@ -75,7 +77,7 @@ export const READERS = [
 const UI_SPLITS = {
   '@thrashplay/wishem-workbench-app': [
     // The tests of the style guide are independent and use no server of the computer.
-    { shards: 12, args: ['--project=style-guide', '--fully-parallel'], env: ['WISHEM_E2E_SERVERS=none'] },
+    { shards: 4, args: ['--project=style-guide', '--fully-parallel'], env: ['WISHEM_E2E_SERVERS=none'] },
     // Each other file stays whole in one shard.
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],
@@ -738,9 +740,10 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     return code
   }
   mkdirSync(logDir, { recursive: true })
+  const queueWait = () => Math.min(QUEUE_WAIT_MS, maxMinutes * 60_000 - (io.now() - started) - PART_BUDGET_MS)
   while (queue.length > 0) {
     const item = queue[0]
-    if (io.now() - started + PART_BUDGET_MS > maxMinutes * 60_000) {
+    if (queueWait() < 1000) {
       state.stopped = true
       return finish(3)
     }
@@ -749,8 +752,9 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     let result
     let tries = 0
     for (; tries < MAX_TRIES; tries += 1) {
-      if (tries > 0 && io.now() - started + PART_BUDGET_MS > maxMinutes * 60_000) break
-      result = await io.exec({ command: item.command, root: io.root })
+      const wait = queueWait()
+      if (wait < 1000) break
+      result = await io.exec({ command: item.command, root: io.root, wait })
       if (result.status !== 75 || io.stopSignal?.()) break
     }
     const signal = io.stopSignal?.()
@@ -1115,7 +1119,7 @@ const realRunner = (root) => {
       )
     })
   }
-  const exec = ({ command }) =>
+  const exec = ({ command, wait }) =>
     new Promise((resolve) => {
       const node = nodeVersion()
       if (received) return resolve({ status: 1, output: '', node })
@@ -1124,7 +1128,7 @@ const realRunner = (root) => {
       // A group of its own: the signals reach heavy.mjs only from this process.
       child = spawn(process.execPath, [HEAVY, ...command], {
         cwd: root,
-        env: { ...process.env, [RUN_MARK]: mark, WISHEM_UI_GATE: '1' },
+        env: { ...process.env, [RUN_MARK]: mark, WISHEM_UI_GATE: '1', WISHEM_HEAVY_WAIT_MS: String(wait) },
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: true,
       })

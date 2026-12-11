@@ -41,6 +41,10 @@ export interface ProjectPackages {
  */
 export interface ProjectWorkbenchOptions {
   model: string
+  /**
+   * The views folder of the workbench of the project.
+   */
+  views: string
   product: string
   productScripts?: string
   productViews: string
@@ -53,10 +57,14 @@ export interface ProjectWorkbenchOptions {
   hubPort: number
   viewTypes: false
   /**
-   * The views of the installed workbench are only read.
+   * The agent writes the views of the project.
    */
-  writeViews: false
+  writeViews: true
   cacheDir: string
+  /**
+   * The folder of the session logs of the workbench.
+   */
+  sessions?: string
   serveFolders: readonly string[]
   /**
    * The links that give no package, from the walk of `prepareProject`. The processes of the start reuse them.
@@ -113,6 +121,7 @@ export const workbenchOptions = (
   installRoot: string,
 ): ProjectWorkbenchOptions => ({
   model: project.workbenchModel,
+  views: project.workbenchViews,
   product: project.productModel,
   ...(project.productScripts === undefined ? {} : { productScripts: project.productScripts }),
   productViews: project.productViews,
@@ -121,8 +130,9 @@ export const workbenchOptions = (
   port: ports.port,
   hubPort: ports.hubPort,
   viewTypes: false,
-  writeViews: false,
+  writeViews: true,
   cacheDir: join(project.root, '.wishem', 'vite'),
+  sessions: join(project.root, '.wishem', 'sessions'),
   serveFolders: [installRoot, project.root],
 })
 
@@ -268,6 +278,7 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
     process.exit(error instanceof ProjectError ? 1 : 2)
   }
   mkdirSync(project.productTests, { recursive: true })
+  mkdirSync(project.workbenchViews, { recursive: true })
   const controller = new AbortController()
   const stop = () => {
     controller.abort()

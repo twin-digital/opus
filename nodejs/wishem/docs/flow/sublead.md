@@ -49,7 +49,7 @@ The report of the sublead has at most 15 lines, plus the triage lines of the tas
 - One implementer slot is one sublead. The sublead holds the slot until it ends. It holds the slot also while a review runs. It runs one implementer or fixer at a time.
 - An implementer or a fixer that the lead agent starts also counts against the cap (see [Limits on agents](../autonomous-flow.md#limits-on-agents)).
 - Each sublead takes two places of the total: itself and its current child.
-- [Limits on agents](../autonomous-flow.md#limits-on-agents) gives the present caps. The owner set 3 implementation slots, 9 subagents in total, and 1 UI test run (`test:ui` or Playwright) at one time on 2026-12-08 at 20:10 UTC ([note](https://github.com/twin-digital/opus/issues/521#issuecomment-7540099985)). The lead agent set 2 heavy slots (the file `heavy-slots`) on 2026-12-08 at 19:58 UTC for the 24 GB host. With a cap of 3, at most 3 subleads run at one time. They take 6 places of the total of 9.
+- [Limits on agents](../autonomous-flow.md#limits-on-agents) gives the present caps. The owner set 3 implementation slots and 9 subagents in total at one time on 2026-12-08 at 20:10 UTC ([note](https://github.com/twin-digital/opus/issues/521#issuecomment-7540099985)). The owner set 3 UI test runs (`test:ui` or Playwright) at one time on 2026-12-11 at 07:11 UTC. The cap of UI test runs is `caps.uiRuns` of `limits.json`. The lead agent set 2 heavy slots (the file `heavy-slots`) on 2026-12-08 at 19:58 UTC for the 24 GB host. With a cap of 3, at most 3 subleads run at one time. They take 6 places of the total of 9.
 - While a sublead runs, the lead agent stays in the worktree of that change. For other work, it starts only agents with their own isolated worktree. It enters a different worktree only after the sublead ends.
 - Subleads do not coordinate with each other. There is no lease script.
 - Before the lead agent starts a second sublead, it tests that each sublead stays in its own worktree while the lead agent enters a different one. A sublead that wakes gets the worktree in which the lead agent is at that time (see [subagents](subagents.md)).
@@ -81,7 +81,7 @@ T3-I1 | I | the claim in about 10 words | fixed | the reason
 
 Rules for the dispositions:
 
-- The sublead can defer a Minor finding only. The reason has the text `follow-up`, for example `follow-up #123`.
+- The sublead can defer a Minor finding only. The reason has the text `follow-up`, for example `follow-up logged`. The reviewer already logged the finding with `minor-log.mjs` (rule R-042, see [Reviews](briefs-and-reviews.md#reviews)). The sublead does not log it again and creates no issue for it.
 - The sublead rejects no Critical or Important finding.
 - An Important finding is fixed and re-reviewed, or escalated. A text-only fix needs no re-review.
 - A Critical finding has the disposition `escalated`, at once. This is a stop. Any other disposition of a Critical finding is a failure.

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
 import { Button, Callout, Checkbox, ZeroState } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
+import { AssetHeader, type AssetHeaderProps } from './AssetHeader.js'
 import { shortId } from './entity-name.js'
 import {
   FieldRow,
@@ -39,7 +40,7 @@ export type FieldChange = { operation: 'set-field'; value: FieldValue } | ListCh
 
 export interface EntityInspectorProps {
   /**
-   * With no value: the zero state "Select an entity to change it."
+   * With no value: the zero state "Select an entity or an asset to change it."
    */
   entity?: { id: Id; name: string; enabled: boolean; components: readonly InspectedComponent[] }
   options: readonly ReferenceOption[]
@@ -73,6 +74,10 @@ export interface EntityInspectorProps {
    * The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field.
    */
   bytesUrl?: (hash: string) => string
+  /**
+   * With a value, the inspector shows an asset: the header, and `Asset enabled`.
+   */
+  asset?: AssetHeaderProps
 }
 
 /**
@@ -193,12 +198,13 @@ export const EntityInspector = ({
   waits,
   onOpenType,
   bytesUrl,
+  asset,
 }: EntityInspectorProps) => {
   const scope = useId()
   if (!entity) {
     return (
       <div className='h-32'>
-        <ZeroState label='Inspector' message='Select an entity to change it.' />
+        <ZeroState label='Inspector' message='Select an entity or an asset to change it.' />
       </div>
     )
   }
@@ -208,7 +214,13 @@ export const EntityInspector = ({
         <h2 className='text-ui font-semibold text-fg'>{entity.name}</h2>
         <p className='font-mono text-label font-medium break-all text-fg-muted uppercase'>{entity.id}</p>
       </div>
-      <EnabledBox name='Entity enabled' checked={entity.enabled} onSet={onSetEntityEnabled} initial={initialFlag} />
+      {asset && <AssetHeader {...asset} />}
+      <EnabledBox
+        name={asset ? 'Asset enabled' : 'Entity enabled'}
+        checked={entity.enabled}
+        onSet={onSetEntityEnabled}
+        initial={initialFlag}
+      />
       {entity.components.map(({ id, definition, enabled, values, targetFields }) => (
         <fieldset key={id} className='min-w-0 pb-2'>
           <legend className={`px-4 text-ui font-semibold text-fg ${onOpenType ? 'py-0.5' : 'py-2'}`}>
@@ -238,14 +250,14 @@ export const EntityInspector = ({
             checked={enabled}
             onSet={onSetComponentEnabled && ((next) => onSetComponentEnabled(id, next))}
           />
-          {fault?.component === id && (
+          {!asset && fault?.component === id && (
             <div className='px-4 py-1'>
               <Callout variant='danger' title='Script error'>
                 {fault.text}
               </Callout>
             </div>
           )}
-          {waits?.[id] !== undefined && (
+          {!asset && waits?.[id] !== undefined && (
             <div className='px-4 py-1'>
               <Callout variant='warning' title='Script waits'>
                 {waits[id]}

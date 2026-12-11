@@ -38,7 +38,7 @@ test('a value that is not valid gives a fault, and the default stays', () => {
     'caps.implementers is not a number of 0 or more',
     'caps.total is not a number of 0 or more',
     'stops.anonPct is not a number of 0 or more',
-    'heavySlots is not a whole number from 1 to 4',
+    'heavySlots is not a whole number from 1 to 10',
     'gates.G1 is not true or false',
   ])
   assert.deepEqual(limits, DEFAULT_LIMITS)
@@ -67,7 +67,7 @@ test('the heavy slots: the owner number is the maximum, and the file heavy-slots
   assert.equal(heavySlotCount(state(4, 'many')), 4)
   // No owner number: the file applies, as before, with the default 2 and the maximum 4.
   assert.equal(heavySlotCount(state(undefined, '4\n')), 4)
-  assert.equal(heavySlotCount(state(undefined, '9\n')), 4)
+  assert.equal(heavySlotCount(state(undefined, '11\n')), 10)
   assert.equal(heavySlotCount(state(undefined)), 2)
   // A number that is not valid does not apply.
   assert.equal(heavySlotCount(state('x', '3\n')), 3)
@@ -109,7 +109,7 @@ test('a flow file that is not readable, or that has no number, gives one line', 
   assert.deepEqual(flowDifferences(DEFAULT_LIMITS, undefined), [
     'DIFFERS: autonomous-flow.md is not readable, and no number was compared',
   ])
-  const lines = flowDifferences(DEFAULT_LIMITS, 'At most 3 subagents work at one time on the implementation of changes')
+  const lines = flowDifferences(DEFAULT_LIMITS, 'The owner set 3 implementation slots')
   assert.equal(lines.length, FLOW_NUMBERS.length - 1)
   assert.equal(
     lines[0],

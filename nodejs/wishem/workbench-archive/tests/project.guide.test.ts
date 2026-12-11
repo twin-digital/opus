@@ -1,7 +1,7 @@
 // Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, and step 11 of the change 1014-check-script-view, with the installed workbench.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
@@ -36,7 +36,20 @@ const BYTES_MS = 30_000
 // Measured: a request for bytes, less than 0.1 s.
 const BYTES_REQUEST_MS = 5_000
 // Measured: each step of the rewind of a view of the installed workbench, less than 0.5 s.
-const VIEW_MS = 10_000
+const VIEW_MS = 6_000
+// Taken from the guide test of the change 971-agent-package-tools, not measured here: the result of a tool call of the fake agent, 1 s.
+const AGENT_WRITE_MS = 10_000
+// Measured: the open of a link, less than 0.2 s.
+const LINK_MS = 5_000
+// Step 12 waits: 2 starts 15 s, 2 links 5 s, 4 part waits 6 s, mark, rewind, and file 6 s each, 2 stops 2 x (6 s + 6 s): sum 106 s, less than 140 s.
+const STEP_START_MS = 15_000
+// The list `/@wishem/workbench-views.json` after the write of the view, 0.5 s in the unit test of the start.
+const LIST_MS = 10_000
+const FAKE = join(REPO, 'nodejs', 'wishem', 'agent', 'tests', 'fake-claude.mjs')
+// The component type of the app bar of the workbench model.
+const APP_BAR_TYPE = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
+const NOTE_CODE =
+  "import type { Props } from './Note.view.gen.js'\n\nconst Note = ({ title }: Props) => <p>{title}</p>\n\nexport default Note\n"
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
 const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
@@ -106,6 +119,9 @@ let marker = ''
 let hub: Hub
 let storeInputs: (store?: string) => { setField(input: object): unknown }
 let constructInputs: { start(id: string): unknown }
+let agentInputs: { wish(input: { wish: string; text: string }): unknown }
+let newWishId: () => string
+let bin = ''
 const sockets: WebSocket[] = []
 
 const setup = async (t: Pick<TestContext, 'diagnostic'>) => {
@@ -136,6 +152,14 @@ const setup = async (t: Pick<TestContext, 'diagnostic'>) => {
   storeInputs = ((await load('wishem-core')) as { storeInputs: typeof storeInputs }).storeInputs
   constructInputs = ((await load('wishem-construct-manager')) as { constructInputs: typeof constructInputs })
     .constructInputs
+  const agent = (await load('wishem-agent')) as { agentInputs: typeof agentInputs; newWishId: typeof newWishId }
+  agentInputs = agent.agentInputs
+  newWishId = agent.newWishId
+  // A `claude` command that is the fake of the agent.
+  bin = join(work, 'bin')
+  await mkdir(bin, { recursive: true })
+  await writeFile(join(bin, 'claude'), `#!/bin/sh\nexec '${process.execPath}' '${FAKE}' "$@"\n`)
+  await chmod(join(bin, 'claude'), 0o755)
 }
 
 const teardown = async () => {
@@ -150,7 +174,13 @@ const connect = async (address: string): Promise<Link> => {
   const socket = new WebSocket(address)
   sockets.push(socket)
   linkCount += 1
-  return hub.openLink(await hub.webSocketChannel(socket), [{ id: `guide-${String(linkCount)}`, kind: 'input' }])
+  return within(
+    'the link',
+    hub
+      .webSocketChannel(socket)
+      .then((channel) => hub.openLink(channel, [{ id: `guide-${String(linkCount)}`, kind: 'input' }])),
+    LINK_MS,
+  )
 }
 
 /**
@@ -202,20 +232,18 @@ const groupGone = (pid: number) => () => {
 const startWorkbench = (cwd: string, env?: Record<string, string>) =>
   start(wishem, ['workbench', '--port', '0', '--hub-port', '0'], cwd, { ...launcherEnv(), ...env })
 
-const stop = async (proc: Proc) => {
+const stop = async (proc: Proc, ms = STOP_MS) => {
   const pid = proc.child.pid
   assert.ok(pid !== undefined)
   proc.kill('SIGTERM')
-  assert.equal(await within('the stop', proc.exit, STOP_MS), 0, proc.lines.join('\n'))
-  await waitFor('no process left', groupGone(pid), STOP_MS)
+  assert.equal(await within('the stop', proc.exit, ms), 0, proc.lines.join('\n'))
+  await waitFor('no process left', groupGone(pid), ms)
 }
 
-const addressesOf = async (proc: Proc) => {
-  const found = await waitFor('the page line', lineWith(proc, 'wishem: workbench at '), START_MS).catch(
-    (error: unknown) => {
-      throw new Error(`${String(error)}\n${proc.lines.join('\n')}`)
-    },
-  )
+const addressesOf = async (proc: Proc, ms = START_MS) => {
+  const found = await waitFor('the page line', lineWith(proc, 'wishem: workbench at '), ms).catch((error: unknown) => {
+    throw new Error(`${String(error)}\n${proc.lines.join('\n')}`)
+  })
   const page = found.slice('wishem: workbench at '.length)
   return { page, ws: page.replace('http:', 'ws:') }
 }
@@ -274,7 +302,7 @@ await test('the project of the installed workbench', async (t) => {
     async () => {
       const none = await run('wishem new', wishem, ['new'], COMMAND_MS, work)
       assert.equal(none.code, 2)
-      assert.equal(none.lines.length, 5)
+      assert.equal(none.lines.length, 6)
 
       const made = await run('wishem new my-game', wishem, ['new', 'my-game'], COMMAND_MS, work)
       assert.equal(made.code, 0, made.lines.join('\n'))
@@ -414,20 +442,43 @@ await test('the project of the installed workbench', async (t) => {
     { timeout: 340_000 },
     async () => {
       // Step 5: the start and its lines.
-      const first = startWorkbench(project)
+      const record = join(work, 'fake-record.json')
+      await writeFile(
+        join(work, 'fake.json'),
+        JSON.stringify({
+          fixture: 'success',
+          record,
+          calls: [
+            {
+              tool: 'writeView',
+              arguments: {
+                target: 'workbench',
+                name: 'Note',
+                code: NOTE_CODE,
+                sidecar: { kind: 'react', componentType: APP_BAR_TYPE, props: { title: TITLE_FIELD } },
+              },
+            },
+          ],
+        }),
+      )
+      const first = startWorkbench(project, {
+        PATH: `${bin}:${process.env.PATH ?? ''}`,
+        WISHEM_FAKE_CLAUDE: join(work, 'fake.json'),
+      })
       const { page, ws } = await addressesOf(first)
       const expected = [
         'wishem: install the packages with pnpm 11.25.0',
         'wishem: the packages are installed',
         `wishem: model ${join(project, 'workbench', 'model')}`,
         `wishem: scripts ${join(project, 'workbench', 'scripts')}`,
+        `wishem: workbench views ${join(project, 'workbench', 'views', 'react')}`,
         `wishem: product ${join(project, 'product', 'model')}`,
         `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
         `wishem: product tests ${join(project, 'product', 'tests')}`,
         'wishem: product: 1 component type, 0 entities',
       ]
-      const head = first.lines.slice(0, 10)
+      const head = first.lines.slice(0, 11)
       assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
       assert.deepEqual(
         head.filter((line) => !PROCESS_LINE.test(line)),
@@ -469,6 +520,54 @@ await test('the project of the installed workbench', async (t) => {
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
       assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
       assert.deepEqual(definitionIds(reader), [IMAGE_TYPE])
+
+      // The agent writes the view Note into the project, and the list of the views has it.
+      const installViews = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src', 'views')
+      const installState = () =>
+        readdirSync(installViews)
+          .sort()
+          .map((name) => `${name}:${readFileSync(join(installViews, name), 'utf8')}`)
+      const installBefore = installState()
+      const sent = await within(
+        'the wish',
+        reader.submit(agentInputs.wish({ wish: newWishId(), text: 'Add a panel' })),
+        VIEW_MS,
+      )
+      assert.ok(sent.ok, JSON.stringify(sent))
+      const noteResult = await waitFor(
+        'the result of writeView',
+        () => {
+          try {
+            const calls = (
+              JSON.parse(readFileSync(record, 'utf8')) as { calls: { structuredContent?: { ok?: boolean } }[] }
+            ).calls
+            return calls[0]
+          } catch {
+            return undefined
+          }
+        },
+        AGENT_WRITE_MS,
+      )
+      assert.equal(noteResult.structuredContent?.ok, true, JSON.stringify(noteResult))
+      const viewsFolder = join(project, 'workbench', 'views', 'react')
+      await waitForAsync(
+        'the files of the view Note',
+        async () => {
+          const names = (await readdir(viewsFolder)).sort()
+          return names.join() === 'Note.tsx,Note.view.json' ? true : undefined
+        },
+        VIEW_MS,
+      )
+      assert.deepEqual((await readdir(viewsFolder)).sort(), ['Note.tsx', 'Note.view.json'])
+      await waitForAsync(
+        'the list of the workbench views',
+        async () =>
+          (await within('the list', get(`${page}@wishem/workbench-views.json`), LIST_MS)).text.includes('Note') ?
+            true
+          : undefined,
+        LIST_MS,
+      )
+      assert.deepEqual(installState(), installBefore)
 
       // Step 6: each module of the page loads, and the CSS has the classes of the app bar.
       const { seen, texts } = await within('the crawl', crawl(page), CRAWL_MS)
@@ -688,12 +787,13 @@ await test('the project of the installed workbench', async (t) => {
   )
 
   await t.test(
-    'step 12: a rewind does not write the views of the installed workbench',
+    'step 12: a rewind restores a view of the project and does not write the installed workbench',
     { timeout: 140_000 },
     async (sub) => {
-      const countFile = join(project, 'product', 'views', 'react', 'Count.tsx')
-      const firstCountView = readFileSync(countFile, 'utf8')
-      const countEdit = `${firstCountView}\n// edited by hand\n`
+      const viewsFolder = join(project, 'workbench', 'views', 'react')
+      const noteFile = join(viewsFolder, 'Note.tsx')
+      const firstNote = readFileSync(noteFile, 'utf8')
+      const noteEdit = `${firstNote}\n// edited by hand\n`
       const views = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src', 'views')
       const file = join(views, 'AppBar.tsx')
       const first = readFileSync(file, 'utf8')
@@ -709,8 +809,12 @@ await test('the project of the installed workbench', async (t) => {
             const info = statSync(join(views, name), { bigint: true })
             return `${name}:${readFileSync(join(views, name), 'utf8')}:${String(info.size)}:${String(info.ino)}:${String(info.mtimeNs)}`
           })
-      const viewOf = (reader: Port) => (reader.read().code as Record<string, string>)['views/AppBar.tsx']
-      const countViewOf = (reader: Port) => (reader.read()['product-code'] as Record<string, string>)['views/Count.tsx']
+      const codeOf = (reader: Port) => reader.read().code as Record<string, string>
+      const noteOf = (reader: Port) => codeOf(reader)['views/Note.tsx']
+      const viewKeys = (reader: Port) =>
+        Object.keys(codeOf(reader))
+          .filter((key) => key.startsWith('views/'))
+          .sort()
       const proc = startWorkbench(project)
       sub.after(() => {
         proc.kill('SIGKILL')
@@ -720,10 +824,12 @@ await test('the project of the installed workbench', async (t) => {
         second?.kill('SIGKILL')
       })
       try {
-        const { ws } = await addressesOf(proc)
+        const { ws } = await addressesOf(proc, STEP_START_MS)
         const link = await connect(`${ws}link`)
         const reader = port(link)
-        assert.equal(viewOf(reader), first)
+        // The part code holds the view Note that the agent wrote in step 5, and no view of the installed workbench.
+        await partWhen(reader, () => noteOf(reader) === firstNote, 'no Note in the part', VIEW_MS)
+        assert.deepEqual(viewKeys(reader), ['views/Note.tsx', 'views/Note.view.json'])
         const before = listing()
         const store = reader.read().store as {
           entities: { components: { fields: Record<string, unknown> }[] }[]
@@ -742,68 +848,49 @@ await test('the project of the installed workbench', async (t) => {
         )) as { ok: boolean; seq: number }
         assert.equal(marked.ok, true)
 
-        // The edit in place: the part has it, and the folder has the same entries and the same inode numbers.
+        // The edit in place: the part has the edit of Note, and the installed folder has the same entries.
         writeFileSync(file, edit)
-        writeFileSync(countFile, countEdit)
-        await within(
-          'the edit in the part code',
-          partWhen(
-            reader,
-            () => viewOf(reader) === edit && countViewOf(reader) === countEdit,
-            'no edit in the part',
-            VIEW_MS,
-          ),
-          VIEW_MS + 5_000,
-        )
+        writeFileSync(noteFile, noteEdit)
+        await partWhen(reader, () => noteOf(reader) === noteEdit, 'no edit in the part', VIEW_MS)
         const edited = listing()
         assert.deepEqual(
           edited.map((entry) => entry.split(':')[0]),
           before.map((entry) => entry.split(':')[0]),
         )
 
-        // The rewind to the mark: the folder stays as it is, one line, and the part has the edit again.
-        const lines = proc.lines.length
+        // The rewind to the mark: Note has its first bytes, and the installed folder stays as it is.
         const result = await within('the rewind', reader.submit(hub.hubInputs.rewind(marked.seq)), VIEW_MS)
         assert.equal(result.ok, true)
         await waitFor(
-          'the line of the folder that is only read',
-          () =>
-            proc.lines
-              .slice(lines)
-              .find(
-                (line) =>
-                  line.startsWith('wishem: the folder ') &&
-                  line.endsWith(' is only read, so the state follows its files') &&
-                  line.includes('wishem-workbench-app'),
-              ),
+          'the first bytes of Note.tsx',
+          () => (textWhenThere(noteFile) === firstNote ? true : undefined),
           VIEW_MS,
         )
-        await within(
-          'the edit in the part code after the rewind',
-          partWhen(reader, () => viewOf(reader) === edit, 'no edit in the part', VIEW_MS),
-          VIEW_MS + 5_000,
-        )
-        await waitFor(
-          'the first bytes of Count.tsx',
-          () => (textWhenThere(countFile) === firstCountView ? true : undefined),
-          VIEW_MS,
-        )
+        await partWhen(reader, () => noteOf(reader) === firstNote, 'no first bytes in the part', VIEW_MS)
+        assert.deepEqual(viewKeys(reader), ['views/Note.tsx', 'views/Note.view.json'])
         assert.deepEqual(listing(), edited)
         assert.equal(readFileSync(file, 'utf8'), edit)
         link.close()
-        await stop(proc)
+        await stop(proc, VIEW_MS)
+        assert.equal(
+          proc.lines.some((line) => line.includes('is only read')),
+          false,
+        )
 
-        // A new start reads the edit.
+        // A new start reads Note, and no view of the installed workbench.
         second = startWorkbench(project)
-        const again = await addressesOf(second)
+        const again = await addressesOf(second, STEP_START_MS)
         const link2 = await connect(`${again.ws}link`)
-        assert.equal(viewOf(port(link2)), edit)
+        const reader2 = port(link2)
+        await partWhen(reader2, () => noteOf(reader2) === firstNote, 'no Note in the part', VIEW_MS)
+        assert.deepEqual(viewKeys(reader2), ['views/Note.tsx', 'views/Note.view.json'])
         link2.close()
-        await stop(second)
+        await stop(second, VIEW_MS)
         second = undefined
       } finally {
         writeFileSync(file, first)
-        writeFileSync(countFile, firstCountView)
+        await rm(noteFile, { force: true })
+        await rm(join(viewsFolder, 'Note.view.json'), { force: true })
       }
     },
   )

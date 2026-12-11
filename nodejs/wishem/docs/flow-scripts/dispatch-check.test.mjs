@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, run as runScript } from './control-fixture.mjs'
-import { CAPS, dispatch } from './dispatch-check.mjs'
+import { CAPS, argvFaults, dispatch } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
 import { appendEvent, writeHandOff } from './work-events.mjs'
 
@@ -301,7 +301,10 @@ test('needs --role and --model', () => {
 test('refuses a model that the role does not permit', () => {
   const result = as('sublead', 'opus')
   assert.equal(result.code, 1)
-  assert.equal(result.output, 'DISPATCH no: model opus is not permitted for the role sublead (permitted: sonnet)')
+  assert.equal(
+    result.output,
+    'DISPATCH no: the role sublead uses the model sonnet, not opus. Give model "sonnet" on the Agent call.',
+  )
   assert.equal(as('sublead', 'claude-opus-5-5').code, 1)
   assert.equal(as('implementer', 'opus').code, 1)
   assert.equal(as('final-review', 'sonnet').code, 1)
@@ -505,7 +508,7 @@ test('a Fable slot refuses an issue with no label agent:fable, and another model
     '--issue-number',
     '50',
   ])
-  assert.match(sonnet.output, /model sonnet is not permitted for the role fable-slot \(permitted: fable\)/)
+  assert.match(sonnet.output, /the role fable-slot uses the model fable, not sonnet\./)
 })
 test('a Fable slot needs the issue number, the count, and the total', () => {
   assert.equal(fable(0).code, 2)
@@ -707,7 +710,10 @@ test('--agent gives the role when the agent is a role, and --role is then option
   assert.equal(exact(agentArgs('--agent', 'task-review')).output, 'DISPATCH yes')
   assert.equal(exact(agentArgs('--agent', 'task-review', '--role', 'task-review')).output, 'DISPATCH yes')
   const opus = exact(agentArgs('--agent', 'final-review'))
-  assert.equal(opus.output, 'DISPATCH no: model sonnet is not permitted for the role final-review (permitted: opus)')
+  assert.equal(
+    opus.output,
+    'DISPATCH no: the role final-review uses the model opus, not sonnet. Give model "opus" on the Agent call.',
+  )
 })
 test('--agent and --role that are not permitted together refuse the dispatch', () => {
   assert.equal(
@@ -1048,4 +1054,107 @@ test('the command line run of dispatch-check.mjs writes no mismatch line', () =>
   } finally {
     rmSync(state, { recursive: true, force: true })
   }
+})
+
+test('argvFaults gives [] for a valid line', () => {
+  const valid = ['--role', 'implementer', '--model', 'sonnet', '--issue-number', '5']
+  const split = ['--stability-running', '0', '--stability-ready', '0']
+  assert.deepEqual(argvFaults([...valid, '--implementers', '1', '--total', '3', ...split]), [])
+  assert.deepEqual(argvFaults(['--delegation', '--total', '3', '--role', 'ruling', '--model', 'opus']), [])
+})
+test('argvFaults needs a number for --fable-running and the stability counts only where the line needs them', () => {
+  const valid = [
+    '--role',
+    'implementer',
+    '--model',
+    'sonnet',
+    '--issue-number',
+    '5',
+    '--implementers',
+    '1',
+    '--total',
+    '3',
+  ]
+  assert.deepEqual(
+    argvFaults([...valid, '--stability-running', '0', '--stability-ready', '0', '--fable-running', 'x']),
+    [],
+  )
+  assert.deepEqual(argvFaults([...valid, '--stability', '--stability-running', 'x', '--stability-ready', 'y']), [])
+  assert.deepEqual(argvFaults([...valid, '--stability-running', 'x', '--stability-ready', '0']), [
+    '--stability-running needs a number',
+  ])
+  assert.deepEqual(
+    argvFaults([
+      '--role',
+      'fable-slot',
+      '--model',
+      'fable',
+      '--issue-number',
+      '5',
+      '--total',
+      '3',
+      '--fable-running',
+      'x',
+    ]),
+    ['--fable-running needs a number'],
+  )
+})
+test('argvFaults gives one text for each fault, in the order of the usage', () => {
+  const valid = ['--role', 'implementer', '--model', 'sonnet', '--issue-number', '5']
+  assert.deepEqual(argvFaults(['--total', 'x', ...valid]), [
+    '--implementers is missing',
+    '--total needs a number',
+    '--stability-running is missing',
+    '--stability-ready is missing',
+  ])
+  assert.deepEqual(argvFaults(['--implementers', '1', '--total', '3', '--stability', ...valid, '--issue', '5']), [
+    '--issue and --row go together',
+  ])
+  assert.deepEqual(argvFaults(['--delegation', '--total', '3', '--role', 'bogus', '--model', 'opus']), [
+    '--role names no role',
+  ])
+  assert.deepEqual(argvFaults(['--delegation', '--total', '3', '--role', 'ruling']), ['--model is missing'])
+  assert.deepEqual(argvFaults(['--delegation', '--total', '3', '--role', 'ruling', '--model']), [
+    '--model needs a value',
+  ])
+  assert.deepEqual(
+    argvFaults(['--delegation', '--total', '3', '--role', 'ruling', '--model', 'opus', '--owner-rule', 'yes']),
+    ['--owner-rule names no owner rule'],
+  )
+  assert.deepEqual(
+    argvFaults([
+      '--delegation',
+      '--for-token-use',
+      '--total',
+      '3',
+      '--milestone-slot',
+      '1',
+      '--role',
+      'ruling',
+      '--model',
+      'opus',
+    ]),
+    ['--for-token-use and --delegation cannot go together'],
+  )
+  assert.deepEqual(argvFaults(['--delegation', '--total', '3', '--role', 'planner', '--model', 'opus']), [
+    '--stability-running is missing',
+    '--stability-ready is missing',
+    '--issue-number is missing',
+  ])
+})
+test('argvFaults reads no file and has no side effect', () => {
+  const argv = ['--total', 'x']
+  const before = structuredClone(argv)
+  argvFaults(argv)
+  assert.deepEqual(argv, before)
+})
+test('dispatch() with two faults gives both in the first line and exit code 2', () => {
+  const result = run(['--total', 'x', '--role', 'bogus', '--model', 'opus', '--issue-number', '5'])
+  assert.equal(result.code, 2)
+  const first = result.output.split('\n')[0]
+  assert.equal(
+    first,
+    'not valid: --role names no role; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing',
+  )
+  assert.match(result.output, /\nusage: node dispatch-check\.mjs/)
 })

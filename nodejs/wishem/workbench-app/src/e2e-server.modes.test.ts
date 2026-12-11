@@ -70,6 +70,29 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig).toContain("baseURL: e2eUrl('input-map'),")
   })
 
+  it('has a mode for the run keys with its own folders, and the fixture of the input map', () => {
+    expect(modes.find((mode) => mode.flag === 'withRunKeys')?.name).toBe('run-keys')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-run-keys-${name}-'))`)
+      expect(ignored).toContain(`.e2e-run-keys-${name}-*/`)
+    }
+    expect(source).toContain('withInputMap || withRunKeys')
+    expect(playwrightConfig).toContain("server('run-keys'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('run-keys'),")
+  })
+
+  it('has a mode for the stage keys with its own folders, and the views of the two products', () => {
+    expect(modes.find((mode) => mode.flag === 'withStageKeys')?.name).toBe('stage-keys')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-stage-keys-${name}-'))`)
+      expect(ignored).toContain(`.e2e-stage-keys-${name}-*/`)
+    }
+    expect(source).toContain('withInputMap || withRunKeys || withStageKeys')
+    expect(source).toContain("'fixtures', 'stage-keys', 'RunnerA.tsx'")
+    expect(playwrightConfig).toContain("server('stage-keys'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('stage-keys'),")
+  })
+
   it('has a mode for the component type panel with its folders, and the routes of the wish box', () => {
     expect(modes.find((mode) => mode.flag === 'withTypePanel')?.name).toBe('type-panel')
     for (const name of ['model', 'product', 'scripts', 'views']) {

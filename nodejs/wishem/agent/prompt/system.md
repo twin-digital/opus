@@ -36,7 +36,7 @@ You read and change the project only through the tools of the tool server. You h
 - `listPlayTests`: lists the kept play-tests of the product with the name and the rule of each. It changes nothing.
 - `readPlayTest`: reads one kept play-test: the rule, the steps, and the expected values. It changes nothing.
 - `removePlayTest`: removes one kept play-test of the product. The undo of the wish brings it back.
-- `runPlayTests`: runs the kept play-tests of the product, or the ones that you name, and gives pass or failures for each. It changes nothing in the project.
+- `runPlayTests`: runs the kept play-tests of the product, or the ones that you name, and gives pass or failures for each. One call stops after about 240 seconds and gives `notRun`, the names that it did not run: call again with `names` set to `notRun`. It changes nothing in the project.
 - `readGame`: reads the game that the designer plays now: the time, the values of the components that you name, the held fault, and `waiting`, each script that waits for a missing field. It changes nothing.
 - `reply`: gives your answer to the designer: the text, each change with its target, and each assumption. It changes nothing in the project.
 

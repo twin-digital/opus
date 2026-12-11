@@ -1,17 +1,17 @@
 // The numbers of the owner: `control/limits.json` of the state folder, with the values of this file as the defaults.
-// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
+// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots, `stops.anonPct`, and `testWorkers`), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
 
 /** The values that apply when `limits.json` does not give a value. */
 export const DEFAULT_LIMITS = {
-  caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 1 },
+  caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 3 },
   heavySlots: 2,
   stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3 },
   gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
 }
-export const MAX_HEAVY_SLOTS = 4
+export const MAX_HEAVY_SLOTS = 10
 export const limitsFile = (stateDir = STATE_DIR) => join(stateDir, 'control', 'limits.json')
 
 const count = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -81,9 +81,19 @@ export const heavySlotCount = (stateDir = STATE_DIR) => {
   return Math.min(Math.max(base, 1), owner ?? MAX_HEAVY_SLOTS)
 }
 
+/** Returns `testWorkers` of `limits.json` (a whole number of 1 or more), or undefined when it gives none. */
+export const testWorkerCount = (stateDir = STATE_DIR) => {
+  try {
+    const value = JSON.parse(readFileSync(limitsFile(stateDir), 'utf8'))?.testWorkers
+    return Number.isInteger(value) && value >= 1 ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Where `autonomous-flow.md` gives each number: the path in the limits, and a pattern with the number as group 1. */
 export const FLOW_NUMBERS = [
-  ['caps.implementers', /At most (\d+) subagents work at one time on the implementation of changes/],
+  ['caps.implementers', /The owner set (\d+) implementation slots/],
   ['caps.total', /at one time, of each kind, is at most (\d+)/],
   ['caps.fableSlots', /(\d+) Fable slots are for these issues only/],
   ['caps.uiRuns', /(\d+) UI test run/],

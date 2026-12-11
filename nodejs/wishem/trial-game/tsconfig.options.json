@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    // Node.js runs the scripts of the project and scripts/*.ts by type stripping, which allows erasable syntax only.
+    "erasableSyntaxOnly": true,
+    // A script of the project imports a file of its folder with the `.ts` extension, as Node.js needs.
+    "allowImportingTsExtensions": true,
+    // The build permits `.ts` extensions only with this option. No file of `src/` has such an import.
+    "rewriteRelativeImportExtensions": true
+  }
+}

@@ -350,6 +350,7 @@ A new process loads the current product scripts. A running process loads them ag
 - No clock starts. A tick is the input `time/advance`. `startProductConstruct` has the same effect on the clock with `clock: false`.
 - No watch of the product scripts folder. The construct runs the code of its start.
 - No task runner and no task process. The entry of a task in the part `tasks` stays `working`, and `writeBytes` gets no call.
+- The load of the scripts names the play-test in the text of a package that an install adds after the start: `The package <name> was installed after the start of the play-test. Start the play-test again to load <name>.`
 
 The process, the permission model, `update/start`, the byte index, the bytes, the link, and the reaper are the same as for each other launch.
 
@@ -408,6 +409,8 @@ if (parsed.ok) {
 ## The script host
 
 `startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+
+At each scan of the current process, the host records the linked versions (`recordLinkedVersions`).
 
 The parts:
 
@@ -597,7 +600,7 @@ await tasks.close()
 
 ## The check of the product scripts
 
-`checkProductScripts(folder, { onLine, startMs, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader, with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
+`checkProductScripts(folder, { onLine, startMs, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader; for a package that an install adds after the start of the check, the text is `The package <name> was installed after the start of the check. Check the scripts again to load <name>.`; with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
 
 `inProcessLauncher({ scripts })` gives the scripts to the construct. The fault lines and the wait lines of a construct go to `onLine` of the hooks of the launch.
 
