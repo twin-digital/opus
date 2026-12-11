@@ -411,7 +411,11 @@ git checkout -- nodejs/wishem/workbench/model/state.json
 - A problem in a model file appears in the terminal that runs `start` and in the tab `Problems` of the dock. The page keeps the last correct picture.
 - A problem in a sidecar, a sidecar with no prop map, or a sidecar with no component type definition appears in the browser console.
 - The errors and the warnings of the generator appear in the terminal that runs `start`.
-- A sidecar that is not valid JSON stops the page in the web browser with an error of Vite. The generator names the file in the terminal.
+- A file of the product views folder (`--product-views`) that the code part does not hold as state (for example a symbolic link) appears as a `warning` row in the tab `Problems`, with the file and the reason. The terminal line of the refused file does not change.
+- A file of the product views folder that the page server cannot transform (a syntax error in a view file, a helper, or a sidecar) appears as an `error` row in the tab `Problems`, with the file, the message, and the line and the column when the page server gives them. The page shows no error overlay for it. A request of the file answers `500` with `The file has an error. See the problems panel.` A file of the workbench itself keeps the overlay of Vite.
+- The workbench process keeps these rows in the key `views` of the part `problems` (`createViewProblems` in `scripts/view-problems.ts`). It scans the folder at the start, at each add, change, or remove of a file of the folder, and at each request of `/@wishem/product-views.json`. The rows stay after a reload and with no page open. Each text of a row names the file relative to the folder, with no absolute path. A repair removes the row.
+- The list `/@wishem/product-views.json` marks a pair with `failed: true` when its view file or its sidecar cannot be transformed.
+- A sidecar of the workbench views that is not valid JSON stops the page in the web browser with an error of Vite. The generator names the file in the terminal.
 - When the model is not correct at the start, the script prints each problem and stops with exit code 1.
 - When a port is in use, the script prints the port and stops with exit code 1.
 
