@@ -159,7 +159,7 @@ const openPaused = async (page: Page) => {
   await writeGuideState()
   await page.goto('/')
   const { status, control, tick } = parts(page)
-  const item = page.getByRole('button', { name: /Counter, Color, Color/ })
+  const item = page.getByRole('button', { name: /^Counter, Color, Color/ })
   await expect(item).toBeVisible(WAIT)
   await item.click()
   await control('Run').click()

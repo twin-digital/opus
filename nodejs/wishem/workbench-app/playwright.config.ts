@@ -55,6 +55,7 @@ const servers = [
   server('stage-keys'),
   server('packages'),
   server('agent-packages'),
+  server('session-errors'),
   server('secrets'),
   server('project-views'),
   server('problems'),
@@ -233,7 +234,7 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: 'stage-fit.guide.spec.ts',
+      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
@@ -309,6 +310,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('packages'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'session-errors',
+      testMatch: 'session-errors.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('session-errors'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -445,6 +455,15 @@ const config = defineConfig({
     {
       name: 'order',
       testMatch: 'order-enabled.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'structure',
+      testMatch: 'structure.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('run'),

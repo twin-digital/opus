@@ -33,12 +33,12 @@ const answer = (response: ServerResponse, status: number, body: unknown, headers
   response.end(JSON.stringify(body))
 }
 
-type Body = { kind: 'done'; text: string } | { kind: 'large' } | { kind: 'gone' }
+export type Body = { kind: 'done'; text: string } | { kind: 'large' } | { kind: 'gone' }
 
 /**
  * Reads the body and stops at the first byte above the limit.
  */
-const readBody = (request: IncomingMessage, limit: number): Promise<Body> =>
+export const readBody = (request: IncomingMessage, limit: number): Promise<Body> =>
   new Promise((resolve) => {
     const chunks: Buffer[] = []
     let size = 0

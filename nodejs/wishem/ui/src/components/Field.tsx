@@ -22,6 +22,7 @@ const FieldContext = createContext<FieldContextValue | null>(null)
 
 /**
  * A label above one control, and an optional error message below it.
+ * The error message has the attribute `data-shown-error`, which marks an error that the page shows.
  */
 export const Field = ({ label, error, children }: FieldProps) => {
   const id = useId()
@@ -47,7 +48,7 @@ export const Field = ({ label, error, children }: FieldProps) => {
         </label>
         {children}
         {hasError && (
-          <p id={errorId} className='text-small break-words text-danger-text'>
+          <p id={errorId} data-shown-error='' className='text-small break-words text-danger-text'>
             {error}
           </p>
         )}

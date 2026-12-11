@@ -31,7 +31,8 @@ describe('EntityList', () => {
       root.render(<EntityList items={items} onSelect={() => undefined} {...props} />)
     })
   }
-  const buttons = () => Array.from(container.querySelectorAll('button'))
+  const buttons = () => Array.from(container.querySelectorAll<HTMLButtonElement>('li button'))
+  const create = () => container.querySelector<HTMLButtonElement>('[data-create-entity]')
   const leaves = (button?: Element) =>
     Array.from(button?.querySelectorAll('span') ?? []).filter((span) => span.children.length === 0)
 
@@ -54,7 +55,7 @@ describe('EntityList', () => {
 
   it('shows the label Entities and the count as mono labels in fg-muted', () => {
     draw()
-    const labels = Array.from(container.querySelectorAll('nav > div > span'))
+    const labels = Array.from(container.querySelectorAll('nav > div > span.font-mono'))
     expect(labels.map((label) => label.textContent)).toEqual(['Entities', '2'])
     for (const label of labels) {
       expect(label.classList.contains('font-mono')).toBe(true)
@@ -126,7 +127,7 @@ describe('EntityList', () => {
   it('shows the zero state when there is no item', () => {
     draw({ items: [] })
     expect(container.querySelector('nav')?.getAttribute('aria-label')).toBe('Entities')
-    expect(container.querySelectorAll('button')).toHaveLength(0)
+    expect(container.querySelectorAll('li button')).toHaveLength(0)
     expect(container.textContent).toContain('No entities yet.')
   })
 
@@ -180,5 +181,147 @@ describe('EntityList', () => {
     expect(first.textContent).toContain('Script waits')
     expect(leaves(first)[2].classList.contains('text-warning-text')).toBe(true)
     expect(second.textContent).not.toContain('Script waits')
+  })
+
+  describe('Create entity', () => {
+    const settle = async (promise: Promise<unknown>) => {
+      await act(async () => {
+        await promise.catch(() => undefined)
+      })
+    }
+
+    it('is the last child of the header, after the label and the count', () => {
+      draw({ onCreate: () => Promise.resolve({ saved: true }) })
+      const header = container.querySelector('nav > div')
+      expect(Array.from(header?.children ?? []).map((child) => child.textContent)).toEqual([
+        'Entities',
+        '2',
+        'Create entity',
+      ])
+      expect(create()?.classList.contains('bg-maker')).toBe(true)
+      expect(create()?.disabled).toBe(false)
+    })
+
+    it('shows the button below the text of the zero state, with no fixed height', () => {
+      draw({ items: [], onCreate: () => Promise.resolve({ saved: true }) })
+      expect(container.textContent).toContain('No entities yet.')
+      expect(create()?.textContent).toBe('Create entity')
+      expect(container.querySelector('.h-32')).toBeNull()
+      const text = Array.from(container.querySelectorAll('p')).find((p) => p.textContent === 'No entities yet.')
+      expect(text?.compareDocumentPosition(create() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('is disabled with no create function', () => {
+      draw()
+      expect(create()?.disabled).toBe(true)
+      draw({ items: [] })
+      expect(create()?.disabled).toBe(true)
+    })
+
+    it('calls onCreate once for a press', async () => {
+      const onCreate = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ onCreate })
+      act(() => {
+        create()?.click()
+      })
+      await settle(Promise.resolve())
+      expect(onCreate).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the loading state while the input waits, keeps the focus, and sends nothing for a second press', async () => {
+      let finish: (outcome: { saved: true }) => void = () => undefined
+      const onCreate = vi.fn(() => new Promise<{ saved: true }>((resolve) => (finish = resolve)))
+      draw({ onCreate })
+      act(() => {
+        create()?.focus()
+      })
+      act(() => {
+        create()?.click()
+      })
+      expect(create()?.getAttribute('aria-busy')).toBe('true')
+      expect(create()?.disabled).toBe(false)
+      expect(document.activeElement).toBe(create())
+      act(() => {
+        create()?.click()
+      })
+      expect(onCreate).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        finish({ saved: true })
+        await Promise.resolve()
+      })
+      expect(create()?.hasAttribute('aria-busy')).toBe(false)
+      expect(document.activeElement).toBe(create())
+      expect(container.querySelector('[role=alert]')).toBeNull()
+    })
+
+    it('shows the alert and the reason below the button after a refusal, and the next press clears it', async () => {
+      let finish: (outcome: { saved: false; reason: string } | { saved: true }) => void = () => undefined
+      const onCreate = vi.fn(() => new Promise<{ saved: false; reason: string } | { saved: true }>((r) => (finish = r)))
+      draw({ onCreate })
+      act(() => {
+        create()?.click()
+      })
+      await act(async () => {
+        finish({ saved: false, reason: 'The ID is in use.' })
+        await Promise.resolve()
+      })
+      const alert = container.querySelector('[role=alert]')
+      expect(alert?.textContent).toBe('The entity is not created. The ID is in use.')
+      expect(alert?.classList.contains('text-danger-text')).toBe(true)
+      expect(create()?.compareDocumentPosition(alert as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      act(() => {
+        create()?.click()
+      })
+      expect(container.querySelector('[role=alert]')).toBeNull()
+      await act(async () => {
+        finish({ saved: true })
+        await Promise.resolve()
+      })
+    })
+
+    it('shows the alert for a rejected promise and a throw', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      draw({ onCreate: () => Promise.reject(new Error('x')) })
+      await act(async () => {
+        create()?.click()
+        await Promise.resolve()
+      })
+      expect(container.querySelector('[role=alert]')?.textContent).toBe(
+        'The entity is not created. The workbench failed to apply the change.',
+      )
+      draw({
+        onCreate: () => {
+          throw new Error('y')
+        },
+      })
+      act(() => {
+        create()?.click()
+      })
+      expect(container.querySelector('[role=alert]')?.textContent).toBe(
+        'The entity is not created. The workbench failed to apply the change.',
+      )
+      spy.mockRestore()
+    })
+
+    it('shows the alert below the button in the zero state', async () => {
+      draw({ items: [], onCreate: () => Promise.resolve({ saved: false, reason: 'No.' }) })
+      await act(async () => {
+        create()?.click()
+        await Promise.resolve()
+      })
+      expect(container.querySelector('[role=alert]')?.textContent).toBe('The entity is not created. No.')
+    })
+    it('shows the first state waiting of the style guide', () => {
+      draw({ onCreate: () => Promise.resolve({ saved: true }), initialCreate: { state: 'waiting' } })
+      expect(create()?.getAttribute('aria-busy')).toBe('true')
+    })
+
+    it('shows the first state refused of the style guide', () => {
+      draw({
+        onCreate: () => Promise.resolve({ saved: true }),
+        initialCreate: { state: 'refused', reason: 'The ID is in use.' },
+      })
+      expect(container.querySelector('[role=alert]')?.textContent).toBe('The entity is not created. The ID is in use.')
+    })
   })
 })
