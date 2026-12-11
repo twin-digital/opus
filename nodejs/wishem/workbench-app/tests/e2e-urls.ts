@@ -23,6 +23,7 @@ export const E2E_SERVERS = [
   'run-keys',
   'packages',
   'agent-packages',
+  'session-errors',
   'secrets',
   'project-views',
   'tasks',

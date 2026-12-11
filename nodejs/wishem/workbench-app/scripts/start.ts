@@ -84,6 +84,7 @@ import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
 import { secretsPlugin } from './secret-routes.ts'
+import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from './view-files.ts'
@@ -1384,6 +1385,14 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
+          ...(sessionState.log === undefined ?
+            []
+          : [
+              sessionPlugin(sessionState.log, {
+                pageOrigin: () =>
+                  `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+              }),
+            ]),
         ],
         ...(productViews === undefined && projectViews === undefined ?
           {}

@@ -18,6 +18,14 @@ The entry exports only the top-level components and the types of their props. It
 
 `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
 
+## Callout
+
+A `danger` `Callout` has the attribute `data-shown-error` on its root. The page observer of `workbench-app` reports the text of each element with this attribute, or with the role `alert`, to the session log. The attribute changes no class and no look.
+
+## Field
+
+The error text of a `Field` (the `<p>` that `aria-describedby` of the control names) has the attribute `data-shown-error`. A `Field` with no error has no such element.
+
 ## Menu
 
 `Menu` shows a menu of actions for one target, such as a row of a list. It adds no element to the page: `children` is a render function. `Menu` calls it with a `MenuTarget` (`ref`, `onContextMenu`, and `onKeyDown`), and the caller spreads these props on its own element.
@@ -49,6 +57,8 @@ With `panels` (one node for each item ID), `Tabs` keeps each panel mounted. It h
 `TaskStatus` shows one `TaskView` of `@thrashplay/wishem-core`: the status, the marks `Out of date` and `Cycle`, the event, the progress, and the error. With `onStop`, it shows `Stop` while the task works.
 
 When `cycle` has one or more IDs, `TaskStatus` shows the badge `Cycle`. When `error` is also `null`, it shows the line `A chain of tasks makes a cycle: <cycle>`. When `error` has a value, it shows the error and no cycle line.
+
+A `TaskStatus` with the status `failed` has the attribute `data-shown-error` on its root. The other statuses do not have it.
 
 ```tsx
 <TaskStatus task={wishem.task} onStop={wishem.stopTask} />

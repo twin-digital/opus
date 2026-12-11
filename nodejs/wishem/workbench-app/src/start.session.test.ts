@@ -176,6 +176,12 @@ describe('the session log of the workbench start', () => {
     return folders
   }
 
+  const postError = (origin: string, body: string) =>
+    fetch(`${guide?.workbench.pageUrl ?? ''}@wishem/session/errors`, {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body,
+    })
   const sessionFiles = (folder: string) => (existsSync(folder) ? readdirSync(folder) : [])
   const linesOf = (file: string): SessionLine[] =>
     readFileSync(file, 'utf8')
@@ -402,6 +408,31 @@ describe('the session log of the workbench start', () => {
     expect(guide.lines.filter((line) => line.includes('session log'))).toEqual([])
     expect(filesUnder(root).filter((file) => file.endsWith('.jsonl'))).toEqual([])
     expect(existsSync(join(root, 'sessions'))).toBe(false)
+    // The route of the shown errors is not served.
+    const origin = new URL(guide.workbench.pageUrl).origin
+    const answer = await within(postError(origin, '{"text":"No log."}'), CALL_MS, 'the post')
+    expect(answer.status).toBe(404)
+  })
+
+  it('adds one error line for a post to the route of the shown errors', { timeout: SHORT_TEST_MS }, async () => {
+    const folders = makeFolders()
+    const sessions = join(root, 'sessions')
+    guide = await within(
+      startGuide(folders, { sessions, agent: createScriptedAdapter({ calls: [], reply: 'Done.' }) }),
+      START_MS,
+      'the start',
+    )
+    const files = sessionFiles(sessions)
+    expect(files).toHaveLength(1)
+    const path = join(sessions, files[0])
+    const origin = new URL(guide.workbench.pageUrl).origin
+    const refused = await within(postError('http://other.example', '{"text":"Foreign."}'), CALL_MS, 'the refused post')
+    expect(refused.status).toBe(403)
+    const answer = await within(postError(origin, '{"text":"The asset is not added."}'), CALL_MS, 'the post')
+    expect(answer.status).toBe(204)
+    expect(linesOf(path).filter((line) => line.kind === 'error')).toEqual([
+      { kind: 'error', text: 'The asset is not added.', at: expect.any(String) as unknown },
+    ])
   })
 
   it.skipIf(process.getuid?.() === 0)(

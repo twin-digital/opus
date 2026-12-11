@@ -305,6 +305,20 @@ The page server answers three routes. No route gives a value.
 - No answer and no line of the terminal holds a value, a part of a body, or the message of the JSON parser.
 - Code that runs in the page, also a project view or a product view, has the origin of the page. It can read the file and the names, and replace or remove a secret. It cannot read a value.
 
+### The route of shown errors and the observer
+
+When the start has a session log (the option `sessions`), the page server also answers one route. With no session log, the route does not exist and the answer is `404`.
+
+| Route                          | Body of the request                         | Answer                                 |
+| ------------------------------ | ------------------------------------------- | -------------------------------------- |
+| `POST /@wishem/session/errors` | `{ "text": "<1 to 500 characters>" }`, JSON | `204`, and one `error` line in the log |
+
+- The route has the trust checks of `/@wishem/secrets`: the `Host` of the page and the exact `Origin` of the page. Else the answer is `403`. The `Origin` is required.
+- The text is the text after the trim. A body that is not JSON, not an object, or has no `text` of 1 to 500 characters gets `400`. A method that is not `POST` gets `405` with `Allow`. A body of more than 4096 bytes gets `413`. A refusal writes no line.
+- `src/session/shown-errors.ts` (`watchShownErrors`) starts from `src/main.tsx`. One `MutationObserver` on `document.body` finds each element with the role `alert` or the attribute `data-shown-error`. It posts the text of an element (white space made single, at most 500 characters) when the element has a text that it did not report. A text that changes posts again. A failed post writes one `console.warn` for each page load and is not tried again.
+- The toolkit `ui` marks a `danger` `Callout`, a `failed` `TaskStatus`, and the error text of a `Field` with `data-shown-error`. `WishDock` (`undoLine`, `sendLine`), `PackageApproval` (`problem`), and `ImportControls` (the text of a failed result, and the skipped line) mark their danger texts that have no role. An attribute has no look.
+- Each open tab of the page reports its own shown errors. An error that two places show is two lines.
+
 ### The agent subsystem
 
 The workbench construct has the model subsystem `agent` (the wish list), also with no product. After the tool server starts, the script attaches the agent subsystem (`attachAgent`) with the tool server and the Claude adapter, or with the adapter of the option `agent`. A link client sends `agent/wish` to start a wish. The terminal shows the lines `wishem: agent: wish <id> started`, and `done`, `stopped`, or `failed` at the end. When no command `claude` is in the path, the entry of the wish is `failed` with the problem `not-installed`, and the workbench runs on. The stop of the script closes the agent subsystem, then the tool server. A failure of the start after the agent subsystem attached closes it. No process of the agent is left.
@@ -799,7 +813,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has thirty-seven projects:
+`playwright.config.ts` has thirty-eight projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench of the server `workbench`.
@@ -823,6 +837,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `asset-list` runs `tests/asset-list.guide.spec.ts`, `tests/asset-list.limit.guide.spec.ts`, and `tests/assets-section.limit.guide.spec.ts` on the server `scripts/e2e-server.ts --asset-list`. Each file runs one test. The first file runs the steps 8 to 11 (the row of a list of assets, `Add`, `Remove` and a rewind, a refused removal of an asset, and a page 320 pixels wide). The second file runs the steps 5 to 7 of the change `1354-image-list-limit` (20 assets show the last 8, `Remove` of the first shown item, `Show all 19`, and a rewind). The third file runs the steps 1 to 5 of the change `1355-recent-assets` (23 assets show the last 8, `Show all` with the keyboard, a new asset, a change of the select `Model`, and a rewind that moves the focus to `Import PNG`).
 - `packages` runs `tests/packages.guide.spec.ts` on the server `scripts/e2e-server.ts --packages`. The file runs nine tests in serial mode: the steps 1, 2, 6, 7, and 14 of the test guide of the change `969-package-inputs`, the callout of a failed install, `Reinstall all`, a page of 800 pixels, and the axe check with an open check. Each wait is for a visible state or for an event of the server.
 - `agent-packages` runs `tests/agent-packages.guide.spec.ts` on the server `scripts/e2e-server.ts --agent-packages`. The file runs one test with the steps 1 to 4 and 7 of the test guide of the change `971-agent-package-tools`: the empty panel, the request with its metadata, Allow with the keys Tab and Enter (focus goes back to the prompt box), the badge `Install script` and Deny, and Stop during the wait. Each wait has its own limit of 20 seconds.
+- `session-errors` runs `tests/session-errors.guide.spec.ts` on the server `scripts/e2e-server.ts --session-errors`. The server is `--packages` with the start option `sessions` set to a new folder `.e2e-session-errors-sessions-<id>/`. The path `/@wishem/e2e/session-log` answers `{ file, lines }`, the lines of the session log of the run, and only this server serves it. The test adds the package name `-bad` in the panel `Packages`, and waits until the log has one `error` line with the text of the field error.
 - `secrets` runs `tests/secrets.guide.spec.ts` and `tests/link-retry.spec.ts` on the server `scripts/e2e-server.ts --secrets`, which has its own secret store. The first file has the steps 2 to 8 of the test guide of the change 950, the axe check, and the checks at 320 pixels wide. The second file checks that the page connects the link again when the first handshake stalls.
 - `project-views` runs `tests/project-views.guide.spec.ts` on the server `scripts/e2e-server.ts --project-views`. The file runs one test with the steps 2 to 5 and 8 of the test guide of the change `1275-project-views`: a project view with the badge of `@thrashplay/wishem-ui` and a class that only the project folder gives, a hot update with no page load, the error state of a view that throws, and the replacement of the app bar. It checks with axe the error state in light mode and in dark mode. The class is built from parts in code, so no file of the repository holds it. The test also fetches the CSS of the server `workbench`, so the run needs that server too (`WISHEM_E2E_SERVERS=project-views,workbench`).
 - `project-views-files` runs `tests/project-views-files.guide.spec.ts` on the same server `--project-views`. The file runs one test with the steps 6, 7, and 9: a view with an import that does not resolve, the add and the removal of a view file and of a sidecar, and a rewind to a `MARK`. A mark on `window` shows that a page load happens or does not happen. Each test restores the files of the views folder.
