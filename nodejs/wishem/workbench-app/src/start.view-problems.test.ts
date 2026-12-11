@@ -202,4 +202,26 @@ describe('the process source of the views in a real workbench', { timeout: TEST_
     rmSync(join(productViews, 'Count.tsx'))
     await waitForRows((rows) => rows === undefined)
   })
+
+  it('sends no full reload when a file that no module imports changes', async () => {
+    writeFileSync(join(productViews, 'Count.input.json'), '{"a":1}\n')
+    await start()
+    const messages: string[] = []
+    const socket = new WebSocket(`ws://${new URL(workbench?.pageUrl ?? '').host}/`, 'vite-hmr')
+    socket.addEventListener('message', (event) => messages.push(String(event.data)))
+    await vi.waitFor(() => expect(messages.some((message) => message.includes('connected'))).toBe(true), {
+      timeout: PART_MS,
+      interval: 25,
+    })
+    try {
+      await get('/@wishem/product-views.json')
+      for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
+        writeFileSync(join(productViews, 'Count.input.json'), `{"a":${attempt + 1}}\n`)
+        await new Promise((resolve) => setTimeout(resolve, SAVE_ATTEMPT_MS))
+      }
+      expect(messages.filter((message) => message.includes('full-reload'))).toEqual([])
+    } finally {
+      socket.close()
+    }
+  })
 })

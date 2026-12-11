@@ -581,11 +581,23 @@ const viewsListPlugin = ({ path, folder, list, checkTransform, problems, beforeR
       }
       server.watcher.on('add', reloadAfterStyles).on('unlink', reloadAfterStyles).on('change', reloadSidecar)
     },
-    hotUpdate: async function ({ type, file, server }) {
+    hotUpdate: async function ({ type, file, modules, server }) {
       if (!checkTransform || this.environment.name !== 'client' || type !== 'update') {
         return undefined
       }
-      if (!folders.includes(dirname(file)) || !isViewFile(file)) {
+      if (!folders.includes(dirname(file))) {
+        return undefined
+      }
+      // A file that only the problems scan transformed has no importer; its change needs no reload.
+      if (
+        problems !== undefined &&
+        !isViewFile(file) &&
+        !file.endsWith(SIDECAR_SUFFIX) &&
+        modules.every((module) => module.importers.size === 0)
+      ) {
+        return []
+      }
+      if (!isViewFile(file)) {
         return undefined
       }
       const fails = await transformFails(server, file)

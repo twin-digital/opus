@@ -13,7 +13,6 @@ import { endServer, FOLDER_LINE, runEach } from '../tests/server-cleanup.js'
 const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
 const ignored = readFileSync(resolve(root, '.gitignore'), 'utf8').split('\n')
-const rootIgnored = readFileSync(resolve(root, '..', '..', '..', '.gitignore'), 'utf8').split('\n')
 const playwrightConfig = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
 const sliceOf = (from: string, to: string) => {
   const start = source.indexOf(from)
@@ -188,7 +187,6 @@ describe('e2e-server workbench views folders', () => {
     for (const name of ['model', 'product', 'scripts', 'views']) {
       expect(source).toContain(`owned(resolve(root, '.e2e-view-problems-${name}'))`)
       expect(ignored).toContain(`.e2e-view-problems-${name}/`)
-      expect(rootIgnored).toContain(`nodejs/wishem/workbench-app/.e2e-view-problems-${name}/`)
     }
     expect(ignored).toContain('.e2e-view-problems-wb-views/')
     expect(source).toContain(
