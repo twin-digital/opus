@@ -864,7 +864,7 @@ The status of the run bar SHALL use `success-text` for `Running`, `warning-text`
 
 ### Requirement: The stage frame
 
-The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size. With `takesKeys`, it SHALL have `tabIndex` `0` and a focus look. Notes form a list.
+The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. The picture keeps its layout size when the frame scales it. With `takesKeys`, it SHALL have `tabIndex` `0`. Else `wishem/workbench/stage` sets its `tabIndex`. Notes form a list.
 
 #### Scenario: No picture
 
@@ -888,7 +888,7 @@ The components section of the style guide SHALL show the button, the run bar, an
 #### Scenario: The specimens of the run controls
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", and "Stage, an input map that is not correct"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", "Stage, an input map that is not correct", "Stage, the game has the keys", and "Stage, no part of the game takes the keys"
 
 ### Requirement: A button can have an accessible name
 
@@ -2001,3 +2001,12 @@ The components section SHALL show, in light mode and in dark mode, the specimens
 
 - **WHEN** a person looks at "Asset list, selected, focus"
 - **THEN** the selected option shows the bar in `accent`, and a different option shows the focus ring in `accent`
+
+### Requirement: The stage frame shows the focus look in each mode
+
+The stage frame SHALL show the focus look while the focus is on the frame or on an element of its picture, with `takesKeys` and with none. The look SHALL NOT change the size of the frame.
+
+#### Scenario: The focus in the picture
+
+- **WHEN** a stage frame that does not take the keys holds a button of the picture, and the button has the focus
+- **THEN** the frame shows the focus look, and the frame has the same size as before

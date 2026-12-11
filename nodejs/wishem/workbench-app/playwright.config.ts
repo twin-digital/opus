@@ -52,6 +52,7 @@ const servers = [
   server('stage-fit'),
   server('input-map'),
   server('run-keys'),
+  server('stage-keys'),
   server('packages'),
   server('agent-packages'),
   server('session-errors'),
@@ -255,6 +256,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('run-keys'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'stage-keys',
+      testMatch: 'stage-keys.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('stage-keys'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

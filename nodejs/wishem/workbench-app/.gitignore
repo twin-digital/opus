@@ -75,6 +75,11 @@
 .e2e-run-keys-scripts-*/
 .e2e-run-keys-views-*/
 .e2e-run-keys-wb-views/
+.e2e-stage-keys-model-*/
+.e2e-stage-keys-product-*/
+.e2e-stage-keys-scripts-*/
+.e2e-stage-keys-views-*/
+.e2e-stage-keys-wb-views/
 .e2e-packages-model-*/
 .e2e-packages-product-*/
 .e2e-packages-scripts-*/
