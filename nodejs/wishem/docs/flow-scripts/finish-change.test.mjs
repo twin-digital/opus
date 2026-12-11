@@ -646,6 +646,16 @@ test('Prettier runs in chunks of 200 files with -- before the files', () => {
   assert.equal(calls[0][calls[0].indexOf('--') + 1], '-dash.md')
 })
 
+test('a heavy step of the finisher gets a queue wait of 15 seconds', () => {
+  const envs = []
+  const tools = defaultTools(
+    '/repo',
+    (_command, _args, options) => (envs.push(options.env), { status: 0, stdout: '', stderr: '' }),
+  )
+  tools.archive('c')
+  assert.equal(envs[0].WISHEM_HEAVY_WAIT_MS, '15000')
+})
+
 const mainValidate = (world, onMain) => (root) =>
   root === world.work ? validation('p/a/c', [issue('old problem')]) : onMain
 test('a failed validate of main stops with its own line and is not read as no issues', () => {
