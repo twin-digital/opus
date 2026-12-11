@@ -476,7 +476,7 @@ await test('the project of the installed workbench', async (t) => {
         `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
         `wishem: product tests ${join(project, 'product', 'tests')}`,
-        'wishem: product: 1 component type, 0 entities',
+        'wishem: product: 2 component types, 0 entities',
       ]
       const head = first.lines.slice(0, 11)
       assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
