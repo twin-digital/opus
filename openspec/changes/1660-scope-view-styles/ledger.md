@@ -9,3 +9,7 @@ Plan of #1660.
 - Ruling: the error state of a view (`ViewError`) is a workbench island: an outer `div` with `data-stage-workbench` and no class, and an inner `div` with the classes (D1), because a plain selector in `@scope` does not match the scope root. The root rules of the workbench CSS use `:scope` (`:root:scope`, `html:scope`). The probe of Task 1 checks both in the browser. Cost if wrong: one attribute, one scope root, and one inner `div`.
 - Ruling: the page path changes the CSSOM, not the text of a `style` element (D5), so that React keeps its text nodes. Cost if wrong: a rewrite of `scopeViewStyles`.
 - Ruling: a CSS file of the product views folder gets the scope (D6), although the issue names only `style` elements, because the CSS import of a view otherwise breaks the rule of the issue. Cost if wrong: Task 3 is extra.
+
+## Apply
+
+- Task 1: done, commit 2bfec6bd9. Review: 0 Critical, 0 Important, 2 Minor (logged). Step 1.1 (browser probe): not run: UI run.
