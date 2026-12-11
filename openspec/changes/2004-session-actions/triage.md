@@ -13,3 +13,5 @@ T4-M3 | M | observer posts new texts after a failed post | deferred | follow-up:
 T5-M1 | M | README subcommand table lacks actions row | deferred | follow-up: minor-log
 T5-M2 | M | actions rethrows non-ProjectError, stack trace | deferred | follow-up: minor-log
 T5-M3 | M | guide omits first asset scan condition | deferred | follow-up: minor-log
+T6-M1 | M | page spec names Vite server, diagram has workbench process | deferred | follow-up: minor-log
+T6-M2 | M | reader row names command process, code is launcher | deferred | follow-up: minor-log
