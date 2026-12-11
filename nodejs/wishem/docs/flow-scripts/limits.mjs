@@ -11,7 +11,7 @@ export const DEFAULT_LIMITS = {
   stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3 },
   gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
 }
-export const MAX_HEAVY_SLOTS = 4
+export const MAX_HEAVY_SLOTS = 10
 export const limitsFile = (stateDir = STATE_DIR) => join(stateDir, 'control', 'limits.json')
 
 const count = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
