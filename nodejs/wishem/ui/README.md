@@ -16,7 +16,7 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Splitter`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
 
 ## Callout
 
@@ -45,6 +45,28 @@ A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first. It does
 A key in the open menu does not reach a key handler of an ancestor of `<Menu>`, except Tab. Escape closes the menu, and the focus goes back to the target.
 
 Type-ahead, the arrow keys, Home, and End skip a disabled item.
+
+## Panel
+
+With `onFold`, the header of `Panel` starts with a quiet button with the name `Fold <title>` or `Open <title>`, `aria-expanded`, and `aria-controls` of the body. `folded` hides the body and the footer. They stay mounted, so a text input keeps its value. With no `onFold`, `Panel` ignores `folded` and draws no button.
+
+## Splitter
+
+`Splitter` is a focusable `separator` with the name `label`, `orientation`, and the values `value`, `min`, and `max` (`aria-valuetext` is `<value> pixels`). The caller owns the value. `onChange` gets each new value in the range. `onReset` runs for Enter and for a double click.
+
+The arrow keys of the axis change the value by 16, and by 64 with Shift. Home gives `min`, and End gives `max`. `direction` `-1` reverses the keys and the drag: the value grows to the left or up. A drag uses pointer capture and the distance from the start value.
+
+```tsx
+<Splitter
+  label='Panel width'
+  orientation='vertical'
+  value={width}
+  min={320}
+  max={900}
+  onChange={setWidth}
+  onReset={reset}
+/>
+```
 
 ## Table
 

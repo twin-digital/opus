@@ -30,7 +30,7 @@ The page keeps one record `PageLayout` under the key `wishem.workbench.layout` i
 
 ### D4: The ranges
 
-- Dock height: 120 pixels to `floor(0.7 × window height)`.
+- Dock height: 256 pixels to `floor(0.7 × window height)`.
 - Panel width (the left column): 320 pixels to the width of `main` less 360 pixels. The value of the handle is the width of the left column, so that ArrowLeft and a drag to the left move the handle to the left.
 - With no set size, the value of a handle is the measured size: the height of the dock (a `ResizeObserver` on the dock), or the width of `main` less 672 less 8 (the handle).
 - `clampDockHeight` and `clampPanelWidth` are pure functions. The page reads the window height and the width of `main` on each resize (a `ResizeObserver` on `main`, and the `resize` event of the window).
@@ -247,7 +247,7 @@ Each step is an automated test. The results are the results after the change.
 
 ### Step 1: the layout record
 
-`readLayout` of each record of "Examples" gives the layout of "Examples". A storage whose `getItem` throws gives `DEFAULT_LAYOUT`. A storage whose `setItem` throws gives no error. `clampDockHeight(2000, 900)` is 630, `clampDockHeight(50, 900)` is 120. `clampPanelWidth(100, 1440)` is 320, `clampPanelWidth(2000, 1440)` is 1080.
+`readLayout` of each record of "Examples" gives the layout of "Examples". A storage whose `getItem` throws gives `DEFAULT_LAYOUT`. A storage whose `setItem` throws gives no error. `clampDockHeight(2000, 900)` is 630, `clampDockHeight(50, 900)` is 256. `clampPanelWidth(100, 1440)` is 320, `clampPanelWidth(2000, 1440)` is 1080.
 
 ### Step 2: the dock in the browser
 
@@ -255,7 +255,7 @@ Each step is an automated test. The results are the results after the change.
 2. Click the tab `Wishes`. Result: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
 3. Drag `Dock height` up by 100 pixels. Result: the dock is 100 pixels higher. Drag it up by 2000 pixels: the dock is 630 pixels high. Double click it: the dock has no set height.
 4. Focus `Dock height` with Tab and press ArrowUp. Result: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
-5. At 1440 by 900 pixels, set `Dock height` to 300 (drag), move `Panel width` to 500 (keys), fold `Packages`, fold `Settings`, press `Larger stage`, then fold the dock. Reload. Result: the dock is folded; after `Open dock` it is 300 pixels high; `Larger stage` is pressed; after a second press the left column is 500 pixels wide, and `Packages` and `Settings` are folded.
+5. At 1440 by 900 pixels, set `Dock height` to 300 (drag), move `Panel width` to 500 (keys), fold `Settings` (the test server has no `Packages` panel; the unit tests of `PackagesTool` cover its fold), press `Larger stage`, then fold the dock. Reload. Result: the dock is folded; after `Open dock` it is 300 pixels high; `Larger stage` is pressed; after a second press the left column is 500 pixels wide, and `Settings` is folded.
 
 ### Step 3: the panel width and the larger stage in the browser
 
