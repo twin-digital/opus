@@ -179,6 +179,7 @@ The option: a bar of its own below the views of the app bar, so that the control
 
 - Components: `Button` of `ui` (default variant, `size` of the run controls). Text: `text-small`, `text-fg-muted` for the line, `text-danger-text` for `Not undone.`. Border: `border-b border-line`, padding `px-4 py-2`. No new token.
 - States: a step (enabled, line `Last change: <items>.`); no step (disabled, line `No change to undo.`); a wish runs (disabled, line `A wish runs.`); not connected (disabled, line `Not connected.`); busy (loading); refused (enabled or disabled as above, plus the danger line). Light and dark.
+- Height: the bar takes height from the stage, and the stage keeps at least 212 px.
 - Narrow (below 640 px): the line goes below the button (`flex-wrap`). The line wraps with `break-words`.
 - Keyboard and focus: the button is in the tab order. After a done undo, the focus stays on the button when it is still enabled. Else the focus goes to the section (`tabIndex` -1). The lines are in an `aria-live='polite'` element.
 - The tool renders nothing when the port reads no part `changes`.
