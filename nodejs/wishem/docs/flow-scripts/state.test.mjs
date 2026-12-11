@@ -58,7 +58,16 @@ const defaults = {
   'issues/521/comments': [[]],
 }
 
-const state = ({ pages = {}, board = { items: [] }, git = '#!/bin/sh\n', snapshot, milestones } = {}) => {
+const state = ({
+  pages = {},
+  board = { items: [] },
+  git = '#!/bin/sh\n',
+  snapshot,
+  milestones,
+  log,
+  limits,
+  now,
+} = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
   if (milestones) {
     mkdirSync(join(bin, 'control'), { recursive: true })
@@ -69,11 +78,17 @@ const state = ({ pages = {}, board = { items: [] }, git = '#!/bin/sh\n', snapsho
     writeFileSync(join(bin, name), text)
     chmodSync(join(bin, name), 0o755)
   }
+  if (log !== undefined) writeFileSync(join(bin, 'resources.csv'), log)
+  if (limits) {
+    mkdirSync(join(bin, 'control'), { recursive: true })
+    writeFileSync(join(bin, 'control/limits.json'), JSON.stringify(limits))
+  }
   if (snapshot) {
     mkdirSync(join(bin, 'work'))
     writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify(snapshot))
   }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
+  if (now) env.WISHEM_NOW = now
   delete env.WISHEM_LEAD_SHEET
   const result = spawnSync(process.execPath, [join(import.meta.dirname, 'state.mjs')], { encoding: 'utf8', env })
   assert.equal(result.status, 0, result.stderr)
@@ -248,4 +263,20 @@ test('state.mjs runs from a folder that has only its own imports (the copy of th
   const result = spawnSync(process.execPath, [join(copy, 'state.mjs')], { encoding: 'utf8', env, timeout: 60_000 })
   assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND/)
   assert.equal(result.status, 0, result.stderr)
+})
+
+const LOG = (time) => `time,mem_mb\n2026-12-10T10:00:00.000Z,5\n${time},6\n`
+const AT = '2026-12-10T12:00:00.000Z'
+
+test('prints RESOURCE LOG STALE with the minutes when the last log line is older than the limit', () => {
+  const out = state({ log: LOG('2026-12-10T11:50:00.000Z'), now: AT })
+  assert.match(out, /^RESOURCE LOG STALE 10$/m)
+})
+
+test('prints no stale line for a fresh log, a missing log, or a limit that the age does not pass', () => {
+  assert.doesNotMatch(state({ log: LOG('2026-12-10T11:58:00.000Z'), now: AT }), /RESOURCE LOG STALE/)
+  assert.doesNotMatch(state({ now: AT }), /RESOURCE LOG STALE/)
+  const limits = { stops: { maxLogAgeMinutes: 30 } }
+  assert.doesNotMatch(state({ log: LOG('2026-12-10T11:50:00.000Z'), now: AT, limits }), /RESOURCE LOG STALE/)
+  assert.match(state({ log: LOG('2026-12-10T11:20:00.000Z'), now: AT, limits }), /^RESOURCE LOG STALE 40$/m)
 })
