@@ -132,7 +132,7 @@ The users of this change are the agents of the flow. Each step that a program ca
 
 1. Run `node nodejs/wishem/docs/flow-scripts/ui-times.mjs --top 5` in a worktree. Expected (after the change): the three blocks `parts`, `specs`, and `tests`, each with at most 5 rows, and the last line `ui-times: ...`. Test: "prints the three blocks with --top".
 2. Run `node nodejs/wishem/docs/flow-scripts/ui-times.mjs --top` (after the change). Expected: the usage line and exit code 2. Test: "an option with no value is a usage error".
-3. In a clean worktree, run a narrow style-guide run two times (`heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep tokens`). Expected (after the change): the second run prints `browser-server: reused the style-guide build <key>` and runs no vite build. Test: "a second call with the same key makes no build".
+3. In a clean worktree, run a narrow style-guide run two times (`WISHEM_UI_GATE=1 node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep tokens`). Expected (after the change): the second run prints `browser-server: reused the style-guide build <key>` and runs no vite build. Test: "a second call with the same key makes no build".
 4. Change a file outside the package, for example `nodejs/wishem/ui/src/<file>`, and run it again (after the change). Expected: a new build, and no `reused` line. Test: "a dirty worktree always builds and writes no key".
 
 ## Examples
