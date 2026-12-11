@@ -4,9 +4,12 @@ import { fileURLToPath } from 'node:url'
 
 // An installed workbench has `scripts/stage-scope.js`. A checkout has the `.ts` file.
 const builtFile = new URL('../scripts/stage-scope.js', import.meta.url)
-const { scopeCssText, WORKBENCH_SCOPE } = await import(
+/** @type {typeof import('../src/components/stage-scope.ts')} */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- the type comes from the JSDoc above
+const scopeModule = await import(
   existsSync(builtFile) ? builtFile.href : new URL('../src/components/stage-scope.ts', import.meta.url).href
 )
+const { scopeCssText, WORKBENCH_SCOPE } = scopeModule
 
 const themeFile = realpathSync(
   createRequire(fileURLToPath(new URL('../package.json', import.meta.url))).resolve('@thrashplay/wishem-ui/theme.css'),
