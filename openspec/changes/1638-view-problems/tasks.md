@@ -38,7 +38,7 @@ Interfaces: consumes the process source of Task 1 and the page source of Task 2.
 
 - [x] 3.1 Add the mode `--view-problems` and the project. Write `tests/view-problems.guide.spec.ts` with steps 1 to 9 of step 2 of the test guide. Run it once on the code with the middleware of D3 removed and once with the failure list not given to `guardViews`, and show the failing runs; then restore the code.
 - [x] 3.2 Run the project `view-problems` five times (3 plain, 2 with `under-load.mjs`) and give the result lines. Run the projects `run` and `project-views` once.
-- [x] 3.3 Add the specimen "Problems, views". Update the screenshots of the group `problems` with `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui:update --project=style-guide --grep "problems"`, look at each image, and run step 4 of the test guide.
+- [x] 3.3 Add the specimen "Problems, views". Update the screenshots of the group `problems` with `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui:update -- --project=style-guide --grep "problems"`, look at each image, and run step 4 of the test guide.
 - [x] 3.4 Write the section of the milestone guide, the designer guide, and the architecture README. Do each step of the guide section on the branch, and write the real result after each step. Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run lint and test of `@thrashplay/wishem-workbench-app` and test of `@thrashplay/wishem-docs-check` with `heavy.mjs`.
 
 ## Workflow follow-up

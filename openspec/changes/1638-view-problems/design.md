@@ -344,7 +344,7 @@ Each step is an automated test. The results are the results after the change.
 
 ### Step 2: the views in the browser
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=view-problems` (new file `tests/view-problems.guide.spec.ts`). Start `play`, then pause it, as `tests/run.guide.spec.ts` does. Each save waits 5 s for the panel or the stage (expected 1 s); timeout 90 s. Each test restores the files in `finally`.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=view-problems` (new file `tests/view-problems.guide.spec.ts`). Start `play`, then pause it, as `tests/run.guide.spec.ts` does. Each save waits 5 s for the panel or the stage (expected 1 s); timeout 90 s. Each test restores the files in `finally`.
 
 - 2.1: Add a symbolic link `Leak.tsx`: the tab `Problems` shows `1 warning`; a row `Warning` with the file `Leak.tsx`.
 - 2.2: Save `Count.view.json` with `"props": 5` (the keeper of the prop maps fills a sidecar with no `props`): the stage shows `The views of the product are not correct.`, and a row `Error` with the file `Count.view.json` and the message of the sidecar.
@@ -358,11 +358,11 @@ Each step is an automated test. The results are the results after the change.
 
 ### Step 3: the workbench views keep the overlay
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/view-problems.test.ts -t "productViewsMiddleware"`: a request of `/src/views/AppBar.tsx` and of a `/@fs` path outside the product views folder calls `next` with no transform; a request of a failed file of the folder answers `500` and does not call `next`. Then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-views` passes with no change of a test.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/view-problems.test.ts -t "productViewsMiddleware"`: a request of `/src/views/AppBar.tsx` and of a `/@fs` path outside the product views folder calls `next` with no transform; a request of a failed file of the folder answers `500` and does not call `next`. Then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=project-views` passes with no change of a test.
 
 ### Step 4: the style guide
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "problems"`: the screenshots of the group `problems` match, in light and dark, and axe finds no violation.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --grep "problems"`: the screenshots of the group `problems` match, in light and dark, and axe finds no violation.
 
 ## Risks / Trade-offs
 
