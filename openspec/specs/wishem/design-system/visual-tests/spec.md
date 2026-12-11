@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the tests that protect the look of the Wishem workbench: the screenshot tests and the accessibility tests of the style guide, and the pinned web browser that gives the same result on each computer.
+Defines the tests that protect the look of the Wishem workbench: the screenshot tests and the accessibility tests of the style guide, and the pinned web browser of the CI run.
 
 ## Requirements
 
