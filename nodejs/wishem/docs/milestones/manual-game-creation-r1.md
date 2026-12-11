@@ -225,7 +225,7 @@ pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-f
 
 8. Type `abc` in the prompt box. Press `Fold dock`. Result: not run: UI run. Expected: the dock is one line with `Wishes` and `Problems`, the button is `Open dock`, no panel of the dock shows, and the main area is higher.
 9. Click the tab `Wishes`. Result: not run: UI run. Expected: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
-10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then double click it. Result: not run: UI run. Expected: the dock is 100 pixels higher, then 630 pixels high, then back to its first height.
+10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then drag it down by 2000 pixels. Then double click it. Result: not run: UI run. Expected: the dock is 100 pixels higher, then 630 pixels high, then 256 pixels high with the full prompt box in view, then back to its first height.
 11. Focus `Dock height` with Tab, and press ArrowUp. Result: not run: UI run. Expected: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
 12. Set `Dock height` to 300 (drag), set `Panel width` to 500 (drag), fold `Packages`, fold `Settings`, press `Larger stage`, and fold the dock. Reload the page. Result: not run: UI run. Expected: the dock is folded, `Larger stage` is pressed, the dock is 300 pixels high after `Open dock`, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded.
 13. Open the page in a window of 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: not run: UI run. Expected: the run area is 400 pixels wider, and the stage factor grows.
@@ -251,6 +251,36 @@ Stop the server with Ctrl+C.
     ```
 
     Result: not run: UI run.
+
+## The stage takes the keys with no input map
+
+Start the e2e server on a free port. The server makes its own folders and removes them when it stops. The product has no input map. Its view has the buttons `Move` and `Jump`.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-keys --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port.
+
+1. Press Run. Click a free place of the stage, inside the border and outside the picture. Press the right arrow key. Result: the button `Move` has the focus, the text shows `move 1,0`, and the stage shows the focus look. The text `x` grows while the key is held.
+2. Click the button `Jump`. Click the wish box. Result: the focus look leaves the stage. Click a free place of the stage. Result: the button `Jump` has the focus again, and not the button `Move`.
+3. Click the button `Move`. Result: the game gets the event of the click, and the text shows `swings 1`.
+4. Press Tab from the run bar until the button `Move` has the focus. Press Tab. Result: the button `Jump` has the focus. Press Tab again. Result: the focus leaves the stage.
+5. Find the folder of the views: the route `/__wish-requests` of the server gives it in `folders.views`. Write `nodejs/wishem/workbench-app/tests/fixtures/stage-keys/RunnerB.tsx` over `Runner.tsx` of that folder. Result: the stage shows the text only, and no note. Click the stage. Result: the stage frame has the focus, and the note `No part of the game takes the keys. An input map gives the keys to the game.` shows below the picture. Write `RunnerA.tsx` of the same folder back over `Runner.tsx`.
+6. Run the sample product of the e2e server `--input-map` after its step with an input map. Result: the behavior of #1572 stays. 18 ticks of 50 ms with the right arrow key held give `x 63.0`, the value that `tests/input-map.guide.spec.ts` asserts.
+
+Stop the server with Ctrl+C.
+
+### The stage keys as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-keys
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=input-map
+   ```
+
+   Result: `7 passed` and `3 passed`.
 
 ## What the milestone did not build
 

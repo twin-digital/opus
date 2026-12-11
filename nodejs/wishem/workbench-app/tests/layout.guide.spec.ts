@@ -193,8 +193,9 @@ test('step 2: the dock folds, keeps its height, and has handles for the keyboard
     // 3. The handle `Dock height`.
     const separator = handle(page, 'Dock height')
     const start = (await boxOf(dockFrame(page))).height
+    // A drag starts at the value of the handle, which is at least the least height.
     await drag(page, separator, 'y', -100)
-    await expect.poll(async () => (await boxOf(dockFrame(page))).height).toBeCloseTo(start + 100, 0)
+    await expect.poll(async () => (await boxOf(dockFrame(page))).height).toBeCloseTo(Math.max(start, 256) + 100, 0)
     await drag(page, separator, 'y', -2000)
     await expect.poll(async () => (await boxOf(dockFrame(page))).height).toBeCloseTo(630, 0)
     await drag(page, separator, 'y', 2000)
@@ -231,7 +232,7 @@ test('step 2: the layout survives a reload', async ({ page }) => {
     await expect(dockButton(page, 'Fold dock')).toBeVisible({ timeout: READY_MS })
     // 5. Set each part of the layout.
     const dockHandle = handle(page, 'Dock height')
-    await drag(page, dockHandle, 'y', (await boxOf(dockFrame(page))).height - 300)
+    await drag(page, dockHandle, 'y', Math.max((await boxOf(dockFrame(page))).height, 256) - 300)
     await expect.poll(async () => (await boxOf(dockFrame(page))).height).toBeCloseTo(300, 0)
     const widthHandle = handle(page, 'Panel width')
     await drag(page, widthHandle, 'x', 500 - (await valueOf(widthHandle)))
