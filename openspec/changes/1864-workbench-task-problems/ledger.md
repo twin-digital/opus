@@ -17,5 +17,5 @@ Apply of #1864. Worktree `.claude/worktrees/1864-apply`, branch `1864-apply`. Dr
 
 ## Images of box 2.3
 
-- Images: `/workspace/.agent/wishem/reports/1864/images/components-page-light.png` and `/workspace/.agent/wishem/reports/1864/images/components-page-dark.png` (880 px, rasterize.mjs). Light: pass, dark: pass.
+- Images: `/workspace/.agent/wishem/reports/1864/images/components-page-light.png` and `/workspace/.agent/wishem/reports/1864/images/components-page-dark.png` (880 px, rasterize.mjs). Light: pass, dark: pass. The Problems "Draws with" lane still crosses three chips of other relations (Minor FR-M1, no fix of the diagram).
 - The first images showed a fault in the Problems panel arrows: the chip "Reads [ports]" crossed the border of the Page boundary, and the lane of "Draws with" crossed the chip of the Settings panel. Fixed in `render.mjs`; `render.mjs` and `render.mjs --check` run again.

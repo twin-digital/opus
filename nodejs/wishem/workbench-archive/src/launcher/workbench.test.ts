@@ -34,6 +34,7 @@ describe('workbenchOptions', () => {
     const project = {
       root: '/p',
       workbenchModel: '/p/workbench/model',
+      workbenchViews: '/p/workbench/views/react',
       productModel: '/p/product/model',
       productViews: '/p/product/views/react',
       productScripts: '/p/product/scripts',
@@ -42,6 +43,7 @@ describe('workbenchOptions', () => {
     }
     expect(workbenchOptions(project, { port: 5000, hubPort: 6000 }, root)).toEqual({
       model: '/p/workbench/model',
+      views: '/p/workbench/views/react',
       product: '/p/product/model',
       productScripts: '/p/product/scripts',
       productViews: '/p/product/views/react',
@@ -50,7 +52,7 @@ describe('workbenchOptions', () => {
       port: 5000,
       hubPort: 6000,
       viewTypes: false,
-      writeViews: false,
+      writeViews: true,
       cacheDir: join('/p', '.wishem', 'vite'),
       serveFolders: [root, '/p'],
     })
@@ -58,7 +60,14 @@ describe('workbenchOptions', () => {
 
   it('leaves out productScripts when the project has none', () => {
     const options = workbenchOptions(
-      { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v', productTests: '/p/t' },
+      {
+        root: '/p',
+        workbenchModel: '/p/w',
+        workbenchViews: '/p/wv',
+        productModel: '/p/m',
+        productViews: '/p/v',
+        productTests: '/p/t',
+      },
       { port: 0, hubPort: 0 },
       root,
     )
@@ -68,7 +77,14 @@ describe('workbenchOptions', () => {
 
   it('leaves out scripts when the project has no workbench scripts', () => {
     const options = workbenchOptions(
-      { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v', productTests: '/p/t' },
+      {
+        root: '/p',
+        workbenchModel: '/p/w',
+        workbenchViews: '/p/wv',
+        productModel: '/p/m',
+        productViews: '/p/v',
+        productTests: '/p/t',
+      },
       { port: 0, hubPort: 0 },
       root,
     )
@@ -578,6 +594,20 @@ describe('the start of the workbench with pnpm', () => {
         await runWorkbenchCommand([root])
         expect(existsSync(join(root, 'product', 'tests'))).toBe(true)
         expect(lastOptions().productTests).toBe(join(root, 'product', 'tests'))
+      },
+      TEST_MS,
+    )
+
+    it(
+      'makes workbench/views/react in a project of an earlier version and gives it as views',
+      async () => {
+        const root = await earlierProject()
+        expect(existsSync(join(root, 'workbench', 'views', 'react'))).toBe(false)
+        started.options.length = 0
+        await runWorkbenchCommand([root])
+        expect(existsSync(join(root, 'workbench', 'views', 'react'))).toBe(true)
+        expect(lastOptions().views).toBe(join(root, 'workbench', 'views', 'react'))
+        expect(lastOptions().writeViews).toBe(true)
       },
       TEST_MS,
     )
