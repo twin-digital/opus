@@ -530,6 +530,53 @@ describe('Page', () => {
       expect(document.activeElement).toBe(container.querySelector('nav'))
     })
 
+    describe('after New component type', () => {
+      const newButton = () => container.querySelector<HTMLButtonElement>('[data-new-type]')
+      const back = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Back'))
+      const makeType = async (label: string) => {
+        press(newButton() ?? undefined)
+        const input = container.querySelector<HTMLInputElement>(
+          'section[aria-label="Component types"] input',
+        ) as HTMLInputElement
+        act(() => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, label)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+        press(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Create'))
+        await act(async () => {
+          await new Promise((done) => setTimeout(done, 0))
+        })
+      }
+
+      it('opens the panel of the new type and puts the focus on New component type after Back', async () => {
+        setup()
+        await makeType('Player')
+        expect(panel('Player')).not.toBeNull()
+        press(back())
+        expect(panel('Player')).toBeNull()
+        expect(document.activeElement).toBe(newButton())
+      })
+
+      it('puts the focus on the type button, not New component type, after a type of a component', () => {
+        setup()
+        selectFirst()
+        press(typeButton('Counter'))
+        press(back())
+        expect(document.activeElement).toBe(typeButton('Counter'))
+        expect(document.activeElement).not.toBe(newButton())
+      })
+
+      it('puts the focus on New component type after a new type that follows a type of a component', async () => {
+        setup()
+        selectFirst()
+        press(typeButton('Counter'))
+        press(back())
+        await makeType('Player')
+        press(back())
+        expect(document.activeElement).toBe(newButton())
+      })
+    })
+
     it('opens a type of the workbench for the select Model at Workbench (tools)', () => {
       setup()
       const trigger = (

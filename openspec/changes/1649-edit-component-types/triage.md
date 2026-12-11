@@ -12,3 +12,6 @@ T4-I1 | I | screenshots of type-panel not updated and UI check not run | escalat
 T4-M1 | M | needless braces JSX container in TypeHeader | deferred | follow-up in the minor log
 T4-M2 | M | Remove while the rename form is open drops the form with no focus move | deferred | follow-up in the minor log
 T4-M3 | M | no test for focus after Cancel on the rename form | deferred | follow-up in the minor log
+T5-M1 | M | no test for entity-list focus fallback after origin new | deferred | follow-up in the minor log
+T5-M2 | M | no test that the definition file is written for a new type | deferred | follow-up in the minor log
+T5-M3 | M | double send guarded by state not a ref | deferred | follow-up in the minor log

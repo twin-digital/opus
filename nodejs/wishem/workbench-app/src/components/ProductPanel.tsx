@@ -21,6 +21,7 @@ import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
+import { NewTypeForm, type NewType } from './NewTypeForm.js'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import { WorkbenchModelCallout } from './WorkbenchModelCallout.js'
 
@@ -100,7 +101,23 @@ export interface ProductPanelProps {
    * With a value, the label of a component type in the inspector opens that type.
    */
   onOpenType?: (component: Id, type: Id) => void
+  /**
+   * The new component type of the section `Component types`. With no value, `New component type` is disabled.
+   */
+  newType?: NewType
 }
+
+/**
+ * The section `Component types`: its heading, the button `New component type`, and the form.
+ */
+export const ComponentTypesSection = ({ newType }: { newType?: NewType }) => (
+  <section aria-label='Component types' data-component-types className='border-t border-line'>
+    <div className='px-4 py-2'>
+      <span className='font-mono text-label font-medium text-fg-muted uppercase'>Component types</span>
+    </div>
+    <NewTypeForm newType={newType} />
+  </section>
+)
 
 /**
  * The entity list, the assets section, and the inspector of a model: two columns from 768 pixels, one column below.
@@ -123,6 +140,7 @@ export const ProductPanel = ({
   fault,
   waiting = [],
   onOpenType,
+  newType,
 }: ProductPanelProps) => {
   const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
@@ -195,6 +213,7 @@ export const ProductPanel = ({
           </Field>
         </div>
         <EntityList items={items} selected={entity?.id} onSelect={onSelect} />
+        <ComponentTypesSection newType={newType} />
         <section aria-label='Assets' data-assets className='border-t border-line'>
           <AssetList
             key={source}
