@@ -380,6 +380,79 @@ describe('Menu', () => {
     await settle()
     expect(document.activeElement).toBe(itemOf('Remove'))
   })
+  describe('type-ahead', () => {
+    const openMenu = async () => {
+      drawMenu()
+      act(() => {
+        target().focus()
+      })
+      key(target(), { key: 'F10', shiftKey: true })
+      await settle()
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    }
+
+    const type = async (init: KeyboardEventInit | string) => {
+      const event = typeof init === 'string' ? { key: init } : init
+      const prevented = key(document.activeElement as Element, event)
+      await settle()
+      return prevented
+    }
+
+    it('stays on the item for a letter that only a disabled item has', async () => {
+      await openMenu()
+      expect(await type('d')).toBe(true)
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    })
+
+    it('searches again after a letter with no match', async () => {
+      await openMenu()
+      await type('d')
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Replace'))
+    })
+
+    it('matches the typed text in one burst', async () => {
+      await openMenu()
+      await type('r')
+      await type('e')
+      await type('m')
+      expect(document.activeElement).toBe(itemOf('Remove'))
+    })
+
+    it('goes through the items with a repeated letter, with a wrap', async () => {
+      await openMenu()
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Replace'))
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Remove'))
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    })
+
+    it('starts again from the focused item after the reset time', async () => {
+      await openMenu()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await type('r')
+        await type('e')
+        expect(document.activeElement).toBe(itemOf('Replace'))
+        act(() => {
+          vi.advanceTimersByTime(600)
+        })
+        await type('r')
+        expect(document.activeElement).toBe(itemOf('Remove'))
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not move for a letter with Ctrl down', async () => {
+      await openMenu()
+      await type({ key: 'r', ctrlKey: true })
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    })
+  })
+
   describe('keys in the open menu', () => {
     const drawInList = () => {
       const ancestor = vi.fn()
