@@ -10,3 +10,15 @@ Plan of #1591.
 - Ruling: a step of a page is one input; a step of another source is its run of inputs back to an input of another source (D2). #1655 decides a mark in the record. Cost if wrong: the walk of `lastStep`.
 - Ruling: a start of a product construct or a change of the packages after a hand change gives no step (D2). Cost if wrong: one rule of the walk.
 - Ruling: the button is in a bar of its own, `Changes`, below the views, from `Button` and the line tokens; no new token. The autonomous flow decides the look with no visual companion. Cost if wrong: the place of one component.
+
+## Apply
+
+Worktree: `.claude/worktrees/1591-apply`, branch `1591-apply`. Sublead run 1.
+
+| Task | State | Commit      | Notes                                                                                       |
+| ---- | ----- | ----------- | ------------------------------------------------------------------------------------------- |
+| 1    | done  | see git log | review: 0C 0I 3M deferred; undo.test.ts 20 failures also without the change (outside scope) |
+| 2    | todo  |             |                                                                                             |
+| 3    | todo  |             |                                                                                             |
+| 4    | todo  |             | UI run: not run: UI run                                                                     |
+| 5    | todo  |             |                                                                                             |
