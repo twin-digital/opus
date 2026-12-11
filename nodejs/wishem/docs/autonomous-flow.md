@@ -213,14 +213,14 @@ A task does what its issue and its plan say. Work on a task finds other things: 
 
 Correct a finding in the task only when one of these conditions is true:
 
-- The review of the task gives the finding the level Critical or Important. The task is not complete until its review approves it.
+- The review of the task gives the finding the level Critical, or the level Important and the finding blocks an outcome of the change. The task is not complete until its review approves it. A review can approve the task with an open Important finding that blocks no outcome. That finding gets a follow-up issue in `[WSH] R1 Tech Debt`.
 - The change does not do what its specification says.
 - A check of the pull request fails.
 - A later correction needs a breaking change to an interface that the task adds.
 
 One more case: the final fix wave of a change can fix a Minor finding when the finding is in a file that the change already touches and the fix takes less than about 15 minutes. A scoped re-review checks the fix, except a text-only fix (see [Reviews](flow/briefs-and-reviews.md#reviews)). The owner decided this on 2026-11-28 (#704).
 
-For each other finding, create a follow-up issue, and add it to the project. The rules are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
+For each other finding of the grade Critical or Important, create a follow-up issue, and add it to the project. A Minor finding gets no issue: the agent that finds it logs it with `minor-log.mjs` (rule R-042, see [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md#reviews)). A follow-up issue of an Important finding that blocks no outcome of the change gets the milestone `[WSH] R1 Tech Debt`, not the milestone of the feature. An Important finding that blocks an outcome is fixed in the change. The rules are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
 
 The brief of each subagent says: report each thing that is not in the scope of the task, and do not correct it. The lead agent decides which findings go into the final fix wave.
 
