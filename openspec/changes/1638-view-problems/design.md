@@ -356,7 +356,7 @@ Each step is an automated test. The results are the results after the change.
 
 ### Step 3: the workbench views keep the overlay
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/view-problems.test.ts -t "middleware"`: a request of `/src/views/AppBar.tsx` and of a `/@fs` path outside the product views folder calls `next` with no transform; a request of a failed file of the folder answers `500` and does not call `next`. Then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-views` passes with no change of a test.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/view-problems.test.ts -t "productViewsMiddleware"`: a request of `/src/views/AppBar.tsx` and of a `/@fs` path outside the product views folder calls `next` with no transform; a request of a failed file of the folder answers `500` and does not call `next`. Then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-views` passes with no change of a test.
 
 ### Step 4: the style guide
 
