@@ -1,0 +1,18 @@
+# Ledger
+
+Apply of #2003. Branch `2003-apply`, worktree `.claude/worktrees/2003-apply`. Sublead 1 starts at Task 1.
+
+UI tests: not run: UI run.
+
+## Tasks
+
+| Task | State | Commit | Notes |
+| ---- | ----- | ------ | ----- |
+| 1 | started | | |
+| 2 | open | | |
+| 3 | open | | |
+| 4 | open | | |
+| 5 | open | | |
+| 6 | open | | |
+| 7 | open | | |
+| 8 | blocked by #2002 | | do only if #2002 is on main |
