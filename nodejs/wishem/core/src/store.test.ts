@@ -2936,6 +2936,21 @@ describe('the inputs of the component types, fields, and components', () => {
       expect(send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Color' })).toBe(part)
     })
 
+    it('applies a label that another type has, and the validation warns', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Counter' })
+      expect(next.definitions[0]?.label).toBe('Counter')
+      const result = validateModel(next)
+      expect(result.ok).toBe(true)
+      expect(result.ok ? result.warnings : []).toEqual([
+        {
+          severity: 'warning',
+          message: `Component types ${COLOR} and ${COUNTER} have the same label "Counter"`,
+          path: ['definitions', 1, 'label'],
+        },
+      ])
+    })
+
     it('refuses an empty label', () => {
       const { store, part } = start(sample())
       expect(
