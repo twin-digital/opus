@@ -59,12 +59,12 @@ A new private package `@thrashplay/wishem-art-judge` in `nodejs/wishem/art-judge
 
 ### D5. The other measures
 
-- **Scale:** `scale` = the largest k from 1 to 8 where k divides width and height and each k by k block at (k·i, k·j) has one RGBA value. Set: `sameScale` = share of images with `scale == brief.pixelScale`.
+- **Scale:** `scale` = the largest k from 1 to 8 where k divides width and height and each k by k block at (k·i, k·j) has one RGBA value. An image with one opaque colour, or with width or height below 4 × k, does not count for k > `brief.pixelScale`; for such an image, `scale` is at most `brief.pixelScale`. Set: `sameScale` = share of images with `scale == brief.pixelScale`.
 - **Outline:** a boundary pixel is opaque with a 4-neighbour that is transparent or outside the canvas. `coverage` = share of boundary pixels with `L <= thresholds.outlineLightness` (default 0.35) or the colour `outline.colour`. `mode` = the most frequent boundary colour (ties: the lower `#rrggbb`). `match` = `coverage >= thresholds.outlineCoverage` (default 0.9) for `required`, `coverage < 0.5` for `none`. Set: `sameColour` = share of sprites whose `mode` is the most frequent `mode`.
 - **Contrast:** `contrast` = |mean L of the opaque sprite pixels − mean L of the background pixels|. `pass` = `contrast >= thresholds.contrast` (default 0.2). With no background image: `null`.
 - **Silhouette:** `fill` = opaque / bounding box area. `holes` = 4-connected transparent areas that do not reach the canvas edge. `isolated` = opaque pixels with no opaque 8-neighbour. `largestShare` = opaque pixels of the largest 8-connected part / opaque pixels. `oneShape` = `largestShare >= thresholds.largestShare` (default 0.95) and `isolated == 0`.
 - **Light:** centre C = mean (x, y) of opaque pixels; centre W = the same weighted by L. Vector `W − C` (y down). Length < 0.25: `flat`. Else `angle` in degrees (0 = right, 90 = down) and `match` = the angle difference to the brief direction <= 60. `top-left` is 225 degrees.
-- **Set spread:** for `colours` (distinct opaque colours), `meanL`, `coverage`, `fill`, `contrast`: `MAD / median` across sprites; with median 0, `MAD`. `spread.mean` = the mean of the five.
+- **Set spread:** for `colours` (distinct opaque colours), `meanL`, `coverage`, `fill`, `contrast`: the mean absolute deviation from the median, divided by the median, across sprites; with median 0, the mean absolute deviation. (A median absolute deviation ignores one odd sprite, so it is not used.) `spread.mean` = the mean of the five.
 
 ### D6. The judge pack and the version
 
@@ -83,7 +83,7 @@ A new private package `@thrashplay/wishem-art-judge` in `nodejs/wishem/art-judge
 
 ### D8. The model runner
 
-`createClaudeRunner({ command, timeoutMs })` runs `[...command, '-p', prompt, '--model', model, '--output-format', 'json', '--no-session-persistence', '--tools', 'Read', '--allowedTools', 'Read', '--permission-mode', 'dontAsk', '--strict-mcp-config', '--disable-slash-commands']` in a new `mkdtemp` folder that holds copies of the images, named `a.png`, `b.png`, … (blind). The prompt names those files. It reads stdout as JSON and takes `result`. It removes the folder at the end, also on a failure. `command` default `['claude']`; the environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces it with one program path. `timeoutMs` default 180000; at the limit it sends `SIGTERM`, then `SIGKILL` after 5000 ms. A start error `ENOENT` gives `ClaudeMissingError`.
+`createClaudeRunner({ command, timeoutMs, stopMs })` runs `[...command, '-p', prompt, '--model', model, '--output-format', 'json', '--no-session-persistence', '--tools', 'Read', '--allowedTools', 'Read', '--permission-mode', 'dontAsk', '--strict-mcp-config', '--disable-slash-commands']` in a new `mkdtemp` folder that holds copies of the images, named `a.png`, `b.png`, … (blind). The prompt names those files. It reads stdout as JSON and takes `result`. It removes the folder at the end, also on a failure. `command` default `['claude']`; the environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces it with one program path. `timeoutMs` default 180000; at the limit it sends `SIGTERM`, then `SIGKILL` after `stopMs` (default 5000; tests set a short value). A start error `ENOENT` gives `ClaudeMissingError`.
 
 ### D9. The rubric and the absolute scores
 
@@ -114,13 +114,13 @@ The rating R solves `Σ (score_i − 1 / (1 + 10^((r_i − R) / 400))) = 0` over
 
 ### D12. The health check and the compare
 
-`health --repeats n` (default 3) generates the ladder of the fixture brief and manifest. It runs `judge` on each level `n` times, and `measure` two times. `health.json` gives, for each level, the mean and the standard deviation of `totals.s`; `rankStability` = the mean Kendall tau between the order of the levels by `totals.s` in each repeat and the damage order; `hSpread` = 0 when the two Part H results are equal, else 1; `minDiff` = 2 × the pooled standard deviation (the square root of the mean of the variances); `judgeVersion`.
+`health --repeats n` (default 3) generates the ladder of the fixture brief and manifest. The option `--levels` (default `0,1,2,3,4`) selects the levels; the automated test uses `0,2,4` to stay short. It runs `judge` on each selected level `n` times, and `measure` two times. `health.json` gives, for each level, the mean and the standard deviation of `totals.s` and of `totals.rating`; `rankStability` = the mean Kendall tau-b between the order of the levels by `totals.s` in each repeat and the damage order (a tie of two levels counts 0); `hSpread` = 0 when the two Part H results are equal, else 1; `minDiff` = 2 × the pooled standard deviation of `totals.s` (the square root of the mean of the variances); `ratingMinDiff` = 2 × the pooled standard deviation of `totals.rating`, computed the same way; `judgeVersion`.
 
-`compare <old> <new> --health <file>`: different `judgeVersion` in any of the three files gives exit code 1. For `totals.h`, a change of 0 is `no change`; for `totals.s` and `totals.rating`, `minDiff` is the noise (for the rating, `minDiff × 10`). One line for each total: `S total: no change (+2.5, noise 4.0)` or `S total: up (+9.0, noise 4.0)`.
+`compare <old> <new> --health <file>`: different `judgeVersion` in any of the three files gives exit code 1. For `totals.h`, a change of 0 is `no change`; for `totals.s`, `minDiff` is the noise; for `totals.rating`, `ratingMinDiff` is the noise. One line for each total: `S total: no change (+2.5, noise 4.0)` or `S total: up (+9.0, noise 4.0)`.
 
 ### D13. The fake Claude command
 
-`fake/fake-claude.mjs` (in the package, not in `dist`) is a program that takes the arguments of D8. It reads the images that the prompt names, from its working folder. It computes a quality q from 0 to 1: `(1 − min(1, 5 × the mean OKLab distance of the opaque pixels to the nearest palette colour)) × (the share of pixels that are not half) × (1 − the share of orphan pixels) × max(0.2, the outline coverage)`. An orphan pixel is opaque with no 4-neighbour of the same colour. For a rubric prompt it answers each criterion as `round(4q + noise)`, with noise from −0.3 to 0.3, clamped to 0 to 4. For a pair prompt it picks the image with the higher q (`a` on equal q). The noise is from a seeded random of `FAKE_CLAUDE_SEED` (default 1) and the call count, which it keeps in the file `FAKE_CLAUDE_STATE` when that is set. `FAKE_CLAUDE_MODE=garbage` answers `not json`. It writes `{"result":"..."}` as the Claude command does.
+`fake/fake-claude.mjs` (in the package, not in `dist`) is a program that takes the arguments of D8. It reads the images that the prompt names, from its working folder. It first reduces each image by its native block scale (the scale rule of D5), so that the upscale of the render does not hide single pixels. Then it computes a quality q from 0 to 1: `(1 − min(1, 5 × the mean OKLab distance of the opaque pixels to the nearest palette colour)) × (1 − the blend share by D4) × (1 − the share of orphan pixels) × (light match by D5 ? 1 : 0.5)`. An orphan pixel is opaque with no 4-neighbour of the same colour. The blend share is the blend count divided by the opaque pixels. For a rubric prompt it answers each criterion as `round(4q + noise)`, with noise from −0.3 to 0.3, clamped to 0 to 4. For a pair prompt it picks the image with the higher q (`a` on equal q). The noise is from a seeded random of `FAKE_CLAUDE_SEED` (default 1) and the call count, which it keeps in the file `FAKE_CLAUDE_STATE` when that is set. `FAKE_CLAUDE_MODE=garbage` answers `not json`. It writes `{"result":"..."}` as the Claude command does.
 
 ### D14. The command
 
@@ -128,7 +128,7 @@ The rating R solves `Σ (score_i − 1 / (1 + 10^((r_i − R) / 400))) = 0` over
 wishem-art-judge measure --set <dir> --manifest <file> --brief <file> --out <dir>
 wishem-art-judge judge   --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]
 wishem-art-judge anchors --manifest <file> --brief <file> --out <dir>
-wishem-art-judge health  --out <dir> [--repeats n] [--samples n]
+wishem-art-judge health  --out <dir> [--repeats n] [--samples n] [--levels 0,2,4]
 wishem-art-judge compare <old result.json> <new result.json> --health <health.json>
 ```
 
@@ -215,7 +215,11 @@ export interface JudgePack {
 export const loadPack: () => Promise<{ pack: JudgePack; rubric: string; judgeVersion: string }>
 
 export type ModelRunner = (request: { prompt: string; images: readonly Uint8Array[]; model: string }) => Promise<string>
-export const createClaudeRunner: (options?: { command?: readonly string[]; timeoutMs?: number }) => ModelRunner
+export const createClaudeRunner: (options?: {
+  command?: readonly string[]
+  timeoutMs?: number
+  stopMs?: number
+}) => ModelRunner
 
 export interface Criterion {
   mean: number
@@ -256,12 +260,18 @@ export const fitRating: (comparisons: readonly { anchor: number; score: number }
 
 export interface Health {
   judgeVersion: string
-  levels: { level: number; mean: number; sd: number }[]
+  levels: { level: number; mean: number; sd: number; ratingMean: number; ratingSd: number }[]
   rankStability: number
   hSpread: 0 | 1
   minDiff: number
+  ratingMinDiff: number
 }
-export const runHealth: (input: { runner: ModelRunner; repeats: number; samples?: number }) => Promise<Health>
+export const runHealth: (input: {
+  runner: ModelRunner
+  repeats: number
+  samples?: number
+  levels?: readonly number[]
+}) => Promise<Health>
 export const compareResults: (oldResult: JudgeResult, newResult: JudgeResult, health: Health) => string[]
 export const kendallTau: (a: readonly number[], b: readonly number[]) => number
 
@@ -300,7 +310,7 @@ classDiagram
   class SlotResult { name; floors; palette; grid; size; scale; outline; contrast; silhouette; light }
   class RubricScore { criteria; total; valid }
   class Comparison { level; round; answers; score }
-  class Health { levels; rankStability; hSpread; minDiff }
+  class Health { levels; rankStability; hSpread; minDiff; ratingMinDiff }
 ```
 
 ## Sequence
@@ -391,13 +401,13 @@ J="node $PKG/bin/wishem-art-judge.js"; IN="--manifest $PKG/fixtures/asset-slots.
 5. Hand edit: `cp -r $AJ/ladder/level-0 $AJ/edit && cp $AJ/edit/lives-icon.png $AJ/edit/player-ship.png && $J measure --set $AJ/edit $IN --out $AJ/m0c` → `floors fail (size: 1 slot)`. In `$AJ/m0c/result.json`, `player-ship` has the size 8 x 8 and the expected 16 x 16. Each other slot is equal to the slot of `$AJ/m0/result.json`.
 6. Open `$AJ/m0/sheet.png` → 9 sprite cells on the star field, with sharp pixels.
 7. `WISHEM_ART_JUDGE_CLAUDE=$FAKE $J judge --set $AJ/ladder/level-0 $IN --samples 3 --out $AJ/j1` → exit 0. `result.json` has `s.sprites` with a `mean` and an `sd` for each criterion, a `totals.s`, and a `totals.rating` of at least 1750.
-8. `WISHEM_ART_JUDGE_CLAUDE=$FAKE $J health --repeats 3 --samples 3 --out $AJ/health` → `health.json` with `rankStability` of at least 0.8, `hSpread` 0, and a `minDiff` more than 0.
+8. `WISHEM_ART_JUDGE_CLAUDE=$FAKE $J health --repeats 3 --samples 3 --out $AJ/health` → `health.json` with `rankStability` of at least 0.8, `hSpread` 0, a `minDiff` more than 0, and a `ratingMinDiff` more than 0.
 9. `FAKE_CLAUDE_SEED=2 WISHEM_ART_JUDGE_CLAUDE=$FAKE $J judge --set $AJ/ladder/level-0 $IN --samples 3 --out $AJ/j2 && $J compare $AJ/j1/result.json $AJ/j2/result.json --health $AJ/health/health.json` → the line `H total: no change (+0.00)`, and a line `S total:` with `no change` when the change is below `minDiff`.
 10. `PATH=$(dirname $(command -v node)):/usr/bin:/bin $J judge --set $AJ/ladder/level-0 $IN --out $AJ/none` (no `claude` on the path) → exit 1, the install message, and no `$AJ/none/result.json`.
 11. Real model: `$J judge --set $AJ/ladder/level-0 $IN --samples 2 --no-pairwise --out $AJ/real` → exit 0. Each criterion has a `mean` and an `sd`, and `s.errors` is empty. Record the time and the `judgeVersion`.
 12. Placeholder art of #2002 (Task 8): `$J measure --set <assets folder of the fresh copy> --manifest <asset-slots.json of the fresh copy> --brief $PKG/fixtures/brief.json --out $AJ/placeholder` → `floors fail`, with the palette floor failed for each slot whose flat colour is not in the brief palette. Task 8 writes the exact paths here.
 
-Steps 2 to 5 and 7 to 10 are also automated tests in the package (`src/cli.test.ts`), with real processes of the built command and of the fake. Steps 11 and 12 need a logged-in Claude command and #2002, so they are not in CI.
+Steps 2 to 5, 7, 9, and 10 are also automated tests in `src/cli.test.ts`, and step 8 is an automated test in `src/cli.health.test.ts` with `--repeats 2 --samples 2 --levels 0,2,4`. Each uses real processes of the built command and of the fake. The expected times (one fake process takes about 100 ms): steps 2 to 5 about 3 s, test timeout 15 s; step 7 about 6 s, timeout 30 s; step 9 about 12 s, timeout 45 s; step 10 about 1 s, timeout 10 s; step 8 (the short form) about 25 s, timeout 90 s. Each wait for a child process has a limit of 80 % of its test timeout, and the test kills the process group of each child at the end. Steps 11 and 12 need a logged-in Claude command and #2002, so they are not in CI.
 
 ## Other work and open bugs
 

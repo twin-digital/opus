@@ -34,5 +34,6 @@ None.
 - New package `nodejs/wishem/art-judge` (private). It uses `fast-png` from the catalog.
 - `nodejs/wishem/docs-check`: the new package is a development dependency, and the dependency test of the launcher names it as a tool.
 - `nodejs/wishem/docs/architecture/README.md` and `render.mjs`: the package dependency view shows the new package in the layer "Checks and releases".
+- The root `README.md` (the package list of `pnpm update-readme`) and `nodejs/wishem/CLAUDE.md` (the package list) name the new package.
 - No change of a container of Wishem, of a store schema, or of the launcher `@thrashplay/wishem`.
 - Task 8 (the run on the placeholder art) needs #2002, which makes the manifest `asset-slots.json` and the placeholder art.

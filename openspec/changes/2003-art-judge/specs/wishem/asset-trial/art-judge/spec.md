@@ -67,7 +67,7 @@ For each slot, Part H SHALL compare the width and height of the image with the s
 
 ### Requirement: The scale measure
 
-For each image, Part H SHALL find the native pixel scale: the largest block size from 1 to 8 on which the image is constant, aligned at the top-left corner. The set measure SHALL give the share of images whose scale equals the pixel scale of the brief.
+For each image, Part H SHALL find the native pixel scale: the largest block size from 1 to 8 on which the image is constant, aligned at the top-left corner. An image with one opaque colour, or with a width or height below 4 times a block size, SHALL NOT count for that block size when it is more than the brief pixel scale. The set measure SHALL give the share of images whose scale equals the pixel scale of the brief.
 
 #### Scenario: One image upscaled
 
@@ -117,7 +117,7 @@ For each sprite, Part H SHALL give the angle of the vector from the centre of it
 
 ### Requirement: The set spread
 
-Part H SHALL give, for each numeric sprite measure, the robust spread across the sprites of the set: the median absolute deviation divided by the median. A consistent set SHALL have a small spread.
+Part H SHALL give, for each numeric sprite measure, the spread across the sprites of the set: the mean absolute deviation from the median, divided by the median (with median 0: the mean absolute deviation). A consistent set SHALL have a small spread.
 
 #### Scenario: A set with one odd sprite
 
@@ -163,7 +163,7 @@ The `judge` command SHALL ask the model to score each sprite and the set against
 #### Scenario: Five samples
 
 - **WHEN** the judge pack has 5 samples and the model gives the scores 2, 3, 3, 3, 4 for one criterion
-- **THEN** the result gives the mean 3 and the standard deviation 0.71 for that criterion
+- **THEN** the result gives the mean 3 and the population standard deviation 0.63 for that criterion
 
 #### Scenario: An answer that is not a score
 
@@ -204,12 +204,12 @@ The `anchors` command SHALL generate the ladder from the brief and the manifest:
 
 ### Requirement: The health check
 
-The `health` command SHALL score the generated reference sets a number of times. It SHALL report, for each set, the repeat spread of the total; the rank stability (the mean Kendall tau between the order of each repeat and the known damage order); the Part H repeat spread, which SHALL be 0; and the smallest difference that counts (two times the pooled repeat standard deviation).
+The `health` command SHALL score the generated reference sets a number of times. It SHALL report the repeat spread of the S total and of the rating for each set, the rank stability (the mean Kendall tau between each repeat order and the damage order), the Part H repeat spread (which SHALL be 0), and the smallest difference that counts for the S total and for the rating (each two times its pooled repeat standard deviation).
 
 #### Scenario: A stable judge
 
 - **WHEN** the model always orders the reference sets by their damage
-- **THEN** the rank stability is 1 and `health.json` gives the smallest difference that counts
+- **THEN** the rank stability is 1, and `health.json` gives the smallest difference that counts for the S total and for the rating
 
 ### Requirement: The compare reports no change below the noise
 
