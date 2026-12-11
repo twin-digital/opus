@@ -9,3 +9,8 @@ Apply of #1864. Worktree `.claude/worktrees/1864-apply`, branch `1864-apply`. Dr
   - 2.1 failing run on the code before Task 1 (product files of 027fc2eba reverted, fixed test): `1 failed` (expected row "The task of the workbench script Trim failed: ..." not found in the Problems table).
   - 2.2 five runs of `tasks.cycle.guide.spec.ts` on the PR code: `1 passed (4.1s)`, `1 passed (4.0s)`, `1 passed (4.0s)`, `1 passed (4.1s)`, `1 passed (4.2s)`.
   - 2.3: the images of the page component diagram were not looked at (no SVG converter); `render.mjs --check` and `docs-check` pass.
+
+## Gate run 1
+
+- Guide test, project `tasks`: the failing run with `workbenchTaskRows` broken on purpose (restored after): `1 failed` (row not found). 5 runs with no CI: `1 passed (4.2s)`, `(4.3s)`, `(4.3s)`, `(4.2s)`, `(4.3s)`; test time 3.5 s to 3.7 s, far below the limit of 420 s. 1 run with `CI=1`: `1 passed`.
+- Not done: the light and dark images of the page component diagram (T2-M2), no SVG viewer.

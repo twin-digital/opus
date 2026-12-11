@@ -10,10 +10,10 @@ Files: `update`: `src/tasks.ts` (`TASK_STOPPED` in place of `STOPPED`), `src/ind
 
 Interfaces: produces `TASK_STOPPED` (update) and `workbenchTaskRows` (workbench-app); `useProblems` keeps its signature (Task 2 sees the row in the browser).
 
-- [ ] 1.1 Write `workbench-task-problems.test.ts` first: a failed entry with a cycle error (the row of "Examples"), a failed entry with no error, a failed entry with an empty script, a stopped entry (`TASK_STOPPED`), the statuses `working`, `idle`, and `interrupted`, an idle entry with a `cycle`, two failed entries in code-point order of the IDs, and `undefined`, a number, and an entry that is not an object. Show the failing run.
-- [ ] 1.2 Export `TASK_STOPPED` from `update` (D5) and implement `workbenchTaskRows` (D1). Verify the test of 1.1 passes and the tests of `update` pass.
-- [ ] 1.3 Write the tests of `useProblems` and of `Page` first (the row joins the list after the keys of the part `problems`; the list keeps its identity while the parts `problems` and `tasks` do not change; the panel shows the row and the tab shows `1 error`; scenario "The next run of the task": the entry of the failed task becomes `idle`, then the row leaves the panel and the tab counts one error less). Show the failing run, then change `useProblems` (D4). Verify the tests pass.
-- [ ] 1.4 Run lint, the type check, and the tests of `@thrashplay/wishem-update` and `@thrashplay/wishem-workbench-app` (one package for each command), and Prettier on the changed files. Add the two changesets. Verify each command ends with exit code 0.
+- [x] 1.1 Write `workbench-task-problems.test.ts` first: a failed entry with a cycle error (the row of "Examples"), a failed entry with no error, a failed entry with an empty script, a stopped entry (`TASK_STOPPED`), the statuses `working`, `idle`, and `interrupted`, an idle entry with a `cycle`, two failed entries in code-point order of the IDs, and `undefined`, a number, and an entry that is not an object. Show the failing run.
+- [x] 1.2 Export `TASK_STOPPED` from `update` (D5) and implement `workbenchTaskRows` (D1). Verify the test of 1.1 passes and the tests of `update` pass.
+- [x] 1.3 Write the tests of `useProblems` and of `Page` first (the row joins the list after the keys of the part `problems`; the list keeps its identity while the parts `problems` and `tasks` do not change; the panel shows the row and the tab shows `1 error`; scenario "The next run of the task": the entry of the failed task becomes `idle`, then the row leaves the panel and the tab counts one error less). Show the failing run, then change `useProblems` (D4). Verify the tests pass.
+- [x] 1.4 Run lint, the type check, and the tests of `@thrashplay/wishem-update` and `@thrashplay/wishem-workbench-app` (one package for each command), and Prettier on the changed files. Add the two changesets. Verify each command ends with exit code 0.
 
 ## Task 2: The browser step and the documents
 
