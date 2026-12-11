@@ -130,7 +130,7 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   const colorBefore = (await stageColor(page).getAttribute('aria-label')) ?? ''
   expect(colorBefore).toMatch(/^Color #/)
   expect(colorBefore).not.toBe(`Color ${COLOR_FLICKER}`)
-  await page.getByRole('button', { name: /Counter, Color/ }).click()
+  await page.getByRole('button', { name: /^Counter, Color/ }).click()
   await send(page, 'make the color fill flicker')
   await expect(lastTurn(page)).toContainText('The color fill flickers.')
   await expect(

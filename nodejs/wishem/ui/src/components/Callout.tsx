@@ -33,9 +33,11 @@ const variantClass: Record<Status, { box: string; title: string }> = {
 
 /**
  * A status message with an optional bold title before the content.
+ * A `danger` callout has the attribute `data-shown-error`, which marks an error that the page shows.
  */
 export const Callout = ({ variant, title, children, fill = false }: CalloutProps) => (
   <div
+    {...(variant === 'danger' ? { 'data-shown-error': '' } : {})}
     className={`${fill ? 'flex min-h-0 flex-col ' : ''}rounded-md border border-s-[3px] px-3 py-2 break-words text-fg ${variantClass[variant].box}`}
   >
     {title !== undefined && title !== '' && (

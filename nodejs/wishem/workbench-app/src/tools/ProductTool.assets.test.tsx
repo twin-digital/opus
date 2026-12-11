@@ -1,5 +1,5 @@
-import type { Model } from '@thrashplay/wishem-core'
-import { createStore, storeInputs } from '@thrashplay/wishem-core'
+import type { ByteEntry, Model } from '@thrashplay/wishem-core'
+import { byteIndexInputs, createByteIndex, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import {
   IMAGE_BYTES_FIELD,
@@ -10,7 +10,7 @@ import {
 } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProductTool } from './ProductTool.js'
 import type { PagePort } from './page-port.js'
 import { pressElement } from '../test/press.js'
@@ -186,7 +186,7 @@ describe('ProductTool, the assets section', () => {
     const { output, other } = setup()
     draw(portOf(output, urlOf))
     act(() => {
-      container.querySelector<HTMLButtonElement>('nav button')?.click()
+      container.querySelector<HTMLButtonElement>('nav li button')?.click()
     })
     expect(container.querySelector('nav [aria-current="true"]')).not.toBeNull()
     const item = entries()[0]
@@ -198,5 +198,218 @@ describe('ProductTool, the assets section', () => {
     await send(other, storeInputs('product').removeEntity(SPRITE_ENTITY))
     expect(container.querySelector('nav [aria-current="true"]')).toBeNull()
     expect(document.activeElement).toBe(item)
+  })
+})
+
+describe('ProductTool, the selection of an asset', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  const RING: ByteEntry = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+  const WIDE: ByteEntry = { mediaType: 'image/png', size: 70, width: 3, height: 1 }
+  const H3 = `sha256-${'3'.repeat(64)}`
+  const model: Model = {
+    definitions,
+    assets: [imageAsset(ASSET_1, H1), imageAsset(ASSET_2, H2)],
+    entities: [{ id: SPRITE_ENTITY, enabled: true, components: [spriteComponent] }],
+  }
+  const workbench: Model = { definitions, assets: [imageAsset(STORE_ASSET, H3)], entities: [] }
+
+  beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+  })
+
+  const setup = (bytes: Record<string, ByteEntry> = {}) => {
+    const hub: Hub = createHub({
+      subsystems: [
+        createByteIndex({ id: 'bytes', entries: { [H3]: RING } }),
+        createByteIndex({ id: 'product-bytes', entries: bytes }),
+        createStore({ model: workbench }),
+        createStore({ id: 'product', model }),
+      ],
+    })
+    hub.start()
+    const output = hub.attach({ id: 'screen', kind: 'output' })
+    const input = hub.attach({ id: 'screen-input', kind: 'input' })
+    const other = hub.attach({ id: 'other', kind: 'input' })
+    return { hub, output, input, other }
+  }
+  const draw = (output: Port, input: Port | undefined, onSelection?: (selection: readonly string[]) => void) => {
+    act(() => {
+      root.render(
+        <ProductTool
+          port={{ read: output.read, subscribe: output.subscribe, bytesUrl: urlOf }}
+          input={input}
+          stage={STAGE_OFF}
+          onSelection={onSelection}
+        />,
+      )
+    })
+  }
+  const options = () => Array.from(container.querySelectorAll<HTMLElement>('[data-assets] [role="option"]'))
+  const entityItems = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav li button'))
+  const facts = () => container.querySelector('dl')?.textContent
+  const checkbox = (name: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)
+  const choose = (name: string) => {
+    const label = Array.from(container.querySelectorAll('label')).find((candidate) => candidate.textContent === 'Model')
+    pressElement(label?.control as HTMLButtonElement)
+    pressElement(
+      Array.from(document.querySelectorAll('[role="option"]')).find((option) => option.textContent === name) as Element,
+    )
+  }
+  const submit = async (port: Port, change: Parameters<Port['submit']>[0]) => {
+    await act(async () => {
+      expect(await port.submit(change)).toMatchObject({ ok: true })
+    })
+  }
+
+  it('holds one selection: an asset replaces an entity, and an entity replaces an asset', () => {
+    const { output, input } = setup()
+    draw(output, input)
+    act(() => {
+      entityItems()[0]?.click()
+    })
+    expect(entityItems()[0]?.getAttribute('aria-current')).toBe('true')
+    pressElement(options()[1])
+    expect(entityItems()[0]?.getAttribute('aria-current')).toBeNull()
+    expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['false', 'true'])
+    expect(container.querySelector('input[aria-label="Asset enabled"]')).not.toBeNull()
+    act(() => {
+      entityItems()[0]?.click()
+    })
+    expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['false', 'false'])
+    expect(entityItems()[0]?.getAttribute('aria-current')).toBe('true')
+    expect(container.querySelector('input[aria-label="Entity enabled"]')).not.toBeNull()
+  })
+
+  it('reports the selection of an entity, and an empty selection for an asset', () => {
+    const { output, input } = setup()
+    const onSelection = vi.fn<(selection: readonly string[]) => void>()
+    draw(output, input, onSelection)
+    act(() => {
+      entityItems()[0]?.click()
+    })
+    expect(onSelection.mock.calls.at(-1)?.[0]).toEqual([`product:${SPRITE_ENTITY}`])
+    pressElement(options()[0])
+    expect(onSelection.mock.calls.at(-1)?.[0]).toEqual([])
+  })
+
+  it('clears the selection of an asset with a change of the select Model', () => {
+    const { output, input } = setup()
+    draw(output, input)
+    pressElement(options()[0])
+    expect(checkbox('Asset enabled')).not.toBeNull()
+    choose('Workbench (tools)')
+    expect(checkbox('Asset enabled')).toBeNull()
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
+    expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['false'])
+  })
+
+  it('clears the selection of a removed asset and moves the focus to the asset list', async () => {
+    const { output, input, other } = setup()
+    draw(output, input)
+    pressElement(options()[1])
+    const field = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="text"]')).find(
+      (element) => element.labels?.[0]?.textContent === 'bytes',
+    )
+    act(() => {
+      field?.focus()
+    })
+    expect(document.activeElement).toBe(field)
+    await submit(other, storeInputs('product').removeAsset(ASSET_2))
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
+    expect(options()).toHaveLength(1)
+    expect(document.activeElement).toBe(options()[0])
+  })
+
+  it('does not move the focus when the focus is not in the inspector', async () => {
+    const { output, input, other } = setup()
+    draw(output, input)
+    pressElement(options()[1])
+    act(() => {
+      entityItems()[0]?.focus()
+    })
+    await submit(other, storeInputs('product').removeAsset(ASSET_2))
+    expect(document.activeElement).toBe(entityItems()[0])
+  })
+
+  it('shows unknown, then the facts of a late entry of product-bytes with no reload', async () => {
+    const { output, input, other } = setup()
+    draw(output, input)
+    pressElement(options()[0])
+    expect(facts()).toContain('unknown')
+    await submit(other, byteIndexInputs('product-bytes').add({ hash: H1, ...RING }))
+    expect(facts()).toContain('image/png')
+    expect(facts()).toContain('2 \u00d7 2 px')
+    expect(facts()).toContain('1 use')
+  })
+
+  it('keeps the facts when an entry of a different hash is added', async () => {
+    const { output, input, other } = setup({ [H1]: RING })
+    draw(output, input)
+    pressElement(options()[0])
+    const before = facts()
+    expect(before).toContain('2 \u00d7 2 px')
+    await submit(other, byteIndexInputs('product-bytes').add({ hash: H2, ...WIDE }))
+    expect(facts()).toBe(before)
+  })
+
+  it('reads the entry of the part bytes for the model Workbench', () => {
+    const { output, input } = setup({ [H3]: WIDE })
+    draw(output, input)
+    choose('Workbench (tools)')
+    pressElement(options()[0])
+    expect(facts()).toContain('2 \u00d7 2 px')
+    expect(facts()).toContain('0 uses')
+  })
+
+  it('sends one product/set-asset-enabled for the check box Asset enabled', async () => {
+    const { hub, output, input } = setup()
+    draw(output, input)
+    pressElement(options()[1])
+    await act(async () => {
+      checkbox('Asset enabled')?.click()
+      await new Promise((done) => setTimeout(done, 0))
+    })
+    expect(hub.record()).toHaveLength(1)
+    expect(hub.record()[0]).toMatchObject({
+      type: 'product/set-asset-enabled',
+      source: 'screen-input',
+      payload: { asset: ASSET_2, enabled: false },
+    })
+    expect(options()[1]?.textContent).toContain('Disabled')
+  })
+
+  it('sends one store/set-asset-enabled for the model Workbench', async () => {
+    const { hub, output, input } = setup()
+    draw(output, input)
+    choose('Workbench (tools)')
+    pressElement(options()[0])
+    await act(async () => {
+      checkbox('Asset enabled')?.click()
+      await new Promise((done) => setTimeout(done, 0))
+    })
+    expect(hub.record()).toHaveLength(1)
+    expect(hub.record()[0]).toMatchObject({
+      type: 'store/set-asset-enabled',
+      payload: { asset: STORE_ASSET, enabled: false },
+    })
+  })
+
+  it('disables the check box Asset enabled with no input port', () => {
+    const { output } = setup()
+    draw(output, undefined)
+    pressElement(options()[0])
+    expect(checkbox('Asset enabled')?.disabled).toBe(true)
   })
 })

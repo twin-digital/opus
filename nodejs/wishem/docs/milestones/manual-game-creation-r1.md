@@ -249,6 +249,36 @@ Stop the server with Ctrl+C.
 
    Result: `2 passed`.
 
+## The stage takes the keys with no input map
+
+Start the e2e server on a free port. The server makes its own folders and removes them when it stops. The product has no input map. Its view has the buttons `Move` and `Jump`.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-keys --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port.
+
+1. Press Run. Click a free place of the stage, inside the border and outside the picture. Press the right arrow key. Result: the button `Move` has the focus, the text shows `move 1,0`, and the stage shows the focus look. The text `x` grows while the key is held.
+2. Click the button `Jump`. Click the wish box. Result: the focus look leaves the stage. Click a free place of the stage. Result: the button `Jump` has the focus again, and not the button `Move`.
+3. Click the button `Move`. Result: the game gets the event of the click, and the text shows `swings 1`.
+4. Press Tab from the run bar until the button `Move` has the focus. Press Tab. Result: the button `Jump` has the focus. Press Tab again. Result: the focus leaves the stage.
+5. Find the folder of the views: the route `/__wish-requests` of the server gives it in `folders.views`. Write `nodejs/wishem/workbench-app/tests/fixtures/stage-keys/RunnerB.tsx` over `Runner.tsx` of that folder. Result: the stage shows the text only, and no note. Click the stage. Result: the stage frame has the focus, and the note `No part of the game takes the keys. An input map gives the keys to the game.` shows below the picture. Write `RunnerA.tsx` of the same folder back over `Runner.tsx`.
+6. Run the sample product of the e2e server `--input-map` after its step with an input map. Result: the behavior of #1572 stays. 18 ticks of 50 ms with the right arrow key held give `x 63.0`, the value that `tests/input-map.guide.spec.ts` asserts.
+
+Stop the server with Ctrl+C.
+
+### The stage keys as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-keys
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=input-map
+   ```
+
+   Result: `7 passed` and `3 passed`.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).

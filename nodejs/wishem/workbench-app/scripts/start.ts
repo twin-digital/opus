@@ -1,6 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--product-tests <folder>] [--project <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
+//   [--sessions <folder>]
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
@@ -9,9 +10,11 @@ import type { Duplex } from 'node:stream'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
+  AGENT_RUNNER_ID,
   attachAgent,
   createClaudeAdapter,
   createWishList,
+  isWishId,
   startToolServer,
   type AgentAdapter,
   type AgentRunner,
@@ -56,6 +59,7 @@ import {
 import {
   CODE_ID,
   PRODUCT_BYTES_ID,
+  PRODUCT_FILES_ID,
   PRODUCT_ID,
   repairCodeFolders,
   startConstruct,
@@ -69,6 +73,7 @@ import {
 } from '@thrashplay/wishem-host-nodejs'
 import { createSecretStore, SecretStoreError, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
+import { createSessionLog, type SessionLog } from '@thrashplay/wishem-host-nodejs/session-log'
 import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
@@ -76,9 +81,12 @@ import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/fo
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
+import { attachSessionLog } from './session/attach.ts'
+import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
 import { secretsPlugin } from './secret-routes.ts'
+import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from './view-files.ts'
@@ -216,6 +224,10 @@ export interface WorkbenchOptions {
    */
   cacheDir?: string
   /**
+   * The folder of the session logs. The start writes one file `<session id>.jsonl` for the run. Default: no session log.
+   */
+  sessions?: string
+  /**
    * More folders that the page server can serve. Default: none.
    */
   serveFolders?: readonly string[]
@@ -339,6 +351,16 @@ const SIDECAR_SUFFIX = '.view.json'
 const VIEW_SUFFIX = '.tsx'
 const TEST_VIEW_SUFFIX = '.test.tsx'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
+const PAGE_INPUT_ID = /^page-[0-9a-f]{16}-input$/
+
+/**
+ * The sources of the inputs: the input port of the page (`hub-client.ts`), the storage of the product folder, and the agent.
+ */
+const SESSION_ROLES: SourceRoles = {
+  isPage: (source) => PAGE_INPUT_ID.test(source),
+  isProductStorage: (source) => source === PRODUCT_FILES_ID,
+  isAgent: (source) => source === AGENT_RUNNER_ID || isWishId(source),
+}
 
 /**
  * Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used.
@@ -1115,8 +1137,35 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       }
     )
 
+  // The session log attaches after `workbench at` and the first asset scan of each mounted store.
+  const mountedStores = product === undefined ? ['store'] : ['store', 'product']
+  const firstScans = new Set<string>()
+  const sessionState: { log?: SessionLog; printed: boolean; detach?: () => void } = { printed: false }
+  const attachSessionWhenReady = () => {
+    const sessionLog = sessionState.log
+    if (
+      sessionLog === undefined ||
+      !sessionState.printed ||
+      sessionState.detach !== undefined ||
+      !mountedStores.every((store) => firstScans.has(store))
+    ) {
+      return
+    }
+    sessionState.detach = attachSessionLog(
+      construct.hub.attach({ id: 'session-log', kind: 'output' }),
+      sessionLog,
+      SESSION_ROLES,
+      log,
+    )
+  }
+  const onAssetScan = (store: string, scan: AssetScan) => {
+    firstScans.add(store)
+    attachSessionWhenReady()
+    options.onAssetScan?.(store, scan)
+  }
+
   const started: { packageStorage?: Construct['packageStorage'] } = {}
-  let construct
+  let construct: Construct
   try {
     construct = await startConstruct({
       folder: model,
@@ -1135,7 +1184,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
       ],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
-      ...(options.onAssetScan === undefined ? {} : { onAssetScan: options.onAssetScan }),
+      onAssetScan,
       ...(options.onAssetWrite === undefined ? {} : { onAssetWrite: options.onAssetWrite }),
       ...(scriptHost === undefined ?
         {}
@@ -1328,6 +1377,16 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  if (options.sessions !== undefined) {
+    try {
+      sessionState.log = createSessionLog({ folder: resolve(options.sessions), log })
+    } catch (error) {
+      log(
+        `wishem: the session log cannot be written (${errorMessage(error)}). The workbench goes on with no session log.`,
+      )
+    }
+  }
+
   const allowedFolders =
     productViews === undefined && projectViews === undefined && serveFolders.length === 0 ?
       undefined
@@ -1375,6 +1434,14 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
+          ...(sessionState.log === undefined ?
+            []
+          : [
+              sessionPlugin(sessionState.log, {
+                pageOrigin: () =>
+                  `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+              }),
+            ]),
         ],
         ...(productViews === undefined && projectViews === undefined ?
           {}
@@ -1416,6 +1483,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   log(`wishem: tool server at ${tools.url}`)
   log(`wishem: secret store at ${secretStore.file}`)
   log(`wishem: workbench at ${pageUrl}`)
+  sessionState.printed = true
+  attachSessionWhenReady()
 
   const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log }) : undefined
 
@@ -1426,6 +1495,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     hub: construct.hub,
     fatal,
     close: async () => {
+      sessionState.detach?.()
       try {
         try {
           await keeper?.stop()
@@ -1549,6 +1619,7 @@ export const OPTION_SPEC = {
   'no-view-types': { type: 'boolean' },
   scripts: { type: 'string' },
   'no-scripts': { type: 'boolean' },
+  sessions: { type: 'string' },
 } as const
 
 type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
@@ -1558,19 +1629,45 @@ type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
  */
 export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   const text = (
-    name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'project' | 'views' | 'scripts',
+    name:
+      | 'model'
+      | 'product'
+      | 'product-scripts'
+      | 'product-views'
+      | 'product-tests'
+      | 'project'
+      | 'views'
+      | 'scripts'
+      | 'sessions',
   ) => {
     const value = values[name]
     return typeof value === 'string' ? value : undefined
   }
-  for (const name of ['product', 'product-views', 'product-scripts', 'product-tests', 'project', 'scripts'] as const) {
+  for (const name of [
+    'product',
+    'product-views',
+    'product-scripts',
+    'product-tests',
+    'project',
+    'scripts',
+    'sessions',
+  ] as const) {
     if (text(name) === '') {
       throw new Error(`--${name} must be a folder`)
     }
   }
   const base = process.env.INIT_CWD ?? process.cwd()
   const path = (
-    name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'project' | 'views' | 'scripts',
+    name:
+      | 'model'
+      | 'product'
+      | 'product-scripts'
+      | 'product-views'
+      | 'product-tests'
+      | 'project'
+      | 'views'
+      | 'scripts'
+      | 'sessions',
   ) => {
     const value = text(name)
     // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
@@ -1594,6 +1691,7 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
     viewTypes: values['no-view-types'] !== true,
     scripts: path('scripts'),
     noScripts: values['no-scripts'] === true,
+    sessions: path('sessions'),
   }
 }
 

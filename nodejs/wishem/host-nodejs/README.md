@@ -169,6 +169,19 @@ The product folder has the same form as the model folder. The construct mounts i
 - The product folder and the model folder must be different folders. A product folder inside the model folder is permitted.
 - Each problem and each warning of a file of the product folder names the absolute path of the file. Each other line about the product starts with `wishem: product: `, for example `wishem: product: the last correct model stays`.
 
+## The session log
+
+The session log is one file of lines of JSON for each run of the workbench. The subpath `@thrashplay/wishem-host-nodejs/session-log` exports `createSessionLog`, `sessionId`, `parseSessionLine`, `listSessions`, `summarizeSession`, `formatSummary`, `ACTION_KINDS`, and the types `Action`, `ActionKind`, `ActionLine`, `SessionLine`, `SessionStartLine`, `SessionLog`, `SessionLogOptions`, and `SessionSummary`.
+
+```ts
+import { createSessionLog, formatSummary, summarizeSession } from '@thrashplay/wishem-host-nodejs/session-log'
+
+const log = createSessionLog({ folder: '.wishem/sessions' }) // writes <id>.jsonl with the session-start line
+log.append({ kind: 'undo', seq: 12 }) // one line with the time of now
+```
+
+A failed write prints one line and stops the log. The workbench goes on. `summarizeSession` skips a line that is not correct and counts it in `skipped`.
+
 ## The secret store
 
 The secret store is one file of the user, outside each project. It holds the values of the secrets by name. The subpath `@thrashplay/wishem-host-nodejs/secret-store` exports `createSecretStore`, `secretStoreFile`, `secretValueProblem`, `userSecretReader`, `SecretStoreError`, and the types `SecretStore` and `SecretStoreOptions`.
