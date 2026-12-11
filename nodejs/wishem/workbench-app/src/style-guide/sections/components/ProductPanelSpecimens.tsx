@@ -19,6 +19,7 @@ import {
   type ComponentOptionGroup,
   type ReferenceOption,
 } from '../../../components/FieldRow.js'
+import { ListFilter } from '../../../components/ListFilter.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
@@ -271,6 +272,18 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, script waits'>
       <div className='w-[288px]'>
         <EntityList items={scriptWaitItems} onSelect={select} />
+      </div>
+    </Specimen>
+    <Specimen label='List filter, empty'>
+      <div className='w-[288px]'>
+        <ListFilter label='Filter entities' value='' onChange={select} status='' />
+      </div>
+    </Specimen>
+    <Specimen label='List filter, text'>
+      <div className='w-[288px]'>
+        <Forced state='focus' testId='list-filter-focus'>
+          <ListFilter label='Filter entities' value='coin' onChange={select} status='3 of 30 entities shown' />
+        </Forced>
       </div>
     </Specimen>
     <Specimen label='Field row, string'>

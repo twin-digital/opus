@@ -539,6 +539,22 @@ test.describe('components section', only(IN_TEST), () => {
       expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
     })
 
+    test(`${id}: the specimens of the list filter show the box, and the button Clear filter only with text`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const empty = specimen(page, id, 'List filter, empty')
+      await expect(empty.getByRole('searchbox', { name: 'Filter entities' })).toHaveAttribute(
+        'placeholder',
+        'Filter entities',
+      )
+      await expect(empty.getByRole('button', { name: 'Clear filter' })).toHaveCount(0)
+      const text = specimen(page, id, 'List filter, text')
+      await expect(text.getByRole('searchbox', { name: 'Filter entities' })).toHaveValue('coin')
+      await expect(text.getByRole('button', { name: 'Clear filter' })).toBeVisible()
+      await expect(text.getByRole('status')).toHaveText('3 of 30 entities shown')
+    })
+
     test(`${id}: the specimen of a valid component reference shows its owner as the asset text`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const target = specimen(page, id, 'Field row, component').getByRole('combobox', { name: 'target' })
