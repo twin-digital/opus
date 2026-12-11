@@ -145,5 +145,5 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 
 ## Wake and crons
 
-- At each session start, create again one cron with CronCreate: a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, does each item (skip 'For the concierge only'), then runs `due.mjs done <id>`. The heartbeat ends with a dispatch into each free slot (`dispatch-check.mjs` first).
+- At each session start, create again one cron with CronCreate: a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, does each item (skip 'For the concierge only'), then runs `due.mjs done <id>` (for `board-sync`, add `--step2 <text>`: the result of step 2). The heartbeat ends with a dispatch into each free slot (`dispatch-check.mjs` first).
 - Do not end a turn unless a cron, a ScheduleWakeup, or a running background job will wake you.

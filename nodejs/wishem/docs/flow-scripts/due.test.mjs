@@ -206,6 +206,7 @@ test('done board-sync needs the step-2 result and records it', () => {
   assert.equal(missing.code, 1)
   assert.match(missing.err, /board-sync needs the step-2 result: --step2 <text>/)
   assert.equal(due(dir, 'done', 'board-sync', '--step2', '  ').code, 1)
+  assert.equal(due(dir, 'done', 'board-sync', '--step2', '--by', 'lead').code, 1)
   assert.match(due(dir, 'lines').out, /^DUE board-sync/m)
   assert.equal(due(dir, 'done', 'pace').code, 0)
   assert.equal(due(dir, 'done', 'board-sync', '--step2', 'no stale item', '--by', 'lead').out, 'board-sync done')

@@ -295,14 +295,14 @@ export const dueEvents = () =>
       })
   : []
 
-/** Adds one event of a due item. `since` is the `since` of the item; it ties the event to this item and not to an older item of the same id. */
+/** Adds one event of a due item. `since` is the `since` of the item; it ties the event to this item and not to an older item of the same id. `step2` is the step-2 result of `board-sync`; an empty value writes no field. */
 export const dueEvent = (id, event, by, since, step2) =>
   appendFileSync(
     DUE_LOG,
     `${JSON.stringify({ id, event, at: now(), by, ...(since ? { since } : {}), ...(step2 ? { step2 } : {}) })}\n`,
   )
 
-/** Records that a due item is done. A one-time item (`at`) moves to `due/done/`. An older file of the same name there stays: the new file gets the suffix `-<ms>`. */
+/** Records that a due item is done. A one-time item (`at`) moves to `due/done/`. An older file of the same name there stays: the new file gets the suffix `-<ms>`. `step2` goes into the stamp (see `dueEvent`). */
 export const finishDue = (id, by, step2) => {
   const item = readDue().find((entry) => entry.meta?.id === id)
   dueEvent(id, 'done', by, item?.meta.since, step2)

@@ -11,7 +11,8 @@ const [command, ...rest] = process.argv.slice(2)
 const flagAt = rest.indexOf('--by')
 const by = flagAt >= 0 ? rest[flagAt + 1] : 'lead'
 const step2At = rest.indexOf('--step2')
-const step2 = step2At >= 0 ? (rest[step2At + 1] ?? '').trim() : ''
+const step2Text = step2At >= 0 ? (rest[step2At + 1] ?? '--') : '--'
+const step2 = step2Text.startsWith('--') ? '' : step2Text.trim()
 const hours = (ms) => `${(ms / 3_600_000).toFixed(1)} h`
 const stamp = (ms) => (ms === 0 ? 'never' : new Date(ms).toISOString().slice(0, 16) + 'Z')
 
