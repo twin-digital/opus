@@ -190,7 +190,7 @@ test('gates prints each gate with its values and its switch', () => {
     line(first.out, 'heavy-slot'),
     /^heavy-slot \(heavy\.mjs\): 2 slots \(heavySlots of limits\.json: not set; file heavy-slots: none\); switch: none$/,
   )
-  assert.match(line(first.out, 'ui-runs'), /uiRuns 1/)
+  assert.match(line(first.out, 'ui-runs'), /uiRuns 3/)
   assert.match(line(first.out, 'hold'), /; switch control\/hold: off$/)
   assert.match(line(first.out, 'hook'), /; switch control\/hook-off: off$/)
   for (const id of ['G1', 'G2', 'G3', 'G4'])
