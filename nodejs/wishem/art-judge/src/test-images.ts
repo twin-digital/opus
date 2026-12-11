@@ -39,3 +39,19 @@ export const solidImage = (width: number, height: number, colour: string): Image
   }
   return { width, height, data }
 }
+
+/**
+ * Upscales an image by a whole factor with nearest neighbour.
+ */
+export const upscale = (image: Image, factor: number): Image => {
+  const width = image.width * factor
+  const height = image.height * factor
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from = (Math.floor(y / factor) * image.width + Math.floor(x / factor)) * 4
+      data.set(image.data.subarray(from, from + 4), (y * width + x) * 4)
+    }
+  }
+  return { width, height, data }
+}
