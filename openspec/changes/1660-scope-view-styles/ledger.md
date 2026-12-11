@@ -14,3 +14,4 @@ Plan of #1660.
 
 - Task 1: done, commit 2bfec6bd9. Review: 0 Critical, 0 Important, 2 Minor (logged). Step 1.1 (browser probe): not run: UI run.
 - Task 2: done, commit 61b945275. Review: 0 Critical, 0 Important, 2 Minor (logged).
+- Task 3: done, commits 7b8e28a0b and fix fbf46f18c. Review: 1 Important (fixed, re-review 0), 2 Minor (logged).
