@@ -50,3 +50,5 @@ Decomposition: 4 tasks, and no part that can merge alone and gives the person a 
 | 2    | done (review T2-I1 fixed, re-review 0) | 44cf906e8            | 2.3 baselines components-{structure,product}, product-_, run-paused-_, run-narrow-dark: not run: UI run; props makeId, initialCreate, initialAdd added             |
 | 3    | done (4 Minor, no fix round)           | c05571855            | 3.3 baselines (list in T3-impl.txt): not run: UI run                                                                                                               |
 | 4    | done (7 Minor, no fix round)           | 726bf7a6b            | 4.2 (5 runs, break run) and 4.3 (projects product, list, run, order, refs, import, asset-list): not run: UI run; structure.guide.spec.ts unrun, selectors unproven |
+
+F4: dark danger-text #f2666a -> #f47377 (4.4:1 on the warning tint; the same latent fault is in RemoveSecretCheck on main).

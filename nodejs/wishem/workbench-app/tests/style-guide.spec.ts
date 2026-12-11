@@ -1017,7 +1017,7 @@ test.describe('components section', only(IN_TEST), () => {
         return { color, backgroundColor }
       })
       expect(style).toEqual({
-        color: theme === 'light' ? 'rgb(198, 40, 40)' : 'rgb(242, 102, 106)',
+        color: theme === 'light' ? 'rgb(198, 40, 40)' : 'rgb(244, 115, 119)',
         backgroundColor: GROUND[theme],
       })
     })
@@ -1094,7 +1094,7 @@ const tabTo = async (page: Page, scope: Locator, target: Locator) => {
   throw new Error('The Tab key did not reach the target')
 }
 
-const DANGER_TEXT = { light: 'rgb(198, 40, 40)', dark: 'rgb(242, 102, 106)' }
+const DANGER_TEXT = { light: 'rgb(198, 40, 40)', dark: 'rgb(244, 115, 119)' }
 const MAKER_TEXT = { light: 'rgb(158, 91, 12)', dark: 'rgb(242, 169, 59)' }
 const CONTROL_BORDER = { light: 'rgb(133, 133, 154)', dark: 'rgb(107, 107, 136)' }
 

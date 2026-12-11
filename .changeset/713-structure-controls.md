@@ -1,4 +1,5 @@
 ---
+'@thrashplay/wishem-ui': patch
 '@thrashplay/wishem-workbench-app': minor
 ---
 
