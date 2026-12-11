@@ -16,7 +16,23 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+
+## Menu
+
+`Menu` shows a menu of actions for one target, such as a row of a list. It adds no element to the page: `children` is a render function. `Menu` calls it with a `MenuTarget` (`ref`, `onContextMenu`, and `onKeyDown`), and the caller spreads these props on its own element.
+
+```tsx
+<Menu label='Actions of hero.png' items={items} onSelect={choose}>
+  {(target) => <li role='option' {...target} />}
+</Menu>
+```
+
+A right click on the target opens the menu at the pointer. Shift+F10 or the menu key opens it below the target. A text control, a disabled menu, and a menu with no items keep the menu of the web browser.
+
+A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first. It does its own work only when `event.defaultPrevented` is `false`.
+
+`onSelect` runs one time with the ID of the chosen item, after the menu closes and the focus is back on the target. A close with no choice (Escape, or a click outside) does not call it. So `onSelect` can move the focus, for example to a rename input.
 
 ## Table
 
