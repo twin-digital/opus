@@ -584,6 +584,26 @@ The test guide of a list of images is in `src/start.image-list.guide.test.ts` (s
 
 The test guide of the panel is in `tests/type-panel.guide.spec.ts` (mode `--type-panel`, with the folders `.e2e-type-panel-{model,product,scripts,views}-<id>/`) and `src/start.type-panel.guide.test.ts` (the Claude adapter with the fake command). The mode `--type-panel` is the mode `--wish-box` with the fixtures of `tests/fixtures/type-panel/`: the scripts of the adapter, and one more entity with a `Sprite` component and no value. The server removes its four folders when it stops.
 
+## The layout of the page
+
+The page keeps its layout in one record of the `localStorage` of the browser. The key is `wishem.workbench.layout`. The record is for the address of the workbench (its origin), so two projects at one address share it. `src/layout-store.ts` reads and writes it. `usePageLayout()` in `src/use-page-layout.ts` reads it one time at the first draw and writes the full record after each change that alters its JSON text.
+
+| Field            | Type             | Default                                     |
+| ---------------- | ---------------- | ------------------------------------------- |
+| `version`        | `1`              | `1`                                         |
+| `dockHeight`     | number of pixels | not set: the dock keeps `--dock-max-height` |
+| `dockFolded`     | boolean          | `false`                                     |
+| `panelWidth`     | number of pixels | not set: the run area is 672 pixels wide    |
+| `largerStage`    | boolean          | `false`                                     |
+| `packagesFolded` | boolean          | `false`                                     |
+| `settingsFolded` | boolean          | `false`                                     |
+
+- `readLayout` never throws. A storage that is not there, a `getItem` that throws, text that is not JSON, a record that is not an object, or a `version` other than 1 gives `DEFAULT_LAYOUT`. A field of the wrong type gives the default of that field. A size is correct when it is a finite number above 0.
+- `writeLayout` never throws. When `setItem` throws, the layout stays in memory and the page shows no error.
+- The page clamps a stored size when it uses it, not when it reads it. The record keeps the stored value, so a larger window gives the value again.
+- The dock height is in the range 120 pixels to `floor(0.7 × window height)` (`clampDockHeight`). The width of the left column is in the range 320 pixels to the width of the main area less 360 pixels (`clampPanelWidth`). When the range is empty, the least value wins.
+- A change with the value `undefined` for `dockHeight` or `panelWidth` removes the field from the layout and the record.
+
 ## The panel Packages
 
 The panel `Packages` shows in the scrolling column of the main area, after the product panel, when the page reads a part `packages`. `PackagesTool` in `src/tools/` reads the parts `packages`, `code`, and `product-code`, and gives them to `PackagesPanel` of the catalog. It keeps the page state: the form, the problem of each field, the send in flight, the outcome line, the open remove check, and the remove in flight. It sends `packages/add`, `packages/remove`, and `packages/install` with `sendInput`. The scripts of a check are the paths `scripts/<file>` of the part `code` (workbench) or `product-code` (product) for which `packageImports` of `@thrashplay/wishem-scripts` gives the name of the package. The check closes when its row goes away.
