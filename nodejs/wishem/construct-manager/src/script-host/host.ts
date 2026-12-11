@@ -2,7 +2,13 @@ import { fileURLToPath } from 'node:url'
 import type { InputProblem, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
-import { linkedVersions, outsideLinks, packagesForNewProcess, scriptPackages } from '@thrashplay/wishem-scripts/node'
+import {
+  linkedVersions,
+  outsideLinks,
+  packagesForNewProcess,
+  recordLinkedVersions,
+  scriptPackages,
+} from '@thrashplay/wishem-scripts/node'
 import type { PackageLink, SideReadPaths } from '@thrashplay/wishem-scripts/node'
 import type { ReloadResult, ScriptDigests, UpdatePart } from '@thrashplay/wishem-update'
 import { projectLinks, scriptProcessOptions } from '../script-process.js'
@@ -248,6 +254,20 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   let scanBase = 0
   let lastScan = 0
 
+  /**
+   * Sets the base version of each new package of the current process at a scan. An error records nothing.
+   */
+  const recordVersions = (): void => {
+    try {
+      const packages = scriptPackages(options.folder)
+      if (packages !== undefined && current.readPaths !== undefined && outsideLinks(packages.root).length === 0) {
+        recordLinkedVersions(packages, current.versions)
+      }
+    } catch {
+      // The next scan or `missingPackages()` records.
+    }
+  }
+
   const route = (bridge: Bridge<HostRequest, HostReply>, message: HostReply): void => {
     if (message.type === 'line') {
       onLine(message.text)
@@ -268,6 +288,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       const scan = { ...rest, scan: scanBase + rest.scan }
       lastScan = Math.max(lastScan, scan.scan)
       current.version = scan.version ?? current.version
+      recordVersions()
       if (scanListeners.size === 0) {
         scanBacklog.push(scan)
       }

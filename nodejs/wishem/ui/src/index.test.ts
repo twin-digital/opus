@@ -11,6 +11,7 @@ describe('the barrel of @thrashplay/wishem-ui', () => {
         'Checkbox',
         'Divider',
         'Field',
+        'Menu',
         'Panel',
         'Quote',
         'Select',

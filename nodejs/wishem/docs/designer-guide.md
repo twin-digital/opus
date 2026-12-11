@@ -196,7 +196,7 @@ A problem in a model file shows in two places while the workbench runs. The term
 
 The tab `Problems` shows the number of errors and the number of warnings after its label, also while another tab is selected. Select the tab, or press Right when the tab `Wishes` has the focus. The table has the columns `Severity`, `Message`, `File`, `Line`, and `Thing`. The file is the path in the model folder, for example `state.json` or `definitions/coin.json`. The line is `<line>:<column>`. The thing names the entity, the component type, or the field of the problem, for example `Entity e_1a2b3c4d · Health · Max`. The rows are in this order: errors, warnings, then messages. The row `Message` `The last correct model stays.` shows while a file is not correct. The panel shows at most 100 rows. With more problems, it shows `100 of <count> problems shown.` above the table. With no problem, it shows `No problems.`
 
-When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. The problems of the workbench model files show in the terminal only.
+When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. A failed task of a workbench step also shows in the tab `Problems`, as one error row with the message `The task of the workbench script <script> failed: <error>`. The row goes away when the task has a new result. The problems of the workbench model files show in the terminal only.
 
 ## The component type panel
 
@@ -237,6 +237,8 @@ The product has no component type for PNG images. Make the wish "Add an image ty
 ```
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+
+Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 

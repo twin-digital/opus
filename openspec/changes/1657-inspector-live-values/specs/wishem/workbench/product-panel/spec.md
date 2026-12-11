@@ -276,3 +276,8 @@ The product panel SHALL read only the parts `product`, `store`, `constructs`, `p
 
 - **WHEN** the part `product-asset-files` is not valid, and an asset of the product has no name and only an `Image` component
 - **THEN** the assets section shows the asset with the label `Image`
+
+#### Scenario: A late entry of the byte index
+
+- **WHEN** the selected asset of the product has an image hash with no entry in `product-bytes`, and a client of the link sends `product-bytes/add` for that hash with `image/png`, width 2, and height 2
+- **THEN** the header shows `image/png` and `2 × 2 px` with no reload

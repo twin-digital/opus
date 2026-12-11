@@ -1,6 +1,7 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { useFieldControl, useFocusOnlyLabel } from './Field.js'
 import { defined } from './native.js'
+import { itemDisabledClass, itemHighlightClass, popupClass } from './popup.js'
 import { useThemeScopeElement } from './ThemeScope.js'
 import { controlStateClass } from './textControl.js'
 
@@ -49,9 +50,11 @@ const triggerClass = [
 
 const itemClass = [
   'relative cursor-default rounded-sm py-[5px] pr-2 pl-6 break-words outline-0 select-none',
-  'data-highlighted:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]',
-  'data-disabled:cursor-not-allowed data-disabled:text-fg-muted data-disabled:opacity-60',
+  itemHighlightClass,
+  itemDisabledClass,
 ].join(' ')
+
+const selectPopupClass = `flex max-h-(--available-height) w-(--anchor-width) flex-col ${popupClass}`
 
 /**
  * A select drawn by the catalog. It holds no value and no open state unless the caller leaves `open` out.
@@ -106,7 +109,7 @@ export const Select = ({
       </BaseSelect.Trigger>
       <BaseSelect.Portal container={scope ?? undefined}>
         <BaseSelect.Positioner sideOffset={4} alignItemWithTrigger={false} className='z-10 outline-0'>
-          <BaseSelect.Popup className='flex max-h-(--available-height) w-(--anchor-width) flex-col rounded-md border border-line bg-surface p-1 text-control text-fg shadow-md outline-0'>
+          <BaseSelect.Popup className={selectPopupClass}>
             <BaseSelect.List className='min-h-0 overflow-y-auto'>
               {options.map((option) => (
                 <BaseSelect.Item

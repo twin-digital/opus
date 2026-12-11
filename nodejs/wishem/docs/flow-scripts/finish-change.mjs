@@ -64,15 +64,16 @@ const tail = (text, count = TAIL_LINES) => lines(text).slice(-count)
 
 /** Returns the tools of the steps. The optional `exec` replaces `spawnSync`. */
 export const defaultTools = (root, exec = spawnSync) => {
-  const spawn = (command, args, cwd = root) => {
-    const result = exec(command, args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  const spawn = (command, args, cwd = root, env = process.env) => {
+    const result = exec(command, args, { cwd, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
     return {
       status: result.status ?? 1,
       out: `${result.stdout ?? ''}${result.stderr ?? ''}`,
       stdout: result.stdout ?? '',
     }
   }
-  const heavy = (args, cwd) => spawn(process.execPath, [HEAVY, ...args], cwd)
+  const heavy = (args, cwd) =>
+    spawn(process.execPath, [HEAVY, ...args], cwd, { ...process.env, WISHEM_HEAVY_WAIT_MS: '15000' })
   const prettierArgs = ['pnpm', 'exec', 'prettier', '--write', '--ignore-unknown']
   return {
     archive: (change) => heavy(['pnpm', 'exec', 'openspec', 'archive', change, '--yes']),

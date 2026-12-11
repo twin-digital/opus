@@ -6,6 +6,7 @@ import { errorText, type TaskBytes } from '@thrashplay/wishem-scripts'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import { SECRET_MISSING } from '@thrashplay/wishem-update/run-task'
 import type { TaskExecutor, TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
+import { childEnded } from './child-ended.js'
 import { startReaper } from './reaper.js'
 import { createSecretGuard } from './secret-guard.js'
 import type { SecretGuard } from './secret-guard.js'
@@ -411,7 +412,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         }
         resolve()
       }
-      target.once('close', (code, signal) => {
+      void childEnded(target).then(({ code, signal }) => {
         end(signal ?? String(code))
       })
       target.on('error', () => {
