@@ -583,6 +583,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
       />
     </Specimen>
     <Specimen label='Inspector, type button'>
@@ -623,6 +625,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
       />
     </Specimen>
     <Specimen label='Inspector, disabled component'>
@@ -640,6 +644,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
       />
     </Specimen>
     <Specimen label='Inspector, script fault'>
@@ -652,6 +658,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
         fault={colorFault}
       />
     </Specimen>
@@ -665,6 +673,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
         waits={colorWaits}
       />
     </Specimen>
@@ -678,6 +688,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
         fault={referenceFault}
       />
     </Specimen>
@@ -691,6 +703,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
         initialFlag={{ state: 'saving' }}
       />
     </Specimen>
@@ -704,6 +718,8 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         onAddComponent={keep}
+        onRemoveEntity={select}
+        onRemoveComponent={select}
         initialFlag={{ state: 'not-saved', reason: reject }}
       />
     </Specimen>

@@ -1015,4 +1015,174 @@ describe('EntityInspector', () => {
       )
     })
   })
+
+  describe('the remove buttons', () => {
+    const entityButton = () => container.querySelector<HTMLButtonElement>('[data-remove-entity]')
+    const componentButton = (id: string) =>
+      container.querySelector<HTMLButtonElement>(`[data-remove-component="${id}"]`)
+
+    it('shows the quiet button Remove entity at the end of the heading line, with the name, the entity and the short ID', () => {
+      draw({ onRemoveEntity: () => undefined })
+      const button = entityButton()
+      expect(button?.textContent).toBe('Remove entity')
+      expect(button?.getAttribute('aria-label')).toBe(`Remove the entity Color, Counter ${short(SAMPLE_ENTITY)}`)
+      expect(button?.classList.contains('text-fg-muted')).toBe(true)
+      const heading = container.querySelector('h2')
+      expect(heading?.parentElement?.contains(button ?? null)).toBe(true)
+      expect(heading?.compareDocumentPosition(button as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('shows the quiet button Remove for each group after its legend, with the type label and the short ID', () => {
+      draw({ onRemoveComponent: () => undefined })
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      const ids = [COLOR_COMPONENT, COUNTER_COMPONENT]
+      const labels = ['Color', 'Counter']
+      sets.forEach((set, index) => {
+        const button = set.querySelector<HTMLButtonElement>('[data-remove-component]')
+        expect(button?.getAttribute('data-remove-component')).toBe(ids[index])
+        expect(button?.textContent).toBe('Remove')
+        expect(button?.getAttribute('aria-label')).toBe(`Remove the component ${labels[index]} ${short(ids[index])}`)
+        expect(button?.classList.contains('text-fg-muted')).toBe(true)
+        expect(set.querySelector('legend')?.compareDocumentPosition(button as Node)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+        expect(set.querySelector('legend')?.contains(button)).toBe(false)
+      })
+      expect(sets).toHaveLength(2)
+    })
+
+    it('keeps the text of each legend', () => {
+      draw({ onRemoveComponent: () => undefined })
+      expect(Array.from(container.querySelectorAll('legend')).map((legend) => legend.textContent)).toEqual([
+        `Color ${short(COLOR_COMPONENT)}`,
+        `Counter ${short(COUNTER_COMPONENT)}`,
+      ])
+    })
+
+    it('calls onRemoveEntity once and onRemoveComponent once with the ID of the group', () => {
+      const onRemoveEntity = vi.fn()
+      const onRemoveComponent = vi.fn()
+      draw({ onRemoveEntity, onRemoveComponent })
+      pressElement(entityButton() as Element)
+      expect(onRemoveEntity).toHaveBeenCalledTimes(1)
+      expect(onRemoveComponent).not.toHaveBeenCalled()
+      pressElement(componentButton(COUNTER_COMPONENT) as Element)
+      expect(onRemoveComponent).toHaveBeenCalledExactlyOnceWith(COUNTER_COMPONENT)
+      expect(onRemoveEntity).toHaveBeenCalledTimes(1)
+    })
+
+    it('disables each remove button with no handler', () => {
+      draw()
+      expect(entityButton()?.disabled).toBe(true)
+      expect(componentButton(COLOR_COMPONENT)?.disabled).toBe(true)
+      expect(componentButton(COUNTER_COMPONENT)?.disabled).toBe(true)
+    })
+
+    it('shows the loading state of the button that removing names, and of no other', () => {
+      const handlers = { onRemoveEntity: vi.fn(), onRemoveComponent: vi.fn() }
+      draw({ ...handlers, removing: 'entity' })
+      expect(entityButton()?.getAttribute('aria-busy')).toBe('true')
+      expect(entityButton()?.disabled).toBe(false)
+      expect(componentButton(COLOR_COMPONENT)?.getAttribute('aria-busy')).toBeNull()
+      draw({ ...handlers, removing: COUNTER_COMPONENT })
+      expect(entityButton()?.getAttribute('aria-busy')).toBeNull()
+      expect(componentButton(COLOR_COMPONENT)?.getAttribute('aria-busy')).toBeNull()
+      expect(componentButton(COUNTER_COMPONENT)?.getAttribute('aria-busy')).toBe('true')
+      expect(componentButton(COUNTER_COMPONENT)?.disabled).toBe(false)
+    })
+
+    it('sends nothing for a press while the button loads', () => {
+      const onRemoveEntity = vi.fn()
+      draw({ onRemoveEntity, removing: 'entity' })
+      pressElement(entityButton() as Element)
+      expect(onRemoveEntity).not.toHaveBeenCalled()
+    })
+
+    it('shows the alert of the entity below its button, and no alert for a group', () => {
+      draw({
+        onRemoveEntity: () => undefined,
+        removeError: { target: 'entity', text: 'The entity is not removed. The store refuses it.' },
+      })
+      const alerts = container.querySelectorAll('[role="alert"]')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0].textContent).toBe('The entity is not removed. The store refuses it.')
+      expect(alerts[0].classList.contains('text-danger-text')).toBe(true)
+      expect(entityButton()?.compareDocumentPosition(alerts[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('fieldset [role="alert"]')).toBeNull()
+      expect(alerts[0].compareDocumentPosition(container.querySelector('fieldset') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it('shows the alert of a component in its group, below its button', () => {
+      draw({
+        onRemoveComponent: () => undefined,
+        removeError: { target: COUNTER_COMPONENT, text: 'The component is not removed. No.' },
+      })
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      expect(sets[0]?.querySelector('[role="alert"]')).toBeNull()
+      const alert = sets[1]?.querySelector('[role="alert"]')
+      expect(alert?.textContent).toBe('The component is not removed. No.')
+      expect(componentButton(COUNTER_COMPONENT)?.compareDocumentPosition(alert as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it('shows the check of the entity below the heading and before the check box Enabled', () => {
+      draw({ onRemoveEntity: () => undefined, entityCheck: <div data-testid='entity-check'>question</div> })
+      const check = container.querySelector('[data-testid="entity-check"]')
+      expect(check).not.toBeNull()
+      expect(container.querySelector('h2')?.compareDocumentPosition(check as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(
+        check?.compareDocumentPosition(container.querySelector('input[aria-label="Entity enabled"]') as Node),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('fieldset')?.contains(check)).toBe(false)
+    })
+
+    it('shows the check of a component in its group, below its button and before its fields', () => {
+      draw({
+        onRemoveComponent: () => undefined,
+        componentCheck: { component: COUNTER_COMPONENT, node: <div data-testid='component-check'>question</div> },
+      })
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      expect(sets[0]?.querySelector('[data-testid="component-check"]')).toBeNull()
+      const check = sets[1]?.querySelector('[data-testid="component-check"]')
+      expect(check).not.toBeNull()
+      expect(componentButton(COUNTER_COMPONENT)?.compareDocumentPosition(check as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(check?.compareDocumentPosition(sets[1]?.querySelector('input') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it('shows no check with no slot value', () => {
+      draw({ onRemoveEntity: () => undefined, onRemoveComponent: () => undefined })
+      expect(container.querySelector('[data-testid]')).toBeNull()
+    })
+
+    it('shows no remove button in the zero state', () => {
+      draw({ entity: undefined, onRemoveEntity: () => undefined })
+      expect(container.querySelector('[data-remove-entity]')).toBeNull()
+    })
+
+    it('keeps each remove button name distinct for two groups of one type', () => {
+      draw({
+        onRemoveComponent: () => undefined,
+        entity: {
+          ...entity,
+          components: [
+            { id: 'c_aaaaaaaaaa-1', definition: color, enabled: true, values: {} },
+            { id: 'c_bbbbbbbbbb-2', definition: color, enabled: true, values: {} },
+          ],
+        },
+      })
+      const names = Array.from(container.querySelectorAll('[data-remove-component]')).map((b) =>
+        b.getAttribute('aria-label'),
+      )
+      expect(new Set(names).size).toBe(2)
+    })
+  })
 })

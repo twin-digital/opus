@@ -170,6 +170,15 @@ test('the narrow inspector is 390 pixels wide, puts Add component below the sele
   const select = await column.getByRole('combobox', { name: 'Component type' }).boundingBox(limit)
   const add = await column.getByRole('button', { name: 'Add component' }).boundingBox(limit)
   expect(add?.y ?? 0).toBeGreaterThanOrEqual((select?.y ?? 0) + (select?.height ?? 0))
+  const frame = await column.boundingBox(limit)
+  const removes = await column.locator('[data-remove-entity], [data-remove-component]').all()
+  expect(removes).toHaveLength(3)
+  for (const remove of removes) {
+    await expect(remove).toBeVisible(limit)
+    const box = await remove.boundingBox(limit)
+    expect(box?.x ?? 0).toBeGreaterThanOrEqual(frame?.x ?? 0)
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((frame?.x ?? 0) + (frame?.width ?? 0))
+  }
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 

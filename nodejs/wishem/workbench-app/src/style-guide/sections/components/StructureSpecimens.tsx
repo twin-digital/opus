@@ -68,6 +68,24 @@ const Row = (props: Partial<Parameters<typeof EntityInspector>[0]>) => (
   </Box>
 )
 
+const Inspector = (props: Partial<Parameters<typeof EntityInspector>[0]>) => (
+  <Box>
+    <EntityInspector
+      entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: groups }}
+      options={[]}
+      types={types}
+      onAddComponent={keep}
+      onRemoveEntity={noop}
+      onRemoveComponent={noop}
+      onSetEntityEnabled={keep}
+      onSetComponentEnabled={keep}
+      onChange={keep}
+      onClear={keep}
+      {...props}
+    />
+  </Box>
+)
+
 const Box = ({ children }: { children: ReactNode }) => <div className='bg-surface p-3'>{children}</div>
 
 const Check = (props: Partial<RemoveCheckProps>) => (
@@ -148,6 +166,39 @@ export const StructureSpecimens = () => (
     <Specimen label='Add component, refused'>
       <Row initialAdd={{ state: 'refused', reason: 'The model has no component type "ct_00000000".' }} />
     </Specimen>
+    <Specimen label='Inspector, remove buttons'>
+      <Inspector />
+    </Specimen>
+    <Specimen label='Inspector, remove buttons, waiting'>
+      <Inspector removing={COLOR_COMPONENT} />
+    </Specimen>
+    <Specimen label='Inspector, remove buttons, refused'>
+      <Inspector
+        removeError={{ target: COLOR_COMPONENT, text: 'The component is not removed. The store refuses the change.' }}
+      />
+    </Specimen>
+    <Specimen label='Inspector, remove buttons, no input port'>
+      <Inspector onRemoveEntity={undefined} onRemoveComponent={undefined} />
+    </Specimen>
+    <Specimen label='Inspector, check of a component'>
+      <Inspector
+        componentCheck={{
+          component: COUNTER_COMPONENT,
+          node: (
+            <RemoveCheck
+              kind='component'
+              name='Counter'
+              shortId='c_3b9f1d2e'
+              impact={{ values: 1, blocking: [], broken: [] }}
+              store='product'
+              onCancel={noop}
+              onRemove={noop}
+              onSelectHolder={noop}
+            />
+          ),
+        }}
+      />
+    </Specimen>
     <Specimen label='Inspector, two groups, narrow'>
       <div className='w-[390px] bg-surface' data-testid='inspector-structure-narrow'>
         <EntityInspector
@@ -155,6 +206,8 @@ export const StructureSpecimens = () => (
           options={[]}
           types={types}
           onAddComponent={keep}
+          onRemoveEntity={noop}
+          onRemoveComponent={noop}
           onSetEntityEnabled={keep}
           onSetComponentEnabled={keep}
           onChange={keep}

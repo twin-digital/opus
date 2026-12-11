@@ -1152,4 +1152,500 @@ describe('ProductPanel', () => {
       expect(container.querySelector('[role="alert"]')?.textContent).toBe('The component is not added. Refused.')
     })
   })
+
+  describe('the removal of an entity and of a component', () => {
+    const NAME = 'fld_00000000-0000-4000-8000-000000000001'
+    const TO = 'fld_00000000-0000-4000-8000-000000000002'
+    const TARGET = 'fld_00000000-0000-4000-8000-000000000004'
+    const LINK = 'ct_00000000-0000-4000-8000-000000000011'
+    const GEN = 'ct_00000000-0000-4000-8000-000000000012'
+    const E1 = 'e_a1000000-0000-4000-8000-000000000101'
+    const E2 = 'e_a2000000-0000-4000-8000-000000000102'
+    const E3 = 'e_a3000000-0000-4000-8000-000000000103'
+    const E4 = 'e_a4000000-0000-4000-8000-000000000104'
+    const EMPTY = 'e_a5000000-0000-4000-8000-000000000105'
+    const CF = 'c_f1000000-0000-4000-8000-000000000301'
+    const CG = 'c_f2000000-0000-4000-8000-000000000302'
+    const CH = 'c_f3000000-0000-4000-8000-000000000303'
+    const CY = 'c_f4000000-0000-4000-8000-000000000304'
+    const CX = 'c_f5000000-0000-4000-8000-000000000305'
+    const CZ = 'c_f6000000-0000-4000-8000-000000000306'
+    const CW = 'c_f7000000-0000-4000-8000-000000000307'
+    const WB = 'e_b1000000-0000-4000-8000-000000000401'
+    const CWB = 'c_b2000000-0000-4000-8000-000000000402'
+
+    const definitions = [
+      {
+        id: LINK,
+        label: 'Link',
+        fields: [
+          { id: NAME, label: 'name', type: 'string' as const },
+          { id: TO, label: 'to', type: 'reference' as const },
+        ],
+      },
+      { id: GEN, label: 'Gen', fields: [{ id: TARGET, label: 'target', type: 'component' as const }] },
+    ]
+    const part = (id: string, type: string, fields: Record<string, string> = {}) => ({
+      id,
+      type,
+      enabled: true,
+      fields,
+    })
+    const removal: Model = {
+      assets: [],
+      definitions,
+      entities: [
+        { id: E1, enabled: true, components: [part(CF, LINK), part(CG, GEN), part(CH, LINK)] },
+        { id: E2, enabled: true, components: [part(CY, LINK, { [TO]: E3 })] },
+        { id: E3, enabled: true, components: [part(CX, LINK, { [NAME]: 'x' }), part(CZ, LINK, { [NAME]: 'z' })] },
+        { id: E4, enabled: true, components: [part(CW, LINK, { [NAME]: 'w' })] },
+        { id: EMPTY, enabled: true, components: [] },
+      ],
+    }
+    const without = (m: Model, entity: string, component: string): Model => ({
+      ...m,
+      entities: m.entities.map((e) =>
+        e.id === entity ? { ...e, components: e.components.filter((c) => c.id !== component) } : e,
+      ),
+    })
+    const ok = () => Promise.resolve({ saved: true as const })
+    const rm = (id: string) => container.querySelector<HTMLButtonElement>(`[data-remove-component="${id}"]`)
+    const rmEntity = () => container.querySelector<HTMLButtonElement>('[data-remove-entity]')
+    const cancel = () => container.querySelector<HTMLButtonElement>('[data-remove-check-cancel]')
+    const checkRemove = () =>
+      cancel()?.parentElement?.querySelector<HTMLButtonElement>('button:not([data-remove-check-cancel])')
+    const checkText = () => cancel()?.parentElement?.parentElement?.textContent
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    const drawR = (props: Partial<ProductPanelProps> = {}) => {
+      draw({ model: removal, scope: [{ store: 'product', model: removal }], selected: E1, ...props })
+    }
+    const deferred = () => {
+      let resolve: (outcome: { saved: boolean; reason?: string }) => void = () => undefined
+      const promise = new Promise<{ saved: true } | { saved: false; reason: string }>(
+        (done) => (resolve = done as typeof resolve),
+      )
+      return { promise, resolve }
+    }
+    const escape = (element: Element | null | undefined) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      })
+    }
+
+    it('sends remove-entity at once for an entity with no value and shows no check', async () => {
+      const onChange = vi.fn(ok)
+      drawR({ selected: EMPTY, onChange })
+      pressElement(rmEntity() as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-entity', payload: { entity: EMPTY } })
+      expect(cancel()).toBeNull()
+    })
+
+    it('sends remove-component at once for a component with no value and shows no check', async () => {
+      const onChange = vi.fn(ok)
+      drawR({ onChange })
+      pressElement(rm(CF) as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-component', payload: { component: CF } })
+      expect(cancel()).toBeNull()
+    })
+
+    it('shows the check for a component with a value, sends nothing, and puts the focus on Cancel', () => {
+      const onChange = vi.fn(ok)
+      drawR({ selected: E3, onChange })
+      pressElement(rm(CX) as Element)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(checkText()).toContain(`Remove the component Link · ${CX.slice(0, 10)}?`)
+      expect(checkText()).toContain('It loses 1 value.')
+      expect(document.activeElement).toBe(cancel())
+      expect(container.querySelector('fieldset')?.contains(cancel())).toBe(true)
+    })
+
+    it('shows the check of the entity below the heading, and sends one remove-entity after Remove of the check', async () => {
+      const onChange = vi.fn(ok)
+      drawR({ selected: E4, onChange })
+      pressElement(rmEntity() as Element)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(checkText()).toContain(`Remove the entity w · ${E4.slice(0, 10)}?`)
+      expect(container.querySelector('fieldset')?.contains(cancel())).toBe(false)
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-entity', payload: { entity: E4 } })
+      expect(cancel()).toBeNull()
+    })
+
+    it('sends one remove-component after Remove of the check, and closes the check', async () => {
+      const onChange = vi.fn(ok)
+      drawR({ selected: E3, onChange })
+      pressElement(rm(CX) as Element)
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-component', payload: { component: CX } })
+      expect(cancel()).toBeNull()
+    })
+
+    it('opens the check for a component value of the other model that the removal breaks', async () => {
+      const wb: Model = {
+        assets: [],
+        definitions,
+        entities: [{ id: WB, enabled: true, components: [part(CWB, GEN, { [TARGET]: CF })] }],
+      }
+      const onChange = vi.fn(ok)
+      drawR({
+        onChange,
+        holders: [
+          { store: 'product', model: removal },
+          { store: 'store', model: wb },
+        ],
+      })
+      pressElement(rm(CF) as Element)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(checkText()).toContain(`target of Gen · ${WB.slice(0, 10)} (Workbench)`)
+      expect(checkText()).not.toContain('It loses')
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-component', payload: { component: CF } })
+    })
+
+    it('sends at once when the other model does not name the component', () => {
+      const wb: Model = {
+        assets: [],
+        definitions,
+        entities: [{ id: WB, enabled: true, components: [part(CWB, GEN, { [TARGET]: CG })] }],
+      }
+      const onChange = vi.fn(ok)
+      drawR({
+        onChange,
+        holders: [
+          { store: 'product', model: removal },
+          { store: 'store', model: wb },
+        ],
+      })
+      pressElement(rm(CF) as Element)
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(cancel()).toBeNull()
+    })
+
+    it('uses the scope as the holders with no holders', () => {
+      const wb: Model = {
+        assets: [],
+        definitions,
+        entities: [{ id: WB, enabled: true, components: [part(CWB, GEN, { [TARGET]: CF })] }],
+      }
+      drawR({
+        onChange: ok,
+        scope: [
+          { store: 'product', model: removal },
+          { store: 'store', model: wb },
+        ],
+      })
+      pressElement(rm(CF) as Element)
+      expect(checkText()).toContain('(Workbench)')
+    })
+
+    it('names the Product model for a value of the product with the model Workbench', async () => {
+      const wb: Model = {
+        assets: [],
+        definitions,
+        entities: [{ id: WB, enabled: true, components: [part(CWB, LINK)] }],
+      }
+      const prod: Model = {
+        assets: [],
+        definitions,
+        entities: [{ id: E1, enabled: true, components: [part(CF, GEN, { [TARGET]: CWB })] }],
+      }
+      const onChange = vi.fn(ok)
+      draw({
+        model: wb,
+        scope: [{ store: 'store', model: wb }],
+        holders: [
+          { store: 'store', model: wb },
+          { store: 'product', model: prod },
+        ],
+        source: 'workbench',
+        selected: WB,
+        onChange,
+      })
+      pressElement(rm(CWB) as Element)
+      expect(checkText()).toContain(`target of Gen · ${E1.slice(0, 10)} (Product)`)
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-component', payload: { component: CWB } })
+    })
+
+    it('shows the field that blocks the removal, with no Remove, and selects the owner with its button', () => {
+      const onSelect = vi.fn()
+      const onChange = vi.fn(ok)
+      drawR({ selected: E3, onChange, onSelect })
+      pressElement(rmEntity() as Element)
+      expect(checkText()).toContain('These fields name the entity. Clear each one first:')
+      expect(checkRemove()).toBeNull()
+      const owner = container.querySelector<HTMLButtonElement>(`button[aria-label="Select Link · ${E2.slice(0, 10)}"]`)
+      expect(owner?.textContent).toBe(`to of Link · ${E2.slice(0, 10)}`)
+      pressElement(owner as Element)
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(E2)
+      expect(cancel()).toBeNull()
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('closes the check with Cancel, sends nothing, and puts the focus on the button that opened it', () => {
+      const onChange = vi.fn(ok)
+      drawR({ selected: E3, onChange })
+      pressElement(rm(CZ) as Element)
+      pressElement(cancel() as Element)
+      expect(cancel()).toBeNull()
+      expect(onChange).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(rm(CZ))
+    })
+
+    it('closes the check of a component with Escape and puts the focus on its Remove', () => {
+      const onChange = vi.fn(ok)
+      drawR({ selected: E3, onChange })
+      pressElement(rm(CX) as Element)
+      escape(cancel())
+      expect(cancel()).toBeNull()
+      expect(onChange).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(rm(CX))
+    })
+
+    it('closes the check of the entity with Escape and puts the focus on Remove entity', () => {
+      drawR({ selected: E4, onChange: ok })
+      pressElement(rmEntity() as Element)
+      escape(cancel())
+      expect(cancel()).toBeNull()
+      expect(document.activeElement).toBe(rmEntity())
+    })
+
+    it('shows one check at a time: a new press replaces the check', () => {
+      drawR({ selected: E3, onChange: ok })
+      pressElement(rm(CX) as Element)
+      pressElement(rm(CZ) as Element)
+      expect(container.querySelectorAll('[data-remove-check-cancel]')).toHaveLength(1)
+      expect(rm(CZ)?.closest('fieldset')?.contains(cancel())).toBe(true)
+      pressElement(rmEntity() as Element)
+      expect(container.querySelectorAll('[data-remove-check-cancel]')).toHaveLength(1)
+      expect(container.querySelector('fieldset')?.contains(cancel())).toBe(false)
+    })
+
+    it('closes the check when the selected entity changes', () => {
+      drawR({ selected: E3, onChange: ok })
+      pressElement(rm(CX) as Element)
+      drawR({ selected: E4, onChange: ok })
+      expect(cancel()).toBeNull()
+    })
+
+    it('disables each remove button with no onChange', () => {
+      drawR()
+      expect(rmEntity()?.disabled).toBe(true)
+      expect(rm(CF)?.disabled).toBe(true)
+    })
+
+    describe('the state of the input', () => {
+      it('shows the loading state of the button and sends nothing for a second press', async () => {
+        const wait = deferred()
+        const onChange = vi.fn(() => wait.promise)
+        drawR({ onChange })
+        pressElement(rm(CF) as Element)
+        expect(rm(CF)?.getAttribute('aria-busy')).toBe('true')
+        expect(rm(CF)?.disabled).toBe(false)
+        pressElement(rm(CF) as Element)
+        pressElement(rm(CG) as Element)
+        expect(onChange).toHaveBeenCalledTimes(1)
+        await act(async () => {
+          wait.resolve({ saved: true })
+          await Promise.resolve()
+        })
+        expect(rm(CF)?.getAttribute('aria-busy')).toBeNull()
+      })
+
+      it('shows the loading state of Remove of the check, and not of the button that opened it', async () => {
+        const wait = deferred()
+        const onChange = vi.fn(() => wait.promise)
+        drawR({ selected: E3, onChange })
+        pressElement(rm(CX) as Element)
+        pressElement(checkRemove() as Element)
+        expect(checkRemove()?.getAttribute('aria-busy')).toBe('true')
+        expect(rm(CX)?.getAttribute('aria-busy')).toBeNull()
+        pressElement(checkRemove() as Element)
+        expect(onChange).toHaveBeenCalledTimes(1)
+        await act(async () => {
+          wait.resolve({ saved: true })
+          await Promise.resolve()
+        })
+      })
+
+      it('shows the alert of a refused component below its button, and clears it with the next press', async () => {
+        const outcomes = [{ saved: false as const, reason: 'No.' }, { saved: true as const }]
+        const onChange = vi.fn(() => Promise.resolve(outcomes.shift() ?? { saved: true as const }))
+        drawR({ onChange })
+        pressElement(rm(CF) as Element)
+        await flush()
+        const alert = rm(CF)?.closest('fieldset')?.querySelector('[role="alert"]')
+        expect(alert?.textContent).toBe('The component is not removed. No.')
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1)
+        pressElement(rm(CF) as Element)
+        expect(container.querySelector('[role="alert"]')).toBeNull()
+        await flush()
+      })
+
+      it('shows the alert of a refused entity below its button', async () => {
+        drawR({ selected: EMPTY, onChange: () => Promise.resolve({ saved: false, reason: 'Refused.' }) })
+        pressElement(rmEntity() as Element)
+        await flush()
+        const alert = container.querySelector('[role="alert"]')
+        expect(alert?.textContent).toBe('The entity is not removed. Refused.')
+        expect(rmEntity()?.compareDocumentPosition(alert as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      })
+
+      it('shows the alert of a refusal in the check, and keeps the check open', async () => {
+        const onChange = vi.fn(() => Promise.resolve({ saved: false as const, reason: 'The entity is named.' }))
+        drawR({ selected: E4, onChange })
+        pressElement(rmEntity() as Element)
+        pressElement(checkRemove() as Element)
+        await flush()
+        expect(cancel()).not.toBeNull()
+        const alerts = container.querySelectorAll('[role="alert"]')
+        expect(alerts).toHaveLength(1)
+        expect(alerts[0].textContent).toBe('The entity is not removed. The entity is named.')
+        expect(cancel()?.parentElement?.parentElement?.contains(alerts[0])).toBe(true)
+        expect(checkRemove()?.getAttribute('aria-busy')).toBeNull()
+      })
+
+      it('shows the alert of a rejected input', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        drawR({ onChange: () => Promise.reject(new Error('x')) })
+        pressElement(rm(CF) as Element)
+        await flush()
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+          'The component is not removed. The workbench failed to apply the change.',
+        )
+        spy.mockRestore()
+      })
+    })
+
+    describe('the focus after the removal of a component', () => {
+      const states = {
+        first: { remove: CF, next: CG },
+        middle: { remove: CG, next: CH },
+        last: { remove: CH, next: CG },
+      }
+      it.each(Object.entries(states))(
+        'the outcome first, %s: the focus goes to Remove of the group at the same place, else the last',
+        async (_name, { remove, next }) => {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          drawR({ onChange })
+          pressElement(rm(remove) as Element)
+          await act(async () => {
+            wait.resolve({ saved: true })
+            await Promise.resolve()
+          })
+          const after = without(removal, E1, remove)
+          act(() => {
+            ;(document.activeElement as HTMLElement | null)?.blur()
+          })
+          drawR({ model: after, scope: [{ store: 'product', model: after }], onChange })
+          expect(document.activeElement).toBe(rm(next))
+        },
+      )
+
+      it.each(Object.entries(states))(
+        'the part first, %s: the focus moves when the outcome arrives',
+        async (_name, { remove, next }) => {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          drawR({ onChange })
+          pressElement(rm(remove) as Element)
+          const after = without(removal, E1, remove)
+          drawR({ model: after, scope: [{ store: 'product', model: after }], onChange })
+          expect(document.activeElement).not.toBe(rm(next))
+          await act(async () => {
+            wait.resolve({ saved: true })
+            await Promise.resolve()
+          })
+          expect(document.activeElement).toBe(rm(next))
+        },
+      )
+
+      it('goes to the select Component type after the removal of the last group, in each order', async () => {
+        const single = without(without(removal, E1, CG), E1, CH)
+        const none = without(single, E1, CF)
+        for (const partFirst of [false, true]) {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          drawR({ model: single, scope: [{ store: 'product', model: single }], onChange })
+          pressElement(rm(CF) as Element)
+          const settle = async () => {
+            await act(async () => {
+              wait.resolve({ saved: true })
+              await Promise.resolve()
+            })
+          }
+          const redraw = () => {
+            act(() => {
+              ;(document.activeElement as HTMLElement | null)?.blur()
+            })
+            drawR({ model: none, scope: [{ store: 'product', model: none }], onChange })
+          }
+          if (partFirst) {
+            redraw()
+            await settle()
+          } else {
+            await settle()
+            redraw()
+          }
+          expect(document.activeElement).toBe(container.querySelector('[data-add-component] [role="combobox"]'))
+          drawR({ model: single, scope: [{ store: 'product', model: single }], onChange: undefined })
+        }
+      })
+
+      it('moves the focus after a removal from the check, in the same way', async () => {
+        const wait = deferred()
+        const onChange = vi.fn(() => wait.promise)
+        drawR({ selected: E3, onChange })
+        pressElement(rm(CX) as Element)
+        pressElement(checkRemove() as Element)
+        await act(async () => {
+          wait.resolve({ saved: true })
+          await Promise.resolve()
+        })
+        const after = without(removal, E3, CX)
+        act(() => {
+          ;(document.activeElement as HTMLElement | null)?.blur()
+        })
+        drawR({ selected: E3, model: after, scope: [{ store: 'product', model: after }], onChange })
+        expect(document.activeElement).toBe(rm(CZ))
+        expect(cancel()).toBeNull()
+      })
+
+      it('does not move the focus after a refusal', async () => {
+        const onChange = vi.fn(() => Promise.resolve({ saved: false as const, reason: 'No.' }))
+        drawR({ onChange })
+        act(() => {
+          rm(CG)?.focus()
+        })
+        pressElement(rm(CG) as Element)
+        await flush()
+        expect(document.activeElement).toBe(rm(CG))
+      })
+
+      it('does not move the focus when the model still holds the component', async () => {
+        const onChange = vi.fn(ok)
+        drawR({ onChange })
+        act(() => {
+          ;(container.querySelector('input') as HTMLElement).focus()
+        })
+        pressElement(rm(CG) as Element)
+        act(() => {
+          ;(container.querySelector('input') as HTMLElement | null)?.focus()
+        })
+        await flush()
+        expect(document.activeElement).not.toBe(rm(CH))
+      })
+    })
+  })
 })

@@ -66,7 +66,7 @@ export interface ProductToolProps {
   makeId?: (prefix: IdPrefix) => string
 }
 
-const STRUCTURE = new Set(['add-entity', 'add-component'])
+const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component'])
 
 const subjectOf = (operation: string): string =>
   STRUCTURE.has(operation) ? 'the panel'
@@ -195,6 +195,11 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
               { store: 'store', model },
               { store: 'product', model: product },
             ]
+        }
+        holders={
+          source === 'product' ?
+            [{ store: 'product', model: product }, ...(workbench ? [{ store: 'store', model: workbench }] : [])]
+          : [...(workbench ? [{ store: 'store', model: workbench }] : []), { store: 'product', model: product }]
         }
         source={source}
         onSource={(next) => {

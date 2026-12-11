@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeOutcome } from './FieldRow.js'
 
-const FAILED = 'The workbench failed to apply the change.'
+export const FAILED = 'The workbench failed to apply the change.'
 
 /**
  * The first state of a structure button, for the style guide.
