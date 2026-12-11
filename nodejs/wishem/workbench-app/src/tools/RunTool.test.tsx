@@ -739,7 +739,7 @@ describe('RunTool', () => {
     it('uses a new map and a changed map with no new mount', async () => {
       await shown()
       const frame = stage()
-      expect(frame?.hasAttribute('tabindex')).toBe(false)
+      expect(frame?.getAttribute('tabindex')).toBe('-1')
       await write({ 'views/Color.input.json': mapText('Space') })
       expect(stage()).toBe(frame)
       expect(frame?.getAttribute('tabindex')).toBe('0')
@@ -757,7 +757,7 @@ describe('RunTool', () => {
     it('shows the first problem of a wrong map as a note, and does not use the map', async () => {
       await shown({ 'views/Runner.input.json': mapText('Tab') })
       expect(notes()).toEqual(['The input map Runner is not correct: The key "Tab" is not a valid key name.'])
-      expect(stage()?.hasAttribute('tabindex')).toBe(false)
+      expect(stage()?.getAttribute('tabindex')).toBe('-1')
       keyDown('Tab')
       await settle()
       expect(sent()).toEqual([])
@@ -782,9 +782,9 @@ describe('RunTool', () => {
       expect(sent()).toMatchObject([sword(true)])
     })
 
-    it('changes nothing with no map: no tabindex, no key send, and the key keeps its default', async () => {
+    it('changes nothing with no map: tabindex -1, no key send, and the key keeps its default', async () => {
       await shown({ 'scripts/Color.input.json': mapText('Space') })
-      expect(stage()?.hasAttribute('tabindex')).toBe(false)
+      expect(stage()?.getAttribute('tabindex')).toBe('-1')
       expect(keyDown('Space').defaultPrevented).toBe(false)
       await settle()
       expect(sent()).toEqual([])
@@ -793,7 +793,7 @@ describe('RunTool', () => {
 
     it('takes no map from an entry of tests/', async () => {
       await shown({ 'tests/color.playtest.json': mapText('Space') })
-      expect(stage()?.hasAttribute('tabindex')).toBe(false)
+      expect(stage()?.getAttribute('tabindex')).toBe('-1')
       expect(keyDown('Space').defaultPrevented).toBe(false)
       await settle()
       expect(sent()).toEqual([])
