@@ -1,8 +1,8 @@
 // Global setup of the guide tests: writes the archive once and gives its path in `ARCHIVE_ENV`.
 import { join } from 'node:path'
-import { cleanup, PACKAGE, run, tempFolder, WRITE_MS } from './support.ts'
+import { ARCHIVE_ENV, cleanup, PACKAGE, run, tempFolder, WRITE_MS } from './support.ts'
 
-export const ARCHIVE_ENV = 'WISHEM_TEST_ARCHIVE' as const
+export { ARCHIVE_ENV }
 export const ARCHIVE_VERSION = '0.1.0-test'
 
 export const globalSetup = async (): Promise<void> => {
