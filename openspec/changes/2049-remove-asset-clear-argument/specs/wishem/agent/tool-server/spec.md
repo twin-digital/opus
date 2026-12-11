@@ -21,6 +21,11 @@ The tool `removeAsset` SHALL accept the optional boolean argument `clear`. With 
 - **WHEN** a client calls `removeAsset` with `clear: false` for an asset that an `asset` field of an entity names
 - **THEN** the result is an error result with the problem of the store that names the entity, and the record holds no new input
 
+#### Scenario: A rewind restores the cleared uses
+
+- **WHEN** a client calls `removeAsset` with `clear: true` for a used asset `ring`, and the hub then rewinds to the sequence number before the input
+- **THEN** the asset `ring` and the field of `hero` that names `ring` are back, and their values differ from the values after the removal
+
 #### Scenario: A clear that is not a boolean
 
 - **WHEN** a client calls `removeAsset` with `clear: "yes"`
