@@ -9,7 +9,7 @@ See proposal.md "Why". The data below comes from the receipts of `check-change.m
 - Sum of the median wall times of the parts: style-guide shards 316 s, other shards of `workbench-app` 439 s, `three-renderers` 58 s, `product-build` 52 s, `@thrashplay/wishem` (`workbench-archive`) 38 s, `renderer-godot` 28 s, `pixi-page` 23 s, `bench` 11 s.
 - The style guide has about 399 tests and 185 s of test time. 36 of them are screenshot tests (27 s). Each shard runs `scripts/browser-server.ts`, which makes a new `vite build --mode style-guide` and starts a new browser container: about 9 s of overhead for each shard. The 8 other shards also make this build, because `browser-server.ts` always makes it. The shards are not balanced: shards 1 and 2 have about 29 s of tests, shards 10 to 12 about 9 s.
 - The change #1954 (screenshot tests in CI only) makes a local run skip the screenshot tests. Its plan PR 1957 is merged. It changes `playwright.config.ts` of `workbench-app` and of `pixi-page`, both READMEs, `package.json`, `browser-server/src/visual-runs.ts`, `docs/flow/scripts.md`, and other flow docs. It does not change `browser-server.ts` or `UI_SPLITS`.
-- A slow test is a top-level `node:test` test, a `node:test` suite, or a Playwright test with a median of 10 s or more on `main`. The slow top-level tests at the time of the plan (the spec of a `node --test` test is the file name when the log gives it, and `node` with one row for each package when it does not):
+- A slow test is a top-level `node:test` test, a `node:test` suite, or a Playwright test with a median of 10 s or more on `main`. The slow top-level tests at the time of the plan (the spec of a `node --test` test is `node`, with one row for each package):
 
 | Test                                                                                     | File                                                               | Median |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------ |
@@ -38,7 +38,7 @@ See proposal.md "Why". The data below comes from the receipts of `check-change.m
 
 - No change of product code, of `.github/`, or of the screenshot tests (that is #1954).
 - No removal of an assertion, and no shorter hold point (a wait that proves that nothing changes).
-- No change of the 8 other shards of `workbench-app`, except the two specs of D4. The `tasks.*` specs keep one server for each test: each test needs a new tasks root with its own fixture, and `tasks.restart` and `tasks.milestone` restart the server. A shared server shares the task state (`tasks.json`). The measured start of the tasks server, from Task 1 data, is <n> s for each of the 10 starts.
+- No change of the 8 other shards of `workbench-app`, except the two specs of D4. The `tasks.*` specs keep one server for each test: each test needs a new tasks root with its own fixture, and `tasks.restart` and `tasks.milestone` restart the server. A shared server shares the task state (`tasks.json`). The start of the tasks server was not measured from the logs of the g19 shard.
 
 ## Decisions
 
@@ -47,8 +47,8 @@ See proposal.md "Why". The data below comes from the receipts of `check-change.m
 `nodejs/wishem/docs/flow-scripts/ui-times.mjs` reads each receipt `*.json` of `<state>/receipts/` (`STATE_DIR` of `state-dir.mjs`). It uses each part with `kind: "ui"`. It reads the log of the part when the file exists, and skips the part with no error when the file does not exist.
 
 - **Options.** `--since <ISO time>` keeps the parts whose `start` is at that time or later. `--receipt <key prefix>` keeps only the receipts whose file name starts with the prefix. `--top <n>` gives the number of rows of the lists of specs and tests (default 15). `--receipts <dir>` sets the folder (for tests). An unknown option, or an option with no value, gives the usage line and exit code 2.
-- **The test lines.** The script removes the ANSI codes and the prefix `<package>:test:ui: `. A Playwright line is `✓ <n> [<project>] › <file>:<line>:<col> › <title> (<time>)`, with `ms`, `s`, or `m`. A failed line (`✘`) also counts. A `node --test` line is `✔ <title> (<time>ms)` or `✖ ...`, with an indent. For `node --test`, the spec is the file name when the log gives it, and `node` (one row for each package) when it does not. A top-level test is a line with the smallest indent of the log.
-- **The parts.** The key of a part is the package and the part ID with the number of the shard removed (`ui:g3of20` gives `ui:style-guide` for shards 1 to 12 of `workbench-app`, from the command: the command has `--project=style-guide`; each other shard gives `ui:other`). For each key: the number of runs, the median of `durationMs`, the median of the test time of one log (the sum of the leaf tests), and the median overhead (`durationMs` minus the test time).
+- **The test lines.** The script removes the ANSI codes and the prefix `<package>:test:ui: `. A Playwright line is `✓ <n> [<project>] › <file>:<line>:<col> › <title> (<time>)`, with `ms`, `s`, or `m`. A failed line (`✘`) also counts. A `node --test` line is `✔ <title> (<time>ms)` or `✖ ...`, with an indent. For `node --test`, the spec is `node` (one row for each package). A top-level test is a line with the smallest indent of the log.
+- **The parts.** The key of a part is the package and the part ID with the number of the shard removed (`ui:g3of20` gives `ui:style-guide` for shards 1 to 12 of `workbench-app`, from the command: the command has `--project=style-guide`; each other shard gives `ui:other`). For each key: the number of runs, the median of `durationMs`, the median of the test time of one log (the sum of the top-level tests or suites), and the median overhead (`durationMs` minus the test time).
 - **Output.** Three blocks, each sorted by the median, largest first: `parts`, `specs` (the median of the sum of the tests of the spec file in one log), and `tests` (the top-level tests, and for a Playwright log each test). One line for each row, with the times in seconds and one decimal. The last line is `ui-times: <n> receipts, <m> parts, <k> logs`. With no part, the script prints only the last line, and exits 0.
 
 ### D2: One style-guide build for each tree
@@ -65,7 +65,7 @@ See proposal.md "Why". The data below comes from the receipts of `check-change.m
 
 Task 3 starts only after #1954 is on `main`, and after a merge of `main` into the branch of this change. The order is in "Order with #1954".
 
-- The style-guide group of `UI_SPLITS` gets 3 shards in place of 12. The args and the env stay. With #1954 and D2, the expected test time is about 160 s in total, about 53 s for each shard, plus the start of the container.
+- The style-guide group of `UI_SPLITS` gets 4 shards in place of 12: with 3 shards, shard 1 took 118.1 s (receipt `97fa9780-ec7507701aaf`), more than 90 s. With 4 shards the times are 81, 58, 49, and 37 s (receipt `112b619b-9da567690f05`). The args and the env stay.
 - The check: in the receipt of the run of Task 3, `ui-times.mjs --receipt <key>` shows each style-guide shard. When a shard is longer than 90 s, the count is 4, and the check runs again. The count goes in the table and in the docs.
 - Playwright makes the split (`--shard`). The table holds no list of tests.
 - The tests of `check-change.test.mjs` that name the 20 parts (`g1of20` to `g20of20`, `--shard=<n>/12`) change to the new count. Item "Long `test:ui`" of `docs/flow/scripts.md` gives the new count.
@@ -78,6 +78,7 @@ Task 3 starts only after #1954 is on `main`, and after a merge of `main` into th
   - Step 5 (`smooth`, `'smooth'`): `ticks > 0` and `values.length > ticks`.
   - Step 6 (`edit`, `{ see: editText, thenMs: READ_MS }`): the read sees `editText`, and then reads for 1 s more. The window after the edit proves that no third value comes.
   - The expected saving is at most 1 s, 1 s, and 2 s (steps 2, 5, 6) of the 15.7 s. Task 6 checks it.
+  - Measured: `tasks.motion` was 12.9 s before and 12.6 to 13.4 s after. There is no measured saving.
   - Each other read keeps its full window. They prove that nothing changes (a hold point).
   - Each `expect` stays as it is. The header comment gives the new sum of the waits.
 
@@ -89,7 +90,7 @@ A global setup module `workbench-archive/tests/global-setup.ts` (given with `--t
 - Each file keeps its own `npm install` into its own prefix.
 - The writer steps of `install.guide.test.ts` test the writer itself, so they keep their own writes.
 - The global teardown removes the temporary folder.
-- Expected saving: 5 of the 6 writes. Task 1 data gives the time of one write from the diagnostic lines `the writer: <n> ms` of the receipt logs. The saving is 5 times that time in slot time, and the same in the wall time of the part when the files run in parallel. Task 5 records the part time before and after.
+- Expected saving: 5 of the 6 writes. The diagnostic lines `the writer: <n> ms` of the receipt logs give the time of one write: a median of 1.9 s (394 lines, read on 2026-12-10). The saving is 5 times that time in slot time, and the same in the wall time of the part when the files run in parallel. Task 5 records the part time before and after.
 - No subtest split. No test gets a new timeout.
 
 ## Slow tests with no lever
@@ -122,7 +123,7 @@ When #1954 is not on `main` at the time that Task 3 is next, the sublead reports
 
 - `ui-times.test.mjs` (node:test, in `docs/flow-scripts/`) writes fake receipts and logs in a new folder under `.superpowers/` of the worktree, as `heavy-stats.test.mjs` does.
 - `src/test/style-guide-build.test.ts` (vitest) gives `prepareStyleGuide` a fake io (git answers, a key file in memory, a build function that counts its calls). It runs no git, no vite, and no Docker.
-- Each new test shows a failing run before the code (the implementer report has the failing line). For D4, the failing run is a run of the changed test with the code under test broken (for `link-retry`: a route that never connects the second socket), then put back. For D5, the failing run is the count of writer runs in the log of the part (6 or more before the change).
+- Each new test shows a failing run before the code (the implementer report has the failing line). For D4, the failing run is a run of the changed test with the code under test broken (for `link-retry`: a route that connects no socket, with no `route.connectToServer()` call; for `tasks.motion`: the condition `'moving'` always true, so the read ends at the first frame), then put back. For D5, the failing run is the count of writer runs in the log of the part (6 or more before the change).
 - D4 and D5 change UI tests. The full `test:ui` of `workbench-archive` runs only through `check-change.mjs run --ui --packages <package>`. That run, and each narrow `test:ui` run, needs the one UI test run of the lead agent (R-005). The sublead asks the lead agent for it before the task.
 - The margin rule: each new limit is at least 3 times its measured expected time.
 
@@ -132,7 +133,7 @@ The users of this change are the agents of the flow. Each step that a program ca
 
 1. Run `node nodejs/wishem/docs/flow-scripts/ui-times.mjs --top 5` in a worktree. Expected (after the change): the three blocks `parts`, `specs`, and `tests`, each with at most 5 rows, and the last line `ui-times: ...`. Test: "prints the three blocks with --top".
 2. Run `node nodejs/wishem/docs/flow-scripts/ui-times.mjs --top` (after the change). Expected: the usage line and exit code 2. Test: "an option with no value is a usage error".
-3. In a clean worktree, run a narrow style-guide run two times (`heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --grep tokens`). Expected (after the change): the second run prints `browser-server: reused the style-guide build <key>` and runs no vite build. Test: "a second call with the same key makes no build".
+3. In a clean worktree, run a narrow style-guide run two times (`WISHEM_UI_GATE=1 node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep tokens`). Expected (after the change): the second run prints `browser-server: reused the style-guide build <key>` and runs no vite build. Test: "a second call with the same key makes no build".
 4. Change a file outside the package, for example `nodejs/wishem/ui/src/<file>`, and run it again (after the change). Expected: a new build, and no `reused` line. Test: "a dirty worktree always builds and writes no key".
 
 ## Examples
@@ -163,7 +164,7 @@ usage: node ui-times.mjs [--since <ISO time>] [--receipt <key prefix>] [--top <n
 
 ```ts
 export interface StyleGuideBuildIo {
-  /** Runs git in the package folder. Returns the output, or `undefined` on a failure. */
+  /** Runs git in the package folder (`git status` has no pathspec and covers the whole worktree). Returns the output, or `undefined` on a failure. */
   git(args: string[]): string | undefined
   /** Reads `dist-style-guide/.wishem-build-key`, or `undefined` when it does not exist. */
   readKey(): string | undefined

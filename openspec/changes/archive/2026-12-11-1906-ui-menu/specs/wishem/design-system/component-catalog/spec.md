@@ -117,7 +117,7 @@ The style guide SHALL have the group `menu` with the specimens "Menu, open", "Me
 #### Scenario: The specimens with no interaction
 
 - **WHEN** a person opens the style guide and does not touch the page
-- **THEN** the group `menu` shows its four specimens in light and in dark, the two menus of "Menu, open" are open at the same time, and a person can scroll the page
+- **THEN** the group `menu` shows its four specimens in light and in dark, the three open menus of the group show at the same time, and a person can scroll the page
 
 #### Scenario: Try the menu
 

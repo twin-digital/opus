@@ -410,6 +410,8 @@ if (parsed.ok) {
 
 `startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
+At each scan of the current process, the host records the linked versions (`recordLinkedVersions`).
+
 The parts:
 
 - The script process (`dist/script-host/process.js`) is a child process of the process that calls `startScriptHost`. It loads the folder, runs the update subsystem of `update` with the parts of the request, watches the folder (`watchProductScripts`), and answers one request for each call.
