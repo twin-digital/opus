@@ -6,3 +6,4 @@ T2-M2 | M | step changed test has no explicit hold point | deferred | follow-up,
 T3-M1 | M | undoLast may use a stale last step | deferred | follow-up, logged in minor-log
 T3-M2 | M | 5-run lines are one summary line each | deferred | follow-up, logged in minor-log
 T3-M3 | M | seq filters weaken exact-seq checks a little | deferred | follow-up, logged in minor-log
+T4-I1 | I | no contrast row for the undo bar refusal line | fixed | 3 rows added in e21950aa4, re-reviewed clean

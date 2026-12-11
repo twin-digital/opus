@@ -22,3 +22,5 @@ Worktree: `.claude/worktrees/1591-apply`, branch `1591-apply`. Sublead run 1.
 | 3    | todo  |             |                                                                                             |
 | 4    | todo  |             | UI run: not run: UI run                                                                     |
 | 5    | todo  |             |                                                                                             |
+
+Sublead run 1 ended after 4 tasks. Next: Task 5. Outside scope: 20 failures in agent `src/runner/undo.test.ts` that exist without the change; a fresh worktree needs the devtools build first; the style-guide baselines `components-undo-bar-{light,dark}.png` are not made (not run: UI run); the Playwright specs of workbench-app may count record seqs (not run: UI run).
