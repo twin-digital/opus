@@ -90,6 +90,7 @@
 .e2e-session-errors-wb-views/
 .e2e-*-secrets-*/
 .e2e-*-vite-cache-*/
+.e2e-*-sessions-*/
 .e2e-secrets-model/
 .e2e-secrets-scripts/
 .e2e-secrets-product/

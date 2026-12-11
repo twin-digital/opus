@@ -68,8 +68,8 @@
 // the product scripts in `product/scripts/` of the project folder, the scripted adapter of the wish box with the scripts of `tests/fixtures/agent-packages/scripts.json`, and a fake `view`
 // of the registry (`typed`, `with-script`, and `noise`; each other name gives a failed view). The fake install also writes
 // `index.d.ts` for each package. It has the routes of `--packages`.
-// With `--session-errors`, the server is `--packages` with the start option `sessions` set to a new folder
-// `.e2e-session-errors-sessions-<id>/`, which the server removes at its end. The path `/@wishem/e2e/session-log` answers
+// Each server sets the start option `sessions` to a new folder `.e2e-<mode>-sessions-<id>/`, which the server removes at
+// its end, so that the route of the shown errors answers. With `--session-errors`, the server is `--packages`. The path `/@wishem/e2e/session-log` answers
 // `{ file, lines }`: the file of the session log of this run and its lines, parsed. Only this server serves the path.
 // With `--secrets`, the workbench is the base model with the fixture `tests/fixtures/secrets/workbench/model` in
 // `.e2e-secrets-model/`, and its scripts are the fixture `scripts` in `.e2e-secrets-scripts/`. The product is a copy of the
@@ -491,8 +491,7 @@ if (withTasks) {
   await mkdir(secretsFolder, { recursive: true, mode: 0o700 })
 }
 const secretsFile = resolve(secretsFolder, 'secrets.json')
-const sessionsFolder =
-  withSessionErrors ? owned(await mkdtemp(resolve(root, '.e2e-session-errors-sessions-'))) : undefined
+const sessionsFolder = owned(await mkdtemp(resolve(root, `.e2e-${modeName}-sessions-`)))
 // Each server has its own Vite cache folder. Servers and test tasks that run at the same time do not share `node_modules/.vite`.
 const viteCacheFolder = owned(await mkdtemp(resolve(root, `.e2e-${modeName}-vite-cache-`)))
 const secretsScriptsCopy = resolve(root, '.e2e-secrets-scripts')
@@ -928,7 +927,7 @@ const workbench = await startWorkbench({
   : {}),
   ...(withNames ? { product: namesFolders.product } : {}),
   ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),
-  ...(sessionsFolder === undefined ? {} : { sessions: sessionsFolder }),
+  sessions: sessionsFolder,
   port: PAGE_PORT,
   hubPort: 0,
   viewTypes: false,
