@@ -351,15 +351,15 @@ No breaking change. No new package and no new dependency between packages.
 
 ## The test guide
 
-### Step 1: a session in the workbench
+1. Step 1: a session in the workbench
 
 Make a project (`wishem new /tmp/actions-guide`), start `wishem workbench /tmp/actions-guide`, send one wish, import one PNG file, rename the asset, and stop the workbench. Result: `/tmp/actions-guide/.wishem/sessions` has one file. Its lines are `session-start`, `wish`, `import`, `asset-change`.
 
-### Step 2: the summary
+2. Step 2: the summary
 
 Run `wishem actions /tmp/actions-guide`. Result: the counts 1 wish, 1 import, 1 asset change, the other kinds 0, and a time.
 
-### Step 3: a shown error
+3. Step 3: a shown error
 
 Start the workbench again, open the page, and add a package with the name `-bad`. Result: the form shows the error, and `wishem actions /tmp/actions-guide` (the newest session) counts 1 error with that text. The UI test `tests/session-errors.guide.spec.ts` does these steps as a program.
 
