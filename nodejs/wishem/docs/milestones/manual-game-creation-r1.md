@@ -240,7 +240,7 @@ Stop the server with Ctrl+C.
 
 ### The page at the sizes of the review
 
-20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: not run: UI run. The 12 baselines are in tests/**screenshots**.
+20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: not run: UI run. The 12 baselines are in `tests/__screenshots__`.
 
 ### The layout as a program
 
