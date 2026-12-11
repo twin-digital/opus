@@ -1,0 +1,123 @@
+# Design
+
+## Context
+
+`Menu` (`nodejs/wishem/ui/src/components/Menu.tsx`) wraps the `Menu` of Base UI 1.9.0. It draws the popup in a React portal in the nearest theme scope. These facts of the code set the approach:
+
+- React sends an event from a portal to the React ancestors of the portal, not to the DOM ancestors. Thus a `keydown` in the popup reaches the `onKeyDown` of each element that contains `<Menu>` (probe of the final review of #1906: Enter on an item reached the `ul` handler).
+- The capture handler `moveOverEnabled` on `BaseMenu.Popup` handles ArrowUp, ArrowDown, Home, and End over the enabled items (`[role="menuitem"]:not([data-disabled])`). It focuses the next item, and Base UI moves the highlight to the focused item.
+- Base UI type-ahead (`floating-ui-react/hooks/useTypeahead.js`) skips only elements that match `:disabled`. A menu item is a `div` with `data-disabled`, so type-ahead can match a disabled item. Base UI resets the typed text after 500 ms (`TYPEAHEAD_RESET_MS`).
+- Base UI closes the menu on Escape with a `keydown` listener on `document` in the bubble phase (`useDismiss.js`). React listens at its root container, so a React `stopPropagation()` also stops the native event before it gets to `document`.
+- `finalFocus` reads `closeReasonRef`. The reasons `escape-key` and `item-press` move the focus back to the element that had the focus at the open.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- No key event of the open popup gets to a React ancestor of `<Menu>`, except Tab.
+- Type-ahead moves only over the enabled items.
+
+**Non-Goals:**
+
+- No change to how a key on the target opens the menu. The target rule of the README (`target.onKeyDown(event)` first, then `event.defaultPrevented`) stays.
+- No change to Tab. Tab goes on to the ancestors, and Base UI handles it as now.
+- No new test for Home and End (see "Other work").
+
+## Decisions
+
+### D1: The popup keeps its keys
+
+Add an `onKeyDown` handler (bubble phase) on `BaseMenu.Popup`. It runs after the handlers of the items and of Base UI on the popup. It calls `event.stopPropagation()` for each key except Tab.
+
+For Escape (and not `event.nativeEvent.isComposing`), the handler closes the menu itself before it stops the event: set `closeReasonRef.current = 'escape-key'`, then `setOpened(false)`. Base UI then runs the close, and `finalFocus` moves the focus back as for its own Escape. Do not call `onSelect`: `pendingRef` is `null`.
+
+Alternatives:
+
+- A README warning, and each list filters keys from the popup. Rejected: each consumer (#1654, #1666) must repeat the filter, and one omission runs two actions for one key.
+- Stop each key except Escape, and let Escape bubble so that Base UI closes the menu. Rejected: an ancestor then also gets Escape. A list that clears its selection on Escape would clear it when a person only closes the menu.
+- A check of `event.target` in each ancestor handler (for example `currentTarget.contains(target)`). Rejected: the same cost as the README warning.
+
+### D2: Type-ahead over the enabled items
+
+Extend the capture handler (`moveOverEnabled`, rename it to `moveOverEnabledItems` or keep the name) with type-ahead. A key is a type-ahead key when `event.key.length === 1`, it is not a space at the start of the text, and no Ctrl, Alt, or Meta key is down.
+
+- Keep the typed text in a ref, with a reset 500 ms after the last type-ahead key (the value of Base UI). Clear the timer when the menu closes and at unmount.
+- Search the enabled items in order, with a wrap. Match when the label, in lower case, starts with the typed text, in lower case. With one typed character, start at the item after the focused item. With more characters, start at the focused item, so that `rem` stays on `Remove` after `re`. When the typed text is one letter repeated (`rr`), search for one letter from the item after the focused item, so that a repeated letter goes through the items with that letter.
+- With a match: `preventDefault()`, `stopPropagation()`, and focus the item. With no match: `preventDefault()` and `stopPropagation()`, and the focus does not move.
+- The handler stops the event in the capture phase, so the type-ahead of Base UI does not run.
+
+The label is the `label` of `MenuItem`. Read it from the `label` of `BaseMenu.Item` (the text of the item) or from the `items` prop by the index of the enabled item. Do not read the shortcut text.
+
+Alternative: pass `disabledIndices` to the type-ahead of Base UI. Rejected: `Menu.Root` of Base UI 1.9.0 has no prop for it.
+
+## Interfaces
+
+No change to the public API of `@thrashplay/wishem-ui`. `MenuProps`, `MenuItem`, and `MenuTarget` stay as they are.
+
+## UI
+
+No change to the look. The style guide keeps its four menu specimens; no specimen or baseline changes. Keyboard and focus behavior after the change:
+
+```
+Menu open, focus on "Rename"          Rename  F2   <- focus
+                                       Replace
+                                       Duplicate    (disabled)
+                                       Remove  Delete
+  type "d"   -> focus stays on Rename (Duplicate is disabled)
+  type "rem" -> focus on Remove
+  Enter      -> onSelect(id); no ancestor onKeyDown runs
+  Escape     -> menu closes; focus on the target; no ancestor onKeyDown runs
+```
+
+Light and dark, narrow viewport, and the disabled state do not change.
+
+## Package Impact
+
+| Package                              | Published or private | Bump  | Why                                                    |
+| ------------------------------------ | -------------------- | ----- | ------------------------------------------------------ |
+| `@thrashplay/wishem-ui`              | private              | patch | The keys of the menu (D1, D2)                          |
+| `@thrashplay/wishem-workbench-app`   | private              | patch | Uses `Menu`; one new browser test of the style guide   |
+| `@thrashplay/wishem-agent`           | private              | patch | Depends on `@thrashplay/wishem-ui`                     |
+| `@thrashplay/wishem-docs-check`      | private              | patch | Depends on `@thrashplay/wishem-ui`                     |
+| `@thrashplay/wishem`                 | private              | patch | Depends on `@thrashplay/wishem-ui` (workbench-archive) |
+| `@thrashplay/wishem-three-renderers` | private              | patch | Depends on `@thrashplay/wishem-workbench-app`          |
+
+Changesets: one for each decision on `@thrashplay/wishem-ui` (`1985-01-menu-keeps-keys.md`, `1985-02-typeahead-skips-disabled.md`), and one patch for the dependents (`1985-03-dependents.md`). Check `published or private` in each `package.json` before the commit.
+
+## Tests and fixtures
+
+Unit tests in `nodejs/wishem/ui/src/components/Menu.test.tsx` use the fixture `items` of the file (`Rename` F2, `Replace`, `Duplicate` disabled, `Remove`). Add an ancestor key handler with the second argument of `drawMenu` or with a wrapper element around the `draw` call, for example `<div onKeyDown={spy}>`.
+
+Task 1 cases:
+
+- Enter on an item: `onSelect` gets the ID; the ancestor spy gets no call.
+- ArrowDown and a letter in the popup: the ancestor spy gets no call.
+- Escape: the menu closes, `onSelect` gets no call, the focus is on the target, the ancestor spy gets no call. The test "closes with Escape" stays green.
+- Escape after a right click (pointer open): the same result.
+- Shift+F10 on the target still reaches the ancestor with `defaultPrevented === true` (no change to the target rule).
+
+Task 2 cases:
+
+- `d` with the focus on `Rename`: the focus stays on `Rename`.
+- `r`, `e`, `m` in one burst: the focus is on `Remove`.
+- `r` three times (with the reset not elapsed): `Replace`, `Remove`, `Rename` (wrap).
+- `r`, a wait longer than the reset (fake timers), `r`: the second search starts again from the focused item.
+- A letter with Ctrl down: no move.
+
+Browser test in `nodejs/wishem/workbench-app/tests/style-guide.spec.ts`, group `menu`, for each theme: on "Menu, try it", Shift+F10, then `d`: the focus stays on `Rename`; then `rem`: the focus is on `Remove`; Enter: the line shows `Last choice: Remove`. Use the existing helpers and the `MENU_MS` limit of the group.
+
+## The test guide
+
+1. Run `heavy.mjs pnpm --filter @thrashplay/wishem-ui exec vitest run src/components/Menu.test.tsx`. Expected: each test passes.
+2. In the style guide, open "Menu, try it". Press Shift+F10, then `d`. Expected: the highlight stays on `Rename`. Type `rem`. Expected: the highlight is on `Remove`. Press Escape. Expected: the menu closes, and the target has the focus.
+
+## Other work
+
+- The final review of #1906 says that Home and End have no test that can fail (Minor 5, T1-M2). This change does not add one. Report it.
+- The scenario "The specimens with no interaction" names the menus of "Menu, open" incorrectly (Minor 4, T2-M2). Not in this change.
+
+## Risks / Trade-offs
+
+- [A `document` listener of Base UI needs a key that D1 stops] → D1 lets Tab go on. Escape is closed by the Menu. The existing tests for Escape, arrow keys, Enter, and the forced-open specimens must stay green.
+- [The own type-ahead differs from Base UI in a detail (a space, the reset time)] → Keep the reset at 500 ms and ignore a space at the start, as Base UI does. The Task 2 cases fix the behavior.
+- [A global shortcut on `window` does not see a key while the menu has the focus] → Correct for a menu: the menu owns the keys while it is open.
