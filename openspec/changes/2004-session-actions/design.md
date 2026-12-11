@@ -353,7 +353,7 @@ No breaking change. No new package and no new dependency between packages.
 
 1. Step 1: a session in the workbench
 
-Make a project (`wishem new /tmp/actions-guide`), start `wishem workbench /tmp/actions-guide`, send one wish, import one PNG file, rename the asset, and stop the workbench. Result: `/tmp/actions-guide/.wishem/sessions` has one file. Its lines are `session-start`, `wish`, `import`, `asset-change`.
+Make a project (`wishem new /tmp/actions-guide`), start `wishem workbench /tmp/actions-guide`, send one wish, import one PNG file, rename the asset, and stop the workbench. The wish, the import, and the rename need a browser page. Open the address that the workbench prints in a browser that a program drives (Playwright with Chromium: `page.goto(<address>)`). Type the wish in the wish field and send it. Drop or select one PNG file in the product panel. Rename the asset in the asset inspector. Result: `/tmp/actions-guide/.wishem/sessions` has one file. Its lines are `session-start`, `wish`, `import`, `asset-change`.
 
 2. Step 2: the summary
 
