@@ -10,6 +10,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Page, type PageProps } from './Page.js'
+import { createViewFailures } from './view-failures.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
@@ -39,6 +40,8 @@ const baseHub = (): Hub => {
 
 const basePort = (): Port => baseHub().attach({ id: 'screen', kind: 'output' })
 
+const noViews: PageProps['productViews'] = { views: new Map(), problems: [], loadFailed: new Set() }
+
 describe('Page', () => {
   let container: HTMLDivElement
   let root: Root
@@ -67,7 +70,7 @@ describe('Page', () => {
   ) => {
     const port = props.port && Object.assign(props.port, { bytesUrl: (hash: string) => `/bytes/${hash}` })
     act(() => {
-      root.render(<Page productViews={{ views: new Map() }} {...props} port={port} />)
+      root.render(<Page productViews={noViews} {...props} port={port} />)
     })
   }
 
@@ -322,6 +325,59 @@ describe('Page', () => {
       await wish('first wish')
       const first = hub.record().find((entry) => entry.type === 'agent/wish')
       expect((first?.payload as { selection: string[] }).selection).toEqual([`product:${SAMPLE_ENTITY}`])
+    })
+  })
+
+  describe('with problems of the product views', () => {
+    const loaderRow = {
+      severity: 'error' as const,
+      source: 'view' as const,
+      file: 'Count.tsx',
+      message: 'The view file cannot be loaded: boom',
+    }
+    const hubWithProblems = (): Hub => {
+      const hub = createHub({
+        subsystems: [createStore({ model: { definitions: [definition], entities: state.entities } }), createProblems()],
+      })
+      hub.start()
+      return hub
+    }
+    const tab = () =>
+      Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Dock"] [role="tab"]'))[0]
+
+    it('shows the row of the loader in the panel and the count in the tab', () => {
+      draw({
+        port: hubWithProblems().attach({ id: 'screen', kind: 'output' }),
+        input: undefined,
+        views,
+        productViews: { ...noViews, problems: [loaderRow] },
+      })
+      expect(tab().textContent).toBe('Problems1 error0 warnings')
+      expect(container.querySelector('tbody')?.textContent).toContain('The view file cannot be loaded: boom')
+    })
+
+    it('shows the row of a failure of the list, and drops it when the failure leaves', async () => {
+      const failures = createViewFailures()
+      draw({
+        port: hubWithProblems().attach({ id: 'screen', kind: 'output' }),
+        input: undefined,
+        views,
+        viewFailures: failures,
+      })
+      expect(tab().textContent).toBe('Problems0 errors0 warnings')
+      const owner = {}
+      await act(async () => {
+        failures.add(owner, { file: 'Count.tsx', componentType: typeId, message: 'Cannot read properties' })
+        await Promise.resolve()
+      })
+      expect(tab().textContent).toBe('Problems1 error0 warnings')
+      expect(container.querySelector('tbody')?.textContent).toContain('Cannot read properties')
+      await act(async () => {
+        failures.remove(owner)
+        await Promise.resolve()
+      })
+      expect(tab().textContent).toBe('Problems0 errors0 warnings')
+      expect(container.textContent).not.toContain('Cannot read properties')
     })
   })
 

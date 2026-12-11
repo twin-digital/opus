@@ -1,6 +1,6 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PROBLEMS_ID, type Id } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
 import { countProblems } from './components/problem-order.js'
@@ -17,6 +17,8 @@ import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
 import { useProblems } from './tools/problem-sources.js'
+import { useViewProblems } from './tools/view-problems.js'
+import type { ViewFailures } from './view-failures.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
@@ -36,6 +38,10 @@ export interface PageProps {
    * The React views of the product, for the stage.
    */
   productViews: ProductViews | undefined
+  /**
+   * The views of the product that fail now. No value gives no row of a view that throws.
+   */
+  viewFailures?: ViewFailures
 }
 
 /**
@@ -147,16 +153,22 @@ interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
   selection: readonly string[]
+  productViews: ProductViews | undefined
+  viewFailures: ViewFailures | undefined
 }
 
 /**
  * The dock: the tab `Wishes` when the port reads a part `agent`, and the tab `Problems` when it reads a part
  * `problems`. With neither part, no dock. The selected tab is state of the page; the first tab is selected at the load.
  */
-const BottomDock = ({ port, input, selection }: BottomDockProps) => {
+const BottomDock = ({ port, input, selection, productViews, viewFailures }: BottomDockProps) => {
   const hasAgent = usePart(port, 'agent') !== undefined
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
-  const problems = useProblems(port)
+  const viewRows = useViewProblems(port, productViews, viewFailures)
+  const problems = useProblems(
+    port,
+    useMemo(() => [viewRows], [viewRows]),
+  )
   const [tab, setTab] = useState('wishes')
   const tabs: DockTab[] = [
     ...(hasAgent ?
@@ -183,7 +195,7 @@ const BottomDock = ({ port, input, selection }: BottomDockProps) => {
 /**
  * One column: the pictures of the views, the main area, then the dock.
  */
-export const Page = ({ port, input, views, productViews }: PageProps) => {
+export const Page = ({ port, input, views, productViews, viewFailures }: PageProps) => {
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
   const root = useRef<HTMLDivElement>(null)
@@ -225,7 +237,15 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           <ZeroState label='Workbench' message='Nothing to show yet.' />
         </main>
       }
-      {port && <BottomDock port={port} input={input} selection={selection} />}
+      {port && (
+        <BottomDock
+          port={port}
+          input={input}
+          selection={selection}
+          productViews={productViews}
+          viewFailures={viewFailures}
+        />
+      )}
     </div>
   )
 }

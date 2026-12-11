@@ -123,3 +123,44 @@ describe('useProblems', () => {
     })
   })
 })
+
+describe('useProblems with page lists', () => {
+  const view = useRender()
+
+  const setup = () => {
+    const hub = createHub({ subsystems: [createProblems()] })
+    hub.start()
+    const list = attachProblemList(hub)
+    const output = hub.attach({ id: 'screen', kind: 'output' })
+    const port = { read: output.read, subscribe: output.subscribe, bytesUrl: (hash: string) => hash }
+    const seen: (readonly ProductProblem[])[] = []
+    const Probe = ({ lists }: { lists: readonly (readonly ProductProblem[])[] }) => {
+      seen.push(useProblems(port, lists))
+      return null
+    }
+    return { list, seen, Probe }
+  }
+
+  it('puts the page lists after the rows of the part, in order', async () => {
+    const { list, seen, Probe } = setup()
+    await act(async () => {
+      await list.set('model', [row('part')])
+    })
+    view.draw(<Probe lists={[[row('first')], [row('second')]]} />)
+    expect(seen.at(-1)?.map((problem) => problem.message)).toEqual(['part', 'first', 'second'])
+    list.close()
+  })
+
+  it('gives the same list for new list arrays with the same lists, and a new list for a new list', () => {
+    const { seen, Probe, list } = setup()
+    const first = [row('first')]
+    view.draw(<Probe lists={[first]} />)
+    const before = seen.at(-1)
+    view.draw(<Probe lists={[first]} />)
+    expect(seen.at(-1)).toBe(before)
+    view.draw(<Probe lists={[[row('changed')]]} />)
+    expect(seen.at(-1)).not.toBe(before)
+    expect(seen.at(-1)?.map((problem) => problem.message)).toEqual(['changed'])
+    list.close()
+  })
+})

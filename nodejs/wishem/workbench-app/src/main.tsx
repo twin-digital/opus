@@ -7,6 +7,7 @@ import { reloadOnRestore } from './reload-on-restore.js'
 import type { PagePort } from './tools/page-port.js'
 import { loadProductViews, type ProductViews } from './tools/product-views.js'
 import { loadProjectViews } from './tools/project-views.js'
+import { createViewFailures } from './view-failures.js'
 import { guardViews, mergeViews, reportUnguarded } from './view-guard.js'
 import { collectAppViews } from './views.js'
 import '@thrashplay/wishem-ui/theme.css'
@@ -31,6 +32,8 @@ if (root) {
   const notices: string[] = []
   let views = guardViews(builtIn)
   let failed: ReadonlySet<string> = new Set()
+  let loadFailed: ReadonlySet<string> = new Set()
+  const viewFailures = createViewFailures()
   let drawQueued = false
   const page = createRoot(root, { onCaughtError: reportUnguarded })
   let productViews: ProductViews | undefined
@@ -38,7 +41,13 @@ if (root) {
   const draw = () => {
     page.render(
       <>
-        <Page port={ports?.output} input={ports?.input} views={views} productViews={productViews} />
+        <Page
+          port={ports?.output}
+          input={ports?.input}
+          views={views}
+          productViews={productViews}
+          viewFailures={viewFailures}
+        />
         <div role='status' className='sr-only'>
           {notices.map((text, index) => (
             <p key={index}>{text}</p>
@@ -60,7 +69,8 @@ if (root) {
   draw()
   void startFastRefresh().then(() => {
     void loadProductViews().then((loaded) => {
-      productViews = { ...loaded, views: guardViews(loaded.views, onFailure) }
+      loadFailed = loaded.loadFailed
+      productViews = { ...loaded, views: guardViews(loaded.views, onFailure, viewFailures) }
       draw()
     })
     void loadProjectViews().then((project) => {
@@ -70,7 +80,11 @@ if (root) {
     })
   })
   onAfterUpdate((paths) => {
-    if (paths.map(withoutQuery).some((path) => failed.has(path))) {
+    const changed = paths.map(withoutQuery)
+    if (changed.some((path) => loadFailed.has(path))) {
+      location.reload()
+    }
+    if (changed.some((path) => failed.has(path))) {
       location.reload()
     }
   })
