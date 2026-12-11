@@ -19,13 +19,13 @@
 // The log shows the slot `light`, or `light-busy` when no lane was free.
 // A slot run that starts turbo (or a root pnpm script that starts turbo) gets `--concurrency=<n>` before `--`, unless it has its own: `testWorkers` of limits.json, or 1
 // when a task is lint or typecheck. With no `testWorkers`, the command gets no flag.
-// A new slot run waits while the anon memory of the cgroup is at or above `stops.anonPct` of limits.json.
-// Waits at most 15 seconds for the anon memory to go below the stop. Exits 75 with no run when it stays at or above the stop.
-// A request that finds each slot (or light lane) busy waits in a queue, first in, first out, at most QUEUE_WAIT_MS (540 seconds,
-// below a tool timeout of 600 seconds). Only the first request of the queue takes a freed slot. When the limit ends, it exits 75
-// with no run. A ticket file in WISHEM_LOCK_DIR marks each waiting request; a ticket of a process that ended is ignored.
+// A request that finds each slot (or light lane) busy, or the anon memory at or above `stops.anonPct` of limits.json, waits in a
+// queue, first in, first out, at most QUEUE_WAIT_MS (100 seconds). Only the first request of the queue tries a slot, and it checks
+// the anon memory before each try. When the limit ends, it exits 75 with no run. One call lasts at most 250 seconds (100 + 140 + 10).
+// A retry gets a new ticket at the end of the queue (a known limit). A ticket file in WISHEM_LOCK_DIR marks each waiting request;
+// a ticket of a process that ended is ignored.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
-// WISHEM_HEAVY_WAIT_MS sets the queue limit and the memory wait (the memory wait is at most 15 seconds). Only a test sets it.
+// WISHEM_HEAVY_WAIT_MS sets the queue limit in milliseconds (at least 1000). check-change.mjs and finish-change.mjs set it; a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
 // no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for each part.
@@ -56,9 +56,9 @@ export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-he
   (name) => join(LOCK_DIR, name),
 )
 const BUSY = 201
-export const QUEUE_WAIT_MS = 540_000
-const QUEUE_LIMIT_MS = Number(process.env.WISHEM_HEAVY_WAIT_MS) || QUEUE_WAIT_MS
-const WAIT_MS = Math.min(QUEUE_LIMIT_MS, 15_000)
+export const QUEUE_WAIT_MS = 100_000
+const WAIT_OVERRIDE = Number(process.env.WISHEM_HEAVY_WAIT_MS)
+const QUEUE_LIMIT_MS = Number.isInteger(WAIT_OVERRIDE) && WAIT_OVERRIDE >= 1000 ? WAIT_OVERRIDE : QUEUE_WAIT_MS
 const POLL_MS = 500
 
 const command = process.argv.slice(2)
@@ -400,17 +400,8 @@ if (/^\d+$/.test(env.VITEST_MAX_WORKERS ?? '') && (light || !ownLimit)) {
   env.NODE_OPTIONS = [env.NODE_OPTIONS, restore].filter(Boolean).join(' ')
 }
 const startedAt = Date.now()
-if (!light) {
-  const { stops } = loadLimits(limitsFile(STATE)).limits
-  const memoryDeadline = startedAt + WAIT_MS
-  while (memoryShare() * 100 >= stops.anonPct && Date.now() < memoryDeadline) await delay(POLL_MS)
-  if (memoryShare() * 100 >= stops.anonPct) {
-    log('busy', Date.now() - startedAt, 0, 75, slots.length)
-    console.error(`heavy: the anon memory is at or above ${stops.anonPct} %. Run the same command again later.`)
-    process.exit(75)
-  }
-  command.splice(0, command.length, ...withConcurrency(command))
-}
+const anonStop = light ? undefined : loadLimits(limitsFile(STATE)).limits.stops.anonPct
+if (!light) command.splice(0, command.length, ...withConcurrency(command))
 const start = startedAt
 const deadline = start + QUEUE_LIMIT_MS
 const names = light ? lanes : slots
@@ -453,8 +444,11 @@ const isFirst = () => {
 }
 writeFileSync(ticket, '')
 process.on('exit', () => rmSync(ticket, { force: true }))
+let memoryHigh = false
 for (;;) {
-  for (const [index, slot] of isFirst() ? names.entries() : []) {
+  const first = isFirst()
+  memoryHigh = first && !light && memoryShare() * 100 >= anonStop
+  for (const [index, slot] of first && !memoryHigh ? names.entries() : []) {
     const began = now()
     const status = await runInSlot(slot, env, leaveQueue)
     if (status !== BUSY) {
@@ -468,7 +462,9 @@ for (;;) {
   await delay(POLL_MS)
 }
 log(light ? 'light-busy' : 'busy', Date.now() - start, 0, 75, slots.length)
-console.error(
-  `heavy: waited ${Math.round((Date.now() - start) / 1000)} seconds in the queue. Each ${light ? 'light lane' : 'slot'} is busy. Run the same command again.`,
-)
+if (memoryHigh) console.error(`heavy: the anon memory is at or above ${anonStop} %. Run the same command again later.`)
+else
+  console.error(
+    `heavy: waited ${Math.round((Date.now() - start) / 1000)} seconds in the queue. Each ${light ? 'light lane' : 'slot'} is busy. Run the same command again.`,
+  )
 process.exit(75)

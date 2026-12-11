@@ -815,7 +815,7 @@ test('a slot run exits 75 while the anon memory is at or above stops.anonPct, an
   const attempt = async (anon, anonPct = 80) => {
     writeFileSync(join(cgroup, 'memory.max'), '1000\n')
     writeFileSync(join(cgroup, 'memory.stat'), `anon ${anon - 100}\nshmem 100\nfile 5000\n`)
-    return withLimits(['ran'], { stops: { anonPct } }, { WISHEM_CGROUP_DIR: cgroup, WISHEM_HEAVY_WAIT_MS: '600' })
+    return withLimits(['ran'], { stops: { anonPct } }, { WISHEM_CGROUP_DIR: cgroup, WISHEM_HEAVY_WAIT_MS: '1000' })
   }
   const stopped = await attempt(800)
   assert.equal(stopped.code, 75, stopped.output)
@@ -835,7 +835,11 @@ test('a slot run waits for the anon memory to go below stops.anonPct, then runs'
     writeFileSync(join(cgroup, 'memory.stat'), 'anon 100\nshmem 0\nfile 5000\n')
   }, 1_000)
   try {
-    const result = await withLimits(['ran'], { stops: { anonPct: 80 } }, { WISHEM_CGROUP_DIR: cgroup })
+    const result = await withLimits(
+      ['ran'],
+      { stops: { anonPct: 80 } },
+      { WISHEM_CGROUP_DIR: cgroup, WISHEM_HEAVY_WAIT_MS: '10000' },
+    )
     assert.equal(result.code, 0, result.output)
     assert.match(result.output, /^ran$/m)
   } finally {
@@ -859,32 +863,55 @@ test('a root pnpm script that starts turbo gets --concurrency, a package script 
 
 const tickets = (lockDir) => readdirSync(lockDir).filter((name) => name.startsWith('wishem-queue-heavy-'))
 
-test('two requests that find each slot busy run in the order of their arrival when a slot frees', async () => {
+test('five requests that find each slot busy run in the order of their arrival when one slot frees', async () => {
   const lockDir = mkdtempSync(join(base, 'locks-'))
   const order = join(lockDir, 'order.txt')
   const stopOne = await holdLocks(lockDir, ['wishem-heavy.lock'])
   const stopTwo = await holdLocks(lockDir, ['wishem-heavy-2.lock'])
   try {
     const env = { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000', WISHEM_HEAVY_TIMEOUT_MS: '30000' }
-    const first = runHeavy(['sh', '-c', `echo first >> ${order}; sleep 1`], env)
-    assert.ok(await waitFor(() => tickets(lockDir).length === 1), 'the first request waits')
-    const second = runHeavy(['sh', '-c', `echo second >> ${order}`], env)
-    assert.ok(await waitFor(() => tickets(lockDir).length === 2), 'the second request waits')
+    const waiters = []
+    // Different run times move the next poll of the waiters away from the order of arrival.
+    for (const [index, [name, seconds]] of [
+      ['a', 0.65],
+      ['b', 0.35],
+      ['c', 0.8],
+      ['d', 0.5],
+      ['e', 0.3],
+    ].entries()) {
+      waiters.push(runHeavy(['sh', '-c', `echo ${name} >> ${order}; sleep ${seconds}`], env))
+      assert.ok(await waitFor(() => tickets(lockDir).length === index + 1), `the request ${name} waits`)
+    }
     assert.equal(existsSync(order), false, 'no request runs while each slot is busy')
     stopOne()
-    stopTwo()
-    const results = await Promise.all([first, second])
+    const results = await Promise.all(waiters)
     assert.deepEqual(
       results.map((result) => result.code),
-      [0, 0],
+      [0, 0, 0, 0, 0],
       results.map((result) => result.output).join('\n'),
     )
-    assert.equal(readFileSync(order, 'utf8'), 'first\nsecond\n')
+    assert.equal(readFileSync(order, 'utf8'), 'a\nb\nc\nd\ne\n')
     assert.deepEqual(tickets(lockDir), [])
   } finally {
     stopOne()
     stopTwo()
   }
+})
+
+test('the queue wait defaults to 100 seconds', () => {
+  assert.match(readFileSync(heavy, 'utf8'), /^export const QUEUE_WAIT_MS = 100_000$/m)
+})
+
+test('a request with a free slot exits 75 with the memory message while the anon memory is at the stop', async () => {
+  const result = await withLimits(
+    ['ran'],
+    { stops: { anonPct: 80 } },
+    { WISHEM_CGROUP_DIR: cgroupAt(90), WISHEM_HEAVY_WAIT_MS: '2000' },
+  )
+  assert.equal(result.code, 75, result.output)
+  assert.match(result.output, /anon memory/)
+  assert.doesNotMatch(result.output, /^ran$/m)
+  assert.doesNotMatch(result.output, /slot is busy/)
 })
 
 test('a request waits for a slot that frees, and runs with exit code 0', async () => {
