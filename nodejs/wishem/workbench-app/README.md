@@ -562,6 +562,18 @@ When the port reads the part `agent`, the page shows the region `Wishes` as the 
 
 The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product.spec.ts` (also at 320 px wide), and `tests/run.guide.spec.ts`. The test guide of the wish box is in `tests/wish-box.guide.spec.ts` (mode `--wish-box`) and `src/start.wish-box.guide.test.ts` (the Claude adapter with the fake command).
 
+## The undo bar
+
+`UndoBar` (`src/components/UndoBar.tsx`) is the bar of the last change: a `section` with the label `Changes`, the border `border-b border-line`, the button `Undo last change`, and a line in `text-small text-fg-muted`. It takes all its content as props (`UndoBarProps`):
+
+- `items`: the items of the last step. With items, the line is `Last change: <items joined with ", ">.` and the button is enabled. With no value or an empty list, the line is `No change to undo.` and the button is disabled.
+- `disabledReason`: for example `A wish runs.` or `Not connected.` The reason replaces the line and the button is disabled.
+- `busy`: the button shows its loading state.
+- `line`: the refusal line, `Not undone. <problem>`. It shows below the first line in `text-danger-text`.
+- `onUndo`: the press of the button calls it one time. A disabled or busy button calls nothing.
+
+The lines are in one element with `aria-live='polite'`. The section has `tabIndex` -1, so that a caller can move the focus to it. Below 640 pixels the line goes below the button, and a long word breaks. The style guide shows the group `undo-bar` (a step, no step, `A wish runs.`, busy, a refusal line, and five items in a narrow column).
+
 ## The problems panel
 
 When the port reads the part `problems`, the page shows the tab `Problems` in the dock, with the tab `Wishes` when the port also reads the part `agent`. The `start` script mounts the part (`problems: true` of `startConstruct`), so each started workbench has it. The first tab is selected at the load, and each panel stays mounted, so the prompt box keeps its text. The selected tab is state of the page.
@@ -971,7 +983,7 @@ A new component goes in the Components section of the style guide, in each of it
 
 A state that a person uses has a row in `src/components/state-contrast.test.ts`. The row gives the foreground and the background of the text. The test calculates the contrast ratio from `tokens.css` in each theme. It fails when the ratio is less than 4.5, and it names the state and the theme. The `Section` of the style guide has the prop `stacked`, which draws the two scopes one above the other. The components section uses it.
 
-The components section holds `SpecimenGroup` elements. Each group has the test id `components-<group>-<theme>`, its own screenshot test, and its own accessibility test. The groups are `forms`, `panels`, `product`, `assets`, `long-lists`, `run`, `tabs`, `type-panel`, `packages`, `secrets`, `wish-box`, and `views`. A new specimen goes in a group, or in a new group when the group is about 10000 pixels high.
+The components section holds `SpecimenGroup` elements. Each group has the test id `components-<group>-<theme>`, its own screenshot test, and its own accessibility test. The groups are `forms`, `panels`, `product`, `assets`, `long-lists`, `run`, `tabs`, `type-panel`, `packages`, `secrets`, `wish-box`, `views`, and `undo-bar`. A new specimen goes in a group, or in a new group when the group is about 10000 pixels high.
 
 ### Add a token
 
