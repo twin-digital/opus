@@ -165,12 +165,12 @@ describe('writeLayout', () => {
 describe('clampDockHeight', () => {
   it.each([
     [2000, 900, 630],
-    [50, 900, 120],
+    [50, 900, 256],
     [300, 900, 300],
-    [120, 900, 120],
+    [256, 900, 256],
     [630, 900, 630],
     [631, 900, 630],
-    [119, 900, 120],
+    [255, 900, 256],
     [500, 901, 500],
     [900, 901, 630],
   ])('clampDockHeight(%d, %d) is %d', (height, windowHeight, expected) => {
@@ -178,8 +178,8 @@ describe('clampDockHeight', () => {
   })
 
   it('gives the least value for a window smaller than the least value', () => {
-    expect(clampDockHeight(300, 100)).toBe(120)
-    expect(clampDockHeight(50, 0)).toBe(120)
+    expect(clampDockHeight(300, 100)).toBe(256)
+    expect(clampDockHeight(50, 0)).toBe(256)
   })
 })
 

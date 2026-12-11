@@ -5,7 +5,7 @@ export const LAYOUT_KEY = 'wishem.workbench.layout'
  */
 export const RUN_AREA_DEFAULT = 672
 
-const DOCK_HEIGHT_MIN = 120
+const DOCK_HEIGHT_MIN = 256
 const DOCK_HEIGHT_SHARE = 0.7
 const PANEL_WIDTH_MIN = 320
 const MAIN_RESERVE = 360
@@ -84,7 +84,7 @@ export const writeLayout = (storage: Pick<Storage, 'setItem'> | undefined, layou
 }
 
 /**
- * The dock height in the range 120 pixels to 70 percent of the window height. The least value wins.
+ * The dock height in the range 256 pixels to 70 percent of the window height. The least value wins.
  */
 export const clampDockHeight = (height: number, windowHeight: number): number =>
   Math.max(DOCK_HEIGHT_MIN, Math.min(height, Math.floor(DOCK_HEIGHT_SHARE * windowHeight)))

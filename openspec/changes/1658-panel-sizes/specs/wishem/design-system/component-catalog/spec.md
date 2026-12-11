@@ -9,7 +9,7 @@ The general components of the catalog SHALL be in the package `@thrashplay/wishe
 #### Scenario: The entry of the package
 
 - **WHEN** a test reads the value exports of `@thrashplay/wishem-ui`
-- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Splitter`, `Table`, `TaskStatus`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
+- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Splitter`, `Table`, `TaskStatus`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
 
 #### Scenario: The style guide after the move
 

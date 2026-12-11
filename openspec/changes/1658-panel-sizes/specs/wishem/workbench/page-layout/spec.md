@@ -32,12 +32,12 @@ While the dock is open, a splitter with the name `Dock height` SHALL be above th
 
 ### Requirement: The range of the dock height
 
-The height of the dock SHALL be in the range 120 pixels to 70 percent of the window height, rounded down. When the window gets smaller, the dock SHALL keep a set height in the range of the new window.
+The height of the dock SHALL be in the range 256 pixels to 70 percent of the window height, rounded down. When the window gets smaller, the dock SHALL keep a set height in the range of the new window. At the least height, the tab `Wishes` SHALL show the button `Undo last wish`, one line of the conversation, and the full prompt box.
 
 #### Scenario: A drag past the range
 
 - **WHEN** the window is 1440 by 900 pixels, and the person drags the handle `Dock height` up by 2000 pixels, then down by 2000 pixels
-- **THEN** the dock is 630 pixels high after the first drag, and 120 pixels high after the second drag
+- **THEN** the dock is 630 pixels high after the first drag, and 256 pixels high after the second drag
 
 ### Requirement: The width of the panels
 
