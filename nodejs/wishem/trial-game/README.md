@@ -21,10 +21,10 @@ The folder `project/` is a Wishem project, with the layout that `wishem new` wri
 
 ## The game
 
-The game is a fixed shooter on one screen. The stage has 224 by 256 pixels. A view draws each pixel of the art as 2 by 2 screen pixels. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
+The game is a fixed shooter on one screen. The stage has 448 by 512 pixels. A view draws each pixel of the art as one screen pixel. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
 
-- The arrow keys move the player 4 pixels at each tick. Space fires. The player has one shot on the stage at a time.
-- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 8 pixels and turns.
+- The arrow keys move the player 8 pixels at each tick. Space fires. The player has one shot on the stage at a time.
+- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 16 pixels and turns.
 - An enemy fires down at random. At most 3 enemy shots are on the stage at a time.
 - A shot of the player removes one enemy or one shield block. An enemy shot removes one shield block, or one life when it hits the player. An enemy that touches a shield block removes the block.
 - An enemy of the top row gives 30 points, of the middle row 20 points, and of the bottom row 10 points.
