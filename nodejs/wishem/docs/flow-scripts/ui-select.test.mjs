@@ -106,6 +106,20 @@ test('a source of a map entry selects the specs of that entry, sorted', () => {
   assert.deepEqual(result.get(APP), ['tests/a.spec.ts', 'tests/d.guide.spec.ts'])
 })
 
+test('a map source under the tests folder of a spec-level package selects the specs of its entry, not all', () => {
+  const map = [
+    {
+      package: APP,
+      name: 'fx',
+      sources: ['pk/app/tests/fixtures/', 'pk/app/tests/asset.json'],
+      specs: ['tests/b.spec.ts'],
+    },
+  ]
+  assert.deepEqual(select(['pk/app/tests/fixtures/stage/product.json'], map).get(APP), ['tests/b.spec.ts'])
+  assert.deepEqual(select(['pk/app/tests/asset.json'], map).get(APP), ['tests/b.spec.ts'])
+  assert.equal(select(['pk/app/tests/orphan.ts'], map).get(APP), 'all')
+})
+
 test('a source with no trailing slash matches only that file; a folder source matches its files', () => {
   assert.deepEqual(select(['pk/lib/src/lib.ts']).get(APP), [
     'tests/a.spec.ts',

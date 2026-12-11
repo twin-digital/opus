@@ -1,6 +1,6 @@
 # Tasks
 
-The implementer writes the tests first and shows the failing run in the report. All files are in `nodejs/wishem/docs/flow-scripts/` unless the path says otherwise. Run heavy commands as `node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>` (exit 75: try again, at most 40 times; 124: stop). No test reads the real state folder or calls GitHub. Run no `test:ui` and no Playwright unless the brief gives a UI run. Write docs and comments in ASD-STE100. Run Prettier on the changed files. Report each finding outside the task and do not correct it. Do not edit the state folder (`/workspace/.agent/wishem/`). The empty changeset `.changeset/2067-00-plan.md` of the plan commit covers the change (no package); add no changeset.
+The implementer writes the tests first and shows the failing run in the report. All files are in `nodejs/wishem/docs/flow-scripts/` unless the path says otherwise. Run heavy commands as `node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>` (exit 75: try again, at most 40 times; 124: stop). No test reads the real state folder or calls GitHub. Run no `test:ui` and no Playwright unless the brief gives a UI run. Write docs and comments in ASD-STE100. Run Prettier on the changed files. Report each finding outside the task and do not correct it. Do not edit the state folder (`/workspace/.agent/wishem/`). The empty changeset `.changeset/2067-00-plan.md` of the plan commit covers the change (no package). Task 1 adds the empty changeset `2067-01`.
 
 ## Task 1: The UI selection and the UI map
 

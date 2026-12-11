@@ -293,8 +293,13 @@ export const selectUi = (packages, files, root, map = UI_MAP) => {
       if (SPEC.test(rel)) {
         if (existsSync(join(root, file))) add(owner.name, [rel])
       } else {
-        const found = importers(root, owner.dir, rel)
-        add(owner.name, found.length > 0 ? found : 'all')
+        const mapped = map.filter((entry) => entry.sources.some((source) => matches(source, file)))
+        if (mapped.length > 0) {
+          for (const entry of mapped) add(entry.package, entry.specs)
+        } else {
+          const found = importers(root, owner.dir, rel)
+          add(owner.name, found.length > 0 ? found : 'all')
+        }
       }
       continue
     }
