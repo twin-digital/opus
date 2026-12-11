@@ -1,8 +1,9 @@
 // @vitest-environment node
-// Steps 1 to 3 of the test guide of the change 2049: `removeAsset` with `clear`, through the tool server and the hub
-// of the start script, with the calls of `call-tools.ts`.
-// Limits: start 15 s, connect 5 s, each call 5 s, close 10 s. The test of step 3 has 9 calls and 1 input.
-// The expected time of each test is less than 1 second. The timeout of each test is the sum of its limits plus 20 %.
+/**
+ * Steps 1 to 3 of the test guide of the change 2049: `removeAsset` with `clear`, with the calls of `call-tools.ts`.
+ * Limits: start 15 s, connect 5 s, each call 5 s, close 10 s. The expected time of each test is below 1 second.
+ * The timeout of each test is the sum of its limits plus 20 %.
+ */
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -141,7 +142,7 @@ describe('the test guide of removeAsset with clear', () => {
     return { out, workbench, client, inputs }
   }
 
-  const queryOf = (result: CallResult | undefined) => result?.structured as unknown as Query
+  const queryOf = (result: CallResult | undefined) => result?.structured as Query
 
   // Sum: start 15, connect 5, 4 calls 20, close 10. Timeout: 50 s plus 20 %.
   it('step 1: a removal with no clear of a used asset is refused', { timeout: 60_000 }, async () => {
@@ -178,7 +179,7 @@ describe('the test guide of removeAsset with clear', () => {
     await vi.waitFor(
       async () => {
         const result = await client.callTool({ name: 'query', arguments: { target: product } })
-        restored = result.structuredContent as unknown as Query
+        restored = result.structuredContent as Query
         expect(restored.assets.map((item) => item.id)).toContain(asset)
       },
       { timeout: STEP_LIMIT_MS, interval: 100 },
