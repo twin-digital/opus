@@ -116,7 +116,7 @@ test.describe('the import of a file, with two pages', () => {
       }
 
       // The selection in the `Sprite` row.
-      await one.page.getByRole('button', { name: /Counter, Color/ }).click(WAIT)
+      await one.page.getByRole('button', { name: /^Counter, Color/ }).click(WAIT)
       await one.page.getByRole('combobox', { name: 'image' }).selectOption(id, WAIT)
       for (const { page } of [one, two]) {
         await expect(itemOf(page, id).locator('[data-asset-uses]')).toHaveText('1 use', WAIT)
@@ -156,7 +156,7 @@ test.describe('the import of a file, with two pages', () => {
       const id = assetIds(port).find((added) => !startIds.includes(added)) ?? ''
       await expect.poll(() => assetFiles(`coin-rewind-${STAMP}`), WAIT).toEqual([file])
       const selected = deadline(20_000)
-      await one.page.getByRole('button', { name: /Counter, Color/ }).click(selected())
+      await one.page.getByRole('button', { name: /^Counter, Color/ }).click(selected())
       await one.page.getByRole('combobox', { name: 'image' }).selectOption(id, selected())
       await showAllAssets(one.page)
       await expect(itemOf(one.page, start).locator('[data-asset-uses]')).toHaveText('0 uses', selected())
@@ -237,7 +237,7 @@ test.describe('the import of a file, with two pages', () => {
       const { page } = await openPage(context)
       await page.getByRole('combobox', { name: 'Model' }).click(WAIT)
       await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click(WAIT)
-      await page.getByRole('button', { name: /Generator/ }).click(WAIT)
+      await page.getByRole('button', { name: /^Generator/ }).click(WAIT)
       const target = page.getByRole('combobox', { name: 'target' })
       await expect(target).toBeVisible(WAIT)
       const shown = await target.locator('option:checked').textContent()

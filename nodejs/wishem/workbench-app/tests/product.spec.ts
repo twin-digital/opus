@@ -74,7 +74,7 @@ const clearCount = (page: Page) => page.getByRole('button', { name: 'Clear count
 const countField = (page: Page) => page.getByRole('group', { name: 'Counter' }).getByRole('textbox', { name: 'count' })
 
 const selectSample = async (page: Page) => {
-  await page.getByRole('button', { name: /Counter, Color/ }).click()
+  await page.getByRole('button', { name: /^Counter, Color/ }).click()
   await expect(countField(page)).toBeVisible()
 }
 
@@ -87,9 +87,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('the list shows the sample entity, and the inspector shows its fields', async ({ page }) => {
-  await expect(page.getByText('Select an entity to change it.')).toBeVisible()
+  await expect(page.getByText('Select an entity or an asset to change it.')).toBeVisible()
   await expect(page.getByText('Nothing to show yet.')).toHaveCount(0)
-  const item = page.getByRole('button', { name: /Counter, Color/ })
+  const item = page.getByRole('button', { name: /^Counter, Color/ })
   await expect(item).toContainText(SAMPLE_ENTITY.slice(0, 10))
   await item.click()
   await expect(item).toHaveAttribute('aria-current', 'true')
@@ -228,7 +228,7 @@ test('a reference blocks the removal of its entity until Clear target removes th
     await expect(page.getByRole('button', { name: 'Clear target' })).toHaveAttribute('aria-disabled', 'true')
     const accepted = await port.submit(removal)
     expect(accepted.ok).toBe(true)
-    await expect(page.getByRole('button', { name: /Counter, Color/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Counter, Color/ })).toHaveCount(0)
   } finally {
     link.close()
     await writeFile(statePath, await readFile(originalPath, 'utf8'))
@@ -303,7 +303,7 @@ test('a check box sets the flag enabled in the page, in state.json, and in the r
     expect(input?.payload).toEqual({ component: COLOR_COMPONENT, enabled: false })
 
     await page.getByRole('checkbox', { name: 'Entity enabled' }).click()
-    await expect(page.getByRole('button', { name: /Counter, Color/ })).toContainText('Disabled')
+    await expect(page.getByRole('button', { name: /^Counter, Color/ })).toContainText('Disabled')
     await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-entity-enabled')).toBe(true)
   } finally {
     link.close()

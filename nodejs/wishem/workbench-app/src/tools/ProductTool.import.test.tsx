@@ -428,7 +428,7 @@ describe('ProductTool, the import', () => {
     const { output, input } = setup()
     draw(output, input)
     act(() => {
-      view.container.querySelector<HTMLButtonElement>('nav button')?.click()
+      view.container.querySelector<HTMLButtonElement>('nav li button')?.click()
     })
     const label = Array.from(view.container.querySelectorAll('label')).find((l) => l.textContent === 'color')
     const field = label?.control as HTMLTextAreaElement

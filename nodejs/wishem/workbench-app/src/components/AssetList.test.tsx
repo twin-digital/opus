@@ -47,6 +47,7 @@ describe('AssetList', () => {
     })
   }
   const entries = () => Array.from(container.querySelectorAll('li'))
+  const options = () => Array.from(container.querySelectorAll<HTMLElement>('[role="option"]'))
 
   it('shows the label Assets and the count as mono labels in fg-muted', () => {
     draw()
@@ -97,12 +98,15 @@ describe('AssetList', () => {
     expect(entries()[1]?.textContent).toContain('no image')
   })
 
-  it('is a ul, and an item holds no focusable element', () => {
+  it('is a listbox named Assets, and an item holds no focusable element', () => {
     draw()
-    expect(container.querySelector('ul')).not.toBeNull()
+    const list = container.querySelector('ul')
+    expect(list?.getAttribute('role')).toBe('listbox')
+    expect(list?.getAttribute('aria-label')).toBe('Assets')
+    expect(options()).toHaveLength(2)
     for (const item of entries()) {
+      expect(item.getAttribute('role')).toBe('option')
       expect(item.querySelectorAll('button, a, input, select, textarea, [tabindex]')).toHaveLength(0)
-      expect(item.hasAttribute('tabindex')).toBe(false)
     }
   })
 
@@ -116,6 +120,233 @@ describe('AssetList', () => {
     draw({ items: [] })
     expect(container.textContent).toBe('AssetsNo assets yet.')
     expect(container.querySelector('ul')).toBeNull()
+  })
+
+  describe('selection and keys', () => {
+    const third: AssetItem = { ...first, id: 'a_3c9d-cccc', shortId: 'a_3c9d', label: 'Third' }
+    const three = [first, second, third]
+    const tabIndexes = () => options().map((option) => option.tabIndex)
+    const press = (key: string, target: Element | null = document.activeElement) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      act(() => {
+        target?.dispatchEvent(event)
+      })
+      return event
+    }
+    const focusOption = (index: number) => {
+      act(() => {
+        options()[index]?.focus()
+      })
+    }
+
+    it('marks only the selected option with aria-selected, and gives it the accent look', () => {
+      draw({ items: three, selected: second.id })
+      expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false'])
+      expect(options().map((option) => option.getAttribute('data-asset-option'))).toEqual(three.map((i) => i.id))
+      const labels = options().map((option) => option.querySelector('[data-asset-label]')?.className ?? '')
+      expect(labels.map((l) => l.includes('text-accent-text'))).toEqual([false, true, false])
+      expect(labels[0]).toContain('text-fg')
+      expect(options().map((option) => option.classList.contains('border-accent'))).toEqual([false, true, false])
+      expect(options()[0]?.classList.contains('border-transparent')).toBe(true)
+      expect(options()[0]?.classList.contains('hover:bg-ground')).toBe(true)
+    })
+
+    it('has no selected option with no selected prop, and with an ID that is not shown', () => {
+      draw({ items: three })
+      expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false'])
+      draw({ items: three, selected: 'a_unknown' })
+      expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false'])
+    })
+
+    it('has one tab stop: the first option, with nothing selected and no focus', () => {
+      draw({ items: three })
+      expect(tabIndexes()).toEqual([0, -1, -1])
+    })
+
+    it('has the selected option as the tab stop', () => {
+      draw({ items: three, selected: third.id })
+      expect(tabIndexes()).toEqual([-1, -1, 0])
+    })
+
+    it('has the option that last had the focus as the tab stop when the selected option is not shown', () => {
+      draw({ items: three })
+      focusOption(1)
+      expect(tabIndexes()).toEqual([-1, 0, -1])
+      draw({ items: three, selected: 'a_unknown' })
+      expect(tabIndexes()).toEqual([-1, 0, -1])
+    })
+
+    it('has the selected option as the tab stop before the active option', () => {
+      draw({ items: three, selected: third.id })
+      focusOption(1)
+      expect(tabIndexes()).toEqual([-1, -1, 0])
+    })
+
+    it('moves the focus with Down and Up, and stops at the ends', () => {
+      draw({ items: three })
+      focusOption(0)
+      expect(press('ArrowUp').defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(options()[0])
+      press('ArrowDown')
+      expect(document.activeElement).toBe(options()[1])
+      press('ArrowDown')
+      expect(document.activeElement).toBe(options()[2])
+      expect(press('ArrowDown').defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(options()[2])
+      press('ArrowUp')
+      expect(document.activeElement).toBe(options()[1])
+    })
+
+    it('moves the focus to the first and the last option with Home and End', () => {
+      draw({ items: three })
+      focusOption(1)
+      expect(press('End').defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(options()[2])
+      expect(press('Home').defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(options()[0])
+    })
+
+    it('follows the roving tab stop after a move', () => {
+      draw({ items: three })
+      focusOption(0)
+      press('ArrowDown')
+      expect(tabIndexes()).toEqual([-1, 0, -1])
+    })
+
+    it('selects the focused option with Enter one time, and with Space one time', () => {
+      const calls: string[] = []
+      draw({
+        items: three,
+        onSelect: (id) => {
+          calls.push(id)
+        },
+      })
+      focusOption(0)
+      press('ArrowDown')
+      press('ArrowDown')
+      expect(calls).toEqual([])
+      expect(press('Enter').defaultPrevented).toBe(true)
+      expect(calls).toEqual([third.id])
+      expect(press(' ').defaultPrevented).toBe(true)
+      expect(calls).toEqual([third.id, third.id])
+    })
+
+    it('calls onSelect with the ID of a clicked option, and focuses it', () => {
+      const calls: string[] = []
+      draw({
+        items: three,
+        onSelect: (id) => {
+          calls.push(id)
+        },
+      })
+      act(() => {
+        options()[1]?.click()
+      })
+      expect(calls).toEqual([second.id])
+      expect(document.activeElement).toBe(options()[1])
+      expect(tabIndexes()).toEqual([-1, 0, -1])
+    })
+
+    it('calls no onSelect for a move, and a move changes no aria-selected', () => {
+      const calls: string[] = []
+      draw({
+        items: three,
+        selected: first.id,
+        onSelect: (id) => {
+          calls.push(id)
+        },
+      })
+      focusOption(0)
+      for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'Home']) {
+        press(key)
+      }
+      expect(calls).toEqual([])
+      expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false'])
+    })
+
+    it('moves the focus and calls nothing with no onSelect', () => {
+      draw({ items: three })
+      focusOption(0)
+      press('ArrowDown')
+      expect(document.activeElement).toBe(options()[1])
+      press('Enter')
+      press(' ')
+      act(() => {
+        options()[2]?.click()
+      })
+      expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false'])
+    })
+
+    it('does not handle a key that is not for the list', () => {
+      draw({ items: three })
+      focusOption(0)
+      const event = press('a')
+      expect(event.defaultPrevented).toBe(false)
+      expect(document.activeElement).toBe(options()[0])
+    })
+
+    it('moves the focus to the tab stop option when the focused option goes away', () => {
+      draw({ items: three, selected: first.id })
+      focusOption(2)
+      draw({ items: [first, second], selected: first.id })
+      expect(document.activeElement).toBe(options()[0])
+      expect(tabIndexes()).toEqual([0, -1])
+    })
+
+    it('moves the focus to the first option when the focused option goes away and nothing is selected', () => {
+      draw({ items: three })
+      focusOption(1)
+      draw({ items: [first, third] })
+      expect(document.activeElement).toBe(options()[0])
+    })
+
+    it('moves the focus to the list when each item goes away', () => {
+      draw({ items: three })
+      focusOption(1)
+      draw({ items: [] })
+      expect(document.activeElement).toBe(container.firstElementChild)
+    })
+
+    it('moves no focus when the focus left an option for the page and the option goes away later', () => {
+      draw({ items: three })
+      focusOption(1)
+      act(() => {
+        options()[1]?.blur()
+      })
+      expect(document.activeElement).toBe(document.body)
+      draw({ items: [first, third] })
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it('moves no focus when the focus is outside the list while an option goes away', () => {
+      const outside = document.createElement('button')
+      document.body.append(outside)
+      draw({ items: three })
+      focusOption(1)
+      act(() => {
+        outside.focus()
+      })
+      draw({ items: [first, third] })
+      expect(document.activeElement).toBe(outside)
+      outside.remove()
+    })
+
+    it('moves the focus to the tab stop option when the long list closes on the focused option', () => {
+      const many = Array.from({ length: 12 }, (_, index) => ({
+        ...first,
+        id: `a_${index + 1}`,
+        shortId: `a_${index + 1}`,
+      }))
+      draw({ items: many, initialShowAll: true })
+      focusOption(0)
+      const toggle = container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+      expect(toggle?.getAttribute('aria-expanded')).toBe('true')
+      act(() => {
+        toggle?.click()
+      })
+      expect(options()).toHaveLength(8)
+      expect(document.activeElement).toBe(options()[0])
+    })
   })
 
   describe('a long list', () => {

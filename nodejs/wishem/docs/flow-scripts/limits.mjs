@@ -6,12 +6,12 @@ import { STATE_DIR } from './state-dir.mjs'
 
 /** The values that apply when `limits.json` does not give a value. */
 export const DEFAULT_LIMITS = {
-  caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 1 },
+  caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 3 },
   heavySlots: 2,
   stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3 },
   gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
 }
-export const MAX_HEAVY_SLOTS = 4
+export const MAX_HEAVY_SLOTS = 10
 export const limitsFile = (stateDir = STATE_DIR) => join(stateDir, 'control', 'limits.json')
 
 const count = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0

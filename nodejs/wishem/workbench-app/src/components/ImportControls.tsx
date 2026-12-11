@@ -80,14 +80,21 @@ export const ImportControls = ({ results, skipped, note, onFiles, onClear }: Imp
             {results.map((result) => (
               <li key={result.id} className='flex min-w-0 flex-wrap gap-x-2 text-control break-words'>
                 <span className='min-w-0 text-fg [overflow-wrap:anywhere]'>{result.name}</span>
-                <span className={stateClass(result.state)}>
+                <span
+                  className={stateClass(result.state)}
+                  {...(result.state === 'failed' ? { 'data-shown-error': '' } : {})}
+                >
                   {result.state === 'failed' ? result.text : STATE_TEXT[result.state]}
                 </span>
               </li>
             ))}
           </ul>
         )}
-        {skipped > 0 && <p className='text-control text-danger-text'>{skippedText(skipped)}</p>}
+        {skipped > 0 && (
+          <p data-shown-error='' className='text-control text-danger-text'>
+            {skippedText(skipped)}
+          </p>
+        )}
       </div>
       {(results.length > 0 || skipped > 0) && (
         <div className='grid md:justify-items-start'>
