@@ -17,6 +17,7 @@ import { SecretsSpecimens } from './components/SecretsSpecimens.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
 import { ComponentTypePanelSpecimens } from './components/ComponentTypePanelSpecimens.js'
 import { TableSpecimens } from './components/TableSpecimens.js'
+import { MenuSpecimens } from './components/MenuSpecimens.js'
 import { TabsSpecimens } from './components/TabsSpecimens.js'
 import { TaskSpecimens } from './components/TaskSpecimens.js'
 import { ViewSpecimens } from './components/ViewSpecimens.js'
@@ -56,6 +57,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='tabs'>
       <TabsSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='menu'>
+      <MenuSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='tables'>
       <TableSpecimens />
