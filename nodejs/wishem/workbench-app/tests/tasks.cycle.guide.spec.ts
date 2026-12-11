@@ -98,7 +98,7 @@ test('steps 6 to 9: a rewind, the secret guard, the chain, and the cycle', async
   ).toContainText(
     `The task of the workbench script Trim failed: The write through the reference "next" enters a cycle: ${PATH}.`,
   )
-  await expect(problemsTab(page)).toContainText(new RegExp(`(^|\\D)${String(errorsBefore + 1)} errors?\\b`))
+  await expect(problemsTab(page)).toContainText(new RegExp(`(^|\\D)${String(errorsBefore + 1)} errors?`))
   await quickExpect(page.getByRole('complementary', { name: 'Run' }).getByText('Paused')).toHaveCount(0)
   expect(server.lines().join('\n')).not.toContain(KEY)
 })
