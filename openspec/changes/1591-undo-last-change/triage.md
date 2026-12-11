@@ -3,3 +3,6 @@ T1-M2 | M | no test for walk stop at non-page change input | deferred | follow-u
 T1-M3 | M | rewind target first.seq-1 may be a dead input | deferred | follow-up, Task 2 confirms the hub accepts it
 T2-M1 | M | terminal line of the undo is not in the design | deferred | follow-up, logged in minor-log; harmless
 T2-M2 | M | step changed test has no explicit hold point | deferred | follow-up, passed 5 runs; hub submit is synchronous
+T3-M1 | M | undoLast may use a stale last step | deferred | follow-up, logged in minor-log
+T3-M2 | M | 5-run lines are one summary line each | deferred | follow-up, logged in minor-log
+T3-M3 | M | seq filters weaken exact-seq checks a little | deferred | follow-up, logged in minor-log
