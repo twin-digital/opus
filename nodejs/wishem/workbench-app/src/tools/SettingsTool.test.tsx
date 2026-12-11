@@ -12,15 +12,24 @@ describe('SettingsTool', () => {
   const text = () => view.container.textContent
   const open = async (initial: Record<string, string> = { 'fake-image': 'fake-key-5f2c', alpha: 'fake-key-9b03' }) => {
     const fake = stubSecrets(initial)
-    view.draw(<SettingsTool />)
+    view.draw(<SettingsTool folded={false} onFold={() => undefined} />)
     await flush()
     return fake
   }
 
+  it('passes folded and onFold to the panel', async () => {
+    const onFold = vi.fn()
+    stubSecrets({ alpha: 'fake-key-9b03' })
+    view.draw(<SettingsTool folded onFold={onFold} />)
+    await flush()
+    press(view.container, 'Open Settings')
+    expect(onFold).toHaveBeenCalledWith(false)
+  })
+
   it('shows Reading the secret store before the first answer', () => {
     const fake = stubSecrets()
     fake.hold = true
-    view.draw(<SettingsTool />)
+    view.draw(<SettingsTool folded={false} onFold={() => undefined} />)
     expect(text()).toContain('Reading the secret store')
     expect(view.container.querySelectorAll('li')).toHaveLength(0)
     fake.release()
@@ -44,7 +53,7 @@ describe('SettingsTool', () => {
   it('shows the error of the store as a callout', async () => {
     const fake = stubSecrets()
     fake.storeError = 'The secret store /x is not correct: the text is not valid JSON.'
-    view.draw(<SettingsTool />)
+    view.draw(<SettingsTool folded={false} onFold={() => undefined} />)
     await flush()
     expect(text()).toContain('The secret store /x is not correct: the text is not valid JSON.')
   })
@@ -146,7 +155,7 @@ describe('SettingsTool', () => {
   it('shows an error callout of the store as plain text with markup', async () => {
     const fake = stubSecrets()
     fake.storeError = '<img src=x onerror="window.injected=1">'
-    view.draw(<SettingsTool />)
+    view.draw(<SettingsTool folded={false} onFold={() => undefined} />)
     await flush()
     expect(view.container.querySelector('img')).toBeNull()
     expect(text()).toContain('<img src=x onerror="window.injected=1">')

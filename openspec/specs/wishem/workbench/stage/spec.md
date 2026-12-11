@@ -163,7 +163,7 @@ When the stage refuses an input (each input that is not `update/send` or `tasks/
 
 ### Requirement: The stage keeps the full game reachable
 
-The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width / picture width, free height / picture height))`. The stage SHALL NOT scale a picture up. The layout and the scroll of the stage SHALL use the scaled size. The stage SHALL scroll in both directions when the scaled picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, and SHALL NOT grow past it. The stage SHALL keep a minimum height of 212 px, and SHALL end above the wish dock. When the scaled picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The wish dock SHALL keep its maximum height `--dock-max-height`, and its conversation SHALL scroll inside the dock. The stage SHALL NOT take a key from the picture: a key that a view of the product handles reaches that view and does not scroll the stage. A key of an input map does not scroll the stage. Each other key (for example PageUp, PageDown, Home, End) scrolls it.
+The stage SHALL scale the picture by `max(0.5, min(1, free width / picture width, free height / picture height))`, never above its natural size. The free width SHALL be the width of the run area. The layout and the scroll of the stage SHALL use the scaled size. The stage SHALL scroll in both directions when the scaled picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, with a minimum of 212 px, and SHALL end above the dock. When the scaled picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The stage SHALL NOT take a key from the picture: a key that a view of the product handles SHALL reach that view and SHALL NOT scroll the stage. A key of an input map SHALL NOT scroll the stage. Each other key (for example PageUp, PageDown, Home, End) SHALL scroll it.
 
 #### Scenario: A game that is wider than the stage
 
@@ -184,6 +184,16 @@ The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width
 
 - **WHEN** the window is 1500 by 950 px, and a product view on the stage is 150 px high
 - **THEN** the stage shows the view at the factor 1, the stage is as high as the view and its padding and border, and the free room below the stage stays free
+
+#### Scenario: A wider run area
+
+- **WHEN** the window is 1500 by 950 px, a product view on the stage is 960 px wide and 480 px high, and the person moves the handle `Panel width` 300 px to the left
+- **THEN** the stage shows the view at a larger factor than before, and at most at the factor 1
+
+#### Scenario: A large game in a large window
+
+- **WHEN** the window is 1920 by 1080 px, the dock is folded, the person selects `Larger stage`, and a product view on the stage is 1280 px wide and 720 px high
+- **THEN** the stage shows the view at the factor 1, and the stage does not scroll
 
 #### Scenario: A game with no focusable element
 

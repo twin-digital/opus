@@ -14,7 +14,7 @@ The bottom dock of the workbench page cannot close, and no panel changes size (f
 - `ui` gets the component `Splitter`: a focusable separator with a name and a value. A drag, the arrow keys, Home, and End move it. A double click and Enter give the default size.
 - The component `Panel` of `ui` gets a fold: the props `folded` and `onFold` give a button in the header. A folded panel shows only its header.
 - The dock of the workbench page gets the button `Fold dock`. A folded dock is one line with the tabs and the counts of the tab `Problems`. A click on a tab opens the dock and selects that tab.
-- A handle above the dock (`Dock height`) sets the height of the dock between 120 pixels and 70 percent of the window height. With no set height, the dock keeps the maximum height `--dock-max-height`.
+- A handle above the dock (`Dock height`) sets the height of the dock between 256 pixels and 70 percent of the window height. With no set height, the dock keeps the maximum height `--dock-max-height`.
 - From 1200 pixels of width, a handle between the left column and the run area (`Panel width`) sets the width of the left column. The run area takes the rest. The stage takes the free room of the run area and scales the picture up to its natural size, not above it.
 - From 1200 pixels of width, the button `Larger stage` in the run area hides the left column. The run area then takes the full width. A second press of the same button shows the column again.
 - The panels `Packages` and `Settings` fold to their headers.

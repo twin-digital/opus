@@ -92,7 +92,13 @@ const dock = (extra: Partial<WishDockProps>): WishDockProps => ({
 })
 
 const framed = (props: WishDockProps) => (
-  <Dock tabs={[{ id: 'wishes', label: 'Wishes', panel: <WishDock {...props} /> }]} selected='wishes' onSelect={noop} />
+  <Dock
+    tabs={[{ id: 'wishes', label: 'Wishes', panel: <WishDock {...props} /> }]}
+    selected='wishes'
+    onSelect={noop}
+    folded={false}
+    onFold={noop}
+  />
 )
 
 const check = {
