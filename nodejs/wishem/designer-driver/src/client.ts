@@ -6,8 +6,30 @@ import type { CallResult, Command, SessionFile } from './index.js'
  */
 export const CLOSE_LIMIT_MS = 30_000
 
+/**
+ * Milliseconds that a call can take, except `close` and `wait-reply`.
+ */
+export const CALL_LIMIT_MS = 120_000
+
+const WAIT_MARGIN_MS = 30_000
+const DEFAULT_WAIT_S = 900
+
 export interface CallOptions {
-  closeLimitMs?: number
+  limitMs?: number
+}
+
+/**
+ * The limit of one call: `wait-reply` has its own wait limit plus a margin, `close` and the others a fixed one.
+ */
+export const limitOf = (command: Command, body: object): number => {
+  if (command === 'close') {
+    return CLOSE_LIMIT_MS
+  }
+  if (command === 'wait-reply') {
+    const seconds = (body as { timeout?: unknown }).timeout
+    return (typeof seconds === 'number' ? seconds : DEFAULT_WAIT_S) * 1000 + WAIT_MARGIN_MS
+  }
+  return CALL_LIMIT_MS
 }
 
 const isCallResult = (value: unknown): value is CallResult =>
@@ -15,13 +37,13 @@ const isCallResult = (value: unknown): value is CallResult =>
 
 /**
  * Sends one call to the control endpoint of a session and returns its result.
- * Sets no time limit, except for `close`. Rejects when the endpoint cannot be reached or does not answer in time.
+ * Waits for the limit of the command (see `limitOf`). Rejects when the endpoint cannot be reached or does not answer in time.
  */
 export const callSession = (
   session: SessionFile,
   command: Command,
   body: object,
-  { closeLimitMs = CLOSE_LIMIT_MS }: CallOptions = {},
+  { limitMs = limitOf(command, body) }: CallOptions = {},
 ): Promise<CallResult> =>
   new Promise((resolve, reject) => {
     if (session.endpoint === undefined) {
@@ -33,7 +55,7 @@ export const callSession = (
       {
         method: 'POST',
         headers: { authorization: `Bearer ${session.token}`, 'content-type': 'application/json' },
-        ...(command === 'close' ? { timeout: closeLimitMs } : {}),
+        timeout: limitMs,
       },
       (res) => {
         const chunks: Buffer[] = []
@@ -62,7 +84,7 @@ export const callSession = (
       },
     )
     req.on('timeout', () => {
-      req.destroy(new Error(`${command}: the session did not answer in the limit of ${String(closeLimitMs / 1000)} s`))
+      req.destroy(new Error(`the session did not answer in the limit of ${String(limitMs / 1000)} s`))
     })
     req.on('error', (error) => {
       reject(error.message.includes('limit of') ? error : new Error(`cannot reach the session: ${error.message}`))

@@ -71,7 +71,7 @@ wishem-driver wish <text> [--project <folder>]
 wishem-driver wait-reply [--timeout <s>] [--project <folder>]
 ```
 
-`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. At the limit (default 900 s), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once.
+`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. At the limit (default 900 s), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once. The call waits for the `--timeout` plus 30 s. Each other command except `close` waits at most 120 s for the session, and `close` waits at most 30 s. When the session does not answer in that time, the command prints `<command>: the session did not answer in the limit of <s> s` and ends with exit code 1.
 
 ### The wish log
 

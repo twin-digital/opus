@@ -11,3 +11,5 @@ T3-M1 | M | wish-refusal baseline and wait count different elements | fixed | co
 T3-M2 | M | click collection loop never runs in a test | fixed | README names the gap (UI steps not added: UI run not allowed)
 T3-M3 | M | --in selector does not escape backslash; 2 scopes no message | fixed | scopeSelector and scopeProblem; unit tests
 T3-M4 | M | wait-reply works only after wish; README silent | fixed | README sentence in wait-reply
+T4-F1 | I | callSession ended each call after 5 s (agent socket timeout), doubled prefix in the limit message | fixed | timeout set for each call (limitOf); message without the command; tests in client.test.ts
+T4-M1 | M | state prints "stage: ;" when the stage is empty | deferred | same format as page-driver.mjs line 114; not a fault of our code

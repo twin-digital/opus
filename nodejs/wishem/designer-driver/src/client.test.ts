@@ -1,6 +1,6 @@
 import { request } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { callSession } from './client.js'
+import { CALL_LIMIT_MS, CLOSE_LIMIT_MS, callSession, limitOf } from './client.js'
 import type { CallResult, SessionFile } from './index.js'
 import { createEndpoint, type Endpoint, type PageActions } from './page-host.js'
 
@@ -184,7 +184,35 @@ describe('the control endpoint and callSession', () => {
 
   it('gives up a close call at its limit', async () => {
     const started = await start({ close: () => new Promise<void>(() => undefined) })
-    await expect(callSession(sessionOf(started.url), 'close', {}, { closeLimitMs: 200 })).rejects.toThrow(/limit/)
+    await expect(callSession(sessionOf(started.url), 'close', {}, { limitMs: 200 })).rejects.toThrow(/limit/)
+  })
+
+  it('waits more than 5 s for a slow action', { timeout: 30_000 }, async () => {
+    const started = await start({
+      actions: {
+        'wait-reply': async () => {
+          // eslint-disable-next-line wishem/no-fixed-wait -- the fake agent works longer than the 5 s socket timeout of Node.js
+          await new Promise((resolve) => setTimeout(resolve, 6000))
+          return ok('late\n')
+        },
+      },
+    })
+    const result = await callSession(sessionOf(started.url), 'wait-reply', { timeout: 900 }, { limitMs: 20_000 })
+    expect(result).toEqual(ok('late\n'))
+  })
+
+  it('names the limit of a call once, without the command', async () => {
+    const started = await start({ actions: { state: () => new Promise<CallResult>(() => undefined) } })
+    await expect(callSession(sessionOf(started.url), 'state', {}, { limitMs: 300 })).rejects.toThrow(
+      /^the session did not answer in the limit of 0\.3 s$/,
+    )
+  })
+
+  it('sets the limit of wait-reply from its own timeout and of the others to a stated value', () => {
+    expect(limitOf('wait-reply', { timeout: 60 })).toBe(90_000)
+    expect(limitOf('wait-reply', {})).toBe(930_000)
+    expect(limitOf('close', {})).toBe(CLOSE_LIMIT_MS)
+    expect(limitOf('state', {})).toBe(CALL_LIMIT_MS)
   })
 
   it('rejects a call to an endpoint that does not answer', async () => {
