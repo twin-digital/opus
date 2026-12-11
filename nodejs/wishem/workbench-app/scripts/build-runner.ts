@@ -11,7 +11,7 @@ export interface BuildRunnerOptions {
   productScripts?: string | undefined
   productViews?: string | undefined
   /**
-   * For tests. Default: `buildProduct` of `@thrashplay/wishem-product-build`.
+   * For tests. Default: `buildProductInChild` of `@thrashplay/wishem-product-build`.
    */
   build?: (options: BuildProductOptions) => Promise<ProductBuild>
 }
@@ -58,7 +58,7 @@ export const attachBuildRunner = (options: BuildRunnerOptions): BuildRunner => {
 
   const run = async (startSeq: number): Promise<void> => {
     try {
-      const build = options.build ?? (await import('@thrashplay/wishem-product-build')).buildProduct
+      const build = options.build ?? (await import('@thrashplay/wishem-product-build')).buildProductInChild
       const { BuildError } = await import('@thrashplay/wishem-product-build')
       try {
         await build({

@@ -219,4 +219,5 @@ Each archive has the notice "All rights reserved." Wishem has no licence. Each n
 - `src/page/`: the product page (`ProductPage`, `main.tsx`, `index.html`).
 - `src/build/page-config.ts`: `pageConfig` and `inputMapFiles`.
 - `src/build/build-product.ts`: `buildProduct` and `BuildError`.
+- `src/build/build-in-child.ts` and `src/build/build-child.ts`: `buildProductInChild(options)` runs `buildProduct` in a child Node.js process with `NODE_ENV=production`. Its files are the files of `wishem build`, also when the parent runs in development mode, as the Vite development server of the workbench process does. It takes no function option (`log`, `exportPack`). A `BuildError` of the child rejects as a `BuildError` with the same `reason` and `lines`. The child runs the built file `dist/build/build-child.js`, so build the package before a test that runs it.
 - `src/build/run-config.ts`, `module-check.ts`, `notices.ts`, `archive.ts`: the bundles of `run.mjs` and `construct.mjs`, the check of the workbench modules, the notices, and the archive.
