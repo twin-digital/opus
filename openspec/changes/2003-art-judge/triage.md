@@ -16,10 +16,10 @@ T5-M4 | M | prompt carries more brief fields than the spec | deferred | follow-u
 T6-I1 | I | pairwise rating test limit under 3x run time | fixed | own limits 60 s and 48 s; re-review clean
 T6-M1 | M | five run results given with no duration or log | deferred | follow-up in the minor log (R-042)
 T6-M2 | M | pairwise makes 10 or more serial model calls, no note | deferred | follow-up in the minor log (R-042)
-T7-I1 | I | fake q does not fall strictly over levels 0 to 4 | escalated | plan fault in D13 and the Task 6 ladder; test asserts only 0>1, 1>3, 2>3; lead decides
+T7-I1 | I | fake q does not fall strictly over levels 0 to 4 | fixed | D13 and task 7.1 name the pairs 0>1, 1>3, 2>3; step 8 uses levels 0,1,3
 T7-I2 | I | random pick on equal q has no test | fixed | two tests added; re-review clean; D13 and Examples wording goes to the lead
-T7-M1 | M | step 8 says samples 2 and 25 s | deferred | follow-up in the minor log (R-042)
-T7-M2 | M | Examples compare line decimals differ from spec | deferred | follow-up in the minor log (R-042)
+T7-M1 | M | step 8 says samples 2 and 25 s | fixed | step 8 text has samples 3, 57 s, 360 s
+T7-M2 | M | Examples compare line decimals differ from spec | fixed | D12 decimals rule and Examples
 T7-M3 | M | null total counts 0 and repeats 1 gives minDiff 0 | deferred | follow-up in the minor log (R-042)
 T7-M4 | M | no failing run for the fake test | deferred | follow-up in the minor log (R-042)
 T7-M5 | M | health summary line outside D14, duplicate helper | deferred | follow-up in the minor log (R-042)

@@ -87,11 +87,11 @@ interface Health {
 
 describe('wishem-art-judge health', () => {
   it(
-    'writes health.json with the fake command, with 2 repeats and 3 samples of the levels 0, 2, and 4',
+    'writes health.json with the fake command, with 2 repeats and 3 samples of the levels 0, 1, and 3',
     async () => {
       const out = join(folder, 'health')
       const result = await run(
-        ['health', '--repeats', '2', '--samples', '3', '--levels', '0,2,4', '--out', out],
+        ['health', '--repeats', '2', '--samples', '3', '--levels', '0,1,3', '--out', out],
         HEALTH.wait,
         { WISHEM_ART_JUDGE_CLAUDE: FAKE, FAKE_CLAUDE_STATE: join(folder, 'state.json') },
       )
@@ -103,7 +103,7 @@ describe('wishem-art-judge health', () => {
       expect(result.stdout.split('\n')[1]).toBe(`wrote ${join(out, 'health.json')}`)
       const health = JSON.parse(await readFile(join(out, 'health.json'), 'utf8')) as Health
       expect(health.repeats).toBe(2)
-      expect(health.levels.map((level) => level.level)).toEqual([0, 2, 4])
+      expect(health.levels.map((level) => level.level)).toEqual([0, 1, 3])
       expect(health.rankStability).toBeGreaterThanOrEqual(0.8)
       expect(health.hSpread).toBe(0)
       expect(health.minDiff).toBeGreaterThan(0)

@@ -140,7 +140,7 @@ describe('fake-claude quality', () => {
         const seeds = new Set<string>()
         for (const seed of ['1', '2', '3', '4', '5', '6']) {
           const first = (await picks(`equal-seed-${seed}`, { FAKE_CLAUDE_SEED: seed }, 1))[0]
-          seeds.add(first ?? '')
+          seeds.add(first)
         }
         expect(seeds.size).toBe(2)
       },
