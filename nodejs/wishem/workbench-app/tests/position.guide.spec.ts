@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { e2eUrl } from './e2e-urls.js'
 
@@ -7,12 +7,13 @@ import { e2eUrl } from './e2e-urls.js'
  * Entities with a `Position` in the stage of the server `--stage-fit`, in a window of 1500 by 950 pixels.
  * Each test writes the definitions `Position` and `Coin`, the view `Coin`, the state file of the product, and empty
  * views `Count` and `ClearColor`. It restores them.
- * Waits of the longest test: the Run area (limit READY_MS, expected under 2 s), 1 Run click, 1 first coin, 3 other
- * waits of 20 s, and 1 move of 10 s. The timeout is 200 seconds.
+ * Limits of the longest test (the first): 2 fetches, 1 goto, 1 Run click, 3 coin waits, and 6 box reads of
+ * WAIT_MS (10 s each, 13 in all, 130 s), plus 1 READY_MS wait (30 s). The sum is 160 s and the timeout is 300 s.
+ * The expected time of each wait is under 2 s.
  */
-test.setTimeout(200_000)
-const WAIT_MS = 20_000
-const READY_MS = 40_000
+test.setTimeout(300_000)
+const WAIT_MS = 10_000
+const READY_MS = 30_000
 const MOVE_MS = 10_000
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS, viewport: { width: 1500, height: 950 } })
 
@@ -197,6 +198,7 @@ const withCoins = async (
     originals.set(path, await readFile(path, 'utf8').catch(() => undefined))
   }
   // A listing, so that a definition file that already exists stays in place.
+  await mkdir(definitions, { recursive: true })
   const existing = new Set(await readdir(definitions))
   const write = (list: readonly CoinSpec[]) =>
     writeFile(statePath, `${JSON.stringify({ entities: list.map(coinEntity) }, null, 2)}\n`)

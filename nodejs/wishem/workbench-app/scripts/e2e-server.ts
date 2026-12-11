@@ -326,6 +326,9 @@ const stageFitFolders = {
   scripts: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-scripts-'))) : '',
   views: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-views-'))) : '',
 }
+if (withStageFit) {
+  await mkdir(resolve(stageFitFolders.product, 'definitions'))
+}
 const runKeysFolders = {
   model: withRunKeys ? owned(await mkdtemp(resolve(root, '.e2e-run-keys-model-'))) : '',
   product: withRunKeys ? owned(await mkdtemp(resolve(root, '.e2e-run-keys-product-'))) : '',
