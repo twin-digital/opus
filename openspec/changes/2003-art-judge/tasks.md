@@ -91,7 +91,7 @@ Read: D2, "The test guide", "Other work and open bugs"; spec wishem/asset-trial/
 Files: `$PKG/README.md`, `$PKG/fixtures/asset-slots.json`, `openspec/changes/2003-art-judge/design.md` (step 12 of "The test guide")
 Interfaces: consumes the command of Tasks 4 to 7 and the fresh-copy script of #2002.
 
-- [ ] 8.1 Merge `main` into the branch. Compare the manifest of #2002 with D2. When the shape differs, stop with a question to the lead agent. Else make `fixtures/asset-slots.json` equal to the slots of #2002, and verify that the tests of the package pass.
-- [ ] 8.2 Make a fresh copy of the trial game with the script of #2002, and run step 12 of "The test guide" on it. Verify `floors fail` with the palette floor failed for each slot whose colour is not in the brief palette. Write the exact paths and the output into step 12.
-- [ ] 8.3 Run step 11 of "The test guide" (real model) once, and give the time and the output in the report.
-- [ ] 8.4 Add the README section "Judge the trial game" (fresh copy, measure, judge, health, compare), and verify that each command of the README, run from the root, gives the output that the README shows.
+- [x] 8.1 Merge `main` into the branch. Compare the manifest of #2002 with D2. When the shape differs, stop with a question to the lead agent. Else make `fixtures/asset-slots.json` equal to the slots of #2002, and verify that the tests of the package pass.
+- [x] 8.2 Make a fresh copy of the trial game with the script of #2002, and run step 12 of "The test guide" on it. Verify `floors fail` with the palette floor failed for each slot whose colour is not in the brief palette. Write the exact paths and the output into step 12.
+- [x] 8.3 Run step 11 of "The test guide" (real model) once, and give the time and the output in the report.
+- [x] 8.4 Add the README section "Judge the trial game" (fresh copy, measure, judge, health, compare), and verify that each command of the README, run from the root, gives the output that the README shows.

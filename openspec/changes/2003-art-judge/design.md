@@ -392,7 +392,7 @@ Changesets (`~/.claude/rules/changesets.md`): `2003-01` new package (Task 1); `2
 The expected results are the results after the change. Run from the root of the worktree, in one shell:
 
 ```
-AJ=$(mktemp -d); PKG=nodejs/wishem/art-judge; FAKE=$PKG/fake/fake-claude.mjs
+AJ=$(mktemp -d); PKG=nodejs/wishem/art-judge; FAKE=$PWD/$PKG/fake/fake-claude.mjs
 J="node $PKG/bin/wishem-art-judge.js"; IN="--manifest $PKG/fixtures/asset-slots.json --brief $PKG/fixtures/brief.json"
 ```
 
@@ -406,8 +406,8 @@ J="node $PKG/bin/wishem-art-judge.js"; IN="--manifest $PKG/fixtures/asset-slots.
 8. `FAKE_CLAUDE_STATE=$AJ/state.json WISHEM_ART_JUDGE_CLAUDE=$FAKE $J health --repeats 3 --samples 3 --out $AJ/health` → `health.json` with `rankStability` of at least 0.8, `hSpread` 0, a `minDiff` more than 0, and a `ratingMinDiff` more than 0.
 9. `FAKE_CLAUDE_SEED=2 WISHEM_ART_JUDGE_CLAUDE=$FAKE $J judge --set $AJ/ladder/level-0 $IN --samples 3 --out $AJ/j2 && $J compare $AJ/j1/result.json $AJ/j2/result.json --health $AJ/health/health.json` → the line `H total: no change (+0.00)`, and a line `S total:` with `no change` when the change is below `minDiff`.
 10. `PATH=$(dirname $(command -v node)):/usr/bin:/bin $J judge --set $AJ/ladder/level-0 $IN --out $AJ/none` (no `claude` on the path) → exit 1, the install message, and no `$AJ/none/result.json`.
-11. Real model: `$J judge --set $AJ/ladder/level-0 $IN --samples 2 --no-pairwise --out $AJ/real` → exit 0. Each criterion has a `mean` and an `sd`, and `s.errors` is empty. Record the time and the `judgeVersion`.
-12. Placeholder art of #2002 (Task 8): `$J measure --set <assets folder of the fresh copy> --manifest <asset-slots.json of the fresh copy> --brief $PKG/fixtures/brief.json --out $AJ/placeholder` → `floors fail`, with the palette floor failed for each slot whose flat colour is not in the brief palette. Task 8 writes the exact paths here.
+11. Real model: `$J judge --set $AJ/ladder/level-0 $IN --samples 3 --no-pairwise --out $AJ/real` → exit 0. Each criterion has a `mean` and an `sd`, and `s.errors` is empty. A score needs 3 valid samples, so `--samples 2` gives `no-result`. Record the time and the `judgeVersion`. Result of Task 8 (2026-12-11, `claude-sonnet-5-5`): 1 min 46 s, `floors pass · H 73.33 · S 38.00 · judge h2-85a7984bfbdc`, each criterion with a `mean` and an `sd`, `s.errors` empty.
+12. Placeholder art of #2002 (Task 8): `$J measure --set <assets folder of the fresh copy> --manifest <asset-slots.json of the fresh copy> --brief $PKG/fixtures/brief.json --out $AJ/placeholder` → `floors fail`, with the palette floor failed for each slot whose flat colour is not in the brief palette. Task 8 ran it with the fresh copy `AJ/copy` (made with `pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy $AJ/copy`): `$J measure --set $AJ/copy/product/model/assets --manifest $AJ/copy/asset-slots.json --brief $PKG/fixtures/brief.json --out $AJ/placeholder` → `floors fail (palette: 10 slots) · H 69.04 · judge h2-85a7984bfbdc`, exit 0. Each slot has `palette.share` 0 and `offPalette` 1.
 
 Steps 2 to 5, 7, 9, and 10 are also automated tests in `src/cli.test.ts`, and step 8 is an automated test in `src/cli.health.test.ts` with `--repeats 2 --samples 3 --levels 0,1,3`. Each uses real processes of the built command and of the fake. The expected times (one fake process takes about 100 ms): steps 2 to 5 about 3 s, test timeout 15 s; step 7 about 6 s, timeout 30 s; step 9 about 12 s, timeout 45 s; step 10 about 1 s, timeout 10 s; step 8 (the short form) about 57 s, timeout 360 s. Each wait for a child process has a limit of 80 % of its test timeout, and the test kills the process group of each child at the end. Steps 11 and 12 need a logged-in Claude command and #2002, so they are not in CI.
 

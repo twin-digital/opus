@@ -1,14 +1,64 @@
 {
   "slots": [
-    { "name": "player-ship", "width": 16, "height": 16, "description": "The ship of the player." },
-    { "name": "enemy-a", "width": 16, "height": 16, "description": "The first enemy." },
-    { "name": "enemy-b", "width": 16, "height": 16, "description": "The second enemy." },
-    { "name": "enemy-c", "width": 16, "height": 16, "description": "The third enemy." },
-    { "name": "player-shot", "width": 2, "height": 8, "description": "The shot of the player." },
-    { "name": "enemy-shot", "width": 4, "height": 8, "description": "The shot of an enemy." },
-    { "name": "explosion", "width": 16, "height": 16, "description": "The explosion of a ship." },
-    { "name": "shield-block", "width": 8, "height": 8, "description": "One block of a shield." },
-    { "name": "lives-icon", "width": 8, "height": 8, "description": "The icon of a life." },
-    { "name": "background", "width": 224, "height": 256, "description": "The field behind the game." }
+    {
+      "name": "player-ship",
+      "width": 16,
+      "height": 16,
+      "description": "The ship of the player, at the bottom of the stage."
+    },
+    {
+      "name": "enemy-a",
+      "width": 16,
+      "height": 16,
+      "description": "The enemy of the top row of the formation."
+    },
+    {
+      "name": "enemy-b",
+      "width": 16,
+      "height": 16,
+      "description": "The enemy of the middle row of the formation."
+    },
+    {
+      "name": "enemy-c",
+      "width": 16,
+      "height": 16,
+      "description": "The enemy of the bottom row of the formation."
+    },
+    {
+      "name": "player-shot",
+      "width": 2,
+      "height": 8,
+      "description": "The shot of the player. It moves up."
+    },
+    {
+      "name": "enemy-shot",
+      "width": 4,
+      "height": 8,
+      "description": "The shot of an enemy. It moves down."
+    },
+    {
+      "name": "explosion",
+      "width": 16,
+      "height": 16,
+      "description": "One frame that shows where a shot removed an enemy or hit the player."
+    },
+    {
+      "name": "shield-block",
+      "width": 8,
+      "height": 8,
+      "description": "One block of a shield. Each shield has six blocks."
+    },
+    {
+      "name": "lives-icon",
+      "width": 8,
+      "height": 8,
+      "description": "The icon of one life, at the top right of the stage."
+    },
+    {
+      "name": "background",
+      "width": 224,
+      "height": 256,
+      "description": "The background of the whole stage: a dark field for stars."
+    }
   ]
 }

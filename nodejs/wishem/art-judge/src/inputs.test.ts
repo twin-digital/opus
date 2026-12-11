@@ -52,7 +52,12 @@ describe('readManifest', () => {
   it('reads the fixture with 10 slots', async () => {
     const slots = await readManifest(`${fixtures}asset-slots.json`)
     expect(slots).toHaveLength(10)
-    expect(slots[0]).toEqual({ name: 'player-ship', width: 16, height: 16, description: 'The ship of the player.' })
+    expect(slots[0]).toEqual({
+      name: 'player-ship',
+      width: 16,
+      height: 16,
+      description: 'The ship of the player, at the bottom of the stage.',
+    })
     expect(slots.at(-1)).toMatchObject({ name: 'background', width: 224, height: 256 })
   })
 

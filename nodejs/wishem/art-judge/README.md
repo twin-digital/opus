@@ -80,7 +80,7 @@ The environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces the command `claude`
 - `FAKE_CLAUDE_MODE` is `garbage` (the answer is `not json`), `fail` (exit code 3), or `echo`.
 
 ```
-$ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/set --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --out /tmp/aj/out
+$ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/set --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --out /tmp/aj/out
 floors pass · H 87.50 · S 95.00 · judge h2-85a7984bfbdc
 wrote /tmp/aj/out/result.json and /tmp/aj/out/sheet.png
 ```
@@ -117,7 +117,7 @@ A run of `judge` without `--no-pairwise` compares the contact sheet of the set w
 The rating is the value R in [600, 2400] where the sum of `score - 1 / (1 + 10^((anchor - R) / 400))` over the comparisons is 0, found by bisection to 0.01. `totals.rating` is R. `s.comparisons` has the level, the round, the two answers, and the score of each comparison. A run of the model that fails is an invalid answer, and its message is in `s.errors`.
 
 ```
-$ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/ladder/level-0 --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --out /tmp/aj/out
+$ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/ladder/level-0 --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --out /tmp/aj/out
 floors pass · H 73.33 · S 98.00 · rating 2108 · judge h2-85a7984bfbdc
 wrote /tmp/aj/out/result.json and /tmp/aj/out/sheet.png
 ```
@@ -143,7 +143,7 @@ wishem-art-judge health --out <dir> [--repeats n] [--samples n] [--levels 0,2,4]
 The fake runs below use `FAKE_CLAUDE_STATE`, so the noise differs between calls. A run with the fake is real output of the command, and the model call is not real.
 
 ```
-$ WISHEM_ART_JUDGE_CLAUDE=nodejs/wishem/art-judge/fake/fake-claude.mjs FAKE_CLAUDE_STATE=/tmp/aj/state.json node nodejs/wishem/art-judge/bin/wishem-art-judge.js health --repeats 2 --samples 3 --levels 0,2,4 --out /tmp/aj/health
+$ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs FAKE_CLAUDE_STATE=/tmp/aj/state.json node nodejs/wishem/art-judge/bin/wishem-art-judge.js health --repeats 2 --samples 3 --levels 0,2,4 --out /tmp/aj/health
 rank stability 1.00 · H spread 0 · noise S 0.99, rating 139.65 · judge h2-85a7984bfbdc
 wrote /tmp/aj/health/health.json
 ```
@@ -175,3 +175,50 @@ different judge versions: old h2-85a7984bfbdc, new h1-85a7984bfbdc, health h2-85
 ```
 
 `j1` and `j2` are runs of `judge --samples 3` with the fake and the seeds 1 and 2 on the level 0 set. `j3` is `j2` with an edited judge version.
+
+## Judge the trial game
+
+The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) has placeholder art: one flat colour for each slot. Its manifest `asset-slots.json` has the 10 slots of the example manifest above. Run each command from the root of the repository, after `pnpm --filter @thrashplay/wishem-art-judge build`. `$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs` is an absolute path, because the runner starts the command in a temporary folder.
+
+1. Make a fresh copy of the game. The script prints the folder:
+
+   ```
+   $ pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /tmp/aj/copy
+   /tmp/aj/copy
+   ```
+
+2. Measure the placeholder art. Each slot colour is not in the brief palette, so the palette floor fails for all 10 slots:
+
+   ```
+   $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js measure --set /tmp/aj/copy/product/model/assets --manifest /tmp/aj/copy/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --out /tmp/aj/measure
+   floors fail (palette: 10 slots) · H 69.04 · judge h2-85a7984bfbdc
+   wrote /tmp/aj/measure/result.json and /tmp/aj/measure/sheet.png
+   ```
+
+3. Judge the art. This run uses the fake. Leave out `WISHEM_ART_JUDGE_CLAUDE` for the real model (about 2 minutes for `--samples 3 --no-pairwise`):
+
+   ```
+   $ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/copy/product/model/assets --manifest /tmp/aj/copy/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --out /tmp/aj/j1
+   floors fail (palette: 10 slots) · H 69.04 · S 61.00 · judge h2-85a7984bfbdc
+   wrote /tmp/aj/j1/result.json and /tmp/aj/j1/sheet.png
+   ```
+
+4. Measure the noise of the judge. `health` uses the ladder of the fixture brief, so it does not depend on the copy:
+
+   ```
+   $ FAKE_CLAUDE_STATE=/tmp/aj/state.json WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js health --repeats 2 --samples 3 --levels 0,2,4 --out /tmp/aj/health
+   rank stability 1.00 · H spread 0 · noise S 0.99, rating 139.65 · judge h2-85a7984bfbdc
+   wrote /tmp/aj/health/health.json
+   ```
+
+5. Judge again after a change of the art (here the same art, with the seed 2), and compare. Both results have no rating, because of `--no-pairwise`:
+
+   ```
+   $ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/copy/product/model/assets --manifest /tmp/aj/copy/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --seed 2 --out /tmp/aj/j2
+   floors fail (palette: 10 slots) · H 69.04 · S 61.00 · judge h2-85a7984bfbdc
+   wrote /tmp/aj/j2/result.json and /tmp/aj/j2/sheet.png
+   $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js compare /tmp/aj/j1/result.json /tmp/aj/j2/result.json --health /tmp/aj/health/health.json
+   H total: no change (+0.00)
+   S total: no change (+0.0, noise 1.0)
+   Rating: not compared (no value)
+   ```
