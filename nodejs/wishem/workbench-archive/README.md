@@ -63,6 +63,7 @@ wishem: install the packages with pnpm 11.25.0
 wishem: the packages are installed
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: scripts /home/ana/games/my-game/workbench/scripts
+wishem: workbench views /home/ana/games/my-game/workbench/views/react
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
@@ -72,11 +73,11 @@ wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits), the file `product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json` (the component type `Image`), `product/model/state.json` with no entity, the empty folders `product/views/react/`, `product/scripts/`, and `product/tests/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the commands `wishem workbench`, `wishem test`, and `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
+A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits), the file `product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json` (the component type `Image`), `product/model/state.json` with no entity, the empty folders `workbench/views/react/` (the views folder of the workbench of the project), `product/views/react/`, `product/scripts/`, and `product/tests/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the commands `wishem workbench`, `wishem test`, and `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
 
 A model folder of a project can hold `assets/` (the asset files), `asset-files.json` (the map of the asset files), and `bytes/` (the byte files, which git holds). The hidden store of the bytes is `.wishem/blobs/` of the model folder. The `.gitignore` of a new project ignores `.wishem/`, `build/`, and `node_modules/`. The installed workbench holds the image reader (`image-size`) that finds the size of a picture.
 
-The copy of a folder of the workbench holds no file of the code storage: no folder `.wishem/`, no file `.<name>.<8 hex>.wishem-old`, and no file `.<name>.<8 hex>.tmp`. `copyPackage` and `wishem new` leave these files out. `wishem workbench` gives `runWorkbench` the option `writeViews: false`, so the views folder of the installed workbench is only read: a rewind does not write a view of the install, and one line names the folder.
+The copy of a folder of the workbench holds no file of the code storage: no folder `.wishem/`, no file `.<name>.<8 hex>.wishem-old`, and no file `.<name>.<8 hex>.tmp`. `copyPackage` and `wishem new` leave these files out. `wishem workbench` gives `runWorkbench` the option `views` with the folder `workbench/views/react/` of the project, and `writeViews: true`. The agent writes the views of the project there, and a rewind restores them. The views folder of the installed workbench is in no code storage, so no write reaches it. The command makes `workbench/views/react/` when a project of an earlier version has no such folder.
 
 `newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty`, and a path that is a file (or below a file) gives `wishem: <path> is not a folder, or a part of its path is a file`. Both end with exit code 1. An empty folder is replaced. After a fault, `newProject` removes the staging folder and the parent folders that it made.
 
