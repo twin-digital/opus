@@ -98,4 +98,53 @@ describe('fake-claude quality', () => {
     },
     LIMIT.timeout,
   )
+
+  describe('on equal quality', () => {
+    // Asks several times about two equal images. One fake process takes about 0.1 s.
+    const picks = async (name: string, env: Record<string, string>, calls = 12): Promise<string[]> => {
+      const dir = join(folder, name)
+      await exec('mkdir', ['-p', dir])
+      const image = spriteRequestImage(ladder.levels[0]?.images.get(slots[0]?.name ?? '') as Image, undefined)
+      await writeFile(join(dir, 'a.png'), writePng(image))
+      await writeFile(join(dir, 'b.png'), writePng(image))
+      const text = `Palette: ${brief.palette.join(', ')}\nLight: ${brief.light}\nAnswer with {"better":"a"} or {"better":"b"}.`
+      const out: string[] = []
+      for (let call = 0; call < calls; call++) {
+        const { stdout } = await exec(FAKE, ['-p', text], {
+          cwd: dir,
+          timeout: LIMIT.wait,
+          env: { ...process.env, FAKE_CLAUDE_STATE: undefined, ...env },
+        })
+        const outer = JSON.parse(stdout.trim()) as { result: string }
+        out.push((JSON.parse(outer.result) as { better: string }).better)
+      }
+      return out
+    }
+
+    it(
+      'varies the pick with the call count when FAKE_CLAUDE_STATE is set',
+      async () => {
+        const state = join(folder, 'equal-state.json')
+        await writeFile(state, JSON.stringify({ count: 0, calls: [] }))
+        const answers = await picks('equal-state', { FAKE_CLAUDE_STATE: state, FAKE_CLAUDE_SEED: '1' })
+        expect(new Set(answers)).toEqual(new Set(['a', 'b']))
+      },
+      LIMIT.timeout,
+    )
+
+    it(
+      'gives one stable pick for a seed without state, and the pick varies with the seed',
+      async () => {
+        const fixed = await picks('equal-nostate', { FAKE_CLAUDE_SEED: '1' }, 6)
+        expect(new Set(fixed).size).toBe(1)
+        const seeds = new Set<string>()
+        for (const seed of ['1', '2', '3', '4', '5', '6']) {
+          const first = (await picks(`equal-seed-${seed}`, { FAKE_CLAUDE_SEED: seed }, 1))[0]
+          seeds.add(first ?? '')
+        }
+        expect(seeds.size).toBe(2)
+      },
+      LIMIT.timeout * 3,
+    )
+  })
 })
