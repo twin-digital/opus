@@ -10,3 +10,6 @@ T3-M3 | M | attach unsubscribe leaves hub port attached after close | deferred |
 T4-M1 | M | task 4.3 ticked, UI runs not run | deferred | follow-up: the gate runs the UI spec; not run: UI run
 T4-M2 | M | UI spec reads innerText, observer posts textContent | deferred | follow-up: check at the UI run
 T4-M3 | M | observer posts new texts after a failed post | deferred | follow-up: minor-log
+T5-M1 | M | README subcommand table lacks actions row | deferred | follow-up: minor-log
+T5-M2 | M | actions rethrows non-ProjectError, stack trace | deferred | follow-up: minor-log
+T5-M3 | M | guide omits first asset scan condition | deferred | follow-up: minor-log

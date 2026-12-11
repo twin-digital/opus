@@ -14,7 +14,7 @@ Apply of #2004 in the worktree `2004-apply`. Sublead on sonnet. No gate runner, 
 - [x] T2 classifier
 - [x] T3 session log in start
 - [x] T4 shown errors and route
-- [ ] T5 command and guide
+- [x] T5 command and guide
 - [ ] T6 architecture
 
 ## Log
@@ -25,3 +25,4 @@ Apply of #2004 in the worktree `2004-apply`. Sublead on sonnet. No gate runner, 
 - start.session.test.ts 5 runs: 3 plain + 2 under load, all 3 tests pass.
 - T4 done: review 0C 0I 3M (deferred, logged). UI: not run: UI run (failing run with the Field mark removed, and 5 runs of tests/session-errors.guide.spec.ts; the spec and the e2e server `--session-errors` are written and typecheck/lint). start.session.test.ts 5 runs pass (3 plain, 2 under load). Files outside the list: scripts/secret-routes.ts exports readBody; vitest config includes route test; ui/README.md.
 - Sublead ended after 4 tasks. Next: T5, T6.
+- T5 done: review 0C 0I 3M (deferred, logged). Full test of @thrashplay/wishem: 202 pass. UI: none.
