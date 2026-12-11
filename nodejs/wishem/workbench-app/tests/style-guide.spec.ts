@@ -585,6 +585,18 @@ test.describe('components section', only(IN_TEST), () => {
       )
     })
 
+    test(`${id}: the specimen with an asset selected marks the option and shows the header`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      await imagesLoaded(page, id)
+      const panel = specimen(page, id, 'Product panel, asset selected')
+      const assets = panel.getByRole('region', { name: 'Assets', exact: true })
+      await expect(assets.locator('[aria-selected="true"]')).toHaveCount(1)
+      await expect(assets.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+      await expect(panel.getByRole('navigation', { name: 'Entities' }).locator('[aria-current]')).toHaveCount(0)
+      await expect(panel.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
+      await expect(panel.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '0 uses'])
+    })
+
     test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const assets = specimen(page, id, 'Product panel, workbench').getByRole('region', {

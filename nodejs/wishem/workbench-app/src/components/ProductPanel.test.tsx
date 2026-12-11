@@ -995,6 +995,150 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('an asset selected', () => {
+    const RING = 'a_3d4e5f60-0003'
+    const MOON = 'a_4e5f6071-0004'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const IMAGE = 'ct_image'
+    const BYTES = 'fld_bytes'
+    const withAssets: Model = {
+      ...model,
+      definitions: [
+        ...model.definitions,
+        { id: IMAGE, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      assets: [
+        { id: RING, enabled: true, components: [comp(RING, IMAGE, { [BYTES]: HASH })] },
+        { id: MOON, enabled: true, components: [comp(MOON, IMAGE)] },
+      ],
+    }
+    const drawAsset = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: withAssets,
+        scope: [{ store: 'product', model: withAssets }],
+        files: { product: { [RING]: ['assets/ring.png'] } },
+        selectedAsset: RING,
+        ...props,
+      })
+    }
+    const options = () => Array.from(container.querySelectorAll('[role="option"]'))
+    const settle = () =>
+      act(async () => {
+        await Promise.resolve()
+      })
+
+    it('shows the asset in the inspector with its label, full ID, header, and groups', () => {
+      drawAsset({ assetEntry: { mediaType: 'image/png', size: 10, width: 2, height: 2 } })
+      expect(container.querySelector('h2')?.textContent).toBe('ring')
+      expect(container.querySelector('section[aria-label="ring"]')?.textContent).toContain(RING)
+      expect(container.querySelector('dl')?.textContent).toContain('image/png')
+      expect(container.querySelector('dl')?.textContent).toContain('2 \u00d7 2 px')
+      expect(container.querySelector('input[aria-label="Asset enabled"]')).not.toBeNull()
+      expect(Array.from(container.querySelectorAll('legend')).map((legend) => legend.textContent)).toEqual([
+        `Image ${cid(RING, IMAGE).slice(0, 10)}`,
+      ])
+      expect(container.querySelector('[data-assets] img')?.getAttribute('src')).toBe(`/bytes/${HASH}`)
+    })
+
+    it('marks the option of the selected asset and no item of the entity list', () => {
+      drawAsset()
+      expect(options().map((option) => option.getAttribute('aria-selected'))).toEqual(['true', 'false'])
+      expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
+    })
+
+    it('shows the zero state when the selected asset does not exist', () => {
+      drawAsset({ selectedAsset: 'a_missing' })
+      expect(container.textContent).toContain('Select an entity or an asset to change it.')
+    })
+
+    it('calls onSelectAsset with the ID of a clicked option', () => {
+      const onSelectAsset = vi.fn()
+      drawAsset({ selectedAsset: undefined, onSelectAsset })
+      pressElement(options()[1])
+      expect(onSelectAsset).toHaveBeenCalledExactlyOnceWith(MOON)
+    })
+
+    it('calls onChange with a set-asset-enabled payload', async () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+      drawAsset({ onChange })
+      act(() => {
+        container.querySelector<HTMLInputElement>('input[aria-label="Asset enabled"]')?.click()
+      })
+      await settle()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'set-asset-enabled',
+        payload: { asset: RING, enabled: false },
+      })
+    })
+
+    it('calls onChange with a set-field payload of a component of the asset', async () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+      drawAsset({ onChange })
+      const input = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="text"]')).find(
+        (element) => element.labels?.[0]?.textContent === 'bytes',
+      )
+      expect(input).toBeDefined()
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+          input,
+          `sha256-${'8'.repeat(64)}`,
+        )
+        input?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      act(() => {
+        input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      })
+      await settle()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'set-field',
+        payload: { component: cid(RING, IMAGE), field: BYTES, value: `sha256-${'8'.repeat(64)}` },
+      })
+    })
+
+    it('disables the check box and the rows with no onChange', () => {
+      drawAsset()
+      const controls = Array.from(container.querySelectorAll<HTMLInputElement>('section[aria-label="ring"] input'))
+      expect(controls.length).toBeGreaterThan(1)
+      expect(controls.every((control) => control.disabled)).toBe(true)
+    })
+
+    it('shows no callout of a script in the inspector of an asset', () => {
+      drawAsset({
+        fault: { entity: RING, component: cid(RING, IMAGE), text: 'boom' },
+        waiting: [{ componentType: IMAGE, text: 'waits' }],
+      })
+      expect(container.querySelector('[data-slot="title"]')).toBeNull()
+    })
+
+    it('keys the inspector by the kind and the ID', async () => {
+      const same: Model = {
+        ...withAssets,
+        entities: [{ id: RING, enabled: true, components: [] }],
+      }
+      const onChange = vi.fn(() => Promise.resolve({ saved: false as const, reason: 'No.' }))
+      draw({
+        model: same,
+        scope: [{ store: 'product', model: same }],
+        selected: RING,
+        onChange,
+      })
+      act(() => {
+        container.querySelector<HTMLInputElement>('input[aria-label="Entity enabled"]')?.click()
+      })
+      await settle()
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('No.')
+      draw({
+        model: same,
+        scope: [{ store: 'product', model: same }],
+        selected: undefined,
+        selectedAsset: RING,
+        onChange,
+      })
+      expect(container.querySelector('input[aria-label="Asset enabled"]')).not.toBeNull()
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+  })
+
   describe('a waiting script', () => {
     const OTHER_ENTITY = 'e_7a7a7a7a-bbbb-cccc'
     const two: Model = {
