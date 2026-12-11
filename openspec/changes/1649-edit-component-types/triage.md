@@ -1,0 +1,5 @@
+T1-I1 | I | no test for the scenario of a label that another type has | fixed | test added in the fix commit, re-review closed it
+T1-M1 | M | empty-label tests assert only a non-empty problem list | deferred | follow-up in the minor log
+T1-M2 | M | two sibling describe blocks storeInputs in store.test.ts | deferred | follow-up in the minor log
+T1-M3 | M | red run in the report gives only totals | deferred | follow-up in the minor log
+T1-M4 | M | spec scenario wording differs from the real warning text | deferred | follow-up in the minor log

@@ -23,6 +23,6 @@ Plan of #1649. Base: `origin/main` at `2dbc93993`.
 
 Worktree: `.claude/worktrees/1649-apply`, branch `1649-apply`, from `origin/main` at `e76bc22c1`. Sublead run 1.
 
-| Task | State | Notes |
-| ---- | ----- | ----- |
-| T1 | in progress | |
+| Task | State | Notes                                                                                                                                                                      |
+| ---- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1   | done  | commit chain 036a50094 + spec text + fix; plan fault: scenario "A label that another type has" said refuse, validation warns; spec and design line 8 corrected, see triage |
