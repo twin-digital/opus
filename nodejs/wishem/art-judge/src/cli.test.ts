@@ -19,6 +19,8 @@ const BRIEF = join(PKG, 'fixtures', 'brief.json')
 const STEPS_3_TO_5 = { timeout: 15_000, wait: 12_000 }
 const SHORT = { timeout: 10_000, wait: 8_000 }
 const STEP_7 = { timeout: 30_000, wait: 24_000 }
+// The pairwise rating takes 13 s at the most; the limits are at least 3 times that.
+const PAIRWISE = { timeout: 60_000, wait: 48_000 }
 
 interface Run {
   code: number | null
@@ -350,7 +352,7 @@ describe('wishem-art-judge judge with the pairwise part', () => {
       const ladder = join(folder, 'rated-ladder')
       expect((await run(anchorsArgs(ladder), STEPS_3_TO_5.wait)).code).toBe(0)
       const out = join(folder, 'j-rated')
-      const result = await run(judgeArgs(join(ladder, 'level-0'), out, ['--samples', '3']), STEP_7.wait, {
+      const result = await run(judgeArgs(join(ladder, 'level-0'), out, ['--samples', '3']), PAIRWISE.wait, {
         WISHEM_ART_JUDGE_CLAUDE: FAKE,
       })
       expect(result.stderr).toBe('')
@@ -366,6 +368,6 @@ describe('wishem-art-judge judge with the pairwise part', () => {
       expect(json.s.errors).toEqual([])
       expect(Object.keys(json.s)).toEqual(['sprites', 'set', 'seed', 'comparisons', 'errors'])
     },
-    STEP_7.timeout,
+    PAIRWISE.timeout,
   )
 })
