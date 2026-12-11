@@ -23,6 +23,13 @@ describe('SYSTEM_PROMPT_FILE', () => {
   })
 })
 
+describe('the line of removeAsset', () => {
+  it('The system prompt names clear', async () => {
+    const line = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n').find((l) => l.startsWith('- `removeAsset`'))
+    expect(line).toContain('`clear: true`')
+  })
+})
+
 describe('readSystemPrompt', () => {
   it('gives the text of the file', async () => {
     expect(await readSystemPrompt()).toBe(await readFile(SYSTEM_PROMPT_FILE, 'utf8'))
