@@ -58,6 +58,7 @@
     "@thrashplay/wishem-sample-product": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
     "@thrashplay/wishem-three-renderers": "workspace:*",
+    "@thrashplay/wishem-trial-game": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",

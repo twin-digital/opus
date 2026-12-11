@@ -1,0 +1,47 @@
+{
+  "id": "ct_6318fd9b-3942-432b-8840-7118bad3c32c",
+  "label": "Enemy",
+  "fields": [
+    {
+      "id": "fld_69e99c41-b002-4f86-84c5-141ece74720b",
+      "label": "column",
+      "type": "number"
+    },
+    {
+      "id": "fld_55184a6f-2e95-4d2e-8359-1a7ea7511dbb",
+      "label": "row",
+      "type": "number"
+    },
+    {
+      "id": "fld_22a729d7-4264-4602-8e8e-dc46ca830352",
+      "label": "x",
+      "type": "number"
+    },
+    {
+      "id": "fld_84e3ef98-7bc9-4b77-8998-755b256b2def",
+      "label": "y",
+      "type": "number"
+    },
+    {
+      "id": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+      "label": "alive",
+      "type": "boolean"
+    },
+    {
+      "id": "fld_d9e03f79-a52f-4f91-8e1d-7c84da06b6a7",
+      "label": "wave",
+      "type": "number"
+    },
+    {
+      "id": "fld_b7b29d93-4740-4b4d-8050-ff1ec4fd1ec7",
+      "label": "points",
+      "type": "number"
+    },
+    {
+      "id": "fld_3a139435-0b4e-44ed-8448-1ab82d5e1dbc",
+      "label": "image",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    }
+  ]
+}

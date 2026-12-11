@@ -30,6 +30,7 @@ export const E2E_SERVERS = [
   'names',
   'problems',
   'stage-restart',
+  'asset-select',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]

@@ -33,7 +33,7 @@
     "lint:fix": "lint_fix",
     "release-assets": "node scripts/release-assets.ts",
     "test": "opus-test",
-    "test:ui": "node --test tests/*.guide.test.ts tests/*.ui.test.ts tests/local-registry.test.ts",
+    "test:ui": "node --test --test-global-setup=tests/global-setup.ts tests/*.guide.test.ts tests/*.ui.test.ts tests/local-registry.test.ts",
     "test:watch": "opus-test-watch",
     "typecheck": "tsc --noEmit"
   },
