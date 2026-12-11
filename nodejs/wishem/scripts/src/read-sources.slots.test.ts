@@ -31,7 +31,15 @@ describe('a load under the slot read paths', () => {
 
   const scriptsOf = (side: 'product' | 'workbench') => join(root, side, 'scripts')
 
-  const load = (side: 'product' | 'workbench', { ungranted, all }: { ungranted?: string; all?: boolean } = {}) => {
+  const load = (
+    side: 'product' | 'workbench',
+    {
+      ungranted,
+      all,
+      productProcess = '',
+      via = 'readScriptSources',
+    }: { ungranted?: string; all?: boolean; productProcess?: string; via?: string } = {},
+  ) => {
     const scripts = scriptsOf(side)
     const packages = scriptPackages(scripts)
     if (packages === undefined) {
@@ -39,7 +47,7 @@ describe('a load under the slot read paths', () => {
     }
     const granted = packageReadPaths(packages, undefined, { all }).paths.filter((path) => path !== ungranted)
     const readPaths = [SOURCES, join(PACKAGE, 'node_modules'), CORE, HUB, scripts, ...granted]
-    child = fork(join(SOURCES, 'read-sources.slots.child.ts'), [scripts], {
+    child = fork(join(SOURCES, 'read-sources.slots.child.ts'), [scripts, productProcess, via], {
       execArgv: ['--permission', '--conditions=source', ...readPaths.map((path) => `--allow-fs-read=${path}`)],
       env: {},
     })
@@ -118,6 +126,63 @@ describe('a load under the slot read paths', () => {
         'Play starts again to load noise when no task runs and no fault is held.',
     })
   })
+
+  const loadUngrantedNoise = async (
+    side: 'product' | 'workbench',
+    options: { productProcess?: string; via?: string },
+  ) => {
+    const name = side === 'product' ? 'noise' : 'png'
+    makeTestLayout(root, [{ name, side }])
+    const folder = slotFolder(root, { name })
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ name, main: 'index.mjs' }))
+    writeFileSync(join(folder, 'index.mjs'), 'export default 1\n')
+    writeScript(side, 'Count', `import '${name}'\nexport default {}\n`)
+    return load(side, { ungranted: dirname(folder), ...options })
+  }
+
+  const PLAY_TEST =
+    'Count.ts: the code file cannot be loaded: The package noise was installed after the start of the play-test. ' +
+    'Start the play-test again to load noise.'
+
+  it.each(['readScriptSources', 'loadScriptSet', 'loadScripts'])(
+    'gives the play-test text for a product load of a play-test through %s',
+    { timeout: 30_000 },
+    async (via) => {
+      expect(await loadUngrantedNoise('product', { productProcess: 'play-test', via })).toEqual({ message: PLAY_TEST })
+    },
+  )
+
+  it.each(['readScriptSources', 'loadScriptSet', 'loadScripts'])(
+    'gives the check text for a product load of the check through %s',
+    { timeout: 30_000 },
+    async (via) => {
+      expect(await loadUngrantedNoise('product', { productProcess: 'check', via })).toEqual({
+        message:
+          'Count.ts: the code file cannot be loaded: The package noise was installed after the start of the check. ' +
+          'Check the scripts again to load noise.',
+      })
+    },
+  )
+
+  it('keeps the workbench text for a workbench load of a play-test', { timeout: 30_000 }, async () => {
+    expect(await loadUngrantedNoise('workbench', { productProcess: 'play-test' })).toEqual({
+      message:
+        'Count.ts: the code file cannot be loaded: The package png was installed after the start of the ' +
+        'workbench scripts. Restart the workbench to load png.',
+    })
+  })
+
+  it.each(['play', ''])(
+    'keeps the play text for a product load with the option %j',
+    { timeout: 30_000 },
+    async (value) => {
+      expect(await loadUngrantedNoise('product', { productProcess: value })).toEqual({
+        message:
+          'Count.ts: the code file cannot be loaded: The package noise was installed after the start of play. ' +
+          'Play starts again to load noise when no task runs and no fault is held.',
+      })
+    },
+  )
 
   it('gives the error for a read of a workbench package by a product script', { timeout: 30_000 }, async () => {
     makeTestLayout(root, [{ name: 'png', side: 'workbench' }])

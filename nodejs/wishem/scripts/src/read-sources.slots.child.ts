@@ -16,10 +16,18 @@ registerHooks({
   },
 })
 
-const entry = './read-sources.ts'
-const { readScriptSources } = (await import(entry)) as typeof import('./read-sources.js')
+// argv: folder, productProcess ('' for none), the function to call.
+const entry = './node.ts'
+const { readScriptSources, loadScriptSet, loadScripts } = (await import(entry)) as typeof import('./node.js')
+const productProcess = (process.argv[3] || undefined) as 'play' | 'play-test' | 'check' | undefined
+const options = { productProcess }
+const call = {
+  readScriptSources: () => readScriptSources(process.argv[2], options),
+  loadScriptSet: () => loadScriptSet(process.argv[2], options),
+  loadScripts: () => loadScripts(process.argv[2], options),
+}[process.argv[4] || 'readScriptSources'] as () => Promise<unknown>
 
-const result = await readScriptSources(process.argv[2]).then(
+const result = await call().then(
   () => ({ message: 'loaded' }),
   (error: unknown) => {
     const { message, packageFolder } = error as { message: string; packageFolder?: string }
