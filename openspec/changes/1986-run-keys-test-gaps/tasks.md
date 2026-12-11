@@ -18,8 +18,8 @@ Files: `nodejs/wishem/workbench-app/tests/run-keys.guide.spec.ts`
 
 Read: design.md "Context", "Goals / Non-Goals", D4, "Rules of the tests", "Package Impact"
 
-Files: `nodejs/wishem/workbench-app/src/tools/RunTool.test.tsx`, `.changeset/1986-run-keys-test-gaps.md` (new)
+Files: `nodejs/wishem/workbench-app/src/tools/RunTool.test.tsx`, `.changeset/1986-run-keys-test-gaps.md` (new), `.changeset/1986-run-keys-test-gaps-dependents.md` (new)
 
 - [ ] 2.1 Add the test of D4 to `describe('the run keys')`. Run vitest of `src/tools/RunTool.test.tsx` until it passes.
 - [ ] 2.2 Make the failing run of "Rules of the tests" for M5, record the failing line of the new test, and restore the code. Run vitest of the file again until it passes.
-- [ ] 2.3 Add the patch changeset `.changeset/1986-run-keys-test-gaps.md` for each package of "Package Impact". Run lint and typecheck of `@thrashplay/wishem-workbench-app` with a turbo filter until they pass. Run Prettier on the changed files.
+- [ ] 2.3 Add the patch changeset `.changeset/1986-run-keys-test-gaps.md` for `@thrashplay/wishem-workbench-app` and the patch changeset `.changeset/1986-run-keys-test-gaps-dependents.md` for each dependent of "Package Impact". Run lint and typecheck of `@thrashplay/wishem-workbench-app` with a turbo filter until they pass. Run Prettier on the changed files.
