@@ -1,3 +1,4 @@
+import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ASSET_FILES_ID,
   PRODUCT_ASSET_FILES_ID,
@@ -22,7 +23,8 @@ import { assetImageHash } from '../components/assets.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
-import { faultText, useScriptFault, useWaiting, waitText } from './script-fault.js'
+import { runState } from './run-state.js'
+import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { useByteEntry } from './use-byte-entry.js'
@@ -121,6 +123,22 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
     setSelected(undefined)
   }
   const entityId = exists && selected.kind === 'entity' ? selected.id : undefined
+  const constructs = usePart(port, 'constructs') as ConstructList | undefined
+  const status = runState({ entry: constructs?.constructs.play, canSend: false }).status
+  const stagePort = stagePortOf(stage)
+  const run =
+    source === 'product' && stagePort !== undefined && (status === 'Running' || status === 'Paused') ?
+      status === 'Running' ?
+        'running'
+      : 'paused'
+    : undefined
+  const liveModel = usePart(run === undefined ? NO_PORT : (stagePort ?? NO_PORT), 'store') as Model | undefined
+  const live = useMemo(() => {
+    const entity = liveModel?.entities.find(({ id }) => id === entityId)
+    return run && entity ?
+        Object.fromEntries(entity.components.map(({ id, fields }) => [id, fields] as const))
+      : undefined
+  }, [run, liveModel, entityId])
   const asset = exists && selected.kind === 'asset' ? model?.assets.find(({ id }) => id === selected.id) : undefined
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
@@ -199,6 +217,20 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
         assetEntry={assetEntry}
         fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
         waiting={waiting}
+        live={live}
+        run={run}
+        onKeepLive={
+          input &&
+          (async ({ component, field, value }) => {
+            const outcome = await sendInput(
+              input,
+              value === undefined ?
+                { type: PRODUCT_CLEAR_FIELD, payload: { component, field } }
+              : { type: PRODUCT_SET_FIELD, payload: { component, field, value } },
+            )
+            return toChange(outcome)
+          })
+        }
         onSelect={(id) => {
           setSelected({ kind: 'entity', id })
         }}
