@@ -1,0 +1,44 @@
+import { describe, expect, it, vi } from 'vitest'
+import { useRender } from '../../../test/render.js'
+import { ComponentTypePanelSpecimens } from './ComponentTypePanelSpecimens.js'
+
+describe('the field specimens of the component type panel', () => {
+  const view = useRender()
+  const settle = () =>
+    vi.waitFor(
+      () => {
+        expect(view.container.querySelector('button[aria-busy="true"]')).not.toBeNull()
+      },
+      { timeout: 5000, interval: 50 },
+    )
+  const region = (name: string) =>
+    Array.from(view.container.querySelectorAll('section[aria-label]')).find(
+      (section) => section.getAttribute('aria-label') === name,
+    ) as HTMLElement
+  const text = (name: string) => region(name).textContent
+  const labels = (name: string) => Array.from(region(name).querySelectorAll('label')).map((label) => label.textContent)
+
+  it('shows each state of the fields', async () => {
+    view.draw(<ComponentTypePanelSpecimens />)
+    await settle()
+    const fields = region('Component type panel, fields')
+    expect(Array.from(fields.querySelectorAll<HTMLButtonElement>('dd button')).filter((b) => b.disabled)).toEqual([])
+    expect(labels('Component type panel, add field')).toEqual(['Label', 'Type'])
+    expect(labels('Component type panel, add bytes field')).toEqual(['Label', 'Type', 'Accepted media types'])
+    expect(region('Component type panel, add bytes field').querySelector<HTMLInputElement>('input')?.value).toBe(
+      'picture',
+    )
+    expect(labels('Component type panel, add asset field')).toEqual(['Label', 'Type', 'Asset type'])
+    expect(text('Component type panel, add field error')).toContain('The type Player has a field with the label x.')
+    expect(region('Component type panel, rename field').querySelector<HTMLInputElement>('input')?.value).toBe('title')
+    expect(text('Component type panel, remove field check')).toContain(
+      'Remove the field x?2 entities have a value for x. The values are removed with the field.',
+    )
+    expect(region('Component type panel, saving').querySelector('button[aria-busy="true"]')?.textContent).toBe('Add')
+    const off = Array.from(
+      region('Component type panel, edit disabled').querySelectorAll<HTMLButtonElement>('dd button'),
+    )
+    expect(off).toHaveLength(5)
+    expect(off.every((b) => b.disabled)).toBe(true)
+  })
+})
