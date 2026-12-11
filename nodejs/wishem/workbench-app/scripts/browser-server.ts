@@ -7,11 +7,15 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { runBrowserServer } from '@thrashplay/wishem-browser-server/browser-server'
+import { withoutSeparator } from './e2e-server-selection.ts'
 import { prepareStyleGuide } from '../src/test/style-guide-build.ts'
 
 const STATIC_PORT = 4173
 const packageDir = dirname(import.meta.dirname)
 const keyFile = join(packageDir, 'dist-style-guide', '.wishem-build-key')
+
+// `pnpm test:ui -- <file>` gives a `--`, and Playwright ignores the filters after it.
+process.argv = withoutSeparator(process.argv)
 
 await runBrowserServer({
   packageDir,
