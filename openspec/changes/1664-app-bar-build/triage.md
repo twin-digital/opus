@@ -4,3 +4,7 @@ T2-I1 | I | the report lacks result lines for the failing run and the five runs 
 T2-M1 | M | a relativeLines test name says the opposite of what it checks | fixed | renamed
 T2-M2 | M | a stray doc comment in build-runner.test.ts | fixed | removed
 T2-M3 | M | the new diagram lane at x=1246 is 14 px from lane 1260 and the SVG was not looked at | deferred | follow-up (minor-log); no SVG converter here
+T3-I1 | I | group id menu-button collides by prefix with menu in shows | fixed | matcher takes exact group ids; re-review closed it
+T3-M1 | M | jsdom Enter and Space cases do not prove the keys open | deferred | follow-up (minor-log); the browser test covers it at the UI run
+T3-M2 | M | failing run lacks result lines of the later 2 cases | deferred | follow-up (minor-log)
+T3-M3 | M | fix report gives no failing line of the break run | deferred | follow-up (minor-log)

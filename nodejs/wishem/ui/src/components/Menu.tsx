@@ -1,6 +1,6 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { itemDisabledClass, itemHighlightClass, popupClass } from './popup.js'
+import { itemDisabledClass, itemHighlightClass, moveOverEnabled, popupClass } from './popup.js'
 import { useThemeScopeElement } from './ThemeScope.js'
 
 export interface MenuItem {
@@ -62,34 +62,6 @@ const itemClass = [
   'not-data-disabled:st-hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]',
   itemDisabledClass,
 ].join(' ')
-
-/**
- * Moves the focus over the items that are not disabled, as Base UI keeps a disabled item in the arrow order.
- */
-const moveOverEnabled = (event: KeyboardEvent<HTMLElement>) => {
-  const step = { ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 }[event.key]
-  if (step === undefined) {
-    return
-  }
-  const enabled = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-disabled])'),
-  )
-  if (enabled.length === 0) {
-    return
-  }
-  const current = enabled.indexOf(document.activeElement as HTMLElement)
-  const next =
-    event.key === 'Home' ? 0
-    : event.key === 'End' ? enabled.length - 1
-    : current === -1 ?
-      step === 1 ?
-        0
-      : enabled.length - 1
-    : (current + step + enabled.length) % enabled.length
-  event.preventDefault()
-  event.stopPropagation()
-  enabled[next]?.focus()
-}
 
 const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
 

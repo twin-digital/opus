@@ -14,6 +14,7 @@ const groups = [
   'run',
   'tabs',
   'menu',
+  'menu-button',
   'tables',
   'problems',
   'type-panel',
@@ -1930,6 +1931,47 @@ test.describe('tabs specimens', only('components-tabs'), () => {
 
 // Each wait of a menu test (a menu opens or closes in about 100 ms).
 const MENU_MS = 3000
+
+test.describe('menu-button', only('components-menu-button'), () => {
+  for (const theme of themes) {
+    test(`${theme}: Tab, Enter, Down Arrow, and Escape, then Enter on Build, with the keyboard only`, async ({
+      page,
+    }) => {
+      const box = page.getByTestId(`components-${theme}`).getByTestId('menu-button-try')
+      const button = box.getByRole('button', { name: /^Project/ })
+      const limit = { timeout: MENU_MS }
+      // The open specimens are marked at the start, and are not the menu of this test.
+      const specimens = page.getByTestId(`components-${theme}`).locator('[role="menu"]')
+      await expect(specimens).toHaveCount(1, limit)
+      await specimens.evaluate((menu) => {
+        menu.setAttribute('data-specimen', '')
+      })
+      const opened = page.getByTestId(`components-${theme}`).locator('[role="menu"]:not([data-specimen])')
+      const build = opened.getByRole('menuitem', { name: 'Build' })
+      for (let tabs = 0; tabs < 5; tabs++) {
+        if (await button.evaluate((e) => e === document.activeElement, undefined, limit)) {
+          break
+        }
+        await page.keyboard.press('Tab')
+      }
+      await expect(button).toBeFocused(limit)
+      await page.keyboard.press('Enter')
+      await expect(build).toHaveAttribute('data-highlighted', '', limit)
+      await page.keyboard.press('ArrowDown')
+      await expect(opened.getByRole('menuitem', { name: 'Guide' })).toHaveAttribute('data-highlighted', '', limit)
+      await page.keyboard.press('Escape')
+      await expect(opened).toHaveCount(0, limit)
+      await expect(button).toBeFocused(limit)
+      await expect(box.getByText(/^Last choice:/)).toHaveText('Last choice: none', limit)
+      await page.keyboard.press('Enter')
+      await expect(build).toHaveAttribute('data-highlighted', '', limit)
+      await page.keyboard.press('Enter')
+      await expect(opened).toHaveCount(0, limit)
+      await expect(button).toBeFocused(limit)
+      await expect(box.getByText(/^Last choice:/)).toHaveText('Last choice: Build', limit)
+    })
+  }
+})
 
 test.describe('menu', only('components-menu'), () => {
   const SURFACE = { light: 'rgb(255, 255, 255)', dark: 'rgb(27, 27, 48)' }

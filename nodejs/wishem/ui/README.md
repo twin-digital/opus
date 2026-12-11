@@ -16,7 +16,7 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `MenuButton`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
 
 ## Menu
 
@@ -33,6 +33,18 @@ A right click on the target opens the menu at the pointer. Shift+F10 or the menu
 A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first. It does its own work only when `event.defaultPrevented` is `false`.
 
 `onSelect` runs one time with the ID of the chosen item, after the menu closes and the focus is back on the target. A close with no choice (Escape, or a click outside) does not call it. So `onSelect` can move the focus, for example to a rename input.
+
+## MenuButton
+
+`MenuButton` is a button with a label that opens a menu of actions below it. It has the look of `Menu`. Each item is data: `id`, `label`, and the optional `disabled`, `shortcut`, and `href`.
+
+```tsx
+<MenuButton label='Project' items={items} onSelect={choose} variant='night' />
+```
+
+Enter, Space, or Down Arrow on the button opens the menu and highlights the first item that is not disabled. The arrow keys, Home, and End move the highlight and skip a disabled item. Escape closes the menu with no choice. After a close, the button has the focus.
+
+`onSelect` runs with the ID of a chosen item. An item with `href` is a link: the web browser opens it, and `onSelect` is not called. `open` holds the menu open with no interaction, for the style guide. The menu is drawn in the nearest `ThemeScope`.
 
 ## Table
 
