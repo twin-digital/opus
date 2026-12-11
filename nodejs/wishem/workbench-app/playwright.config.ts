@@ -441,6 +441,16 @@ const config = defineConfig({
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
+    {
+      name: 'asset-select',
+      testMatch: 'asset-select.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('asset-select'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
   ],
 })
 

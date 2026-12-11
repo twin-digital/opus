@@ -188,6 +188,11 @@ The product panel SHALL show an assets section below the entity list. The sectio
 - **WHEN** two items of the `images` of one entity name `first` as `candidate`, and an `asset-list` field of a different entity names `first`
 - **THEN** the item of `first` in the assets section shows `3 uses`
 
+#### Scenario: The import of hero.png
+
+- **WHEN** the designer imports the file `hero.png` into a product whose import type has no value of a name field
+- **THEN** the section shows a new item with the label `hero`
+
 ### Requirement: The assets section shows its last assets
 
 When the model of the panel holds more than `LIST_LIMIT` (8) assets and `Filter assets` is empty, the assets section SHALL show the last 8 assets in the order of the model. A line above the items SHALL show the text `<shown> of <count> shown` and the button `Show all <count>`. With 8 assets or fewer, the section SHALL show each asset and no such line. With an empty filter, the header SHALL show the number of all assets of the model.
