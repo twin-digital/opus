@@ -230,7 +230,7 @@ A problem in a view of the product shows in the tab `Problems` too, with no erro
 
 - A file in the views folder that Wishem refuses, for example a symbolic link (`Warning`). The terminal line does not change.
 - A view file or a sidecar with a syntax error (`Error`, with the line and the column). The stage shows `The view <file> cannot be drawn.` in the place of the view, and the other views draw.
-- A sidecar with no `props` (`Error`). The stage shows `The views of the product are not correct.`
+- A sidecar whose `props` is not a map (`Error`). The stage shows `The views of the product are not correct.`
 - A sidecar that names a component type that the product does not have (`Error`): `the sidecar <file> names the component type <ID>, which does not exist.` The other views draw.
 - A view file that throws when it loads (`Error`): `The view file cannot be loaded: <error>`. The row shows after the next load of the page.
 - A view that throws when it draws (`Error`, with the thing `View <name> · <component type>`). The row stays while the error box shows.

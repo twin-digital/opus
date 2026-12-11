@@ -52,9 +52,9 @@ The page server SHALL answer a request of a file of the product views folder tha
 
 When the page cannot collect the product views because a sidecar is not correct, the page SHALL show one row with the source `view`, the severity `error`, the sidecar file, and the message for each sidecar of the error. The stage SHALL show `The views of the product are not correct.`
 
-#### Scenario: A sidecar with no prop map
+#### Scenario: A sidecar with a prop map that is not a map
 
-- **WHEN** a person saves a `Count.view.json` with no `props`
+- **WHEN** a person saves a `Count.view.json` whose `props` is `5`
 - **THEN** the stage shows `The views of the product are not correct.`, and the panel shows a row with the severity `error`, the file `Count.view.json`, and the message of the sidecar
 
 ### Requirement: The page reports a component type that does not exist

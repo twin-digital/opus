@@ -115,8 +115,8 @@ test('step 1: a symbolic link in the views folder is a warning', async ({ page }
   await expect(cells(rows(page).nth(0)).nth(2)).toHaveText('Leak.tsx')
 })
 
-test('step 2: a sidecar with no props: the stage and the panel say it', async ({ page }) => {
-  const { props: _props, ...sidecar } = JSON.parse(original.sidecar) as Record<string, unknown>
+test('step 2: a sidecar whose props is not a map: the stage and the panel say it', async ({ page }) => {
+  const sidecar = { ...(JSON.parse(original.sidecar) as Record<string, unknown>), props: 5 }
   await writeFile(sidecarPath, `${JSON.stringify(sidecar, null, 2)}\n`)
   await expect(stageOf(page)).toContainText('The views of the product are not correct.')
   await openProblems(page)
@@ -124,7 +124,7 @@ test('step 2: a sidecar with no props: the stage and the panel say it', async ({
   await expect(row).toHaveCount(1)
   await expect(cells(row).nth(0)).toHaveText('Error')
   await expect(cells(row).nth(1)).toContainText(
-    'the sidecar Count.view.json has no prop map. Run the generator to write it. No view is drawn.',
+    'the sidecar Count.view.json has an entry "props" that is not a map from names to field IDs. No view is drawn.',
   )
   await expect(cells(row).nth(1)).not.toContainText('wishem: ')
 })
