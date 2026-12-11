@@ -37,6 +37,10 @@ const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', imp
  */
 const WAIT_MS = 15_000
 /**
+ * The time without a load of the old process that shows that it is quiet: at least 3 times the quiet time of the watch (50 ms).
+ */
+const QUIET_MS = 300
+/**
  * The start limit of the tests that reach it: at least 3 times the expected start of less than 3 seconds.
  */
 const START_MS = 10_000
@@ -326,6 +330,23 @@ export default {
     await save('Count.ts', countOfNoise())
     await until(() => {
       expect(opened.calls).toEqual([['noise']])
+    })
+  }
+
+  /**
+   * Waits until the old process ends each load of the broken `Count.ts`. A save can give more than one
+   * scan, and each scan fails again. A scan after the restart starts gives a new call.
+   */
+  const quietLoads = async (opened: Awaited<ReturnType<typeof open>>) => {
+    const failures = () => opened.applied.filter((type) => type === 'update/reload-failed').length
+    let seen = -1
+    let since = Date.now()
+    await until(() => {
+      if (failures() !== seen) {
+        seen = failures()
+        since = Date.now()
+      }
+      expect(Date.now() - since).toBeGreaterThanOrEqual(QUIET_MS)
     })
   }
 
@@ -686,6 +707,7 @@ export default {
     await until(() => {
       expect(opened.calls).toEqual([['noise']])
     })
+    await quietLoads(opened)
 
     expect(await restart(old)).toMatchObject({ ok: false })
 
