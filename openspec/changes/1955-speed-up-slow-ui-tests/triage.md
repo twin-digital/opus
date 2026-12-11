@@ -5,3 +5,4 @@ T1-M3 | M | D1 says the node --test spec is the file name, code uses node | fixe
 T1-M4 | M | overhead of the archive package is negative because its files run in parallel | deferred | follow-up: documented in scripts.md, out of scope
 T1-M5 | M | same test title in two projects merges into one tests row | fixed | the merge is stated in scripts.md
 T2-M1 | M | no test covers the trim of the key read from the file | deferred | follow-up: a test of a trailing newline in the key file
+T3-M1 | M | step 3.1 box unchecked | fixed | box checked, PR 1965 (c66e2a689) is on main
