@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { listedProjects, listOutput, projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
+import {
+  hasListOption,
+  listArgs,
+  listedProjects,
+  listOutput,
+  projectFilters,
+  serverNames,
+  withoutSeparator,
+} from '../scripts/e2e-server-selection.ts'
 
 const projects = [
   { name: 'style-guide', servers: [] },
@@ -128,4 +136,56 @@ describe('listOutput', () => {
     const hang = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'
     expect(() => run(hang, 1000)).toThrow('the list of the tests did not end in 1000 ms')
   }, 30_000)
+})
+
+describe('hasListOption', () => {
+  it('counts only a --list before the first --', () => {
+    expect(hasListOption(['test', '--list'])).toBe(true)
+    expect(hasListOption(['test', '--', 'a.spec.ts'])).toBe(false)
+    expect(hasListOption(['test', '--', '--list'])).toBe(false)
+  })
+})
+
+describe('listArgs', () => {
+  it('appends the list options when the command has no --', () => {
+    expect(listArgs(['cli.js', 'test', 'a.spec.ts'])).toEqual([
+      'cli.js',
+      'test',
+      'a.spec.ts',
+      '--list',
+      '--reporter=list',
+    ])
+  })
+
+  it('puts the list options before the first --', () => {
+    expect(listArgs(['cli.js', 'test', '--', 'a.spec.ts'])).toEqual([
+      'cli.js',
+      'test',
+      '--list',
+      '--reporter=list',
+      '--',
+      'a.spec.ts',
+    ])
+  })
+})
+
+describe('serverNames with --', () => {
+  it('does not take a --list after -- as the list option', () => {
+    expect(serverNames(['test', '--', '--list'], {}, projects, () => [])).toBeUndefined()
+  })
+})
+
+describe('withoutSeparator', () => {
+  it('removes the first -- and keeps the other arguments', () => {
+    expect(withoutSeparator(['node', 'x.ts', 'playwright', 'test', '--', 'a.spec.ts', '--', 'b'])).toEqual([
+      'node',
+      'x.ts',
+      'playwright',
+      'test',
+      'a.spec.ts',
+      '--',
+      'b',
+    ])
+    expect(withoutSeparator(['test', 'a.spec.ts'])).toEqual(['test', 'a.spec.ts'])
+  })
 })
