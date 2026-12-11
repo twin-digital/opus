@@ -1,2 +1,4 @@
 // the tests of the start script in scripts/ run with the tests of src/
-export default { test: { include: ['scripts/**/*.e2e.test.ts'] } }
+export default {
+  test: { include: ['scripts/**/*.e2e.test.ts', 'scripts/session/**/*.test.ts', 'scripts/session-routes.test.ts'] },
+}

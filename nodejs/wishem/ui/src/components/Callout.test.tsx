@@ -17,6 +17,14 @@ describe('Callout', () => {
     expect(new Set(sets).size).toBe(variants.length)
   })
 
+  it('marks only a danger callout as a shown error', () => {
+    const marked = variants.filter((variant) => {
+      view.draw(<Callout variant={variant}>Text</Callout>)
+      return root()?.hasAttribute('data-shown-error')
+    })
+    expect(marked).toEqual(['danger'])
+  })
+
   it('shows the title before the content', () => {
     view.draw(
       <Callout variant='warning' title='Check this.'>

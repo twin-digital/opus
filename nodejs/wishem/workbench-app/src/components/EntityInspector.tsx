@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
-import { Button, Callout, Checkbox, ZeroState } from '@thrashplay/wishem-ui'
+import { Button, Callout, Checkbox, Field, Select, ZeroState, type SelectOption } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { AssetHeader, type AssetHeaderProps } from './AssetHeader.js'
 import { shortId } from './entity-name.js'
@@ -13,6 +13,7 @@ import {
   type ReferenceOption,
   type ReferenceState,
 } from './FieldRow.js'
+import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface InspectedComponent {
   /**
@@ -45,6 +46,42 @@ export interface EntityInspectorProps {
    */
   entity?: { id: Id; name: string; enabled: boolean; components: readonly InspectedComponent[] }
   options: readonly ReferenceOption[]
+  /**
+   * The component types of the model, in the order of the definitions: the options of the select `Component type`.
+   */
+  types: readonly { id: Id; label: string }[]
+  /**
+   * Sends a new component of the type. With no value, the select `Component type` and the button `Add component` are disabled.
+   */
+  onAddComponent?: (type: Id) => Promise<ChangeOutcome>
+  /**
+   * The first state of the button `Add component`, for the style guide.
+   */
+  initialAdd?: InitialAction
+  /**
+   * Called by the button `Remove entity`. With no value, the button is disabled.
+   */
+  onRemoveEntity?: () => void
+  /**
+   * Called by the button `Remove` of a group, with the ID of the component. With no value, each button is disabled.
+   */
+  onRemoveComponent?: (component: Id) => void
+  /**
+   * The remove button whose input waits: `entity` or the ID of a component. It shows its loading state.
+   */
+  removing?: Id
+  /**
+   * The alert line below a remove button: `entity` or the ID of a component, and the text.
+   */
+  removeError?: { target: Id; text: string }
+  /**
+   * The check of the removal of the entity. It shows below the heading line.
+   */
+  entityCheck?: ReactNode
+  /**
+   * The check of the removal of a component. It shows below the legend of its group.
+   */
+  componentCheck?: { component: Id; node: ReactNode }
   /**
    * With no value, the check box `Enabled` of the entity is disabled.
    */
@@ -196,16 +233,85 @@ const EnabledBox = ({ name, checked, onSet, initial }: EnabledBoxProps) => {
   )
 }
 
+interface AddComponentRowProps {
+  types: readonly { id: Id; label: string }[]
+  onAdd?: (type: Id) => Promise<ChangeOutcome>
+  initial?: InitialAction
+}
+
+const typeOptions = (types: readonly { id: Id; label: string }[]): SelectOption[] =>
+  types.map((type) => ({
+    value: type.id,
+    label:
+      types.filter((other) => other.label === type.label).length > 1 ?
+        `${type.label} · ${shortId(type.id)}`
+      : type.label,
+  }))
+
+/**
+ * The select `Component type` and the button `Add component`. The select keeps its value after an add.
+ */
+const AddComponentRow = ({ types, onAdd, initial }: AddComponentRowProps) => {
+  const [type, setType] = useState<Id>()
+  const action = useStructureAction(
+    'The component is not added.',
+    onAdd && type !== undefined ? () => onAdd(type) : undefined,
+    initial,
+  )
+  const none = types.length === 0
+  return (
+    <div data-add-component className='grid gap-1 px-4 py-3'>
+      <div className='flex flex-wrap items-end gap-2'>
+        <div className='min-w-0 flex-[1_1_16rem]'>
+          <Field label='Component type'>
+            <Select
+              options={typeOptions(types)}
+              value={type}
+              placeholder='Select a type'
+              disabled={!onAdd || none}
+              onChange={setType}
+            />
+          </Field>
+        </div>
+        <Button disabled={!onAdd || none || type === undefined} loading={action.pending} onClick={action.run}>
+          Add component
+        </Button>
+      </div>
+      {none && <p className='text-ui text-fg-muted'>The model has no component types.</p>}
+      {action.error !== undefined && (
+        <p role='alert' className='text-ui break-words text-danger-text'>
+          {action.error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+const RemoveAlert = ({ text }: { text: string }) => (
+  <p role='alert' className='text-ui break-words text-danger-text'>
+    {text}
+  </p>
+)
+
 /**
  * The name and the ID of an entity, its flag, and one group of field rows for each of its components.
  */
 export const EntityInspector = ({
   entity,
   options,
+  types,
+  onAddComponent,
+  initialAdd,
   onChange,
   onClear,
   onSetEntityEnabled,
   onSetComponentEnabled,
+  onRemoveEntity,
+  onRemoveComponent,
+  removing,
+  removeError,
+  entityCheck,
+  componentCheck,
   initialFlag,
   fault,
   waits,
@@ -227,9 +333,25 @@ export const EntityInspector = ({
   return (
     <section aria-label={entity.name} className={`min-w-0${run ? ' border-s-4 border-info' : ''}`}>
       <div className='grid gap-0.5 px-4 py-3'>
-        <h2 className='text-ui font-semibold text-fg'>{entity.name}</h2>
+        <div className='flex flex-wrap items-center justify-between gap-x-2'>
+          <h2 className='min-w-0 text-ui font-semibold break-words text-fg'>{entity.name}</h2>
+          <span className='-me-3'>
+            <Button
+              variant='quiet'
+              data-remove-entity=''
+              accessibleName={`Remove entity ${entity.name} ${shortId(entity.id)}`}
+              disabled={!onRemoveEntity}
+              loading={removing === 'entity'}
+              onClick={onRemoveEntity}
+            >
+              Remove entity
+            </Button>
+          </span>
+        </div>
         <p className='font-mono text-label font-medium break-all text-fg-muted uppercase'>{entity.id}</p>
+        {removeError?.target === 'entity' && <RemoveAlert text={removeError.text} />}
       </div>
+      {entityCheck !== undefined && <div className='px-4 pb-2'>{entityCheck}</div>}
       {asset && <AssetHeader {...asset} />}
       <EnabledBox
         name={asset ? 'Asset enabled' : 'Entity enabled'}
@@ -238,8 +360,8 @@ export const EntityInspector = ({
         initial={initialFlag}
       />
       {entity.components.map(({ id, definition, enabled, values, targetFields }) => (
-        <fieldset key={id} className='min-w-0 pb-2'>
-          <legend className={`px-4 text-ui font-semibold text-fg ${onOpenType ? 'py-0.5' : 'py-2'}`}>
+        <fieldset key={id} className='relative min-w-0 pb-2'>
+          <legend className={`px-4 pe-28 text-ui font-semibold text-fg ${onOpenType ? 'py-0.5' : 'py-2'}`}>
             {onOpenType ?
               <span className='-mx-3 inline-block'>
                 <Button
@@ -261,6 +383,24 @@ export const EntityInspector = ({
               Opens the component type panel
             </span>
           )}
+          <span className='absolute end-1 top-0'>
+            <Button
+              variant='quiet'
+              data-remove-component={id}
+              accessibleName={`Remove the component ${definition.label} ${shortId(id)}`}
+              disabled={!onRemoveComponent}
+              loading={removing === id}
+              onClick={() => onRemoveComponent?.(id)}
+            >
+              Remove
+            </Button>
+          </span>
+          {removeError?.target === id && (
+            <div className='px-4 py-1'>
+              <RemoveAlert text={removeError.text} />
+            </div>
+          )}
+          {componentCheck?.component === id && <div className='px-4 py-1'>{componentCheck.node}</div>}
           <EnabledBox
             name={`${definition.label} ${shortId(id)} enabled`}
             checked={enabled}
@@ -304,6 +444,7 @@ export const EntityInspector = ({
           })}
         </fieldset>
       ))}
+      <AddComponentRow types={types} onAdd={onAddComponent} initial={initialAdd} />
     </section>
   )
 }

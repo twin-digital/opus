@@ -84,7 +84,7 @@ Stop the workbench with Ctrl+C.
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
    ```
 
-   Result: `8 passed`.
+   Result: not run: UI run. The project `stage-fit` also runs `tests/layout.guide.spec.ts`, so the number of tests is larger than 8.
 
 ## The limits of the closed area
 
@@ -212,6 +212,75 @@ Stop the server with Ctrl+C.
    ```
 
    Result: `2 passed`.
+
+## The layout of the page
+
+The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below is not run: UI run. A later run of the project `stage-fit` gives the real results.
+
+Start the e2e server on a free port, and open it in a window of 1440 by 900 pixels.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-fit --port 4798
+```
+
+8. Type `abc` in the prompt box. Press `Fold dock`. Result: not run: UI run. Expected: the dock is one line with `Wishes` and `Problems`, the button is `Open dock`, no panel of the dock shows, and the main area is higher.
+9. Click the tab `Wishes`. Result: not run: UI run. Expected: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
+10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then drag it down by 2000 pixels. Then double click it. Result: not run: UI run. Expected: the dock is 100 pixels higher, then 630 pixels high, then 256 pixels high with the full prompt box in view, then back to its first height.
+11. Focus `Dock height` with Tab, and press ArrowUp. Result: not run: UI run. Expected: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
+12. Set `Dock height` to 300 (drag), set `Panel width` to 500 (drag), fold `Packages`, fold `Settings`, press `Larger stage`, and fold the dock. Reload the page. Result: not run: UI run. Expected: the dock is folded, `Larger stage` is pressed, the dock is 300 pixels high after `Open dock`, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded.
+13. Open the page in a window of 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: not run: UI run. Expected: the run area is 400 pixels wider, and the stage factor grows.
+14. Press End on `Panel width`, then Home. Result: not run: UI run. Expected: the left column is the width of `main` less 360 pixels, then 320 pixels.
+15. From the last control of the left column, press Tab. Press ArrowRight. Press Tab. Result: not run: UI run. Expected: the focus is on `Panel width`, `aria-valuenow` grows by 16, and the focus goes to `Larger stage`.
+16. Select an entity. Press `Larger stage`. Fold the dock. Result: not run: UI run. Expected: the left column is hidden, `aria-pressed` is true, the run area is as wide as `main`, and the stage shows the view at the factor 1 and does not scroll.
+17. Press `Larger stage` again. Result: not run: UI run. Expected: the left column shows with the same entity selected.
+18. Set the window to 1024 by 700 pixels. Result: not run: UI run. Expected: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
+19. At 1024 by 700 pixels with the dock folded and an entity selected, scroll the main area to the entity list. Result: not run: UI run. Expected: the entity list and the inspector take at least 400 pixels of the viewport together.
+
+Stop the server with Ctrl+C.
+
+### The page at the sizes of the review
+
+20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: not run: UI run. The 12 baselines are in `tests/__screenshots__`.
+
+### The layout as a program
+
+21. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
+    ```
+
+    Result: not run: UI run.
+
+## The stage takes the keys with no input map
+
+Start the e2e server on a free port. The server makes its own folders and removes them when it stops. The product has no input map. Its view has the buttons `Move` and `Jump`.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-keys --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port.
+
+1. Press Run. Click a free place of the stage, inside the border and outside the picture. Press the right arrow key. Result: the button `Move` has the focus, the text shows `move 1,0`, and the stage shows the focus look. The text `x` grows while the key is held.
+2. Click the button `Jump`. Click the wish box. Result: the focus look leaves the stage. Click a free place of the stage. Result: the button `Jump` has the focus again, and not the button `Move`.
+3. Click the button `Move`. Result: the game gets the event of the click, and the text shows `swings 1`.
+4. Press Tab from the run bar until the button `Move` has the focus. Press Tab. Result: the button `Jump` has the focus. Press Tab again. Result: the focus leaves the stage.
+5. Find the folder of the views: the route `/__wish-requests` of the server gives it in `folders.views`. Write `nodejs/wishem/workbench-app/tests/fixtures/stage-keys/RunnerB.tsx` over `Runner.tsx` of that folder. Result: the stage shows the text only, and no note. Click the stage. Result: the stage frame has the focus, and the note `No part of the game takes the keys. An input map gives the keys to the game.` shows below the picture. Write `RunnerA.tsx` of the same folder back over `Runner.tsx`.
+6. Run the sample product of the e2e server `--input-map` after its step with an input map. Result: the behavior of #1572 stays. 18 ticks of 50 ms with the right arrow key held give `x 63.0`, the value that `tests/input-map.guide.spec.ts` asserts.
+
+Stop the server with Ctrl+C.
+
+### The stage keys as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-keys
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=input-map
+   ```
+
+   Result: `7 passed` and `3 passed`.
 
 ## What the milestone did not build
 

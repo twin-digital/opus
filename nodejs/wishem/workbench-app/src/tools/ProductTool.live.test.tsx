@@ -119,7 +119,7 @@ describe('ProductTool, the live values', () => {
     fakeStagePort({ store: liveModel(count, color) })
   const select = (index: number) => {
     act(() => {
-      container.querySelectorAll<HTMLButtonElement>('nav button')[index].click()
+      container.querySelectorAll<HTMLButtonElement>('nav li button')[index].click()
     })
   }
   const textbox = (name: string) =>

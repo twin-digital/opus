@@ -20,6 +20,10 @@ export interface ViewTypesOptions {
    */
   check?: boolean
   /**
+   * Write the `.view.gen.ts` files. `false`: write only the prop maps of the sidecars. Default `true`.
+   */
+  types?: boolean
+  /**
    * Runs after the generator reads a sidecar and before it writes the prop map. For tests.
    */
   beforeSidecarWrite?: (file: string) => void | Promise<void>
@@ -302,7 +306,7 @@ const readIfExists = async (path: string): Promise<string | undefined> => {
 const describeFailure = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export const generateViewTypes = async (options: ViewTypesOptions): Promise<ViewTypesResult> => {
-  const { definitions, views, command, check = false, beforeSidecarWrite } = options
+  const { definitions, views, command, check = false, types: writeTypes = true, beforeSidecarWrite } = options
   const result: ViewTypesResult = { files: [], warnings: [], errors: [] }
 
   let names: string[]
@@ -370,7 +374,7 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
     }
     const data = JSON.parse(original) as Record<string, unknown>
     if (!types.hasDefinition) {
-      if (isReact) {
+      if (isReact && writeTypes) {
         result.warnings.push(
           `${sidecarFile}: the component type ${types.componentType} has no definition, so the type Props has no member`,
         )
@@ -383,7 +387,7 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
       continue
     }
     outputs.push({
-      file: isReact ? file : undefined,
+      file: isReact && writeTypes ? file : undefined,
       text: types.text,
       sidecar:
         types.isNewMap && types.props ?
@@ -429,7 +433,7 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
     }
   }
 
-  for (const file of generatedFiles.sort()) {
+  for (const file of writeTypes ? generatedFiles.sort() : []) {
     if (expected.has(file)) {
       continue
     }

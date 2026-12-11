@@ -138,7 +138,11 @@ const SecretsRow = ({ secrets, problem, stored, onSaveKey }: SecretsRowProps) =>
   const empty = secrets.length === 0
   return (
     <div ref={rootRef} className='grid gap-2'>
-      {problem !== undefined && <p className='text-small break-words text-danger-text'>{problem}</p>}
+      {problem !== undefined && (
+        <p data-shown-error='' className='text-small break-words text-danger-text'>
+          {problem}
+        </p>
+      )}
       {empty && problem === undefined && 'None'}
       {stored.status === 'error' && !empty && <Callout variant='danger'>{stored.error}</Callout>}
       {!empty && (
@@ -327,9 +331,15 @@ export const ComponentTypePanel = ({
             />
             {info.stored?.by === 'agent' && <p className='text-small text-fg-muted'>The agent wrote this wish.</p>}
             {info.storedProblem !== undefined && (
-              <p className='text-small break-words text-danger-text'>{info.storedProblem}</p>
+              <p data-shown-error='' className='text-small break-words text-danger-text'>
+                {info.storedProblem}
+              </p>
             )}
-            {sendLine !== undefined && <p className='text-small break-words text-danger-text'>{sendLine}</p>}
+            {sendLine !== undefined && (
+              <p data-shown-error='' className='text-small break-words text-danger-text'>
+                {sendLine}
+              </p>
+            )}
           </div>
         : info.codePath === undefined ?
           <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />

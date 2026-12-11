@@ -16,7 +16,15 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Splitter`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+
+## Callout
+
+A `danger` `Callout` has the attribute `data-shown-error` on its root. The page observer of `workbench-app` reports the text of each element with this attribute, or with the role `alert`, to the session log. The attribute changes no class and no look.
+
+## Field
+
+The error text of a `Field` (the `<p>` that `aria-describedby` of the control names) has the attribute `data-shown-error`. A `Field` with no error has no such element.
 
 ## Menu
 
@@ -34,6 +42,32 @@ A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first. It does
 
 `onSelect` runs one time with the ID of the chosen item, after the menu closes and the focus is back on the target. A close with no choice (Escape, or a click outside) does not call it. So `onSelect` can move the focus, for example to a rename input.
 
+A key in the open menu does not reach a key handler of an ancestor of `<Menu>`, except Tab. Escape closes the menu, and the focus goes back to the target.
+
+Type-ahead, the arrow keys, Home, and End skip a disabled item.
+
+## Panel
+
+With `onFold`, the header of `Panel` starts with a quiet button with the name `Fold <title>` or `Open <title>`, `aria-expanded`, and `aria-controls` of the body. `folded` hides the body and the footer. They stay mounted, so a text input keeps its value. With no `onFold`, `Panel` ignores `folded` and draws no button.
+
+## Splitter
+
+`Splitter` is a focusable `separator` with the name `label`, `orientation`, and the values `value`, `min`, and `max` (`aria-valuetext` is `<value> pixels`). The caller owns the value. `onChange` gets each new value in the range. `onReset` runs for Enter and for a double click.
+
+The arrow keys of the axis change the value by 16, and by 64 with Shift. Home gives `min`, and End gives `max`. `direction` `-1` reverses the keys and the drag: the value grows to the left or up. A drag uses pointer capture and the distance from the start value.
+
+```tsx
+<Splitter
+  label='Panel width'
+  orientation='vertical'
+  value={width}
+  min={320}
+  max={900}
+  onChange={setWidth}
+  onReset={reset}
+/>
+```
+
 ## Table
 
 `Table` shows a `table` in a region that has the name `label` and the focus order 0. The region scrolls across when the table is wider than its container, so that the arrow keys scroll it. `columns` give the header and an optional CSS `width` for each column. A column with no width takes the rest. `rows` give a `key` and the `cells` by column ID, in the order to show. With no row, `Table` shows `empty` and no table.
@@ -49,6 +83,8 @@ With `panels` (one node for each item ID), `Tabs` keeps each panel mounted. It h
 `TaskStatus` shows one `TaskView` of `@thrashplay/wishem-core`: the status, the marks `Out of date` and `Cycle`, the event, the progress, and the error. With `onStop`, it shows `Stop` while the task works.
 
 When `cycle` has one or more IDs, `TaskStatus` shows the badge `Cycle`. When `error` is also `null`, it shows the line `A chain of tasks makes a cycle: <cycle>`. When `error` has a value, it shows the error and no cycle line.
+
+A `TaskStatus` with the status `failed` has the attribute `data-shown-error` on its root. The other statuses do not have it.
 
 ```tsx
 <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
