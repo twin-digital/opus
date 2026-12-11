@@ -5,4 +5,4 @@
 '@thrashplay/wishem-workbench-app': patch
 ---
 
-Depend on `agent`, whose tool `removeAsset` takes the argument `clear`.
+Depend on `agent`, whose tool `removeAsset` takes the argument `clear`. The workbench app has the guide test of `removeAsset` with `clear`.
