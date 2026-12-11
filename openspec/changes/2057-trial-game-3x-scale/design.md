@@ -4,7 +4,7 @@
 
 See proposal.md "Why". The game of `nodejs/wishem/trial-game/project/` keeps its numbers in `product/scripts/rules.ts` (stage, player, shots, enemy, block, formation) and in `product/views/react/picture.tsx` (`SCALE`, `STAGE`). Each view gives the size of its slot as a fixed number. `product/model/state.json` holds the start place of each piece and the `sha256-<hex>` hash of each PNG file. The nine kept play-tests in `product/tests/` set and expect values in pixels of the stage.
 
-The art judge reads each slot size from the manifest that it gets (`readManifest` in `art-judge/src/inputs.ts`). Its only fixed sizes are in the example manifest `art-judge/fixtures/asset-slots.json` (a copy of the trial manifest) and in `src/inputs.test.ts`.
+The art judge reads each slot size from the manifest that it gets (`readManifest` in `art-judge/src/inputs.ts`). Its fixed sizes are in the example manifest `art-judge/fixtures/asset-slots.json`, in `src/inputs.test.ts` and `src/cli.test.ts`, and in the contact sheet `src/sheet.ts` (`CELL` 72, `SPRITE_MAX` 64, `FACTOR_MAX` 4, one factor for each sprite).
 
 ## Goals / Non-Goals
 
@@ -16,7 +16,7 @@ The art judge reads each slot size from the manifest that it gets (`readManifest
 **Non-Goals:**
 
 - Square shots. The shot slots stay 4 x 16 and 8 x 16.
-- A change of the measures of the art judge, or of the brief `fixtures/brief.json`.
+- A change of the measures of the art judge, other than the factor of the contact sheet (D7), or of the brief `fixtures/brief.json`.
 - A tool or script that writes placeholder art. A one-off script of the implementer writes the PNG files.
 
 ## Decisions
@@ -82,7 +82,9 @@ Positions and speeds are 2 times the old values (the stage factor, 224 to 448). 
 - `fixtures/asset-slots.json` is a copy of the new trial manifest.
 - `src/inputs.test.ts` expects 48 x 48 for `player-ship` and 448 x 512 for `background`.
 - Run all tests of the package. Correct each other expectation that comes from a fixture size. Change no measure.
-- The section "Judge the trial game" of `README.md` shows the output of steps 2 and 3, run again on a fresh copy of the new game.
+- `renderSheet` uses one factor for all sprites of a set: the largest whole factor up to 4 at which the largest sprite fits in 64 pixels. For the trial set the factor is 1. Update `src/sheet.test.ts` (a test of a set with a 48 x 48 sprite and a 16 x 16 sprite: both have factor 1) and the line about `sheet.png` in `README.md`. The requirement "The contact sheet" does not change. `SPRITE_FACTOR` 8 of `absolute.ts` stays.
+- The section "Judge the trial game" of `README.md` shows the output of each command of steps 1 to 5, run again on a fresh copy of the new game, with the new fixture manifest.
+- A test in `src/cli.test.ts` measures the placeholder set of the trial game and keeps `fixtures/asset-slots.json` equal to the trial manifest.
 
 ## Package Impact
 
@@ -96,7 +98,7 @@ Positions and speeds are 2 times the old values (the stage factor, 224 to 448). 
 The users are the agents of the trial. Run each step from the root of the repository.
 
 1. Run `pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /tmp/t2057/copy`. Expected: the command prints `/tmp/t2057/copy`. The file `asset-slots.json` of the copy lists `player-ship` with `"width": 48` and `"height": 48`.
-2. Run `file /tmp/t2057/copy/product/model/assets/*.png`. Expected: each file has the size of its slot, for example `background.png: PNG image data, 448 x 512` and `player-shot.png: PNG image data, 4 x 16`.
+2. Run `node --input-type=module -e "import {readFileSync, readdirSync} from 'node:fs'; const d = '/tmp/t2057/copy/product/model/assets'; for (const f of readdirSync(d).sort()) { const b = readFileSync(d + '/' + f); console.log(f, b.readUInt32BE(16) + ' x ' + b.readUInt32BE(20)) }"`. Expected: each file has the size of its slot, for example `background.png 448 x 512` and `player-shot.png 4 x 16`.
 3. Run `wishem test /tmp/t2057/copy` with the workbench of the checkout. Expected: the nine kept play-tests pass.
 4. Run `measure` of the art judge on the copy:
 

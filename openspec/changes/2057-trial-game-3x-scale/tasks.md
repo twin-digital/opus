@@ -30,12 +30,13 @@ Interfaces: consumes the slot sizes of Task 1.
 
 Read: D7, "Package Impact", test guide
 
-Files: `nodejs/wishem/art-judge/fixtures/asset-slots.json`, `nodejs/wishem/art-judge/src/inputs.test.ts`, the other tests of `nodejs/wishem/art-judge/src/` that name a fixture size, `nodejs/wishem/art-judge/README.md` (section "Judge the trial game"), `.changeset/`
+Files: `nodejs/wishem/art-judge/fixtures/asset-slots.json`, `nodejs/wishem/art-judge/src/inputs.test.ts`, `nodejs/wishem/art-judge/src/sheet.ts`, `nodejs/wishem/art-judge/src/sheet.test.ts`, `nodejs/wishem/art-judge/src/cli.test.ts`, the other tests of `nodejs/wishem/art-judge/src/` that name a fixture size, `nodejs/wishem/art-judge/README.md` (section "Judge the trial game"), `.changeset/`
 
 Interfaces: consumes the manifest and the PNG files of Task 1.
 
 - [ ] 3.1 Change `src/inputs.test.ts` to expect the new sizes. Run it. Verify that it fails.
-- [ ] 3.2 Copy the trial manifest to `fixtures/asset-slots.json`. Run all tests of `@thrashplay/wishem-art-judge`. Correct each expectation that comes from a fixture size (D7). Verify that all tests pass, and that no file of `src/` other than tests changes.
+- [ ] 3.2 Copy the trial manifest to `fixtures/asset-slots.json`. Run all tests of `@thrashplay/wishem-art-judge`. Correct each expectation that comes from a fixture size (D7). Verify that all tests pass, and that no file of `src/` other than tests and `sheet.ts` changes. Change the factor of `sheet.ts` and `src/sheet.test.ts` as in D7. Measure the time of `src/cli.test.ts` and `src/cli.health.test.ts` before and after the fixture change. Each wait stays at least 3 times the measured time of its step and less than its test timeout; raise a limit that does not. Run the two files 5 times after the change; each run passes.
 - [ ] 3.3 Run steps 1, 2, and 4 of the test guide. Verify that `result.json` gives each slot a `size` equal to its `expected` size.
-- [ ] 3.4 Run steps 2 and 3 of "Judge the trial game" of `README.md` on the fresh copy, and write the new output lines in the guide.
+- [ ] 3.3a Add a test 'measures the placeholder set of the trial game' in `nodejs/wishem/art-judge/src/cli.test.ts`. It expects that `fixtures/asset-slots.json` equals `../trial-game/project/asset-slots.json` byte for byte. It runs `measure --set ../trial-game/project/product/model/assets --manifest fixtures/asset-slots.json --brief fixtures/brief.json --out <temp>` with the `run` helper and `SHORT` (wait 8 s, timeout 10 s: at least 3 times the measured time; measure the time first and raise both if the measured time is above 2.6 s). It expects exit 0, the first line `floors fail (palette: 10 slots) · H ...`, and in `result.json` each slot `size` equal to its `expected`. The temp folder is removed in `afterAll`, on a pass and on a failure. Run the file 5 times; each run passes. Show a failing run first (for example with one expected size changed).
+- [ ] 3.4 Run each command of steps 1 to 5 of "Judge the trial game" of `README.md` on a fresh copy, and write each new output line in the guide.
 - [ ] 3.5 Add a changeset for `@thrashplay/wishem-art-judge` (patch), as in "Package Impact".
