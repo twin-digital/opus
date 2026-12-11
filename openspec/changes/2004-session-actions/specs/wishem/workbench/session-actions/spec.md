@@ -27,7 +27,7 @@ When the start of the workbench has a sessions folder, the workbench SHALL write
 
 ### Requirement: The log has one line for each action
 
-Each line after the first SHALL be one JSON object with the kind of the action, its time `at` (ISO 8601, UTC, milliseconds), and the sequence number `seq` of its input when it comes from an input. The workbench SHALL get the actions from the inputs that the hub applies after the start prints `workbench at`. An input that is applied before SHALL give no action. The record of the hub SHALL NOT get a time.
+Each line after the first SHALL be one JSON object with the kind of the action, its time `at` (ISO 8601, UTC, milliseconds), and the sequence number `seq` of its input when it comes from an input. The workbench SHALL get the actions from the inputs that the hub applies after the start prints `workbench at` and the first asset scan of each mounted store ends. An input that is applied before SHALL give no action. The record of the hub SHALL NOT get a time.
 
 #### Scenario: A wish
 
@@ -38,6 +38,16 @@ Each line after the first SHALL be one JSON object with the kind of the action, 
 
 - **WHEN** the workbench restores its state and reports its packages at the start
 - **THEN** the log has no action line for those inputs
+
+#### Scenario: An asset file changed while no construct ran
+
+- **WHEN** a product asset file changed while the workbench was stopped, and the first asset scan of the start sends its new bytes
+- **THEN** the log has no `asset-change` line for that input
+
+#### Scenario: A hand swap of an asset file in the session
+
+- **WHEN** the designer replaces a product asset file on disk after the first asset scan
+- **THEN** the log gets one `asset-change` line with the asset ID
 
 #### Scenario: The record has no time
 
@@ -117,7 +127,7 @@ An input that is not from the agent, that adds no `Generation` asset, and that c
 
 ### Requirement: The page reports each error that it shows
 
-The page SHALL report each element that has the role `alert` or the attribute `data-shown-error` when it shows with a text that is not empty, and when its text changes. The report SHALL hold the text (at most 500 characters). The page SHALL report one element with one text one time while it shows. The toolkit SHALL mark a `danger` callout and a `failed` task status with `data-shown-error`.
+The page SHALL report each element that has the role `alert` or the attribute `data-shown-error` when it shows with a text that is not empty, and when its text changes. The report SHALL hold the text (at most 500 characters). The page SHALL report one element with one text one time while it shows. The toolkit SHALL mark a `danger` callout, a `failed` task status, and the error text of a field with `data-shown-error`.
 
 #### Scenario: A wish fails
 
@@ -128,6 +138,11 @@ The page SHALL report each element that has the role `alert` or the attribute `d
 
 - **WHEN** the page draws the same shown error again with the same text
 - **THEN** the log gets no second line
+
+#### Scenario: A field error
+
+- **WHEN** the designer types the package name `-bad` and the form shows the error of the field
+- **THEN** the log gets one `error` line with the text of the field error
 
 #### Scenario: A failed import
 

@@ -8,8 +8,9 @@ See proposal.md "Why". The facts that shape the design:
 - The joined state of the workbench has the workbench store (`store`) and the product store (`product`). A product asset change from the page, from the agent, or from the product storage is an input of the workbench hub.
 - A generator is agent-made code, but its pattern is in `agent/guide/generators.md`: each candidate is a workbench asset with an image component and a component of the type `Generation`, added by a `tasks/result` input (`TaskResultPayload`: `component`, `result`, `error`). The task also sets the field `picked` (type `asset`) to the newest candidate. A select step pushes the picked image into a product asset in a later input.
 - The page connects with the subsystem prefix `page` (`src/hub-client.ts`). The routes `/@wishem/secrets` (`scripts/secret-routes.ts`) show the trust checks of a page route.
-- The page shows errors in many places: `role='alert'` paragraphs (AppBar, FieldRow, EntityInspector, RunBar, AddPackageForm, SecretKeyForm, RemoveSecretCheck, ScriptFault), `Callout variant='danger'` (WishTurn, ViewError, InstallStatus), the `failed` `TaskStatus`, and `text-danger-text` paragraphs with no role (WishDock, PackageApproval, ImportControls).
-- `wishem workbench` loads `@thrashplay/wishem-workbench-app/scripts/start` (`start.js` in an installed workbench). The archive builds only `start.js` from `workbench-app`. `workbench-archive` already depends on `host-nodejs`.
+- The page shows errors in many places: `role='alert'` paragraphs (AppBar, FieldRow, EntityInspector, RunBar, AddPackageForm, SecretKeyForm, RemoveSecretCheck, ScriptFault), `Callout variant='danger'` (WishTurn, ViewError, InstallStatus), the `failed` `TaskStatus`, the error text of the `ui` `Field` (`<p id={errorId}>` with no role, for example the name check of AddPackageForm), and `text-danger-text` paragraphs with no role (WishDock, PackageApproval, ImportControls).
+- `wishem workbench` gives no command-line arguments to the start. `workbenchOptions()` of `workbench-archive/src/launcher/workbench.ts` builds a `ProjectWorkbenchOptions` object and calls `runWorkbench(options)` in the same process. It loads `@thrashplay/wishem-workbench-app/scripts/start` (`start.js` in an installed workbench). The archive builds only `start.js` from `workbench-app`. `workbench-archive` already depends on `host-nodejs`.
+- The storage of each model folder watches `assets/`. A hand swap of an asset file while the workbench runs sends `set-field` with the source of the input subsystem of that storage. The first asset scan after the start sends the bytes of a file that changed while no construct ran (`host-nodejs/README.md`). The start gives `onAssetScan(store, scan)` and `onStorageIdle(store)`.
 - `rules.md`: the record holds only what makes a replay give the same result. A wall-clock time in the record is not one.
 
 ## Goals / Non-Goals
@@ -31,7 +32,7 @@ See proposal.md "Why". The facts that shape the design:
 
 ### D1: The session log is an observer of the hub, not a part of the record
 
-The start script subscribes to `applied` events after it prints `workbench at`. For each event it reads the joined state after, keeps the state before from the last event, and calls the classifier. It stamps the time of the event (`Date.now()` through an option `now`, for tests) and appends one line for each action. The record and its replay do not change.
+The start script subscribes to `applied` events when two things are true: it printed `workbench at`, and the first asset scan of each mounted store (`store`, and `product` when the start has a product) ended. The start wraps `onAssetScan` to see the end of each first scan, and also calls the `onAssetScan` of its options. An input before that point is part of the start, not an action: the first scan, a repair, the package report of `packageStorage.loaded`, and the restore of the state. A hand swap of an asset file after that point is an `asset-change` (D2 rule 6). For each event it reads the joined state after, keeps the state before from the last event, and calls the classifier. It stamps the time of the event (`Date.now()` through an option `now`, for tests) and appends one line for each action. The record and its replay do not change.
 
 Rejected: a time in `RecordedInput`. A time is not needed to replay, and it changes the link messages and each test of the record.
 Rejected: a new input `session/action`. It puts data of an observer in the record and in each checkpoint.
@@ -60,7 +61,7 @@ Rejected: a regeneration when the generator already has candidates in the state.
 
 `src/session/shown-errors.ts` starts one `MutationObserver` on `document.body` (`childList`, `subtree`, `characterData`, attribute filter `role` and `data-shown-error`). After each batch it finds each element that matches `[role="alert"], [data-shown-error]`, takes its `textContent` with the white space made single and trimmed, cuts it to 500 characters, and posts it when the element has a text that it did not report for that element. A `WeakMap<Element, string>` keeps the last reported text. The post is `fetch('/@wishem/session/errors', { method: 'POST', keepalive: true })`. A failed post writes one `console.warn` for each page load and is not tried again.
 
-The marks: `ui` adds `data-shown-error` to the root of `Callout` when `variant` is `danger`, and to the root of `TaskStatus` when `status` is `failed`. `workbench-app` adds `data-shown-error` to the `text-danger-text` paragraphs with no role in `WishDock` (`undoLine`, `sendLine`), `PackageApproval` (`problem`), and `ImportControls` (the text of a `failed` result, and the skipped line). An attribute has no look, so no style guide screenshot changes.
+The marks: `ui` adds `data-shown-error` to the root of `Callout` when `variant` is `danger`, and to the root of `TaskStatus` when `status` is `failed`, and to the error `<p>` of `Field` when the field has an error. `workbench-app` adds `data-shown-error` to the `text-danger-text` paragraphs with no role in `WishDock` (`undoLine`, `sendLine`), `PackageApproval` (`problem`), and `ImportControls` (the text of a `failed` result, and the skipped line). An attribute has no look, so no style guide screenshot changes.
 
 The page reports an element in each open tab of the page, and an error that two places show (for example the `failed` task status and its row in the problems panel) is two lines. The summary counts what the page showed.
 
@@ -79,7 +80,7 @@ The writer creates the folder (`recursive`) and the file with the flag `wx` (a s
 
 ### D7: The command `wishem actions`
 
-`workbench-archive/src/launcher/actions.ts` parses `[<folder>] [--session <id>] [--json]` with `parseArgs` (strict). It uses `projectPaths` for the check of the project, reads `<root>/.wishem/sessions`, picks the newest file by the session ID (the IDs sort as text) or the file of `--session`, parses each line, and prints `formatSummary` or `JSON.stringify(summary, null, 2)`. `wishem workbench` adds `--sessions <root>/.wishem/sessions` to the arguments of the start. The usage gets the line `       wishem actions [<folder>] [--session <id>] [--json]`.
+`workbench-archive/src/launcher/actions.ts` parses `[<folder>] [--session <id>] [--json]` with `parseArgs` (strict). It uses `projectPaths` for the check of the project, reads `<root>/.wishem/sessions`, picks the newest file by the session ID (the IDs sort as text) or the file of `--session`, parses each line, and prints `formatSummary` or `JSON.stringify(summary, null, 2)`. `ProjectWorkbenchOptions` gets `sessions?: string`, and `workbenchOptions` sets `sessions: join(project.root, '.wishem', 'sessions')` next to `cacheDir`. `runWorkbench` gives it to the start option `sessions`. The command-line option `--sessions <folder>` is only for the start script (its `OPTION_SPEC`). The usage gets the line `       wishem actions [<folder>] [--session <id>] [--json]`.
 
 The time of a summary is from the `at` of the first action line to the `at` of the last action line, in the form `1h 2m 3s`, `12m 31s`, or `4s` (the largest unit that is not 0 first, and seconds rounded down). With no action it is `0s`.
 
@@ -190,7 +191,7 @@ export const createSessionRoutes: (
 export const sessionPlugin: (log: SessionLog, options: { pageOrigin: () => string }) => Plugin
 ```
 
-The start script option: `sessions?: string` (the folder), from the command line `--sessions <folder>`.
+The start script option: `sessions?: string` (the folder), from the command line `--sessions <folder>` of the start script. `workbench-archive`: `ProjectWorkbenchOptions.sessions?: string`, set by `workbenchOptions`.
 
 `workbench-app`, `src/session/shown-errors.ts`:
 
@@ -331,8 +332,8 @@ POST /@wishem/session/errors  {"text":""}                   -> 400
 | ------------------------------------------ | --------- | ----- | ---------------------------------------------------------------------------------------------------- |
 | `@thrashplay/wishem-host-nodejs`           | private   | minor | The subpath `session-log`                                                                            |
 | `@thrashplay/wishem-workbench-app`         | private   | minor | The classifier, the writer in the start, the route, the observer, the marks, the option `--sessions` |
-| `@thrashplay/wishem-ui`                    | private   | patch | `Callout` danger and `TaskStatus` failed set `data-shown-error`                                      |
-| `@thrashplay/wishem` (`workbench-archive`) | private   | minor | `wishem actions`; `wishem workbench` gives `--sessions`                                              |
+| `@thrashplay/wishem-ui`                    | private   | patch | `Callout` danger, `TaskStatus` failed, and the `Field` error set `data-shown-error`                  |
+| `@thrashplay/wishem` (`workbench-archive`) | private   | minor | `wishem actions`; `workbenchOptions` sets `sessions`                                                 |
 | `@thrashplay/wishem-docs-check`            | private   | none  | Its test runs `render.mjs --check`; no code change                                                   |
 
 No breaking change. No new package and no new dependency between packages.
@@ -341,7 +342,11 @@ No breaking change. No new package and no new dependency between packages.
 
 - The classifier tests use plain `RecordedInput` values and joined states made with the model helpers of `core`; no hub.
 - The start test uses the scripted agent (`createScriptedAdapter`) and the fake image service, as `src/start.generators.guide.test.ts` does, in a temporary folder that the test removes.
+- Each test that starts real processes (`src/start.session.test.ts`: the Vite server, the script processes, the fake image service) gives each wait its own limit, below the test timeout. Each limit is at least 3 times the time that the wait takes in a normal run. The test waits on a hold point (`onAssetScan`, `onStorageIdle`, a line of the log, a `fetch` answer), never on a fixed delay.
+- The test stops each process in `afterEach`, also on a failure, and checks that no child process of the test stays (the check of `start.generators.guide.test.ts`).
+- Each new test file with real processes runs 5 times with a pass before the task ends. The report has the result line of each run.
 - The observer tests run in jsdom. They wait for the observer with `await` on a microtask or a `vi.waitFor`, never a fixed wait.
+- Step 3 of the test guide has one UI test, `tests/session-errors.guide.spec.ts` of `workbench-app`. Only the agent that has the one UI test run runs it.
 - The known session test (spec "A known session") writes the lines with `createSessionLog` and a fixed `now`, and checks the text and the JSON of `wishem actions`.
 
 ## The test guide
@@ -356,7 +361,13 @@ Run `wishem actions /tmp/actions-guide`. Result: the counts 1 wish, 1 import, 1 
 
 ### Step 3: a shown error
 
-Start the workbench again, open the page, and add a package with the name `-bad`. Result: the form shows the error, and `wishem actions /tmp/actions-guide` (the newest session) counts 1 error with that text.
+Start the workbench again, open the page, and add a package with the name `-bad`. Result: the form shows the error, and `wishem actions /tmp/actions-guide` (the newest session) counts 1 error with that text. The UI test `tests/session-errors.guide.spec.ts` does these steps as a program.
+
+## Open bugs
+
+- #1761 "The lint of workbench-archive fails before its own build": Tasks 3 and 5 run `pnpm build --filter ./nodejs/wishem/workbench-archive` before the lint of `@thrashplay/wishem`. The change does not fix the bug.
+- #1931 "The example generator does not follow the error and size rules of the topic pixellab": not changed. D2 rule 4 and D3 need only the `Generation` component and the `tasks/result` input, which the bug does not change.
+- #1691 "A start removes a second asset file that has the same bytes": not changed. The inputs of the start give no action (D1), so the bug has no effect on the counts.
 
 ## Risks / Trade-offs
 
