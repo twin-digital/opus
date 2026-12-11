@@ -12,11 +12,15 @@ import { e2eUrl } from './e2e-urls.js'
  * Each wait has its own limit of 10 seconds, with 3 times the expected time or more.
  * Time from Run to the status `Running`: 225 to 240 ms (3 runs).
  * Time from the key down of ArrowRight to the first growth of `x`: 114 to 120 ms (3 runs).
+ *
+ * A quiet window (`steady`) reads a value every 50 ms for `HOLD_MS` (750 ms). This is more than 3 times the 240 ms from
+ * a control key to its outcome and more than 3 times the 120 ms to the first growth of `x`, so a late effect shows.
  */
 test.describe.configure({ mode: 'serial' })
 const WAIT_MS = 10_000
-// The first test has 72 waits, the longer one. 72 waits of 10 seconds and 30 seconds more give 750 seconds.
-test.setTimeout(750_000)
+const HOLD_MS = 750
+// The first test has 76 waits, the longer one. 73 waits of 10 seconds, 3 quiet windows of 10.75 seconds, and 30 seconds more give 793 seconds.
+test.setTimeout(793_000)
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS })
 const expect = baseExpect.configure({ timeout: WAIT_MS })
 
@@ -43,6 +47,26 @@ const tickOf = async (page: Page) =>
     )?.[1],
   )
 const xOf = async (page: Page) => Number(/^x (\S+) ·/.exec(await shown(page).innerText())?.[1])
+
+/**
+ * Reads the value every 50 ms for `HOLD_MS` and fails on the first read that is not `value`.
+ */
+const steady = (label: string, read: () => Promise<number>, value: number) =>
+  within(
+    label,
+    (async () => {
+      const end = Date.now() + HOLD_MS
+      do {
+        const got = await read()
+        if (got !== value) {
+          throw new Error(`${label}: expected ${String(value)}, read ${String(got)}`)
+        }
+        // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      } while (Date.now() < end)
+    })(),
+    HOLD_MS + WAIT_MS,
+  )
 
 const keyPress = (page: Page, key: string) => within(`the key press of ${key}`, page.keyboard.press(key), WAIT_MS)
 const keyDown = (page: Page, key: string) => within(`the key down of ${key}`, page.keyboard.down(key), WAIT_MS)
@@ -162,8 +186,12 @@ test('the keys press the run controls at each place of the page', async ({ page 
   await expect(status(page)).toHaveText('Paused')
   await expect(stage(page)).toBeFocused()
   const before = await shown(page).innerText()
+  const x0 = await xOf(page)
+  const tick0 = await tickOf(page)
   await keyDown(page, 'ArrowRight')
   await expect(shown(page)).toHaveText(before.replace('move 0,0', 'move 1,0'))
+  await steady('x while paused', () => xOf(page), x0)
+  await steady('the tick while paused', () => tickOf(page), tick0)
   await keyUp(page, 'ArrowRight')
   await expect(shown(page)).toHaveText(before)
   await ctrlP()
@@ -190,7 +218,7 @@ test('the keys press the run controls at each place of the page', async ({ page 
   await keyPress(page, 'Control+Shift+P')
   await expect(status(page)).toHaveText('Paused')
   await expect(wishBox(page)).toBeFocused()
-  expect(await tickOf(page)).toBe(boxTick)
+  await steady('the tick after F10 in the wish box', () => tickOf(page), boxTick)
 
   // A free place: Ctrl+Shift+P stops the product.
   await leaveFocus(page)

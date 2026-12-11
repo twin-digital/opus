@@ -186,7 +186,7 @@ describe('ProductTool, the assets section', () => {
     const { output, other } = setup()
     draw(portOf(output, urlOf))
     act(() => {
-      container.querySelector<HTMLButtonElement>('nav button')?.click()
+      container.querySelector<HTMLButtonElement>('nav li button')?.click()
     })
     expect(container.querySelector('nav [aria-current="true"]')).not.toBeNull()
     const item = entries()[0]
@@ -257,7 +257,7 @@ describe('ProductTool, the selection of an asset', () => {
     })
   }
   const options = () => Array.from(container.querySelectorAll<HTMLElement>('[data-assets] [role="option"]'))
-  const entityItems = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))
+  const entityItems = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav li button'))
   const facts = () => container.querySelector('dl')?.textContent
   const checkbox = (name: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)
   const choose = (name: string) => {

@@ -24,6 +24,7 @@ import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
 import { outcomeText } from '../outcome-text.js'
+import type { IdPrefix } from './new-id.js'
 import type { PagePort } from './page-port.js'
 import { faultText, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
@@ -41,6 +42,8 @@ export const PRODUCT_ADD_REFERENCE = 'product/add-reference'
 export const PRODUCT_REMOVE_REFERENCE = 'product/remove-reference'
 export const PRODUCT_SET_ENTITY_ENABLED = 'product/set-entity-enabled'
 export const PRODUCT_SET_COMPONENT_ENABLED = 'product/set-component-enabled'
+export const PRODUCT_ADD_ENTITY = 'product/add-entity'
+export const PRODUCT_ADD_COMPONENT = 'product/add-component'
 
 /**
  * The selection of the panel: one entity or one asset.
@@ -71,7 +74,18 @@ export interface ProductToolProps {
    * pressed the label of a type. The origin `new` has none: the designer made the type with `New component type`.
    */
   onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' }) => void
+  /**
+   * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
+   */
+  makeId?: (prefix: IdPrefix) => string
 }
+
+const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component'])
+
+const subjectOf = (operation: string): string =>
+  STRUCTURE.has(operation) ? 'the panel'
+  : operation.endsWith('-enabled') ? 'the flag'
+  : 'the value'
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
@@ -79,7 +93,7 @@ const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the
 /**
  * Draws nothing when the port reads no part `product`.
  */
-export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: ProductToolProps): ReactNode => {
+export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeId }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const workbenchPaths = usePart(port, ASSET_FILES_ID)
@@ -93,6 +107,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
   const [selected, setSelected] = useState<PanelSelection>()
   const lastKind = useRef<PanelSelection['kind']>('entity')
   const [source, setSource] = useState<PanelModel>('product')
+  const [created, setCreated] = useState<Id>()
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
@@ -108,6 +123,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
     : undefined
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
+  const focusNew = useRef(false)
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
   const imported = useImport(
     input,
@@ -128,6 +144,13 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
   const asset = exists && selected.kind === 'asset' ? model?.assets.find(({ id }) => id === selected.id) : undefined
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
+
+  // The new entity is selected when the model holds it, whether the outcome or the part arrives first.
+  if (created !== undefined && model?.entities.some((entity) => entity.id === created)) {
+    setSelected({ kind: 'entity', id: created })
+    setCreated(undefined)
+    focusNew.current = true
+  }
 
   const selectionKey = entityId === undefined ? '' : `${source}:${entityId}`
   const report = useRef(onSelection)
@@ -154,6 +177,14 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
         : (wrapper.current?.querySelector<HTMLElement>('[data-assets] [role="listbox"] [tabindex="0"]') ??
           wrapper.current?.querySelector<HTMLElement>('[data-assets] > div'))
       target?.focus()
+    }
+  }, [selected])
+
+  // After the creation, the focus goes to the select `Component type` of the new entity.
+  useLayoutEffect(() => {
+    if (focusNew.current && selected !== undefined) {
+      focusNew.current = false
+      wrapper.current?.querySelector<HTMLElement>('[data-add-component] [role="combobox"]')?.focus()
     }
   }, [selected])
 
@@ -193,10 +224,16 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
               { store: 'product', model: product },
             ]
         }
+        holders={
+          source === 'product' ?
+            [{ store: 'product', model: product }, ...(workbench ? [{ store: 'store', model: workbench }] : [])]
+          : [...(workbench ? [{ store: 'store', model: workbench }] : []), { store: 'product', model: product }]
+        }
         source={source}
         onSource={(next) => {
           setSource(next)
           setSelected(undefined)
+          setCreated(undefined)
         }}
         selected={entityId}
         selectedAsset={exists && selected.kind === 'asset' ? selected.id : undefined}
@@ -209,6 +246,8 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
         onSelectAsset={(id) => {
           setSelected({ kind: 'asset', id })
         }}
+        makeId={makeId}
+        onCreated={setCreated}
         onOpenType={
           onOpenType &&
           ((component, type) => {
@@ -236,7 +275,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
           input &&
           (async (change) => {
             const outcome = await sendInput(input, { type: `${store}/${change.operation}`, payload: change.payload })
-            return toChange(outcome, change.operation.endsWith('-enabled') ? 'the flag' : 'the value')
+            return toChange(outcome, subjectOf(change.operation))
           })
         }
         onClear={

@@ -156,12 +156,12 @@ test('check prints one line for each number that differs from the flow file, and
 test('check finds a cap, a stop, a number of heavy slots, and a gate switch that are not valid', () => {
   const dir = fresh()
   const file = join(dir, 'control/limits.json')
-  writeFileSync(file, JSON.stringify({ ...limits(dir), caps: { total: -1 }, heavySlots: 9, gates: { G1: 'off' } }))
+  writeFileSync(file, JSON.stringify({ ...limits(dir), caps: { total: -1 }, heavySlots: 11, gates: { G1: 'off' } }))
   const check = control(dir, 'check')
   assert.equal(check.code, 1)
   assert.deepEqual(check.out.split('\n').slice(0, 3), [
     `${file}: caps.total is not a number of 0 or more`,
-    `${file}: heavySlots is not a whole number from 1 to 4`,
+    `${file}: heavySlots is not a whole number from 1 to 10`,
     `${file}: gates.G1 is not true or false`,
   ])
 })

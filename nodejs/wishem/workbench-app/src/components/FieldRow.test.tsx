@@ -1852,6 +1852,17 @@ describe('FieldRow', () => {
       expect(alert()).toBeNull()
     })
 
+    it('has data-shown-error on the reason line of a reference that is not valid', () => {
+      draw({
+        field: component,
+        value: 'c_00000000-0000-4000-8000-000000000000',
+        groups,
+        reference: { text: 'c_00000000', problem: REASON },
+        onChange: accept,
+      })
+      expect(reasonLine()?.hasAttribute('data-shown-error')).toBe(true)
+    })
+
     it('shows the alert line of a rejected clear below the reason line', async () => {
       draw({
         field: component,
