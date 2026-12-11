@@ -667,8 +667,8 @@ const sessionLogRoute: Plugin = {
         next()
         return
       }
-      const name = readdirSync(sessionsFolder ?? '.').find((entry) => entry.endsWith('.jsonl'))
-      const file = name === undefined ? undefined : resolve(sessionsFolder ?? '.', name)
+      const name = readdirSync(sessionsFolder).find((entry) => entry.endsWith('.jsonl'))
+      const file = name === undefined ? undefined : resolve(sessionsFolder, name)
       const lines =
         file === undefined ?
           []
