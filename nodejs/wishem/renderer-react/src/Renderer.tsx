@@ -1,5 +1,6 @@
 import {
   enabledComponents,
+  positionOf,
   type Asset,
   type ComponentTypeDefinition,
   type Entity,
@@ -156,6 +157,8 @@ const blendsOf = (props: PropMap, component: Id, all: ReadonlyMap<string, Blend>
  * Draws each enabled component that has a view, in the order of the entities and of their components, from the part `store` of the joined state of a port.
  * A view reads the status of a task from the part `tasks`.
  * Each picture is in a wrapper that gives its entity, its component, and its component type.
+ * The wrappers of a top-level entity with an enabled `Position` component are in one box at `x`, `y` px (`data-wishem-position`).
+ * An entity with no view has no box.
  * A held entity is drawn only in the picture of its holder, as the prop of a `reference` field.
  * A disabled entity, a disabled component, and a disabled held entity are drawn nowhere. A holder holds its entities whether or not it is enabled.
  * The renderer sends an input only when a view calls its tools, and only through `input`.
@@ -264,5 +267,25 @@ export const Renderer = ({ port, views, input, frames = browserFrames }: Rendere
     })
   }
 
-  return <>{model.entities.filter(({ id }) => !holds.held.has(id)).flatMap((entity) => draw(entity, []))}</>
+  return (
+    <>
+      {model.entities
+        .filter(({ id }) => !holds.held.has(id))
+        .flatMap((entity) => {
+          const nodes = draw(entity, [])
+          const position = nodes.length > 0 ? positionOf(entity, model.definitions) : undefined
+          return position === undefined ? nodes : (
+              [
+                <div
+                  key={entity.id}
+                  data-wishem-position={entity.id}
+                  style={{ position: 'absolute', left: position.x, top: position.y }}
+                >
+                  {nodes}
+                </div>,
+              ]
+            )
+        })}
+    </>
+  )
 }
