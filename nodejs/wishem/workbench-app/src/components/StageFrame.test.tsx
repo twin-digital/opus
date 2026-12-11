@@ -118,6 +118,31 @@ describe('StageFrame', () => {
     })
   })
 
+  it('scopes the style elements of the picture in the layout effect', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const rules = [{ cssText: 'a { x: y; }' }]
+    const sheet = {
+      cssRules: rules,
+      deleteRule: (index: number) => rules.splice(index, 1),
+      insertRule: (text: string, index: number) => rules.splice(index, 0, { cssText: text }).length,
+    }
+    const spy = vi.spyOn(HTMLStyleElement.prototype, 'sheet', 'get').mockReturnValue(sheet as unknown as CSSStyleSheet)
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <StageFrame>
+          <style>{'a { x: y; }'}</style>
+        </StageFrame>,
+      )
+    })
+    expect(rules.map((rule) => rule.cssText)).toEqual(['@scope ([data-stage-picture] > *) { a { x: y; } }'])
+    act(() => {
+      root.unmount()
+    })
+    spy.mockRestore()
+  })
+
   it('with a message, shows the zero state with the label Stage and the message', () => {
     const texts = Array.from(render({ message: 'Stopped. Press Run to start the product.' }).querySelectorAll('p')).map(
       (p) => p.textContent,

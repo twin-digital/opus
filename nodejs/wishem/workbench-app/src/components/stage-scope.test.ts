@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   GLOBAL_AT_RULES,
   PICTURE_ATTRIBUTE,
@@ -7,6 +7,8 @@ import {
   WORKBENCH_SCOPE,
   isGlobalAtRule,
   scopeCssText,
+  scopeSheet,
+  scopeViewStyles,
 } from './stage-scope.js'
 
 const squash = (css: string) => css.replace(/\s+/g, ' ').trim()
@@ -150,5 +152,209 @@ body { overflow: hidden; }
       expect(out).toContain(':root, html {')
       expect(out).not.toContain(':scope {')
     })
+  })
+})
+
+interface FakeRule {
+  cssText: string
+  cssRules?: FakeRule[]
+}
+
+const fakeList = (texts: (string | FakeRule)[], failOn?: string) => {
+  const cssRules: FakeRule[] = texts.map((text) => (typeof text === 'string' ? { cssText: text } : text))
+  return {
+    cssRules,
+    deleteRule: (index: number) => {
+      cssRules.splice(index, 1)
+    },
+    insertRule: (rule: string, index: number) => {
+      if (failOn !== undefined && rule.includes(failOn)) {
+        throw new Error('bad rule')
+      }
+      cssRules.splice(index, 0, { cssText: rule })
+      return index
+    },
+  }
+}
+
+describe('scopeSheet', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('wraps a style rule in the scope at its index', () => {
+    const sheet = fakeList(['a { color: red; }', 'b { color: blue; }'])
+    scopeSheet(sheet, VIEW_SCOPE)
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+      `${VIEW_SCOPE} { a { color: red; } }`,
+      `${VIEW_SCOPE} { b { color: blue; } }`,
+    ])
+  })
+
+  it('keeps a global at-rule and the order of the rules', () => {
+    const sheet = fakeList([
+      '@import url("x.css");',
+      'a { color: red; }',
+      '@font-face { font-family: F; }',
+      '@layer a, b;',
+      '@keyframes k { from { top: 0; } }',
+      'b { color: blue; }',
+    ])
+    scopeSheet(sheet, VIEW_SCOPE)
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+      '@import url("x.css");',
+      `${VIEW_SCOPE} { a { color: red; } }`,
+      '@font-face { font-family: F; }',
+      '@layer a, b;',
+      '@keyframes k { from { top: 0; } }',
+      `${VIEW_SCOPE} { b { color: blue; } }`,
+    ])
+  })
+
+  it('walks inside an @layer block', () => {
+    const layer = fakeList(['a { color: red; }'])
+    const block = Object.assign(layer, { cssText: '@layer base { a { color: red; } }' })
+    const sheet = fakeList([block])
+    scopeSheet(sheet, VIEW_SCOPE)
+    expect(sheet.cssRules).toHaveLength(1)
+    expect(sheet.cssRules[0]).toBe(block)
+    expect(layer.cssRules.map((rule) => rule.cssText)).toEqual([`${VIEW_SCOPE} { a { color: red; } }`])
+  })
+
+  it('keeps a rule that has the scope', () => {
+    const sheet = fakeList([`${VIEW_SCOPE} { a { color: red; } }`])
+    scopeSheet(sheet, VIEW_SCOPE)
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([`${VIEW_SCOPE} { a { color: red; } }`])
+  })
+
+  it('removes a rule that insertRule refuses and warns once', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const sheet = fakeList(['a { color: red; }', 'bad { x: y; }', 'c { color: blue; }'], 'bad')
+    scopeSheet(sheet, VIEW_SCOPE)
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+      `${VIEW_SCOPE} { a { color: red; } }`,
+      `${VIEW_SCOPE} { c { color: blue; } }`,
+    ])
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('scopeViewStyles', () => {
+  const picture = () => {
+    const element = document.createElement('div')
+    element.setAttribute(PICTURE_ATTRIBUTE, '')
+    document.body.append(element)
+    return element
+  }
+
+  // Gives each sheet of a style element a fake rule list, new for each text.
+  const spyOnSheets = () => {
+    const sheets = new Map<HTMLStyleElement, { text: string; sheet: ReturnType<typeof fakeList> }>()
+    const get = vi.spyOn(HTMLStyleElement.prototype, 'sheet', 'get').mockImplementation(function (
+      this: HTMLStyleElement,
+    ) {
+      const text = this.textContent
+      const known = sheets.get(this)
+      if (known?.text === text) {
+        return known.sheet as unknown as CSSStyleSheet
+      }
+      const sheet = fakeList(text.split('|').filter((part) => part !== ''))
+      sheets.set(this, { text, sheet })
+      return sheet as unknown as CSSStyleSheet
+    })
+    return { get, sheetOf: (style: HTMLStyleElement) => (sheets.get(style) ?? { sheet: fakeList([]) }).sheet }
+  }
+
+  const texts = (sheet: ReturnType<typeof fakeList>) => sheet.cssRules.map((rule) => rule.cssText)
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.body.replaceChildren()
+  })
+
+  it('scopes a style element that is present at the start', () => {
+    const { sheetOf } = spyOnSheets()
+    const root = picture()
+    const style = document.createElement('style')
+    style.textContent = 'a { x: y; }'
+    root.append(style)
+    const stop = scopeViewStyles(root)
+    expect(texts(sheetOf(style))).toEqual([`${VIEW_SCOPE} { a { x: y; } }`])
+    stop()
+  })
+
+  it('scopes an added style element and an added subtree with a style element', async () => {
+    const { sheetOf } = spyOnSheets()
+    const root = picture()
+    const stop = scopeViewStyles(root)
+    const direct = document.createElement('style')
+    direct.textContent = 'a { x: y; }'
+    root.append(direct)
+    const wrapper = document.createElement('div')
+    const nested = document.createElement('style')
+    nested.textContent = 'b { x: y; }'
+    wrapper.append(nested)
+    root.append(wrapper)
+    await flush()
+    expect(texts(sheetOf(direct))).toEqual([`${VIEW_SCOPE} { a { x: y; } }`])
+    expect(texts(sheetOf(nested))).toEqual([`${VIEW_SCOPE} { b { x: y; } }`])
+    stop()
+  })
+
+  it('scopes the new sheet after a changed text node', async () => {
+    const { sheetOf } = spyOnSheets()
+    const root = picture()
+    const style = document.createElement('style')
+    style.textContent = 'a { x: y; }'
+    root.append(style)
+    const stop = scopeViewStyles(root)
+    const before = sheetOf(style)
+    ;(style.firstChild as Text).data = 'c { x: y; }'
+    await flush()
+    expect(sheetOf(style)).not.toBe(before)
+    expect(texts(sheetOf(style))).toEqual([`${VIEW_SCOPE} { c { x: y; } }`])
+    stop()
+  })
+
+  it('scopes the new sheet after a new text of the style element', async () => {
+    const { sheetOf } = spyOnSheets()
+    const root = picture()
+    const style = document.createElement('style')
+    style.textContent = 'a { x: y; }'
+    root.append(style)
+    const stop = scopeViewStyles(root)
+    style.textContent = 'd { x: y; }'
+    await flush()
+    expect(texts(sheetOf(style))).toEqual([`${VIEW_SCOPE} { d { x: y; } }`])
+    stop()
+  })
+
+  it('walks a sheet that is done no more, also at a second call', () => {
+    const { sheetOf } = spyOnSheets()
+    const root = picture()
+    const style = document.createElement('style')
+    style.textContent = 'a { x: y; }'
+    root.append(style)
+    scopeViewStyles(root)()
+    const sheet = sheetOf(style)
+    const insert = vi.spyOn(sheet, 'insertRule')
+    const remove = vi.spyOn(sheet, 'deleteRule')
+    scopeViewStyles(root)()
+    expect(insert).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
+    expect(texts(sheet)).toEqual([`${VIEW_SCOPE} { a { x: y; } }`])
+  })
+
+  it('disconnects the observer when it stops', async () => {
+    const { sheetOf } = spyOnSheets()
+    const root = picture()
+    const stop = scopeViewStyles(root)
+    stop()
+    const style = document.createElement('style')
+    style.textContent = 'a { x: y; }'
+    root.append(style)
+    await flush()
+    expect(texts(sheetOf(style))).toEqual([])
   })
 })

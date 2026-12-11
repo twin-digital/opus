@@ -288,3 +288,81 @@ export const scopeCssText = (css: string, scope: string, rootRewrite = false): s
   flush()
   return out + tail
 }
+
+export interface RuleList {
+  readonly cssRules: ArrayLike<{ readonly cssText: string; readonly cssRules?: ArrayLike<unknown> }>
+  deleteRule(index: number): void
+  insertRule(rule: string, index: number): number
+}
+
+const AT_RULE = /^@([-\w]+)/
+
+/**
+ * Wraps each rule of the sheet in the scope. A global at-rule and a rule with the scope stay. The rules of an `@layer`
+ * block get the scope in their layer. A rule that the browser refuses stays out, with one warning.
+ */
+export const scopeSheet = (sheet: RuleList, scope: string): void => {
+  for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
+    const rule = sheet.cssRules[index]
+    const text = rule.cssText
+    if (text.startsWith(scope)) {
+      continue
+    }
+    const name = AT_RULE.exec(text)?.[1]
+    if (name !== undefined) {
+      if (name.toLowerCase() === 'layer' && rule.cssRules !== undefined) {
+        scopeSheet(rule as unknown as RuleList, scope)
+        continue
+      }
+      if (isGlobalAtRule(name, rule.cssRules !== undefined)) {
+        continue
+      }
+    }
+    sheet.deleteRule(index)
+    try {
+      sheet.insertRule(`${scope} { ${text} }`, index)
+    } catch {
+      console.warn(`The stage dropped a rule of a view that the browser refuses: ${text.slice(0, 80)}`)
+    }
+  }
+}
+
+const done = new WeakSet<object>()
+
+const scopeStyle = (style: HTMLStyleElement): void => {
+  const sheet = style.sheet
+  if (sheet === null || done.has(sheet)) {
+    return
+  }
+  done.add(sheet)
+  scopeSheet(sheet, VIEW_SCOPE)
+}
+
+const scopeTree = (node: Node): void => {
+  if (node instanceof HTMLStyleElement) {
+    scopeStyle(node)
+  } else if (node instanceof Element) {
+    node.querySelectorAll('style').forEach(scopeStyle)
+  }
+}
+
+/**
+ * Scopes each style element in the picture now and after each change. Returns the stop function.
+ */
+export const scopeViewStyles = (picture: HTMLElement): (() => void) => {
+  picture.querySelectorAll('style').forEach(scopeStyle)
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      const target = record.target instanceof Element ? record.target : record.target.parentElement
+      const owner = target?.closest('style')
+      if (owner) {
+        scopeStyle(owner)
+      }
+      record.addedNodes.forEach(scopeTree)
+    }
+  })
+  observer.observe(picture, { childList: true, characterData: true, subtree: true })
+  return () => {
+    observer.disconnect()
+  }
+}
