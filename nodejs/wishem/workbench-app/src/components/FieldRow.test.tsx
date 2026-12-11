@@ -2692,6 +2692,13 @@ describe('FieldRow', () => {
       expect(keepButton()?.textContent).toBe('Keep live value')
     })
 
+    it('gives the description `Live value` to a row with an equal live value, with no saved line', () => {
+      draw({ field: count, value: 7, live: true, onChange: accept })
+      expect(description(text())).toBe('Live value')
+      expect(container.textContent).not.toContain('Saved value')
+      expect(keepButton()).toBeUndefined()
+    })
+
     it('shows the saved text `no value` and the text of an option', () => {
       draw({ field: target, value: 'e_b', saved: { value: undefined }, options, onKeepLive: accept })
       expect(container.textContent).toContain('Saved value: no value')

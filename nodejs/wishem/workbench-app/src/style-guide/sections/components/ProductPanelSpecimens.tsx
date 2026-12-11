@@ -760,6 +760,44 @@ export const ProductPanelSpecimens = () => (
         />
       </div>
     </Specimen>
+    <Specimen label='Product panel, running'>
+      <div className='w-[720px] max-w-full'>
+        <ProductPanel
+          model={model}
+          scope={[{ store: 'product', model }]}
+          source='product'
+          bytesUrl={specimenBytesUrl}
+          imports={idleImports}
+          onSource={select}
+          selected={SAMPLE_ENTITY}
+          onSelect={select}
+          onChange={keep}
+          onClear={keep}
+          run='running'
+          live={{ [COUNTER_COMPONENT]: { [COUNT_FIELD]: 7 } }}
+          onKeepLive={keep}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Product panel, paused'>
+      <div className='w-[720px] max-w-full'>
+        <ProductPanel
+          model={model}
+          scope={[{ store: 'product', model }]}
+          source='product'
+          bytesUrl={specimenBytesUrl}
+          imports={idleImports}
+          onSource={select}
+          selected={SAMPLE_ENTITY}
+          onSelect={select}
+          onChange={keep}
+          onClear={keep}
+          run='paused'
+          live={{ [COUNTER_COMPONENT]: { [COUNT_FIELD]: 7 } }}
+          onKeepLive={keep}
+        />
+      </div>
+    </Specimen>
     <Specimen label='Product panel, asset selected'>
       <div className='w-[720px] max-w-full'>
         <ProductPanel

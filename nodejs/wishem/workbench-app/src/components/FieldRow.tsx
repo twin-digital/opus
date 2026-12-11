@@ -99,6 +99,10 @@ export interface FieldRowProps {
    */
   saved?: { value: FieldValue | undefined }
   /**
+   * The row shows a live value. The control has the description `Live value`, with or without `saved`.
+   */
+  live?: boolean
+  /**
    * Keeps the live value in the saved model. With no value, the button `Keep live value` is disabled.
    */
   onKeepLive?: () => Promise<ChangeOutcome>
@@ -184,6 +188,7 @@ export const FieldRow = ({
   onListChange,
   onClear,
   saved,
+  live,
   onKeepLive,
   initial,
   initialShowAll,
@@ -467,7 +472,10 @@ export const FieldRow = ({
     : textOf(value)
   const savedLine =
     saved === undefined ? undefined : `Saved value: ${savedText(field, saved.value, { options, groups, assets })}`
-  const liveIds = saved === undefined ? undefined : `${id}-live ${id}-saved`
+  const liveIds =
+    saved !== undefined ? `${id}-live ${id}-saved`
+    : live ? `${id}-live`
+    : undefined
   const describedBy = (own: string | undefined) =>
     [own, liveIds].filter((part) => part !== undefined).join(' ') || undefined
   const isString = field.type === 'string'
@@ -881,11 +889,13 @@ export const FieldRow = ({
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
+        {(live === true || saved !== undefined) && (
+          <span id={`${id}-live`} className='sr-only'>
+            Live value
+          </span>
+        )}
         {saved !== undefined && (
           <div className='col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @lg:col-span-1 @lg:col-start-3'>
-            <span id={`${id}-live`} className='sr-only'>
-              Live value
-            </span>
             <span id={`${id}-saved`} className='min-w-0 text-label break-words text-fg-muted'>
               {savedLine}
             </span>
