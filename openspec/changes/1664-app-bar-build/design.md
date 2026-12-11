@@ -299,6 +299,8 @@ The results below are the results after the change.
 
 ### Step 2: the build from the page, by hand
 
+The program of Step 3 does the sub-steps 2 to 6 in a real browser. A person does them by hand only to see the page.
+
 1. `wishem new my-game` in a temporary folder, add a React view (designer guide, "Make a view"), and run `cd my-game && wishem workbench --port 5199 --hub-port 5198`. Open the page.
 2. The app bar shows `wishem. / my-game`.
 3. Press Tab until `Project` has the focus. Press Enter. The menu opens with `Build` highlighted. Press Down Arrow, Up Arrow. Press Escape: the menu closes and `Project` has the focus.
