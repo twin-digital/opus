@@ -40,14 +40,21 @@ const makeRepo = () => {
 const run = (tree, args = [], env = {}) =>
   spawnSync('node', [script, tree, ...args], { encoding: 'utf8', timeout: 30000, env: { ...process.env, ...env } })
 
-// A fake `gh` that answers the pull request and compare reads.
-const fakeGh = (behindBy) => {
+// A fake `gh` that answers only the exact pull request and compare reads, and exits 1 for each other call.
+const fakeGh = (behindBy, { pr = '5', head } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'worktree-remove-gh-'))
   temps.push(dir)
   const file = join(dir, 'gh')
   writeFileSync(
     file,
-    `#!/bin/sh\ncase "$2" in\n*/pulls/*) echo '{"head":{"sha":"abc"}}';;\n*/compare/*) echo '{"behind_by":${behindBy}}';;\nesac\n`,
+    `#!/bin/sh
+[ "$1" = api ] || exit 1
+case "$2" in
+repos/twin-digital/opus/pulls/${pr}) echo '{"head":{"sha":"abc"}}';;
+repos/twin-digital/opus/compare/${head}...abc) echo '{"behind_by":${behindBy}}';;
+*) echo "unexpected gh call: $*" >&2; exit 1;;
+esac
+`,
   )
   chmodSync(file, 0o755)
   return { PATH: `${dir}:${process.env.PATH}` }
@@ -146,7 +153,7 @@ test('refuses a squash-merged branch without --pr', () => {
 
 test('removes a squash-merged branch with --pr when its head is in the pull request', () => {
   const { root, tree } = squashed()
-  const r = run(tree, ['--pr', '5'], fakeGh(0))
+  const r = run(tree, ['--pr', '5'], fakeGh(0, { head: git(tree, 'rev-parse', 'HEAD') }))
   assert.equal(r.status, 0, r.stderr)
   assert.equal(existsSync(tree), false)
   assert.equal(branches(root), '')
@@ -154,7 +161,7 @@ test('removes a squash-merged branch with --pr when its head is in the pull requ
 
 test('refuses with --pr when the head is not in the pull request', () => {
   const { tree } = squashed()
-  const r = run(tree, ['--pr', '5'], fakeGh(2))
+  const r = run(tree, ['--pr', '5'], fakeGh(2, { head: git(tree, 'rev-parse', 'HEAD') }))
   assert.equal(r.status, 2)
   assert.equal(existsSync(tree), true)
 })
@@ -171,4 +178,14 @@ test('refuses a worktree with a file in .superpowers/ unless --reports-copied', 
   const copied = run(tree, ['--reports-copied'])
   assert.equal(copied.status, 0, copied.stderr)
   assert.equal(existsSync(tree), false)
+})
+
+test('reports "remove failed" and exits 2 when git cannot remove the worktree', () => {
+  const { root, tree } = makeRepo()
+  git(root, 'worktree', 'lock', tree)
+  const r = run(tree)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /worktree-remove: remove failed: .*locked/)
+  assert.equal(existsSync(tree), true)
+  assert.match(branches(root), /feat/)
 })
