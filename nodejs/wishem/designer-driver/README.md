@@ -115,6 +115,82 @@ wishem-driver state [--project <folder>]
 
 `state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The format is the format of `page-driver.mjs`.
 
+## Use by an agent
+
+- Run one command for each action: `open`, then `wish`, `wait-reply`, `click`, `key`, `shot`, `state`, then `close`.
+- Set `WISHEM_DRIVER_PROJECT` to the project folder one time, so each command finds the session.
+- Quote the text of a wish. The shell must pass it as one argument.
+- Call `wait-reply` after each `wish`. Read the reply, then decide the next command.
+- Call `close` at the end, also after an error. `close` removes the browser container.
+
+## Session files
+
+All files are in `<project>/.wishem/driver/`.
+
+| File           | Content                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `session.json` | The process ids, the control endpoint, and the token of the session. Mode 0600. `close` removes it. |
+| `session.log`  | The output of the workbench and of the driver. `open` prints its last lines when the start fails.   |
+| `wishes.jsonl` | One line for each reply that `wait-reply` printed (see "The wish log").                             |
+
+## Start the workbench
+
+- With the checkout: build the driver first, then run the bin from the root of the checkout.
+
+```
+pnpm exec turbo run build --filter @thrashplay/wishem-designer-driver...
+node nodejs/wishem/designer-driver/bin/wishem-driver.js open <project>
+```
+
+- With an installed workbench: `wishem-driver open <project> --wishem wishem`. The driver runs `wishem workbench <project> --port <n> --hub-port <n>`.
+
+## The model of the in-app agent
+
+The in-app agent is the Claude command. It reads `ANTHROPIC_MODEL` from its environment. `open` starts the workbench with the environment of `open`. To choose the model, set the variable for `open`:
+
+```
+ANTHROPIC_MODEL=<model> wishem-driver open <project>
+```
+
+## Example session
+
+The session below ran on a fresh copy of the trial game with the real in-app agent. Times, ports, entity ids, and the reply text change from run to run. `state` prints more entities than the example shows (`...`).
+
+```
+$ pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /tmp/trial-1
+$ export WISHEM_DRIVER_PROJECT=/tmp/trial-1
+$ wishem-driver open /tmp/trial-1
+open: http://127.0.0.1:39909/
+$ wishem-driver open /tmp/trial-1
+open: /tmp/trial-1 has an open session; run close first
+$ wishem-driver wish "Describe the product in one sentence"
+wish: sent
+$ wishem-driver wait-reply
+> Describe the product in one sentence
+
+The game is a Space Invaders-style shooter. You move a ship along the bottom of the screen and fire one shot at a time upward. ...
+wait-reply: 13 s
+$ wishem-driver click Run
+click: Run
+$ wishem-driver key ArrowLeft --hold 500
+key: ArrowLeft
+$ wishem-driver state
+entities: Player shot e_7a9f6265; Enemy shot e_cf4a2511; ...; Game e_b2678db4
+inspector: Select an entity or an asset to change it.
+run: Running tick 10 0.50 s [stop pause]
+stage: ;
+$ wishem-driver shot run.png
+shot: /home/agent/run.png
+$ wishem-driver click Save
+click: no control has the name "Save"
+$ echo $?
+1
+$ wishem-driver close
+close: done
+$ wishem-driver state
+state: no open session for /tmp/trial-1
+```
+
 ## Tests
 
 `pnpm test` runs the unit tests. `pnpm test:ui` runs `tests/driver.ui.test.ts`: it starts the browser container, so it needs Docker.
