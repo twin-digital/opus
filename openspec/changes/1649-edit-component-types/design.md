@@ -5,7 +5,7 @@
 See proposal.md, "Why". The facts of `main` at the time of the plan:
 
 - `core/src/store.ts` applies `add-component-type`, `remove-component-type`, `add-field`, `remove-field`, and `replace-definitions`. `remove-component-type` refuses a type that a component of an entity or of an asset has. `remove-field` removes the values in the same step. No input changes a label.
-- `validate-model.ts` refuses an empty label and two component types with the same label. Two fields of one type can have the same label. A `bytes` field needs `accept`. `requires` is optional on `asset`, `asset-list`, and `component`.
+- `validate-model.ts` refuses an empty label and warns on two component types with the same label. Two fields of one type can have the same label. A `bytes` field needs `accept`. `requires` is optional on `asset`, `asset-list`, and `component`.
 - The model folder storage (`host-nodejs/src/model-folder-storage.ts`) writes `definitions/<ID>.json` for a new or changed definition and removes the file of a removed definition. A rename keeps the file name.
 - `construct-manager/src/product-changes.ts` sends each change of the product model to a running product construct (`replace-definitions` and the value inputs). A new input of the store needs no change there.
 - The update subsystem makes a script wait while its prop map names a field that its type does not have (#1581).
