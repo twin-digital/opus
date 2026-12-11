@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --input-map | --run-keys | --packages | --agent-packages | --secrets | --project-views | --tasks | --task-wish | --names | --problems] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --input-map | --run-keys | --packages | --agent-packages | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -93,6 +93,13 @@
 // the folder has no `product/model/state.json`, and overwrites no file. It does not remove the folder of
 // `--names-root`. No product scripts and no product views run. `playwright.config.ts` starts no server of this mode:
 // its spec starts its own.
+// With `--project-build`, the workbench runs the project `my-game` in `<root>/my-game`, with `<root>` the folder of
+// `--build-root`, or a new folder `.e2e-project-build-<id>/`. The server copies the fixture `tests/fixtures/project-build/my-game`
+// when the folder has no `product/model/state.json`, and the model of the base workbench to `workbench/model` when it
+// has no `state.json`. It overwrites no file and does not remove the folder of `--build-root`. The product has its
+// scripts and its views, the workbench runs no script, and the page has the part `build`. With `--hold-build <file>`,
+// each build waits until the file exists before it starts. `playwright.config.ts` starts no server of this mode: its
+// spec starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -104,7 +111,7 @@
 // in `.e2e-scripts-model/`.
 // Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `input-map`, `run-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `input-map`, `run-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `project-build`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -156,6 +163,9 @@ const { values } = parseArgs({
     names: { type: 'boolean' },
     problems: { type: 'boolean' },
     'names-root': { type: 'string' },
+    'project-build': { type: 'boolean' },
+    'build-root': { type: 'string' },
+    'hold-build': { type: 'string' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -185,6 +195,7 @@ const withTasks = values.tasks === true
 const withTaskWish = values['task-wish'] === true
 const withNames = values.names === true
 const withProblems = values.problems === true
+const withProjectBuild = values['project-build'] === true
 const refuse = (line: string): never => {
   console.log(line)
   process.exit(2)
@@ -296,6 +307,22 @@ const namesFolders = {
   model: resolve(namesRoot, 'workbench', 'model'),
   product: resolve(namesRoot, 'product', 'model'),
 }
+// The folder of the project `my-game` of `--project-build`.
+const projectBuildRoot =
+  !withProjectBuild ? '' : (
+    resolve(
+      values['build-root'] !== undefined ?
+        resolve(values['build-root'])
+      : owned(await mkdtemp(resolve(root, '.e2e-project-build-'))),
+      'my-game',
+    )
+  )
+const projectBuildFolders = {
+  model: resolve(projectBuildRoot, 'workbench', 'model'),
+  product: resolve(projectBuildRoot, 'product', 'model'),
+  productScripts: resolve(projectBuildRoot, 'product', 'scripts'),
+  productViews: resolve(projectBuildRoot, 'product', 'views', 'react'),
+}
 const wishBoxFolders = {
   model: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-model-'))) : '',
   product: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-product-'))) : '',
@@ -376,6 +403,7 @@ const copy = resolve(
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
   : withTasks ? tasksFolders.model
   : withNames ? namesFolders.model
+  : withProjectBuild ? projectBuildFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
   : withSecrets ? '.e2e-secrets-model'
@@ -449,6 +477,7 @@ const scriptsCopy = resolve(
 const modeName =
   withTasks ? 'tasks'
   : withNames ? 'names'
+  : withProjectBuild ? 'project-build'
   : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
@@ -502,6 +531,16 @@ if (withTaskWish) {
 } else if (withNames) {
   if (!existsSync(resolve(namesFolders.product, 'state.json'))) {
     await cp(resolve(root, 'tests', 'fixtures', 'names'), namesRoot, { recursive: true, force: false })
+  }
+} else if (withProjectBuild) {
+  if (!existsSync(resolve(projectBuildFolders.product, 'state.json'))) {
+    await cp(resolve(root, 'tests', 'fixtures', 'project-build', 'my-game'), projectBuildRoot, {
+      recursive: true,
+      force: false,
+    })
+  }
+  if (!existsSync(resolve(projectBuildFolders.model, 'state.json'))) {
+    await cp(modelFolder, projectBuildFolders.model, { recursive: true, force: false })
   }
 } else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
@@ -599,6 +638,7 @@ if (withStageSend) {
 // Node.js needs the `.ts` extension. TypeScript reads the types through `.js`.
 const startModule = './start.ts'
 const { startWorkbench } = (await import(startModule)) as typeof import('./start.js')
+type StartOptions = import('./start.js').WorkbenchOptions
 
 // Counts the requests for bytes, and answers the count.
 const bytesRequests = { count: 0 }
@@ -873,6 +913,19 @@ if (withPackageProject) {
   ensurePackageFolders(projectFolders.project)
 }
 
+/**
+ * The build of `--project-build` that waits until the file `release` exists.
+ */
+const holdBuild =
+  (release: string): NonNullable<StartOptions['build']> =>
+  async (options) => {
+    while (!existsSync(release)) {
+      await new Promise((done) => setTimeout(done, 50))
+    }
+    const { buildProduct } = await import('@thrashplay/wishem-product-build')
+    return buildProduct(options)
+  }
+
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
@@ -895,6 +948,16 @@ const workbench = await startWorkbench({
     }
   : {}),
   ...(withNames ? { product: namesFolders.product } : {}),
+  ...(withProjectBuild ?
+    {
+      noScripts: true,
+      product: projectBuildFolders.product,
+      productScripts: projectBuildFolders.productScripts,
+      productViews: projectBuildFolders.productViews,
+      project: { root: projectBuildRoot },
+      ...(values['hold-build'] === undefined ? {} : { build: holdBuild(resolve(values['hold-build'])) }),
+    }
+  : {}),
   ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),
   port: PAGE_PORT,
   hubPort: 0,

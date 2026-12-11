@@ -12,3 +12,8 @@ T4-I1 | I | prop menuOpen not in the design and not tested | fixed | design line
 T4-M1 | M | startBuild export differs from D5 text | fixed | text-only: design D5 and Interfaces name it
 T4-M2 | M | edit phase hides separator and project name | deferred | follow-up (minor-log)
 T4-M3 | M | report gives only totals for the failing run | deferred | follow-up (minor-log)
+T5-M1 | M | Down and Up Arrow step is a no-op with one menu item | deferred | follow-up (minor-log)
+T5-M2 | M | forced second choice checked after a roundtrip of another link | deferred | follow-up (minor-log)
+T5-M3 | M | build/start goes through a test link client, not the browser | deferred | follow-up (minor-log)
+T5-M4 | M | the budget comment lists fewer waits than the spec has | deferred | follow-up (minor-log)
+T5-M5 | M | the spec has no check for a stale dist of the two packages | deferred | follow-up (minor-log)

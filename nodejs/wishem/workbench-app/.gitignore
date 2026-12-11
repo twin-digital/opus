@@ -105,6 +105,8 @@
 .e2e-task-wish-wb-views/
 .e2e-names-*/
 .e2e-names-wb-views/
+.e2e-project-build-*/
+.e2e-project-build-wb-views/
 .e2e-problems-model-*/
 .e2e-problems-product-*/
 .e2e-problems-edit-*/

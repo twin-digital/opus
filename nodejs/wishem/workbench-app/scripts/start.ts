@@ -20,7 +20,7 @@ import {
   type ToolServer,
 } from '@thrashplay/wishem-agent'
 import { createBuildState } from '@thrashplay/wishem-product-build/part'
-import { attachBuildRunner, type BuildRunner } from './build-runner.ts'
+import { attachBuildRunner, type BuildRunner, type BuildRunnerOptions } from './build-runner.ts'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -186,6 +186,11 @@ export interface WorkbenchOptions {
    * Default: no part `build`.
    */
   project?: { root: string }
+  /**
+   * The build of the product, for the build runner. Needs `project`. Only a test sets it.
+   * Default: `buildProduct` of `@thrashplay/wishem-product-build`.
+   */
+  build?: BuildRunnerOptions['build']
   /**
    * Default 5173. Use 0 to let the system select a port.
    */
@@ -1229,6 +1234,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           product,
           productScripts,
           productViews,
+          ...(options.build === undefined ? {} : { build: options.build }),
         })
   } catch (error) {
     await manager?.close().catch(() => undefined)
