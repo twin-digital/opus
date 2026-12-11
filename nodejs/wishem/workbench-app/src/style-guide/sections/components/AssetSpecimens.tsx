@@ -56,7 +56,7 @@ export const longItems: AssetItem[] = [
 ]
 
 /**
- * The thumbnail in each state, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
+ * The thumbnail in each state and in the size `large`, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
  * The loading state is the thumbnail that holds its first state (`held`): an empty square with an image that is not visible.
  */
 export const AssetSpecimens = () => (
@@ -77,6 +77,22 @@ export const AssetSpecimens = () => (
         </div>
         <div data-testid='thumbnail-not-shown'>
           <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} initial='not-shown' />
+        </div>
+      </div>
+    </Specimen>
+    <Specimen label='Thumbnail, large'>
+      <div className='flex flex-wrap items-start gap-4 p-4' data-testid='thumbnails-large'>
+        <div data-testid='thumbnail-large-loading'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} initial='held' size='large' />
+        </div>
+        <div data-testid='thumbnail-large-shown'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} size='large' />
+        </div>
+        <div data-testid='thumbnail-large-none'>
+          <Thumbnail bytesUrl={specimenBytesUrl} size='large' />
+        </div>
+        <div data-testid='thumbnail-large-not-shown'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} initial='not-shown' size='large' />
         </div>
       </div>
     </Specimen>

@@ -10,6 +10,10 @@ export interface ThumbnailProps {
    * The first state. `not-shown` and `held` are for a specimen: `held` ignores the events of the image. Default: `loading`.
    */
   initial?: 'loading' | 'not-shown' | 'held'
+  /**
+   * The size of the square. `small` is 48 pixels and `large` is 128 pixels. Default: `small`.
+   */
+  size?: 'small' | 'large'
 }
 
 interface State {
@@ -33,12 +37,12 @@ const addressOf = (hash: string, bytesUrl: ThumbnailProps['bytesUrl']): string |
 }
 
 /**
- * The image of an asset in a square of 48 pixels.
+ * The image of an asset in a square of 48 pixels (`small`) or 128 pixels (`large`).
  *
  * The states loading and not shown belong to the pair (`hash`, `bytesUrl`). A new pair starts again with a new `img`.
  * The image is decorative.
  */
-export const Thumbnail = ({ hash, bytesUrl, initial = 'loading' }: ThumbnailProps) => {
+export const Thumbnail = ({ hash, bytesUrl, initial = 'loading', size = 'small' }: ThumbnailProps) => {
   const [state, setState] = useState<State>({
     hash,
     bytesUrl,
@@ -57,7 +61,9 @@ export const Thumbnail = ({ hash, bytesUrl, initial = 'loading' }: ThumbnailProp
     : undefined
 
   return (
-    <div className='grid size-12 shrink-0 place-items-center overflow-hidden border border-line bg-ground'>
+    <div
+      className={`grid ${size === 'large' ? 'size-32' : 'size-12'} shrink-0 place-items-center overflow-hidden border border-line bg-ground`}
+    >
       {shownText === undefined ?
         <img
           key={current.generation}

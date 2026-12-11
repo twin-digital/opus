@@ -714,6 +714,21 @@ test.describe('components section', only(IN_TEST), () => {
       expect([square?.width, square?.height]).toEqual([48, 48])
     })
 
+    test(`${id}: the large thumbnails are 128 pixels in each state`, async ({ page }) => {
+      await open(page, `components-assets-${theme}`)
+      await imagesLoaded(page, id)
+      const large = specimen(page, id, 'Thumbnail, large')
+      const tiles = ['loading', 'shown', 'none', 'not-shown']
+      for (const tile of tiles) {
+        const box = await large.getByTestId(`thumbnail-large-${tile}`).locator('> div').boundingBox()
+        expect([tile, box?.width, box?.height]).toEqual([tile, 128, 128])
+      }
+      await expect(large.getByTestId('thumbnail-large-none')).toHaveText('no image')
+      await expect(large.getByTestId('thumbnail-large-not-shown')).toHaveText('not shown')
+      await expect(large.getByTestId('thumbnail-large-loading').locator('img')).toBeHidden()
+      await expect(large.getByTestId('thumbnail-large-shown').locator('img')).toBeVisible()
+    })
+
     test(`${id}: a drag of a thumbnail starts no dragstart`, async ({ page }) => {
       await open(page, `components-assets-${theme}`)
       await imagesLoaded(page, id)

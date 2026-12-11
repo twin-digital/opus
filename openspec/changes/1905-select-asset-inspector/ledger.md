@@ -1,0 +1,17 @@
+# Ledger
+
+Apply of #1905. Worktree `.claude/worktrees/1905-apply`, branch `1905-apply`.
+
+Brief rule: run no UI test (`test:ui`, Playwright). A gate runner runs them later. Each UI run is marked "not run: UI run".
+
+## Tasks
+
+- [x] Task 1: The large thumbnail
+- [ ] Task 2: The asset list is a listbox
+- [ ] Task 3: The inspector of an asset
+- [ ] Task 4: One selection in the product panel
+- [ ] Task 5: The test guide in the browser
+
+## Log
+
+- T1 done: unit tests, build, typecheck, lint of ui pass. 1.2 UI run: not run: UI run (baselines components-assets-light/dark to write). Review: 0C 0I 1M.
