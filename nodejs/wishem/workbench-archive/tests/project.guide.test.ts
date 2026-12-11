@@ -304,7 +304,7 @@ await test('the project of the installed workbench', async (t) => {
     async () => {
       const none = await run('wishem new', wishem, ['new'], COMMAND_MS, work)
       assert.equal(none.code, 2)
-      assert.equal(none.lines.length, 5)
+      assert.equal(none.lines.length, 6)
 
       const made = await run('wishem new my-game', wishem, ['new', 'my-game'], COMMAND_MS, work)
       assert.equal(made.code, 0, made.lines.join('\n'))

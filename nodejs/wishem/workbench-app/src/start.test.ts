@@ -1142,6 +1142,23 @@ describe('the start script of the workbench', () => {
       }
     })
 
+    it('names the option --sessions and resolves it against INIT_CWD', () => {
+      expect(OPTION_SPEC.sessions).toEqual({ type: 'string' })
+      const before = process.env.INIT_CWD
+      process.env.INIT_CWD = folder
+      try {
+        expect(optionsFromValues({ sessions: './logs' }).sessions).toBe(resolve(folder, 'logs'))
+        expect(optionsFromValues({}).sessions).toBeUndefined()
+        expect(() => optionsFromValues({ sessions: '' })).toThrow('--sessions must be a folder')
+      } finally {
+        if (before === undefined) {
+          delete process.env.INIT_CWD
+        } else {
+          process.env.INIT_CWD = before
+        }
+      }
+    })
+
     it('prints the reason, and starts nothing, when the folder does not exist', { timeout: 30000 }, async () => {
       const lines: string[] = []
       const missing = join(folder, 'missing')

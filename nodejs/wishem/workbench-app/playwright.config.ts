@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
 import { visualRunOptions } from '@thrashplay/wishem-browser-server/visual-runs'
 import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
-import { listedProjects, listOutput, serverNames } from './scripts/e2e-server-selection.ts'
+import { hasListOption, listArgs, listedProjects, listOutput, serverNames } from './scripts/e2e-server-selection.ts'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -55,6 +55,7 @@ const servers = [
   server('stage-keys'),
   server('packages'),
   server('agent-packages'),
+  server('session-errors'),
   server('secrets'),
   server('project-views'),
   server('problems'),
@@ -313,6 +314,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'session-errors',
+      testMatch: 'session-errors.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('session-errors'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'secrets',
       testMatch: ['secrets.guide.spec.ts', 'link-retry.spec.ts'],
       use: {
@@ -452,6 +462,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'structure',
+      testMatch: 'structure.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'asset-select',
       testMatch: 'asset-select.guide.spec.ts',
       use: {
@@ -469,11 +488,11 @@ const LIST_LIMIT_MS = 30_000
 // The projects of the tests of this command, or `undefined` when Playwright cannot list them.
 const listProjects = () => {
   // A list starts no server.
-  if (process.argv.includes('--list')) {
+  if (hasListOption(process.argv)) {
     return []
   }
   const output = listOutput(
-    [...process.argv.slice(1), '--list', '--reporter=list'],
+    listArgs(process.argv.slice(1)),
     { ...process.env, WISHEM_E2E_SERVERS: 'none' },
     LIST_LIMIT_MS,
   )

@@ -380,4 +380,173 @@ describe('Menu', () => {
     await settle()
     expect(document.activeElement).toBe(itemOf('Remove'))
   })
+  describe('type-ahead', () => {
+    const openMenu = async () => {
+      drawMenu()
+      act(() => {
+        target().focus()
+      })
+      key(target(), { key: 'F10', shiftKey: true })
+      await settle()
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    }
+
+    const type = async (init: KeyboardEventInit | string) => {
+      const event = typeof init === 'string' ? { key: init } : init
+      const prevented = key(document.activeElement as Element, event)
+      await settle()
+      return prevented
+    }
+
+    it('stays on the item for a letter that only a disabled item has', async () => {
+      await openMenu()
+      expect(await type('d')).toBe(true)
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    })
+
+    it('searches again after a letter with no match', async () => {
+      await openMenu()
+      await type('d')
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Replace'))
+    })
+
+    it('matches the typed text in one burst', async () => {
+      await openMenu()
+      await type('r')
+      await type('e')
+      await type('m')
+      expect(document.activeElement).toBe(itemOf('Remove'))
+    })
+
+    it('goes through the items with a repeated letter, with a wrap', async () => {
+      await openMenu()
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Replace'))
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Remove'))
+      await type('r')
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    })
+
+    it('starts again from the focused item after the reset time', async () => {
+      await openMenu()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await type('r')
+        await type('e')
+        expect(document.activeElement).toBe(itemOf('Replace'))
+        act(() => {
+          vi.advanceTimersByTime(600)
+        })
+        await type('r')
+        expect(document.activeElement).toBe(itemOf('Remove'))
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not move for a letter with Ctrl down', async () => {
+      await openMenu()
+      await type({ key: 'r', ctrlKey: true })
+      expect(document.activeElement).toBe(itemOf('Rename'))
+    })
+  })
+
+  describe('keys in the open menu', () => {
+    const drawInList = () => {
+      const ancestor = vi.fn()
+      const onSelect = vi.fn()
+      draw(
+        <div onKeyDown={ancestor}>
+          <Menu label='Actions of hero.png' items={items} onSelect={onSelect}>
+            {(menuTarget) => (
+              <div {...menuTarget} data-testid='target' tabIndex={0}>
+                hero.png
+              </div>
+            )}
+          </Menu>
+        </div>,
+      )
+      return { ancestor, onSelect }
+    }
+
+    const openWithKeyboard = async (ancestor: ReturnType<typeof vi.fn>) => {
+      act(() => {
+        target().focus()
+      })
+      key(target(), { key: 'F10', shiftKey: true })
+      await settle()
+      ancestor.mockClear()
+    }
+
+    it('does not send Enter to an ancestor, and chooses the item', async () => {
+      const { ancestor, onSelect } = drawInList()
+      await openWithKeyboard(ancestor)
+      key(document.activeElement as Element, { key: 'Enter' })
+      await settle()
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('rename')
+      expect(ancestor).not.toHaveBeenCalled()
+    })
+
+    it('does not send Delete to an ancestor, and keeps the menu open', async () => {
+      const { ancestor, onSelect } = drawInList()
+      await openWithKeyboard(ancestor)
+      key(document.activeElement as Element, { key: 'End' })
+      await settle()
+      expect(document.activeElement).toBe(itemOf('Remove'))
+      ancestor.mockClear()
+      key(document.activeElement as Element, { key: 'Delete' })
+      await settle()
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(menu()).not.toBeNull()
+      expect(ancestor).not.toHaveBeenCalled()
+    })
+
+    it('does not send ArrowDown or a letter to an ancestor', async () => {
+      const { ancestor } = drawInList()
+      await openWithKeyboard(ancestor)
+      key(document.activeElement as Element, { key: 'ArrowDown' })
+      key(document.activeElement as Element, { key: 'r' })
+      await settle()
+      expect(ancestor).not.toHaveBeenCalled()
+    })
+
+    it('does not send Escape to an ancestor, and focuses the target', async () => {
+      const { ancestor, onSelect } = drawInList()
+      await openWithKeyboard(ancestor)
+      key(document.activeElement as Element, { key: 'Escape' })
+      await settle()
+      expect(menu()).toBeNull()
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(target())
+      expect(ancestor).not.toHaveBeenCalled()
+    })
+
+    it('does not send Escape after a right click to an ancestor, and focuses the target', async () => {
+      const { ancestor, onSelect } = drawInList()
+      act(() => {
+        target().focus()
+      })
+      rightClick(target())
+      await settle()
+      ancestor.mockClear()
+      key(document.activeElement as Element, { key: 'Escape' })
+      await settle()
+      expect(menu()).toBeNull()
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(target())
+      expect(ancestor).not.toHaveBeenCalled()
+    })
+
+    it('sends Shift+F10 on the target to an ancestor with defaultPrevented', () => {
+      const { ancestor } = drawInList()
+      act(() => {
+        target().focus()
+      })
+      key(target(), { key: 'F10', shiftKey: true })
+      expect(ancestor).toHaveBeenCalledOnce()
+      expect((ancestor.mock.calls[0]?.[0] as { defaultPrevented: boolean }).defaultPrevented).toBe(true)
+    })
+  })
 })

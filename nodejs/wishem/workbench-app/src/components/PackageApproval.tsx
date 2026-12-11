@@ -94,7 +94,11 @@ export const PackageApproval = ({
             </Button>
           </div>
           {disabledReason !== undefined && <p className='text-small text-fg-muted'>{disabledReason}</p>}
-          {problem !== undefined && <p className='text-small break-words text-danger-text'>{problem}</p>}
+          {problem !== undefined && (
+            <p data-shown-error='' className='text-small break-words text-danger-text'>
+              {problem}
+            </p>
+          )}
         </div>
       </Callout>
     </div>
