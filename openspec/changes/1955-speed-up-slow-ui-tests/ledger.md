@@ -6,9 +6,9 @@ UI runs: each `test:ui` run is "not run: UI run" (a later gate runner runs them)
 
 | Task | State | Notes                             |
 | ---- | ----- | --------------------------------- |
-| 1    | todo  |                                   |
-| 2    | todo  |                                   |
-| 3    | todo  | waits for PR 1965 (#1954) on main |
+| 1    | done  | review + re-review clean; UI part: not run: UI run |
+| 2    | done  | review T2-M1 deferred; 2.4 UI part: not run: UI run |
+| 3    | todo  | PR 1965 merged; main merged into branch |
 | 4    | todo  |                                   |
 | 5    | todo  |                                   |
 | 6    | todo  |                                   |
