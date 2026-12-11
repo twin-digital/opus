@@ -84,15 +84,148 @@ Stop the workbench with Ctrl+C.
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
    ```
 
-   Result: `8 passed`.
+   Result: `16 passed` and `1 skipped`. The skipped test is the screenshot test. A run with the variable `CI` compares the screenshot too and gives `17 passed`.
+
+   Run on the branch: not run: UI run.
 
 ## The limits of the closed area
 
 - An element that a view puts outside its own tree is not in the stage, for example with `createPortal` to `document.body`.
 - A modal `dialog`, a `popover`, and a full screen element show above the page.
-- The global CSS of a view, for example a `style` element, can change the workbench.
+- The styles that the stage does not scope (see "The styles of a view"): a `link` style sheet, the style rules of a sheet that `@import` loads, a `style` element that React puts in the `head` (`precedence` and `href`), a `style` element outside the picture (for example through `createPortal`), and a global at-rule in an `@media` or `@supports` block. An inline `style` attribute applies only to its element.
+- The global at-rules of a view keep their names for the whole page. A `@keyframes` rule with a name that the workbench uses, for example `spin`, changes that animation of the workbench.
 - An element left of or above the origin is clipped, and the stage does not scroll to it.
 - The units `vw` and `vh` give the size of the window, not of the stage.
+
+## The styles of a view
+
+The rules of a `style` element of a view, and of a CSS file in the folder of the product views, apply only to the picture. The rules of the workbench do not apply to the picture. Use the folders `$D` and the start command of "The stage is a closed area" (steps 1 and 2). Write each view in `$D/views/Count.tsx`. The workbench shows the new view when you save it. Press **Run** before each step.
+
+1. Write a view with a rule for each button:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'button { background: red; font-size: 40px }'}</style>
+       <button>View button</button>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the button of the view is red with a 40 px font. The buttons of the run controls do not change.
+
+   Run on the branch: not run: UI run.
+
+2. Write a view with a rule for the body:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'body { overflow: hidden }'}</style>
+       Body rule
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the page keeps its scroll bar and scrolls. No control of the workbench changes its look.
+
+   Run on the branch: not run: UI run.
+
+3. Write a view with a rule for a class name of the workbench:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'.text-fg { color: red }'}</style>
+       <span className='text-fg'>Red text</span>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the element of the view is red. The text of the workbench keeps its color.
+
+   Run on the branch: not run: UI run.
+
+4. Write a view with an element of the class `bg-accent` and no rule of its own:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => <span className='bg-accent'>No background</span>
+   export default Count
+   EOF
+   ```
+
+   Result: the element has no background color.
+
+   Run on the branch: not run: UI run.
+
+5. Copy a font file, and write a view with a `@font-face` rule and a rule that uses it:
+
+   ```bash
+   cp nodejs/wishem/ui/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2 "$D/views/mono.woff2"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import mono from './mono.woff2'
+   const css = `@font-face { font-family: 'ViewMono'; src: url(${mono}) } .vm { font-family: 'ViewMono' }`
+   const Count = () => (
+     <div>
+       <style>{css}</style>
+       <span className='vm'>The font of the view</span>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the text of the view shows in that font.
+
+   Run on the branch: not run: UI run.
+
+6. Copy an image, and write a view with a `background-image` rule and an `img` element:
+
+   ```bash
+   cp nodejs/wishem/workbench-app/tests/fixtures/bytes/product/assets/ring.png "$D/views/ring.png"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import ring from './ring.png'
+   const Count = () => (
+     <div>
+       <style>{`.pic { display: block; width: 64px; height: 64px; background-image: url(${ring}) }`}</style>
+       <span className='pic' />
+       <img src={ring} alt='Ring' />
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the picture shows both images.
+
+   Run on the branch: not run: UI run.
+
+7. Write a CSS file and a view that imports it:
+
+   ```bash
+   echo 'button { background: red }' > "$D/views/look.css"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import './look.css'
+   const Count = () => <button>View button</button>
+   export default Count
+   EOF
+   ```
+
+   Result: only the buttons of the views are red. The buttons of the run controls do not change.
+
+   Run on the branch: not run: UI run.
+
+Stop the workbench with Ctrl+C. The step "The same steps as a program" (step 6 of "The stage is a closed area") runs these views as a program.
 
 ## The problems panel
 
