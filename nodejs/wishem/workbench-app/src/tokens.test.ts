@@ -59,7 +59,7 @@ describe('roles', () => {
     info: ['#7c9cf5', '#7c9cf5'],
     'success-text': ['#44700c', '#8fcb3a'],
     'warning-text': ['#735f00', '#e8d44d'],
-    'danger-text': ['#c62828', '#f2666a'],
+    'danger-text': ['#c62828', '#f47377'],
     'info-text': ['#2f52c4', '#7c9cf5'],
   }
   it.each(Object.entries(roles))('%s has the specified value in each theme', (name, [light, dark]) => {
