@@ -102,7 +102,7 @@ describe('renderSheet', () => {
     expect(pixel(sheet, 144 + 4 + 2 * 4, 4 + 3 * 4)).toEqual([255, 0, 0, 255])
   })
 
-  it('uses the largest whole factor that fits in 64', () => {
+  it('uses the largest whole factor that fits the largest sprite in 64, for all sprites', () => {
     const map = images()
     map.set('s0', solidImage(30, 30, '#00ff00'))
     const sheet = renderSheet({ images: map, slots, brief })
@@ -111,6 +111,24 @@ describe('renderSheet', () => {
     expect(pixel(sheet, 6, 6)).toEqual([0, 255, 0, 255])
     expect(pixel(sheet, 65, 65)).toEqual([0, 255, 0, 255])
     expect(pixel(sheet, 66, 66)).toEqual(pixel(background, 66 % 3, 66 % 2))
+    // s1 is a 16 by 16 sprite with the same factor 2: 32 by 32, offset 20; its red pixel is at (2, 3)
+    expect(pixel(sheet, 72 + 20 + 2 * 2, 20 + 3 * 2)).toEqual([255, 0, 0, 255])
+    expect(pixel(sheet, 72 + 19, 19)).toEqual(pixel(background, (72 + 19) % 3, 19 % 2))
+  })
+
+  it('gives a 48 by 48 sprite and a 16 by 16 sprite the factor 1', () => {
+    const map = images()
+    map.set('s0', solidImage(48, 48, '#00ff00'))
+    const sheet = renderSheet({ images: map, slots, brief })
+    // s0: 48 by 48, offset 12
+    expect(pixel(sheet, 11, 11)).toEqual(pixel(background, 11 % 3, 11 % 2))
+    expect(pixel(sheet, 12, 12)).toEqual([0, 255, 0, 255])
+    expect(pixel(sheet, 59, 59)).toEqual([0, 255, 0, 255])
+    expect(pixel(sheet, 60, 60)).toEqual(pixel(background, 60 % 3, 60 % 2))
+    // s1: 16 by 16, offset 28; the red pixel (2, 3) is one pixel
+    expect(pixel(sheet, 72 + 28 + 2, 28 + 3)).toEqual([255, 0, 0, 255])
+    expect(pixel(sheet, 72 + 28 + 3, 28 + 3)).toEqual([0, 255, 0, 255])
+    expect(pixel(sheet, 72 + 27, 28)).toEqual(pixel(background, (72 + 27) % 3, 28 % 2))
   })
 
   it('does not draw the background slot as a cell and gives a short last row', () => {

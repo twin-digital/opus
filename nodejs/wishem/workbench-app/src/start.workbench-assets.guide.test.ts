@@ -358,7 +358,7 @@ describe('the test guide of the assets of the workbench model', () => {
     const one = await stepOne(copy, started)
     const two = await stepTwo(copy, started, one)
     const { port, outputs, component, entityId, reference } = two
-    const record = () => started.construct.hub.record().length
+    const record = () => started.construct.hub.record().filter((input) => input.type !== 'changes/report').length
 
     // Step 3
     const productType = await started.call('addComponentType', {

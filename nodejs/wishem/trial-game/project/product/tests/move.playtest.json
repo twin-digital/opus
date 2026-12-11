@@ -1,5 +1,5 @@
 {
-  "rule": "The right key and the left key move the player 4 pixels at each tick, and the player stops at the edge.",
+  "rule": "The right key and the left key move the player 8 pixels at each tick, and the player stops at the edge.",
   "steps": [
     {
       "send": {
@@ -82,31 +82,31 @@
       "step": 2,
       "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
       "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
-      "value": 116
+      "value": 224
     },
     {
       "step": 4,
       "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
       "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
-      "value": 112
+      "value": 216
     },
     {
       "step": 6,
       "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
       "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
-      "value": 112
+      "value": 216
     },
     {
       "step": 8,
       "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
       "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
-      "value": 200
+      "value": 384
     },
     {
       "step": 10,
       "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
       "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
-      "value": 8
+      "value": 16
     }
   ]
 }

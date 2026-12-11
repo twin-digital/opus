@@ -54,11 +54,11 @@ describe('readManifest', () => {
     expect(slots).toHaveLength(10)
     expect(slots[0]).toEqual({
       name: 'player-ship',
-      width: 16,
-      height: 16,
+      width: 48,
+      height: 48,
       description: 'The ship of the player, at the bottom of the stage.',
     })
-    expect(slots.at(-1)).toMatchObject({ name: 'background', width: 224, height: 256 })
+    expect(slots.at(-1)).toMatchObject({ name: 'background', width: 448, height: 512 })
   })
 
   it('names the file and the slot for a slot with no width', async () => {
