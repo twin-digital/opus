@@ -4,6 +4,10 @@ import { join, resolve } from 'node:path'
 export interface ProjectPaths {
   root: string
   workbenchModel: string
+  /**
+   * The folder `workbench/views/react`, also when it does not exist.
+   */
+  workbenchViews: string
   productModel: string
   productViews: string
   /**
@@ -52,6 +56,7 @@ export const projectPaths = (folder: string): ProjectPaths => {
   return {
     root,
     workbenchModel: join(root, 'workbench', 'model'),
+    workbenchViews: join(root, 'workbench', 'views', 'react'),
     productModel: join(root, 'product', 'model'),
     productViews: join(root, 'product', 'views', 'react'),
     productTests: join(root, 'product', 'tests'),

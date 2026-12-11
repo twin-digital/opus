@@ -291,7 +291,7 @@ import { loadScripts, readScriptSources } from '@thrashplay/wishem-scripts/node'
 const scripts = await loadScripts('./scripts') // checked scripts, in the order of their names
 ```
 
-`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. The option `onRead` gets the content of each file of the folder that the call reads as a sidecar or loads as a module. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
+`readScriptSources(folder, { token, productProcess })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. The option `onRead` gets the content of each file of the folder that the call reads as a sidecar or loads as a module. The option `productProcess` (`'play'`, `'play-test'`, or `'check'`; default `'play'`) selects the text of a new package of a product folder. It has no effect on a workbench folder. `loadScriptSet(folder, { productProcess })` and `loadScripts(folder, { productProcess })` pass it to `readScriptSources`. `loadScripts(folder, options)` gives the scripts of `loadScriptSet(folder, options)`. Each failure is a `ScriptError`:
 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
@@ -300,10 +300,12 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 
 A process with the slot read paths cannot read a package that an install adds after its start. In place of `<errorText>`, the message then has the text of the side of the scripts folder:
 
-| Scripts folder             | Text                                                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `<root>/product/scripts`   | `The package <name> was installed after the start of play. Play starts again to load <name> when no task runs and no fault is held.` |
-| `<root>/workbench/scripts` | `The package <name> was installed after the start of the workbench scripts. Restart the workbench to load <name>.`                   |
+| Scripts folder                                          | Text                                                                                                                                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `<root>/product/scripts`                                | `The package <name> was installed after the start of play. Play starts again to load <name> when no task runs and no fault is held.` |
+| `<root>/product/scripts`, `productProcess: 'play-test'` | `The package <name> was installed after the start of the play-test. Start the play-test again to load <name>.`                       |
+| `<root>/product/scripts`, `productProcess: 'check'`     | `The package <name> was installed after the start of the check. Check the scripts again to load <name>.`                             |
+| `<root>/workbench/scripts`                              | `The package <name> was installed after the start of the workbench scripts. Restart the workbench to load <name>.`                   |
 
 The loader gives this text only when all of these conditions are true:
 

@@ -1,5 +1,6 @@
 import { fork } from 'node:child_process'
 import { workerData } from 'node:worker_threads'
+import { childEnded } from '../child-ended.js'
 import { startReaper } from '../reaper.js'
 import type { FromWorker, ToWorker, WorkerInput } from './call-sync.js'
 
@@ -28,7 +29,7 @@ startReaper(child.pid)
 const pending = new Set<number>()
 let exited = false
 const exit = new Promise<void>((resolve) => {
-  child.once('close', (code, signal) => {
+  void childEnded(child).then(({ code, signal }) => {
     exited = true
     emit({ kind: 'ended', code, signal })
     resolve()

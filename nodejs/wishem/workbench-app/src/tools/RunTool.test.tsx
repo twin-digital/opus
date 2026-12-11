@@ -609,6 +609,69 @@ describe('RunTool', () => {
     })
   })
 
+  describe('the run keys', () => {
+    const runKey = (init: KeyboardEventInit, target: Element | null = stage()) => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, ...init })
+      act(() => {
+        target?.dispatchEvent(event)
+      })
+      return event
+    }
+    const ctrlP = { key: 'p', ctrlKey: true }
+
+    it('sends constructs/start for Ctrl+P on the frame of the stage', async () => {
+      draw()
+      const event = runKey(ctrlP)
+      await settle()
+      expect(event.defaultPrevented).toBe(true)
+      expect(lastInputs()).toMatchObject([{ type: 'constructs/start', payload: { construct: 'play' } }])
+    })
+
+    it('sends nothing for F10 while the product runs, and prevents the key', async () => {
+      draw()
+      await running('running')
+      const before = lastInputs().length
+      const event = runKey({ key: 'F10' })
+      await settle()
+      expect(event.defaultPrevented).toBe(true)
+      expect(lastInputs()).toHaveLength(before)
+    })
+
+    it('sends time/set-running true for Ctrl+P while paused, and keeps the focus', async () => {
+      draw()
+      await running('paused')
+      const stagePort = fakeStagePort({ store: model, time: time(3, false) })
+      draw(input, withViews, connected(stagePort))
+      const frame = stage() as HTMLElement
+      frame.tabIndex = 0
+      frame.focus()
+      runKey(ctrlP, frame)
+      await settle()
+      expect(lastInputs().at(-1)).toMatchObject({
+        payload: { input: { type: 'time/set-running', payload: { running: true } } },
+      })
+      expect(document.activeElement).toBe(frame)
+    })
+
+    it('sends nothing and prevents the key with no input port', async () => {
+      draw(null)
+      await running()
+      const before = lastInputs().length
+      const event = runKey(ctrlP)
+      await settle()
+      expect(event.defaultPrevented).toBe(true)
+      expect(lastInputs()).toHaveLength(before)
+    })
+
+    it('removes the listener when the tool unmounts', () => {
+      draw()
+      act(() => {
+        root.render(<div />)
+      })
+      expect(runKey(ctrlP, document.body).defaultPrevented).toBe(false)
+    })
+  })
+
   describe('the keys of the input maps', () => {
     const mapText = (key: string, componentType = TYPE) =>
       JSON.stringify({ componentType, event: 'player-input', actions: { sword: { button: [key] } } })

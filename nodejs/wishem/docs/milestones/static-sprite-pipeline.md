@@ -19,6 +19,7 @@ The milestone lets a designer build a pipeline for static sprites with wishes. T
 - The writer did each step on `main` (commit `8fddd464a`) with real processes: the real `claude` agent and the real PixelLab service. The writer did the page actions in a browser that a program controls. The writer made 8 images. Each image costs about $0.01.
 - The writer used a temporary folder and the ports 23976 and 23977 in place of the default ports.
 - The agent writes its own words, step names, and panels. These differ on each run. The result lines name the parts that stay the same. The images from PixelLab differ on each run, so the numbers of changed pixels and the fill values differ too.
+- A result marked "To check again after the change" depends on the views folder of the project. No run of `wishem workbench` with the views folder of the project checked it yet.
 - "Terminal 1" runs the workbench. "Terminal 2" runs the other commands. Run each command from the root of the repository.
 
 ## What you need
@@ -58,12 +59,13 @@ Result: the folder `/tmp/sprites/game` holds the product and an empty workbench.
 In terminal 1, from the root of the repository:
 
 ```sh
-node nodejs/wishem/docs/milestones/static-sprite-pipeline/launch.mjs /tmp/sprites/game
+export WISHEM="$PWD/nodejs/wishem/workbench-archive/bin/wishem.js"
+node "$WISHEM" workbench /tmp/sprites/game
 ```
 
-Result: the lines `wishem: the packages are installed`, `wishem: workbench views <path>`, and `wishem: workbench at http://127.0.0.1:5173/`. Open that page. Keep the command running to the end of the guide.
+Result: the lines `wishem: the packages are installed`, `wishem: workbench views /tmp/sprites/game/workbench/views/react` and `wishem: workbench at http://127.0.0.1:5173/`. Open that page. Keep the command running to the end of the guide.
 
-The command `wishem workbench` gives the agent no folder for workbench views. A wish for a panel then makes no panel (bug #1850). The program `launch.mjs` starts the same workbench with the views folder `nodejs/wishem/workbench-app/src/views`. The panels of the agent are files in that folder. When you finish, remove the new files: `git clean -fd nodejs/wishem/workbench-app/src/views`.
+The panels of the agent are files in `workbench/views/react/` of the project, in `/tmp/sprites/game/workbench/views/react/`. The installed workbench gets no write.
 
 The page shows the panels of the workbench above the product. If the button **Run** is under a panel, scroll the page.
 
@@ -77,7 +79,7 @@ The page shows the panels of the workbench above the product. If the button **Ru
 
 2. In the wish box, type `The generator has no panel yet. Add the panel view of the Generator: the prompt, a Generate button, the status, a Stop button, the newest image, and the number of candidates.` Press Enter.
 
-   Result: the page shows a panel with the prompt `iron ring on a wall`, **Generate**, the status `IDLE`, and `0 candidates`. (The first wish can make this panel too. In the run of the writer it did not, because the start had no views folder. With `launch.mjs` it can.)
+   Result: the page shows a panel with the prompt `iron ring on a wall`, **Generate**, the status `IDLE`, and `0 candidates`. (The first wish can make this panel too.) To check again after the change.
 
 ## 2. The steps
 
@@ -101,11 +103,11 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 5. `Give each step of the chain (Clean Alpha, Snap Palette, Measure Fill, Select Best) a panel that shows the images that it holds, each with its notes. A dropped image shows its reason. Put the palette of Snap Palette and the minimum fill of Measure Fill in their panels as fields that I can change.`
 
-   Result: each step has a panel with its status, its images, and its notes. The panels of Snap Palette and Measure Fill have a field.
+   Result: each step has a panel with its status, its images, and its notes. The panels of Snap Palette and Measure Fill have a field. To check again after the change.
 
 6. `Put a sprite on the stage that draws the image that Select Best pushed into the game.`
 
-   Result: the product gets an entity `Sprite`.
+   Result: the product gets an entity `Sprite`. To check again after the change.
 
 ## 3. Generate
 
@@ -119,7 +121,7 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 3. Look at the panels.
 
-   Result: each of the first three steps shows `4 images`. Clean Alpha shows `cleaned: 0` for each image: PixelLab gives no pixel between opaque and transparent. Snap Palette adds `snapped: <n>` to each image. Measure Fill adds `fill: <n>`, and the panel of Select Best shows the images with a dropped reason, for example `Dropped: fill 20.8 % is below 60 %`. The writer got 3 dropped images and 1 selected image (`snapped: 663`, `fill: 64.7`).
+   Result (to check again after the change): each of the first three steps shows `4 images`. Clean Alpha shows `cleaned: 0` for each image: PixelLab gives no pixel between opaque and transparent. Snap Palette adds `snapped: <n>` to each image. Measure Fill adds `fill: <n>`, and the panel of Select Best shows the images with a dropped reason, for example `Dropped: fill 20.8 % is below 60 %`. The writer got 3 dropped images and 1 selected image (`snapped: 663`, `fill: 64.7`).
 
 4. Select **Run** above the stage.
 
@@ -129,7 +131,7 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 1. Replace the palette in the panel of Snap Palette with `#000000 #555555 #aaaaaa #ffffff`. Click outside the field.
 
-   Result: the numbers of `snapped` change (the writer got 480, 570, 154, and 663). The terminal shows no new line `generate`. The terminal shows `the task changed ... ended (eachImage: 4 run, 0 from the cache)` for the snap step and for the measure step. The image of the asset and of the sprite changes: the file `/tmp/sprites/game/product/model/assets/image-<id>.png` has new bytes.
+   Result (to check again after the change): the numbers of `snapped` change (the writer got 480, 570, 154, and 663). The terminal shows no new line `generate`. The terminal shows `the task changed ... ended (eachImage: 4 run, 0 from the cache)` for the snap step and for the measure step. The image of the asset and of the sprite changes: the file `/tmp/sprites/game/product/model/assets/image-<id>.png` has new bytes.
 
 ## 5. A second Generate
 
@@ -151,7 +153,7 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 1. Select the model `Workbench (tools)`, select the entity `RemoveStrays`, and set its field `target` to `SnapPalette`.
 
-   Result: the task of the snap step fails with `The write through the reference "target" enters a cycle: <id> -> <id> -> <id>.`. The panels show `FAILED` and `CYCLE`, and a line `A chain of tasks makes a cycle`. The terminal shows `warning in state.json: Entity <id> has the field "target" of "SnapPalette", which refers to the component ..., and the component references make a cycle`. The tab `Problems` of the page shows `No problems`.
+   Result: the task of the snap step fails with `The write through the reference "target" enters a cycle: <id> -> <id> -> <id>.`. The panels show `FAILED` and `CYCLE`, and a line `A chain of tasks makes a cycle`. The terminal shows `warning in state.json: Entity <id> has the field "target" of "SnapPalette", which refers to the component ..., and the component references make a cycle`. The tab `Problems` of the page shows one error row, `The task of the workbench script <script> failed: The write through the reference "target" enters a cycle: <id> -> <id> -> <id>.`.
 
    The `target` of `SelectBest` cannot make this cycle: its list offers only an image component of an asset (its requirement). Use a step that pushes a list.
 
@@ -176,15 +178,15 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
    node $R --url ws://127.0.0.1:4747/link --once --send '{"type":"hub/rewind","payload":{"seq":<first push>}}'
    ```
 
-   Result: the panels show `4 candidates` and `4 images`. The terminal shows no new line `generate` and no new line `the task ... started`.
+   Result (to check again after the change): the panels show `4 candidates` and `4 images`. The terminal shows no new line `generate` and no new line `the task ... started`.
 
 2. Rewind to `<last>` in the same way, with `"seq":<last>` in the command.
 
-   Result: the panels show `8 candidates` and `8 images`. The terminal shows no new line.
+   Result (to check again after the change): the panels show `8 candidates` and `8 images`. The terminal shows no new line.
 
 3. In terminal 1, press Ctrl+C. Start the workbench again with the same command.
 
-   Result: `wishem: product: 4 component types, 2 entities, 1 asset`. No line `the task`. The panels show `8 images`. **Run** shows the sprite.
+   Result: `wishem: product: 4 component types, 2 entities, 1 asset`. No line `the task`. The panels show `8 images`. **Run** shows the sprite. To check again after the change.
 
 ## The background of a sprite
 
@@ -192,8 +194,7 @@ PixelLab gives a transparent background when the request sets `no_background` to
 
 ## Faults of the test
 
-- #1850 (Bug): `wishem workbench` gives the agent no folder for workbench views, so a wish for a panel makes no panel.
-- The tab `Problems` does not show the warning of a cycle in the workbench model (step 7). The terminal and the panels show it. The writer did not make an issue: the case is in step 7.
+- The tab `Problems` shows the failed task of step 7, and does not show the warning of the workbench model about the cycle. The terminal shows the warning. The writer did not make an issue: the case is in step 7.
 - The writer did not run these cases with the real service: an empty list (each image dropped). The select step fails with `No image to select: the list has no image that is not dropped.` and the target keeps its last image. The automatic tests cover it.
 
 ## What the milestone did not build

@@ -315,6 +315,16 @@ A process with the slot read paths SHALL read only the slot folders of its start
 - **WHEN** a task of `play` runs, and a product script `Count.ts` imports `noise`, which an install added after the start of `play`
 - **THEN** the message of the load is `Count.ts: the code file cannot be loaded: The package noise was installed after the start of play. Play starts again to load noise when no task runs and no fault is held.`
 
+#### Scenario: A product script and a new package in a play-test
+
+- **WHEN** a play-test launch loads a product script `Count.ts` that imports `noise`, and the read paths of the launch do not include the package folder of `noise`
+- **THEN** the launch fails with the message `Count.ts: the code file cannot be loaded: The package noise was installed after the start of the play-test. Start the play-test again to load noise.`, and the message does not contain `Play starts again`
+
+#### Scenario: A product script and a new package in the check of the product scripts
+
+- **WHEN** the check of the product scripts loads a product script `Count.ts` that imports `noise`, and the read paths of the check do not include the package folder of `noise`
+- **THEN** the check gives `reason: 'scripts'` with the message `Count.ts: the code file cannot be loaded: The package noise was installed after the start of the check. Check the scripts again to load noise.`, and the message does not contain `Play starts again`
+
 ### Requirement: No script reads a package of the other side by its path
 
 A script of `play`, of the task process of `play`, of the check, of the workbench script process, or of its task process SHALL NOT read a package outside the closure of its side by its path, or `node_modules/.pnpm/lock.yaml`. This SHALL NOT apply to a process with the read paths of "The read paths of a side that do not fit on the command line".

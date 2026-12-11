@@ -1,11 +1,11 @@
 import { checkScripts } from './check.js'
 import { codeDigests, digestScriptFiles, readScriptDigests, readScriptFiles } from './digests.js'
-import { nextLoadToken, readScriptSources } from './read-sources.js'
+import { nextLoadToken, readScriptSources, type ProductProcess } from './read-sources.js'
 import { inScript } from './script-errors.js'
 import type { LoadedScript, ScriptSet } from './types.js'
 
 export { codeDigests, digestScriptFiles, readScriptDigests, readScriptSources }
-export type { ReadScriptSourcesOptions } from './read-sources.js'
+export type { ProductProcess, ReadScriptSourcesOptions } from './read-sources.js'
 export type { ScriptDigests } from './digests.js'
 export {
   ensurePackageFolders,
@@ -33,11 +33,15 @@ export type { ScriptsWatch, WatchScriptsOptions } from './watch.js'
  * The digests are those of the content that the load read, also when a file changes during the load.
  * Takes the next token of the load counter, also when it fails. Rejects with a `ScriptError`.
  */
-export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {
+export const loadScriptSet = async (
+  folder: string,
+  options: { productProcess?: ProductProcess } = {},
+): Promise<ScriptSet> => {
   const token = nextLoadToken()
   const files = await readScriptFiles(folder)
   const sources = await readScriptSources(folder, {
     token,
+    productProcess: options.productProcess,
     onRead: (file, content) => {
       files[file] = content
     },
@@ -49,5 +53,7 @@ export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {
 /**
  * `(await loadScriptSet(folder)).scripts`. Rejects with a `ScriptError`.
  */
-export const loadScripts = async (folder: string): Promise<readonly LoadedScript[]> =>
-  (await loadScriptSet(folder)).scripts
+export const loadScripts = async (
+  folder: string,
+  options: { productProcess?: ProductProcess } = {},
+): Promise<readonly LoadedScript[]> => (await loadScriptSet(folder, options)).scripts

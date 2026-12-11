@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Page, type PageProps } from './Page.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
+import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
 import { stubSecrets } from './test/fake-secrets.js'
 import { flush } from './test/secrets-dom.js'
 import { colorFault, fakeStagePort, updatePart } from './test/stage.js'
@@ -413,6 +414,37 @@ describe('Page', () => {
       expect(tabs()[1].textContent).toBe('Problems0 errors0 warnings')
       expect(container.textContent).toContain('No problems.')
       list.close()
+    })
+  })
+
+  describe('with a failed task of the workbench', () => {
+    const failed = { status: 'failed', script: 'Trim', error: 'The write enters a cycle.' }
+    const message = 'The task of the workbench script Trim failed: The write enters a cycle.'
+
+    it('shows the row in the panel and the count in the tab, and drops both at the next result', async () => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createProblems(),
+          fakeTasks(),
+        ],
+      })
+      hub.start()
+      const tester = hub.attach({ id: 'tester', kind: 'input' })
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const tab = () =>
+        Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Dock"] [role="tab"]'))[0]
+      expect(tab().textContent).toBe('Problems0 errors0 warnings')
+      await act(async () => {
+        await tester.submit({ type: SET_TASKS, payload: { c_trim: failed } })
+      })
+      expect(tab().textContent).toBe('Problems1 error0 warnings')
+      expect(container.querySelector('tbody')?.textContent).toContain(message)
+      await act(async () => {
+        await tester.submit({ type: SET_TASKS, payload: { c_trim: { ...failed, status: 'idle', error: null } } })
+      })
+      expect(tab().textContent).toBe('Problems0 errors0 warnings')
+      expect(container.textContent).not.toContain(message)
     })
   })
 
@@ -894,6 +926,16 @@ describe('Page', () => {
       draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
       expect(container.querySelector('aside')).toBeNull()
       expect(container.querySelector('[role="toolbar"]')).toBeNull()
+    })
+
+    it('does not prevent Ctrl+P with no part constructs', () => {
+      const hub = baseHub()
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const event = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true })
+      act(() => {
+        document.body.dispatchEvent(event)
+      })
+      expect(event.defaultPrevented).toBe(false)
     })
   })
 })

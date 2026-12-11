@@ -83,6 +83,8 @@ describe('newProject', () => {
         'workbench/scripts/AppBar.script.gen.ts',
         'workbench/scripts/AppBar.script.json',
         'workbench/scripts/AppBar.ts',
+        'workbench/views/',
+        'workbench/views/react/',
       ].sort(),
     )
     expect(await readFile(join(target, 'product', 'model', 'state.json'), 'utf8')).toBe('{ "entities": [] }\n')
@@ -95,6 +97,7 @@ describe('newProject', () => {
     expect(existsSync(join(target, 'node_modules'))).toBe(false)
     expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([IMAGE_FILE])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])
+    expect(await readdir(join(target, 'workbench', 'views', 'react'))).toEqual([])
     expect(await readdir(join(target, 'product', 'scripts'))).toEqual([])
     expect(await readdir(join(target, 'product', 'tests'))).toEqual([])
     expect(paths.productTests).toBe(join(target, 'product', 'tests'))
@@ -248,6 +251,8 @@ describe('writeLayout with files of the code storage', () => {
         'package.json',
         'scripts/',
         'scripts/A.ts',
+        'views/',
+        'views/react/',
       ])
     } finally {
       vi.doUnmock('@thrashplay/wishem-workbench')

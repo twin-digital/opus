@@ -704,6 +704,51 @@ export default {
     })
   })
 
+  it(
+    'calls no more after a failed restart for a scan of the same scripts during it',
+    { timeout: TEST_MS },
+    async () => {
+      await makeProject()
+      let port = 0
+      let held: NetServer | undefined
+      const opened = await open({
+        holdRestart: async (point) => {
+          if (point === 'serve') {
+            held = await occupy(port)
+            servers.push(held)
+          } else if (point === 'thaw') {
+            await free(held)
+          }
+        },
+      })
+      const old = opened.construct
+      port = portOf(old)
+      await wantNoise(opened)
+      const broken = `await fetch('${gate.url}/load')\n${countOfNoise()}`
+      await save('Count.ts', broken)
+      await until(() => {
+        expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(2)
+      })
+
+      const load = gate.arm('load')
+      const pending = restart(old)
+      await load.reached()
+      await save('Count.ts', broken)
+      await until(() => {
+        expect(opened.applied.filter((type) => type === 'update/reload-failed')).toHaveLength(3)
+      })
+      await barrier(old)
+      load.release()
+
+      expect(await pending).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string })
+      await setCount(old, 99)
+      await advance(old)
+      await submit(old, { type: 'update/resume', payload: {} })
+      await barrier(old)
+      expect(opened.calls).toEqual([['noise']])
+    },
+  )
+
   it('calls no more after a failed restart with no load during it', { timeout: TEST_MS }, async () => {
     await makeProject()
     const opened = await open()
@@ -955,6 +1000,82 @@ export default {
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
+  it('gives ended when the thaw start limit kills the old process before its close', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let port = 0
+    let oldPid = 0
+    const opened = await open({
+      startMs: START_MS,
+      answerMs: 60_000,
+      holdRestart: async (point, earlier) => {
+        if (point === 'serve') {
+          servers.push(await occupy(port))
+        } else if (point === 'thaw') {
+          process.kill(oldPid, 'SIGSTOP')
+          const kill = earlier.kill.bind(earlier)
+          // A queued `serving` message arrives right after the kill, before the close.
+          earlier.kill = (signal) => {
+            const sent = kill(signal)
+            earlier.emit('message', { t: 'serving' })
+            return sent
+          }
+        }
+      },
+    })
+    const old = opened.construct
+    port = portOf(old)
+    oldPid = old.pid
+
+    const result = await restart(old, SLOW_RESTART_MS)
+
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('EADDRINUSE') as string,
+      ended: true,
+    })
+    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 10 seconds.')
+    expect(await untilNone(root, 9000)).toEqual([])
+  })
+
+  it('gives ended when the old process answers thaw with failed before its close', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let port = 0
+    let oldPid = 0
+    const opened = await open({
+      startMs: START_MS,
+      answerMs: 60_000,
+      holdRestart: async (point, earlier) => {
+        if (point === 'serve') {
+          servers.push(await occupy(port))
+        } else if (point === 'thaw') {
+          process.kill(oldPid, 'SIGSTOP')
+          const send = earlier.send.bind(earlier) as (message: { t?: string }, ...rest: unknown[]) => boolean
+          // The `failed` answer arrives right after the send of `thaw`, before the close.
+          earlier.send = (message: { t?: string }, ...rest: unknown[]) => {
+            const sent = send(message, ...rest)
+            if (message.t === 'thaw') {
+              earlier.emit('message', { t: 'failed', message: 'thaw failed' })
+            }
+            return sent
+          }
+        }
+      },
+    })
+    const old = opened.construct
+    port = portOf(old)
+    oldPid = old.pid
+
+    const result = await restart(old, SLOW_RESTART_MS)
+
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('EADDRINUSE') as string,
+      ended: true,
+    })
+    expect(await within(old.ended, 'the end')).toBe('thaw failed')
+    expect(await untilNone(root, 9000)).toEqual([])
+  })
+
   it('gives ended when the send of thaw fails', { timeout: TEST_MS }, async () => {
     await makeProject()
     let port = 0
@@ -977,6 +1098,29 @@ export default {
 
     expect(result).toMatchObject({ ok: false, message: expect.stringContaining('EADDRINUSE') as string, ended: true })
     expect(await within(old.ended, 'the end')).toContain('had an error')
+    expect(await untilNone(root, 9000)).toEqual([])
+  })
+
+  it('gives ended when the old process ends after a disconnect before its close', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    let port = 0
+    const opened = await open({
+      holdRestart: async (point, earlier) => {
+        if (point === 'serve') {
+          servers.push(await occupy(port))
+        } else if (point === 'thaw') {
+          earlier.disconnect()
+          earlier.kill('SIGKILL')
+        }
+      },
+    })
+    const old = opened.construct
+    port = portOf(old)
+
+    const result = await restart(old)
+
+    expect(result).toMatchObject({ ok: false, ended: true })
+    await within(old.close(), 'the close', 5000)
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
