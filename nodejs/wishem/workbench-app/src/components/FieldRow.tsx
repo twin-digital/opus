@@ -304,12 +304,18 @@ export const FieldRow = ({
     if (onKeepLive && canCommit()) {
       keepFocus.current = true
       run('save', () =>
-        onKeepLive().then((outcome) => {
-          if (!outcome.saved) {
+        onKeepLive().then(
+          (outcome) => {
+            if (!outcome.saved) {
+              keepFocus.current = false
+            }
+            return outcome
+          },
+          (error: unknown) => {
             keepFocus.current = false
-          }
-          return outcome
-        }),
+            throw error
+          },
+        ),
       )
     }
   }
@@ -430,7 +436,9 @@ export const FieldRow = ({
     }
     if (keepFocus.current && phaseRef.current !== 'saving') {
       keepFocus.current = false
-      document.getElementById(id)?.focus()
+      const control = document.getElementById(id)
+      const target = control && !(control as HTMLInputElement).disabled ? control : group.current
+      target?.focus()
     }
     // A disabled control loses the focus. It returns only if no other element took it.
     if (phaseRef.current !== 'saving') {
@@ -619,6 +627,7 @@ export const FieldRow = ({
       <div
         ref={group}
         role='group'
+        tabIndex={-1}
         aria-labelledby={`${id}-label`}
         aria-describedby={liveIds}
         aria-busy={busy}

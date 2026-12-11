@@ -98,7 +98,6 @@ test('steps 1 to 7: the live values of the inspector during a run', async ({ pag
   await expect.poll(async () => fieldCount(count), WAIT).toBe(pausedCount)
   await control('Step').click()
   await expect.poll(async () => fieldCount(count), WAIT).toBe(pausedCount + 1)
-  expect(pausedCount).not.toBe(pausedCount + 1)
   await control('Step back').click()
   await expect.poll(async () => fieldCount(count), WAIT).toBe(pausedCount)
 

@@ -1,5 +1,5 @@
 ---
-'@thrashplay/wishem-workbench-app': patch
+'@thrashplay/wishem-workbench-app': minor
 ---
 
-Show the live value of a field in the inspector during a run, with the saved value and a button to keep the live value (#1657).
+During a run, the inspector shows the live value of each field and the saved value where it is different, under a run mark on the product panel (#1657).

@@ -2775,6 +2775,53 @@ describe('FieldRow', () => {
       expect(document.activeElement).toBe(text())
     })
 
+    it('moves the focus into the row after an accepted keep of a reference list', async () => {
+      const refList: FieldDefinition = { id: 'f_cards', label: 'Cards', type: 'reference-list' }
+      const deck = [
+        { id: 'e_a', text: 'Card · e_a' },
+        { id: 'e_b', text: 'Card · e_b' },
+      ]
+      const wait = defer()
+      draw({
+        field: refList,
+        value: ['e_a', 'e_b'],
+        saved: { value: ['e_a'] },
+        options: deck,
+        onListChange: accept,
+        onKeepLive: () => wait.promise,
+      })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      wait.resolve(saved)
+      await flush()
+      draw({ field: refList, value: ['e_a', 'e_b'], options: deck, onListChange: accept })
+      expect(keepButton()).toBeUndefined()
+      const row = container.querySelector('[role="group"]')
+      expect(document.activeElement).not.toBe(document.body)
+      expect(row?.contains(document.activeElement)).toBe(true)
+    })
+
+    it('keeps the focus on the button after a keep that rejects', async () => {
+      draw({
+        field: count,
+        value: 7,
+        saved: { value: 0 },
+        onChange: accept,
+        onKeepLive: () => Promise.reject(new Error('down')),
+      })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      await flush()
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      expect(document.activeElement).toBe(keepButton())
+      expect(errors).toHaveBeenCalledTimes(1)
+      errors.mockClear()
+    })
+
     it('does not replace a draft with a new live value', () => {
       draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
       type('12')

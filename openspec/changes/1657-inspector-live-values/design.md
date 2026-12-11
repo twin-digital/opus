@@ -11,6 +11,7 @@ See proposal.md, section Why. These facts of the code shape the design:
 - `productChanges` (`construct-manager/src/product-changes.ts`) sends `set-field` to the running construct for each changed saved value. So an edit of the saved model during a run already reaches the game.
 - Scripts write only `set-field`, `clear-field`, and `add-asset` (`update/src/script-writes.ts`). A script cannot make or remove an entity.
 - The open bugs #1738 (a check box and a select of a field lose the focus after a change) and #1731 (a check box and a select keep a refused choice) are on `FieldRow` and `EntityInspector`. This change does not fix them. A keep of a `boolean` row and of a select row follows the current focus behavior. The tests of Task 1.2 and of Task 3 do not depend on the focus of a check box or a select after a change.
+- The open bugs #1689 (the closed asset select cuts the short ID) and #1591 (no undo for a change that no wish made, which includes an edit and Keep live value during a run) touch FieldRow and the edit path. This change does not fix them.
 
 ## Goals / Non-Goals
 
