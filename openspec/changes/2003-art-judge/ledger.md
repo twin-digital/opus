@@ -2,6 +2,8 @@
 
 Apply of #2003. Branch `2003-apply`, worktree `.claude/worktrees/2003-apply`. Sublead 1 starts at Task 1.
 
+Sublead 1 did Tasks 1 to 4 and stopped (4-task limit). Next: Task 5. Task 8 waits for #2002.
+
 UI tests: not run: UI run.
 
 ## Tasks

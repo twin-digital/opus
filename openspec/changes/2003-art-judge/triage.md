@@ -6,3 +6,5 @@ T2-M1 | M | blend tests miss the 1.05 and 0.02 bounds | deferred | follow-up in 
 T2-M2 | M | failing run is a missing module, not assertions | deferred | follow-up in the minor log (R-042)
 T3-I1 | I | missing sprite earned full palette and grid weight in h | fixed | scores 0 for each h part; test added, re-review clean
 T3-M1 | M | silhouette Math.max spread can throw RangeError on huge input | deferred | follow-up in the minor log (R-042)
+T4-M1 | M | unwritable --out ends in a stack trace, not one line | deferred | follow-up in the minor log (R-042)
+T4-M2 | M | input.sha256 keyed by basename can lose a hash | deferred | follow-up in the minor log (R-042)

@@ -1,0 +1,215 @@
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { readManifest } from './inputs.js'
+import type { Slot } from './inputs.js'
+import { writePng } from './png.js'
+import type { Image } from './png.js'
+import { solidImage } from './test-images.js'
+
+const PKG = new URL('../', import.meta.url).pathname
+const BIN = join(PKG, 'bin', 'wishem-art-judge.js')
+const MANIFEST = join(PKG, 'fixtures', 'asset-slots.json')
+const BRIEF = join(PKG, 'fixtures', 'brief.json')
+
+// The expected time of a child process is 0.5 s. Each wait has 80 % of the test timeout.
+const STEPS_3_TO_5 = { timeout: 15_000, wait: 12_000 }
+const SHORT = { timeout: 10_000, wait: 8_000 }
+
+interface Run {
+  code: number | null
+  stdout: string
+  stderr: string
+}
+
+const groups = new Set<number>()
+
+const killGroup = (pid: number) => {
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // The group has ended already.
+  }
+}
+
+const run = async (args: string[], wait: number): Promise<Run> => {
+  const child = spawn(process.execPath, [BIN, ...args], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const pid = child.pid as number
+  groups.add(pid)
+  let stdout = ''
+  let stderr = ''
+  child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()))
+  child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
+  const timer = setTimeout(() => {
+    killGroup(pid)
+  }, wait)
+  try {
+    const code = await new Promise<number | null>((done) => {
+      child.once('error', () => {
+        done(null)
+      })
+      child.once('close', (status) => {
+        done(status)
+      })
+    })
+    return { code, stdout, stderr }
+  } finally {
+    clearTimeout(timer)
+    killGroup(pid)
+    groups.delete(pid)
+  }
+}
+
+afterEach(() => {
+  for (const pid of groups) {
+    killGroup(pid)
+  }
+  groups.clear()
+})
+
+let folder = ''
+let slots: Slot[] = []
+
+beforeAll(async () => {
+  expect(existsSync(join(PKG, 'dist', 'cli.js')), 'build the package before this test').toBe(true)
+  slots = await readManifest(MANIFEST)
+})
+
+afterAll(async () => {
+  if (folder !== '') {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+// A sprite of the slot size: a dark border and a light inside, all palette colours.
+const spriteImage = (slot: Slot, border: string, inside: string): Image => {
+  const image = solidImage(slot.width, slot.height, inside)
+  const set = (x: number, y: number) => {
+    image.data.set([...Buffer.from(border.slice(1), 'hex'), 255], (y * slot.width + x) * 4)
+  }
+  for (let x = 0; x < slot.width; x++) {
+    set(x, 0)
+    set(x, slot.height - 1)
+  }
+  for (let y = 0; y < slot.height; y++) {
+    set(0, y)
+    set(slot.width - 1, y)
+  }
+  return image
+}
+
+const writeSet = async (name: string, options: { inside?: string; shipSize?: Slot } = {}) => {
+  folder = folder === '' ? await mkdtemp(join(tmpdir(), 'art-judge-cli-')) : folder
+  const dir = join(folder, name)
+  await mkdir(dir, { recursive: true })
+  for (const slot of slots) {
+    const shape = slot.name === 'player-ship' && options.shipSize !== undefined ? options.shipSize : slot
+    const image = spriteImage(shape, '#1a1c2c', slot.name === 'background' ? '#1a1c2c' : (options.inside ?? '#73eff7'))
+    await writeFile(join(dir, `${slot.name}.png`), writePng(image))
+  }
+  return dir
+}
+
+const args = (set: string, out: string) => [
+  'measure',
+  '--set',
+  set,
+  '--manifest',
+  MANIFEST,
+  '--brief',
+  BRIEF,
+  '--out',
+  out,
+]
+
+describe('wishem-art-judge measure', () => {
+  it(
+    'writes equal bytes for equal input, and reports a floor of one slot',
+    async () => {
+      const good = await writeSet('good')
+      const m0 = join(folder, 'm0')
+      const first = await run(args(good, m0), STEPS_3_TO_5.wait)
+      expect(first.code).toBe(0)
+      const lines = first.stdout.trimEnd().split('\n')
+      expect(lines[0]).toMatch(/^floors pass · H \d+\.\d{2} · judge h1-[0-9a-f]{12}$/)
+      expect(lines[1]).toBe(`wrote ${m0}/result.json and ${m0}/sheet.png`)
+
+      const m0b = join(folder, 'm0b')
+      expect((await run(args(good, m0b), STEPS_3_TO_5.wait)).code).toBe(0)
+      for (const file of ['result.json', 'sheet.png']) {
+        expect(await readFile(join(m0b, file))).toEqual(await readFile(join(m0, file)))
+      }
+
+      const wrong = await writeSet('wrong', { shipSize: slots.find((slot) => slot.name === 'lives-icon') })
+      const m0c = join(folder, 'm0c')
+      const third = await run(args(wrong, m0c), STEPS_3_TO_5.wait)
+      expect(third.code).toBe(0)
+      expect(third.stdout.split('\n')[0]).toMatch(/^floors fail \(size: 1 slot\) · H /)
+      const base = JSON.parse(await readFile(join(m0, 'result.json'), 'utf8')) as { slots: { name: string }[] }
+      const edit = JSON.parse(await readFile(join(m0c, 'result.json'), 'utf8')) as typeof base & {
+        floors: { pass: boolean; failed: Record<string, string[]> }
+      }
+      expect(edit.floors).toEqual({ pass: false, failed: { size: ['player-ship'] } })
+      expect(edit.slots.find((s) => s.name === 'player-ship')).toMatchObject({
+        size: { width: 8, height: 8, expected: { width: 16, height: 16 } },
+      })
+      for (const slot of edit.slots.filter((s) => s.name !== 'player-ship')) {
+        expect(slot).toEqual(base.slots.find((s) => s.name === slot.name))
+      }
+    },
+    STEPS_3_TO_5.timeout,
+  )
+
+  it(
+    'names the failed floor and the count of slots',
+    async () => {
+      // player-shot (2 by 8) is all border, so it keeps the palette
+      const off = await writeSet('off', { inside: '#ff00ff' })
+      const result = await run(args(off, join(folder, 'off-out')), SHORT.wait)
+      expect(result.code).toBe(0)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 8 slots\) · H \d+\.\d{2} · judge h1-/)
+    },
+    SHORT.timeout,
+  )
+
+  it(
+    'exits with 1 and writes nothing for a fault in an input',
+    async () => {
+      folder = folder === '' ? await mkdtemp(join(tmpdir(), 'art-judge-cli-')) : folder
+      const bad = join(folder, 'bad.json')
+      await writeFile(
+        bad,
+        JSON.stringify({
+          slots: [
+            { name: 'a', width: 1, height: 1 },
+            { name: 'b', height: 1 },
+          ],
+        }),
+      )
+      const out = join(folder, 'bad-out')
+      const result = await run(
+        ['measure', '--set', folder, '--manifest', bad, '--brief', BRIEF, '--out', out],
+        SHORT.wait,
+      )
+      expect(result.code).toBe(1)
+      expect(result.stderr.trim()).toBe('bad.json: slot 2 has no width')
+      expect(existsSync(join(out, 'result.json'))).toBe(false)
+    },
+    SHORT.timeout,
+  )
+
+  it(
+    'exits with 2 for a wrong use of the command',
+    async () => {
+      for (const wrong of [[], ['nothing'], ['measure'], ['measure', '--set', 'x'], ['measure', '--other', 'x']]) {
+        const result = await run(wrong, SHORT.wait)
+        expect(result.code, wrong.join(' ')).toBe(2)
+        expect(result.stderr).toContain('wishem-art-judge')
+      }
+    },
+    SHORT.timeout,
+  )
+})

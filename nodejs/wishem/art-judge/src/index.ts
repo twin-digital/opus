@@ -9,3 +9,8 @@ export type { GridMeasure, PaletteMeasure, SizeMeasure } from './measures/floors
 export { measure } from './measure.js'
 export type { HResult, MeasureInput, SlotResult } from './measure.js'
 export type { JudgePack } from './pack.js'
+export { judgeVersion, loadPack } from './pack.js'
+export { buildResult, hashFile, writeOutput } from './result.js'
+export type { JudgeResult } from './result.js'
+export { renderSheet } from './sheet.js'
+export { PART_H_VERSION } from './version.js'

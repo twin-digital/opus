@@ -12,6 +12,10 @@
         "tests/**",
         "scripts/**"
       ]
+    },
+    "test": {
+      "dependsOn": ["$TURBO_EXTENDS$", "build"],
+      "inputs": ["$TURBO_EXTENDS$", "judge/**", "fixtures/**", "bin/**"]
     }
   }
 }
