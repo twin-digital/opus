@@ -1,6 +1,5 @@
 ---
-'@thrashplay/wishem-scripts': patch
 '@thrashplay/wishem-construct-manager': patch
 ---
 
-Record the base version of a package that was added after the start of the workbench scripts at each scan.
+The workbench script host records the base version of a package added after the start of the workbench scripts at each scan, also while a task runs or the part `update` holds a fault.
