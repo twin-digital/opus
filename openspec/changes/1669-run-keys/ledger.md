@@ -12,3 +12,4 @@ Apply of #1669 (change 1669-run-keys). Worktree: `.claude/worktrees/1669-apply`,
 
 - The plan review left T3-I4: the spec says each run key is prevented, but F10 in a text box keeps its default action. Task 1 makes spec and code agree.
 - Each browser test that the sublead could not run is marked "not run: UI run".
+- Gate run 3 on db51f482c: GATE pass; receipt db51f482-55304f93a1a0; guide 6/6 pass.
