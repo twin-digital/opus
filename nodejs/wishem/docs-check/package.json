@@ -39,6 +39,7 @@
     "@eslint/js": "catalog:",
     "@thrashplay/wishem": "workspace:*",
     "@thrashplay/wishem-agent": "workspace:*",
+    "@thrashplay/wishem-art-judge": "workspace:*",
     "@thrashplay/wishem-bench": "workspace:*",
     "@thrashplay/wishem-browser-server": "workspace:*",
     "@thrashplay/wishem-clock": "workspace:*",

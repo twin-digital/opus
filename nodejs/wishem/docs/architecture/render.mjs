@@ -3550,7 +3550,7 @@ const packageLayers = [
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
   {
     name: 'Checks and releases',
-    packages: ['bench', 'browser-server', 'docs-check', 'fake-image-service', 'lint-rules'],
+    packages: ['art-judge', 'bench', 'browser-server', 'docs-check', 'fake-image-service', 'lint-rules'],
   },
 ]
 
