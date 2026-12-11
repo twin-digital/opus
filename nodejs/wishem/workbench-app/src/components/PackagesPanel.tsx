@@ -34,6 +34,14 @@ export interface PackagesPanelProps {
   onRemove: () => void
   onInstall: () => void
   onReinstall: () => void
+  /**
+   * A folded panel shows only its header. Only with `onFold`. Default false.
+   */
+  folded?: boolean
+  /**
+   * Draws the fold button in the header.
+   */
+  onFold?: (folded: boolean) => void
 }
 
 const SIDES: readonly PackageSide[] = ['workbench', 'product']
@@ -84,6 +92,8 @@ export const PackagesPanel = ({
   onRemove,
   onInstall,
   onReinstall,
+  folded,
+  onFold,
 }: PackagesPanelProps) => {
   const installing = part.install.status === 'pending' || part.install.status === 'running'
   const badgeRef = useRef<HTMLDivElement>(null)
@@ -106,6 +116,8 @@ export const PackagesPanel = ({
   return (
     <Panel
       title='Packages'
+      folded={folded}
+      onFold={onFold}
       headerEnd={
         <div className='flex flex-wrap items-center justify-end gap-2'>
           <div

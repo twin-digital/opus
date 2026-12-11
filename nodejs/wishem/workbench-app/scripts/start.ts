@@ -706,24 +706,31 @@ interface KeeperOptions {
   server: ViteDevServer
   views: string
   log: (line: string) => void
+  part: 'store' | 'product'
+  types: boolean
 }
 
 /**
  * Runs the generator at the start, after a change to the definitions, and after a change to a sidecar.
- * The definitions come from the store: the storage subsystem writes each change of them to the files.
+ * The definitions come from `part` of the hub: the storage subsystem writes each change of them to the files.
+ * With `types: false`, the generator writes only the prop maps of the sidecars.
  */
-const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
+const keepViewTypesCurrent = ({ hub, server, views, log, part, types }: KeeperOptions) => {
   const state: { running?: Promise<void>; again: boolean } = { again: false }
-  const port = hub.attach({ id: 'view-types', kind: 'output' })
-  const definitionsOf = () => (port.read().store as Model).definitions
+  const port = hub.attach({ id: part === 'store' ? 'view-types' : 'product-view-types', kind: 'output' })
+  const definitionsOf = () => (port.read()[part] as Partial<Model> | undefined)?.definitions
   let lastArray = definitionsOf()
   let lastDefinitions = JSON.stringify(lastArray)
 
   const hasRequest = () => state.again
 
   const runOnce = async () => {
+    const definitions = definitionsOf()
+    if (!Array.isArray(definitions)) {
+      return
+    }
     try {
-      const result = await generateViewTypes({ definitions: definitionsOf(), views })
+      const result = await generateViewTypes({ definitions, views, types })
       viewTypesLines(result).forEach(log)
     } catch (error) {
       log(`wishem: error: the generator failed (${error instanceof Error ? error.message : String(error)})`)
@@ -1453,7 +1460,19 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   sessionState.printed = true
   attachSessionWhenReady()
 
-  const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log }) : undefined
+  const keeper =
+    viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log, part: 'store', types: true }) : undefined
+  const productKeeper =
+    product !== undefined && productViews !== undefined ?
+      keepViewTypesCurrent({
+        hub: construct.hub,
+        server,
+        views: resolve(productViews),
+        log: productLog,
+        part: 'product',
+        types: false,
+      })
+    : undefined
 
   return {
     pageUrl,
@@ -1465,7 +1484,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       sessionState.detach?.()
       try {
         try {
-          await keeper?.stop()
+          try {
+            await productKeeper?.stop()
+          } finally {
+            await keeper?.stop()
+          }
         } finally {
           try {
             await agent.close()

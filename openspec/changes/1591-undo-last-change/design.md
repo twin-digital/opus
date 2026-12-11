@@ -202,25 +202,11 @@ The option: a bar of its own below the views of the app bar, so that the control
 
 Each step is an automated test, except step 4. The results are the results after the change.
 
-### Step 1: the rule of a step
-
-`nodejs/wishem/agent/src/changes/last-step.test.ts`: each rule of D2 gives the expected step or no step.
-
-### Step 2: the runner
-
-`nodejs/wishem/agent/src/runner/attach.test.ts`: with an in-process hub, a hand change gives `last`, `changes/undo` rewinds to `first - 1`, and each refusal of D3 and D4 shows.
-
-### Step 3: the workbench
-
-`nodejs/wishem/workbench-app/src/start.change-undo.guide.test.ts`: a real workbench; a saved image, a code file, and a field of the page each undo to the old content.
-
-### Step 4: the test guide of the milestone
-
-`nodejs/wishem/docs/milestones/assets.md` section 4 uses the button `Undo last change` in place of the raw rewind, and has no known fault.
-
-### Step 5: the style guide
-
-`test:ui --project=style-guide --grep "undo-bar"`: the screenshots and axe in light and dark.
+1. The rule of a step. `nodejs/wishem/agent/src/changes/last-step.test.ts`: each rule of D2 gives the expected step or no step.
+2. The runner. `nodejs/wishem/agent/src/changes/attach.test.ts` and `nodejs/wishem/agent/src/changes/change-list.test.ts`: with an in-process hub, a hand change gives `last`, `changes/undo` rewinds to `first - 1`, and each refusal of D3 and D4 shows.
+3. The workbench. `nodejs/wishem/workbench-app/src/start.change-undo.guide.test.ts`: a real workbench; a saved image, a code file, and a field of the page each undo to the old content.
+4. The test guide of the milestone. `nodejs/wishem/docs/milestones/assets.md` section 4 uses the button `Undo last change` in place of the raw rewind, and has no known fault.
+5. The style guide. `test:ui --project=style-guide --grep "undo-bar"` in `nodejs/wishem/workbench-app`: the screenshots and axe in light and dark.
 
 ## Risks / Trade-offs
 

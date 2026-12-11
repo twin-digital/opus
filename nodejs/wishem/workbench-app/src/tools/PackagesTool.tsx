@@ -24,6 +24,8 @@ export interface PackagesToolProps {
    * With no value, each control of the panel is disabled.
    */
   input: InputPort | undefined
+  folded: boolean
+  onFold: (folded: boolean) => void
 }
 
 const NO_CODE: CodePart = {}
@@ -45,7 +47,7 @@ const hasRow = (part: PackagesPart, ref: PackageRef): boolean =>
  * inputs, and keeps the state of the page only: the form, the problems of its fields, the send in flight, the outcome
  * line, the open remove check, and the remove in flight.
  */
-export const PackagesTool = ({ port, input }: PackagesToolProps) => {
+export const PackagesTool = ({ port, input, folded, onFold }: PackagesToolProps) => {
   const part = usePart(port, PACKAGES_ID) as PackagesPart | undefined
   const code = (usePart(port, 'code') as CodePart | undefined) ?? NO_CODE
   const productCode = (usePart(port, 'product-code') as CodePart | undefined) ?? NO_CODE
@@ -137,6 +139,8 @@ export const PackagesTool = ({ port, input }: PackagesToolProps) => {
     <div className='p-4'>
       <PackagesPanel
         part={part}
+        folded={folded}
+        onFold={onFold}
         disabled={input === undefined}
         form={form}
         onFormChange={(next) => {

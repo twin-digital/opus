@@ -26,3 +26,5 @@ Worktree: `.claude/worktrees/1591-apply`, branch `1591-apply`. Sublead run 1.
 Sublead run 1 ended after 4 tasks. Next: Task 5. Outside scope: 20 failures in agent `src/runner/undo.test.ts` that exist without the change; a fresh worktree needs the devtools build first; the style-guide baselines `components-undo-bar-{light,dark}.png` are not made (not run: UI run); the Playwright specs of workbench-app may count record seqs (not run: UI run).
 
 Sublead run 2: Task 5 done. All 5 tasks done. Next: gate runner (UI runs, baselines), final review. Outside scope: the 20 failures of agent `src/runner/undo.test.ts` (20 of 33) also fail on a clean origin/main (e71f9737b), checked in a throwaway worktree.
+
+Ruling: I4 -> Tech Debt #2056
