@@ -4,7 +4,7 @@ Worktree: .claude/worktrees/1657-apply, branch 1657-apply.
 
 | Task | State | Notes |
 | --- | --- | --- |
-| T1 | pending | |
+| T1 | done | review: 3 Minor, deferred; screenshot, axe, baselines: not run: UI run |
 | T2 | pending | |
 | T3 | pending | |
 | T4 | pending | |

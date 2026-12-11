@@ -337,6 +337,67 @@ export const ProductPanelSpecimens = () => (
         initial={{ state: 'not-cleared', reason: 'The workbench does not run. Start it, and try again.' }}
       />
     </Specimen>
+    <Specimen label='Field row, live value, number'>
+      <FieldRow
+        field={field('count', 'number')}
+        value={7}
+        saved={{ value: 0 }}
+        onChange={keep}
+        onClear={keep}
+        onKeepLive={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, live value, string'>
+      <FieldRow
+        field={field('color', 'string')}
+        value='#b91c1c'
+        saved={{ value: '#1d4ed8' }}
+        onChange={keep}
+        onClear={keep}
+        onKeepLive={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, live value, boolean'>
+      <FieldRow
+        field={field('on', 'boolean')}
+        value={false}
+        saved={{ value: true }}
+        onChange={keep}
+        onClear={keep}
+        onKeepLive={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, live value, reference list'>
+      <FieldRow
+        field={{ id: 'f_cards', label: 'Cards', type: 'reference-list' }}
+        value={cards}
+        saved={{ value: ['e_2a3b4c5d'] }}
+        options={cardOptions}
+        onKeepLive={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, live value, keep waits'>
+      <FieldRow
+        field={field('count', 'number')}
+        value={7}
+        saved={{ value: 0 }}
+        onChange={keep}
+        onClear={keep}
+        onKeepLive={keep}
+        initial={{ state: 'saving' }}
+      />
+    </Specimen>
+    <Specimen label='Field row, live value, keep refused'>
+      <FieldRow
+        field={field('count', 'number')}
+        value={7}
+        saved={{ value: 0 }}
+        onChange={keep}
+        onClear={keep}
+        onKeepLive={keep}
+        initial={{ state: 'not-saved', reason: 'The workbench does not run. Start it, and try again.' }}
+      />
+    </Specimen>
     <Specimen label='Field row, disabled'>
       <FieldRow field={field('color', 'string')} value='#1d4ed8' />
     </Specimen>

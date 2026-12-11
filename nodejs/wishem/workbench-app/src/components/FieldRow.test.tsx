@@ -2664,4 +2664,143 @@ describe('FieldRow', () => {
       })
     })
   })
+
+  describe('a live value', () => {
+    const keepButton = () =>
+      Array.from(container.querySelectorAll('button')).find((button) =>
+        (button.ariaLabel ?? '').startsWith('Keep live value'),
+      )
+    const click = (element: Element | null | undefined) => {
+      act(() => {
+        element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+    }
+    const description = (element: Element | null) =>
+      (element?.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter((part) => part !== '')
+        .map((part) => document.getElementById(part)?.textContent ?? '')
+        .join(' ')
+
+    it('shows the saved value, the live description, and the button of a row with a different live value', () => {
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      expect(text()?.value).toBe('7')
+      expect(container.textContent).toContain('Saved value: 0')
+      expect(description(text())).toContain('Live value')
+      expect(description(text())).toContain('Saved value: 0')
+      expect(keepButton()?.ariaLabel).toBe('Keep live value of count')
+      expect(keepButton()?.textContent).toBe('Keep live value')
+    })
+
+    it('shows the saved text `no value` and the text of an option', () => {
+      draw({ field: target, value: 'e_b', saved: { value: undefined }, options, onKeepLive: accept })
+      expect(container.textContent).toContain('Saved value: no value')
+      draw({ field: target, value: 'e_b', saved: { value: 'e_a' }, options, onKeepLive: accept })
+      expect(container.textContent).toContain('Saved value: Color, Counter · e_a')
+      draw({ field: on, value: true, saved: { value: false }, onKeepLive: accept })
+      expect(container.textContent).toContain('Saved value: off')
+    })
+
+    it('shows no saved text and no keep button for a row with no `saved`', () => {
+      draw({ field: count, value: 7, onChange: accept })
+      expect(container.textContent).not.toContain('Saved value')
+      expect(keepButton()).toBeUndefined()
+      expect(text()?.hasAttribute('aria-describedby')).toBe(false)
+    })
+
+    it('calls onKeepLive once on a press, shows Saving, and goes back to idle after an accepted keep', async () => {
+      const wait = defer()
+      const onKeepLive = vi.fn(() => wait.promise)
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive })
+      click(keepButton())
+      expect(onKeepLive).toHaveBeenCalledTimes(1)
+      expect(container.textContent).toContain('Saving')
+      expect(keepButton()?.getAttribute('aria-busy')).toBe('true')
+      expect(keepButton()?.getAttribute('aria-disabled')).toBe('true')
+      click(keepButton())
+      expect(onKeepLive).toHaveBeenCalledTimes(1)
+      wait.resolve(saved)
+      await flush()
+      expect(container.textContent).not.toContain('Saving')
+      expect(alert()).toBeNull()
+    })
+
+    it('shows the alert and keeps the focus on the button after a refused keep', async () => {
+      draw({
+        field: count,
+        value: 7,
+        saved: { value: 0 },
+        onChange: accept,
+        onKeepLive: () => Promise.resolve(rejected('The workbench does not run. Start it, and try again.')),
+      })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run. Start it, and try again.')
+      expect(document.activeElement).toBe(keepButton())
+      expect(text()?.value).toBe('7')
+    })
+
+    it('moves the focus to the control after an accepted keep', async () => {
+      const wait = defer()
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: () => wait.promise })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      wait.resolve(saved)
+      await flush()
+      draw({ field: count, value: 7, onChange: accept })
+      expect(keepButton()).toBeUndefined()
+      expect(document.activeElement).toBe(text())
+    })
+
+    it('does not replace a draft with a new live value', () => {
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      type('12')
+      draw({ field: count, value: 8, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      expect(text()?.value).toBe('12')
+      press('Escape')
+      expect(text()?.value).toBe('8')
+    })
+
+    it('shows the live value after Escape and sends no input', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange, onKeepLive: accept })
+      type('99')
+      press('Escape')
+      expect(text()?.value).toBe('7')
+      expect(container.textContent).toContain('Saved value: 0')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('ignores Escape while a keep waits and shows the reason after a refusal', async () => {
+      const wait = defer()
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: () => wait.promise })
+      click(keepButton())
+      press('Escape')
+      expect(container.textContent).toContain('Saving')
+      wait.resolve(rejected('No.'))
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+
+    it('keeps the live value in a refused check box during a keep', async () => {
+      draw({
+        field: on,
+        value: false,
+        saved: { value: true },
+        onChange: () => Promise.resolve(rejected('No.')),
+        onKeepLive: accept,
+      })
+      act(() => {
+        box()?.click()
+      })
+      await flush()
+      expect(box()?.checked).toBe(false)
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+  })
 })

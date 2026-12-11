@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Key
 import { Button, TextArea, Thumbnail } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
+import { savedText } from './live-values.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
 import { LongListLine } from './LongListLine.js'
 import type { FieldDefinition, FieldValue, Id, ImageItem } from '@thrashplay/wishem-core'
@@ -94,6 +95,14 @@ export interface FieldRowProps {
    */
   onClear?: () => Promise<ChangeOutcome>
   /**
+   * The saved value of a row whose live value is different. The row shows the line `Saved value` and the button `Keep live value`.
+   */
+  saved?: { value: FieldValue | undefined }
+  /**
+   * Keeps the live value in the saved model. With no value, the button `Keep live value` is disabled.
+   */
+  onKeepLive?: () => Promise<ChangeOutcome>
+  /**
    * The first state, for the style guide and the tests.
    */
   initial?: {
@@ -174,6 +183,8 @@ export const FieldRow = ({
   onChange,
   onListChange,
   onClear,
+  saved,
+  onKeepLive,
   initial,
   initialShowAll,
 }: FieldRowProps) => {
@@ -199,6 +210,8 @@ export const FieldRow = ({
   const clearButton = useRef<HTMLButtonElement>(null)
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
   const clearFocus = useRef(false)
+  // True after a press of `Keep live value`, until the focus goes to the control.
+  const keepFocus = useRef(false)
   // The check box or the select of a value.
   const choiceControl = useRef<HTMLInputElement & HTMLSelectElement>(null)
   const choiceFocus = useRef(false)
@@ -279,6 +292,20 @@ export const FieldRow = ({
   const send = (next: FieldValue, text?: string) => {
     if (onChange) {
       run('save', () => onChange(next), text)
+    }
+  }
+
+  const keep = () => {
+    if (onKeepLive && canCommit()) {
+      keepFocus.current = true
+      run('save', () =>
+        onKeepLive().then((outcome) => {
+          if (!outcome.saved) {
+            keepFocus.current = false
+          }
+          return outcome
+        }),
+      )
     }
   }
 
@@ -396,6 +423,10 @@ export const FieldRow = ({
       clearFocus.current = false
       clearButton.current?.focus()
     }
+    if (keepFocus.current && phaseRef.current !== 'saving') {
+      keepFocus.current = false
+      document.getElementById(id)?.focus()
+    }
     // A disabled control loses the focus. It returns only if no other element took it.
     if (phaseRef.current !== 'saving') {
       unwatchFocus()
@@ -434,6 +465,11 @@ export const FieldRow = ({
     typeof draft === 'string' ? draft
     : value === undefined ? ''
     : textOf(value)
+  const savedLine =
+    saved === undefined ? undefined : `Saved value: ${savedText(field, saved.value, { options, groups, assets })}`
+  const liveIds = saved === undefined ? undefined : `${id}-live ${id}-saved`
+  const describedBy = (own: string | undefined) =>
+    [own, liveIds].filter((part) => part !== undefined).join(' ') || undefined
   const isString = field.type === 'string'
   const lineCount = isString ? toLf(shownText).split('\n').length : 1
 
@@ -480,6 +516,7 @@ export const FieldRow = ({
         checked={typeof draft === 'boolean' ? draft : value === true}
         disabled={disabled}
         aria-busy={busy}
+        aria-describedby={liveIds}
         onChange={(event) => {
           commitChoice(event.target.checked)
         }}
@@ -513,7 +550,7 @@ export const FieldRow = ({
             id={`${id}-items`}
             start={imageWindow.first + 1}
             aria-labelledby={`${id}-label`}
-            aria-describedby={imageWindow.long ? `${id}-shown` : undefined}
+            aria-describedby={describedBy(imageWindow.long ? `${id}-shown` : undefined)}
             aria-busy={busy}
             className='grid list-decimal gap-2 pl-6'
           >
@@ -575,6 +612,7 @@ export const FieldRow = ({
         ref={group}
         role='group'
         aria-labelledby={`${id}-label`}
+        aria-describedby={liveIds}
         aria-busy={busy}
         className='flex min-w-0 flex-1 flex-col gap-2'
       >
@@ -701,7 +739,7 @@ export const FieldRow = ({
         disabled={disabled}
         aria-busy={busy}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid ? `${id}-problem` : undefined}
+        aria-describedby={describedBy(invalid ? `${id}-problem` : undefined)}
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
@@ -751,6 +789,7 @@ export const FieldRow = ({
         value={selected}
         disabled={disabled}
         aria-busy={busy}
+        aria-describedby={liveIds}
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
@@ -778,6 +817,7 @@ export const FieldRow = ({
           disabled={!onChange}
           readOnly={saving}
           aria-busy={busy}
+          aria-describedby={liveIds}
           onChange={(event) => {
             onEdit(event.target.value)
           }}
@@ -797,6 +837,7 @@ export const FieldRow = ({
         disabled={!onChange}
         readOnly={saving}
         aria-busy={busy}
+        aria-describedby={liveIds}
         onChange={(event) => {
           onEdit(event.target.value)
         }}
@@ -840,6 +881,26 @@ export const FieldRow = ({
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
+        {saved !== undefined && (
+          <div className='col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @lg:col-span-1 @lg:col-start-3'>
+            <span id={`${id}-live`} className='sr-only'>
+              Live value
+            </span>
+            <span id={`${id}-saved`} className='min-w-0 text-label break-words text-fg-muted'>
+              {savedLine}
+            </span>
+            <Button
+              variant='quiet'
+              accessibleName={`Keep live value of ${field.label}`}
+              disabled={!onKeepLive || saving}
+              focusableWhenDisabled
+              aria-busy={busy}
+              onClick={keep}
+            >
+              Keep live value
+            </Button>
+          </div>
+        )}
         {reference?.problem !== undefined && (typeof draft !== 'string' || draft === value) && (
           <p id={`${id}-problem`} className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
             {reference.problem}
