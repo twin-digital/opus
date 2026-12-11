@@ -1963,10 +1963,13 @@ test.describe('menu', only('components-menu'), () => {
     // The target in the middle of the viewport: a menu has room below it and the page does not scroll at the open.
     const center = async (page: Page) => {
       // A wheel event is the first input of a person: the page then keeps its scroll at a focus.
-      await page.mouse.wheel(0, 1)
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event('wheel'))
+      })
       await target(page).evaluate((element) => {
         element.scrollIntoView({ block: 'center' })
       })
+      return page.evaluate(() => window.scrollY)
     }
 
     test.beforeEach(async ({ page }) => {
@@ -2019,8 +2022,9 @@ test.describe('menu', only('components-menu'), () => {
     test(`${theme}: Shift+F10 opens the menu below the target, and the arrow keys and Enter choose`, async ({
       page,
     }) => {
-      await center(page)
+      const y = await center(page)
       await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
       await page.keyboard.press('Shift+F10')
       const menu = opened(page)
       await expect(menu).toHaveCount(1, { timeout: MENU_MS })

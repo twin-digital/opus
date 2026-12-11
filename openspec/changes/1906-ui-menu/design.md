@@ -139,13 +139,14 @@ The option chosen: the menu has the look of the menu of the select (D5). The oth
 
 ## Package Impact
 
-| Package                                | Published | Bump  | Why                                                     |
-| -------------------------------------- | --------- | ----- | ------------------------------------------------------- |
-| `@thrashplay/wishem-ui`                | private   | minor | The new component `Menu`, and the shared popup classes. |
-| `@thrashplay/wishem-workbench-app`     | private   | patch | The style guide group `menu` and its tests.             |
-| `@thrashplay/wishem-agent`             | private   | patch | Depends on `ui`; no change of behavior.                 |
-| `@thrashplay/wishem-docs-check`        | private   | patch | Depends on `ui`; no change of behavior.                 |
-| `@thrashplay/wishem-workbench-archive` | private   | patch | Depends on `ui`; no change of behavior.                 |
+| Package                              | Published | Bump  | Why                                                                 |
+| ------------------------------------ | --------- | ----- | ------------------------------------------------------------------- |
+| `@thrashplay/wishem-ui`              | private   | minor | The new component `Menu`, and the shared popup classes.             |
+| `@thrashplay/wishem-workbench-app`   | private   | patch | The style guide group `menu` and its tests.                         |
+| `@thrashplay/wishem-agent`           | private   | patch | Depends on `ui`; no change of behavior.                             |
+| `@thrashplay/wishem-docs-check`      | private   | patch | Depends on `ui`; no change of behavior.                             |
+| `@thrashplay/wishem`                 | private   | patch | Folder `workbench-archive`; depends on `ui`; no change of behavior. |
+| `@thrashplay/wishem-three-renderers` | private   | patch | Depends on `workbench-app`; no change of behavior.                  |
 
 Two changesets: one for `Menu` (`ui` minor), and one for the style guide group (`workbench-app` patch). The gate runner adds the dependents of `ui` at patch as `~/.claude/rules/changesets.md` says.
 

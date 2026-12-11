@@ -264,6 +264,52 @@ describe('Menu', () => {
     expect(highlighted()?.textContent).toBe('Replace')
   })
 
+  it('moves to the first enabled item with Home', async () => {
+    drawMenu()
+    act(() => {
+      target().focus()
+    })
+    key(target(), { key: 'F10', shiftKey: true })
+    await settle()
+    key(document.activeElement as Element, { key: 'ArrowDown' })
+    await settle()
+    key(document.activeElement as Element, { key: 'ArrowDown' })
+    await settle()
+    key(document.activeElement as Element, { key: 'Home' })
+    await settle()
+    expect(highlighted()?.textContent).toBe('RenameF2')
+  })
+
+  it('moves to the last enabled item with End', async () => {
+    drawMenu()
+    act(() => {
+      target().focus()
+    })
+    key(target(), { key: 'F10', shiftKey: true })
+    await settle()
+    key(document.activeElement as Element, { key: 'End' })
+    await settle()
+    expect(highlighted()?.textContent).toBe('RemoveDelete')
+  })
+
+  it('keeps the highlighted item when the parent renders again', async () => {
+    drawMenu()
+    act(() => {
+      target().focus()
+    })
+    key(target(), { key: 'F10', shiftKey: true })
+    await settle()
+    key(document.activeElement as Element, { key: 'ArrowDown' })
+    await settle()
+    key(document.activeElement as Element, { key: 'ArrowDown' })
+    await settle()
+    expect(highlighted()?.textContent).toBe('RemoveDelete')
+    drawMenu()
+    await settle()
+    expect(highlighted()?.textContent).toBe('RemoveDelete')
+    expect(document.activeElement).toBe(itemOf('Remove'))
+  })
+
   it('shows the shortcut text and sets aria-keyshortcuts', async () => {
     drawMenu()
     rightClick(target())

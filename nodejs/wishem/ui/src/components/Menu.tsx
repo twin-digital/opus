@@ -153,13 +153,16 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
     : targetElement
   const atPoint = anchor.kind === 'point' && forcedOpen !== true
 
-  const focusFirstItem = (popup: HTMLElement | null) => {
-    if (popup !== null && openReasonRef.current === 'keyboard' && forcedOpen !== true) {
-      requestAnimationFrame(() => {
-        popup.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus()
-      })
-    }
-  }
+  const focusFirstItem = useCallback(
+    (popup: HTMLElement | null) => {
+      if (popup !== null && openReasonRef.current === 'keyboard' && forcedOpen !== true) {
+        requestAnimationFrame(() => {
+          popup.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus({ preventScroll: true })
+        })
+      }
+    },
+    [forcedOpen],
+  )
 
   return (
     <>
