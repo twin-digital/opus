@@ -201,6 +201,18 @@ describe('watchShownErrors', () => {
     expect(warn.mock.calls[0]?.[0]).toContain('down')
   })
 
+  it('posts an alert when the global Element is not defined', async () => {
+    vi.stubGlobal('Element', undefined)
+    try {
+      show('<section><p role="alert">No global.</p></section>')
+      await vi.waitFor(() => {
+        expect(post).toHaveBeenCalledWith('No global.')
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('stops the observer', async () => {
     stop()
     show('<p role="alert">After the stop.</p>')

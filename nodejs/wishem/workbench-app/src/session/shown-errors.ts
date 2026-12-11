@@ -29,7 +29,7 @@ export const reportShownError = async (text: string): Promise<void> => {
 
 const textOf = (element: Element): string => element.textContent.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT)
 
-const elementOf = (node: Node): Element | null => (node instanceof Element ? node : node.parentElement)
+const elementOf = (node: Node): Element | null => (node.nodeType === 1 ? (node as Element) : node.parentElement)
 
 /**
  * Reports each element with the role `alert` or the attribute `data-shown-error` that shows a text, with `post`.
@@ -66,8 +66,8 @@ export const watchShownErrors = ({ root, post, warn = console.warn }: ShownError
       if (own) {
         found.add(own)
       }
-      if (node instanceof Element) {
-        node.querySelectorAll(SELECTOR).forEach((inner) => found.add(inner))
+      if (node.nodeType === 1) {
+        ;(node as Element).querySelectorAll(SELECTOR).forEach((inner) => found.add(inner))
       }
     }
     for (const record of records) {
