@@ -55,6 +55,7 @@ const servers = [
   server('stage-keys'),
   server('packages'),
   server('agent-packages'),
+  server('session-errors'),
   server('secrets'),
   server('project-views'),
   server('problems'),
@@ -309,6 +310,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('packages'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'session-errors',
+      testMatch: 'session-errors.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('session-errors'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
