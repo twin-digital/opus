@@ -17,7 +17,9 @@ const problemsTab = (page: Page) => page.getByRole('tab', { name: /^Problems/ })
 const errorCount = async (page: Page) => {
   await quickExpect(problemsTab(page)).toContainText(/\d+ errors?/)
   const count = Number(/(\d+) errors?/.exec((await problemsTab(page).textContent()) ?? '')?.[1])
-  if (Number.isNaN(count)) throw new Error('The Problems tab shows no error count.')
+  if (Number.isNaN(count)) {
+    throw new Error('The Problems tab shows no error count.')
+  }
   return count
 }
 
