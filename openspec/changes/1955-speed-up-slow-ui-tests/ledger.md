@@ -9,6 +9,6 @@ UI runs: each `test:ui` run is "not run: UI run" (a later gate runner runs them)
 | 1    | done  | review + re-review clean; UI part: not run: UI run  |
 | 2    | done  | review T2-M1 deferred; 2.4 UI part: not run: UI run |
 | 3    | done  | 3.4 UI part: not run: UI run; count stays 3         |
-| 4    | todo  |                                                     |
+| 4    | done  | 4.1-4.3 runs: not run: UI run; boxes 4.1-4.3 open   |
 | 5    | todo  |                                                     |
 | 6    | todo  |                                                     |

@@ -6,3 +6,6 @@ T1-M4 | M | overhead of the archive package is negative because its files run in
 T1-M5 | M | same test title in two projects merges into one tests row | fixed | the merge is stated in scripts.md
 T2-M1 | M | no test covers the trim of the key read from the file | deferred | follow-up: a test of a trailing newline in the key file
 T3-M1 | M | step 3.1 box unchecked | fixed | box checked, PR 1965 (c66e2a689) is on main
+T4-I1 | I | expect.poll default intervals make link-retry slow under the limit | fixed | intervals [0]
+T4-M1 | M | header comment badly wrapped | fixed | rewrapped
+T4-M2 | M | duplicate heading check; 3 s not measured | fixed | duplicate removed; time follow-up: measured in the UI run of Task 6
