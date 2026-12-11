@@ -70,6 +70,11 @@
 .e2e-input-map-scripts-*/
 .e2e-input-map-views-*/
 .e2e-input-map-wb-views/
+.e2e-run-keys-model-*/
+.e2e-run-keys-product-*/
+.e2e-run-keys-scripts-*/
+.e2e-run-keys-views-*/
+.e2e-run-keys-wb-views/
 .e2e-packages-model-*/
 .e2e-packages-product-*/
 .e2e-packages-scripts-*/

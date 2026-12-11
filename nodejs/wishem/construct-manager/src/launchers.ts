@@ -602,6 +602,8 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
   let early = false
   const watch = {
     pending: [] as readonly string[],
+    // The digest of the scripts of the last scan. Not set when the scan gave none.
+    digest: undefined as string | undefined,
     check: () => {
       check()
     },
@@ -635,6 +637,7 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
           return
         }
         const names = packagesForNewProcess(packages, readPaths, versions)
+        watch.digest = typeof scan.digest === 'string' ? scan.digest : undefined
         watch.pending = names
         if (names.length > 0) {
           check()
@@ -893,11 +896,19 @@ const servingConstruct = (
       return Promise.resolve(closeCalled ? { ok: false, message: CLOSED } : { ok: false, message: CLOSED, ended: true })
     }
     const before = scans.pending
+    const beforeDigest = scans.digest
     restarting = move().then((result) => {
       restarting = undefined
       asked = false
       if (!result.ok) {
-        if (!('waiting' in result) && scans.pending === before) {
+        // A scan of the same scripts is not a load during the restart. An unknown digest is a load.
+        const same =
+          scans.pending === before ||
+          (scans.digest !== undefined &&
+            scans.digest === beforeDigest &&
+            scans.pending.length === before.length &&
+            scans.pending.every((name, index) => name === before[index]))
+        if (!('waiting' in result) && same) {
           scans.pending = []
         }
         // A task, a fault, or a load that ended during the restart gives no later event.
