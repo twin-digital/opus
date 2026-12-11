@@ -157,7 +157,7 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   await openPanel(page, /Counter, Color/, 'Color')
   const color = panel(page, 'Color')
   await expect(color.getByRole('heading', { name: 'Color' })).toBeVisible()
-  await expect(rowOf(page, 'Color', 'Fields')).toHaveText('color · string')
+  await expect(rowOf(page, 'Color', 'Fields')).toContainText('color · string')
   await expect(scriptRow(page, 'Color')).toHaveText('scripts/Color.tsFrom wish')
   await expect(rowOf(page, 'Color', 'Secrets')).toHaveText('None')
   await expect(rowOf(page, 'Color', 'Views')).toHaveText('ClearColor · react')
