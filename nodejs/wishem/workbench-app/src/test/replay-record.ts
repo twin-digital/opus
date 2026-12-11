@@ -4,7 +4,7 @@
  * Usage: node replay-record.ts <record.json>. The packages come from `dist/`.
  */
 import { readFile } from 'node:fs/promises'
-import { createWishList } from '@thrashplay/wishem-agent'
+import { createChangeList, createWishList } from '@thrashplay/wishem-agent'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
 import { createAssetFilesPart, createByteIndex, createCode, createProblems, createStore } from '@thrashplay/wishem-core'
@@ -40,6 +40,7 @@ const hub = createHub({
     ...('problems' in state ? [createProblems()] : []),
     createConstructList(),
     createWishList(),
+    createChangeList(),
     createTasks({ inputs: update.inputs }),
   ],
   record,
