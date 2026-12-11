@@ -2,7 +2,7 @@
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--product-tests <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
 //   [--sessions <folder>]
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect, type AddressInfo, type Socket } from 'node:net'
@@ -1429,6 +1429,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await manager?.close().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
+    if (sessionState.log !== undefined) {
+      rmSync(sessionState.log.file, { force: true })
+    }
     if (isPortInUse(error)) {
       log(`wishem: port ${port} is in use`)
       throw new StartError('the port of the page is in use')
