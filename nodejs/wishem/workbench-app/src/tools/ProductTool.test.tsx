@@ -168,7 +168,7 @@ describe('ProductTool', () => {
     const { output, input } = setup()
     draw(output, input)
     expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
-    expect(container.textContent).toContain('Select an entity to change it.')
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
   })
 
   it('selects an entity and shows its inspector', () => {
@@ -759,7 +759,7 @@ describe('ProductTool', () => {
     })
     expect(items()).toHaveLength(1)
     expect(items()[0]?.getAttribute('aria-current')).toBeNull()
-    expect(container.textContent).toContain('Select an entity to change it.')
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
     expect(document.activeElement).toBe(container.querySelector('nav'))
   })
 
@@ -1045,7 +1045,7 @@ describe('ProductTool', () => {
       expect(modelTrigger().textContent).toBe('Workbench (tools)')
       expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b', 'Generatore_6a7b8c9d'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
-      expect(container.textContent).toContain('Select an entity to change it.')
+      expect(container.textContent).toContain('Select an entity or an asset to change it.')
     })
 
     describe('the selection that the tool reports', () => {
@@ -1113,7 +1113,7 @@ describe('ProductTool', () => {
       chooseModel('Game')
       expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Countere_5f0c1d2e'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
-      expect(container.textContent).toContain('Select an entity to change it.')
+      expect(container.textContent).toContain('Select an entity or an asset to change it.')
     })
 
     it('shows no script fault callout with Workbench', () => {
