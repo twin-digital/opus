@@ -199,7 +199,7 @@ describe('Page', () => {
       draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
       const label = Array.from(container.querySelectorAll('main label')).find((item) => item.textContent === 'Model')
       expect((label as HTMLLabelElement | undefined)?.control?.textContent).toBe('Game')
-      expect(container.querySelectorAll('main nav button')).toHaveLength(1)
+      expect(container.querySelectorAll('main nav li button')).toHaveLength(1)
     })
 
     it('shows the zero state and no panel with no part product', () => {
@@ -215,7 +215,7 @@ describe('Page', () => {
       const input = hub.attach({ id: 'screen-input', kind: 'input' })
       draw({ port: output, input, views })
       act(() => {
-        container.querySelector<HTMLButtonElement>('nav button')?.click()
+        container.querySelector<HTMLButtonElement>('nav li button')?.click()
       })
       const field = container.querySelector<HTMLInputElement>('input[type="text"]')
       act(() => {
@@ -307,7 +307,7 @@ describe('Page', () => {
       const input = hub.attach({ id: 'screen-input', kind: 'input' })
       draw({ port: output, input, views })
       act(() => {
-        container.querySelector<HTMLButtonElement>('nav button')?.click()
+        container.querySelector<HTMLButtonElement>('nav li button')?.click()
       })
       const area = () => dock()?.querySelector('textarea') as HTMLTextAreaElement
       const wish = async (text: string) => {
@@ -645,7 +645,7 @@ describe('Page', () => {
     }
     const selectFirst = () => {
       act(() => {
-        container.querySelector<HTMLButtonElement>('nav button')?.click()
+        container.querySelector<HTMLButtonElement>('nav li button')?.click()
       })
     }
     const typeButton = (name: string) =>
@@ -674,7 +674,7 @@ describe('Page', () => {
       press(Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Back')))
       expect(panel('Counter')).toBeNull()
       expect(container.querySelector('nav')?.closest('[hidden]')).toBeNull()
-      expect(container.querySelector('nav button')?.getAttribute('aria-current')).toBe('true')
+      expect(container.querySelector('nav li button')?.getAttribute('aria-current')).toBe('true')
       expect(document.activeElement).toBe(typeButton('Counter'))
       expect(productWrapper()).not.toBeNull()
     })
@@ -996,8 +996,8 @@ describe('Page', () => {
         expect(container.querySelector('aside [role="alert"]')?.textContent).toBe(
           'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.',
         )
-        expect(container.querySelector('nav button')?.textContent).toContain('Script error')
-        const items = container.querySelectorAll('nav button')
+        expect(container.querySelector('nav li button')?.textContent).toContain('Script error')
+        const items = container.querySelectorAll('nav li button')
         expect(items).toHaveLength(1)
         act(() => {
           ;(items[0] as HTMLElement).click()

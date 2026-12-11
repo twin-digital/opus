@@ -9,6 +9,7 @@ const groups = [
   'forms',
   'panels',
   'product',
+  'structure',
   'assets',
   'long-lists',
   'run',
@@ -159,6 +160,34 @@ test('the narrow view of a task wraps, keeps Stop in view, and needs no horizont
   const [outer, inner] = [await column.boundingBox(limit), await stop.boundingBox(limit)]
   expect(outer?.width).toBe(320)
   expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual((outer?.x ?? 0) + 320)
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
+test('the narrow inspector is 390 pixels wide, puts Add component below the select, and needs no horizontal scroll', async ({
+  page,
+}) => {
+  const column = page.getByTestId('components-structure-light').getByTestId('inspector-structure-narrow')
+  const limit = { timeout: SPECIMEN_MS }
+  expect((await column.boundingBox(limit))?.width).toBe(390)
+  const select = await column.getByRole('combobox', { name: 'Component type' }).boundingBox(limit)
+  const add = await column.getByRole('button', { name: 'Add component' }).boundingBox(limit)
+  expect(add?.y ?? 0).toBeGreaterThanOrEqual((select?.y ?? 0) + (select?.height ?? 0))
+  const frame = await column.boundingBox(limit)
+  const removes = await column.locator('[data-remove-entity], [data-remove-component]').all()
+  expect(removes).toHaveLength(3)
+  for (const remove of removes) {
+    await expect(remove).toBeVisible(limit)
+    const box = await remove.boundingBox(limit)
+    expect(box?.x ?? 0).toBeGreaterThanOrEqual(frame?.x ?? 0)
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((frame?.x ?? 0) + (frame?.width ?? 0))
+  }
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
+test('the narrow remove check is 390 pixels wide and needs no horizontal scroll', async ({ page }) => {
+  const column = page.getByTestId('components-structure-light').getByTestId('remove-check-narrow')
+  const limit = { timeout: SPECIMEN_MS }
+  expect((await column.boundingBox(limit))?.width).toBe(390)
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
@@ -989,7 +1018,7 @@ test.describe('components section', only(IN_TEST), () => {
         return { color, backgroundColor }
       })
       expect(style).toEqual({
-        color: theme === 'light' ? 'rgb(198, 40, 40)' : 'rgb(242, 102, 106)',
+        color: theme === 'light' ? 'rgb(198, 40, 40)' : 'rgb(244, 115, 119)',
         backgroundColor: GROUND[theme],
       })
     })
@@ -1066,7 +1095,7 @@ const tabTo = async (page: Page, scope: Locator, target: Locator) => {
   throw new Error('The Tab key did not reach the target')
 }
 
-const DANGER_TEXT = { light: 'rgb(198, 40, 40)', dark: 'rgb(242, 102, 106)' }
+const DANGER_TEXT = { light: 'rgb(198, 40, 40)', dark: 'rgb(244, 115, 119)' }
 const MAKER_TEXT = { light: 'rgb(158, 91, 12)', dark: 'rgb(242, 169, 59)' }
 const CONTROL_BORDER = { light: 'rgb(133, 133, 154)', dark: 'rgb(107, 107, 136)' }
 
@@ -2131,6 +2160,23 @@ test.describe('menu', only('components-menu'), () => {
       await expect(menu).toHaveCount(0, { timeout: MENU_MS })
       await expect(target(page)).toBeFocused({ timeout: MENU_MS })
       await expect(line(page)).toHaveText('Last choice: Remove', { timeout: MENU_MS })
+    })
+
+    test(`${theme}: type-ahead skips a disabled item`, async ({ page }) => {
+      await center(page)
+      await target(page).focus()
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('d')
+      await settle(page)
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('r')
+      await expect(item(menu, 'Replace')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('Enter')
+      await expect(menu).toHaveCount(0, { timeout: MENU_MS })
+      await expect(line(page)).toHaveText('Last choice: Replace', { timeout: MENU_MS })
     })
 
     test(`${theme}: the menu key opens the menu`, async ({ page }) => {

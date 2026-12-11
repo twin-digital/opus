@@ -24,6 +24,7 @@ export const E2E_SERVERS = [
   'stage-keys',
   'packages',
   'agent-packages',
+  'session-errors',
   'secrets',
   'project-views',
   'tasks',

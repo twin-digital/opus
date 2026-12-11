@@ -54,6 +54,7 @@ describe('workbenchOptions', () => {
       viewTypes: false,
       writeViews: true,
       cacheDir: join('/p', '.wishem', 'vite'),
+      sessions: join('/p', '.wishem', 'sessions'),
       serveFolders: [root, '/p'],
     })
   })

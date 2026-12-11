@@ -841,7 +841,11 @@ export const FieldRow = ({
           )}
         </div>
         {reference?.problem !== undefined && (typeof draft !== 'string' || draft === value) && (
-          <p id={`${id}-problem`} className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
+          <p
+            id={`${id}-problem`}
+            data-shown-error=''
+            className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'
+          >
             {reference.problem}
           </p>
         )}

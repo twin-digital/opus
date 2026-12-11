@@ -55,6 +55,7 @@ const servers = [
   server('stage-keys'),
   server('packages'),
   server('agent-packages'),
+  server('session-errors'),
   server('secrets'),
   server('project-views'),
   server('problems'),
@@ -313,6 +314,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'session-errors',
+      testMatch: 'session-errors.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('session-errors'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'secrets',
       testMatch: ['secrets.guide.spec.ts', 'link-retry.spec.ts'],
       use: {
@@ -445,6 +455,15 @@ const config = defineConfig({
     {
       name: 'order',
       testMatch: 'order-enabled.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'structure',
+      testMatch: 'structure.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('run'),
