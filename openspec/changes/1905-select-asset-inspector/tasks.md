@@ -57,8 +57,8 @@ Files: `workbench-app`: `tests/asset-select.guide.spec.ts` (new), `tests/fixture
 Interfaces: consumes the panel of Task 4 and the server mode `--asset-list` of `scripts/e2e-server.ts`.
 
 - [x] 5.1 Copy the fixture `hero.png`. Add the name and the project (D7). Write `tests/asset-select.guide.spec.ts` with steps 1 to 8 of "The test guide": its own server on the port of `e2eUrl('asset-select')`, SIGTERM and a kill of the process group in a `finally`, a limit for each wait, and `test.setTimeout` as the sum of the limits plus 20 % in a comment. Read the record with the helpers of `tests/read-live.ts` or `tests/test-link.ts` for step 5.
-- [ ] 5.2 Break the code once on purpose (for example Enter does not call `onSelect`), run `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=asset-select`, and keep the failing line for the report. Restore the code.
-- [ ] 5.3 Run the project `asset-select` 5 times (3 plain, 2 with `under-load.mjs`), and report each result line. When a step of the guide gives a different real result, correct the text of "The test guide" only when the guide text is wrong, and report it.
+- [x] 5.2 Break the code once on purpose (for example Enter does not call `onSelect`), run `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=asset-select`, and keep the failing line for the report. Restore the code.
+- [x] 5.3 Run the project `asset-select` 5 times (3 plain, 2 with `under-load.mjs`), and report each result line. When a step of the guide gives a different real result, correct the text of "The test guide" only when the guide text is wrong, and report it.
 - [x] 5.4 Run typecheck and lint of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Workflow follow-up
