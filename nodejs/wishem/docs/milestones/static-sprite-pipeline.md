@@ -153,7 +153,7 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 1. Select the model `Workbench (tools)`, select the entity `RemoveStrays`, and set its field `target` to `SnapPalette`.
 
-   Result: the task of the snap step fails with `The write through the reference "target" enters a cycle: <id> -> <id> -> <id>.`. The panels show `FAILED` and `CYCLE`, and a line `A chain of tasks makes a cycle`. The terminal shows `warning in state.json: Entity <id> has the field "target" of "SnapPalette", which refers to the component ..., and the component references make a cycle`. The tab `Problems` of the page shows `No problems`.
+   Result: the task of the snap step fails with `The write through the reference "target" enters a cycle: <id> -> <id> -> <id>.`. The panels show `FAILED` and `CYCLE`, and a line `A chain of tasks makes a cycle`. The terminal shows `warning in state.json: Entity <id> has the field "target" of "SnapPalette", which refers to the component ..., and the component references make a cycle`. The tab `Problems` of the page shows one error row, `The task of the workbench script <script> failed: The write through the reference "target" enters a cycle: <id> -> <id> -> <id>.`.
 
    The `target` of `SelectBest` cannot make this cycle: its list offers only an image component of an asset (its requirement). Use a step that pushes a list.
 
@@ -194,7 +194,7 @@ PixelLab gives a transparent background when the request sets `no_background` to
 
 ## Faults of the test
 
-- The tab `Problems` does not show the warning of a cycle in the workbench model (step 7). The terminal and the panels show it. The writer did not make an issue: the case is in step 7.
+- The tab `Problems` shows the failed task of step 7, and does not show the warning of the workbench model about the cycle. The terminal shows the warning. The writer did not make an issue: the case is in step 7.
 - The writer did not run these cases with the real service: an empty list (each image dropped). The select step fails with `No image to select: the list has no image that is not dropped.` and the target keeps its last image. The automatic tests cover it.
 
 ## What the milestone did not build
