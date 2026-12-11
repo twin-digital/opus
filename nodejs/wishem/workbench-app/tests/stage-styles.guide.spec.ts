@@ -331,7 +331,8 @@ for (const [name, source] of SHOT_VIEWS) {
       // The pointer would show a hover state.
       await page.mouse.move(0, 0)
       await expect(page).toHaveScreenshot('stage-styles-workbench.png', {
-        mask: [stage(page), tick, seconds, page.getByRole('log', { name: 'Conversation' })],
+        // The free room of the stage: the frame height follows the picture.
+        mask: [stage(page).locator('xpath=..'), tick, seconds, page.getByRole('log', { name: 'Conversation' })],
         ...WITHIN,
       })
     })
