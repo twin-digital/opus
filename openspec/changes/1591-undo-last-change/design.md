@@ -203,15 +203,15 @@ Each step is an automated test, except step 4. The results are the results after
 
 ### Step 1: the rule of a step
 
-`lastStep.test.ts`: each rule of D2 gives the expected step or no step.
+`nodejs/wishem/agent/src/changes/last-step.test.ts`: each rule of D2 gives the expected step or no step.
 
 ### Step 2: the runner
 
-`change-undo.test.ts`: with an in-process hub, a hand change gives `last`, `changes/undo` rewinds to `first - 1`, and each refusal of D3 and D4 shows.
+`nodejs/wishem/agent/src/runner/attach.test.ts`: with an in-process hub, a hand change gives `last`, `changes/undo` rewinds to `first - 1`, and each refusal of D3 and D4 shows.
 
 ### Step 3: the workbench
 
-`start.change-undo.guide.test.ts`: a real workbench; a saved image, a code file, and a field of the page each undo to the old content.
+`nodejs/wishem/workbench-app/src/start.change-undo.guide.test.ts`: a real workbench; a saved image, a code file, and a field of the page each undo to the old content.
 
 ### Step 4: the test guide of the milestone
 
