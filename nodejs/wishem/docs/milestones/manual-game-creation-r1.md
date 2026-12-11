@@ -282,6 +282,36 @@ Stop the server with Ctrl+C.
 
    Result: `7 passed` and `3 passed`.
 
+## The live values of the inspector
+
+Start the e2e server on a free port. The server mounts a copy of the sample product and removes it when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --run --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port.
+
+1. Select `Counter, Color`.
+2. Press `Run`. Result: the panel shows `Running: the inspector shows live values.`. In one second the row `count` shows a count that goes up, and the text `Saved value: 0`.
+3. Press `Pause`. Result: the mark says `Paused`. Press `Step`. Result: the count goes up by 1. Press `Step back`. Result: the count goes down by 1.
+4. Set `color` to `#ff0000` and press Enter. Result: the stage shows the new color, and `state.json` holds `#ff0000`.
+5. While the product is paused, press `Keep live value of count`. Result: `state.json` holds the live count, and the text `Saved value` goes away.
+6. Press `Stop`. Result: the mark goes away. The row `count` shows the saved count, and `color` shows `#ff0000`.
+7. With a screen reader, focus the control of `count` during a run. Result: it reads `Live value` and `Saved value: <n>`.
+
+Stop the server with Ctrl+C.
+
+### The live values as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=live-values
+   ```
+
+   Result: not run: UI run. The project has 3 tests.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).
