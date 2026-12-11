@@ -9,6 +9,7 @@ import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sam
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LAYOUT_KEY } from './layout-store.js'
 import { Page, type PageProps } from './Page.js'
 import { createViewFailures } from './view-failures.js'
 import { collectAppViews } from './views.js'
@@ -470,6 +471,166 @@ describe('Page', () => {
       expect(tabs()[1].textContent).toBe('Problems0 errors0 warnings')
       expect(container.textContent).toContain('No problems.')
       list.close()
+    })
+  })
+
+  describe('the fold and the height of the dock', () => {
+    const bothHub = (): Hub => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createWishList(),
+          createProblems(),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+    const drawBoth = () => {
+      draw({ port: bothHub().attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+    }
+    const stored = () => JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as Record<string, unknown>
+    const store = (record: Record<string, unknown>) => {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, ...record }))
+    }
+    const foldButton = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+        /^(Fold|Open) dock$/.test(button.textContent),
+      )
+    const handle = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="Dock height"]')
+    const dockFrame = () =>
+      container.querySelector('[role="tablist"][aria-label="Dock"]')?.closest<HTMLElement>('.border-t')
+    const tab = (name: string) =>
+      Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]')).find((item) =>
+        item.textContent.startsWith(name),
+      )
+    const press = (element: Element | null | undefined, key: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      })
+    }
+
+    beforeEach(() => {
+      const items = new Map<string, string>()
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          items.set(key, value)
+        },
+      })
+    })
+
+    it('writes dockFolded true when Fold dock is pressed', () => {
+      drawBoth()
+      act(() => {
+        foldButton()?.click()
+      })
+      expect(foldButton()?.textContent).toBe('Open dock')
+      expect(stored().dockFolded).toBe(true)
+    })
+
+    it('opens a folded dock with a click on a tab, and selects the tab', () => {
+      store({ dockFolded: true })
+      drawBoth()
+      expect(foldButton()?.textContent).toBe('Open dock')
+      act(() => {
+        tab('Problems')?.click()
+      })
+      expect(foldButton()?.textContent).toBe('Fold dock')
+      expect(tab('Problems')?.getAttribute('aria-selected')).toBe('true')
+      expect(stored().dockFolded).toBe(false)
+    })
+
+    it('keeps the text of the prompt box after a fold and an open', () => {
+      drawBoth()
+      const area = container.querySelector('aside[aria-label="Wishes"] textarea') as HTMLTextAreaElement
+      act(() => {
+        Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set?.call(area, 'abc')
+        area.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      act(() => {
+        foldButton()?.click()
+      })
+      act(() => {
+        foldButton()?.click()
+      })
+      const after = container.querySelector('aside[aria-label="Wishes"] textarea') as HTMLTextAreaElement
+      expect(after).toBe(area)
+      expect(after.value).toBe('abc')
+    })
+
+    it('draws a folded dock at the first draw when dockFolded is stored', () => {
+      store({ dockFolded: true })
+      drawBoth()
+      expect(foldButton()?.getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('draws the handle Dock height above an open dock and no handle for a folded dock', () => {
+      drawBoth()
+      expect(handle()).not.toBeNull()
+      expect(handle()?.compareDocumentPosition(dockFrame() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      act(() => {
+        foldButton()?.click()
+      })
+      expect(handle()).toBeNull()
+    })
+
+    it('sets dockHeight to the current height plus 16 with ArrowUp, in the range', () => {
+      store({ dockHeight: 300 })
+      drawBoth()
+      expect(handle()?.getAttribute('aria-valuenow')).toBe('300')
+      press(handle(), 'ArrowUp')
+      expect(handle()?.getAttribute('aria-valuenow')).toBe('316')
+      expect(stored().dockHeight).toBe(316)
+      expect(dockFrame()?.style.height).toBe('316px')
+    })
+
+    it('starts from the measured height when no dockHeight is set', () => {
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 300 } as DOMRect)
+      try {
+        drawBoth()
+        expect(handle()?.getAttribute('aria-valuenow')).toBe('300')
+        expect(dockFrame()?.style.height).toBe('')
+        press(handle(), 'ArrowUp')
+        expect(stored().dockHeight).toBe(316)
+      } finally {
+        rect.mockRestore()
+      }
+    })
+
+    it('removes dockHeight with a double click on the handle', () => {
+      store({ dockHeight: 200 })
+      drawBoth()
+      act(() => {
+        handle()?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      })
+      expect('dockHeight' in stored()).toBe(false)
+      expect(dockFrame()?.style.height).toBe('')
+    })
+
+    it('gives the clamped height for a stored dockHeight above the range of the window', () => {
+      store({ dockHeight: 5000 })
+      drawBoth()
+      const max = Math.floor(0.7 * window.innerHeight)
+      expect(handle()?.getAttribute('aria-valuenow')).toBe(String(max))
+      expect(handle()?.getAttribute('aria-valuemax')).toBe(String(max))
+      expect(dockFrame()?.style.height).toBe(`${String(max)}px`)
+    })
+
+    it('keeps a set height in the range of a smaller window', () => {
+      store({ dockHeight: 500 })
+      drawBoth()
+      expect(dockFrame()?.style.height).toBe('500px')
+      const before = window.innerHeight
+      try {
+        act(() => {
+          window.innerHeight = 400
+          window.dispatchEvent(new Event('resize'))
+        })
+        expect(dockFrame()?.style.height).toBe('280px')
+      } finally {
+        window.innerHeight = before
+      }
     })
   })
 
@@ -974,6 +1135,186 @@ describe('Page', () => {
         fake(false)
         drawConstructs()
         expect(container.querySelector('main')?.innerHTML).not.toMatch(/\border-[12]\b/)
+      })
+    })
+
+    describe('the panel width and the larger stage', () => {
+      const MAIN = 1400
+      const memory = new Map<string, string>()
+      const stored = () => JSON.parse(memory.get(LAYOUT_KEY) ?? '{}') as Record<string, unknown>
+      const store = (record: Record<string, unknown>) => {
+        memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, ...record }))
+      }
+      const drawWide = (wide: boolean, record: Record<string, unknown> = {}) => {
+        vi.stubGlobal('matchMedia', () => ({
+          matches: wide,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }))
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+          return { width: this.tagName === 'MAIN' ? MAIN : 0, height: 0 } as DOMRect
+        })
+        store(record)
+        draw({ port: constructsHub().attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      }
+      const handle = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="Panel width"]')
+      const run = () => container.querySelector<HTMLElement>('aside[aria-label="Run"]')
+      const column = () => container.querySelector<HTMLElement>('main > div[data-column="left"]')
+      const larger = () =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+          (b) => b.textContent === 'Larger stage',
+        )
+      const press = (element: Element | null | undefined, key: string) => {
+        act(() => {
+          element?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        })
+      }
+
+      beforeEach(() => {
+        memory.clear()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => memory.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            memory.set(key, value)
+          },
+        })
+      })
+      afterEach(() => {
+        vi.restoreAllMocks()
+      })
+
+      it('puts the handle Panel width between the columns with the width of the left column as its value', () => {
+        drawWide(true)
+        expect(column()?.compareDocumentPosition(handle() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(handle()?.compareDocumentPosition(run() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(handle()?.getAttribute('aria-valuenow')).toBe(String(MAIN - 672 - 8))
+        expect(handle()?.getAttribute('aria-valuemin')).toBe('320')
+        expect(handle()?.getAttribute('aria-valuemax')).toBe(String(MAIN - 360))
+      })
+
+      it('makes the run area 672 pixels wide with no panelWidth', () => {
+        drawWide(true)
+        expect(run()?.style.width).toBe('672px')
+      })
+
+      it('sets panelWidth less 16 with ArrowLeft, and gives the rest to the run area', () => {
+        drawWide(true)
+        press(handle(), 'ArrowLeft')
+        expect(stored().panelWidth).toBe(MAIN - 672 - 8 - 16)
+        expect(column()?.style.width).toBe(`${String(MAIN - 672 - 8 - 16)}px`)
+        expect(run()?.style.width).toBe('')
+      })
+
+      it('gives the width of main less 360 with End', () => {
+        drawWide(true)
+        press(handle(), 'End')
+        expect(stored().panelWidth).toBe(MAIN - 360)
+      })
+
+      it('removes panelWidth with a double click', () => {
+        drawWide(true, { panelWidth: 500 })
+        expect(handle()?.getAttribute('aria-valuenow')).toBe('500')
+        act(() => {
+          handle()?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        })
+        expect('panelWidth' in stored()).toBe(false)
+        expect(run()?.style.width).toBe('672px')
+      })
+
+      it('keeps a stored panelWidth in the range of the main width', () => {
+        drawWide(true, { panelWidth: 5000 })
+        expect(handle()?.getAttribute('aria-valuenow')).toBe(String(MAIN - 360))
+      })
+
+      it('hides the left column and the handle with Larger stage, and keeps the column mounted', () => {
+        drawWide(true)
+        const nav = container.querySelector('nav[aria-label="Entities"]')
+        expect(larger()?.getAttribute('aria-pressed')).toBe('false')
+        act(() => {
+          larger()?.click()
+        })
+        expect(larger()?.getAttribute('aria-pressed')).toBe('true')
+        expect(column()?.hidden).toBe(true)
+        expect(handle()).toBeNull()
+        expect(container.querySelector('nav[aria-label="Entities"]')).toBe(nav)
+        expect(run()?.style.width).toBe('')
+        expect(stored().largerStage).toBe(true)
+        act(() => {
+          larger()?.click()
+        })
+        expect(larger()?.getAttribute('aria-pressed')).toBe('false')
+        expect(column()?.hidden).toBe(false)
+        expect(handle()).not.toBeNull()
+      })
+
+      it('puts Larger stage first in the run area', () => {
+        drawWide(true)
+        expect(run()?.querySelector('button')?.textContent).toBe('Larger stage')
+      })
+
+      it('draws no handle and no button below 1200 pixels, and ignores a stored largerStage and panelWidth', () => {
+        drawWide(false, { largerStage: true, panelWidth: 500 })
+        expect(handle()).toBeNull()
+        expect(larger()).toBeUndefined()
+        expect(column()?.hidden).toBe(false)
+        expect(run()?.style.width).toBe('')
+        expect(column()?.style.width).toBe('')
+      })
+    })
+
+    describe('the folds of Packages and Settings', () => {
+      const memory = new Map<string, string>()
+      const drawFolds = () => {
+        const hub = createHub({
+          subsystems: [
+            createStore({ model: { definitions: [definition], entities: state.entities } }),
+            createPackages({
+              files: { 'workbench/package.json': null, 'product/package.json': null, 'pnpm-lock.yaml': null },
+              install: { status: 'installed' },
+              installed: { workbench: {}, product: {} },
+            }),
+          ],
+        })
+        hub.start()
+        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      }
+      const fold = (name: string) =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+          (b) => b.getAttribute('aria-label') === name,
+        )
+
+      beforeEach(() => {
+        memory.clear()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => memory.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            memory.set(key, value)
+          },
+        })
+      })
+
+      it('folds each panel, writes the record, and opens it again', () => {
+        drawFolds()
+        act(() => {
+          fold('Fold Packages')?.click()
+          fold('Fold Settings')?.click()
+        })
+        const record = JSON.parse(memory.get(LAYOUT_KEY) ?? '{}') as Record<string, unknown>
+        expect(record.packagesFolded).toBe(true)
+        expect(record.settingsFolded).toBe(true)
+        expect(fold('Open Packages')?.getAttribute('aria-expanded')).toBe('false')
+        act(() => {
+          fold('Open Settings')?.click()
+        })
+        expect(fold('Fold Settings')).toBeDefined()
+        expect(fold('Open Packages')).toBeDefined()
+      })
+
+      it('draws a stored fold at the first draw', () => {
+        memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, settingsFolded: true }))
+        drawFolds()
+        expect(fold('Open Settings')).toBeDefined()
+        expect(fold('Fold Packages')).toBeDefined()
       })
     })
 

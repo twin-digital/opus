@@ -33,6 +33,14 @@ export interface SettingsPanelProps {
   onRemove: (name: string) => void
   onCancelRemove: () => void
   onConfirmRemove: () => void
+  /**
+   * A folded panel shows only its header. Only with `onFold`. Default false.
+   */
+  folded?: boolean
+  /**
+   * Draws the fold button in the header.
+   */
+  onFold?: (folded: boolean) => void
 }
 
 /**
@@ -54,6 +62,8 @@ export const SettingsPanel = ({
   onRemove,
   onCancelRemove,
   onConfirmRemove,
+  folded,
+  onFold,
 }: SettingsPanelProps) => {
   const ready = status === 'ready'
   const placeholder =
@@ -69,7 +79,7 @@ export const SettingsPanel = ({
       </p>
     : undefined
   return (
-    <Panel title='Settings'>
+    <Panel title='Settings' folded={folded} onFold={onFold}>
       <div role='status' className='text-small break-words text-fg-muted empty:sr-only'>
         {notice}
       </div>

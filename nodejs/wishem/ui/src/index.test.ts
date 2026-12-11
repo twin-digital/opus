@@ -16,6 +16,7 @@ describe('the barrel of @thrashplay/wishem-ui', () => {
         'Quote',
         'Select',
         'Spinner',
+        'Splitter',
         'Table',
         'Tabs',
         'TaskStatus',
