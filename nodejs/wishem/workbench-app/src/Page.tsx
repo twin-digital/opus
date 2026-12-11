@@ -1,13 +1,13 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { PROBLEMS_ID, type Id } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
 import { countProblems } from './components/problem-order.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
-import { ZeroState } from '@thrashplay/wishem-ui'
+import { Splitter, ZeroState } from '@thrashplay/wishem-ui'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { PackagesTool } from './tools/PackagesTool.js'
@@ -20,6 +20,8 @@ import { useProblems } from './tools/problem-sources.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
+import { clampDockHeight } from './layout-store.js'
+import { usePageLayout } from './use-page-layout.js'
 import { useWideLayout } from './use-wide-layout.js'
 
 export interface PageProps {
@@ -147,13 +149,68 @@ interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
   selection: readonly string[]
+  /**
+   * Pixels. No value: the maximum height `--dock-max-height`.
+   */
+  height: number | undefined
+  folded: boolean
+  onHeight: (height: number | undefined) => void
+  onFold: (folded: boolean) => void
+}
+
+/**
+ * The window height in pixels. Follows the `resize` event of the window.
+ */
+const useWindowHeight = (): number => {
+  const [height, setHeight] = useState(() => window.innerHeight)
+  useEffect(() => {
+    const update = () => {
+      setHeight(window.innerHeight)
+    }
+    update()
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+  return height
+}
+
+/**
+ * The height in pixels of the element of the ref while `active`. Follows its size when the browser has
+ * `ResizeObserver`.
+ */
+const useMeasuredHeight = (ref: RefObject<HTMLElement | null>, active: boolean): number => {
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || !active) {
+      return
+    }
+    const update = () => {
+      setHeight(Math.round(element.getBoundingClientRect().height))
+    }
+    update()
+    if (typeof ResizeObserver !== 'function') {
+      return
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [ref, active])
+  return height
 }
 
 /**
  * The dock: the tab `Wishes` when the port reads a part `agent`, and the tab `Problems` when it reads a part
  * `problems`. With neither part, no dock. The selected tab is state of the page; the first tab is selected at the load.
+ * While the dock is open, the handle `Dock height` is above it.
  */
-const BottomDock = ({ port, input, selection }: BottomDockProps) => {
+const BottomDock = ({ port, input, selection, height, folded, onHeight, onFold }: BottomDockProps) => {
+  const frame = useRef<HTMLDivElement>(null)
+  const windowHeight = useWindowHeight()
   const hasAgent = usePart(port, 'agent') !== undefined
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
   const problems = useProblems(port)
@@ -173,17 +230,47 @@ const BottomDock = ({ port, input, selection }: BottomDockProps) => {
       ]
     : []),
   ]
+  const measured = useMeasuredHeight(frame, height === undefined && !folded && tabs.length > 0)
   if (tabs.length === 0) {
     return null
   }
   const selected = tabs.some((item) => item.id === tab) ? tab : tabs[0].id
-  return <Dock tabs={tabs} selected={selected} onSelect={setTab} />
+  const clamped = clampDockHeight(height ?? measured, windowHeight)
+  return (
+    <>
+      {!folded && (
+        <Splitter
+          label='Dock height'
+          orientation='horizontal'
+          direction={-1}
+          value={clamped}
+          min={clampDockHeight(0, windowHeight)}
+          max={clampDockHeight(Infinity, windowHeight)}
+          onChange={onHeight}
+          onReset={() => {
+            onHeight(undefined)
+          }}
+        />
+      )}
+      <div ref={frame} className='shrink-0'>
+        <Dock
+          tabs={tabs}
+          selected={selected}
+          onSelect={setTab}
+          folded={folded}
+          onFold={onFold}
+          {...(height === undefined ? {} : { height: clamped })}
+        />
+      </div>
+    </>
+  )
 }
 
 /**
  * One column: the pictures of the views, the main area, then the dock.
  */
 export const Page = ({ port, input, views, productViews }: PageProps) => {
+  const [layout, setLayout] = usePageLayout()
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
   const root = useRef<HTMLDivElement>(null)
@@ -225,7 +312,21 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           <ZeroState label='Workbench' message='Nothing to show yet.' />
         </main>
       }
-      {port && <BottomDock port={port} input={input} selection={selection} />}
+      {port && (
+        <BottomDock
+          port={port}
+          input={input}
+          selection={selection}
+          height={layout.dockHeight}
+          folded={layout.dockFolded}
+          onHeight={(dockHeight) => {
+            setLayout({ dockHeight })
+          }}
+          onFold={(dockFolded) => {
+            setLayout({ dockFolded })
+          }}
+        />
+      )}
     </div>
   )
 }

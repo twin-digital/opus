@@ -1,11 +1,34 @@
 import { Splitter } from '@thrashplay/wishem-ui'
+import { Dock, type DockTab } from '../../../components/Dock.js'
+import { ProblemCounts } from '../../../components/ProblemCounts.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 
 const noop = () => undefined
 
+const dockTabs: DockTab[] = [
+  { id: 'wishes', label: 'Wishes', panel: <p className='text-ui text-fg-muted'>No wishes yet.</p> },
+  {
+    id: 'problems',
+    label: 'Problems',
+    after: <ProblemCounts errors={1} warnings={0} />,
+    panel: <p className='text-ui text-fg-muted'>One problem.</p>,
+  },
+]
+
+const dockOf = (extra: { folded?: boolean; height?: number }) => (
+  <Dock
+    tabs={dockTabs}
+    selected='wishes'
+    onSelect={noop}
+    folded={extra.folded ?? false}
+    onFold={noop}
+    {...(extra.height === undefined ? {} : { height: extra.height })}
+  />
+)
+
 /**
- * The vertical and the horizontal splitter, and the hover and focus states.
+ * The vertical and the horizontal splitter with the hover and focus states, and the folded, the set height, and the handle of the dock.
  */
 export const LayoutSpecimens = () => (
   <div className='grid items-start gap-4 min-[900px]:grid-cols-2'>
@@ -72,6 +95,24 @@ export const LayoutSpecimens = () => (
           <div className='h-10 rounded-sm bg-surface' />
         </div>
       </Forced>
+    </Specimen>
+    <Specimen label='Dock, folded'>{dockOf({ folded: true })}</Specimen>
+    <Specimen label='Dock, set height'>{dockOf({ height: 200 })}</Specimen>
+    <Specimen label='Dock handle'>
+      <div data-testid='dock-handle'>
+        <div className='h-10 bg-surface' />
+        <Splitter
+          label='Dock height'
+          orientation='horizontal'
+          direction={-1}
+          value={200}
+          min={120}
+          max={630}
+          onChange={noop}
+          onReset={noop}
+        />
+        {dockOf({ height: 160 })}
+      </div>
     </Specimen>
   </div>
 )

@@ -1567,6 +1567,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, no line and no thing',
     'Problems, more than the limit',
     'Dock, problems tab',
+    'Dock, folded with problems',
     'Dock, narrow',
   ] as const
 
@@ -1574,7 +1575,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the seven specimens show`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1829,7 +1830,7 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the seven specimens show`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
