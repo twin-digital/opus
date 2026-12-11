@@ -374,6 +374,8 @@ for (const { width, height } of SIZES) {
           await page.mouse.move(0, 0)
           await expect(page).toHaveScreenshot(
             `layout-${String(width)}x${String(height)}-${dockState}-${colorScheme}.png`,
+            // The secrets file path has a random folder name.
+            { mask: [page.getByText(/\.e2e-stage-fit-secrets-/)] },
           )
           const results = await new AxeBuilder({ page })
             .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
