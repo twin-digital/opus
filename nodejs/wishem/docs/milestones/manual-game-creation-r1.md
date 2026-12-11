@@ -184,6 +184,35 @@ Stop the workbench with Ctrl+C.
 
     Result: `1 passed`.
 
+## Keys of the run controls
+
+Start the e2e server on a free port. The server makes its own folders and removes them when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --run-keys --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port.
+
+1. Press Ctrl+P. Result: the status is `Running`. Press Ctrl+P again. Result: the status is `Paused`. No print dialog opens.
+2. Press F10. Result: the tick grows by 1, and no menu of the browser opens. Press Ctrl+F10. Result: the tick goes back by 1.
+3. Send the wish `add the keys of the runner`. Click the stage, press Ctrl+P, and hold the right arrow key. Result: the status is `Running`, and the runner moves. The stage keeps the focus.
+4. Click the wish box. Press Ctrl+P. Result: the status is `Paused`, and the focus stays in the wish box. Press F10. Result: the tick does not change.
+5. Click a free place outside the wish box. Press Ctrl+Shift+P. Result: the status is `Stopped`.
+6. Hold the pointer on each button of the run bar. Result: the tooltip names its key, for example `Step back (Ctrl+F10)`.
+
+Stop the server with Ctrl+C.
+
+### The keys as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=run-keys
+   ```
+
+   Result: `2 passed`.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).
