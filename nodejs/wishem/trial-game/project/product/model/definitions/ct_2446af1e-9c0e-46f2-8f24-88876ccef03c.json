@@ -1,0 +1,32 @@
+{
+  "id": "ct_2446af1e-9c0e-46f2-8f24-88876ccef03c",
+  "label": "Player",
+  "fields": [
+    {
+      "id": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
+      "label": "x",
+      "type": "number"
+    },
+    {
+      "id": "fld_26baf64b-3877-41cf-8a72-edc823f8c7f2",
+      "label": "y",
+      "type": "number"
+    },
+    {
+      "id": "fld_1748d1e3-cc32-4a51-8169-9c2788e805c3",
+      "label": "move",
+      "type": "number"
+    },
+    {
+      "id": "fld_a63a253c-f0a3-44ab-831e-441ebedeb792",
+      "label": "fire",
+      "type": "boolean"
+    },
+    {
+      "id": "fld_4d8b4ebb-027f-4bf9-8bc6-129a59a8c9ae",
+      "label": "image",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    }
+  ]
+}
