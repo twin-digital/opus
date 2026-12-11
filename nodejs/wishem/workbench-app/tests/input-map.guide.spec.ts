@@ -299,7 +299,8 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     await expect(area).not.toContainText('No part of the game takes the keys.')
     await expect(page.locator('body')).toHaveAttribute('data-same-load', 'true')
 
-    // Step 4: the focus look, with the same size.
+    // Step 4: the focus look, with the same size, after the Run area scrolls into view.
+    await area.scrollIntoViewIfNeeded()
     const before = await area.boundingBox()
     await area.click()
     await expect(area).toBeFocused()

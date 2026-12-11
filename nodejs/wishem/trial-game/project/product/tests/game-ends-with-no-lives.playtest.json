@@ -19,14 +19,14 @@
       "set": {
         "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
         "field": "fld_757585f0-585c-4a1a-82a0-65d8b18ab6bf",
-        "value": 110
+        "value": 220
       }
     },
     {
       "set": {
         "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
         "field": "fld_021de436-bdbf-4554-8ad3-67c0a74c58d2",
-        "value": 216
+        "value": 432
       }
     },
     {
@@ -79,7 +79,7 @@
       "step": 7,
       "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
       "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
-      "value": 104
+      "value": 200
     },
     {
       "step": 7,

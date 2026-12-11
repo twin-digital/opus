@@ -11,16 +11,16 @@ import type { Model } from '@thrashplay/wishem-core'
  * The slots of the issue, with the size of each one in pixels.
  */
 const SLOTS: Record<string, [number, number]> = {
-  'player-ship': [16, 16],
-  'enemy-a': [16, 16],
-  'enemy-b': [16, 16],
-  'enemy-c': [16, 16],
-  'player-shot': [2, 8],
-  'enemy-shot': [4, 8],
-  explosion: [16, 16],
-  'shield-block': [8, 8],
-  'lives-icon': [8, 8],
-  background: [224, 256],
+  'player-ship': [48, 48],
+  'enemy-a': [48, 48],
+  'enemy-b': [48, 48],
+  'enemy-c': [48, 48],
+  'player-shot': [4, 16],
+  'enemy-shot': [8, 16],
+  explosion: [48, 48],
+  'shield-block': [16, 16],
+  'lives-icon': [24, 24],
+  background: [448, 512],
 }
 
 let manifest: { slots: SlotAsset[] }
