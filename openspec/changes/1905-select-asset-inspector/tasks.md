@@ -10,7 +10,7 @@ Files: `ui`: `src/components/Thumbnail.tsx`, `src/components/Thumbnail.test.tsx`
 Interfaces: produces `ThumbnailProps.size` (`'small' | 'large'`). Task 3 uses `size='large'`.
 
 - [x] 1.1 Write the tests of `Thumbnail` with `size='large'` in each state and of the default size first, show the failing run, then add the prop. Verify with `heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-ui`.
-- [ ] 1.2 Add the specimens "Thumbnail, large" (loading with `initial='held'`, shown, `no image`, `not shown`) to the group `assets` of the style guide. Run `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --update-snapshots`, then the same with no `--update-snapshots`. Report that only the baselines of the group `assets` changed.
+- [x] 1.2 Add the specimens "Thumbnail, large" (loading with `initial='held'`, shown, `no image`, `not shown`) to the group `assets` of the style guide. Run `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --update-snapshots`, then the same with no `--update-snapshots`. Report that only the baselines of the group `assets` changed.
 - [x] 1.3 Add the changeset (minor of `@thrashplay/wishem-ui`). Run build, typecheck, and lint of `@thrashplay/wishem-ui` with `heavy.mjs`.
 
 ## Task 2: The asset list is a listbox
@@ -21,8 +21,8 @@ Files: `workbench-app`: `src/components/AssetList.tsx`, `src/components/AssetLis
 Interfaces: produces `AssetListProps.selected` and `AssetListProps.onSelect`. Task 4 gives them from `ProductPanel`.
 
 - [x] 2.1 Write the unit tests of `AssetList.test.tsx` of "Tests and fixtures" first (roles, `aria-selected`, the tab stop rule, each key, the ends, a click, no select on a move, no `onSelect`, the focus after the focused option goes away), show the failing run, then change `AssetList.tsx` (D1, D2). Verify with `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/components/AssetList.test.tsx`.
-- [ ] 2.2 Add the specimens "Asset list, selected" (the second of three assets selected) and "Asset list, selected, focus" (the second selected, the third with `Forced state='focus'`). Run the project `style-guide` with `--update-snapshots`, then with no update. Report each changed baseline and why.
-- [ ] 2.3 Run the existing browser tests of the assets section that find an item: `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/asset-list.guide.spec.ts` and the same for `tests/assets-section.limit.guide.spec.ts` and `tests/asset-list.limit.guide.spec.ts`. Update each locator that the listbox changes, run each changed spec 5 times (3 plain, 2 under load), and report each result line.
+- [x] 2.2 Add the specimens "Asset list, selected" (the second of three assets selected) and "Asset list, selected, focus" (the second selected, the third with `Forced state='focus'`). Run the project `style-guide` with `--update-snapshots`, then with no update. Report each changed baseline and why.
+- [x] 2.3 Run the existing browser tests of the assets section that find an item: `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/asset-list.guide.spec.ts` and the same for `tests/assets-section.limit.guide.spec.ts` and `tests/asset-list.limit.guide.spec.ts`. Update each locator that the listbox changes, run each changed spec 5 times (3 plain, 2 under load), and report each result line.
 - [x] 2.4 Add the changeset (minor of `@thrashplay/wishem-workbench-app`: "An asset of the assets section can be selected with the mouse and the keyboard"). Run typecheck and lint of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 3: The inspector of an asset
@@ -34,7 +34,7 @@ Interfaces: consumes `ThumbnailProps.size` (Task 1). Produces `byteEntryOf`, `he
 
 - [x] 3.1 Write the tests of `byteEntryOf` and `headerFacts` (each case of D4 and D6) first, show the failing run, then write them in `assets.ts`.
 - [x] 3.2 Write the tests of `AssetHeader` and of `EntityInspector` with `asset` (the heading, the full ID, the header, `Asset enabled` and its saving and not-saved states, the groups, no callouts) and of the new zero state text first, show the failing run, then write `AssetHeader.tsx` and change `EntityInspector.tsx`. Change each other file with the old zero state text. Verify with `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/components/EntityInspector.test.tsx` and the same for each changed unit test file.
-- [ ] 3.3 Add the specimens "Inspector, an asset" (a PNG of 2 by 2 pixels from a `data:` URL, one use, two fields) and "Inspector, an asset, no image". Run the project `style-guide` with `--update-snapshots`, then with no update, also at the width of 390 pixels that the spec names. Report each changed baseline.
+- [x] 3.3 Add the specimens "Inspector, an asset" (a PNG of 2 by 2 pixels from a `data:` URL, one use, two fields) and "Inspector, an asset, no image". Run the project `style-guide` with `--update-snapshots`, then with no update, also at the width of 390 pixels that the spec names. Report each changed baseline.
 - [x] 3.4 Add the changeset (minor of `@thrashplay/wishem-workbench-app`: "The inspector shows an asset with its picture, media type, size, and uses"). Run typecheck and lint of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 4: One selection in the product panel
@@ -46,7 +46,7 @@ Interfaces: consumes Task 2 (`selected`, `onSelect` of `AssetList`) and Task 3 (
 
 - [x] 4.1 Write the tests of `ProductPanel.test.tsx` of "Tests and fixtures" first (the inspected asset, the key, the label with paths, `set-asset-enabled`, a `set-field` of an asset component), show the failing run, then change `ProductPanel.tsx`.
 - [x] 4.2 Write the tests of `ProductTool.test.tsx` and `ProductTool.assets.test.tsx` first (one selection owner both ways, `onSelection` `[]` for an asset, the select `Model` clears it, a removal clears it and moves the focus to the asset list, a late `product-bytes/add` fills the header, an add of a different hash keeps it, `store/set-asset-enabled` for the workbench). For the removal test, the removed asset differs from each other asset of the model. Show the failing run, then change `ProductTool.tsx` and write `use-byte-entry.ts`. Verify with `heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/tools/ProductTool.test.tsx` and the same for `ProductTool.assets.test.tsx`.
-- [ ] 4.3 Add the specimen "Product panel, asset selected". Run the project `style-guide` with `--update-snapshots`, then with no update. Report each changed baseline.
+- [x] 4.3 Add the specimen "Product panel, asset selected". Run the project `style-guide` with `--update-snapshots`, then with no update. Report each changed baseline.
 - [x] 4.4 Update the README, the architecture document with `render.mjs` and its SVGs, and the designer guide. Add the changeset (minor of `@thrashplay/wishem-workbench-app`: "The product panel holds one selection: an entity or an asset"). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`, in parts of less than 150 seconds.
 
 ## Task 5: The test guide in the browser
