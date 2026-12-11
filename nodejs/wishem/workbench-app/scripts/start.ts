@@ -75,6 +75,7 @@ import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
+import { VIEW_SCOPE, scopeCssText } from '../src/components/stage-scope.ts'
 import { importPlugin } from './import-bytes.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
@@ -424,6 +425,27 @@ const projectStylesPlugin = (folder: string | undefined): Plugin => {
         return undefined
       }
       return `${readFileSync(theme, 'utf8')}\n@source ${JSON.stringify(realOf(folder))};\n`
+    },
+  }
+}
+
+/**
+ * Puts each CSS file of the product views folder in the view scope, so that its rules apply only to the picture.
+ */
+export const viewScopePlugin = (folder: string | undefined): Plugin => {
+  const folders = folder === undefined ? [] : [...new Set([realOf(folder), resolve(folder)])]
+  return {
+    name: 'wishem-view-scope',
+    transform(code, id) {
+      const file = id.split('?')[0] ?? ''
+      if (!file.endsWith('.css')) {
+        return undefined
+      }
+      const real = realOf(file)
+      if (!folders.some((root) => file.startsWith(root + sep) || real.startsWith(root + sep))) {
+        return undefined
+      }
+      return { code: scopeCssText(code, VIEW_SCOPE), map: null }
     },
   }
 }
@@ -1304,6 +1326,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           ...(options.plugins ?? []),
           viewPackagesPlugin(viewPackages, packageRoot, projectViews),
           projectStylesPlugin(projectViews),
+          viewScopePlugin(productViews),
           viewFilesPlugin([views, ...(productViews === undefined ? [] : [productViews])], log),
           viewsListPlugin({
             path: '/@wishem/product-views.json',
