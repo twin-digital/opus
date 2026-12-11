@@ -53,6 +53,68 @@ wishem-driver close [--project <folder>]
 
 `close` stops the workbench, the browser, the browser container, and the session process, removes the session file, prints `close: done`, and ends with exit code 0. When the session process has already ended, `close` removes what is left. `close` is safe to run again.
 
+## Page commands
+
+Each page command needs an open session. When the workbench or the browser has ended, it prints `<command>: the session failed: <reason>` and ends with exit code 1. The session process runs one page command at a time.
+
+### Wish
+
+```
+wishem-driver wish <text> [--project <folder>]
+```
+
+`wish` types the text in the wish box and presses Enter. It prints `wish: sent` and ends with exit code 0 when the in-app agent starts the wish (the button `Stop` shows, or the conversation has a new turn). When the wish box is not enabled, or the page shows a refusal, it prints the text of the page and ends with exit code 1. When the page does not start the wish in 10 s, it prints `wish: the page did not start the wish` and ends with exit code 1.
+
+### Wait-reply
+
+```
+wishem-driver wait-reply [--timeout <s>] [--project <folder>]
+```
+
+`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. At the limit (default 900 s), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2.
+
+### The wish log
+
+Each reply that `wait-reply` prints adds one JSON line to `<project>/.wishem/driver/wishes.jsonl`:
+
+```json
+{ "at": "<ISO time>", "text": "<the last wish>", "seconds": 38, "timedOut": false, "reply": "<the reply>" }
+```
+
+`text` is empty when the session has sent no wish.
+
+### Click
+
+```
+wishem-driver click <label> [--in <name>] [--project <folder>]
+```
+
+`click` presses the one visible button, check box, radio button, tab, link, menu item, or switch whose accessible name is exactly the label. `--in <name>` limits the search to the element `[aria-label="<name>"]`. It then waits until the page has no `[aria-busy="true"]` element (at most 5 s) and prints `click: <label>`. With no match it prints `click: no control has the name "<label>"`. With more than one match it prints `click: <n> controls have the name "<label>"; use --in`. With a control that is not enabled it prints `click: the control "<label>" is not enabled`. Each of these ends with exit code 1.
+
+### Key
+
+```
+wishem-driver key <key> [--hold <ms>] [--project <folder>]
+```
+
+`key` clicks the stage, then presses the key (the key names of Playwright, for example `ArrowLeft` or `Space`). With `--hold`, it keeps the key down for that time. It prints `key: <key>`. When the page has no stage, it prints `key: the page has no stage` and ends with exit code 1.
+
+### Shot
+
+```
+wishem-driver shot <file> [--project <folder>]
+```
+
+`shot` saves a PNG screenshot of the whole page. A relative path is relative to the working folder of the command. It prints `shot: <absolute path>`.
+
+### State
+
+```
+wishem-driver state [--project <folder>]
+```
+
+`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The format is the format of `page-driver.mjs`.
+
 ## Tests
 
 `pnpm test` runs the unit tests. `pnpm test:ui` runs `tests/driver.ui.test.ts`: it starts the browser container, so it needs Docker.

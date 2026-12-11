@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import type { CallResult, Command, SessionFile } from './index.js'
+import { createActions } from './page-actions.js'
 import { freePort } from './ports.js'
 import { readSession, sessionFolder, writeSession } from './session-file.js'
 
@@ -16,11 +17,6 @@ type ActionCommand = Exclude<Command, 'open' | 'close'>
  * the call.
  */
 export type PageActions = Partial<Record<ActionCommand, (page: Page, body: object) => Promise<CallResult>>>
-
-/**
- * The actions of the page host. The commands that no action covers answer `<command>: not implemented`.
- */
-export const ACTIONS: PageActions = {}
 
 const ACTION_COMMANDS: readonly string[] = ['wish', 'wait-reply', 'click', 'key', 'shot', 'state']
 
@@ -333,7 +329,7 @@ export const runPageHost = async (project: string, options: PageHostOptions): Pr
     endpoint = await createEndpoint({
       token: options.token,
       page,
-      actions: ACTIONS,
+      actions: createActions(project),
       failure: () => failure,
       close: () => stop(),
       closed: () => {

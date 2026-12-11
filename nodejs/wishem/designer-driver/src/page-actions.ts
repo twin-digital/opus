@@ -1,0 +1,235 @@
+import { appendFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Locator, Page } from '@playwright/test'
+import type { CallResult, WishLogLine } from './index.js'
+import type { PageActions } from './page-host.js'
+import { formatState, readState } from './page-state.js'
+import { sessionFolder } from './session-file.js'
+
+const LOCATOR_MS = 5000
+const START_MS = 10_000
+const POLL_MS = 1000
+const QUIET_POLLS = 4
+const ROLES = ['button', 'checkbox', 'radio', 'tab', 'link', 'menuitem', 'switch'] as const
+
+const DOCK = 'aside[aria-label="Wishes"]'
+
+const fail = (command: string, message: string): CallResult => ({
+  exitCode: 1,
+  out: '',
+  err: `${command}: ${message}`,
+})
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+export interface ReplyInput {
+  /**
+   * The text of the last wish of the session, or `undefined`.
+   */
+  text: string | undefined
+  reply: string
+  seconds: number
+  limit: number
+  timedOut: boolean
+  now: Date
+}
+
+/**
+ * The output of `wait-reply` and the line of the wish log.
+ */
+export const replyResult = (input: ReplyInput): { result: CallResult; line: WishLogLine } => ({
+  result: {
+    exitCode: input.timedOut ? 2 : 0,
+    out: `${input.reply}\nwait-reply: ${input.timedOut ? `limit ${String(input.limit)}` : String(input.seconds)} s\n`,
+  },
+  line: {
+    at: input.now.toISOString(),
+    text: input.text ?? '',
+    seconds: input.seconds,
+    timedOut: input.timedOut,
+    reply: input.reply,
+  },
+})
+
+/**
+ * The reason that `click` does not press, or `undefined` when the one control is enabled.
+ */
+export const clickProblem = (label: string, matches: { enabled: boolean }[]): string | undefined => {
+  if (matches.length === 0) {
+    return `click: no control has the name "${label}"`
+  }
+  if (matches.length > 1) {
+    return `click: ${String(matches.length)} controls have the name "${label}"; use --in`
+  }
+  return matches[0]?.enabled ? undefined : `click: the control "${label}" is not enabled`
+}
+
+const text = (body: object, key: string): string => {
+  const value = (body as Record<string, unknown>)[key]
+  return typeof value === 'string' ? value : ''
+}
+const number = (body: object, key: string): number | undefined => {
+  const value = (body as Record<string, unknown>)[key]
+  return typeof value === 'number' ? value : undefined
+}
+
+const turnCount = (page: Page) => page.locator(`${DOCK} [aria-label="Conversation"] > *`).count()
+const errorCount = (page: Page) => page.locator(`${DOCK} [data-shown-error]:visible`).count()
+
+const isBusy = async (page: Page): Promise<boolean> =>
+  (await page.locator(DOCK).getByRole('button', { name: 'Stop', exact: true }).count()) > 0 ||
+  (await page.locator(DOCK).getByText('Wishem is working').count()) > 0
+
+const readReply = async (page: Page): Promise<string> => {
+  const turns = page.locator(`${DOCK} [aria-label="Conversation"] > *`)
+  const count = await turns.count()
+  return count === 0 ? 'No wishes yet.' : await turns.nth(count - 1).innerText({ timeout: LOCATOR_MS })
+}
+
+/**
+ * The actions of the page host for one project.
+ */
+export const createActions = (project: string): PageActions => {
+  let lastWish: string | undefined
+
+  const wish = async (page: Page, body: object): Promise<CallResult> => {
+    const wishText = text(body, 'text')
+    const dock = page.locator(DOCK)
+    const box = dock.getByRole('textbox', { name: 'Wish', exact: true })
+    await box.waitFor({ state: 'visible', timeout: LOCATOR_MS })
+    if (await box.isDisabled()) {
+      const id = await box.getAttribute('aria-describedby')
+      const reason = id === null ? '' : ((await page.locator(`[id="${id}"]`).first().textContent()) ?? '').trim()
+      return fail('wish', reason === '' ? 'the wish box is not enabled' : reason)
+    }
+    const turns = await turnCount(page)
+    const errors = await errorCount(page)
+    await box.fill(wishText, { timeout: LOCATOR_MS })
+    await box.press('Enter', { timeout: LOCATOR_MS })
+    lastWish = wishText
+    const started = page
+      .waitForFunction(
+        ({ dockSelector, turnsBefore }) => {
+          const root = document.querySelector(dockSelector)
+          if (root === null) {
+            return false
+          }
+          const stop = [...root.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Stop')
+          const now = root.querySelectorAll('[aria-label="Conversation"] > *').length
+          return stop || now > turnsBefore
+        },
+        { dockSelector: DOCK, turnsBefore: turns },
+        { timeout: START_MS },
+      )
+      .then(() => 'started' as const)
+    const refused = page
+      .waitForFunction(
+        ({ dockSelector, errorsBefore }) =>
+          document.querySelectorAll(`${dockSelector} [data-shown-error]`).length > errorsBefore,
+        { dockSelector: DOCK, errorsBefore: errors },
+        { timeout: START_MS },
+      )
+      .then(() => 'refused' as const)
+    const outcome = await Promise.any([started, refused]).catch(() => 'none' as const)
+    if (outcome === 'started') {
+      return { exitCode: 0, out: 'wish: sent\n' }
+    }
+    if (outcome === 'refused') {
+      const shown = await dock.locator('[data-shown-error]').last().innerText({ timeout: LOCATOR_MS })
+      return fail('wish', shown.trim())
+    }
+    return fail('wish', 'the page did not start the wish')
+  }
+
+  const waitReply = async (page: Page, body: object): Promise<CallResult> => {
+    const limit = number(body, 'timeout') ?? 900
+    const begin = Date.now()
+    let quiet = 0
+    let timedOut = false
+    for (;;) {
+      if (await isBusy(page)) {
+        quiet = 0
+      } else {
+        quiet++
+      }
+      if (quiet >= QUIET_POLLS) {
+        break
+      }
+      if (Date.now() - begin >= limit * 1000) {
+        timedOut = true
+        break
+      }
+      await sleep(POLL_MS)
+    }
+    const reply = await readReply(page)
+    const seconds = Math.round((Date.now() - begin) / 1000)
+    const { result, line } = replyResult({ text: lastWish, reply, seconds, limit, timedOut, now: new Date() })
+    mkdirSync(sessionFolder(project), { recursive: true, mode: 0o700 })
+    appendFileSync(join(sessionFolder(project), 'wishes.jsonl'), `${JSON.stringify(line)}\n`)
+    return result
+  }
+
+  const click = async (page: Page, body: object): Promise<CallResult> => {
+    const label = text(body, 'label')
+    const scopeName = (body as { in?: unknown }).in
+    const scope =
+      typeof scopeName === 'string' ? page.locator(`[aria-label="${scopeName.replaceAll('"', '\\"')}"]`).first() : page
+    const found: { locator: Locator; enabled: boolean }[] = []
+    for (const role of ROLES) {
+      const all = scope.getByRole(role, { name: label, exact: true })
+      const count = await all.count()
+      for (let index = 0; index < count; index++) {
+        const locator = all.nth(index)
+        if (await locator.isVisible()) {
+          const disabled = (await locator.getAttribute('aria-disabled')) === 'true' || (await locator.isDisabled())
+          found.push({ locator, enabled: !disabled })
+        }
+      }
+    }
+    const problem = clickProblem(label, found)
+    if (problem !== undefined) {
+      return { exitCode: 1, out: '', err: problem }
+    }
+    await found[0]?.locator.click({ timeout: LOCATOR_MS })
+    await page
+      .waitForFunction(() => document.querySelector('[aria-busy="true"]') === null, undefined, {
+        timeout: LOCATOR_MS,
+      })
+      .catch(() => undefined)
+    return { exitCode: 0, out: `click: ${label}\n` }
+  }
+
+  const key = async (page: Page, body: object): Promise<CallResult> => {
+    const name = text(body, 'key')
+    const hold = number(body, 'hold')
+    const stage = page.locator('section[aria-label="Stage"]').first()
+    if ((await stage.count()) === 0) {
+      return fail('key', 'the page has no stage')
+    }
+    await stage.click({ timeout: LOCATOR_MS })
+    if (hold === undefined) {
+      await page.keyboard.press(name)
+    } else {
+      await page.keyboard.down(name)
+      await sleep(hold)
+      await page.keyboard.up(name)
+    }
+    return { exitCode: 0, out: `key: ${name}\n` }
+  }
+
+  const shot = async (page: Page, body: object): Promise<CallResult> => {
+    const file = text(body, 'file')
+    await page.screenshot({ path: file, fullPage: true })
+    return { exitCode: 0, out: `shot: ${file}\n` }
+  }
+
+  const state = async (page: Page): Promise<CallResult> => ({
+    exitCode: 0,
+    out: `${formatState(await readState(page))}\n`,
+  })
+
+  return { wish, 'wait-reply': waitReply, click, key, shot, state }
+}
