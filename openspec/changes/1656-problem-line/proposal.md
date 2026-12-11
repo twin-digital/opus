@@ -28,6 +28,7 @@ None.
 ### Modified Capabilities
 
 - `wishem/host-nodejs/model-folder`: a problem of an entity as a whole has the line of the start of the entity; the terminal line names the line and the column; the location of the problems has a limit of time.
+- `wishem/host-nodejs/cli`: the terminal line of a parse failure names the line and the column.
 - `wishem/core/model`: the problem of two entities or two assets with one ID has the path of the second owner.
 
 ## Impact

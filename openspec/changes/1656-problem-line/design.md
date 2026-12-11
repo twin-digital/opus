@@ -60,11 +60,12 @@ A new test `host-nodejs/src/read-model-folder.timing.test.ts` makes a model fold
 
 - "The read" is `readModelFolder`, `validateModel`, and `withSource`: the work of the storage before #1636.
 - "The read with the location" is the read and then `locateProblems`.
-- The test runs each form 3 times to warm up, and then 15 times, one form after the other. It takes the shortest time of each form. The shortest time is the least sensitive to the load of the machine.
-- It expects that the shortest read with the location is no more than 1.2 times the shortest read. It also expects that the located problem has the line of `"ten"`.
+- The test runs the two forms in turn (the read, the read with the location, the read, ...): 3 times each to warm up, then 15 times each. It takes the shortest time of each form. The shortest time is the least sensitive to the load of the machine.
+- When `process.env.WISHEM_TIMING === '1'`, it expects that the shortest read with the location is no more than 1.2 times the shortest read (the limit of AC 5). Otherwise (the normal `test` task, CI) it expects no more than 2.0 times. In both cases it expects that the located problem has the line and the column of `"ten"`.
 - The test prints the two times and the ratio with `console.info`, so a run gives the numbers for the "Numbers" section below.
+- The command of the limit of AC 5: `node nodejs/wishem/docs/flow-scripts/heavy.mjs env WISHEM_TIMING=1 pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/read-model-folder.timing.test.ts`.
 
-Alternative: a script outside the tests. Rejected: a test keeps the limit of AC 5 true for later changes.
+Alternative: a script outside the tests. Rejected: the test keeps the limit true for later changes. Alternative: the limit 1.2 in each CI run. Rejected: CI runs up to 8 vitest workers in parallel, and a short spike in one form gives a false failure that blocks unrelated merges.
 
 #### Numbers
 
@@ -130,14 +131,15 @@ The texts of the messages are the texts of `validateModel` on `main`. The tests 
 
 ## Package Impact
 
-| Package                            | Published | Bump  | Why                                                                    |
-| ---------------------------------- | --------- | ----- | ---------------------------------------------------------------------- |
-| `@thrashplay/wishem-core`          | private   | patch | the path of a duplicate owner ID; the doc comment of `Problem.line`    |
-| `@thrashplay/wishem-host-nodejs`   | private   | minor | the terminal line with the line, the parse failure message, the timing |
-| `@thrashplay/wishem-command`       | private   | patch | `wishem` prints the line of a parse failure (through `formatProblem`)  |
-| `@thrashplay/wishem-product-build` | private   | patch | the build prints the line of a parse failure (through `formatProblem`) |
-| `@thrashplay/wishem-workbench-app` | private   | patch | the start script prints the line (through `formatProblem`)             |
-| Each dependent that the gate finds | private   | patch | a dependency bump                                                      |
+| Package                              | Published | Bump  | Why                                                                        |
+| ------------------------------------ | --------- | ----- | -------------------------------------------------------------------------- |
+| `@thrashplay/wishem-core`            | private   | patch | the path of a duplicate owner ID; the doc comment of `Problem.line`        |
+| `@thrashplay/wishem-host-nodejs`     | private   | minor | the terminal line with the line, the parse failure message, the timing     |
+| `@thrashplay/wishem-command`         | private   | patch | `wishem` prints the line of a parse failure (through `formatProblem`)      |
+| `@thrashplay/wishem-product-build`   | private   | patch | the build prints the line of a parse failure (through `formatProblem`)     |
+| `@thrashplay/wishem-workbench-app`   | private   | patch | the start script prints the line (through `formatProblem`)                 |
+| `@thrashplay/wishem-three-renderers` | private   | patch | the error of the sample construct names the line (through `formatProblem`) |
+| Each dependent that the gate finds   | private   | patch | a dependency bump                                                          |
 
 Each task adds its own changeset for the packages that it changes.
 
@@ -145,25 +147,27 @@ Each task adds its own changeset for the packages that it changes.
 
 - A test of a line counts the line in the text that the test writes: it finds the line of the value with `text.split('\n').findIndex(...) + 1`, or it builds the text so that the value is on a known line (14, 6, 20). It does not use a line number from a fixture that another test can change.
 - A test of a terminal line takes the message from `validateModel` or from the problem, and checks the full line.
-- The timing test (D5) uses the shortest time, not the mean. Its limit is the limit of AC 5. It has a timeout of at least 3 times its expected time.
-- Each new or changed test with real files runs 3 times; the report gives each result line.
+- The timing test (D5) uses the shortest time, not the mean. Its expected time is at most 5 s (36 timed reads of 2 MB and the write of the file). It sets `{ timeout: 20_000 }`. When the slowest of its 5 runs takes more than 6.5 s, the implementer sets the timeout to 3 times that run, rounded up to the next 10 s, and records it in "Numbers". The file of 2 MB is written in `beforeAll` and the temporary folder is removed in `afterAll`.
+- Each wait of a storage test for `onProblems` has its own limit of 5 000 ms, less than the test timeout of 20 000 ms. The test closes the storage and removes its folder in `afterEach`, on a pass and on a failure. No fixed wait (`no-fixed-wait`).
+- Each new or changed test with real files or processes runs 5 times: 3 times plain and 2 times with `under-load.mjs`, each through `heavy.mjs`. The report gives the result line of each run.
 - A test that was written after its code is broken once on purpose, and the report gives the failing run.
 
 ## The test guide
 
-The guide is `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, section "The problems panel". Task 5 changes it:
+The guide is `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, section "The problems panel". Task 5 changes it. The expected results below are the results after this change; the implementer runs each changed step on the branch of the change and copies the line and the column of the run:
 
 - Step 11: the terminal line is `wishem: problem in <folder>/product/state.json:18:5: the text is not valid JSON`.
 - Step 13: add the terminal line `wishem: problem in <folder>/product/state.json:12:57: ` and the message.
-- Step 14: add the terminal line of `definitions/coin.json` with `4:92`.
+- Step 14: add the terminal lines of `definitions/coin.json` with `4:92` and of `state.json` with `27:57`.
+- Line 99: change to `The terminal shows the same problems, each with the file, the line, and the column.`
 - A new step after step 16: give the second entity of `state.json` the ID of the first entity. Result: one row `ERROR` with the line and the column of the `{` of the second entity, the thing of the second entity, and the terminal line with the same line and column. The implementer reads the line from the fixture file.
-- "The problems panel as a program": a new step that runs the storage tests of Task 3 and the timing test of Task 4, with the result line of each.
+- "The problems panel as a program": a new step that runs the storage tests of Task 3 and the timing test of Task 4, with the result line of each. The timing test runs with the command of the limit of AC 5 (D5).
 
 The steps after the new step get new numbers. The implementer looks for each reference to a step number of this section in `nodejs/wishem/` and changes it. `workbench-app/tests/problems.guide.spec.ts` names the steps of the change `1636-problems-panel`, not of this guide, so it does not change.
 
 ## Risks / Trade-offs
 
-- [The timing test fails on a machine under load] → The shortest of 15 runs is robust to load. A failure under `under-load.mjs` with a ratio near 1.2 is a finding for the report, not a reason to change the limit.
+- [The timing test fails on a machine under load] → The two forms run in turn and the test takes the shortest of 15 runs of each. CI asserts 2.0, not 1.2. The limit 1.2 runs only with `WISHEM_TIMING=1` (Task 4 and the test guide). A failure of 1.2 in a plain run is a fault of the change, not a reason to change the limit.
 - [The walker of D6 gives a different place than `parseTree`] → The tests of `locate-json.ts` compare it with `parseTree` and `findNodeAtLocation` on texts with escaped keys, nested arrays, a missing path, and a path that ends in a primitive.
 - [A consumer uses `[key, index, 'id']` of the duplicate owner ID] → A search on `main` finds none in `workbench-app` and `ui`. The change `1640-go-to-problem` uses the thing, not the path.
 - [Other tools parse the terminal line] → The terminal lines are for people. No test outside the listed packages expects `(line N)`.
