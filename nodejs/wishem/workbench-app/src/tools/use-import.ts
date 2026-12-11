@@ -34,7 +34,7 @@ export const useImport = (
   useEffect(() => {
     const created = createImportQueue({
       precheck: () => {
-        target.current = importTarget(definitionsRef.current)
+        target.current = importTarget(definitionsRef.current, 'image/png')
         if (!target.current) {
           return NO_TARGET
         }
