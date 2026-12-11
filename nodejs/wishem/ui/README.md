@@ -16,7 +16,7 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `MenuButton`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `MenuButton`, `Panel`, `Quote`, `Select`, `Spinner`, `Splitter`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
 
 ## Callout
 
@@ -57,6 +57,28 @@ Type-ahead, the arrow keys, Home, and End skip a disabled item.
 Enter, Space, or Down Arrow on the button opens the menu and highlights the first item that is not disabled. The arrow keys, Home, and End move the highlight and skip a disabled item. Escape closes the menu with no choice. After a close, the button has the focus.
 
 `onSelect` runs with the ID of a chosen item. An item with `href` is a link: the web browser opens it, and `onSelect` is not called. `open` holds the menu open with no interaction, for the style guide. The menu is drawn in the nearest `ThemeScope`.
+
+## Panel
+
+With `onFold`, the header of `Panel` starts with a quiet button with the name `Fold <title>` or `Open <title>`, `aria-expanded`, and `aria-controls` of the body. `folded` hides the body and the footer. They stay mounted, so a text input keeps its value. With no `onFold`, `Panel` ignores `folded` and draws no button.
+
+## Splitter
+
+`Splitter` is a focusable `separator` with the name `label`, `orientation`, and the values `value`, `min`, and `max` (`aria-valuetext` is `<value> pixels`). The caller owns the value. `onChange` gets each new value in the range. `onReset` runs for Enter and for a double click.
+
+The arrow keys of the axis change the value by 16, and by 64 with Shift. Home gives `min`, and End gives `max`. `direction` `-1` reverses the keys and the drag: the value grows to the left or up. A drag uses pointer capture and the distance from the start value.
+
+```tsx
+<Splitter
+  label='Panel width'
+  orientation='vertical'
+  value={width}
+  min={320}
+  max={900}
+  onChange={setWidth}
+  onReset={reset}
+/>
+```
 
 ## Table
 
