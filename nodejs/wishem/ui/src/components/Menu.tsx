@@ -91,6 +91,15 @@ const moveOverEnabled = (event: KeyboardEvent<HTMLElement>) => {
   enabled[next]?.focus()
 }
 
+/**
+ * Keeps each key of the open menu from the React ancestors of the menu, except Tab.
+ */
+const keepKeys = (event: KeyboardEvent<HTMLElement>) => {
+  if (event.key !== 'Tab') {
+    event.stopPropagation()
+  }
+}
+
 const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
 
 /**
@@ -98,6 +107,7 @@ const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popu
  * the target opens it. The caller spreads the `MenuTarget` on its own element, so the menu adds no element.
  * A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first, and acts only when
  * `event.defaultPrevented` is false. The menu is drawn in the nearest theme scope.
+ * A key in the open menu does not reach an ancestor of the menu, except Tab.
  */
 export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, children }: MenuProps) => {
   const scope = useThemeScopeElement()
@@ -200,6 +210,7 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
               ref={focusFirstItem}
               aria-label={label}
               onKeyDownCapture={moveOverEnabled}
+              onKeyDown={keepKeys}
               className={menuPopupClass}
               finalFocus={() => {
                 const reason = closeReasonRef.current
