@@ -20,9 +20,9 @@ Read: design.md "Context", D2, "UI", "Tests and fixtures", "The test guide", "Ri
 Files: `ui`: `src/components/Menu.tsx`, `src/components/Menu.test.tsx`, `README.md` (`## Menu`); `workbench-app`: `tests/style-guide.spec.ts` (group `menu`); `.changeset/1985-02-typeahead-skips-disabled.md`
 Interfaces: consumes the popup handlers of Task 1.
 
-- [ ] 2.1 Write the Task 2 cases of "Tests and fixtures" in `Menu.test.tsx` first, show the failing run (the `d` case fails on `main`), then add the type-ahead of D2 to the capture handler in `Menu.tsx`. Verify with `heavy.mjs pnpm --filter @thrashplay/wishem-ui exec vitest run src/components/Menu.test.tsx`.
-- [ ] 2.2 Add the browser test of "Tests and fixtures" to the group `menu` of `style-guide.spec.ts`. Run it with `--grep` 5 times as the head of this file says, and report each result line. No baseline changes.
-- [ ] 2.3 Add one sentence to `## Menu` of `README.md`: type-ahead, the arrow keys, Home, and End skip a disabled item. Add the changeset `1985-02-typeahead-skips-disabled.md` (patch of `@thrashplay/wishem-ui`: "Type-ahead in the menu skips a disabled item"). Run typecheck and lint of `@thrashplay/wishem-ui` and `@thrashplay/wishem-workbench-app` with `heavy.mjs`. Change the TSDoc of `MenuItem.disabled` in `Menu.tsx` to: "Dims the item. A person cannot choose it, and the arrow keys and type-ahead skip it."
+- [x] 2.1 Write the Task 2 cases of "Tests and fixtures" in `Menu.test.tsx` first, show the failing run (the `d` case fails on `main`), then add the type-ahead of D2 to the capture handler in `Menu.tsx`. Verify with `heavy.mjs pnpm --filter @thrashplay/wishem-ui exec vitest run src/components/Menu.test.tsx`.
+- [x] 2.2 Add the browser test of "Tests and fixtures" to the group `menu` of `style-guide.spec.ts`. Run it with `--grep` 5 times as the head of this file says, and report each result line. No baseline changes.
+- [x] 2.3 Add one sentence to `## Menu` of `README.md`: type-ahead, the arrow keys, Home, and End skip a disabled item. Add the changeset `1985-02-typeahead-skips-disabled.md` (patch of `@thrashplay/wishem-ui`: "Type-ahead in the menu skips a disabled item"). Run typecheck and lint of `@thrashplay/wishem-ui` and `@thrashplay/wishem-workbench-app` with `heavy.mjs`. Change the TSDoc of `MenuItem.disabled` in `Menu.tsx` to: "Dims the item. A person cannot choose it, and the arrow keys and type-ahead skip it."
 
 ## Workflow follow-up
 
