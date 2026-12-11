@@ -410,6 +410,29 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
       ).toHaveLength(1)
     })
 
+    it('rewinds a product view, keeps the edit of the views only read, and keeps it after a restart', async () => {
+      await run(withProduct({ writeViews: false }))
+      const hub = await hubOf()
+      const text = edited()
+      const view = readFileSync(join(dirs.pViews, 'Count.tsx'), 'utf8')
+      writeFileSync(join(dirs.views, 'AppBar.tsx'), text)
+      await until(() => syncsOf('store').some((sync) => sync.taken.includes('views/AppBar.tsx')), 'the edit')
+      writeFileSync(join(dirs.pViews, 'Count.tsx'), `${view}\n// edit\n`)
+      await until(() => syncsOf('product').some((sync) => sync.taken.includes('views/Count.tsx')), 'the product edit')
+      const first = hub.record().find((input) => input.source === 'code-files')
+      await rewind((first?.seq ?? 1) - 1)
+      await until(() => syncsOf('product').some((sync) => sync.written.includes('views/Count.tsx')), 'the write')
+      await until(() => lines.some((line) => line.endsWith('is only read, so the state follows its files')), 'the line')
+      expect(readFileSync(join(dirs.pViews, 'Count.tsx'), 'utf8')).toBe(view)
+      expect(readFileSync(join(dirs.views, 'AppBar.tsx'), 'utf8')).toBe(text)
+      expect((await partOf('code'))?.['views/AppBar.tsx']).toBe(text)
+      expect(lines.filter((line) => line.endsWith('is only read, so the state follows its files'))).toHaveLength(1)
+      await workbench?.close()
+      workbench = undefined
+      await run(withProduct({ writeViews: false }))
+      expect((await partOf('code'))?.['views/AppBar.tsx']).toBe(text)
+    })
+
     it('writes the file after the same rewind with the default', async () => {
       await run()
       const hub = await hubOf()
