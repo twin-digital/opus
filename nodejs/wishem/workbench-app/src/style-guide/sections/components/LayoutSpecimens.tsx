@@ -1,4 +1,5 @@
 import { Splitter } from '@thrashplay/wishem-ui'
+import { LargerStageButton } from '../../../components/LargerStageButton.js'
 import { Dock, type DockTab } from '../../../components/Dock.js'
 import { ProblemCounts } from '../../../components/ProblemCounts.js'
 import { Forced } from '../../Forced.js'
@@ -112,6 +113,28 @@ export const LayoutSpecimens = () => (
           onReset={noop}
         />
         {dockOf({ height: 160 })}
+      </div>
+    </Specimen>
+    <Specimen label='Run area handle'>
+      <div data-testid='run-area-handle' className='flex h-24 items-stretch'>
+        <div className='flex-1 bg-surface' />
+        <Splitter
+          label='Panel width'
+          orientation='vertical'
+          value={400}
+          min={320}
+          max={900}
+          onChange={noop}
+          onReset={noop}
+        />
+        <div className='flex flex-1 flex-col border-l border-line p-4'>
+          <LargerStageButton pressed={false} onPress={noop} />
+        </div>
+      </div>
+    </Specimen>
+    <Specimen label='Larger stage, pressed'>
+      <div data-testid='larger-stage-pressed' className='flex flex-col p-4'>
+        <LargerStageButton pressed onPress={noop} />
       </div>
     </Specimen>
   </div>

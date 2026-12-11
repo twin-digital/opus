@@ -1050,6 +1050,186 @@ describe('Page', () => {
       })
     })
 
+    describe('the panel width and the larger stage', () => {
+      const MAIN = 1400
+      const memory = new Map<string, string>()
+      const stored = () => JSON.parse(memory.get(LAYOUT_KEY) ?? '{}') as Record<string, unknown>
+      const store = (record: Record<string, unknown>) => {
+        memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, ...record }))
+      }
+      const drawWide = (wide: boolean, record: Record<string, unknown> = {}) => {
+        vi.stubGlobal('matchMedia', () => ({
+          matches: wide,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }))
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+          return { width: this.tagName === 'MAIN' ? MAIN : 0, height: 0 } as DOMRect
+        })
+        store(record)
+        draw({ port: constructsHub().attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      }
+      const handle = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="Panel width"]')
+      const run = () => container.querySelector<HTMLElement>('aside[aria-label="Run"]')
+      const column = () => container.querySelector<HTMLElement>('main > div[data-column="left"]')
+      const larger = () =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+          (b) => b.textContent === 'Larger stage',
+        )
+      const press = (element: Element | null | undefined, key: string) => {
+        act(() => {
+          element?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        })
+      }
+
+      beforeEach(() => {
+        memory.clear()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => memory.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            memory.set(key, value)
+          },
+        })
+      })
+      afterEach(() => {
+        vi.restoreAllMocks()
+      })
+
+      it('puts the handle Panel width between the columns with the width of the left column as its value', () => {
+        drawWide(true)
+        expect(column()?.compareDocumentPosition(handle() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(handle()?.compareDocumentPosition(run() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(handle()?.getAttribute('aria-valuenow')).toBe(String(MAIN - 672 - 8))
+        expect(handle()?.getAttribute('aria-valuemin')).toBe('320')
+        expect(handle()?.getAttribute('aria-valuemax')).toBe(String(MAIN - 360))
+      })
+
+      it('makes the run area 672 pixels wide with no panelWidth', () => {
+        drawWide(true)
+        expect(run()?.style.width).toBe('672px')
+      })
+
+      it('sets panelWidth less 16 with ArrowLeft, and gives the rest to the run area', () => {
+        drawWide(true)
+        press(handle(), 'ArrowLeft')
+        expect(stored().panelWidth).toBe(MAIN - 672 - 8 - 16)
+        expect(column()?.style.width).toBe(`${String(MAIN - 672 - 8 - 16)}px`)
+        expect(run()?.style.width).toBe('')
+      })
+
+      it('gives the width of main less 360 with End', () => {
+        drawWide(true)
+        press(handle(), 'End')
+        expect(stored().panelWidth).toBe(MAIN - 360)
+      })
+
+      it('removes panelWidth with a double click', () => {
+        drawWide(true, { panelWidth: 500 })
+        expect(handle()?.getAttribute('aria-valuenow')).toBe('500')
+        act(() => {
+          handle()?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        })
+        expect('panelWidth' in stored()).toBe(false)
+        expect(run()?.style.width).toBe('672px')
+      })
+
+      it('keeps a stored panelWidth in the range of the main width', () => {
+        drawWide(true, { panelWidth: 5000 })
+        expect(handle()?.getAttribute('aria-valuenow')).toBe(String(MAIN - 360))
+      })
+
+      it('hides the left column and the handle with Larger stage, and keeps the column mounted', () => {
+        drawWide(true)
+        const nav = container.querySelector('nav[aria-label="Entities"]')
+        expect(larger()?.getAttribute('aria-pressed')).toBe('false')
+        act(() => {
+          larger()?.click()
+        })
+        expect(larger()?.getAttribute('aria-pressed')).toBe('true')
+        expect(column()?.hidden).toBe(true)
+        expect(handle()).toBeNull()
+        expect(container.querySelector('nav[aria-label="Entities"]')).toBe(nav)
+        expect(run()?.style.width).toBe('')
+        expect(stored().largerStage).toBe(true)
+        act(() => {
+          larger()?.click()
+        })
+        expect(larger()?.getAttribute('aria-pressed')).toBe('false')
+        expect(column()?.hidden).toBe(false)
+        expect(handle()).not.toBeNull()
+      })
+
+      it('puts Larger stage first in the run area', () => {
+        drawWide(true)
+        expect(run()?.querySelector('button')?.textContent).toBe('Larger stage')
+      })
+
+      it('draws no handle and no button below 1200 pixels, and ignores a stored largerStage and panelWidth', () => {
+        drawWide(false, { largerStage: true, panelWidth: 500 })
+        expect(handle()).toBeNull()
+        expect(larger()).toBeUndefined()
+        expect(column()?.hidden).toBe(false)
+        expect(run()?.style.width).toBe('')
+        expect(column()?.style.width).toBe('')
+      })
+    })
+
+    describe('the folds of Packages and Settings', () => {
+      const memory = new Map<string, string>()
+      const drawFolds = () => {
+        const hub = createHub({
+          subsystems: [
+            createStore({ model: { definitions: [definition], entities: state.entities } }),
+            createPackages({
+              files: { 'workbench/package.json': null, 'product/package.json': null, 'pnpm-lock.yaml': null },
+              install: { status: 'installed' },
+              installed: { workbench: {}, product: {} },
+            }),
+          ],
+        })
+        hub.start()
+        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      }
+      const fold = (name: string) =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+          (b) => b.getAttribute('aria-label') === name,
+        )
+
+      beforeEach(() => {
+        memory.clear()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => memory.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            memory.set(key, value)
+          },
+        })
+      })
+
+      it('folds each panel, writes the record, and opens it again', () => {
+        drawFolds()
+        act(() => {
+          fold('Fold Packages')?.click()
+          fold('Fold Settings')?.click()
+        })
+        const record = JSON.parse(memory.get(LAYOUT_KEY) ?? '{}') as Record<string, unknown>
+        expect(record.packagesFolded).toBe(true)
+        expect(record.settingsFolded).toBe(true)
+        expect(fold('Open Packages')?.getAttribute('aria-expanded')).toBe('false')
+        act(() => {
+          fold('Open Settings')?.click()
+        })
+        expect(fold('Fold Settings')).toBeDefined()
+        expect(fold('Open Packages')).toBeDefined()
+      })
+
+      it('draws a stored fold at the first draw', () => {
+        memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, settingsFolded: true }))
+        drawFolds()
+        expect(fold('Open Settings')).toBeDefined()
+        expect(fold('Fold Packages')).toBeDefined()
+      })
+    })
+
     it('shows no run area with no part constructs', () => {
       const hub = baseHub()
       draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })

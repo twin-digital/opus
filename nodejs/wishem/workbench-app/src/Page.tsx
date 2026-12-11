@@ -3,6 +3,7 @@ import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-ren
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { PROBLEMS_ID, type Id } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
+import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
@@ -20,7 +21,7 @@ import { useProblems } from './tools/problem-sources.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
-import { clampDockHeight } from './layout-store.js'
+import { clampDockHeight, clampPanelWidth, RUN_AREA_DEFAULT, type PageLayout } from './layout-store.js'
 import { usePageLayout } from './use-page-layout.js'
 import { useWideLayout } from './use-wide-layout.js'
 
@@ -85,18 +86,81 @@ const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: Bel
       )}
     </>
 
+/**
+ * The width of the handle `Panel width` in pixels.
+ */
+const HANDLE_WIDTH = 8
+
 interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
+  layout: PageLayout
+  onLayout: (change: Partial<Omit<PageLayout, 'version'>>) => void
+}
+
+/**
+ * The width in pixels of the element of the ref while `active`. Follows its size when the browser has
+ * `ResizeObserver`, and the `resize` event of the window.
+ */
+const useMeasuredWidth = (ref: RefObject<HTMLElement | null>, active: boolean): number => {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || !active) {
+      return
+    }
+    const update = () => {
+      setWidth(Math.round(element.getBoundingClientRect().width))
+    }
+    update()
+    window.addEventListener('resize', update)
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : undefined
+    observer?.observe(element)
+    return () => {
+      window.removeEventListener('resize', update)
+      observer?.disconnect()
+    }
+  }, [ref, active])
+  return width
 }
 
 /**
  * The product panel, the Packages panel, and the Settings panel, with the run area beside them when the port reads a part `constructs`.
  */
-const Content = ({ port, input, productViews, selection, onSelection, open, onOpen }: ContentProps) => {
+const Content = ({
+  port,
+  input,
+  productViews,
+  selection,
+  onSelection,
+  open,
+  onOpen,
+  layout,
+  onLayout,
+}: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
   const stage = useStageLink('play', constructs?.constructs.play)
   const wide = useWideLayout()
+  const main = useRef<HTMLElement>(null)
+  const mainWidth = useMeasuredWidth(main, hasRun && wide)
+  const folds = (
+    <>
+      <PackagesTool
+        port={port}
+        input={input}
+        folded={layout.packagesFolded}
+        onFold={(packagesFolded) => {
+          onLayout({ packagesFolded })
+        }}
+      />
+      <SettingsTool
+        folded={layout.settingsFolded}
+        onFold={(settingsFolded) => {
+          onLayout({ settingsFolded })
+        }}
+      />
+    </>
+  )
   if (!hasRun) {
     return (
       <main className='min-h-0 flex-1 overflow-y-auto'>
@@ -109,13 +173,22 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
           open={open}
           onOpen={onOpen}
         />
-        <PackagesTool port={port} input={input} />
-        <SettingsTool />
+        {folds}
       </main>
     )
   }
+  const larger = wide && layout.largerStage
+  const widthRange = { min: clampPanelWidth(0, mainWidth), max: clampPanelWidth(Infinity, mainWidth) }
+  const panelValue = clampPanelWidth(layout.panelWidth ?? mainWidth - RUN_AREA_DEFAULT - HANDLE_WIDTH, mainWidth)
+  const setWidth = wide && !larger && layout.panelWidth !== undefined
   const panel = (
-    <div key='panel' className='min-w-0 flex-1 min-[1200px]:overflow-y-auto'>
+    <div
+      key='panel'
+      data-column='left'
+      hidden={larger}
+      {...(setWidth && { style: { width: panelValue } })}
+      className={`min-w-0 min-[1200px]:overflow-y-auto ${setWidth ? 'shrink-0' : 'flex-1'}`}
+    >
       <Below
         port={port}
         input={input}
@@ -125,22 +198,50 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
         open={open}
         onOpen={onOpen}
       />
-      <PackagesTool port={port} input={input} />
-      <SettingsTool />
+      {folds}
     </div>
+  )
+  const fixed = wide && !larger && layout.panelWidth === undefined
+  const handle = wide && !larger && (
+    <Splitter
+      key='handle'
+      label='Panel width'
+      orientation='vertical'
+      value={panelValue}
+      min={widthRange.min}
+      max={Math.max(widthRange.min, widthRange.max)}
+      onChange={(panelWidth) => {
+        onLayout({ panelWidth })
+      }}
+      onReset={() => {
+        onLayout({ panelWidth: undefined })
+      }}
+    />
   )
   const run = (
     <aside
       key='run'
       aria-label='Run'
-      className='flex shrink-0 flex-col border-b border-line p-4 min-[1200px]:w-[672px] min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 min-[1200px]:border-l'
+      {...(fixed && { style: { width: RUN_AREA_DEFAULT } })}
+      className={`flex flex-col border-b border-line p-4 min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 ${wide && !fixed ? 'min-w-0 flex-1' : 'shrink-0'} ${larger ? '' : 'min-[1200px]:border-l'}`}
     >
+      {wide && (
+        <LargerStageButton
+          pressed={layout.largerStage}
+          onPress={(largerStage) => {
+            onLayout({ largerStage })
+          }}
+        />
+      )}
       <RunTool port={port} input={input} productViews={productViews} stage={stage} />
     </aside>
   )
   return (
-    <main className='flex min-h-0 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'>
-      {wide ? [panel, run] : [run, panel]}
+    <main
+      ref={main}
+      className='flex min-h-0 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'
+    >
+      {wide ? [panel, handle, run] : [run, panel]}
     </main>
   )
 }
@@ -307,6 +408,8 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           onSelection={setSelection}
           open={open}
           onOpen={onOpen}
+          layout={layout}
+          onLayout={setLayout}
         />
       : <main className='min-h-0 flex-1 overflow-y-auto'>
           <ZeroState label='Workbench' message='Nothing to show yet.' />
