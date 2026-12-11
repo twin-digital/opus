@@ -8,3 +8,8 @@ T3-I1 | I | missing sprite earned full palette and grid weight in h | fixed | sc
 T3-M1 | M | silhouette Math.max spread can throw RangeError on huge input | deferred | follow-up in the minor log (R-042)
 T4-M1 | M | unwritable --out ends in a stack trace, not one line | deferred | follow-up in the minor log (R-042)
 T4-M2 | M | input.sha256 keyed by basename can lose a hash | deferred | follow-up in the minor log (R-042)
+T5-I1 | I | timeout test flaky under load, 100 ms limit | fixed | limit 1500 ms, stop 300 ms; re-review clean
+T5-M1 | M | scoring runs before the no-pairwise check | deferred | follow-up in the minor log (R-042); Task 6 replaces it
+T5-M2 | M | cleanup assertion reads the wrong folder | deferred | follow-up in the minor log (R-042)
+T5-M3 | M | fake needs dist, no guard in runner test | deferred | follow-up in the minor log (R-042)
+T5-M4 | M | prompt carries more brief fields than the spec | deferred | follow-up in the minor log (R-042)
