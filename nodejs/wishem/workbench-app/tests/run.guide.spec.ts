@@ -161,7 +161,7 @@ test('steps 6, 7: an edit of the model while paused, and a hand edit while runni
   await expect(status).toHaveText('Paused')
   const pausedTick = await tick()
 
-  await page.getByRole('button', { name: /Counter, Color/ }).click()
+  await page.getByRole('button', { name: /^Counter, Color/ }).click()
   const field = page.getByRole('group', { name: 'Counter' }).getByRole('textbox', { name: 'count' })
   await field.fill('100')
   await field.press('Enter')
@@ -204,7 +204,7 @@ test('step 6: a clear of the color while play is paused keeps the count and send
     }
   })
   try {
-    await page.getByRole('button', { name: /Counter, Color/ }).click()
+    await page.getByRole('button', { name: /^Counter, Color/ }).click()
     await page.getByRole('button', { name: 'Clear color', exact: true }).click()
     await expect.poll(() => applied.filter((input) => input.type === 'store/clear-field').length).toBe(1)
     const input = applied.find((recorded) => recorded.type === 'store/clear-field')

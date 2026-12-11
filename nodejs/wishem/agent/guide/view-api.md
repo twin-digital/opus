@@ -49,27 +49,28 @@ Correct each problem of a check, and call `checkView` again. Tell the designer t
 
 A view of the target `workbench` draws with the components of `@thrashplay/wishem-ui`. Each component of the toolkit is in this table:
 
-| Component    | Use                                              | Main props                                   |
-| ------------ | ------------------------------------------------ | -------------------------------------------- |
-| `Panel`      | The root of the view: a box with a heading       | `title`, `headerEnd`, `footer`               |
-| `Field`      | A label above one control, and an error below it | `label`, `error`                             |
-| `TextInput`  | A line of text. With `type='number'`, a number   | the props of `input`, `invalid`              |
-| `TextArea`   | Text of more lines                               | the props of `textarea`, `invalid`           |
-| `Select`     | One choice of a list                             | `options`, `value`, `onChange(value)`        |
-| `Checkbox`   | A value that is on or off, with its own label    | `checked`, `onChange(checked)`, `children`   |
-| `Button`     | An action                                        | `onClick`, `variant`, `loading`, `disabled`  |
-| `TaskStatus` | The status of a task, with `Stop` while it works | `task`, `onStop`                             |
-| `Thumbnail`  | One image from a hash                            | `hash`, `bytesUrl`                           |
-| `Badge`      | A short state                                    | `variant`, `children`                        |
-| `Callout`    | A message with a status                          | `variant`, `title`, `children`               |
-| `Table`      | Rows and columns                                 | `label`, `columns`, `rows`, `empty`          |
-| `Tabs`       | Parts of the view, one at a time                 | `label`, `items`, `selected`, `onSelect`     |
-| `Menu`       | A menu of actions on a right click or Shift+F10  | `label`, `items`, `onSelect(id)`, `children` |
-| `ZeroState`  | The text of a view with no data                  | `label`, `message`                           |
-| `Divider`    | A line between two parts                         | `variant`                                    |
-| `Quote`      | Quoted text                                      | `cite`, `children`                           |
-| `Spinner`    | Work that continues                              | none                                         |
-| `ThemeScope` | Not for a view: the page sets the theme          | `theme`, `children`                          |
+| Component    | Use                                              | Main props                                        |
+| ------------ | ------------------------------------------------ | ------------------------------------------------- |
+| `Panel`      | The root of the view: a box with a heading       | `title`, `headerEnd`, `footer`                    |
+| `Field`      | A label above one control, and an error below it | `label`, `error`                                  |
+| `TextInput`  | A line of text. With `type='number'`, a number   | the props of `input`, `invalid`                   |
+| `TextArea`   | Text of more lines                               | the props of `textarea`, `invalid`                |
+| `Select`     | One choice of a list                             | `options`, `value`, `onChange(value)`             |
+| `Checkbox`   | A value that is on or off, with its own label    | `checked`, `onChange(checked)`, `children`        |
+| `Button`     | An action                                        | `onClick`, `variant`, `loading`, `disabled`       |
+| `TaskStatus` | The status of a task, with `Stop` while it works | `task`, `onStop`                                  |
+| `Thumbnail`  | One image from a hash                            | `hash`, `bytesUrl`                                |
+| `Badge`      | A short state                                    | `variant`, `children`                             |
+| `Callout`    | A message with a status                          | `variant`, `title`, `children`                    |
+| `Table`      | Rows and columns                                 | `label`, `columns`, `rows`, `empty`               |
+| `Tabs`       | Parts of the view, one at a time                 | `label`, `items`, `selected`, `onSelect`          |
+| `Menu`       | A menu of actions on a right click or Shift+F10  | `label`, `items`, `onSelect(id)`, `children`      |
+| `Splitter`   | A handle that sets a size with a drag or keys    | `label`, `value`, `min`, `max`, `onChange(value)` |
+| `ZeroState`  | The text of a view with no data                  | `label`, `message`                                |
+| `Divider`    | A line between two parts                         | `variant`                                         |
+| `Quote`      | Quoted text                                      | `cite`, `children`                                |
+| `Spinner`    | Work that continues                              | none                                              |
+| `ThemeScope` | Not for a view: the page sets the theme          | `theme`, `children`                               |
 
 The rules of a view of the target `workbench`:
 

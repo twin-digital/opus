@@ -1,0 +1,15 @@
+{
+  "componentType": "ct_2446af1e-9c0e-46f2-8f24-88876ccef03c",
+  "event": "player-input",
+  "actions": {
+    "move": {
+      "axis": {
+        "negative": ["ArrowLeft"],
+        "positive": ["ArrowRight"]
+      }
+    },
+    "fire": {
+      "button": ["Space"]
+    }
+  }
+}

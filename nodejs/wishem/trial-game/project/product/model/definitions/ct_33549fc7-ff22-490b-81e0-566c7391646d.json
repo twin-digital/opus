@@ -1,0 +1,32 @@
+{
+  "id": "ct_33549fc7-ff22-490b-81e0-566c7391646d",
+  "label": "Player shot",
+  "fields": [
+    {
+      "id": "fld_0fade169-6dab-4575-8a4a-9e7645d10c5b",
+      "label": "x",
+      "type": "number"
+    },
+    {
+      "id": "fld_b4090f74-5fa8-42cf-8d4e-e764be1093fb",
+      "label": "y",
+      "type": "number"
+    },
+    {
+      "id": "fld_251a21cd-992b-4ae1-8105-375074f378e7",
+      "label": "active",
+      "type": "boolean"
+    },
+    {
+      "id": "fld_4c890bd2-031c-483f-8627-2d900751f7b3",
+      "label": "hit",
+      "type": "string"
+    },
+    {
+      "id": "fld_48819bfa-6483-4cb7-85b4-1e7365b37875",
+      "label": "image",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    }
+  ]
+}

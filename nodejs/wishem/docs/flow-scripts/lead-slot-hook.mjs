@@ -51,8 +51,8 @@ export const decide = (input, slots) => {
   return {
     decision: 'block',
     reason:
-      `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv, R-023, R-029). ` +
-      'Dispatch work into each free slot now (dispatch-check.mjs first). A planner for an issue with no plan and a fixer for red CI are startable work (R-035). If no work can start, write one line in lead.md for each released milestone, in the order of control/milestones.json, with why no work can start; then end the turn.' +
+      `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv). ` +
+      'Dispatch work into each free slot now (dispatch-check.mjs first). Choose the work by R-037. If no work can start, write one line in lead.md for each released milestone, in the order of control/milestones.json, with why no work can start; then end the turn.' +
       `\nA valid brief head:\n${briefHead()}`,
   }
 }

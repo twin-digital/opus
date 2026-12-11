@@ -78,6 +78,37 @@ export const listOutput = (args: readonly string[], env: NodeJS.ProcessEnv, time
 }
 
 /**
+ * The arguments without the first `--`. Playwright ignores the file filters after a `--`.
+ *
+ * @example
+ * withoutSeparator(['test', '--', 'a.spec.ts']) // ['test', 'a.spec.ts']
+ */
+export const withoutSeparator = (argv: readonly string[]): string[] => {
+  const at = argv.indexOf('--')
+  return at === -1 ? [...argv] : [...argv.slice(0, at), ...argv.slice(at + 1)]
+}
+
+/**
+ * Tells if a command has the `--list` option. A `--list` after `--` is a file filter, not an option.
+ */
+export const hasListOption = (argv: readonly string[]): boolean => {
+  const end = argv.indexOf('--')
+  return (end === -1 ? argv : argv.slice(0, end)).includes('--list')
+}
+
+/**
+ * The arguments of a command with the options that list the tests. The options go before the first `--`.
+ *
+ * @example
+ * listArgs(['cli.js', 'test', '--', 'a.spec.ts']) // ['cli.js', 'test', '--list', '--reporter=list', '--', 'a.spec.ts']
+ */
+export const listArgs = (argv: readonly string[]): string[] => {
+  const end = argv.indexOf('--')
+  const at = end === -1 ? argv.length : end
+  return [...argv.slice(0, at), '--list', '--reporter=list', ...argv.slice(at)]
+}
+
+/**
  * Tells if a command selects tests with a shard, a file, a title, or an earlier result. A command in UI mode does not,
  * because it cannot list.
  */
@@ -113,7 +144,7 @@ export const serverNames = (
     return named
   }
   const found = selectsTests(argv) ? list?.() : undefined
-  const listed = found?.length === 0 && !argv.includes('--list') ? undefined : found
+  const listed = found?.length === 0 && !hasListOption(argv) ? undefined : found
   const filters = projectFilters(argv)
   if (listed === undefined && filters.length === 0) {
     return undefined

@@ -45,7 +45,7 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 
 ## The launcher
 
-`bin/wishem.js` checks that Node.js has major version 26 or later, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints five usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
+`bin/wishem.js` checks that Node.js has major version 26 or later, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints six usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
 
 | Subcommand  | What it does                                                                                                                                                                        |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,11 +81,13 @@ The copy of a folder of the workbench holds no file of the code storage: no fold
 
 `newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty`, and a path that is a file (or below a file) gives `wishem: <path> is not a folder, or a part of its path is a file`. Both end with exit code 1. An empty folder is replaced. After a fault, `newProject` removes the staging folder and the parent folders that it made.
 
-`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productScripts` `<project>/product/scripts` (when the folder exists), `productViews` `<project>/product/views/react`, `productTests` `<project>/product/tests`, `scripts` `<project>/workbench/scripts` (when the folder exists), `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. The command makes `product/tests/` when it does not exist. An unknown option or a bad port gives the error line, the five usage lines, and exit code 2. A project of an earlier version has no `workbench/scripts/`: the workbench starts with no script and prints no line of scripts. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
+`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productScripts` `<project>/product/scripts` (when the folder exists), `productViews` `<project>/product/views/react`, `productTests` `<project>/product/tests`, `scripts` `<project>/workbench/scripts` (when the folder exists), `viewTypes: false` (the sidecars of the product views still get their prop maps), `cacheDir` `<project>/.wishem/vite`, `sessions` `<project>/.wishem/sessions`, and `serveFolders` the folder of the installed workbench and the project. The command makes `product/tests/` when it does not exist. An unknown option or a bad port gives the error line, the six usage lines, and exit code 2. A project of an earlier version has no `workbench/scripts/`: the workbench starts with no script and prints no line of scripts. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
 
 ## wishem test
 
 `wishem test [<folder>]` runs each kept play-test of the project in `<folder>`, or in the current folder. It finds the project with `projectPaths`, sets `process.argv` to `test --product <project>/product/model [--product-scripts <project>/product/scripts] --tests <project>/product/tests`, and imports `@thrashplay/wishem-command/cli`, which prints the lines and sets the exit code (see the README of `command`). A folder that is not a project gives the `ProjectError` line and exit code 1. A second folder or an option gives the error line, the usage lines, and exit code 2.
+
+`wishem actions [<folder>] [--session <id>] [--json]` prints the summary of the newest session log in `<project>/.wishem/sessions`, or of the session `<id>`. It finds the project with `projectPaths`, lists the logs with `listSessions` (the IDs sort as text), and prints `formatSummary` of `summarizeSession`, or the summary as JSON with `--json` (`@thrashplay/wishem-host-nodejs/session-log`). `runActions` gives the exit code: `0` for a summary; `1` with one line on stderr for a folder that is not a project, for no session log (`wishem: <project>/.wishem/sessions has no session log. Start the workbench with: wishem workbench`), and for an unknown `--session`; `2` with the error line and the usage for an unknown option or a second folder. A line of the log that is not correct is skipped, and the command prints `wishem: 1 line of the session log is not correct and is skipped` to stderr.
 
 ## Tests
 
@@ -121,7 +123,7 @@ pnpm build --filter "@thrashplay/wishem..."
 pnpm --filter @thrashplay/wishem release-assets
 ```
 
-The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check`, `lint-rules`, and `bench`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
+The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check`, `lint-rules`, `bench`, and `trial-game`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
 
 ## The packages of the code check
 
