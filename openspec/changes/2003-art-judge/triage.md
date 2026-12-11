@@ -1,3 +1,6 @@
 T1-I1 | I | grey PNG of depth 1, 2, 4 bits misread | fixed | readPng unpacks and scales samples; test added, re-review clean
 T1-M1 | M | readPng ignores tRNS colour keys on grey and RGB | deferred | follow-up in the minor log (R-042)
 T1-M2 | M | no test for grey PNG under 8 bits | deferred | follow-up in the minor log (R-042); the T1 fix test covers it
+T2-I1 | I | missing slot failed palette and grid floors too | fixed | only size floor fails; test fixed, re-review clean
+T2-M1 | M | blend tests miss the 1.05 and 0.02 bounds | deferred | follow-up in the minor log (R-042)
+T2-M2 | M | failing run is a missing module, not assertions | deferred | follow-up in the minor log (R-042)

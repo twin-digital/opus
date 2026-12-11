@@ -24,8 +24,8 @@ Read: D3, D4, "Interfaces"; spec wishem/asset-trial/art-judge "The palette floor
 Files: `$PKG/src/measures/floors.ts`, `$PKG/src/measures/floors.test.ts`, `$PKG/src/index.ts`
 Interfaces: consumes the inputs and the test helper of Task 1; produces `paletteMeasure`, `gridMeasure`, `sizeMeasure` (each a pure function of an `Image`, a `Slot`, and the `Brief`, with the floor pass), used by `measure` in Task 3.
 
-- [ ] 2.1 Write failing tests with generated images for each scenario of the three requirements, and these edges: an image with no opaque pixel has the palette share 1; a blend between two opaque neighbours is counted, and the same colour with a transparent neighbour is not; a palette colour between two neighbours is not a blend; `permit.blend` permits the blend count only; a `missing` slot fails the size floor. Verify they fail.
-- [ ] 2.2 Implement D4. Verify the tests of 2.1 pass with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-art-judge test`.
+- [x] 2.1 Write failing tests with generated images for each scenario of the three requirements, and these edges: an image with no opaque pixel has the palette share 1; a blend between two opaque neighbours is counted, and the same colour with a transparent neighbour is not; a palette colour between two neighbours is not a blend; `permit.blend` permits the blend count only; a `missing` slot fails the size floor. Verify they fail.
+- [x] 2.2 Implement D4. Verify the tests of 2.1 pass with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-art-judge test`.
 
 ## Task 3: The other measures and `measure`
 

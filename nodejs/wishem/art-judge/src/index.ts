@@ -4,3 +4,5 @@ export { InputError, LIGHTS, readBrief, readManifest, readSet } from './inputs.j
 export type { Brief, Light, Slot } from './inputs.js'
 export { readPng, writePng } from './png.js'
 export type { Image } from './png.js'
+export { gridMeasure, paletteMeasure, sizeMeasure } from './measures/floors.js'
+export type { GridMeasure, PaletteMeasure, SizeMeasure } from './measures/floors.js'
