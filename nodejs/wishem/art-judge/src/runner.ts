@@ -32,7 +32,24 @@ const claudeArguments = (prompt: string, model: string) => [
   'dontAsk',
   '--strict-mcp-config',
   '--disable-slash-commands',
+  '--safe-mode',
 ]
+
+const killers = new Set<() => void>()
+const pending = new Set<Promise<unknown>>()
+
+/**
+ * Stops each running model process (the whole group) and waits until each temporary folder is removed. Later requests fail at once.
+ */
+let stopped = false
+
+export const stopModelRuns = async (): Promise<void> => {
+  stopped = true
+  for (const kill of killers) {
+    kill()
+  }
+  await Promise.allSettled([...pending])
+}
 
 const execute = (command: readonly string[], args: string[], cwd: string, timeoutMs: number, stopMs: number) =>
   new Promise<string>((resolve, reject) => {
@@ -55,6 +72,10 @@ const execute = (command: readonly string[], args: string[], cwd: string, timeou
         // The group has ended already.
       }
     }
+    const kill = () => {
+      killGroup('SIGKILL')
+    }
+    killers.add(kill)
     const softTimer = setTimeout(() => {
       timedOut = true
       killGroup('SIGTERM')
@@ -63,6 +84,7 @@ const execute = (command: readonly string[], args: string[], cwd: string, timeou
       }, stopMs)
     }, timeoutMs)
     const clear = () => {
+      killers.delete(kill)
       clearTimeout(softTimer)
       clearTimeout(hardTimer)
     }
@@ -101,7 +123,7 @@ const resultOf = (stdout: string): string => {
 
 /**
  * Makes the runner of the Claude command (`claude -p`). Each request runs in a new temporary folder that holds
- * the images as `a.png`, `b.png`, and so on, and the folder is removed at the end. The environment variable
+ * the images as `a.png`, `b.png`, and so on, and the folder is removed at the end. The process runs with `--safe-mode`, so it loads no CLAUDE.md, rules, memory, hooks, or plugins of the user. The environment variable
  * `WISHEM_ART_JUDGE_CLAUDE` replaces the command with one program path.
  */
 export const createClaudeRunner =
@@ -113,11 +135,22 @@ export const createClaudeRunner =
   async ({ prompt, images, model }) => {
     const fromEnvironment = process.env.WISHEM_ART_JUDGE_CLAUDE
     const program = command ?? [fromEnvironment === undefined || fromEnvironment === '' ? 'claude' : fromEnvironment]
+    if (stopped) {
+      throw new Error('stopped')
+    }
     const folder = await mkdtemp(join(tmpdir(), 'claude-'))
+    const work = (async () => {
+      try {
+        await Promise.all(images.map((bytes, index) => writeFile(join(folder, imageName(index)), bytes)))
+        return resultOf(await execute(program, claudeArguments(prompt, model), folder, timeoutMs, stopMs))
+      } finally {
+        await rm(folder, { recursive: true, force: true })
+      }
+    })()
+    pending.add(work)
     try {
-      await Promise.all(images.map((bytes, index) => writeFile(join(folder, imageName(index)), bytes)))
-      return resultOf(await execute(program, claudeArguments(prompt, model), folder, timeoutMs, stopMs))
+      return await work
     } finally {
-      await rm(folder, { recursive: true, force: true })
+      pending.delete(work)
     }
   }

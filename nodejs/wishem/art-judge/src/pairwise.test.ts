@@ -124,12 +124,12 @@ describe('rateAgainstLadder', () => {
     expect(comparisons.every((c) => c.answers[0] === 'a' && c.answers[1] === 'a')).toBe(true)
   })
 
-  it('counts an invalid answer as a tie', async () => {
+  it('counts an invalid answer as a tie and gives no rating when all are invalid', async () => {
     const { comparisons, rating } = await rate(() => Promise.resolve('no idea'), 2)
     expect(comparisons.every((c) => c.score === 0.5 && c.answers[0] === 'invalid' && c.answers[1] === 'invalid')).toBe(
       true,
     )
-    expect(rating).toBeCloseTo(1500, 0)
+    expect(rating).toBeNull()
   })
 
   it('counts a failed run as an invalid answer and keeps its message', async () => {

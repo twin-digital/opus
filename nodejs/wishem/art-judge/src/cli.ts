@@ -14,7 +14,7 @@ import { rateAgainstLadder } from './pairwise.js'
 import { loadPack } from './pack.js'
 import { buildResult, hashFile, writeOutput } from './result.js'
 import type { JudgeResult } from './result.js'
-import { createClaudeRunner } from './runner.js'
+import { createClaudeRunner, stopModelRuns } from './runner.js'
 import { renderSheet } from './sheet.js'
 
 const USAGE = `usage:
@@ -25,6 +25,9 @@ const USAGE = `usage:
   wishem-art-judge compare <old result.json> <new result.json> --health <health.json>`
 
 class UsageError extends Error {}
+class ModelError extends Error {}
+
+const NO_ANSWER = 'no valid answer from the model'
 
 const parse = (argv: string[]) => {
   try {
@@ -120,7 +123,15 @@ const runSet = async (verb: string, values: Values, withModel: boolean) => {
     s,
     pairwise,
   })
+  const unanswered =
+    withModel && result.totals.s === null && (values['no-pairwise'] === true || result.totals.rating === null)
+  if (unanswered && result.s !== null) {
+    result.s.errors.push(NO_ANSWER)
+  }
   await writeOutput(out, result, sheet)
+  if (unanswered) {
+    throw new ModelError(`${NO_ANSWER}. See s.errors in ${join(out, 'result.json')}.`)
+  }
   process.stdout.write(`${summary(result)}\nwrote ${join(out, 'result.json')} and ${join(out, 'sheet.png')}\n`)
 }
 
@@ -225,13 +236,20 @@ const main = async (argv: string[]) => {
   throw new UsageError(positionals.length === 0 ? 'no command' : `unknown command ${positionals.join(' ')}`)
 }
 
+// Ctrl+C and SIGTERM stop the model processes and remove their folders.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void stopModelRuns().finally(() => process.exit(signal === 'SIGINT' ? 130 : 143))
+  })
+}
+
 try {
   await main(process.argv.slice(2))
 } catch (error) {
   if (error instanceof UsageError) {
     process.stderr.write(`wishem-art-judge: ${error.message}\n${USAGE}\n`)
     process.exitCode = 2
-  } else if (error instanceof InputError || error instanceof ClaudeMissingError) {
+  } else if (error instanceof InputError || error instanceof ClaudeMissingError || error instanceof ModelError) {
     process.stderr.write(`${error.message}\n`)
     process.exitCode = 1
   } else {

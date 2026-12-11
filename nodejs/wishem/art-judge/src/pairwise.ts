@@ -76,7 +76,7 @@ const parseAnswer = (text: string): 'a' | 'b' | 'invalid' => {
 /**
  * Compares the sheet of the set with the sheet of each anchor, for each round of `pairRounds`, with the two
  * positions. One answer for the set and one for the anchor is a win (1) or a loss (0). Else the pair is a
- * tie (0.5), also for an invalid answer or a failed run. A failed run puts its message in `errors`.
+ * tie (0.5), also for an invalid answer or a failed run. With no valid answer at all, the rating is `null`. A failed run puts its message in `errors`.
  * `ClaudeMissingError` passes through.
  */
 export const rateAgainstLadder = async ({
@@ -93,7 +93,7 @@ export const rateAgainstLadder = async ({
   sheet: Image
   ladder: Ladder
   slots: readonly Slot[]
-}): Promise<{ rating: number; comparisons: Comparison[]; errors: string[] }> => {
+}): Promise<{ rating: number | null; comparisons: Comparison[]; errors: string[] }> => {
   const errors: string[] = []
   const text = prompt(brief)
   const setBytes = writePng(sheet)
@@ -127,5 +127,6 @@ export const rateAgainstLadder = async ({
       score: comparison.score,
     })),
   )
-  return { rating: round4(rating), comparisons, errors }
+  const answered = comparisons.some((comparison) => comparison.answers.some((answer) => answer !== 'invalid'))
+  return { rating: answered ? round4(rating) : null, comparisons, errors }
 }

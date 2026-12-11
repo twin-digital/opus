@@ -75,6 +75,7 @@ describe('createClaudeRunner', () => {
         'dontAsk',
         '--strict-mcp-config',
         '--disable-slash-commands',
+        '--safe-mode',
       ])
       expect(call.files).toEqual(['a.png', 'b.png'])
       expect(existsSync(call.cwd)).toBe(false)

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readManifest } from './inputs.js'
 import type { Slot } from './inputs.js'
 import { writePng } from './png.js'
@@ -40,7 +40,12 @@ const killGroup = (pid: number) => {
 
 const FAKE = join(PKG, 'fake', 'fake-claude.mjs')
 
-const run = async (args: string[], wait: number, env: Record<string, string> = {}): Promise<Run> => {
+const run = async (
+  args: string[],
+  wait: number,
+  env: Record<string, string> = {},
+  during?: (pid: number) => Promise<void>,
+): Promise<Run> => {
   const child = spawn(process.execPath, [BIN, ...args], {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -52,10 +57,21 @@ const run = async (args: string[], wait: number, env: Record<string, string> = {
   let stderr = ''
   child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()))
   child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
+  // SIGTERM first, so that the command stops its own model process.
   const timer = setTimeout(() => {
-    killGroup(pid)
+    try {
+      process.kill(pid, 'SIGTERM')
+    } catch {
+      // The process has ended already.
+    }
+    setTimeout(() => {
+      killGroup(pid)
+    }, 3_000).unref()
   }, wait)
   try {
+    if (during !== undefined) {
+      void during(pid)
+    }
     const code = await new Promise<number | null>((done) => {
       child.once('error', () => {
         done(null)
@@ -248,6 +264,83 @@ interface Scored {
 }
 
 describe('wishem-art-judge judge', () => {
+  it(
+    'exits with 1, lists the errors, and gives no rating when every model answer is invalid',
+    async () => {
+      const good = await writeSet('garbage')
+      const out = join(folder, 'j-garbage')
+      const result = await run(judgeArgs(good, out, ['--samples', '3']), PAIRWISE.wait, {
+        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        FAKE_CLAUDE_MODE: 'garbage',
+      })
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('no valid answer from the model')
+      expect(result.stdout).not.toContain('rating')
+      const json = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as Scored
+      expect(json.totals.rating).toBeNull()
+      expect(json.totals.s).toBeNull()
+      expect(json.s.errors.length).toBeGreaterThan(0)
+    },
+    PAIRWISE.timeout,
+  )
+
+  it(
+    'stops the model process and removes its folder on SIGINT',
+    async () => {
+      const good = await writeSet('interrupted')
+      const script = join(folder, 'cli-sleeper.mjs')
+      const info = join(folder, 'cli-sleeper.json')
+      await writeFile(
+        script,
+        [
+          "import { writeFileSync } from 'node:fs'",
+          `writeFileSync(${JSON.stringify(info)}, JSON.stringify({ pid: process.pid, cwd: process.cwd() }))`,
+          'setInterval(() => {}, 1000)',
+        ].join('\n'),
+      )
+      const launcher = join(folder, 'cli-sleeper.sh')
+      await writeFile(launcher, `#!/bin/sh\nexec ${process.execPath} ${script}\n`, { mode: 0o755 })
+      const result = await run(
+        judgeArgs(good, join(folder, 'j-int'), ['--samples', '3']),
+        STEPS_3_TO_5.wait,
+        { WISHEM_ART_JUDGE_CLAUDE: launcher },
+        async (pid) => {
+          await vi.waitFor(
+            () => {
+              expect(existsSync(info)).toBe(true)
+            },
+            { timeout: 8_000, interval: 50 },
+          )
+          process.kill(pid, 'SIGINT')
+        },
+      )
+      expect(result.code).not.toBe(0)
+      const { pid, cwd } = JSON.parse(await readFile(info, 'utf8')) as { pid: number; cwd: string }
+      const isAlive = (): boolean => {
+        try {
+          process.kill(pid, 0)
+          return true
+        } catch {
+          return false
+        }
+      }
+      try {
+        await vi.waitFor(
+          () => {
+            expect(isAlive()).toBe(false)
+          },
+          { timeout: 5_000, interval: 50 },
+        )
+      } finally {
+        if (isAlive()) {
+          process.kill(pid, 'SIGKILL')
+        }
+      }
+      expect(existsSync(cwd)).toBe(false)
+    },
+    STEPS_3_TO_5.timeout,
+  )
+
   it(
     'scores each sprite and the set with the fake command, with no pairwise part',
     async () => {

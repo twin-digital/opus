@@ -67,7 +67,7 @@ wishem-art-judge judge --set <dir> --manifest <file> --brief <file> --out <dir> 
 
 `--samples` replaces the number of samples of the judge pack. `--seed` (default 1) sets the order of the sprite requests. A run without `--no-pairwise` also rates the set against the anchor ladder (see "The anchor ladder"). `--no-pairwise` skips that part: `totals.rating` is `null` and `s.comparisons` is empty.
 
-The model runs through the Claude command (`claude -p`) with the model ID of `judge/judge.json` and the `Read` tool only. The repository holds no API key. Install Claude Code and log in with `claude` before the first run. When the command is not on the path, the `judge` command writes no result and ends with exit code 1.
+The model runs through the Claude command (`claude -p --safe-mode`) with the model ID of `judge/judge.json` and the `Read` tool only. `--safe-mode` loads no CLAUDE.md, rules, memory, hooks, or plugins of the user. When `judge` gets no valid model answer, it writes `result.json` with the message in `s.errors`, and ends with exit code 1. Ctrl+C or SIGTERM stops the model processes and removes their folders. The repository holds no API key. Install Claude Code and log in with `claude` before the first run. When the command is not on the path, the `judge` command writes no result and ends with exit code 1.
 
 The environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces the command `claude` with one program path. A sample that has no valid answer after one retry is invalid, and a score with fewer than 3 valid samples is `no-result`. A model run that fails (a timeout, a non-zero exit) is an invalid sample, and its message is in `s.errors`.
 

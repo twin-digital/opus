@@ -38,7 +38,7 @@ export const buildResult = ({
   ignored: string[]
   h: HResult
   s?: PartS | null
-  pairwise?: { rating: number; comparisons: Comparison[]; errors: string[] } | null
+  pairwise?: { rating: number | null; comparisons: Comparison[]; errors: string[] } | null
 }): JudgeResult => ({
   judgeVersion,
   input: { set: input.set, manifest: input.manifest, brief: input.brief, sha256: input.sha256 },

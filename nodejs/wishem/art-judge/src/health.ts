@@ -110,7 +110,7 @@ export const runHealth = async ({
       const pairwise = await rateAgainstLadder({ runner, pack, brief, sheet, ladder, slots })
       const total = totalS(s) ?? 0
       totals.get(level)?.s.push(total)
-      totals.get(level)?.rating.push(pairwise.rating)
+      totals.get(level)?.rating.push(pairwise.rating ?? 1500)
       sOfLevels.push(total)
     }
     orders.push(sOfLevels)
