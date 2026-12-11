@@ -1,8 +1,10 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { findNodeAtLocation, parse, parseTree } from 'jsonc-parser'
+import { parse } from 'jsonc-parser'
 import type { ParseError } from 'jsonc-parser'
 import type { Problem } from '@thrashplay/wishem-core'
+import { locateJsonPaths, positionAt } from './locate-json.js'
+import type { JsonPath } from './locate-json.js'
 
 export interface ModelFolderResult {
   /**
@@ -40,22 +42,13 @@ const describeParseError = (error: unknown): string => {
 }
 
 /**
- * The line and the column, from 1, of an offset of a text.
- */
-const positionOf = (text: string, offset: number): { line: number; column: number } => {
-  const before = text.slice(0, offset)
-  const line = before.split('\n').length
-  return { line, column: offset - (before.lastIndexOf('\n') + 1) + 1 }
-}
-
-/**
  * The position of the first fault that `jsonc-parser` finds. Absent when it finds none.
  */
 const parseFailureAt = (text: string): { line: number; column: number } | undefined => {
   const errors: ParseError[] = []
   parse(text, errors, { disallowComments: true, allowTrailingComma: false })
   const first = errors.at(0)
-  return first === undefined ? undefined : positionOf(text, first.offset)
+  return first === undefined ? undefined : positionAt(text, first.offset)
 }
 
 type Parsed = { ok: true; value: unknown; text: string } | { ok: false; problem: Problem }
@@ -165,32 +158,40 @@ export const locateProblems = (
   problems: Problem[],
   result: Pick<ModelFolderResult, 'texts' | 'definitionFiles'>,
 ): Problem[] => {
-  const trees = new Map<string, ReturnType<typeof parseTree>>()
-  const treeOf = (file: string, text: string) => {
-    if (!trees.has(file)) {
-      trees.set(file, parseTree(text))
-    }
-    return trees.get(file)
-  }
-  return problems.map((problem) => {
+  const fileOf = (problem: Problem): string | undefined => {
     const [section, index] = problem.path
-    const file =
+    return (
       section === 'entities' || section === 'assets' ? STATE_FILE
       : section === 'definitions' && typeof index === 'number' ? result.definitionFiles[index]
       : undefined
-    const text = file === undefined ? undefined : result.texts.get(file)
-    if (file === undefined || text === undefined) {
+    )
+  }
+  const pathInFile = (problem: Problem): JsonPath =>
+    problem.path[0] === 'definitions' ? problem.path.slice(2) : problem.path
+
+  const wanted = new Map<string, JsonPath[]>()
+  for (const problem of problems) {
+    const file = fileOf(problem)
+    if (file !== undefined && result.texts.has(file)) {
+      wanted.set(file, [...(wanted.get(file) ?? []), pathInFile(problem)])
+    }
+  }
+  const positions = new Map<string, ReturnType<typeof locateJsonPaths>>()
+  for (const [file, paths] of wanted) {
+    positions.set(file, locateJsonPaths(result.texts.get(file) ?? '', paths))
+  }
+
+  const used = new Map<string, number>()
+  return problems.map((problem) => {
+    const file = fileOf(problem)
+    const found = file === undefined ? undefined : positions.get(file)
+    if (file === undefined || found === undefined) {
       return problem
     }
-    const tree = treeOf(file, text)
-    const inFile = section === 'definitions' ? problem.path.slice(2) : problem.path
-    for (let length = inFile.length; length >= 0; length -= 1) {
-      const node = tree === undefined ? undefined : findNodeAtLocation(tree, inFile.slice(0, length))
-      if (node !== undefined) {
-        return { ...problem, ...positionOf(text, node.offset) }
-      }
-    }
-    return problem
+    const at = used.get(file) ?? 0
+    used.set(file, at + 1)
+    const position = found[at]
+    return position === undefined ? problem : { ...problem, ...position }
   })
 }
 

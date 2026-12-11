@@ -71,6 +71,20 @@ Alternative: a script outside the tests. Rejected: the test keeps the limit true
 
 The implementer of Task 4 writes here the times of the test on the current `locateProblems`, and, if D6 is used, the times after D6. Each line gives the date, the Node.js version, the two shortest times, and the ratio.
 
+On the current `locateProblems` (`parseTree`), limit 1.2 (3 plain runs):
+
+- 2026-12-11, Node.js 26.13.1: read 13.6 ms, read with location 54.2 ms, ratio 3.99.
+- 2026-12-11, Node.js 26.13.1: read 13.6 ms, read with location 50.7 ms, ratio 3.72.
+- 2026-12-11, Node.js 26.13.1: read 13.3 ms, read with location 48.4 ms, ratio 3.65.
+
+After D6 (`locateJsonPaths`), limit 1.2 (3 plain runs):
+
+- 2026-12-11, Node.js 26.13.1: read 13.6 ms, read with location 20.2 ms, ratio 1.48.
+- 2026-12-11, Node.js 26.13.1: read 14.1 ms, read with location 19.2 ms, ratio 1.36.
+- 2026-12-11, Node.js 26.13.1: read 14.7 ms, read with location 20.3 ms, ratio 1.38.
+
+The pass of D6 alone takes 4.7 ms on a text of 1.85 MB (the quoted 3.6 ms of the Context is not reached). A loop that only counts the quotes of the text takes 1.4 ms, and the plain loop of the pass takes 2.8 ms. The limit 1.2 allows about 2.7 ms for the whole location. The ratio of D6 is not 1.2 or less.
+
 ### D6: A cheaper location, only when the test of D5 fails
 
 When the ratio of D5 is more than 1.2 with `parseTree`, a new module `host-nodejs/src/locate-json.ts` replaces `parseTree` and `findNodeAtLocation` in `locateProblems`:
