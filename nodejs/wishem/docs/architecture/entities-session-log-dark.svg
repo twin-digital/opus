@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 270" width="960" height="270" role="img" aria-labelledby="title desc">
+<title id="title">Entity diagram: the session log</title>
+<desc id="desc">The session log has two entities. Session has the primary key id. ActionLine has the keys Session.id and line. A session has zero or more action lines, and each action line belongs to one session.</desc>
+<defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.5"/></filter></defs>
+<rect width="960" height="270" fill="#121222"/>
+<text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#ececf3" text-anchor="start">Entity diagram: the session log</text>
+<rect x="48" y="72" width="290" height="64" rx="12" fill="#1b1b30" stroke="#45455d" filter="url(#shadow)"/>
+<text x="60" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#ececf3" text-anchor="start">Session</text>
+<path d="M48 108 h290" stroke="#45455d"/>
+<text x="60" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">PK</text>
+<text x="112" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#ececf3" text-anchor="start">id</text>
+<rect x="590" y="72" width="290" height="84" rx="12" fill="#1b1b30" stroke="#45455d" filter="url(#shadow)"/>
+<text x="602" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#ececf3" text-anchor="start">ActionLine</text>
+<path d="M590 108 h290" stroke="#45455d"/>
+<text x="602" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">PK, FK</text>
+<text x="654" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#ececf3" text-anchor="start">Session.id</text>
+<text x="602" y="144" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">PK</text>
+<text x="654" y="144" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#ececf3" text-anchor="start">line</text>
+<path d="M338 104 L590 104" fill="none" stroke="#6b6b88" stroke-width="2"/>
+<path d="M348 97 L348 111 M354 97 L354 111" fill="none" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>
+<path d="M576 104 L590 111 M576 104 L590 104 M576 104 L590 97" fill="none" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>
+<circle cx="568" cy="104" r="4.5" fill="#121222" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>
+<rect x="435" y="92" width="58" height="24" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="464" y="108.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Holds</text>
+<rect x="24" y="202" width="912" height="44" rx="12" fill="#1b1b30" stroke="#45455d"/>
+<text x="40" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">Legend</text>
+<rect x="100.64" y="216" width="26" height="16" rx="5" fill="#1b1b30" stroke="#45455d"/>
+<text x="134.64" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="start">Entity</text>
+<text x="195.84" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">PK</text>
+<text x="229.84" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="start">Primary key</text>
+<text x="327.04" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">FK</text>
+<text x="361.04" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="start">Foreign key</text>
+<path d="M458.24 224 L484.24 224" stroke="#6b6b88" stroke-width="2"/>
+<path d="M474.24 231 L474.24 217 M468.24 231 L468.24 217" fill="none" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>
+<text x="492.24" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="start">One</text>
+<path d="M531.84 224 L557.84 224" stroke="#6b6b88" stroke-width="2"/>
+<path d="M543.84 224 L557.84 231 M543.84 224 L557.84 224 M543.84 224 L557.84 217" fill="none" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>
+<circle cx="535.84" cy="224" r="4.5" fill="#121222" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>
+<text x="565.84" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="start">Zero or more</text>
+</svg>

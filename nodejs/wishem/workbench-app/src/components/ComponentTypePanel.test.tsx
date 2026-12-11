@@ -187,6 +187,17 @@ describe('ComponentTypePanel', () => {
     expect(text()).toContain('The stored wish of scripts/Color.script.json is not correct.')
   })
 
+  it('marks the stored problem and `sendLine` as shown errors', () => {
+    draw({
+      info: { ...color, stored: undefined, storedProblem: 'A stored problem.' },
+      sendLine: 'Not sent. A problem.',
+    })
+    expect(Array.from(view.container.querySelectorAll('[data-shown-error]')).map((item) => item.textContent)).toEqual([
+      'A stored problem.',
+      'Not sent. A problem.',
+    ])
+  })
+
   it('shows Not sent. and the reason', () => {
     draw({ sendLine: 'Not sent. The hub is not connected.' })
     const line = Array.from(view.container.querySelectorAll('p')).find((p) => p.textContent.startsWith('Not sent.'))
@@ -401,6 +412,13 @@ describe('ComponentTypePanel secrets', () => {
     })
     expect(row().textContent).toContain('<img src=x onerror="window.injected=3">')
     expect(view.container.querySelector('img')).toBeNull()
+  })
+
+  it('marks the secrets problem as a shown error', () => {
+    draw({ info: { ...color, secretsProblem: 'A secrets problem.' }, secrets: [] })
+    expect(Array.from(view.container.querySelectorAll('[data-shown-error]')).map((item) => item.textContent)).toEqual([
+      'A secrets problem.',
+    ])
   })
 
   it('shows the names with markup as plain text', () => {
