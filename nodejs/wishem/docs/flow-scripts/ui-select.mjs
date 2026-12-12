@@ -101,7 +101,7 @@ export const UI_MAP = [
     package: APP,
     name: 'stage-fit',
     sources: [REACT],
-    specs: ['tests/stage-fit.guide.spec.ts', 'tests/layout.guide.spec.ts'],
+    specs: ['tests/stage-fit.guide.spec.ts', 'tests/layout.guide.spec.ts', 'tests/position.guide.spec.ts'],
   },
   { package: APP, name: 'input-map', sources: [SAMPLE, INPUT_MAP], specs: ['tests/input-map.guide.spec.ts'] },
   { package: APP, name: 'run-keys', sources: [SAMPLE, INPUT_MAP], specs: ['tests/run-keys.guide.spec.ts'] },
