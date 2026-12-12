@@ -842,6 +842,70 @@ describe('FieldRow', () => {
       expect(optionTexts()).toEqual(['No value'])
     })
 
+    describe('the closed text layer', () => {
+      const layer = () => container.querySelector<HTMLElement>('[data-closed-text]')
+      const SHORT = 'font-mono text-label font-medium text-fg-muted uppercase'
+      const parts = () => {
+        const spans = Array.from(layer()?.children ?? [])
+        return { name: spans.at(0), short: spans.at(1) }
+      }
+
+      it('shows the name and the short ID of a listed value over a transparent select', () => {
+        draw({ field: image, value: A2, groups, reference: { text: A2_TEXT }, onChange: accept })
+        expect(container.querySelectorAll('[data-closed-text]')).toHaveLength(1)
+        expect(layer()?.getAttribute('aria-hidden')).toBe('true')
+        expect(parts().name?.textContent).toBe('Image, Sound')
+        expect(parts().short?.textContent).toBe('a_77aa12bc')
+        expect(parts().short?.className).toContain(SHORT)
+        expect(select()?.classList.contains('[-webkit-text-fill-color:transparent]')).toBe(true)
+        for (const option of Array.from(container.querySelectorAll('option'))) {
+          expect(option.classList.contains('[-webkit-text-fill-color:currentcolor]')).toBe(true)
+        }
+        expect(select()?.value).toBe(A2)
+        expect(selectedOption()?.textContent).toBe(A2_TEXT)
+      })
+
+      it('shows the name in fg-muted for a disabled row', () => {
+        draw({ field: image, value: A1, groups, reference: { text: A1_TEXT } })
+        expect(parts().name?.classList.contains('text-fg-muted')).toBe(true)
+      })
+
+      it('shows the name in fg for an enabled row', () => {
+        draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange: accept })
+        expect(parts().name?.classList.contains('text-fg')).toBe(true)
+      })
+
+      it.each([
+        ['no value', { value: undefined as string | undefined, reference: undefined }],
+        ['a string with no option and no reference text', { value: 'a_99bb34de-3b4a-4c5d-9e8f-7a6b5c4d3e2f' }],
+        ['an invalid value', { value: A1, reference: { text: A1_TEXT, problem: 'No asset has that ID.' } }],
+      ])('has no layer and no transparent class for %s', (_name, props) => {
+        draw({ field: image, groups, onChange: accept, ...props })
+        expect(layer()).toBeNull()
+        expect(select()?.classList.contains('[-webkit-text-fill-color:transparent]')).toBe(false)
+      })
+
+      it('shows the reference text of a value that no option has', () => {
+        draw({
+          field: image,
+          value: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+          groups: [],
+          reference: { text: 'Image · a_5f0e1d2c' },
+          onChange: accept,
+        })
+        expect(parts().name?.textContent).toBe('Image')
+        expect(parts().short?.textContent).toBe('a_5f0e1d2c')
+      })
+
+      it('follows a change of the value', () => {
+        draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange: accept })
+        expect(parts().short?.textContent).toBe('a_5f0e1d2c')
+        draw({ field: image, value: A2, groups, reference: { text: A2_TEXT }, onChange: accept })
+        expect(parts().name?.textContent).toBe('Image, Sound')
+        expect(parts().short?.textContent).toBe('a_77aa12bc')
+      })
+    })
+
     it('disables the select for a row with no input port', () => {
       draw({ field: image, value: A1, groups, reference: { text: A1_TEXT } })
       expect(select()?.disabled).toBe(true)
