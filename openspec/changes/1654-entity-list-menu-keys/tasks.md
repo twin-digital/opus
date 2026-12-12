@@ -56,7 +56,7 @@ Interfaces: consumes the page of Tasks 3 and 4
 
 - [x] 5.1 Write the section "Duplicate an entity, the menu, and the keys" of `docs/milestones/manual-game-creation-r1.md`, with its steps 1 to 8 (design "The test guide" step 4) as exact actions and results, and a part "The same steps as a program" that names the spec file
 - [x] 5.2 Write `tests/duplicate.guide.spec.ts` with the test "steps 1 to 8: duplicate, the menu, the keys, a run, and a rewind"; each focus check waits first for the state of the page, the limits are 3 times the expected times, and a `finally` rewinds the hub, stops `play`, and writes the original `state.json` ("Rules of the tests"); break the code once (for example, no map of the component reference in D1) and show that the test fails, then restore it (break-test of the spec: not run, the lead runs the UI tests)
-- [ ] 5.3 Run the spec 5 times (3 plain, 2 with `under-load.mjs`) through `heavy.mjs`, and give the result line of each run in the report
+- [x] 5.3 Run the spec 5 times (3 plain, 2 with `under-load.mjs`) through `heavy.mjs`, and give the result line of each run in the report
 - [x] 5.4 Add the changeset
 
 ## Workflow follow-up
