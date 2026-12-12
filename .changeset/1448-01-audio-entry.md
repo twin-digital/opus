@@ -8,6 +8,7 @@
 '@thrashplay/wishem-clock': patch
 '@thrashplay/wishem-command': patch
 '@thrashplay/wishem-construct-manager': patch
+'@thrashplay/wishem-designer-driver': patch
 '@thrashplay/wishem-docs-check': patch
 '@thrashplay/wishem-pixi-page': patch
 '@thrashplay/wishem-product-build': patch
