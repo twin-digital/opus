@@ -97,6 +97,9 @@ const UI_SPLITS = {
     env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
   })),
 }
+// Packages whose `test` or `repeat` is longer than the 140 s cut of heavy.mjs: the least number of test groups.
+// The group times are an estimate, not measured. Groups are dealt out by file name, so one group can take longer than the average.
+export const TEST_SPLITS = { '@thrashplay/wishem-workbench-app': 6 }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
 const KEY_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}$/
@@ -374,9 +377,10 @@ const planParts = (root, packages, names, options) => {
     const pkg = packages.get(name)
     const add = (kind, repeat) => {
       const base = { package: name, kind, ...(repeat ? { repeat } : {}) }
-      const files = isTestKind(kind) && options.groups > 1 ? testFiles(root, pkg.dir) : []
+      const wanted = Math.max(options.groups, TEST_SPLITS[name] ?? 1)
+      const files = isTestKind(kind) && wanted > 1 ? testFiles(root, pkg.dir) : []
       if (files.length > 1) {
-        const groups = groupsOf(files, options.groups)
+        const groups = groupsOf(files, wanted)
         for (const [at, group] of groups.entries()) {
           const part = { ...base, group: { index: at + 1, count: groups.length }, files: group }
           plan.push({ ...part, id: partId(part), command: commandFor(kind, name, group) })
@@ -1174,12 +1178,16 @@ const checkUiList = (pkg, item, passed, needed, selection) => {
 const checkFull = (io, pkg, item, passed, needed) => {
   passed = passed.filter((part) => part.specs === undefined)
   const split = item.kind === 'ui' ? uiCommands(pkg.name) : undefined
-  // A package with a split has no whole `ui` part.
-  const whole = split ? undefined : passed.find((part) => part.group === undefined)
+  const files = isTestKind(item.kind) ? testFiles(io.root, pkg.dir) : []
+  const least = files.length > 1 ? Math.min(TEST_SPLITS[pkg.name] ?? 1, files.length) : 1
+  // A package with a split has no whole `ui` part and no whole `test` part.
+  const whole = split || least > 1 ? undefined : passed.find((part) => part.group === undefined)
   let used
   if (whole) used = [whole]
   else {
-    const counts = new Set(passed.filter((part) => part.group).map((part) => part.group.count))
+    const counts = new Set(
+      passed.filter((part) => part.group && part.group.count >= least).map((part) => part.group.count),
+    )
     for (const total of counts) {
       const set = Array.from({ length: total }, (_, at) =>
         passed.find((part) => part.group?.count === total && part.group.index === at + 1),
@@ -1204,9 +1212,8 @@ const checkFull = (io, pkg, item, passed, needed) => {
       return `part ${item.label} holds more than ${LINT_PACKAGES_PER_PART} packages`
   }
   if (isTestKind(item.kind) && !whole) {
-    const files = used.flatMap((part) => part.files ?? []).sort()
-    if (files.join('\n') !== testFiles(io.root, pkg.dir).join('\n'))
-      return `test files of part ${item.label} differ from the files now`
+    const held = used.flatMap((part) => part.files ?? []).sort()
+    if (held.join('\n') !== files.join('\n')) return `test files of part ${item.label} differ from the files now`
   }
   return undefined
 }
