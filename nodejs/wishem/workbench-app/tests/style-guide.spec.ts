@@ -198,6 +198,19 @@ test('the narrow remove check is 390 pixels wide and needs no horizontal scroll'
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test('the structure item Duplicate shows a highlight that Remove does not', async ({ page }) => {
+  const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
+  const limit = { timeout: SPECIMEN_MS }
+  const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
+  await duplicate.hover(limit)
+  const hovered = await duplicate.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
+  const remove = await specimen
+    .getByRole('menuitem', { name: /^Remove/ })
+    .evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
+  expect(hovered).not.toBe(remove)
+  await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
+})
+
 test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-tasks-light').getByTestId('task-cycle-narrow')
   const line = column.getByText('A chain of tasks makes a cycle')

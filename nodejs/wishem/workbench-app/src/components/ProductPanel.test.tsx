@@ -1153,6 +1153,37 @@ describe('ProductPanel', () => {
     })
   })
 
+  it('keeps Delete in a string field of the inspector: it is not prevented and sends no input', () => {
+    const NAME = 'fld_hero_name'
+    const hero: Model = {
+      assets: [],
+      definitions: [{ id: 'ct_hero', label: 'Hero', fields: [{ id: NAME, label: 'name', type: 'string' }] }],
+      entities: [
+        { id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, 'ct_hero', { [NAME]: 'Hero' })] },
+        { id: SWITCH_ENTITY, enabled: true, components: [] },
+      ],
+    }
+    const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+    draw({ model: hero, scope: [{ store: 'product', model: hero }], selected: SAMPLE_ENTITY, onChange })
+    const input = Array.from(container.querySelectorAll<HTMLTextAreaElement>('textarea')).find(
+      (element) => element.value === 'Hero',
+    )
+    expect(input).toBeDefined()
+    act(() => {
+      input?.focus()
+      input?.setSelectionRange(2, 2)
+    })
+    const event = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+    act(() => {
+      input?.dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(input)
+    expect(input?.value).toBe('Hero')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(items()).toHaveLength(2)
+  })
+
   describe('Ctrl+F', () => {
     const key = (target: Element, init: KeyboardEventInit): KeyboardEvent => {
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
