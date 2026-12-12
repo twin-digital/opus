@@ -16,7 +16,17 @@ import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { spawn, spawnSync } from 'node:child_process'
-import { READERS, changedPackages, discoverPackages, lockScope, main, withDependents } from './check-change.mjs'
+import {
+  READERS,
+  UI_SPECS_PER_PART,
+  changedPackages,
+  commandFor,
+  discoverPackages,
+  lockScope,
+  main,
+  uiParts,
+  withDependents,
+} from './check-change.mjs'
 
 const HEAD = 'a'.repeat(40)
 const TREE = 'b'.repeat(40)
@@ -45,6 +55,9 @@ const makeWorld = (options = {}) => {
     : {}),
     ...(options.withWorkbench ?
       { w: { name: '@thrashplay/wishem-workbench-app', scripts: { test: 'x', 'test:ui': 'x' } } }
+    : {}),
+    ...(options.withPixiPage ?
+      { p: { name: '@thrashplay/wishem-pixi-page', scripts: { build: 'x', test: 'x', 'test:ui': 'x' } } }
     : {}),
     ...(options.withNoScripts ? { f: { name: '@t/f', scripts: {} } } : {}),
     ...(options.withPixi ?
@@ -368,7 +381,7 @@ test('a malformed, missing, or older-format receipt fails closed', () => {
   assert.equal(verify(world, old).code, 1)
   assert.match(verify(world, old).text, /format/)
   const hollow = join(world.receiptsDir, 'hollow.json')
-  writeFileSync(hollow, JSON.stringify({ format: 2, commit: HEAD, tree: TREE, packages: [], parts: [{}] }))
+  writeFileSync(hollow, JSON.stringify({ format: 3, commit: HEAD, tree: TREE, packages: [], parts: [{}] }))
   assert.equal(verify(world, hollow).code, 1)
   assert.match(verify(world, hollow).text, /malformed/)
   cleanup(world)
@@ -1704,5 +1717,214 @@ test('after SIGKILL of run, the next run ends the old part before it starts one'
   assert.match(await second.done, /CHECK: ended the part of a stopped run in this worktree/)
   assert.equal(alive(pid), false)
   assert.equal(existsSync(world.overlap), false)
+  cleanup(world)
+})
+
+const PIXI = '@thrashplay/wishem-pixi-page'
+const GUIDE_SPEC = 'tests/style-guide.spec.ts'
+const specNames = (count) =>
+  Array.from({ length: count }, (_, at) => `tests/s${String(at + 1).padStart(2, '0')}.spec.ts`)
+const touch = (world, dir, files) => {
+  for (const file of files) {
+    mkdirSync(dirname(join(world.root, dir, file)), { recursive: true })
+    writeFileSync(join(world.root, dir, file), '')
+  }
+}
+const uiLines = (world) => world.out.filter((line) => line.startsWith('CHECK ui:'))
+const RECONNECT = 'nodejs/g/p/tests/reconnect.spec.ts'
+const pixiWorld = (changed = [RECONNECT], options = {}) => {
+  const world = makeWorld({ withPixiPage: true, changed, ...options })
+  touch(world, 'nodejs/g/p', ['tests/reconnect.spec.ts'])
+  return world
+}
+
+test('UI_SPECS_PER_PART is 7', () => {
+  assert.equal(UI_SPECS_PER_PART, 7)
+})
+
+test('uiParts of all gives the full parts: shards for workbench-app, one part for another package', () => {
+  const shards = uiParts(APP, 'all')
+  assert.deepEqual(
+    shards.map((part) => part.id),
+    Array.from({ length: 12 }, (_, at) => `ui:g${at + 1}of12`),
+  )
+  assert.ok(shards.every((part) => part.kind === 'ui' && part.specs === undefined))
+  assert.equal(shards[0].command.at(-1), '--shard=1/4')
+  const [whole] = uiParts('@t/c', 'all')
+  assert.deepEqual(whole, { id: 'ui', kind: 'ui', command: commandFor('ui', '@t/c') })
+})
+
+test('uiParts of a list of 9 specs gives parts of 7 and 2 files after --', () => {
+  const list = specNames(9)
+  const parts = uiParts(APP, [...list].reverse())
+  assert.deepEqual(
+    parts.map((part) => part.id),
+    ['ui-specs:g1of2', 'ui-specs:g2of2'],
+  )
+  assert.deepEqual(parts[0].specs, list.slice(0, 7))
+  assert.deepEqual(parts[1].specs, list.slice(7))
+  assert.deepEqual(parts[1].command, [...commandFor('ui', APP), '--', ...list.slice(7)])
+})
+
+test('uiParts of a list with the style guide spec adds the 4 style guide shards', () => {
+  const parts = uiParts(APP, [GUIDE_SPEC, 'tests/a.spec.ts'])
+  assert.equal(parts.length, 5)
+  const guide = parts.filter((part) => part.id.startsWith('ui-guide'))
+  assert.deepEqual(
+    guide.map((part) => part.command.at(-1)),
+    [1, 2, 3, 4].map((at) => `--shard=${at}/4`),
+  )
+  assert.ok(guide.every((part) => part.command.includes('--project=style-guide')))
+  const rest = parts.filter((part) => !part.id.startsWith('ui-guide'))
+  assert.deepEqual(
+    rest.map((part) => part.specs),
+    [['tests/a.spec.ts']],
+  )
+  assert.equal(uiParts(APP, [GUIDE_SPEC]).length, 4)
+})
+
+test('run --ui with the selection none makes no UI part and prints the CHECK ui lines', async () => {
+  const world = pixiWorld(['nodejs/g/p/src/x.test.ts', 'nodejs/g/c/src/x.test.ts'])
+  assert.equal(await main(['run', '--ui'], world.io), 0)
+  assert.equal(world.execCalls.filter((call) => call.command.includes('test:ui')).length, 0)
+  assert.deepEqual(uiLines(world).sort(), ['CHECK ui: @t/c none', `CHECK ui: ${PIXI} none`])
+  const { json } = lastReceipt(world)
+  assert.equal(
+    json.parts.some((part) => part.kind === 'ui'),
+    false,
+  )
+  assert.deepEqual(json.ui, {})
+  cleanup(world)
+})
+
+test('run --ui runs only the selected spec, records it in the receipt, and verify accepts it', async () => {
+  const world = pixiWorld()
+  assert.equal(await main(['run', '--ui'], world.io), 0)
+  assert.deepEqual(uiLines(world), [`CHECK ui: ${PIXI} 1 specs`])
+  const calls = uiCalls(world)
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0].endsWith('-- tests/reconnect.spec.ts'))
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(json.ui, { [PIXI]: ['tests/reconnect.spec.ts'] })
+  assert.equal(json.format, 3)
+  const part = json.parts.find((item) => item.kind === 'ui')
+  assert.equal(part.id, 'ui-specs:g1of1')
+  assert.deepEqual(part.specs, ['tests/reconnect.spec.ts'])
+  const result = verify(world, path, '--need', 'build,typecheck,lint,test,ui')
+  assert.equal(result.code, 0)
+  assert.match(result.text, /RECEIPT valid/)
+  cleanup(world)
+})
+
+test('--ui-all selects all specs of a changed package', async () => {
+  const world = pixiWorld()
+  assert.equal(await main(['run', '--ui', '--ui-all'], world.io), 0)
+  assert.deepEqual(uiLines(world), [`CHECK ui: ${PIXI} all`])
+  assert.equal(uiCalls(world).length, 1)
+  assert.ok(uiCalls(world).every((line) => !line.includes(' -- ')))
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(json.ui, { [PIXI]: 'all' })
+  assert.equal(verify(world, path, '--need', 'ui').code, 0)
+  cleanup(world)
+})
+
+test('--ui-only plans the build group and the UI parts only', async () => {
+  const world = pixiWorld()
+  assert.equal(await main(['run', '--ui-only'], world.io), 0)
+  const tasks = world.execCalls.map((call) => call.command.join(' '))
+  assert.equal(tasks.length, 2)
+  assert.match(tasks[0], /turbo run build/)
+  assert.match(tasks[1], /test:ui.*-- tests\/reconnect\.spec\.ts$/)
+  cleanup(world)
+})
+
+test('verify needs the UI part of the selection', async () => {
+  const world = pixiWorld()
+  await main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  const result = verify(world, path, '--need', 'ui')
+  assert.equal(result.code, 1)
+  assert.match(result.text, new RegExp(`RECEIPT not valid.*${PIXI}: part ui missing or not passed`))
+  cleanup(world)
+})
+
+test('verify needs no UI part for the selection none', async () => {
+  const world = pixiWorld(['nodejs/g/p/src/x.test.ts'])
+  await main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  assert.equal(verify(world, path, '--need', 'build,test,ui').code, 0)
+  cleanup(world)
+})
+
+test('verify accepts the full parts for a list', async () => {
+  const world = pixiWorld()
+  await main(['run', '--ui', '--ui-all'], world.io)
+  const { path } = lastReceipt(world)
+  assert.equal(verify(world, path, '--need', 'ui').code, 0)
+  cleanup(world)
+})
+
+test('verify rejects list parts with a missing spec, an extra spec, or another command', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  const list = specNames(9)
+  touch(world, 'nodejs/g/w', list)
+  world.changed = list.map((file) => `nodejs/g/w/${file}`)
+  await main(['run', '--ui'], world.io)
+  const { path, json } = lastReceipt(world)
+  const check = (parts) => {
+    writeFileSync(path, JSON.stringify({ ...json, parts }))
+    return verify(world, path, '--need', 'ui')
+  }
+  assert.equal(check(json.parts).code, 0)
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'ui').map((part) => part.specs.length),
+    [7, 2],
+  )
+  const missing = check(json.parts.filter((part) => part.id !== 'ui-specs:g2of2'))
+  assert.equal(missing.code, 1)
+  assert.match(missing.text, /part ui missing or not passed/)
+  const extra = check(
+    json.parts.map((part) =>
+      part.id === 'ui-specs:g2of2' ? { ...part, specs: [...part.specs, 'tests/zz.spec.ts'] } : part,
+    ),
+  )
+  assert.equal(extra.code, 1)
+  assert.match(extra.text, /specs of part ui differ from the selection/)
+  const short = check(
+    json.parts.map((part) => (part.id === 'ui-specs:g1of2' ? { ...part, specs: part.specs.slice(1) } : part)),
+  )
+  assert.equal(short.code, 1)
+  assert.match(short.text, /specs of part ui differ from the selection/)
+  const other = check(
+    json.parts.map((part) =>
+      part.id === 'ui-specs:g2of2' ? { ...part, command: [...part.command.slice(0, -3), '--', 'x'] } : part,
+    ),
+  )
+  assert.equal(other.code, 1)
+  assert.match(other.text, /command of part ui differs/)
+  cleanup(world)
+})
+
+test('verify needs the style guide shards when the selection holds the style guide spec', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  touch(world, 'nodejs/g/w', [GUIDE_SPEC])
+  world.changed = [`nodejs/g/w/${GUIDE_SPEC}`]
+  await main(['run', '--ui', '--max-minutes', '60'], world.io)
+  const { path, json } = lastReceipt(world)
+  assert.equal(uiCalls(world).length, 4)
+  assert.equal(verify(world, path, '--need', 'ui').code, 0)
+  writeFileSync(path, JSON.stringify({ ...json, parts: json.parts.filter((part) => part.id !== 'ui-guide:g3of4') }))
+  assert.equal(verify(world, path, '--need', 'ui').code, 1)
+  cleanup(world)
+})
+
+test('verify rejects a receipt of format 2', async () => {
+  const world = pixiWorld()
+  await main(['run', '--ui'], world.io)
+  const { path, json } = lastReceipt(world)
+  writeFileSync(path, JSON.stringify({ ...json, format: 2 }))
+  const result = verify(world, path, '--need', 'ui')
+  assert.equal(result.code, 1)
+  assert.match(result.text, /receipt format 3 is required/)
   cleanup(world)
 })

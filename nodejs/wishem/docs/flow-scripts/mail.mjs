@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The mailbox of the two-agent model. Usage: node mail.mjs <command>
-//   send --from <lead|concierge|owner> --to <lead|concierge> --kind <kind> [--priority <now|next|info>]
+//   send --from <lead|concierge|owner|sweep> --to <lead|concierge> --kind <kind> [--priority <now|next|info>]
 //        [--ref <rule id, issue, or mail id>] [--owner-said "<exact words>"] <text | ->     (- reads the text from stdin)
 //   read --as <lead|concierge>         each message that waits for this reader, in full
 //   ack <id> --as <lead|concierge> [--note <text>]   after the message is applied
