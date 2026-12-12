@@ -7,7 +7,7 @@ See proposal.md "Why". The current state on `main`:
 - `host-nodejs/src/describe-bytes.ts` gives the entry of bytes. A PNG, JPEG, GIF, WebP, or SVG image gets its media type from its bytes. Other bytes get the media type of the writer, then of the extension (`.wav`, `.ogg`, `.mp3` are known), then `application/octet-stream`. No audio type comes from the bytes.
 - `host-nodejs/src/asset-files.ts` already maps `audio/wav`, `audio/ogg`, and `audio/mpeg` to `.wav`, `.ogg`, and `.mp3`. The byte index of `core` keeps any normalized media type and the size. The bytes handler serves `/bytes/<hash>` with the media type of the entry, in the workbench and in a build.
 - `workbench-app/src/tools/import-type.ts` holds `IMPORT_TYPES` (`image/png`, `image/jpeg`, `image/webp`) and `mediaTypeOf(head)`. The route `workbench-app/scripts/import-bytes.ts` refuses a body with no picture size. The page (`use-import.ts`, `upload.ts`, `ImportControls.tsx`) has image texts and the button `Import images`.
-- A new project (`workbench-archive/src/launcher/new-project.ts`) has only the type `Image`. The workbench has no editor that adds a component type by hand.
+- A new project (`workbench-archive/src/launcher/new-project.ts`) has the types `Image` and `Position`. The workbench has no editor that adds a component type by hand.
 - `agent/prompt/system.md` and `agent/guide/assets.md` say that the import accepts only PNG files.
 - The assets section takes the thumbnail hash only from a `bytes` field that accepts an image (`assetImageHash`). An asset with no such field shows the thumbnail text `no image`.
 
@@ -67,7 +67,7 @@ Decision (the reading of acceptance test 2 of #1448, "A PNG file with the name x
 
 ### D5: The type `Sound` of a new project
 
-`new-project.ts` writes a second definition file next to `Image`:
+`new-project.ts` writes a definition file next to `Image` and `Position`:
 
 ```json
 {
@@ -237,8 +237,8 @@ Each test with a browser or a real process keeps the margin rule: each wait has 
 Each result is the result after the change. Port 4797 is an example: use a free port that the table of `docs/flow/ports.md` does not hold, and no port from 4771 to 4773. `$WORK` is a new empty folder. `$AUDIO` is `$WORK/audio`, made by step 1. `$WISHEM` is `node $PWD/nodejs/wishem/workbench-archive/bin/wishem.js`; run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm build --filter ./nodejs/wishem/workbench-archive...` first.
 
 1. (`audio-files.ts` must load with plain Node.js: no relative `.js` import of a `.ts` file and no import that needs the `source` condition.) `node --input-type=module -e "import { writeAudioFiles } from './nodejs/wishem/workbench-app/src/test/audio-files.ts'; await writeAudioFiles(process.argv[1])" "$WORK/audio"`. Result: `$AUDIO` holds `theme.ogg` (at least 1 600 000 bytes), `battle.ogg` (at least 3 500 000 bytes), `step.mp3`, `coin.wav`, and `x.ogg` (the bytes of a PNG).
-2. `$WISHEM new "$WORK/game"`. Result: `$WORK/game/product/model/definitions/` holds the files of `Image` and `Sound`.
-3. `cd "$WORK/game" && $WISHEM workbench --port 4797 --hub-port 0`. Result: the line `wishem: product: 2 component types, 0 entities`, and the address of the workbench.
+2. `$WISHEM new "$WORK/game"`. Result: `$WORK/game/product/model/definitions/` holds the files of `Image`, `Sound`, and `Position`.
+3. `cd "$WORK/game" && $WISHEM workbench --port 4797 --hub-port 0`. Result: the line `wishem: product: 3 component types, 0 entities`, and the address of the workbench.
 4. Open the address. Drop `theme.ogg` and `battle.ogg` on the page. Result: two results `Imported`; the assets section shows `theme` and `battle`, each with the thumbnail text `no image`; `$WORK/game/product/assets/` holds `theme.ogg` and `battle.ogg`.
 5. Press `Import files`, and select `step.mp3` and `coin.wav`. Result: two results `Imported`, the assets `step` and `coin`, and the files `assets/step.mp3` and `assets/coin.wav`.
 6. Select `theme` in the assets section. Result: the asset panel shows a component `Sound` with its field `bytes`.

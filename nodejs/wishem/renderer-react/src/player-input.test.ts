@@ -489,6 +489,261 @@ describe('a refused send', () => {
   })
 })
 
+const padMap: InputMap = {
+  componentType: CT_RUNNER,
+  event: 'player-input',
+  actions: {
+    move: {
+      axis: { negative: ['ArrowLeft'], positive: ['ArrowRight'] },
+      gamepad: { stick: 'LeftX' },
+    },
+    sword: { button: ['Space'], gamepad: { buttons: ['FaceDown'] } },
+  },
+}
+
+interface FakePad {
+  index: number
+  id: string
+  connected: boolean
+  mapping: string
+  axes: number[]
+  buttons: { pressed: boolean }[]
+}
+
+const pad = (options: Partial<FakePad> = {}, axes: number[] = [0, 0, 0, 0], pressed: number[] = []): FakePad => ({
+  index: 0,
+  id: 'Fake pad',
+  connected: true,
+  mapping: 'standard',
+  ...options,
+  axes,
+  buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: pressed.includes(index) })),
+})
+
+const padMoved = (move: number, sword: boolean, gamepad: boolean, id = 'c_1'): Input => ({
+  type: 'update/send',
+  payload: { component: id, name: 'player-input', values: { move, sword, gamepad } },
+})
+
+describe('the gamepad', () => {
+  let pads: (FakePad | null)[] = []
+  let getGamepads: ReturnType<typeof vi.fn<() => (FakePad | null)[]>>
+
+  const frame = (count = 1) => {
+    vi.advanceTimersByTime(17 * count)
+  }
+
+  const startPad = (options: Parameters<typeof start>[0] = {}) => start({ maps: [padMap], ...options })
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    pads = []
+    getGamepads = vi.fn(() => pads)
+    Object.defineProperty(navigator, 'getGamepads', { value: getGamepads, configurable: true, writable: true })
+  })
+
+  afterEach(() => {
+    stops.splice(0).forEach((stop) => {
+      stop()
+    })
+    vi.useRealTimers()
+    Reflect.deleteProperty(navigator, 'getGamepads')
+  })
+
+  it('sends one event for a stick that is held for 120 frames', () => {
+    const { sent } = startPad()
+    pads = [pad({}, [1, 0, 0, 0])]
+    frame(120)
+    expect(sent).toEqual([padMoved(1, false, true)])
+  })
+
+  it('sends gamepad true at a connect, and a button press as a value', () => {
+    const { sent } = startPad()
+    frame(3)
+    expect(sent).toEqual([])
+    pads = [pad()]
+    frame()
+    expect(sent).toEqual([padMoved(0, false, true)])
+    pads = [pad({}, [0, 0, 0, 0], [0])]
+    frame()
+    expect(sent.at(-1)).toEqual(padMoved(0, true, true))
+  })
+
+  it('sends one event with the released values when the gamepad goes away', () => {
+    const { sent } = startPad()
+    pads = [pad({}, [1, 0, 0, 0], [0])]
+    frame()
+    sent.splice(0)
+    pads = []
+    frame(5)
+    expect(sent).toEqual([padMoved(0, false, false)])
+  })
+
+  it('keeps the values of the held keys when the gamepad goes away', () => {
+    const { element, sent } = startPad()
+    pads = [pad({}, [-1, 0, 0, 0])]
+    frame()
+    down(element, 'ArrowRight')
+    sent.splice(0)
+    pads = []
+    frame()
+    expect(sent).toEqual([padMoved(1, false, false)])
+  })
+
+  it('reads no gamepad while the focus is outside, and sends at the first frame after it comes back', () => {
+    const { element, outside, sent } = startPad()
+    pads = [pad({}, [1, 0, 0, 0])]
+    frame()
+    sent.splice(0)
+    outside.focus()
+    expect(sent).toEqual([padMoved(0, false, false)])
+    sent.splice(0)
+    pads = [pad({}, [-1, 0, 0, 0], [0])]
+    getGamepads.mockClear()
+    frame(5)
+    expect(sent).toEqual([])
+    expect(getGamepads).not.toHaveBeenCalled()
+    element.focus()
+    frame()
+    expect(sent).toEqual([padMoved(-1, true, true)])
+  })
+
+  it('reads no gamepad while the page is hidden', () => {
+    const { sent } = startPad()
+    pads = [pad({}, [1, 0, 0, 0])]
+    hidePage('hidden')
+    frame(3)
+    expect(sent).toEqual([])
+    hidePage('visible')
+    frame()
+    expect(sent).toEqual([padMoved(1, false, true)])
+  })
+
+  it('reads the standard gamepad with the lowest index, and skips null and disconnected entries', () => {
+    const { sent } = startPad()
+    pads = [
+      null,
+      pad({ index: 1, connected: false }, [1, 0, 0, 0]),
+      pad({ index: 2, mapping: '' }, [1, 0, 0, 0]),
+      pad({ index: 3 }, [-1, 0, 0, 0]),
+      pad({ index: 4 }, [1, 0, 0, 0]),
+    ]
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    frame()
+    expect(sent).toEqual([padMoved(-1, false, true)])
+  })
+
+  it('writes one warning for a gamepad with another mapping over 10 frames, and gamepad stays false', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { sent } = startPad()
+    pads = [pad({ mapping: '', id: 'Odd pad' }, [1, 0, 0, 0])]
+    frame(10)
+    expect(sent).toEqual([])
+    expect(warn.mock.calls).toEqual([
+      ['wishem: the gamepad "Odd pad" has no standard mapping. The player input does not read it.'],
+    ])
+  })
+
+  it('writes one warning when getGamepads throws, and gives no snapshot', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    getGamepads.mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const { element, sent } = startPad()
+    frame(5)
+    expect(sent).toEqual([])
+    expect(warn.mock.calls).toEqual([['wishem: the page cannot read gamepads: blocked']])
+    down(element, 'ArrowRight')
+    expect(sent).toEqual([padMoved(1, false, false)])
+  })
+
+  it('gives no snapshot when navigator.getGamepads does not exist', () => {
+    Reflect.deleteProperty(navigator, 'getGamepads')
+    const { element, sent } = startPad()
+    frame(3)
+    down(element, 'ArrowRight')
+    expect(sent).toEqual([padMoved(1, false, false)])
+  })
+
+  it('gives the values of #1572 and gamepad false with no gamepad', () => {
+    const { element, sent } = startPad()
+    frame(3)
+    down(element, 'ArrowRight')
+    down(element, 'Space')
+    expect(sent).toEqual([padMoved(1, false, false), padMoved(1, true, false)])
+  })
+
+  it('starts no frame loop for a map with no gamepad source, and stops the loop at the stop', () => {
+    const request = vi.spyOn(globalThis, 'requestAnimationFrame')
+    const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame')
+    const plain = start()
+    expect(request).not.toHaveBeenCalled()
+    plain.stop()
+    const { sent, stop } = startPad()
+    expect(request).toHaveBeenCalled()
+    pads = [pad({}, [1, 0, 0, 0])]
+    stop()
+    expect(cancel).toHaveBeenCalled()
+    sent.splice(0)
+    frame(5)
+    expect(sent).toEqual([])
+  })
+
+  it('sends the released values with gamepad false at a stop while the stick is pushed', () => {
+    const { sent, stop } = startPad()
+    pads = [pad({}, [1, 0, 0, 0], [0])]
+    frame()
+    sent.splice(0)
+    stop()
+    expect(sent).toEqual([padMoved(0, false, false)])
+  })
+
+  it('sends the stick value of the last frame at a key event, and no other stick change', () => {
+    const { element, sent } = startPad()
+    // Scaled 0.72 is raw 0.79 and gives the step 0.75.
+    pads = [pad({}, [0.79, 0, 0, 0])]
+    frame()
+    expect(sent).toEqual([padMoved(0.75, false, true)])
+    // The stick moves, but no frame runs before the key event.
+    pads = [pad({}, [1, 0, 0, 0])]
+    down(element, 'Space')
+    expect(sent.at(-1)).toEqual(padMoved(0.75, true, true))
+    expect(sent).toHaveLength(2)
+    frame()
+    expect(sent.at(-1)).toEqual(padMoved(1, true, true))
+  })
+
+  it('sends gamepad false and no stick value at a key event before the first frame after the focus comes back', () => {
+    const { element, outside, sent } = startPad()
+    pads = [pad({}, [1, 0, 0, 0], [0])]
+    frame()
+    outside.focus()
+    sent.splice(0)
+    element.focus()
+    down(element, 'ArrowRight')
+    expect(sent).toEqual([padMoved(1, false, false)])
+  })
+
+  it('sends one event with each stick and each button of two maps', () => {
+    const doorPad: InputMap = {
+      componentType: CT_DOOR,
+      event: 'door-input',
+      actions: { open: { button: ['KeyO'], gamepad: { buttons: ['FaceUp'] } } },
+    }
+    const model = modelOf(entity('e_1', [component('c_1'), component('c_door', CT_DOOR)]))
+    const { sent } = startPad({ model, maps: [padMap, doorPad] })
+    pads = [pad({}, [0, 0, 0, 0], [3])]
+    frame()
+    expect(sent).toEqual([
+      padMoved(0, false, true),
+      {
+        type: 'update/send',
+        payload: { component: 'c_door', name: 'door-input', values: { open: true, gamepad: true } },
+      },
+    ])
+  })
+})
+
 describe('usePlayerInput', () => {
   const Host = (props: {
     element: HTMLElement | null

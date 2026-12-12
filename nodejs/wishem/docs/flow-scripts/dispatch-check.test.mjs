@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, run as runScript } from './control-fixture.mjs'
-import { CAPS, argvFaults, dispatch } from './dispatch-check.mjs'
+import { CAPS, argvFaults, dispatch, fileStore } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
 import { appendEvent, writeHandOff } from './work-events.mjs'
 
@@ -21,6 +21,7 @@ const good = csv(line('2026-12-01T09:50:00Z', 99, 99), line('2026-12-01T09:59:00
 const MAIN = (state, failed = 0) => ({ state, failed, total: 10 })
 
 const make = (over = {}) => {
+  const data = new Map()
   const calls = []
   const mismatches = []
   const deps = {
@@ -32,6 +33,8 @@ const make = (over = {}) => {
     clearHandOff: () => {},
     mainHealth: () => MAIN('stable'),
     labels: () => [],
+    loadSaved: (key) => data.get(key),
+    storeSaved: (key, value) => data.set(key, value),
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
     claims: () => [],
     currentSession: () => undefined,
@@ -448,7 +451,10 @@ test('fails closed when the state of main is not readable', () => {
   const never = () => {
     throw new Error('read')
   }
-  assert.match(run(base, { mainHealth: never }).output, /^DISPATCH no: the state of main is not readable/)
+  assert.match(
+    run(base, { mainHealth: never }).output,
+    /^DISPATCH no: the state of main is not readable and none is saved/,
+  )
   assert.equal(
     run(['--delegation', '--total', '1', '--role', 'ruling', '--model', 'opus'], { mainHealth: never }).code,
     0,
@@ -536,9 +542,152 @@ test('fails closed when the labels of the issue are not readable', () => {
   }
   assert.match(
     run([...base, ...who.slice(0, 8), '--issue-number', '50'], never).output,
-    /^DISPATCH no: the labels of #50 are not readable/,
+    /^DISPATCH no: the labels of #50 are not readable and none are saved/,
   )
   assert.equal(run(['--delegation', '--total', '1', '--role', 'diagnosis', '--model', 'sonnet'], never).code, 0)
+})
+
+// Issue #2170: GitHub gives no answer.
+const down = () => {
+  throw new Error('no answer')
+}
+const memoryStore = (seed = {}) => {
+  const data = new Map(Object.entries(seed))
+  return { data, load: (key) => data.get(key), store: (key, value) => data.set(key, value) }
+}
+const saved = (store) => ({ loadSaved: store.load, storeSaved: store.store })
+const entry = (value, savedAt = new Date(NOW - 130 * 60_000).toISOString()) => ({ savedAt, value })
+const issue50 = [...base, ...who.slice(0, 8), '--issue-number', '50']
+
+test('saves the labels of an issue after a read, with the time', () => {
+  const store = memoryStore()
+  run(issue50, { ...saved(store), labels: () => ({ labels: ['x'], milestone: 3 }) })
+  assert.deepEqual(store.data.get('labels-50'), entry({ labels: ['x'], milestone: 3 }, new Date(NOW).toISOString()))
+})
+test('uses the saved labels when GitHub gives no answer', () => {
+  const store = memoryStore({ 'labels-50': entry({ labels: ['x'], milestone: 3 }) })
+  const result = run(issue50, { ...saved(store), labels: down })
+  assert.equal(result.code, 0)
+  assert.equal(result.milestone, 3)
+})
+test('refuses a work role when the saved labels have agent:fable', () => {
+  const store = memoryStore({ 'labels-50': entry({ labels: ['agent:fable'] }) })
+  assert.match(run(issue50, { ...saved(store), labels: down }).output, /^DISPATCH no: #50 has the label agent:fable/)
+})
+test('refuses a work role when GitHub gives no answer and no labels are saved', () => {
+  const result = run(issue50, { ...saved(memoryStore()), labels: down })
+  assert.match(result.output, /^DISPATCH no: the labels of #50 are not readable and none are saved/)
+})
+test('a failed read does not change the saved labels', () => {
+  const seed = entry({ labels: [] })
+  const store = memoryStore({ 'labels-50': seed })
+  run(issue50, { ...saved(store), labels: down })
+  assert.deepEqual(store.data.get('labels-50'), seed)
+})
+test('a live label answer of the wrong shape is not saved', () => {
+  for (const answer of [{ labels: 'x' }, {}, null, 'x']) {
+    const store = memoryStore()
+    const result = run(issue50, { ...saved(store), labels: () => answer })
+    assert.equal(store.data.has('labels-50'), false, JSON.stringify(answer))
+    assert.match(result.output, /^DISPATCH no: the labels of #50 are not readable and none are saved/)
+  }
+})
+test('a saved label value with no valid time or the wrong shape counts as not saved', () => {
+  for (const bad of [
+    { value: { labels: [] } },
+    { savedAt: 'x', value: { labels: [] } },
+    { savedAt: 5, value: { labels: [] } },
+    entry({ labels: 'x' }),
+    entry(undefined),
+    { labels: [] },
+    null,
+    'x',
+  ]) {
+    const result = run(issue50, { ...saved(memoryStore({ 'labels-50': bad })), labels: down })
+    assert.match(
+      result.output,
+      /^DISPATCH no: the labels of #50 are not readable and none are saved/,
+      JSON.stringify(bad),
+    )
+  }
+})
+test('a saved array of labels is valid', () => {
+  const result = run(issue50, { ...saved(memoryStore({ 'labels-50': entry([]) })), labels: down })
+  assert.equal(result.code, 0)
+})
+test('saves the state of main after a read, with the time', () => {
+  const store = memoryStore()
+  run(base, { ...saved(store), mainHealth: () => MAIN('broken', 3) })
+  assert.deepEqual(store.data.get('main'), entry(MAIN('broken', 3), new Date(NOW).toISOString()))
+})
+test('uses the saved state of main when GitHub gives no answer', () => {
+  const stable = memoryStore({ main: entry(MAIN('stable')) })
+  assert.equal(run(base, { ...saved(stable), mainHealth: down }).code, 0)
+  const broken = memoryStore({ main: entry(MAIN('broken', 5)) })
+  const result = run([...base, ...who.slice(0, 7), '1'], { ...saved(broken), mainHealth: down })
+  assert.match(result.output, /^DISPATCH no: main is broken/)
+})
+test('a failed read of the state of main does not change the saved state', () => {
+  const seed = entry(MAIN('broken', 5))
+  const store = memoryStore({ main: seed })
+  run(base, { ...saved(store), mainHealth: down })
+  assert.deepEqual(store.data.get('main'), seed)
+})
+test('a live state of main of the wrong shape is not saved', () => {
+  for (const answer of [{}, null, { state: 5 }]) {
+    const store = memoryStore()
+    const result = run(base, { ...saved(store), mainHealth: () => answer })
+    assert.equal(store.data.has('main'), false, JSON.stringify(answer))
+    assert.match(result.output, /^DISPATCH no: the state of main is not readable and none is saved/)
+  }
+})
+test('a saved state of main that is null, empty, untimed, or of the wrong shape counts as not saved', () => {
+  for (const bad of [entry(null), entry({}), entry({ state: 5 }), { value: MAIN('stable') }, MAIN('stable'), null]) {
+    const result = run(base, { ...saved(memoryStore({ main: bad })), mainHealth: down })
+    assert.match(
+      result.output,
+      /^DISPATCH no: the state of main is not readable and none is saved/,
+      JSON.stringify(bad),
+    )
+  }
+})
+test('refuses when GitHub gives no answer and no state of main is saved', () => {
+  const result = run(base, { ...saved(memoryStore()), mainHealth: down })
+  assert.match(result.output, /^DISPATCH no: the state of main is not readable and none is saved/)
+})
+test('the line marks a saved value with its age, on yes and on no', () => {
+  const labels = memoryStore({ 'labels-50': entry({ labels: [] }) })
+  assert.equal(run(issue50, { ...saved(labels), labels: down }).output, 'DISPATCH yes (saved labels of #50, 2h10m old)')
+  const fable = memoryStore({
+    'labels-50': entry({ labels: ['agent:fable'] }, new Date(NOW - 5 * 60_000).toISOString()),
+  })
+  assert.match(
+    run(issue50, { ...saved(fable), labels: down }).output,
+    /^DISPATCH no: #50 has the label agent:fable.* \(saved labels of #50, 5m old\)$/,
+  )
+  const main = memoryStore({ main: entry(MAIN('stable'), new Date(NOW - 26 * 3_600_000).toISOString()) })
+  assert.equal(run(base, { ...saved(main), mainHealth: down }).output, 'DISPATCH yes (saved state of main, 26h0m old)')
+})
+test('the line has both marks, and no mark with live answers', () => {
+  const both = memoryStore({ 'labels-50': entry({ labels: [] }), main: entry(MAIN('stable')) })
+  assert.equal(
+    run(issue50, { ...saved(both), labels: down, mainHealth: down }).output,
+    'DISPATCH yes (saved labels of #50, 2h10m old) (saved state of main, 2h10m old)',
+  )
+  assert.equal(run(issue50, { ...saved(both) }).output, 'DISPATCH yes')
+})
+test('the file store keeps a value by key and gives undefined for a key that is missing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dispatch-store-'))
+  try {
+    const store = fileStore(join(dir, 'nested'))
+    assert.equal(store.load('labels-1'), undefined)
+    store.store('labels-1', { labels: ['a'] })
+    assert.deepEqual(store.load('labels-1'), { labels: ['a'] })
+    writeFileSync(join(dir, 'nested', 'main.json'), 'not json')
+    assert.equal(store.load('main'), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 // Re-review findings I-a, I-b, and M-a.

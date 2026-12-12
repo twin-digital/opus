@@ -82,7 +82,7 @@ A problem can also have `line` and `column` (each from 1, `column` only with `li
 A scope is a list of `{ store, model }`, with the model of the field first. These functions read a scope:
 
 - `findComponent(scope, id)` gives the first component with the ID: `{ store, ownerKind, owner, component, definition }`.
-- `meetsRequirement(definition, requires)` gives `{ ok: true, props }`, where `props` maps each name of the requirement to the ID of a field of the definition, or `{ ok: false, unmet }` with the first item that the definition does not meet. An item matches the first field whose label is the name exactly.
+- `meetsRequirement(definition, requires)` gives `{ ok: true, props }`, where `props` maps each name of the requirement to the ID of a field of the definition, or `{ ok: false, unmet }` with the first item that the definition does not meet. An item matches the first field whose label is the name, and else the first field whose prop name is the name.
 - `checkComponentReference(scope, field, value)` gives `{ ok: true, target, props }`, `{ ok: false, reason: 'no-target' }`, or `{ ok: false, reason: 'requirement', target, unmet }`. A field with no `requires` has the empty requirement.
 - `componentTargets(scope, field)` gives each component that meets the requirement, in the order of the scope, then the entities, the assets, and the components.
 - `describeRequirementItem(item)` gives the text of an item, for example `"image" of the type "bytes" that accepts "image/*"`.
@@ -240,7 +240,9 @@ The part of the asset files is a model subsystem. Its part is a frozen record fr
 - An input with the same asset IDs and the same lists in the same order gives the same part object.
 - A refused input does not change the part. The reason is `invalid`, and each problem has its path in the payload.
 
-`assetFilesProblems(paths)` gives the problems of a value. A correct value is a plain object. Each key is a string that is not empty. Each value is a list of one path or more. Each path is `assets/<name>`, with no folder in `<name>` and no `.` at the start of `<name>`. A list holds a path one time.
+`assetFilesProblems(paths)` gives the problems of a value. A correct value is a plain object. Each key is a string that is not empty. Each value is a list of one path or more. Each path is `assets/<name>` (`isAssetFilePath`), with no folder and no `\` in `<name>`, and no `.` at the start of `<name>`. A list holds a path one time.
+
+`isAssetFilePath(path)` gives `true` for a path `assets/<name>`, for example `assets/ring.png`. It gives `false` for a path with a `\`, for example `assets/a\b.png`.
 
 `readAssetFilesPart(value)` gives `value` when it has no problem, else `{}`. Use it to read a part from the link.
 
@@ -351,13 +353,14 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
 - `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, `bytesProblems(model, index, indexId, before?)`, and `modelHashes(model)`: the byte index. See "The byte index".
-- `createAssetFilesPart(options)`, `assetFilesInputs(id)`, `setAssetFilesType(id)`, `assetFilesProblems(paths)`, `readAssetFilesPart(value)`, `ASSET_FILES_ID`, `PRODUCT_ASSET_FILES_ID`, and the types `AssetFilesPart` and `SetAssetFilesPayload`: the part of the asset files. See "The part of the asset files".
+- `createAssetFilesPart(options)`, `assetFilesInputs(id)`, `setAssetFilesType(id)`, `assetFilesProblems(paths)`, `isAssetFilePath(path)`, `readAssetFilesPart(value)`, `ASSET_FILES_ID`, `PRODUCT_ASSET_FILES_ID`, and the types `AssetFilesPart` and `SetAssetFilesPayload`: the part of the asset files. See "The part of the asset files".
 - `createCode(options)`, `codeInputs(id)`, `setFilesType(id)`, `isCodeFileName(role, name)`, `isCodePath(path)`, and `CODE_LIMITS`: the code part. See "The code part".
 - `createPackages(options)`, `packagesInputs`, `packageNameProblem`, `rangeProblem`, `sideProblem`, `manifestEntries`, `manifestProblems`, `PACKAGE_LIMITS`, `PACKAGES_ID`, and `PACKAGES_FILES_ID`: the part packages. See "The part packages".
 - `secretNameProblem(name)` and `SECRET_NAME_PATTERN`: the rule of a secret name. See "The rule of a secret name".
 - `isNameField(field)`, `nameFields(owner, definitions)`, `nameFieldOf(owner, definitions)`, `nameOf(owner, definitions)`, and the type `NameFieldPlace`: the rule of the name of an entity or of an asset. See "The name of an owner".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
+- `POSITION_TYPE_ID`, `POSITION_X_FIELD_ID`, `POSITION_Y_FIELD_ID`, `positionOf(entity, definitions)`, and the type `EntityPosition`: the position of an entity. The component type with the ID `POSITION_TYPE_ID` places an entity. `positionOf` gives `{ x, y }` from the first enabled component of that type, or `undefined` when the model has no definition with that ID or the entity has no enabled component of it. The label of the type does not matter. A value that is not a finite number counts as 0.
 - `taskView(tasks, component)`, `IDLE_TASK`, `TASKS_ID`, `TASKS_STOP`, `TASKS_RESTORE`, and the types `TaskView` and `TaskViewStatus`: the status of a task. See "The status of a task".
 - `createProblems(options)`, `problemsInputs`, `attachProblemList(hub, options)`, `modelProblemThing(data, path)`, `PROBLEM_LIMITS`, `PROBLEMS_ID`, `PROBLEMS_REPORTER_ID`, and the types `ProductProblem`, `ProblemThing`, `ProblemsPart`, `ProblemList`, `ProblemSeverity`, `ProblemSource`, and `SetProblemsPayload`: the problems of the product. See "The problems of the product".
 - `isBytesHash(value)`: tells whether a value is a content hash.

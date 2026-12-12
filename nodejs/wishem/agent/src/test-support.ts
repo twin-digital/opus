@@ -93,6 +93,35 @@ export const codeSubsystems = (folders: ToolContext['folders']) =>
 /**
  * A tool context for a hub, with a new input port.
  */
+export interface SharedChecker {
+  /**
+   * The checker of the file. It starts its process at the first check.
+   */
+  get: () => CodeChecker
+  /**
+   * The process ID of each check that started.
+   */
+  started: number[]
+  close: () => Promise<void>
+}
+
+/**
+ * One checker for all tests of a file, with the IDs of its processes. A test that checks a start or an end of the process
+ * makes its own checker.
+ */
+export const sharedChecker = (): SharedChecker => {
+  let checker: CodeChecker | undefined
+  const started: number[] = []
+  return {
+    get: () => (checker ??= createCodeChecker({ onStarted: (pid) => started.push(pid) })),
+    started,
+    close: async () => {
+      await checker?.close()
+      checker = undefined
+    },
+  }
+}
+
 export const toolContext = (
   hub: Hub,
   folders: ToolContext['folders'] = {},

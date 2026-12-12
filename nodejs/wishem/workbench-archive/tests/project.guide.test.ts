@@ -60,6 +60,7 @@ const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
 const IMAGE_TYPE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
 const SOUND_TYPE = 'ct_3f09edcf-81a0-4b72-b545-db40349ef241'
+const POSITION_TYPE = 'ct_5994c154-8574-4b2e-a8ce-732c5d4c3159'
 const IMAGE_BYTES = 'fld_88820135-b958-4773-8066-73a2691fafa5'
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const ASSET_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
@@ -479,7 +480,7 @@ await test('the project of the installed workbench', async (t) => {
         `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
         `wishem: product tests ${join(project, 'product', 'tests')}`,
-        'wishem: product: 2 component types, 0 entities',
+        'wishem: product: 3 component types, 0 entities',
       ]
       const head = first.lines.slice(0, 11)
       assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
@@ -523,7 +524,7 @@ await test('the project of the installed workbench', async (t) => {
       ])
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
       assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
-      assert.deepEqual(definitionIds(reader), [IMAGE_TYPE, SOUND_TYPE])
+      assert.deepEqual(definitionIds(reader), [IMAGE_TYPE, SOUND_TYPE, POSITION_TYPE])
 
       // The agent writes the view Note into the project, and the list of the views has it.
       const installViews = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src', 'views')
@@ -628,6 +629,7 @@ await test('the project of the installed workbench', async (t) => {
       const definitionsFolder = join(project, 'product', 'model', 'definitions')
       await rm(join(definitionsFolder, `${IMAGE_TYPE}.json`))
       await rm(join(definitionsFolder, `${SOUND_TYPE}.json`))
+      await rm(join(definitionsFolder, `${POSITION_TYPE}.json`))
 
       const second = startWorkbench(project)
       const again = await addressesOf(second)
