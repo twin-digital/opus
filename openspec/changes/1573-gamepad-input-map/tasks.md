@@ -55,8 +55,8 @@ Read: design.md "Context", D6, D8, D9, "UI", "Tests and fixtures", "The test gui
 Files: `workbench-app`: `tests/fixtures/input-map/scripts.json` (the wish `add the gamepad to the runner`), `tests/gamepad.guide.spec.ts`, `playwright.config.ts` (only when the project `input-map` does not match the new file), `README.md` (one line on the gamepad test); `.changeset/1573-05-stage-gamepad.md`
 Interfaces: consumes Task 2 (`fake-gamepad.js`) and Task 3 (the fixture and `expected-fields-gamepad.json`).
 
-- [ ] 5.1 Write `tests/gamepad.guide.spec.ts` (see "Tests and fixtures"; the steps 3–11 of "The test guide" in order). Show a failing run with the frame loop of `attachPlayerInput` removed, and restore it. Run the project 5 times and report the 5 result lines.
-- [ ] 5.2 Do steps 1–12 of "The test guide" and report each result. Write the README line and the changeset (patch of `@thrashplay/wishem-workbench-app` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-workbench-app` pass.
+- [x] 5.1 Write `tests/gamepad.guide.spec.ts` (see "Tests and fixtures"; the steps 3–11 of "The test guide" in order). Show a failing run with the frame loop of `attachPlayerInput` removed, and restore it. Run the project 5 times and report the 5 result lines.
+- [x] 5.2 Do steps 1–12 of "The test guide" and report each result. Write the README line and the changeset (patch of `@thrashplay/wishem-workbench-app` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-workbench-app` pass.
 
 ## Task 6: The page of a build reads the gamepad
 
@@ -65,8 +65,8 @@ Read: design.md "Context", D6, D8, "Examples", "Tests and fixtures", "The test g
 Files: `product-build`: `tests/gamepad.page.ui.test.ts`; `nodejs/wishem/docs/milestones/player-input.md` (the steps of the gamepad with the fake, a step with a real controller on the stage and in a build, and the list "What the milestone did not build" without the gamepad); `.changeset/1573-06-page-gamepad.md`
 Interfaces: consumes Task 2 (`fake-gamepad.js`) and Task 3 (the fixture and `expected-fields-gamepad.json`).
 
-- [ ] 6.1 Write `tests/gamepad.page.ui.test.ts` (see "Tests and fixtures"). Show a failing run with the frame loop of `attachPlayerInput` removed, and restore it. Run it 5 times and report the 5 result lines.
-- [ ] 6.2 Do steps 13–16 of "The test guide" and report each result. Write the milestone test guide (the real-controller step has the line "No `Controller ready`: open the console. A gamepad with no standard mapping is not read.") and the changeset (patch of `@thrashplay/wishem-product-build`, `@thrashplay/wishem-command`, and `@thrashplay/wishem` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-product-build` pass.
+- [x] 6.1 Write `tests/gamepad.page.ui.test.ts` (see "Tests and fixtures"). Show a failing run with the frame loop of `attachPlayerInput` removed, and restore it. Run it 5 times and report the 5 result lines.
+- [x] 6.2 Do steps 13–16 of "The test guide" and report each result. Write the milestone test guide (the real-controller step has the line "No `Controller ready`: open the console. A gamepad with no standard mapping is not read.") and the changeset (patch of `@thrashplay/wishem-product-build`, `@thrashplay/wishem-command`, and `@thrashplay/wishem` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-product-build` pass.
 
 ## Workflow follow-up
 
