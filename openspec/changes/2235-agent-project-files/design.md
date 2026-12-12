@@ -175,6 +175,8 @@ The documents of the change: `agent/README.md`, `workbench-app/README.md`, `docs
 
 The expected results are the results after the change. Each step uses the repository root as the working folder and Node.js 26. Run each command in a slot (`node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`).
 
+Before step 2, build the packages that the tool server tests start as processes: `pnpm --filter '@thrashplay/wishem-workbench-app...' build`. With no `dist` folder, two tests of `tool-server.test.ts` and some tests of `start.packages.test.ts` fail.
+
 1. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tools/project-paths.test.ts`. Result: each test passes.
 2. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tools/project-files.test.ts src/tool-server.test.ts`. Result: each test passes, and the tool list has `listProjectFiles` and `readProjectFile` after `readGame`.
 3. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.packages.test.ts`. Result: each test passes, with the test of the option `project`.
