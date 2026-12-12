@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { verdict } from './bash-hook.mjs'
+import { ENV, fresh } from './control-fixture.mjs'
 
 const refused = [
   // kill
@@ -139,5 +143,75 @@ describe('verdict', () => {
   it('cuts the command in a reason to 80 characters', () => {
     const reason = verdict(`pkill ${'a'.repeat(200)}`).reason
     assert.ok(reason.endsWith(`(pkill ${'a'.repeat(74)})`))
+  })
+})
+
+describe('the hook process', () => {
+  const input = (command, extra = {}) =>
+    JSON.stringify({ tool_name: 'Bash', agent_id: 'a1', tool_input: { command }, ...extra })
+  const call = (dir, text) => {
+    const env = { ...process.env, ...ENV, WISHEM_STATE_DIR: dir, WISHEM_REPO_DIR: join(dir, 'no-repo') }
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, 'bash-hook.mjs')], {
+      encoding: 'utf8',
+      env,
+      input: text,
+      timeout: 10000,
+    })
+    return { code: result.status, out: result.stdout.trim(), err: result.stderr.trim() }
+  }
+  const rows = (dir) => {
+    const file = join(dir, 'hook-faults.csv')
+    return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').slice(1) : []
+  }
+
+  it('denies a forbidden command of a subagent and adds one fault row', () => {
+    const dir = fresh()
+    const result = call(dir, input('gh issue view 5'))
+    assert.equal(result.code, 0)
+    const { hookSpecificOutput } = JSON.parse(result.out)
+    assert.equal(hookSpecificOutput.hookEventName, 'PreToolUse')
+    assert.equal(hookSpecificOutput.permissionDecision, 'deny')
+    assert.match(hookSpecificOutput.permissionDecisionReason, /^bash-hook: command refused: R-009: /)
+    const [row, ...more] = rows(dir)
+    assert.equal(more.length, 0)
+    assert.match(row, /,bash-hook,usage,"R-009: use the REST API/)
+  })
+
+  it('adds one row for each refusal', () => {
+    const dir = fresh()
+    call(dir, input('killall node'))
+    call(dir, input('nvm install 24'))
+    assert.equal(rows(dir).length, 2)
+  })
+
+  it('prints nothing for a permitted command, a lead call, a Read call, and the switch', () => {
+    const dir = fresh()
+    assert.equal(call(dir, input('git status')).out, '')
+    assert.equal(call(dir, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'pkill x' } })).out, '')
+    assert.equal(call(dir, input('pkill x', { agent_id: '' })).out, '')
+    assert.equal(call(dir, input('pkill x', { tool_name: 'Read' })).out, '')
+    writeFileSync(join(dir, 'control/hook-off'), '')
+    const off = call(dir, input('pkill node'))
+    assert.equal(off.code, 0)
+    assert.equal(off.out, '')
+    assert.equal(rows(dir).length, 0)
+  })
+
+  it('permits the command and logs one line when the input is not JSON', () => {
+    const dir = fresh()
+    const result = call(dir, 'not json')
+    assert.equal(result.code, 0)
+    assert.equal(result.out, '')
+    const lines = readFileSync(join(dir, 'control/hook-errors.log'), 'utf8').trim().split('\n')
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /^\S+ bash-hook: /)
+  })
+
+  it('keeps the deny when hook-faults.csv cannot be written', () => {
+    const dir = fresh()
+    mkdirSync(join(dir, 'hook-faults.csv'))
+    const result = call(dir, input('pkill x'))
+    assert.equal(result.code, 0)
+    assert.equal(JSON.parse(result.out).hookSpecificOutput.permissionDecision, 'deny')
   })
 })

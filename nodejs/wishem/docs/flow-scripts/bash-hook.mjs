@@ -1,4 +1,10 @@
-// Bash hook: refuse the commands of a subagent that the owner rules forbid.
+// Bash hook: a PreToolUse hook (matcher Bash) that refuses the commands of a subagent that the owner rules forbid.
+// It reads the hook input from stdin. A deny adds one row to hook-faults.csv. A crash permits the command.
+// The file `control/hook-off` of the state folder turns it off. See flow/briefs-and-reviews.md, "The Bash hook".
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { appendFault } from './hook-faults.mjs'
+import { isMain } from './main-guard.mjs'
 import { base, split, strip } from './shell-words.mjs'
 
 const SHELLS = new Set(['sh', 'bash', 'zsh'])
@@ -193,3 +199,48 @@ const walkText = (text, heavy) => {
 
 /** Returns `{ rule, reason }` for the first forbidden command of a command line, else `null`. */
 export const verdict = (text) => walkText(text, false)
+
+const REASON_PREFIX = 'bash-hook: command refused: '
+
+/** Returns the deny answer for a hook input, or `null` when the hook does nothing. */
+export const hook = (input, { state }) => {
+  if (input?.tool_name !== 'Bash') return null
+  if (typeof input.agent_id !== 'string' || input.agent_id === '') return null
+  if (existsSync(join(state, 'control', 'hook-off'))) return null
+  const found = verdict(input.tool_input?.command ?? '')
+  if (found === null) return null
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: `${REASON_PREFIX}${found.reason}`,
+    },
+  }
+}
+
+const readStdin = async () => {
+  const chunks = []
+  for await (const chunk of process.stdin) chunks.push(chunk)
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+if (isMain(import.meta.url)) {
+  const state = process.env.WISHEM_STATE_DIR || '/workspace/.agent/wishem'
+  try {
+    const answer = hook(JSON.parse(await readStdin()), { state })
+    if (answer !== null) {
+      console.log(JSON.stringify(answer))
+      const reason = answer.hookSpecificOutput.permissionDecisionReason.slice(REASON_PREFIX.length)
+      appendFault(state, { hook: 'bash-hook', kind: 'usage', reason })
+    }
+  } catch (error) {
+    try {
+      const message = String(error?.message ?? error)
+        .replace(/\s+/g, ' ')
+        .trim()
+      mkdirSync(join(state, 'control'), { recursive: true })
+      appendFileSync(join(state, 'control/hook-errors.log'), `${new Date().toISOString()} bash-hook: ${message}\n`)
+    } catch {}
+  }
+  process.exitCode = 0
+}

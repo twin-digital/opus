@@ -136,6 +136,21 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
 - **It records each refusal.** Each refusal adds one row to `hook-faults.csv` of the state folder (`appendFault` of `hook-faults.mjs`). The row has the time, the hook (`flow-hook`), the class, and the reason with no prefix, cut to 160 characters. The classes: `usage` (the call or the brief is wrong), `correct` (the rules refuse a correct call: `control/hold`, `DISPATCH no`), `gate` (gate G1, G2, or G4), and `crash` (the hook could not decide). A fault of the row write goes to `control/hook-errors.log` and does not change the answer.
 - **The way back.** The file `control/hook-off` makes the hook do nothing. The owner or the concierge sets it (`control.mjs switch hook-off on`). On a crash, the hook writes one line to `control/hook-errors.log`. It then permits the call, with these exceptions: a ruling gate that did not decide refuses the call, and a dispatch check that did not decide refuses the call. While the file `control/hook-off` exists, the hook runs no check: run `dispatch-check.mjs` yourself before each dispatch.
 
+### The Bash hook
+
+`bash-hook.mjs` is a `PreToolUse` hook of the lead session on the tool `Bash` (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). It refuses a command of a subagent that an owner rule forbids. The reason gives the rule and the correct form, so the agent corrects the command in one turn.
+
+- **The scope.** It checks only a call that has a non-empty `agent_id` in its input. A call of the lead agent has no `agent_id` and passes. A command in a script file, or in `node -e`, is not checked.
+- **It refuses** these commands, in this order. It finds the command in each part of a command line (`;`, `&&`, `||`, `|`, `$(...)`, `sh -c`, `eval`), and not in quoted text or in the body of a heredoc.
+  - `pkill` and `killall`: stop a process by its PID with `kill <pid>`.
+  - R-009: `gh pr view`, `gh pr checks`, and `gh issue view`. Use `gh api repos/twin-digital/opus/...`.
+  - R-001: a download of Node.js, and a selection of a Node.js other than 26 (`nvm`, `n`, `fnm`, `volta`, `asdf`, `pnpm env`, `npx node@<v>`, `npm i -g node@<v>`, a path of another version).
+  - R-004: a lint, type check, test, or build command (`pnpm test`, `pnpm run lint`, `vitest`, `tsc`, `eslint`, `playwright`, `turbo run build`, `node --test`) that does not run through `heavy.mjs`.
+- **The `heavy.mjs` unwrap.** For `node <path>/heavy.mjs <command>`, the hook checks `<command>` with no R-004 rule. The other rules apply to it.
+- **It records each refusal.** Each refusal adds one row to `hook-faults.csv` of the state folder with the hook `bash-hook`, the class `usage`, and the reason with no prefix.
+- **The way back.** The file `control/hook-off` makes the hook do nothing (`control.mjs switch hook-off on`). The switch also turns off `flow-hook`.
+- **A crash permits the command.** When the hook cannot read its input or fails, it writes one line (`<ISO time> bash-hook: <message>`) to `control/hook-errors.log`, prints nothing, and permits the command. It always exits with code 0.
+
 ### The facts of the machine in a brief
 
 A rebuild of the devcontainer changes these facts. The control folder holds their values (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)). The dispatch hook adds them to each brief from the rules of the control folder, so a brief does not repeat them. While the hook does nothing (see [The dispatch hook](#the-dispatch-hook)), a brief gives them as they are here, with the value of each name.

@@ -10,3 +10,4 @@ T2-M1 | M | turbo run --filter x build passes | deferred | follow-up: logged by 
 T2-M2 | M | npm -w x test and run-script pass | deferred | follow-up: logged by the reviewer
 T2-M3 | M | npx -p foo vitest gives null | deferred | follow-up: logged by the reviewer
 T2-M4 | M | fix report lacks failing line of each test | deferred | follow-up: report text only
+T3-I1 | I | process tests lack the 10 s spawn timeout | fixed | call() uses spawnSync with timeout 10000
