@@ -80,7 +80,7 @@ Alternative: generalize `workbench-app/src/bench/wish-fixture.ts`. Rejected: the
 
 ### D6: Work by hand and docs
 
-- With `--keep`, the bench prints the folder `<at>`. A person starts the workbench on it with `pnpm --filter @thrashplay/wishem-workbench-app start --model <at>/model --product <at>/product --product-scripts <at>/product/scripts --product-views <at>/product/views`, changes the large game by hand, or sends other wishes. The hand saves of D5 time the work by hand on the large game. The README section of `bench:wish` gives the new options, the share, and this use.
+- With `--keep`, the bench prints the folder `<at>`. A person starts the workbench on it with `pnpm --filter @thrashplay/wishem-workbench-app start --model <at>/model --product <at>/product/model --product-scripts <at>/product/scripts --product-views <at>/product/views`, changes the large game by hand, or sends other wishes. The hand saves of D5 time the work by hand on the large game. The README section of `bench:wish` gives the new options, the share, and this use.
 - `docs/measurements/read-share.md` (new) holds the run (date, commit, machine, `claude --version`, command), the table of the shares and bytes for each run and the median, what the numbers say, and the limits. `docs/README.md` names it in the `measurements/` line.
 
 ## Interfaces
