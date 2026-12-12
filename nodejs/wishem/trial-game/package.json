@@ -34,6 +34,7 @@
     "lint:fix": "lint_fix",
     "test": "opus-test",
     "test:watch": "opus-test-watch",
+    "trial-pin": "node scripts/trial-pin.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
