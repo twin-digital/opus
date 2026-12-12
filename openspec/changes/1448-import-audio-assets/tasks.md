@@ -11,10 +11,10 @@ Read: design.md "Context", D1, D2, D8, "Interfaces", "Tests and fixtures"; spec 
 Files: `pnpm-workspace.yaml` (catalog: `wasm-media-encoders: 0.7.0`), `pnpm-lock.yaml`; `core`: `src/media-types.ts`, `src/media-types.test.ts`, `src/index.ts`, `README.md` (the audio signatures); `host-nodejs`: `package.json` (dev dependency `wasm-media-encoders: catalog:`), `src/describe-bytes.ts`, `src/describe-bytes.test.ts`, `src/byte-store.test.ts`, `src/model-bytes.test.ts`, `src/test/audio.ts` (a WAV writer and an OGG and MP3 maker for the tests of this package), `README.md` (the entry of audio bytes); `.changeset/1448-01-audio-entry.md`
 Interfaces: produces `AUDIO_MEDIA_TYPES`, `AudioMediaType`, `audioMediaTypeOf` in `@thrashplay/wishem-core` (Task 2 and Task 4 use them) and the audio entry of `describeBytes` (Task 2 and Task 5 use it).
 
-- [ ] 1.1 Add the catalog entry and the dev dependency, and run `pnpm install`. Verify: `node -e "import('wasm-media-encoders').then(m => console.log(typeof m.createOggEncoder))"` in `nodejs/wishem/host-nodejs` prints `function`.
-- [ ] 1.2 Write the tests first: each row of D1 and each near miss of the scenario "Bytes that are almost a signature" for `audioMediaTypeOf`, a JPEG head, and an empty head; each scenario of the requirement for `describeBytes`, `put`, and the start that reads an asset file (`assets/theme.wav` with OGG bytes); the scenario "Audio" of "The entry of other bytes" still passes. Show the failing run.
-- [ ] 1.3 Write `audioMediaTypeOf` and the order of D2 in `describeBytes`. Verify: the tests of 1.2 and each existing test of `describe-bytes.test.ts` pass.
-- [ ] 1.4 Write the README texts and the changeset (minor of `@thrashplay/wishem-core` and `@thrashplay/wishem-host-nodejs`, and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of the two packages pass.
+- [x] 1.1 Add the catalog entry and the dev dependency, and run `pnpm install`. Verify: `node -e "import('wasm-media-encoders').then(m => console.log(typeof m.createOggEncoder))"` in `nodejs/wishem/host-nodejs` prints `function`.
+- [x] 1.2 Write the tests first: each row of D1 and each near miss of the scenario "Bytes that are almost a signature" for `audioMediaTypeOf`, a JPEG head, and an empty head; each scenario of the requirement for `describeBytes`, `put`, and the start that reads an asset file (`assets/theme.wav` with OGG bytes); the scenario "Audio" of "The entry of other bytes" still passes. Show the failing run.
+- [x] 1.3 Write `audioMediaTypeOf` and the order of D2 in `describeBytes`. Verify: the tests of 1.2 and each existing test of `describe-bytes.test.ts` pass.
+- [x] 1.4 Write the README texts and the changeset (minor of `@thrashplay/wishem-core` and `@thrashplay/wishem-host-nodejs`, and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of the two packages pass.
 
 ## Task 2: The import route takes audio files
 
