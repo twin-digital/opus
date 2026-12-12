@@ -109,7 +109,7 @@ describe('attachScripts', () => {
     expect(update(hub).fault).not.toBeNull()
   })
 
-  it('sends one pause for the five ticks of one call of the clock', async () => {
+  it('sends one pause and no more ticks after a fault at a late call', async () => {
     const { handlers } = failingAt(1)
     const { hub, controls } = build(handlers)
     attachScripts(hub)
@@ -125,6 +125,9 @@ describe('attachScripts', () => {
     const clock = startClock(controls, { timer, now: () => clockNow })
     await controls.submit(timeInputs.setRunning(true))
     clockNow = 250
+    tick()
+    await flush()
+    clockNow = 300
     tick()
     await flush()
     clock.stop()
