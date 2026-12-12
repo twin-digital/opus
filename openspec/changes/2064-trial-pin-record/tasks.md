@@ -37,6 +37,6 @@ Read: D5, spec wishem/asset-trial/trial-pin requirements "The run report records
 
 Files: `nodejs/wishem/trial-game/README.md`, `.changeset/`
 
-- [ ] 3.1 Add the section "The run report" after "Start a trial run" (D5): the template, and the rule to copy each pin value from the line of `trial-pin check`. Run Prettier on the file. Verify that the four pin fields and the tag rule are in the section, and that the section gives the exact command `pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check <pin>`. In step 5 of "Start a trial run", add "and the pin folder (`--pin <pin>`)" so the result holds the pin.
-- [ ] 3.2 Add a changeset: `@thrashplay/wishem-trial-game` patch, "Add the run report template with the pin fields to the guide of the trial game.".
-- [ ] 3.3 Run the tests of `@thrashplay/wishem-docs-check` through `heavy.mjs`.
+- [x] 3.1 Add the section "The run report" after "Start a trial run" (D5): the template, and the rule to copy each pin value from the line of `trial-pin check`. Run Prettier on the file. Verify that the four pin fields and the tag rule are in the section, and that the section gives the exact command `pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check <pin>`. In step 5 of "Start a trial run", add "and the pin folder (`--pin <pin>`)" so the result holds the pin.
+- [x] 3.2 Add a changeset: `@thrashplay/wishem-trial-game` patch, "Add the run report template with the pin fields to the guide of the trial game.".
+- [x] 3.3 Run the tests of `@thrashplay/wishem-docs-check` through `heavy.mjs`.
