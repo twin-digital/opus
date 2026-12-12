@@ -39,8 +39,8 @@ Read: design.md "Context", D1, D3, D6, "Interfaces", "Tests and fixtures"; spec 
 Files: `ui-run-metrics.mjs`, `ui-run-metrics.test.mjs`, `.changeset/2068-04-tile.md`
 Interfaces: consumes the `Bug` shape of Task 2; produces `mainTile(rows, bugs)` and the `Tile` shape.
 
-- [ ] 4.1 Write the tests of each scenario of the requirement, the state `fix-merged`, a `not-filed` bug (`red`), and a `pass` row after a `fail` row (`green`). Show the failing run.
-- [ ] 4.2 Add `mainTile` (D6). Verify with the command of 1.2.
+- [x] 4.1 Write the tests of each scenario of the requirement, the state `fix-merged`, a `not-filed` bug (`red`), and a `pass` row after a `fail` row (`green`). Show the failing run.
+- [x] 4.2 Add `mainTile` (D6). Verify with the command of 1.2.
 
 ## Task 5: The collector, the command line, the fixture, and the docs
 

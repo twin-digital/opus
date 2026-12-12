@@ -8,6 +8,7 @@ import {
   dailyRates,
   fixCosts,
   fixOf,
+  mainTile,
   partsOf,
   redWindows,
   reworkDaily,
@@ -470,4 +471,68 @@ test('reworkDaily sums minutes and units by the UTC day of the first part', () =
       { day: '2026-12-12', minutes: 30, units: 5 },
     ],
   )
+})
+
+const tileBug = (bug, mergedAt = null) => ({
+  bug,
+  createdAt: '2026-12-12T09:00:00Z',
+  state: 'open',
+  closedAt: null,
+  pr: mergedAt ? 9 : null,
+  mergedAt,
+})
+
+test('mainTile is red since the first fail after the last pass, with the bug of the newest fail', () => {
+  const rows = rowsOf([
+    ['2026-12-12T08:00:00Z', 'pass'],
+    ['2026-12-12T10:00:00Z', 'fail', '2200'],
+    ['2026-12-12T12:00:00Z', 'fail', '2201'],
+  ])
+  assert.deepEqual(mainTile(rows, [tileBug(2200), tileBug(2201)]), {
+    state: 'red',
+    since: '2026-12-12T10:00:00Z',
+    bug: '2201',
+    sha: SHA,
+  })
+})
+
+test('mainTile ignores an error row at the end', () => {
+  const rows = rowsOf([
+    ['2026-12-12T08:00:00Z', 'pass'],
+    ['2026-12-12T10:00:00Z', 'error'],
+  ])
+  assert.deepEqual(mainTile(rows, []), { state: 'green', since: '2026-12-12T08:00:00Z', bug: null, sha: SHA })
+})
+
+test('mainTile is unknown with no pass or fail row', () => {
+  const none = { state: 'unknown', since: null, bug: null, sha: null }
+  assert.deepEqual(mainTile([], []), none)
+  assert.deepEqual(mainTile(rowsOf([['2026-12-12T10:00:00Z', 'error']]), []), none)
+})
+
+test('mainTile is fix-merged when the bug of the newest fail has a merged fix', () => {
+  const rows = rowsOf([
+    ['2026-12-12T08:00:00Z', 'pass'],
+    ['2026-12-12T10:00:00Z', 'fail', '2200'],
+  ])
+  const tile = mainTile(rows, [tileBug(2200, '2026-12-12T11:00:00Z')])
+  assert.deepEqual(tile, { state: 'fix-merged', since: '2026-12-12T10:00:00Z', bug: '2200', sha: SHA })
+})
+
+test('mainTile is red for a not-filed bug', () => {
+  const rows = rowsOf([['2026-12-12T10:00:00Z', 'fail', 'not-filed']])
+  assert.deepEqual(mainTile(rows, []), { state: 'red', since: '2026-12-12T10:00:00Z', bug: 'not-filed', sha: SHA })
+})
+
+test('mainTile is green when a pass row follows a fail row', () => {
+  const rows = rowsOf([
+    ['2026-12-12T08:00:00Z', 'fail', '2200'],
+    ['2026-12-12T10:00:00Z', 'pass'],
+  ])
+  assert.deepEqual(mainTile(rows, [tileBug(2200)]), {
+    state: 'green',
+    since: '2026-12-12T10:00:00Z',
+    bug: null,
+    sha: SHA,
+  })
 })

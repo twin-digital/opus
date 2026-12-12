@@ -214,3 +214,23 @@ export const reworkDaily = (rework) => {
     .sort((a, b) => a.day.localeCompare(b.day))
     .map(({ day, minutes, units }) => ({ day, minutes: oneDecimal(minutes), units: twoDecimals(units) }))
 }
+
+/** Returns the main-red tile from the newest `pass` or `fail` row. `bugs` come from `fixOf`. */
+export const mainTile = (rows, bugs) => {
+  const decided = rows
+    .filter((row) => row.result === 'pass' || row.result === 'fail')
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
+  const newest = decided.at(-1)
+  if (!newest) return { state: 'unknown', since: null, bug: null, sha: null }
+  if (newest.result === 'pass') return { state: 'green', since: newest.time, bug: null, sha: newest.sha }
+  let start = decided.length - 1
+  while (start > 0 && decided[start - 1].result === 'fail') start -= 1
+  const bug = newest.bug ?? ''
+  const fixed = bugs.some((entry) => String(entry.bug) === bug && entry.mergedAt)
+  return {
+    state: fixed ? 'fix-merged' : 'red',
+    since: decided[start].time,
+    bug: bug === '' ? null : bug,
+    sha: newest.sha,
+  }
+}
