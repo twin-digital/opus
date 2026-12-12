@@ -551,6 +551,16 @@ describe('image-list in the guide', () => {
     expect(body).toMatch(/`candidate`[^.]*use/)
   })
 
+  it('The topic assets names clear', () => {
+    const body = text('assets')
+    const at = body.indexOf('## Remove an asset')
+    expect(at).toBeGreaterThan(-1)
+    const section = body.slice(at).split(/\n## /)[0] ?? ''
+    for (const word of ['clear: true', '`asset`', '`asset-list`', '`candidate`']) {
+      expect(section, word).toContain(word)
+    }
+  })
+
   it('script-api says that a written list replaces the list and that a list cannot go into a bytes field', () => {
     const body = text('script-api')
     expect(body).toMatch(/replaces the whole list of the target/)
@@ -835,6 +845,16 @@ describe('tasks: a chain of tasks', () => {
     expect(section()).toMatch(
       /fault that a handler of a target makes in the same input also empties `pending`[^.]*`idle`, not `failed`/,
     )
+  })
+
+  it('gives the clear of a field with undefined and the two errors of null', () => {
+    const body = text('tasks')
+    expect(body).toContain(
+      'A value `undefined` of an own prop, or of a name of `through`, in a task result clears the field, as in the result of a pure handler. This holds also through a reference.',
+    )
+    expect(body).toContain('A `null` at these places fails the task with')
+    expect(body).toContain('`The value of the prop "<name>" is not a prop value.`')
+    expect(body).toContain('`The value of "through.<prop>.<name>" is not a prop value.`')
   })
 
   it('gives the differences of the writes of a task as one list', () => {

@@ -112,6 +112,42 @@ const keyed = (generate: LoadedScript['handlers'][string], secrets: readonly str
   secrets,
 })
 
+describe('runTask and undefined as a clear', () => {
+  it('gives null for undefined of an own prop and of a name of through, and keeps the object of the script', async () => {
+    const given = { image: undefined, prompt: 'dog', through: { target: { image: undefined, other: H1 } } }
+    expect(await run(asTask(() => Promise.resolve(given as never)))).toEqual({
+      result: { image: null, prompt: 'dog', through: { target: { image: null, other: H1 } } },
+    })
+    expect(Object.hasOwn(given, 'image')).toBe(true)
+    expect(given.image).toBeUndefined()
+    expect(given.through.target.image).toBeUndefined()
+  })
+
+  it('refuses null of the script at the two places', async () => {
+    expect(await run(asTask(() => Promise.resolve({ image: null } as never)))).toEqual({
+      error: 'The value of the prop "image" is not a prop value.',
+    })
+    expect(await run(asTask(() => Promise.resolve({ through: { target: { prompt: null } } } as never)))).toEqual({
+      error: 'The value of "through.target.prompt" is not a prop value.',
+    })
+  })
+
+  it('keeps the error for undefined at another place', async () => {
+    const error = 'The task gives a value that is not JSON data.'
+    const bad: unknown[] = [
+      { newAssets: [{ id: 'a_1', product: undefined, components: [] }] },
+      { newAssets: [{ id: 'a_1', components: [{ id: 'c_1', type: 't', fields: { x: [undefined] } }] }] },
+      { image: [undefined] },
+      { through: { target: { image: [undefined] } } },
+      { through: { target: undefined, image: H1 } },
+      { through: [undefined] },
+    ]
+    for (const value of bad) {
+      expect(await run(asTask(() => Promise.resolve(value as never)))).toEqual({ error })
+    }
+  })
+})
+
 describe('runTask and the declared secrets', () => {
   it('gives a frozen context.secrets with only the declared names', async () => {
     let seen: { keys: string[]; frozen: boolean; value: unknown } | undefined
@@ -312,7 +348,6 @@ describe('runTask', () => {
     const error = 'The task gives a value that is not JSON data.'
     const bad: unknown[] = [
       { image: () => undefined },
-      { image: undefined },
       { image: Number.NaN },
       { image: new Date(0) },
       { image: 1n },
@@ -564,14 +599,14 @@ describe('the fetch of a task', () => {
 
   it('sends no request from toJSON of the result', async () => {
     const { outcome, calls, fetch } = await ending((call) =>
-      Promise.resolve(
-        Object.defineProperty({ image: H1 }, 'toJSON', {
+      Promise.resolve({
+        image: Object.defineProperty({}, 'toJSON', {
           value: () => {
             call()
             return {}
           },
         }),
-      ),
+      }),
     )
     JSON.stringify(outcome)
     expect(calls).toHaveLength(1)
