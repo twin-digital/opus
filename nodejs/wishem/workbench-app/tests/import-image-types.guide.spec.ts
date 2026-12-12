@@ -233,9 +233,12 @@ test('step 3.2: the stage draws an imported JPEG image', async ({ page }) => {
       await expect
         .poll(
           async () => {
-            const map = JSON.parse(await readFile(join(product, 'asset-files.json'), 'utf8')) as {
-              files: { path: string; asset: string }[]
+            // The server writes the map after it shows the line Imported.
+            const text = await readFile(join(product, 'asset-files.json'), 'utf8').catch(() => '')
+            if (text === '') {
+              return false
             }
+            const map = JSON.parse(text) as { files: { path: string; asset: string }[] }
             id = map.files.find((entry) => entry.path === 'assets/gold.jpg')?.asset ?? ''
             return id !== ''
           },
