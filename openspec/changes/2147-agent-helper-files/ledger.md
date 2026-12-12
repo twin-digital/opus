@@ -4,3 +4,4 @@ Worktree: /workspace/opus/.claude/worktrees/2147-apply, branch 2147-apply, base 
 Plan check: read-pack.mjs exit 0 for tasks 1 to 8.
 
 - T1 done (bfc2d3d23), review: 0 C/I, 2 M deferred.
+- T2 done, review: 0 C/I, 2 M deferred. system-prompt.test fails until T8 (accepted).
