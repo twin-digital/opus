@@ -19,18 +19,18 @@ The agent changes code only with `writeScript` and `writeView`, which take the f
 
 ## Acceptance criteria of #2148
 
-| Criterion                                                                 | Where the plan covers it                                                                                                                     |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 One call for each part, with no other line                              | spec `code-write`, "One edit of a script", "Two edits in order"; test 1.2                                                                    |
-| 2 The check runs on the complete result, no write on a problem            | spec `code-write`, "Edited code that does not pass the check"; D1                                                                            |
-| 3 A text that is not in the file, or in it more than one time, is refused | spec `code-write`, the requirement "An edit that does not name one part of the code is refused"                                              |
-| 4 Each line outside the part stays; a test has a hand edit                | spec `code-write`, "A hand edit outside the edit stays"; tests 1.2 and 2.3                                                                   |
-| 5 Sidecar, stored wish, status follow `writeScript`                       | spec `code-write`, "A stored wish of the agent"; D1 (one write path)                                                                         |
-| 6 A change of a person after the last read                                | spec `code-write`, "A hand edit outside the edit stays", "A hand edit inside the text of old", "A hand edit while the check runs"; tests 1.2 |
-| 7 Undo and the change list                                                | spec `code-write`, "An edit is one change of the wish"; test 3.1                                                                             |
-| 8 Prompt and guide; a test with the scripted adapter                      | spec `guide`; tests 2.1 and 3.1                                                                                                              |
-| 9 Input under 1 KB for one line in 300 lines                              | spec `code-write`, "A small edit has a small call"; test 1.2                                                                                 |
-| 10 Time of one wish with and without the tool, posted on #1432            | design, "The measurement"; task 3.2                                                                                                          |
+| Criterion                                                                                                                         | Where the plan covers it                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 One call for each part, with no other line                                                                                      | spec `code-write`, "One edit of a script", "Two edits in order"; test 1.2                                                                    |
+| 2 The check runs on the complete result, no write on a problem                                                                    | spec `code-write`, "Edited code that does not pass the check"; D1                                                                            |
+| 3 A text that is not in the file, or in it more than one time, is refused                                                         | spec `code-write`, the requirement "An edit that does not name one part of the code is refused"                                              |
+| 4 Each line outside the part stays; a test has a hand edit                                                                        | spec `code-write`, "A hand edit outside the edit stays"; tests 1.2 and 2.3                                                                   |
+| 5 Sidecar, stored wish, status follow `writeScript`                                                                               | spec `code-write`, "A stored wish of the agent"; D1 (one write path)                                                                         |
+| 6 A change of a person after the last read                                                                                        | spec `code-write`, "A hand edit outside the edit stays", "A hand edit inside the text of old", "A hand edit while the check runs"; tests 1.2 |
+| 7 Undo and the change list                                                                                                        | spec `code-write`, "An edit is one change of the wish"; test 3.1                                                                             |
+| 8 Prompt and guide; a test with the scripted adapter                                                                              | spec `guide`; tests 2.1 and 3.1                                                                                                              |
+| 9 Input under 1 KB for one line in 300 lines                                                                                      | spec `code-write`, "A small edit has a small call"; test 1.2                                                                                 |
+| 10 Time of one wish with and without the tool, posted on #1432 (moved to #1432 part A: the credentials of the real model stalled) | design, "The measurement"                                                                                                                    |
 
 ## Capabilities
 

@@ -177,7 +177,7 @@ Changesets: `2148-01-agent-edit-tools.md` (agent minor), `2148-02-edit-tools-dep
 
 ## The measurement
 
-Criterion 10 of #2148 needs the real model. Task 3.2 runs one wish of the same project two times: with the edit tools, and with no edit tools (a build of the agent that does not register them). It records the time from the wish start to the end report, from the report of the wish in the wish list, and posts the two numbers on #1432. The measurement needs no input from #2136 (the time of each part of a wish): the time of the whole wish is enough. When #2136 has merged, the post also gives the time of each part. The run needs the credentials of the real model. When the machine has none, the implementer reports the stall and does not skip the step.
+Criterion 10 of #2148 moves to #1432 part A. Reason: the credentials of the real model stalled, and the measurement is not a code behavior. The measurement runs one wish of the same project two times: with the edit tools, and with no edit tools (a build of the agent that does not register them). It records the time from the wish start to the end report, from the report of the wish in the wish list, and posts the two numbers on #1432. The measurement needs no input from #2136 (the time of each part of a wish): the time of the whole wish is enough. When #2136 has merged, the post also gives the time of each part.
 
 ## Rules of the tests
 
