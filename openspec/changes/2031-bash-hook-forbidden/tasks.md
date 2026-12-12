@@ -9,8 +9,8 @@ Read: design.md "Context", D1, "Interfaces", "Tests and fixtures"; spec `wishem/
 Files: `shell-words.mjs`, `shell-words.test.mjs`
 Interfaces: produces `base(word)`, `split(text)`, `strip(words)`.
 
-- [ ] 1.1 Write `shell-words.test.mjs` with the cases of design.md "Tests and fixtures" for `shell-words.test.mjs`, and show the failing run.
-- [ ] 1.2 Add `shell-words.mjs` (D1). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test --test-timeout=30000 nodejs/wishem/docs/flow-scripts/shell-words.test.mjs`.
+- [x] 1.1 Write `shell-words.test.mjs` with the cases of design.md "Tests and fixtures" for `shell-words.test.mjs`, and show the failing run.
+- [x] 1.2 Add `shell-words.mjs` (D1). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test --test-timeout=30000 nodejs/wishem/docs/flow-scripts/shell-words.test.mjs`.
 
 ## Task 2: The rules of the hook
 
