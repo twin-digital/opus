@@ -4,7 +4,7 @@ The milestone [Player input](https://github.com/twin-digital/opus/milestone/38) 
 
 ## What you need
 
-Node.js 26, pnpm, a web browser, and Docker for steps 5 and 21. Run each command from the root of the repository.
+Node.js 26, pnpm, a web browser, and Docker for steps 5, 21, and 37. A real controller with the standard mapping is for step 36. Run each command from the root of the repository.
 
 ```bash
 pnpm install
@@ -107,8 +107,56 @@ WORK="$(mktemp -d)"
 
     Result: each command ends with exit code 0 and no failed test.
 
+## The gamepad on the stage
+
+In these steps, `$FAKE` is the text of `nodejs/wishem/renderer-react/test-support/fake-gamepad.js`. "The console" is the console of the developer tools of the page.
+
+22. Run this command in terminal 1:
+
+    ```bash
+    cd nodejs/wishem/workbench-app && node scripts/e2e-server.ts --input-map --port 4797
+    ```
+
+    Result: the last line is `wishem: workbench at http://127.0.0.1:4797/`.
+
+23. Open that address. Press **Run**. If the run bar shows that the time is paused, press **Resume**. Result: the stage shows `x 0.0 · move 0,0 · sword false · swings 0`.
+24. Type the wish `add the gamepad to the runner` into the wish box and send it. Result: the scripted agent writes the input map and replies, with no reload of the page.
+25. Click the stage. In the console, paste `$FAKE`, then run `wishemFakeGamepad.connect()`. Result: the stage text ends with `· Controller ready`.
+26. Run `wishemFakeGamepad.set({ axes: [0.2, 0, 0, 0] })`. Result: `move 0,0`. Run `wishemFakeGamepad.set({ axes: [0.6, 0, 0, 0] })`. Result: `move 0.5,0`, and `x` grows. Run `wishemFakeGamepad.set({ axes: [1, 0, 0, 0] })`. Result: `move 1,0`.
+27. Run `wishemFakeGamepad.set({ pressed: ['DpadLeft'] })`. Result: `move -1,0`. Run `wishemFakeGamepad.set({ pressed: [] })`. Result: `move 1,0`.
+28. Run `wishemFakeGamepad.set({ pressed: ['FaceDown'] })`, then `set({ pressed: ['FaceDown', 'FaceLeft'] })`, then `set({ pressed: ['FaceLeft'] })`. Result: `sword true · swings 1` after each of the three. Run `set({ pressed: [] })`. Result: `sword false`.
+29. Run `wishemFakeGamepad.disconnect()` while the stick is at 1. Result: `move 0,0`, `Controller ready` goes, and `x` stops.
+30. Run `wishemFakeGamepad.connect()` and `set({ axes: [0.6, 0, 0, 0] })`. Click the wish box. Result: `move 0,0` and no `Controller ready`. Click the stage. Result: `move 0.5,0 · … · Controller ready`.
+31. In an editor, open `nodejs/wishem/workbench-app/.e2e-input-map-views-<id>/Runner.input.json` (one folder matches). Change `"deadZone": 0.25` to `0.7` and save. Go back to the browser window. Result: `move 0,0`, with no reload. Change it to `2` and save. Result: the note `The input map Runner is not correct: The dead zone 2 is not from 0 to less than 1.` shows below the stage. Change it to `0.25` and save. Result: the note goes, and `move 0.5,0`.
+32. Press **Stop**, then **Run**, then **Resume**. Click the stage, and run `wishemFakeGamepad.set({ axes: [1, 0, 0, 0] })`. Result: `move 1,0 · … · Controller ready`.
+
+Stop terminal 1 with Ctrl+C.
+
+## The gamepad in a product build
+
+In these steps, `$F` and `$WORK` are as in the steps 17 to 20.
+
+33. Build the product as in step 17. Result: exit code 0, and one line starts with `wishem: build at `.
+34. Run `node "$WORK/out/runner/run.mjs" --port 4798`, and open `http://127.0.0.1:4798/`. In the console, paste `$FAKE`, run `wishemFakeGamepad.connect()` and `set({ axes: [1, 0, 0, 0] })`. Result: the cover stays, and nothing moves. Press Enter on `Start`. Result: `Start` goes, and the text shows `move 1,0` and `Controller ready`. Do steps 26 to 29 in the console. Result: the same text as on the stage. Stop the command with Ctrl+C.
+35. Copy the fixture to `$WORK/bad`, put `"deadZone": 2` into `$WORK/bad/views/Runner.input.json`, and build the copy as in step 20 with `--out "$WORK/out/bad"`. Result: the line `wishem: the input map Runner is not correct: The dead zone 2 is not from 0 to less than 1.`, exit code 1, and no folder `$WORK/out/bad`.
+
+## A real controller
+
+36. Connect a controller with the standard mapping (a browser shows a controller to a page only after a button press on it). Do steps 22 to 24 with the controller, and click the stage. Press a button of the controller. Result: the stage text ends with `· Controller ready`. Push the left stick: `move` follows the stick, with `0,0` under the dead zone. Press `DpadLeft`: `move -1,0`. Press a face button: `swings` grows by one for each press. Do the steps 33 and 34 with the controller in place of the console. Result: the same values as with the fake. No `Controller ready`: open the console. A gamepad with no standard mapping is not read.
+
+## The gamepad steps as programs
+
+37. Run:
+
+    ```bash
+    WISHEM_E2E_SERVERS=input-map pnpm --dir nodejs/wishem/workbench-app run test:ui --project=input-map
+    pnpm --dir nodejs/wishem/product-build exec node scripts/browser-server.ts playwright test tests/gamepad.page.ui.test.ts
+    pnpm exec turbo run test --filter @thrashplay/wishem-renderer-react --filter @thrashplay/wishem-sample-product --filter @thrashplay/wishem-agent
+    ```
+
+    Result: each command ends with exit code 0 and no failed test.
+
 ## What the milestone did not build
 
-- The gamepad in an input map.
 - Full screen from an action.
 - A declared type for the values of an event. A handler must check each value.

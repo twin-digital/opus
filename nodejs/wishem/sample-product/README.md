@@ -61,7 +61,7 @@ The test `src/scripts.test.ts` checks that the generated files are current.
 
 The folder `fixtures/input-map/` is a second product, for the tests of an input map. It has the folders `model/`, `scripts/`, and `views/`. The tests find it by its path in the repository.
 
-The model has one entity with one `Runner` component. At the start, `x` and `swings` are `0`, and the other fields have no value.
+The model has one entity with one `Runner` component. At the start, `x` and `swings` are `0`, and the other fields have no value. The field `pad` is `false` after each event with no gamepad.
 
 | Name                   | ID                                         | Constant           |
 | ---------------------- | ------------------------------------------ | ------------------ |
@@ -71,13 +71,15 @@ The model has one entity with one `Runner` component. At the start, `x` and `swi
 | `x` (number)           | `fld_94485246-271f-4586-9b0c-f6952f768e70` | `X_FIELD`          |
 | `sword` (boolean)      | `fld_c80528cc-281d-45cf-8854-a73977370b26` | `SWORD_FIELD`      |
 | `swings` (number)      | `fld_6ae7a66e-eda0-4551-99f3-c32aecc420f0` | `SWINGS_FIELD`     |
+| `pad` (boolean)        | `fld_dc0cef85-557d-439e-956d-b7bccbfaa075` | `PAD_FIELD`        |
 | The entity             | `e_5f25cd25-8d6d-4ef9-8fa0-0babbaccaae2`   | `RUNNER_ENTITY`    |
 | The `Runner` component | `c_0ea59f3b-c758-4a76-b0e5-423f3c4d6195`   | `RUNNER_COMPONENT` |
 
-- The script `Runner` writes `moveX`, `moveY`, and `sword` from the values of the event `player-input`. It adds 1 to `swings` when `sword` changes to `true`. At each `time/advance`, it adds `70 × moveX × ms / 1000` to `x`.
-- The view `Runner` shows the fields, for example `x 0.0 · move 0,0 · sword false · swings 0`.
-- The input map `views/Runner.input.json` has the direction `move` (the arrow keys) and the button `sword` (`Space`).
-- The file `expected-fields.json` holds `moveX`, `moveY`, `sword`, and `swings` after these steps: press the sword key, release it, press it, release it, hold the up key and the right key, release the up key.
+- The script `Runner` writes `moveX`, `moveY`, and `sword` from the values of the event `player-input`. It writes `pad` as `true` only when the value `gamepad` is `true`. It adds 1 to `swings` when `sword` changes to `true`. At each `time/advance`, it adds `70 × moveX × ms / 1000` to `x`.
+- The view `Runner` shows the fields, for example `x 0.0 · move 0,0 · sword false · swings 0`. It adds ` · Controller ready` when `pad` is `true`.
+- The input map `views/Runner.input.json` has the direction `move` (the arrow keys; the D-pad and the left stick with the dead zone `0.25`) and the button `sword` (`Space`; `FaceDown` and `FaceLeft`).
+- The file `expected-fields.json` holds `moveX`, `moveY`, `sword`, `swings`, and `pad` (`false`) after these steps: press the sword key, release it, press it, release it, hold the up key and the right key, release the up key.
+- The file `expected-fields-gamepad.json` holds the same fields after these steps: connect a gamepad, push the left stick to `(0.6, 0)`, press `DpadLeft`, release it, press `FaceDown`, release it, press `FaceLeft`, release it, push the stick to `(0, 0)`. `pad` is `true`.
 
 To write the generated file again, run this command from the root of the repository:
 

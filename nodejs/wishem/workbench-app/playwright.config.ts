@@ -253,6 +253,17 @@ const config = defineConfig({
       },
     },
     {
+      // Runs on the server of `input-map` after its project, with the input map that the project left.
+      name: 'input-map-gamepad',
+      testMatch: 'gamepad.guide.spec.ts',
+      dependencies: ['input-map'],
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'run-keys',
       testMatch: 'run-keys.guide.spec.ts',
       use: {

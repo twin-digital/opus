@@ -7,12 +7,14 @@ import { createHub, type Hub, type HubRecord } from '@thrashplay/wishem-hub'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { generateScriptTypes } from '@thrashplay/wishem-scripts/script-types'
 import { createUpdate, UPDATE_SEND, UPDATE_START } from '@thrashplay/wishem-update'
+import { inputMapProblems, valueNames, type InputMap } from '@thrashplay/wishem-renderer-react'
 import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import {
   MOVE_X_FIELD,
   MOVE_Y_FIELD,
+  PAD_FIELD,
   RUNNER_COMPONENT,
   RUNNER_ENTITY,
   RUNNER_TYPE,
@@ -39,6 +41,7 @@ const FIELDS = {
   x: X_FIELD,
   sword: SWORD_FIELD,
   swings: SWINGS_FIELD,
+  pad: PAD_FIELD,
 }
 
 const open = async (record?: HubRecord): Promise<Hub> => {
@@ -92,6 +95,7 @@ describe('The sample product holds the fixture input-map', () => {
           { id: X_FIELD, label: 'x', type: 'number' },
           { id: SWORD_FIELD, label: 'sword', type: 'boolean' },
           { id: SWINGS_FIELD, label: 'swings', type: 'number' },
+          { id: PAD_FIELD, label: 'pad', type: 'boolean' },
         ],
       },
     ])
@@ -114,14 +118,27 @@ describe('The sample product holds the fixture input-map', () => {
   })
 
   it('The fixture is correct: the input map', async () => {
-    expect(await readJson('views', 'Runner.input.json')).toEqual({
+    const map = await readJson('views', 'Runner.input.json')
+    expect(map).toEqual({
       componentType: RUNNER_TYPE,
       event: 'player-input',
       actions: {
-        move: { direction: { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'] } },
-        sword: { button: ['Space'] },
+        move: {
+          direction: { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'] },
+          gamepad: {
+            left: ['DpadLeft'],
+            right: ['DpadRight'],
+            up: ['DpadUp'],
+            down: ['DpadDown'],
+            stick: 'Left',
+            deadZone: 0.25,
+          },
+        },
+        sword: { button: ['Space'], gamepad: { buttons: ['FaceDown', 'FaceLeft'] } },
       },
     })
+    expect(inputMapProblems(map)).toEqual([])
+    expect(valueNames(map as InputMap)).toEqual(['moveX', 'moveY', 'sword', 'gamepad'])
   })
 
   it('has the sidecars of the script and of the view', async () => {
@@ -148,10 +165,12 @@ describe('The sample product holds the fixture input-map', () => {
 
   it.each([
     [{}, 'x 0.0 · move 0,0 · sword false · swings 0'],
+    [{ pad: false }, 'x 0.0 · move 0,0 · sword false · swings 0'],
     [
       { x: 12.56, moveX: Math.SQRT1_2, moveY: -Math.SQRT1_2, sword: true, swings: 2 },
       'x 12.6 · move 0.71,-0.71 · sword true · swings 2',
     ],
+    [{ pad: true }, 'x 0.0 · move 0,0 · sword false · swings 0 · Controller ready'],
   ])('has a view that shows the fields %o', async (props, text) => {
     const path = '../fixtures/input-map/views/Runner.js'
     const view = ((await import(/* @vite-ignore */ path)) as { default: ComponentType<object> }).default
@@ -182,7 +201,7 @@ describe('The script of the fixture puts the values into the fields', () => {
 
     await send({ moveX: -1, moveY: 1, sword: true })
     await ticks(6)
-    expect(namedFieldsOf(hub)).toEqual({ moveX: -1, moveY: 1, x: 42, sword: true, swings: 1 })
+    expect(namedFieldsOf(hub)).toEqual({ moveX: -1, moveY: 1, x: 42, sword: true, swings: 1, pad: false })
 
     const replay = await open({ start: hub.recordStart(), inputs: hub.record() })
     expect(namedFieldsOf(replay)).toEqual(namedFieldsOf(hub))
@@ -205,7 +224,7 @@ describe('The script of the fixture puts the values into the fields', () => {
     const { hub, send } = await start()
     await send({ moveX: 1, moveY: 1, sword: true })
     await send({})
-    expect(namedFieldsOf(hub)).toEqual({ moveX: 0, moveY: 0, x: 0, sword: false, swings: 1 })
+    expect(namedFieldsOf(hub)).toEqual({ moveX: 0, moveY: 0, x: 0, sword: false, swings: 1, pad: false })
   })
 
   it('gives the expected fields of the steps of the scenario "The same steps"', async () => {
@@ -224,7 +243,64 @@ describe('The script of the fixture puts the values into the fields', () => {
       await ticks(1)
     }
     const { x: _x, ...fields } = namedFieldsOf(hub)
-    expect(await readJson('expected-fields.json')).toEqual({ moveX: 1, moveY: 0, sword: false, swings: 2 })
+    expect(await readJson('expected-fields.json')).toEqual({ moveX: 1, moveY: 0, sword: false, swings: 2, pad: false })
     expect(fields).toEqual(await readJson('expected-fields.json'))
+  })
+
+  it('A replay of gamepad values, and the steps of the scenario "The same gamepad steps"', async () => {
+    const { hub, send, ticks } = await start()
+    await send({ moveX: 0.5, moveY: 0, sword: false, gamepad: true })
+    await ticks(2)
+    expect(fieldsOf(hub)?.[PAD_FIELD]).toBe(true)
+    await send({ moveX: -1, moveY: 0, sword: true, gamepad: true })
+    await ticks(2)
+    await send({ moveX: 0, moveY: 0, sword: false, gamepad: false })
+    expect(namedFieldsOf(hub)).toMatchObject({ moveX: 0, sword: false, swings: 1, pad: false })
+
+    const replay = await open({ start: hub.recordStart(), inputs: hub.record() })
+    expect(namedFieldsOf(replay)).toEqual(namedFieldsOf(hub))
+  })
+
+  it('writes pad true only when the value gamepad is true', async () => {
+    const { hub, send } = await start()
+    const pad = async (values: Record<string, number | boolean>) => {
+      await send({ moveX: 0, moveY: 0, sword: false, ...values })
+      return fieldsOf(hub)?.[PAD_FIELD]
+    }
+    expect(await pad({ gamepad: true })).toBe(true)
+    expect(await pad({ gamepad: false })).toBe(false)
+    expect(await pad({ gamepad: true })).toBe(true)
+    expect(await pad({})).toBe(false)
+    expect(await pad({ gamepad: 1 })).toBe(false)
+  })
+
+  it('gives the expected fields of the steps of the scenario "The same gamepad steps"', async () => {
+    const { hub, send, ticks } = await start()
+    const rest = { moveX: 0, moveY: 0, sword: false, gamepad: true }
+    for (const values of [
+      { ...rest, moveX: 0.6 },
+      { ...rest, moveX: -1 },
+      { ...rest },
+      { ...rest, sword: true },
+      { ...rest },
+      { ...rest, sword: true },
+      { ...rest },
+    ]) {
+      await send(values)
+      await ticks(1)
+    }
+    const { x: _x, ...fields } = namedFieldsOf(hub)
+    expect(await readJson('expected-fields-gamepad.json')).toEqual({
+      moveX: 0,
+      moveY: 0,
+      sword: false,
+      swings: 2,
+      pad: true,
+    })
+    expect(fields).toEqual(await readJson('expected-fields-gamepad.json'))
+
+    await send({ ...rest, moveX: 1 })
+    await send({ moveX: 0, moveY: 0, sword: false, gamepad: false })
+    expect(namedFieldsOf(hub)).toMatchObject({ moveX: 0, pad: false })
   })
 })

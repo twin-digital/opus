@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
   actionValues,
+  axisValue,
   collectInputMaps,
+  DEFAULT_DEAD_ZONE,
+  GAMEPAD_BUTTONS,
+  GAMEPAD_VALUE,
   INPUT_MAP_SUFFIX,
   inputMapProblems,
   KEY_NAMES,
   releasedValues,
+  STICK_STEP,
+  stickSteps,
+  stickValue,
+  usesGamepad,
   valueNames,
+  type GamepadSnapshot,
   type InputAction,
   type InputMap,
+  type StickSteps,
 } from './input-map.js'
 
 const TYPE = 'ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14'
@@ -354,5 +364,413 @@ describe('collectInputMaps', () => {
     const table = collectInputMaps({ 'A.input.json': { ...runner, event: 'start' }, 'B.input.json': runner })
     expect(table.maps).toEqual([])
     expect(table.problems).toContainEqual(second)
+  })
+})
+
+const pad = (pressed: string[] = [], axes: number[] = [0, 0, 0, 0]): GamepadSnapshot => ({
+  buttons: GAMEPAD_BUTTONS.map((name) => pressed.includes(name)),
+  axes,
+})
+
+const padMove: InputAction = {
+  direction: move.direction,
+  gamepad: {
+    left: ['DpadLeft'],
+    right: ['DpadRight'],
+    up: ['DpadUp'],
+    down: ['DpadDown'],
+    stick: 'Left',
+    deadZone: 0.25,
+  },
+}
+
+const padSword: InputAction = { button: ['Space'], gamepad: { buttons: ['FaceDown', 'FaceLeft'] } }
+const padTurn: InputAction = {
+  axis: turn.axis,
+  gamepad: { negative: ['ShoulderLeft'], positive: ['ShoulderRight'], stick: 'RightX' },
+}
+
+const padMap = mapOf({ move: padMove, sword: padSword })
+
+const withPad = (gamepad: unknown, base: InputAction = move) =>
+  withActions({ move: { ...base, gamepad }, sword: { button: ['Space'] } })
+
+const messages = (value: unknown) => inputMapProblems(value)
+
+describe('the constants of the gamepad', () => {
+  it('lists the 16 button names of the standard mapping in the order of the indexes', () => {
+    expect(GAMEPAD_BUTTONS).toEqual([
+      'FaceDown',
+      'FaceRight',
+      'FaceLeft',
+      'FaceUp',
+      'ShoulderLeft',
+      'ShoulderRight',
+      'TriggerLeft',
+      'TriggerRight',
+      'Select',
+      'Start',
+      'StickLeft',
+      'StickRight',
+      'DpadUp',
+      'DpadDown',
+      'DpadLeft',
+      'DpadRight',
+    ])
+  })
+
+  it('fixes the names and numbers', () => {
+    expect(GAMEPAD_VALUE).toBe('gamepad')
+    expect(STICK_STEP).toBe(0.125)
+    expect(DEFAULT_DEAD_ZONE).toBe(0.25)
+  })
+})
+
+describe('inputMapProblems of the gamepad sources', () => {
+  it('accepts the gamepad sources of a direction and a button, and gives the value gamepad', () => {
+    expect(inputMapProblems(padMap)).toEqual([])
+    expect(valueNames(padMap)).toEqual(['moveX', 'moveY', 'sword', 'gamepad'])
+  })
+
+  it('accepts the gamepad sources of an axis', () => {
+    expect(inputMapProblems(mapOf({ turn: padTurn }))).toEqual([])
+  })
+
+  it('gives the names of a map of the keys with no gamepad source as before', () => {
+    expect(valueNames(runner)).toEqual(['moveX', 'moveY', 'sword'])
+    expect(usesGamepad(runner)).toBe(false)
+    expect(usesGamepad(padMap)).toBe(true)
+  })
+
+  it('refuses a button name that is not valid, with the path of the name', () => {
+    expect(messages(withPad({ left: ['A'] }))).toEqual([
+      { message: 'The button "A" is not a valid button name.', path: ['actions', 'move', 'gamepad', 'left', 0] },
+    ])
+    expect(messages(withActions({ sword: { button: ['Space'], gamepad: { buttons: ['FaceDown', 5] } } }))).toEqual([
+      { message: 'The button 5 is not a valid button name.', path: ['actions', 'sword', 'gamepad', 'buttons', 1] },
+    ])
+  })
+
+  it('refuses a stick that is not valid for a direction', () => {
+    expect(messages(withPad({ stick: 'LeftX' }))).toEqual([
+      {
+        message: 'The stick "LeftX" is not valid. Use one of: Left, Right.',
+        path: ['actions', 'move', 'gamepad', 'stick'],
+      },
+    ])
+  })
+
+  it('refuses a stick that is not valid for an axis', () => {
+    expect(messages(withPad({ stick: 'Left' }, turn))).toEqual([
+      {
+        message: 'The stick "Left" is not valid. Use one of: LeftX, LeftY, RightX, RightY.',
+        path: ['actions', 'move', 'gamepad', 'stick'],
+      },
+    ])
+  })
+
+  it.each([1, -0.1, 2, 'x', null, Number.NaN])('refuses the dead zone %j', (deadZone) => {
+    const shown = typeof deadZone === 'number' ? String(deadZone) : JSON.stringify(deadZone)
+    expect(messages(withPad({ stick: 'Left', deadZone }))).toEqual([
+      {
+        message: `The dead zone ${shown} is not from 0 to less than 1.`,
+        path: ['actions', 'move', 'gamepad', 'deadZone'],
+      },
+    ])
+  })
+
+  it('accepts the dead zones 0 and 0.99', () => {
+    expect(messages(withPad({ stick: 'Left', deadZone: 0 }))).toEqual([])
+    expect(messages(withPad({ stick: 'Left', deadZone: 0.99 }))).toEqual([])
+  })
+
+  it('refuses a dead zone with no stick', () => {
+    expect(messages(withPad({ left: ['DpadLeft'], deadZone: 0.3 }))).toEqual([
+      { message: 'A dead zone needs a stick.', path: ['actions', 'move', 'gamepad', 'deadZone'] },
+    ])
+  })
+
+  it('refuses gamepad sources that are empty', () => {
+    expect(messages(withPad({}))).toEqual([
+      { message: 'The gamepad sources of the action "move" are empty.', path: ['actions', 'move', 'gamepad'] },
+    ])
+    expect(messages(withActions({ sword: { button: ['Space'], gamepad: {} } }))).toEqual([
+      { message: 'The gamepad sources of the action "sword" are empty.', path: ['actions', 'sword', 'gamepad'] },
+    ])
+  })
+
+  it('refuses a gamepad entry that is not an object', () => {
+    expect(messages(withPad('Left'))).toEqual([
+      { message: 'The entry "gamepad" of the action "move" is not an object.', path: ['actions', 'move', 'gamepad'] },
+    ])
+  })
+
+  it('refuses a member that is not valid, with the path of the member', () => {
+    expect(messages(withPad({ left: ['DpadLeft'], buttons: ['FaceDown'] }))).toEqual([
+      {
+        message: 'The key "buttons" is not a valid member of gamepad sources.',
+        path: ['actions', 'move', 'gamepad', 'buttons'],
+      },
+    ])
+    expect(
+      messages(withActions({ sword: { button: ['Space'], gamepad: { buttons: ['FaceDown'], stick: 'Left' } } })),
+    ).toEqual([
+      {
+        message: 'The key "stick" is not a valid member of gamepad sources.',
+        path: ['actions', 'sword', 'gamepad', 'stick'],
+      },
+    ])
+  })
+
+  it('refuses an empty list of buttons, and a list that is not a list', () => {
+    expect(messages(withPad({ left: [] }))).toEqual([
+      { message: 'The list of buttons is empty.', path: ['actions', 'move', 'gamepad', 'left'] },
+    ])
+    expect(messages(withActions({ sword: { button: ['Space'], gamepad: { buttons: [] } } }))).toEqual([
+      { message: 'The list of buttons is empty.', path: ['actions', 'sword', 'gamepad', 'buttons'] },
+    ])
+    expect(messages(withPad({ left: 'DpadLeft' }))).toEqual([
+      { message: 'The list of buttons is empty.', path: ['actions', 'move', 'gamepad', 'left'] },
+    ])
+  })
+
+  it('refuses a button in two places', () => {
+    expect(
+      messages(
+        withActions({
+          jump: { button: ['KeyW'], gamepad: { buttons: ['FaceDown'] } },
+          sword: { button: ['Space'], gamepad: { buttons: ['FaceLeft', 'FaceDown'] } },
+        }),
+      ),
+    ).toEqual([
+      {
+        message: 'The button "FaceDown" is in more than one place.',
+        path: ['actions', 'sword', 'gamepad', 'buttons', 1],
+      },
+    ])
+  })
+
+  it('refuses a stick in two places, and Left holds LeftX and LeftY', () => {
+    const two = withActions({
+      move: { ...move, gamepad: { stick: 'Left' } },
+      turn: { ...turn, gamepad: { stick: 'LeftY' } },
+    })
+    expect(messages(two)).toEqual([
+      { message: 'The stick LeftY is in more than one place.', path: ['actions', 'turn', 'gamepad', 'stick'] },
+    ])
+    expect(
+      messages(
+        withActions({
+          a: { ...turn, gamepad: { stick: 'RightX' } },
+          b: { axis: { negative: ['KeyA'], positive: ['KeyD'] }, gamepad: { stick: 'RightY' } },
+        }),
+      ),
+    ).toEqual([])
+  })
+
+  it('gives one problem for the action name gamepad, only when the map has a gamepad source', () => {
+    expect(messages(withActions({ gamepad: { button: ['Space'] }, move: padMove }))).toEqual([
+      {
+        message: 'The action name "gamepad" is the name of the gamepad value.',
+        path: ['actions', 'gamepad'],
+      },
+    ])
+    expect(messages(withActions({ gamepad: { button: ['Space'] } }))).toEqual([])
+  })
+
+  it('counts the value gamepad in the limit of 16', () => {
+    const sixteen = buttons(16)
+    expect(messages(withActions(sixteen))).toEqual([])
+    expect(
+      messages(withActions({ ...buttons(14), aP: { button: ['KeyP'], gamepad: { buttons: ['FaceUp'] } } })),
+    ).toEqual([])
+    expect(
+      messages(withActions({ ...sixteen, aP: { button: ['KeyP'], gamepad: { buttons: ['FaceUp'] } } })).map(
+        (item) => item.message,
+      ),
+    ).toEqual(['The input map gives 17 values. The limit is 16.'])
+    const sixteenPlusPad = {
+      ...buttons(14),
+      aP: { button: ['KeyP'], gamepad: { buttons: ['FaceUp'] } },
+      aQ: { button: ['KeyQ'] },
+    }
+    expect(messages(withActions(sixteenPlusPad)).map((item) => item.message)).toEqual([
+      'The input map gives 17 values. The limit is 16.',
+    ])
+  })
+})
+
+describe('axisValue', () => {
+  it.each([
+    [0.2, 0.25, 0],
+    [-0.2, 0.25, 0],
+    [0.25, 0.25, 0],
+    [0.6, 0.25, 0.5],
+    [-0.6, 0.25, -0.5],
+    [1, 0.25, 1],
+    [-1, 0.25, -1],
+    [0.2, 0, 0.25],
+    [0.6, 0, 0.625],
+  ])('gives the value %s with the dead zone %s as %s', (value, deadZone, expected) => {
+    expect(axisValue(value, deadZone, 0)).toBe(expected)
+  })
+
+  it('gives each step once for a slow move from 0 to 1', () => {
+    let last = 0
+    const given: number[] = []
+    for (let index = 1; index <= 100; index++) {
+      const next = axisValue(index / 100, 0, last)
+      if (next !== last) {
+        given.push(next)
+      }
+      last = next
+    }
+    expect(given).toEqual([0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1])
+  })
+
+  it('gives no change for a shake of 0.01 around 0.5625', () => {
+    expect(axisValue(0.5525, 0, 0.5)).toBe(0.5)
+    expect(axisValue(0.5725, 0, 0.5)).toBe(0.5)
+    expect(axisValue(0.5525, 0, 0.625)).toBe(0.625)
+    expect(axisValue(0.5725, 0, 0.625)).toBe(0.625)
+  })
+
+  it('goes to 0 in the dead zone from each last step', () => {
+    expect(axisValue(0.1, 0.25, 0.125)).toBe(0)
+    expect(axisValue(0.1, 0.25, -1)).toBe(0)
+  })
+})
+
+describe('stickValue', () => {
+  const at = (x: number, y: number, deadZone = 0.25, last: readonly [number, number] = [0, 0]) =>
+    stickValue(x, y, deadZone, last)
+
+  it('gives 0 inside the dead zone and the radial length', () => {
+    expect(at(0.2, 0)).toEqual([0, 0])
+    expect(at(0.15, 0.15)).toEqual([0, 0])
+  })
+
+  it('gives 0.5 at 0.6, 1 at 1, and -1 at -1', () => {
+    expect(at(0.6, 0)).toEqual([0.5, 0])
+    expect(at(1, 0)).toEqual([1, 0])
+    expect(at(-1, 0)).toEqual([-1, 0])
+    expect(at(0, -1)).toEqual([0, -1])
+  })
+
+  it('gives 0.75 for each part of a full diagonal', () => {
+    expect(at(1, 1)).toEqual([0.75, 0.75])
+    expect(at(-1, 1)).toEqual([-0.75, 0.75])
+  })
+
+  it('works with the dead zone 0 and the default', () => {
+    expect(at(0.6, 0, 0)).toEqual([0.625, 0])
+    expect(at(0.6, 0, DEFAULT_DEAD_ZONE)).toEqual([0.5, 0])
+  })
+
+  it('keeps the last step for a change that is not more than 5/64', () => {
+    expect(at(0.5725, 0, 0, [0.5, 0])).toEqual([0.5, 0])
+    expect(at(0.5725, 0, 0, [0.625, 0])).toEqual([0.625, 0])
+    expect(at(0.9, 0, 0, [0.5, 0])).toEqual([0.875, 0])
+  })
+})
+
+describe('stickSteps', () => {
+  const full = mapOf({ move: padMove, turn: padTurn, sword: padSword })
+
+  it('gives {} with no gamepad', () => {
+    expect(stickSteps(full, undefined, { move: [1, 0] })).toEqual({})
+  })
+
+  it('gives a pair for a direction and a number for an axis, and none for a button', () => {
+    expect(stickSteps(full, pad([], [1, 0, 0.6, 0]), {})).toEqual({ move: [1, 0], turn: 0.5 })
+  })
+
+  it('gives {} for a map with no stick', () => {
+    expect(stickSteps(runner, pad(), {})).toEqual({})
+  })
+
+  it('uses the last steps for the hysteresis', () => {
+    const last: StickSteps = { move: [0.5, 0], turn: 0.625 }
+    expect(stickSteps(full, pad([], [0.5725 * 0.75 + 0.25, 0, 0.5725 * 0.75 + 0.25, 0]), last)).toEqual({
+      move: [0.5, 0],
+      turn: 0.625,
+    })
+  })
+
+  it('reads the right stick for the direction Right, and the axes that are missing as 0', () => {
+    const right = mapOf({ look: { direction: move.direction, gamepad: { stick: 'Right' } } })
+    expect(stickSteps(right, { buttons: [], axes: [0, 0, 1] }, {})).toEqual({ look: [1, 0] })
+  })
+})
+
+describe('actionValues with a gamepad', () => {
+  const map = mapOf({ move: padMove, turn: padTurn, sword: padSword })
+  const values = (keys: string[], gamepad?: GamepadSnapshot, sticks?: StickSteps) =>
+    actionValues(map, { keys: new Set(keys), gamepad }, sticks)
+
+  it('gives the value gamepad last, true with a snapshot and false with none', () => {
+    expect(Object.keys(values([]))).toEqual(['moveX', 'moveY', 'turn', 'sword', 'gamepad'])
+    expect(values([]).gamepad).toBe(false)
+    expect(values([], pad()).gamepad).toBe(true)
+    expect(releasedValues(map)).toStrictEqual({ moveX: 0, moveY: 0, turn: 0, sword: false, gamepad: false })
+    expect(releasedValues(runner)).not.toHaveProperty('gamepad')
+  })
+
+  it('gives a button with two gamepad buttons', () => {
+    expect(values([], pad(['FaceLeft'])).sword).toBe(true)
+    expect(values([], pad(['FaceDown'])).sword).toBe(true)
+    expect(values(['Space'], pad()).sword).toBe(true)
+    expect(values([], pad(['FaceUp'])).sword).toBe(false)
+  })
+
+  it('gives an axis from the buttons, and the keys win over the buttons', () => {
+    expect(values([], pad(['ShoulderLeft'])).turn).toBe(-1)
+    expect(values([], pad(['ShoulderRight'])).turn).toBe(1)
+    expect(values(['KeyE'], pad(['ShoulderLeft'])).turn).toBe(1)
+    expect(values([], pad(['ShoulderLeft', 'ShoulderRight'], [0, 0, 1, 0]), { turn: 0.5 }).turn).toBe(0.5)
+  })
+
+  it('gives the D-pad over the stick', () => {
+    expect(values([], pad(['DpadLeft']), { move: [1, 0] })).toMatchObject({ moveX: -1, moveY: 0 })
+  })
+
+  it('gives a key over the gamepad', () => {
+    expect(values(['ArrowRight'], pad(['DpadLeft']))).toMatchObject({ moveX: 1, moveY: 0 })
+  })
+
+  it('takes both values of a direction from one source', () => {
+    expect(values(['ArrowUp'], pad(), { move: [1, 0] })).toMatchObject({ moveX: 0, moveY: -1 })
+  })
+
+  it('gives a diagonal of the D-pad with the length 1', () => {
+    expect(values([], pad(['DpadUp', 'DpadRight']))).toMatchObject({ moveX: Math.SQRT1_2, moveY: -Math.SQRT1_2 })
+  })
+
+  it('gives the stick when no key and no button gives a value', () => {
+    expect(values([], pad(), { move: [0.5, -0.25], turn: -0.75 })).toMatchObject({
+      moveX: 0.5,
+      moveY: -0.25,
+      turn: -0.75,
+    })
+  })
+
+  it('gives 0 for a stick with no sticks argument', () => {
+    expect(values([], pad())).toMatchObject({ moveX: 0, moveY: 0, turn: 0 })
+  })
+
+  it('gives the last stick step after a release of the keys on a diagonal', () => {
+    const diagonal = values(['ArrowUp', 'ArrowRight'], pad(), { move: [0.75, 0] })
+    expect(diagonal).toMatchObject({ moveX: Math.SQRT1_2, moveY: -Math.SQRT1_2 })
+    const steps = stickSteps(map, pad([], [0.25 + 0.72 * 0.75, 0, 0, 0]), { move: [0.75, 0] })
+    expect(steps).toEqual({ move: [0.75, 0], turn: 0 })
+    expect(values([], pad([], [0.25 + 0.72 * 0.75, 0, 0, 0]), steps)).toMatchObject({ moveX: 0.75, moveY: 0 })
+  })
+
+  it('gives 0.875 after a release of a key at 1 with the stick at a scaled 0.93', () => {
+    const axes = [0.25 + 0.93 * 0.75, 0, 0, 0]
+    const held = stickSteps(map, pad([], axes), {})
+    expect(held).toEqual({ move: [0.875, 0], turn: 0 })
+    expect(values(['ArrowRight'], pad([], axes), held)).toMatchObject({ moveX: 1 })
+    expect(values([], pad([], axes), held)).toMatchObject({ moveX: 0.875 })
   })
 })

@@ -99,7 +99,7 @@ A change tool changes the model only. It never changes a sidecar. After `removeC
 
 ## The input map
 
-An input map gives the keys of the player. The file is `views/<Name>.input.json`, in the folder of the React views of the product. The name `<Name>` matches `^[A-Za-z][A-Za-z0-9]*$`. The workbench has no input map.
+An input map gives the keys and the gamepad sources of the player. The file is `views/<Name>.input.json`, in the folder of the React views of the product. The name `<Name>` matches `^[A-Za-z][A-Za-z0-9]*$`. The workbench has no input map.
 
 When a key changes a value, the game sends the custom event of the map to each enabled component of the component type. The handler of that event in the script of the type changes the fields. No view reads the keys.
 
@@ -151,9 +151,77 @@ A key name is a `KeyboardEvent.code`. It names a position of the keyboard, not a
 
 `Tab`, `Escape`, the function keys, and `Meta` are not valid, because the browser and the system use them.
 
+### The gamepad sources
+
+An action can have the member `gamepad` next to its keys. The keys stay required, so a game works with no gamepad. The form of `gamepad` follows the kind of the action. Each member is optional, but `gamepad` is not empty.
+
+- `button`: the member `buttons`, a list of one button name or more.
+- `axis`: the lists `negative` and `positive` of button names, the member `stick` (`LeftX`, `LeftY`, `RightX`, or `RightY`), and the member `deadZone`.
+- `direction`: the lists `left`, `right`, `up`, and `down` of button names, the member `stick` (`Left` or `Right`), and the member `deadZone`.
+
+The D-pad is four buttons: `DpadUp`, `DpadDown`, `DpadLeft`, and `DpadRight`. A button wins over the stick, so the D-pad wins over the stick.
+
+```json
+{
+  "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+  "event": "player-input",
+  "actions": {
+    "move": {
+      "direction": { "left": ["ArrowLeft"], "right": ["ArrowRight"], "up": ["ArrowUp"], "down": ["ArrowDown"] },
+      "gamepad": {
+        "left": ["DpadLeft"],
+        "right": ["DpadRight"],
+        "up": ["DpadUp"],
+        "down": ["DpadDown"],
+        "stick": "Left",
+        "deadZone": 0.25
+      }
+    },
+    "sword": { "button": ["Space"], "gamepad": { "buttons": ["FaceDown", "FaceLeft"] } }
+  }
+}
+```
+
+A button name is a position of the standard mapping, not a label. The label of a position differs by controller, so a name gives the Xbox and the PlayStation label.
+
+| Name            | Xbox | PlayStation | Name         | Xbox  | PlayStation |
+| --------------- | ---- | ----------- | ------------ | ----- | ----------- |
+| `FaceDown`      | A    | Cross       | `Select`     | View  | Share       |
+| `FaceRight`     | B    | Circle      | `Start`      | Menu  | Options     |
+| `FaceLeft`      | X    | Square      | `StickLeft`  | LS    | L3          |
+| `FaceUp`        | Y    | Triangle    | `StickRight` | RS    | R3          |
+| `ShoulderLeft`  | LB   | L1          | `DpadUp`     | Up    | Up          |
+| `ShoulderRight` | RB   | R1          | `DpadDown`   | Down  | Down        |
+| `TriggerLeft`   | LT   | L2          | `DpadLeft`   | Left  | Left        |
+| `TriggerRight`  | RT   | R2          | `DpadRight`  | Right | Right       |
+
+A button is pressed when the browser says `pressed`. A trigger is a button. The Home button is not in the list.
+
+The value of a stick has three steps.
+
+1. The dead zone `deadZone` is from 0 to less than 1. The default is `0.25`. A dead zone needs a `stick`. A stick value inside the dead zone gives `0`. A value outside it is scaled so that the edge of the dead zone gives `0` and the full stick gives `1`. A direction uses the length of the stick, so a diagonal keeps its angle.
+2. The scaled value goes to the nearest multiple of 1/8. A full diagonal gives `0.75` for each of `<action>X` and `<action>Y`.
+3. A step changes only when the scaled value is past the middle of two steps by 1/64. A stick that shakes at the middle sends no change.
+
+The value of an axis or a direction comes from the first source that is not zero, in this order: keys, then gamepad buttons, then the stick. The whole vector of a direction comes from one source. A held up key and a stick at `(1, 0)` give `<action>X` `0` and `<action>Y` `-1`. A `button` action is `true` when one of its keys or buttons is pressed.
+
+A map with a gamepad source gives one more value, `gamepad`. It is `true` while the game reads a gamepad, and `false` when the game has no focus or no gamepad. It counts in the limit of 16 values. A map with no gamepad source gives no value `gamepad`.
+
+A browser gives a gamepad to the page only after the player presses a button of it. The page reads only a gamepad with the standard mapping. When the player sees no sign of the gamepad, tell the player: No `Controller ready`: open the console. A gamepad with no standard mapping is not read.
+
+The check gives a problem, with a path, for each of these:
+
+- a button name that is not known, for example `The button "A" is not a valid button name.`
+- a stick that is not valid for the kind of the action
+- a dead zone that is not from 0 to less than 1, or a dead zone with no stick
+- empty gamepad sources, or an empty list of buttons
+- a member that `gamepad` does not have
+- a button or a stick in two places (`Left` holds `LeftX` and `LeftY`)
+- the action name `gamepad` in a map with a gamepad source. The action name `gamepad` is the name of the gamepad value.
+
 ### The limits
 
-- An input map gives at most 16 values. A `direction` gives two.
+- An input map gives at most 16 values. A `direction` gives two. The value `gamepad` counts.
 - A value name has letters and digits, starts with a letter, and has at most 32 characters. This includes the `X` and `Y` of a direction.
 - A key is in one place of the map only. A value name is in one action only.
 - A component type has at most one input map.
@@ -185,3 +253,9 @@ A `playTest` presses no key. Use the step `send` with the same values as the key
 ```
 
 To release the key, send the step again with `0`, `0`, and `false`.
+
+A map with a gamepad source also has the value `gamepad`. This step has the half of the stick to the right and a gamepad:
+
+```text
+{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 0.5, "moveY": 0, "sword": false, "gamepad": true } } }
+```
