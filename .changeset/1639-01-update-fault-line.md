@@ -8,6 +8,12 @@
 '@thrashplay/wishem-workbench-app': patch
 '@thrashplay/wishem': patch
 '@thrashplay/wishem-workbench': patch
+'@thrashplay/wishem-agent': patch
+'@thrashplay/wishem-art-judge': patch
+'@thrashplay/wishem-command': patch
+'@thrashplay/wishem-pixi-page': patch
+'@thrashplay/wishem-renderer-godot': patch
+'@thrashplay/wishem-trial-game': patch
 ---
 
 Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
