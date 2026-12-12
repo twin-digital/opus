@@ -26,7 +26,7 @@ import { gateLines } from './gates.mjs'
 import { flowDifferences, loadLimits, readFlowFile } from './limits.mjs'
 import { dispatchRole } from './role.mjs'
 import { currentSession } from './capacity.mjs'
-import { drainStatus } from './drain-status.mjs'
+import { drainStatus, markEmpty } from './drain-status.mjs'
 import { processMatches, readDrain, readLeadPids, transcriptFile, writeDrain } from './drain-lib.mjs'
 
 const { values: flag, positionals } = parseArgs({
@@ -77,6 +77,7 @@ const drainCommands = {
   status: () => {
     const status = drainStatus({ proc: process.env.WISHEM_PROC_DIR ?? '/proc' })
     if (!status) return console.log('no drain')
+    markEmpty(status)
     const { drain } = status
     console.log(`DRAIN ${status.state} session ${drain.session} since ${drain.since} until ${drain.until}`)
     for (const line of drainLines(status)) console.log(line)

@@ -9,3 +9,4 @@
 - T6 done: drain card, Stop hook, resume text. Review clean.
 - T7 done: drain-guard.mjs. One Important fixed, re-review clean. 5 runs of drain-guard and sheet tests all pass. Next: Task 9.
 - T9 done: flow documents. One Important fixed (text only). T8 re-review clean. Plan fault: design.md test guide step 1 needs a full limits.json (caps, stops, pace).
+- Flow review of PR 2111: I-1 fixed (`done` also from `emptySince`, set by `drain status`), I-2 fixed (hooks keep refusing the outgoing session of drain-done while its process lives), I-3 fixed (test sets WISHEM_PROJECTS_DIR). M-1 to M-6 left (logged).

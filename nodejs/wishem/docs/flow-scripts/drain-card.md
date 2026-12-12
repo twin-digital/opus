@@ -15,7 +15,7 @@ Do now:
 1. Delete the heartbeat cron. Make one cron of 30 minutes that runs `node <flow-scripts>/control.mjs drain status`.
 2. At each agent return, send one `handover` mail. Take no next step.
 3. Read the state in the output of the cron:
-   - `done`: send `Result: drain done` (one `handover` mail), send one notice to the concierge, delete the cron, end the turn.
+   - `done` (shown at the second status with no agent): send `Result: drain done` (one `handover` mail), send one notice to the concierge, delete the cron, end the turn.
    - `past-limit`: send one notice to the concierge. Stop no agent.
    - `STOP NOW`: stop each agent. Send `Result: stopped` for each.
 

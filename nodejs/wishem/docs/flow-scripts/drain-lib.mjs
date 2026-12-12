@@ -1,6 +1,6 @@
 // The drain file and the process record of a lead handover (design: openspec change 2101-lead-handover, D1, D2, D4).
 // `control/drain.json` names the outgoing session. `control/lead-pids.json` names the `claude` process of each lead session.
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { CONTROL, writeAtomic } from './control-lib.mjs'
@@ -86,6 +86,22 @@ export const drainSession = ({ proc = '/proc' } = {}) => {
   try {
     const drain = readDrain()
     return drain && processMatches(proc, readLeadPids()[drain.session]) ? drain.session : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Returns the session of the newest file in `control/drain-done` while its process record matches, else `undefined`. */
+export const endedSession = ({ proc = '/proc' } = {}) => {
+  try {
+    const dir = join(CONTROL, 'drain-done')
+    const newest = readdirSync(dir)
+      .filter((name) => name.endsWith('.json'))
+      .sort()
+      .at(-1)
+    if (newest === undefined) return undefined
+    const { session } = JSON.parse(readFileSync(join(dir, newest), 'utf8'))
+    return processMatches(proc, readLeadPids()[session]) ? session : undefined
   } catch {
     return undefined
   }

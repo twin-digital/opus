@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -1098,6 +1099,24 @@ test('drain rule 1: a dead drain, a done drain, and no drain give no rule', () =
   utimesSync(join(DRAIN_PROJECTS, '-workspace-opus', 'S1.jsonl'), old, old)
   assert.equal(hook(idle, AGENT, { session_id: 'S1' }).decision, 'allow')
   assert.equal(hook(state(), AGENT, { session_id: 'S1' }).decision, 'allow')
+})
+test('drain rule 2: the main thread of a session of drain-done with a live process starts no agent', () => {
+  const dir = state()
+  drain(dir)
+  mkdirSync(join(dir, 'control/drain-done'), { recursive: true })
+  renameSync(join(dir, 'control/drain.json'), join(dir, 'control/drain-done/2026-12-12T10:00:00Z.json'))
+  const result = hook(dir, AGENT, { session_id: 'S1' })
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /drain: this session \(S1\) is the outgoing lead/)
+  assert.equal(hook(dir, AGENT, { session_id: 'S1', agent_id: 'asub1' }).decision, 'allow')
+  assert.equal(hook(dir, AGENT, { session_id: 'S2' }).decision, 'allow')
+})
+test('drain rule 2: a session of drain-done whose process is gone starts agents as with no drain', () => {
+  const dir = state()
+  rmSync(join(drain(dir), '100'), { recursive: true })
+  mkdirSync(join(dir, 'control/drain-done'), { recursive: true })
+  renameSync(join(dir, 'control/drain.json'), join(dir, 'control/drain-done/2026-12-12T10:00:00Z.json'))
+  assert.equal(hook(dir, AGENT, { session_id: 'S1' }).decision, 'allow')
 })
 test('a bad drain file applies no rule and goes to hook-errors.log', () => {
   const dir = state()

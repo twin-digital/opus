@@ -37,10 +37,17 @@ const claim = (extra = {}) => ({
 })
 
 /** Sets the drain, the process record, and the transcript age. `alive` false leaves no process record. */
-const setup = ({ alive = true, idleMin = 1, until = UNTIL, stop } = {}) => {
+const setup = ({ alive = true, idleMin = 1, until = UNTIL, stop, emptySince } = {}) => {
   const proc = procDir()
   if (alive) addProc(proc, 100, 'claude', 1, 5000)
-  lib.writeDrain({ session: 'S1', since: SINCE, until, by: 'owner', ...(stop ? { stop } : {}) })
+  lib.writeDrain({
+    session: 'S1',
+    since: SINCE,
+    until,
+    by: 'owner',
+    ...(stop ? { stop } : {}),
+    ...(emptySince ? { emptySince } : {}),
+  })
   writeFileSync(lib.LEAD_PIDS_FILE, JSON.stringify(alive ? { S1: { pid: 100, started: '5000', at: 'x' } } : {}))
   const transcript = lib.transcriptFile('S1')
   mkdirSync(join(transcript, '..'), { recursive: true })
@@ -72,6 +79,38 @@ test('state: done with no claim, no land run, and a transcript older than 20 min
   assert.equal(get(proc, [claim()]).state, 'active')
   addProc(proc, 200, 'node', 100, 7, ['node', '/x/land.mjs', '5', '--issue', '9'])
   assert.equal(get(proc, []).state, 'active')
+})
+
+test('state: done with a fresh transcript when emptySince is older than 20 minutes', () => {
+  const ago = (min) => new Date(NOW - min * MIN).toISOString()
+  assert.equal(get(setup({ emptySince: ago(25) }), []).state, 'done')
+  assert.equal(get(setup({ emptySince: ago(5) }), []).state, 'active')
+  assert.equal(get(setup({ emptySince: ago(25) }), [claim()]).state, 'active')
+  const busy = setup({ emptySince: ago(25) })
+  addProc(busy, 200, 'node', 100, 7, ['node', '/x/land.mjs', '5', '--issue', '9'])
+  assert.equal(get(busy, []).state, 'active')
+})
+
+test('markEmpty: sets emptySince at the first empty status, keeps it, and clears it with a claim or a land run', () => {
+  const proc = setup()
+  const written = () => lib.readDrain().emptySince
+  status.markEmpty(get(proc, []), NOW)
+  assert.equal(written(), new Date(NOW).toISOString())
+  status.markEmpty(get(proc, []), NOW + 5 * MIN)
+  assert.equal(written(), new Date(NOW).toISOString())
+  status.markEmpty(get(proc, [claim()]), NOW + 6 * MIN)
+  assert.equal(written(), undefined)
+  status.markEmpty(get(proc, [claim()]), NOW + 7 * MIN)
+  assert.equal(written(), undefined)
+})
+
+test('markEmpty: writes nothing for a dead drain or no drain', () => {
+  const proc = setup({ alive: false })
+  status.markEmpty(get(proc, []), NOW)
+  assert.equal(lib.readDrain().emptySince, undefined)
+  lib.writeDrain(null)
+  status.markEmpty(null, NOW)
+  assert.equal(lib.readDrain(), null)
 })
 
 test('state: dead beats done, past-limit, and active', () => {

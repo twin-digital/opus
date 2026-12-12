@@ -388,6 +388,26 @@ test('drain status: no drain', () => {
   assert.deepEqual(drain('status'), { code: 0, out: 'no drain', err: '' })
 })
 
+test('drain status: the outgoing session reaches done with a fresh transcript by the second status', () => {
+  const { dir, drain } = started()
+  const file = drainFile(dir)
+  assert.match(drain('status').out, /^DRAIN active /)
+  const first = JSON.parse(readFileSync(file, 'utf8'))
+  assert.ok(first.emptySince)
+  first.emptySince = new Date(Date.now() - 25 * 60_000).toISOString()
+  writeFileSync(file, JSON.stringify(first))
+  idle(dir, 0)
+  assert.match(drain('status').out, /^DRAIN done /)
+})
+
+test('drain status: a live agent clears emptySince', () => {
+  const { dir, drain } = started()
+  drain('status')
+  addAgent(dir, { id: 'a1b2', issue: 2087 })
+  drain('status')
+  assert.equal(JSON.parse(readFileSync(drainFile(dir), 'utf8')).emptySince, undefined)
+})
+
 test('drain status: the state line, one line for each agent and land run, and STOP NOW', () => {
   const { dir, proc, drain } = started()
   const head = drain('status').out.split('\n')

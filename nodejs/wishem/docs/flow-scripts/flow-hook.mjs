@@ -285,8 +285,15 @@ const drainRule = async (input, call) => {
   try {
     const { applies, DRAIN_CARD_FILE, drainStatus } = await import('./drain-status.mjs')
     const status = drainStatus({ proc: PROC })
-    if (!applies(status)) return null
     const session = typeof input.session_id === 'string' ? input.session_id : undefined
+    if (!applies(status)) {
+      const ended = status ? undefined : (await import('./drain-lib.mjs')).endedSession({ proc: PROC })
+      if (ended === undefined || session !== ended || input.agent_id !== undefined) return null
+      return refuse(
+        'correct',
+        `drain: this session (${session}) is the outgoing lead. It starts no agent. Follow the drain card: ${DRAIN_CARD_FILE}.`,
+      )
+    }
     if (session === status.drain.session) {
       if (input.agent_id !== undefined) return null
       return refuse(

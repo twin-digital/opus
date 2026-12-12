@@ -24,3 +24,6 @@ T7-M3 | M | mail rule refuses a send that quotes the read command | deferred | f
 T9-I1 | I | rollback text omits the heartbeat cron after drain cancel | fixed | text-only fix, step added
 T9-M1 | M | faults row 4 says log line, code uses transcript mtime | deferred | follow-up, logged by the reviewer
 T9-M2 | M | faults row 4 omits who runs cancel and the owner-less agents | deferred | follow-up, logged by the reviewer
+F-I1 | I | outgoing lead never sees done (own cron resets transcript age) | fixed | emptySince marker in the drain file
+F-I2 | I | after drain end the outgoing session is a second lead | fixed | endedSession in drain-lib, used by flow-hook and lead-slot-hook
+F-I3 | I | lead-slot-hook test writes the real projects folder | fixed | WISHEM_PROJECTS_DIR set in the test

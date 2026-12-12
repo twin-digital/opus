@@ -111,6 +111,25 @@ test('drainSession: the session when its record matches, else undefined', () => 
   lib.writeDrain(null)
 })
 
+test('endedSession: the session of the newest drain-done file while its record matches, else undefined', () => {
+  reset()
+  const done = join(state, 'control', 'drain-done')
+  rmSync(done, { recursive: true, force: true })
+  const proc = procDir()
+  assert.equal(lib.endedSession({ proc }), undefined)
+  addProc(proc, 100, 'claude', 1, 5000)
+  lib.recordLeadPid('DS', { proc, start: 100 })
+  mkdirSync(done, { recursive: true })
+  writeFileSync(join(done, '2026-12-12T08:00:00Z.json'), JSON.stringify({ session: 'OLD' }))
+  writeFileSync(join(done, '2026-12-12T10:00:00Z.json'), JSON.stringify({ session: 'DS' }))
+  assert.equal(lib.endedSession({ proc }), 'DS')
+  addProc(proc, 100, 'claude', 1, 5001)
+  assert.equal(lib.endedSession({ proc }), undefined)
+  writeFileSync(join(done, '2026-12-12T11:00:00Z.json'), '{bad')
+  assert.equal(lib.endedSession({ proc }), undefined)
+  rmSync(done, { recursive: true, force: true })
+})
+
 test('transcriptFile names the transcript of a session in the projects folder', () => {
   assert.equal(lib.transcriptFile('abc'), join(state, 'projects', '-workspace-opus', 'abc.jsonl'))
 })

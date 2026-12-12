@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { briefHead } from './brief-head.mjs'
 import { applies, drainCard, drainStatus } from './drain-status.mjs'
-import { readDrain, writeDrain } from './drain-lib.mjs'
+import { endedSession, readDrain, writeDrain } from './drain-lib.mjs'
 import { appendFault } from './hook-faults.mjs'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR } from './state-dir.mjs'
@@ -149,7 +149,9 @@ export const defaultDeps = (state = STATE_DIR) => ({
  * stop of the drain session, `null` after it.
  */
 const drainStep = (input) => {
-  const status = drainStatus({ proc: process.env.WISHEM_PROC_DIR ?? '/proc' })
+  const proc = process.env.WISHEM_PROC_DIR ?? '/proc'
+  const status = drainStatus({ proc })
+  if (!status && input?.session_id !== undefined && input.session_id === endedSession({ proc })) return null
   if (!applies(status) || input?.session_id !== status.drain.session) return undefined
   if (status.drain.cardGiven) return null
   writeDrain({ ...readDrain(), cardGiven: new Date().toISOString() })
