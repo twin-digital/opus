@@ -1,5 +1,11 @@
 # @thrashplay/wishem-browser-server
 
+## 0.3.0
+
+### Minor Changes
+
+- c66e2a6: Add the subpath `visual-runs` with `visualRunOptions(env)`, the options of a Playwright config for a run with no `CI` variable.
+
 ## 0.2.0
 
 ### Minor Changes

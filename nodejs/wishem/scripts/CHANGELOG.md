@@ -1,5 +1,27 @@
 # @thrashplay/wishem-scripts
 
+## 0.6.0
+
+### Minor Changes
+
+- a6e3b89: Add the loader option `productProcess` (`play`, `play-test`, or `check`) to `readScriptSources`, `loadScriptSet`, and `loadScripts`. It selects the text of a package that an install adds after the start of a product process.
+
+### Patch Changes
+
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- d044b71: Add `recordLinkedVersions` to the entry `node`: it records the base version of each package that a start record lacks, and `packagesForNewProcess` uses that base.
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+  - @thrashplay/wishem-core@0.5.0
+
 ## 0.5.0
 
 ### Minor Changes

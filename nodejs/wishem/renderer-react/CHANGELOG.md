@@ -1,5 +1,34 @@
 # @thrashplay/wishem-renderer-react
 
+## 0.5.0
+
+### Minor Changes
+
+- c8cc722: Add the option `types` to the view types generator. With `types: false`, the generator writes only the prop maps of the sidecars and no `.view.gen.ts` file.
+
+### Patch Changes
+
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [d044b71]
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-scripts@0.6.0
+
 ## 0.4.0
 
 ### Minor Changes

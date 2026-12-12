@@ -1,5 +1,134 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.5.0
+
+### Minor Changes
+
+- fd56b86: Start the runner of the undo of the last change in the start script, and add the bar `UndoBar` and the tool `ChangeUndoTool` with the button `Undo last change` to the page.
+- bf7c221: Report the problems of the product view files from the workbench process: a refused file and a file that the page server cannot transform give rows in the key `views` of the part `problems`, the page server answers a failed file with `500` and no error overlay, and the list of the product views marks a failed pair.
+- bf7c221: Report the problems that only the page knows about the product views: a sidecar that is not correct, a component type that does not exist, a view file that cannot be loaded, and a view that throws give rows in the panel of the problems. The page loads each pair of the list alone, so one view file that fails does not stop the other views.
+- fabdfb4: A click on a free place of the stage gives the keys to the game with no input map. The stage shows the note `No part of the game takes the keys. An input map gives the keys to the game.` when no part of the picture takes the focus. The stage shows the focus look while the focus is in it.
+- 269a6d7: Import JPEG and WebP files, as well as PNG files, with the media type from the first bytes of the file.
+- 1683e07: During a run, the inspector shows the live value of each field and the saved value where it is different, under a run mark on the product panel (#1657).
+- 1683e07: Add the button Keep live value to a field row, which saves the live value (#1657).
+- de04ca2: Add the layout record of the page: `readLayout`, `writeLayout`, the clamps of the dock height and the panel width, and `usePageLayout`. The record is in `localStorage` under the key `wishem.workbench.layout`.
+- de04ca2: Fold the dock with the button `Fold dock` / `Open dock`, and set its height with the handle `Dock height`. A selection of a tab opens a folded dock. The layout record keeps the fold and the height.
+- de04ca2: Set the width of the left column with the handle `Panel width`, make the stage larger with the button `Larger stage`, and fold the panels `Packages` and `Settings`. The layout record keeps each setting.
+- 5eaa13a: Keys press the run controls of the workbench: Ctrl+P, Ctrl+Shift+P, F10, and Ctrl+F10.
+- e76bc22: An asset of the assets section can be selected with the mouse and the keyboard.
+- e76bc22: The inspector shows an asset with its picture, media type, size, and uses.
+- e76bc22: The product panel holds one selection: an entity or an asset
+- 3cf4751: Add the classifier of the session actions (`classifyInput`): it turns one applied input of the hub into the actions of the session log.
+- 3cf4751: Write a session log for each run of the workbench when the start option `sessions` (`--sessions <folder>`) gives a folder. The log has one line for each action of the person, and none for the inputs of the start.
+- 3cf4751: Report each error that the page shows to the session log. The workbench serves `POST /@wishem/session/errors` when it writes a session log, and the page posts the text of each shown error.
+- a698a5b: The product panel creates and removes entities and components, with a check before a removal that has an impact.
+- c8cc722: Keep the prop maps of the product views current. With `--product` and `--product-views`, a second keeper reads the definitions of the part `product` and writes the prop maps of the sidecars of the product views folder. `--no-view-types` does not turn it off.
+
+### Patch Changes
+
+- 21665a1: Depend on `construct-manager`, whose task process shows each string of `util.inspect` in full.
+- 21665a1: Depend on `host-nodejs` and `construct-manager`, which share one rule of a secret value.
+- d4a0787: The format check of `lint` ignores the test folders `.e2e-code-guide/` and `.e2e-view-packages-*/`, so `lint` and `test` can run at the same time.
+- a0593da: Depend on the agent package, which gives `runPlayTests` a total time limit and the result field `notRun`.
+- 85b12a8: Take the change of `@thrashplay/wishem-update`: a task that these packages run clears a field with `undefined`.
+- bf7c221: Add the e2e mode `--view-problems`, the test guide of the problems of the views in the browser, the style guide specimen "Problems, views", and the guide and the documentation of the problems of the views.
+- fabdfb4: Add the browser test of the stage with no input map (the server `--stage-keys`, the project `stage-keys`), and the test guide of the click rule of the stage.
+- f51b7eb: Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`.
+- f51b7eb: The message of text that is not valid JSON has no `(line N)` when the parser gives the position.
+- de04ca2: Add the `Splitter` component, and the `folded` and `onFold` props of `Panel`. The style guide shows the splitter and the folded panel.
+- de04ca2: Add the browser test and the guide of the layout of the page: the fold of the dock, the handles, and `Larger stage`.
+- 5eaa13a: Each run control names its key in its tooltip and in `aria-keyshortcuts`.
+- 26a3737: The test of the example of the topic `generators` covers a list setting that is not valid.
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- 5e9c780: Update the dependency on the construct manager, which now finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: The tab `Problems` shows a row for each failed task of the workbench, for example a write that a cycle refused.
+- 16be692: Document the rows of the failed workbench tasks in the tab Problems, and add the check of the row to the guide test of the cycle.
+- e3cccd2: `workbench-app` uses the name rule of `core` for the name of an entity.
+- c0014e4: The style guide has the group `menu` with the specimens of the menu.
+- c66e2a6: Remove the script `test:ui:update`. The baselines of the screenshot tests come from the images of a run of the pull request checks (`ci-baselines.mjs`).
+- c66e2a6: A UI test run with no `CI` variable compares no screenshot and skips each `: screenshot` test.
+- ce13d81: The specs `link-retry` and `tasks.motion.guide` run faster: a fake clock moves the handshake limit, and three reads end on their condition.
+- ce13d81: `scripts/browser-server.ts` reuses the style-guide build when the worktree is clean and the build is of the same tree.
+- 2910ae0: Update the dependency on the construct manager, which now finds the end of a task process and of a workbench script process also after a disconnect of its IPC channel.
+- 416f1d7: Fix `pnpm test:ui -- <file>`: the list step of the server selection puts `--list` before the `--`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 6074a76: Update the dependency on the UI package, whose menu keeps its keys from the ancestors of the menu.
+- 7fb54bb: Test that the tick and x stay still after F10 in the wish box and while paused, and that Ctrl+P while a control is busy does not leave the key to the browser.
+- 7d4d636: A workbench start that fails before the page server listens removes its session file. `wishem actions` no longer shows an empty session of a failed start.
+- b997368: The agent tool `removeAsset` takes the argument `clear`, so each dependent of the agent package gets a new version. The workbench app also gets the guide test that sends `removeAsset` with `clear` through the tool server and rewinds it.
+- 78e8c20: Update the dependency on the construct manager, which now reports an earlier process that ends after `thaw` in a failed restart.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- c3a47d2: The README of the workbench app says that `wishem workbench` writes the views folder of the project, and a test covers the rewind of a project view.
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [fd56b86]
+- Updated dependencies [a0593da]
+- Updated dependencies [85b12a8]
+- Updated dependencies [85b12a8]
+- Updated dependencies [85b12a8]
+- Updated dependencies [269a6d7]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [de04ca2]
+- Updated dependencies [de04ca2]
+- Updated dependencies [5eaa13a]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [5e9c780]
+- Updated dependencies [5e9c780]
+- Updated dependencies [16be692]
+- Updated dependencies [16be692]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e76bc22]
+- Updated dependencies [e76bc22]
+- Updated dependencies [c0014e4]
+- Updated dependencies [c0014e4]
+- Updated dependencies [2910ae0]
+- Updated dependencies [2910ae0]
+- Updated dependencies [2910ae0]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [d77ca95]
+- Updated dependencies [6074a76]
+- Updated dependencies [6074a76]
+- Updated dependencies [6074a76]
+- Updated dependencies [3cf4751]
+- Updated dependencies [3cf4751]
+- Updated dependencies [3cf4751]
+- Updated dependencies [b997368]
+- Updated dependencies [b997368]
+- Updated dependencies [a698a5b]
+- Updated dependencies [a698a5b]
+- Updated dependencies [c8cc722]
+- Updated dependencies [c8cc722]
+- Updated dependencies [78e8c20]
+- Updated dependencies [78e8c20]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+  - @thrashplay/wishem-construct-manager@0.5.1
+  - @thrashplay/wishem-agent@0.6.0
+  - @thrashplay/wishem-workbench@0.2.4
+  - @thrashplay/wishem-host-nodejs@0.5.0
+  - @thrashplay/wishem-update@0.6.0
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-clock@0.1.4
+  - @thrashplay/wishem-renderer-react@0.5.0
+  - @thrashplay/wishem-scripts@0.6.0
+  - @thrashplay/wishem-ui@0.3.0
+
 ## 0.4.0
 
 ### Minor Changes

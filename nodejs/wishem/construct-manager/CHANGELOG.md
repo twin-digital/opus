@@ -1,5 +1,52 @@
 # @thrashplay/wishem-construct-manager
 
+## 0.5.1
+
+### Patch Changes
+
+- 21665a1: Show each string of `util.inspect` in full in a task process, so no part of a secret value shows in a line when the string crosses the cut of 10000 characters.
+- 21665a1: A task fails when the reader gives a value that the secret store refuses, also a value of more than 4096 characters.
+- 85b12a8: Take the change of `@thrashplay/wishem-update`: a task that these packages run clears a field with `undefined`.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- a6e3b89: Name the play-test or the check in the text of a package that an install adds after the start of the product construct process.
+- 5e9c780: The construct manager finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 2910ae0: The script host finds the end of the workbench script process also when Node.js gives no close event for it.
+- 2910ae0: A task process finds the end of its child process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- d77ca95: A failed restart counts a scan of the same scripts during it as no load. A change of the scripts still counts.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: A failed restart reports an earlier process that the construct manager kills after `thaw`, even when the process sends a message before its end.
+- d044b71: The workbench script host records the base version of a package added after the start of the workbench scripts at each scan, also while a task runs or the part `update` holds a fault.
+- Updated dependencies [21665a1]
+- Updated dependencies [85b12a8]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [16be692]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [3cf4751]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+  - @thrashplay/wishem-host-nodejs@0.5.0
+  - @thrashplay/wishem-update@0.6.0
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-clock@0.1.4
+  - @thrashplay/wishem-scripts@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

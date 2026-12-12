@@ -1,5 +1,21 @@
 # @thrashplay/wishem-core
 
+## 0.5.0
+
+### Minor Changes
+
+- e3cccd2: `core` exports the name rule of an entity and of an asset: `isNameField`, `nameFields`, `nameFieldOf`, `nameOf`, and the type `NameFieldPlace`.
+- e3cccd2: The store has the input `set-asset-name` (`storeInputs(id).setAssetName`) and the type `SetAssetNamePayload`. The input sets, adds, or clears the name of an asset.
+- e3cccd2: The input `remove-asset` accepts `clear: true` (`storeInputs(id).removeAsset(asset, { clear: true })`) and the type `RemoveAssetOptions`. With `clear: true`, the input removes the asset and clears each use of it in the same input.
+
+### Patch Changes
+
+- f51b7eb: Name the second entity or the second asset as a whole in the problem of a duplicate ID.
+- f51b7eb: Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`.
+- f51b7eb: The message of text that is not valid JSON has no `(line N)` when the parser gives the position.
+- 42e177d: The rename and the clear of `set-asset-name` do not check the whole model.
+- 42e177d: `set-asset-name` refuses a type ID that exists with one problem.
+
 ## 0.4.0
 
 ### Minor Changes

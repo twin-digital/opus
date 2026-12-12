@@ -1,5 +1,74 @@
 # @thrashplay/wishem-agent
 
+## 0.6.0
+
+### Minor Changes
+
+- fd56b86: Add the rule of the last change step that no wish made (`lastStep`), the subsystem `changes` (`createChangeList`), and the runner of the undo of the last change (`attachChangeUndo`).
+- 85b12a8: The select step `Latest` of the topic `generators` clears stale fields.
+  
+  The select step writes `undefined` through `target` for each name of `PUSHED` that it does not write a value to, so the target holds no stale value of an earlier image. The topic `tasks` gives the clear of a field with `undefined` in a task result.
+- e3cccd2: The tool `query` gives `name` for each asset that has a name.
+- b997368: The tool `removeAsset` takes `clear`. With `clear: true`, it clears each use of the asset before the removal, in one change.
+
+### Patch Changes
+
+- 21665a1: Depend on `construct-manager`, whose task process shows each string of `util.inspect` in full.
+- 21665a1: Depend on `host-nodejs` and `construct-manager`, which share one rule of a secret value.
+- a0593da: `runPlayTests` has a total time limit of 240 seconds and gives `notRun`, the names that it did not run.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- de04ca2: Add the browser test and the guide of the layout of the page: the fold of the dock, the handles, and `Larger stage`.
+- 5eaa13a: Update the dependency on the workbench app, which adds the run keys.
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- 5e9c780: Update the dependency on the construct manager, which now finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e76bc22: Update the packages that depend on `@thrashplay/wishem-ui` and `@thrashplay/wishem-workbench-app`.
+- c0014e4: Update the dependencies for the `Menu` component of the ui package.
+- 2910ae0: Update the dependency on the construct manager, which now finds the end of a task process and of a workbench script process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 6074a76: Update the dependency on the UI package, whose menu keeps its keys from the ancestors of the menu.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- b997368: The topic `assets` and the system prompt tell the agent how to remove a used asset with `clear: true`.
+- a698a5b: Update the packages that depend on `@thrashplay/wishem-workbench-app` or `@thrashplay/wishem-ui`.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: Update the dependency on the construct manager, which now reports an earlier process that ends after `thaw` in a failed restart.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [85b12a8]
+- Updated dependencies [269a6d7]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [5e9c780]
+- Updated dependencies [16be692]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [2910ae0]
+- Updated dependencies [2910ae0]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [d77ca95]
+- Updated dependencies [3cf4751]
+- Updated dependencies [c8cc722]
+- Updated dependencies [c8cc722]
+- Updated dependencies [78e8c20]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+  - @thrashplay/wishem-construct-manager@0.5.1
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-renderer-react@0.5.0
+  - @thrashplay/wishem-scripts@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
