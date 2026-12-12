@@ -2,14 +2,15 @@
 
 ## Context
 
-See proposal.md, "Why". Apply this change after #1636 merges. The contract of #1636 is: `ProductProblem` and `ProblemThing` of `core`, `joinProblems(part, pageLists)` and `useProblems` of `src/tools/problem-sources.ts` (D9 of #1636), `countProblems` and `orderProblems`, the dock with the tab `Problems`, and the limits `PROBLEM_LIMITS` (D10 of #1636). "Open work in the same files" of `design-record.md` names #1637, #1638, #1635, and #1652.
+See proposal.md, "Why". The base is `main` with #1636 (the problems panel) and #1638 (the rows of the views). The contract on `main` is: `ProductProblem`, `ProblemThing`, and `PROBLEM_LIMITS` of `core`; `joinProblems(part, pageLists)` and `useProblems(port, pageLists)` of `src/tools/problem-sources.ts`, where `useProblems` adds the rows of the failed tasks of the workbench (`workbenchTaskRows`) before the page lists; `countProblems` and `orderProblems` of `src/components/problem-order.ts`; `ProblemsPanel`; and `BottomDock` of `Page.tsx`, which calls `useProblems(port, [viewRows])` and gives the list to `ProblemsPanel` and to `ProblemCounts`. "Open work in the same files" of `design-record.md` names #1637, #1640, #1641, #1657, and #1671.
 
 The current state:
 
 - The part `update` of the stage link has `fault` (`ScriptFault`: `script`, `event`, `entity`, `component`, `message`, optional `reference`, `seq`), `waiting` (`WaitingScript[]`: `script`, `componentType`, `missing`), `reloadError`, and `taskResult` (the outcome of the last input only).
 - The part `tasks` of the stage link maps the ID of a component to a `TaskEntry` with `status` (`working`, `idle`, `failed`, `interrupted`), `error`, `entity`, and `script`. Only a product view reads it (`TaskStatus`).
 - `src/tools/script-fault.ts` has `faultText(fault)` and `waitText(wait, label)`, the texts of the callouts. `RunTool`, `ProductTool`, and `ComponentTypeTool` show the callouts and the badge `Script error`.
-- `Content` of `Page.tsx` opens the stage link with `useStageLink('play', constructs?.constructs.play)`. With the status `stopped` or `failed`, the state is `off` and no part is read.
+- `Content` of `Page.tsx` opens the stage link with `useStageLink('play', constructs?.constructs.play)` and gives it to `ProductTool`, `ComponentTypeTool`, and `RunTool` as the prop `stage`. With the status `stopped` or `failed`, the state is `off` and no part is read. `BottomDock` is a sibling of `Content` and has no stage link. `Page` renders `Content` and `BottomDock` only with a port.
+- `update` exports `TASK_STOPPED`, the `error` of a task entry that `tasks/stop` stopped. `workbenchTaskRows` uses it.
 - The entry `play` of the part `constructs` has the status `failed` and a `message` when the product cannot run. `runState` gives the run state `Failed` with that message.
 - The update subsystem makes the fault in the `catch` of a handler (`update.ts`, `inScript`). The loader imports a code file with the URL `file://<folder>/<name>.ts?load=<token>`, and Node.js strips the types with no change of the lines.
 
@@ -55,7 +56,7 @@ With the stage state `down` (the link is lost while the construct runs), the las
 
 ### D5: One stage link for the page
 
-`Page` calls `useStageLink('play', ...)` one time and gives the state to `Content` and to `useRunProblems`. `Content` gets the prop `stage` and opens no link. `Page` reads the part `constructs` with `usePart(port ?? NO_PORT, 'constructs')`, because a hook runs also with no port. `Page` gives `runRows` and `failure` to the component of #1636 that calls `useProblems` (see Interfaces).
+`Page` calls `useStageLink('play', constructs?.constructs.play)` one time. It reads the part `constructs` with `usePart(port ?? NO_PORT, 'constructs')`, because a hook runs also with no port. `Page` gives the state as the prop `stage` to `Content` and to `BottomDock`. `Content` opens no link and gives the prop to its tools as on `main`. `BottomDock` makes the rows of the run and adds them to the problems panel (see Interfaces).
 
 ### D6: The row of the run state Failed
 
@@ -71,7 +72,7 @@ The part `update` has `reloadError` while the product runs. This change adds no 
 
 ## Interfaces
 
-### `update` (`src/part.ts`, `src/error-line.ts`, `src/tasks.ts`)
+### `update` (`src/part.ts`, `src/error-line.ts`)
 
 ```ts
 export interface ScriptFault {
@@ -81,11 +82,7 @@ export interface ScriptFault {
 }
 /** The line of the first frame of `stack` in the code file `file` of a load of a scripts folder. */
 export const errorLine: (error: unknown, file: string) => number | undefined
-/** The `error` of a task entry that `tasks/stop` stopped. */
-export const TASK_STOPPED = 'The task was stopped.'
 ```
-
-`src/tasks.ts` uses `TASK_STOPPED` in place of its constant `STOPPED`. `src/index.ts` exports `TASK_STOPPED`.
 
 `errorLine` is internal: `src/index.ts` does not export it.
 
@@ -112,7 +109,7 @@ export const withRunFailure: (
 export const useRunProblems: (port: PortReader | undefined, stage: StageState) => readonly ProductProblem[]
 ```
 
-`Page` computes `runRows = useRunProblems(port, stage)` and `failure = failedRunMessage(constructs?.constructs.play)`, and gives both as props to the component of #1636 that calls `useProblems` (D9 of #1636); step 2.3 names it. That component calls `useProblems(port, [runRows])`, then `withRunFailure(<that list>, failure)`, and gives this one list to `ProblemsPanel` and to `countProblems` of the tab `Problems`. Thus the panel and the tab count use the same rows. `withRunFailure` gives the same array object when it adds no row.
+`BottomDock` (`src/Page.tsx`) gets the prop `stage: StageState`. It computes `runRows = useRunProblems(port, stage)` and `failure = failedRunMessage(constructs?.constructs.play)` from `usePart(port, 'constructs')`. It calls `useProblems(port, [viewRows, runRows])` (one `useMemo` for the array), then `withRunFailure(<that list>, failure)`, and gives this one list to `ProblemsPanel` and to `countProblems` of the tab `Problems`. Thus the panel and the tab count use the same rows. `withRunFailure` gives the same array object when it adds no row.
 
 ## Data model
 

@@ -7,7 +7,7 @@ milestone: https://github.com/twin-digital/opus/milestone/43
 
 ## Why
 
-A fault of a running script shows only in the run area and in the inspector, and its message names no line (finding F6 of the review #1613). A script that waits for a field shows only in the inspector. A task that fails shows only in a product view that reads `TaskStatus`. A person who looks for the cause of a fault must know where each kind of message shows. The owner asked on 2026-12-08 for one table of the problems (marker issue #1634). This change adds the problems of the run to the problems panel of #1636.
+A fault of a running script shows only in the run area and in the inspector, and its message names no line (finding F6 of the review #1613). A script that waits for a field shows only in the inspector. A task that fails shows only in a product view that reads `TaskStatus`. A person who looks for the cause of a fault must know where each kind of message shows. The owner asked on 2026-12-08 for one table of the problems (marker issue #1634). This change adds the problems of the run to the problems panel (#1636), next to the problems of the model files and of the views (#1638).
 
 ## What Changes
 
