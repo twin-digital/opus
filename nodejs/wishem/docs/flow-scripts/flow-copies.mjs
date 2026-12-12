@@ -1,13 +1,16 @@
-// Usage: node flow-copies.mjs [--line]
+// Usage: node flow-copies.mjs [--line | --all]
 // Lists the copies of the flow scripts in the state folder: role, state, time, path, and a summary line.
+// With no option it prints at most 10 lines: flow-main, the flagged copies, "... N more", and the summary. --all prints each copy.
 // --line prints the FLOW SCRIPTS line of the resume block of the lead.
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { FLOW_SCRIPTS, checkCopy } from './copy-check.mjs'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
 const MAX_DEPTH = 7
+const MAX_LINES = 10
 const MARKERS = ['land.mjs', 'after-merge.mjs']
 const SKIPPED = new Set(['node_modules', '.git'])
 
@@ -72,14 +75,31 @@ export const findCopies = (stateDir = STATE_DIR) => {
 
 const stamp = (ms) => `${new Date(ms).toISOString().slice(0, 16)}Z`
 
-/** Gives one line for each copy (flow-main, kept, other) and one summary line. */
+/**
+ * Gives the lines of the copies and one summary line. With `all`, one line for each copy.
+ * Else at most 10 lines: flow-main, the copies that are not current first, "... N more", and the summary.
+ */
 export const listCopies = (options = {}) => {
-  const { stateDir = STATE_DIR, cwd, check = checkCopy } = options
+  const { stateDir = STATE_DIR, cwd, check = checkCopy, all = false } = options
   const copies = findCopies(stateDir)
   const order = { 'flow-main': 0, kept: 1, other: 2 }
   copies.sort((a, b) => order[a.role] - order[b.role])
   const rows = copies.map((c) => ({ c, result: check(c.path, { cwd }) }))
-  const lines = rows.map(({ c, result }) => `${c.role} ${result.state} ${stamp(c.mtimeMs)} ${c.path}`)
+  const line = ({ c, result }) => `${c.role} ${result.state} ${stamp(c.mtimeMs)} ${c.path}`
+  let shown = rows
+  let more = 0
+  if (!all && rows.length + 1 > MAX_LINES) {
+    const budget = MAX_LINES - 2
+    const head = rows.filter(({ c }) => c.role === 'flow-main')
+    const rest = rows.filter(({ c }) => c.role !== 'flow-main')
+    const flagged = rest.filter(({ result }) => result.state !== 'current')
+    const current = rest.filter(({ result }) => result.state === 'current')
+    shown = [...head, ...flagged, ...current].slice(0, budget)
+    more = rows.length - shown.length
+  }
+  const lines = shown.map(line)
+  if (more > 0)
+    lines.push(`... ${more} more: node ${join(dirname(fileURLToPath(import.meta.url)), 'flow-copies.mjs')} --all`)
   const main = rows.find(({ c }) => c.role === 'flow-main')
   const others = rows.filter(({ c }) => c.role === 'other')
   const kept = rows.filter(({ c }) => c.role === 'kept').length
@@ -112,6 +132,8 @@ if (isMain(import.meta.url)) {
   requireStateDir('flow-copies')
   if (args.length === 0) {
     console.log(listCopies().join('\n'))
+  } else if (args.length === 1 && args[0] === '--all') {
+    console.log(listCopies({ all: true }).join('\n'))
   } else if (args.length === 1 && args[0] === '--line') {
     try {
       console.log(flowScriptsLine())
@@ -120,7 +142,7 @@ if (isMain(import.meta.url)) {
       process.exitCode = 1
     }
   } else {
-    console.error('usage: node flow-copies.mjs [--line]')
+    console.error('usage: node flow-copies.mjs [--line | --all]')
     process.exitCode = 2
   }
 }

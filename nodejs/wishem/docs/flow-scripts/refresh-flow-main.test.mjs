@@ -110,6 +110,31 @@ test('retention: the new, the previous, and the 3 newest older folders stay', T,
   assert.deepEqual(folders().sort(), [names[0], names[3], names[4], names[5], fresh].sort())
 })
 
+test('retention removes only folders with a stamp name that sort below the new one', T, () => {
+  const old = ['flow-main-20260101T000000000000000Z', 'flow-main-20260102T000000000000000Z']
+  const newer = [1, 2, 3, 4, 5].map((n) => `flow-main-299901${String(n).padStart(2, '0')}T000000000000000Z`)
+  const other = ['flow-main-0backup', 'flow-main-backup', 'flow-main-20260103T000000000000000Z.bak']
+  for (const name of [...old, ...newer, ...other]) put(state, `${name}/marker`, name)
+  symlinkSync('flow-main-backup', join(state, 'flow-main-0symlink.bak'))
+  put(state, 'flow-main-20260103T000000000000000Z.tar', 'file')
+  symlinkSync(old[0], join(state, 'flow-main'))
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  assert.match(output, /\(removed 0\)$/)
+  const names = readdirSync(state)
+  const expected = [...old, ...newer, ...other, 'flow-main-0symlink.bak', 'flow-main-20260103T000000000000000Z.tar']
+  for (const name of expected) assert.ok(names.includes(name), `${name} is removed`)
+})
+
+test('retention does not remove the live target of flow-main when a newer folder is the target', T, () => {
+  const live = 'flow-main-29990101T000000000000000Z'
+  put(state, `${live}/marker`, live)
+  symlinkSync(live, join(state, 'flow-main'))
+  const { code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0)
+  assert.ok(existsSync(join(state, live, 'marker')))
+})
+
 test('a failing agents.mjs: FAILED, exit 1, flow-main and the folders as before', T, () => {
   refreshFlowMain({ stateDir: state, cwd: clone })
   const before = target()

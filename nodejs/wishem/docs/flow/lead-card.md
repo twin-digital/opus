@@ -47,7 +47,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 
 ## The merge
 
-- Run each flow script from `<state>/flow-main/nodejs/wishem/docs/flow-scripts/` only. The line `FLOW SCRIPTS` of the resume block gives the real path. A script of another copy does not run.
+- Run each flow script from `<state>/flow-main/nodejs/wishem/docs/flow-scripts/` only. The line `FLOW SCRIPTS` of the resume block gives the real path. Do not run a script from another copy. Only `land.mjs` and `after-merge.mjs` of a copy that has the check refuse; a copy made before this change has no check, so use the refresh step to get a checked copy.
 - After `NOT run: copy of the flow scripts`, run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs`, and then the same command again.
 - Run `land.mjs <number> ...` one time, in the background, for each pull request. It prints one line. Read the log only after exit code 1. Do no step after the merge by hand unless the line names it as failed.
 - Start no second watcher. After a merge, run one `ci-log.mjs --run <id> --wait` in the background for the run of `main`.

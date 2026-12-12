@@ -141,6 +141,40 @@ test('listCopies shows flow-main missing', T, () => {
   ])
 })
 
+const manyCopies = (count) => {
+  const s = tmp('flow-copies-many-')
+  put(s, `flow-main-B/${FLOW_SCRIPTS}/land.mjs`, '2026-12-12T04:19:30Z')
+  symlinkSync('flow-main-B', join(s, 'flow-main'))
+  for (let i = 0; i < count; i += 1) put(s, `scratch/c${String(i).padStart(3, '0')}/land.mjs`, '2026-12-01T00:00:00Z')
+  return s
+}
+
+test('listCopies prints at most 10 lines: flow-main, the flagged copies, "... N more", the summary', T, () => {
+  const s = manyCopies(30)
+  const real = join(s, 'flow-main-B', FLOW_SCRIPTS)
+  const states = Object.fromEntries(findCopies(s).map((c) => [c.path, c.path === real ? 'current' : 'old']))
+  const lines = listCopies({ stateDir: s, check: fake(states).check })
+  assert.ok(lines.length <= 10, `${lines.length} lines`)
+  assert.match(lines[0], /^flow-main current /)
+  assert.match(lines.at(-2), /^\.\.\. \d+ more: node .*flow-copies\.mjs --all$/)
+  assert.equal(lines.at(-1), 'flow-copies: 31 copies: flow-main current; 0 kept; 30 other (30 old)')
+  const more = Number(/^\.\.\. (\d+) more/.exec(lines.at(-2))[1])
+  assert.equal(lines.length - 2 + more, 31)
+})
+
+test('listCopies puts the flagged copies before the current ones in the short list', T, () => {
+  const s = manyCopies(30)
+  const last = join(s, 'scratch', 'c029')
+  const lines = listCopies({ stateDir: s, check: fake({ [last]: 'old' }).check })
+  assert.ok(lines.some((l) => l.startsWith('other old ') && l.endsWith(last)))
+})
+
+test('listCopies with all gives one line for each copy', T, () => {
+  const s = manyCopies(30)
+  const lines = listCopies({ stateDir: s, check: fake().check, all: true })
+  assert.equal(lines.length, 32)
+})
+
 test('flowScriptsLine for each state', T, () => {
   const tail = `; 2 other copies in the state folder: node ${mainB}/flow-copies.mjs`
   const head = `FLOW SCRIPTS: run each flow script from ${mainB} only (flow-main `
@@ -187,11 +221,21 @@ test('CLI --line prints the line, exit 0', T, () => {
 test('CLI gives usage and exit 2 for a bad argument', T, () => {
   const run = cli(['--bad'], { WISHEM_STATE_DIR: state })
   assert.equal(run.status, 2)
-  assert.match(run.stdout + run.stderr, /usage: node flow-copies\.mjs \[--line\]/)
+  assert.match(run.stdout + run.stderr, /usage: node flow-copies\.mjs \[--line \| --all\]/)
 })
 
 test('CLI exits 1 with no state folder', T, () => {
   const run = cli([], { WISHEM_STATE_DIR: join(state, 'nope') })
   assert.equal(run.status, 1)
   assert.match(run.stderr, /flow-copies: the state folder .* does not exist/)
+})
+
+test('CLI with no option prints at most 10 lines and --all prints each copy', T, () => {
+  const s = manyCopies(30)
+  const short = cli([], { WISHEM_STATE_DIR: s })
+  assert.equal(short.status, 0, short.stderr)
+  assert.ok(short.stdout.trim().split('\n').length <= 10)
+  const full = cli(['--all'], { WISHEM_STATE_DIR: s })
+  assert.equal(full.status, 0, full.stderr)
+  assert.equal(full.stdout.trim().split('\n').length, 32)
 })

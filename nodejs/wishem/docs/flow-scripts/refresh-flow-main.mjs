@@ -4,13 +4,14 @@
 // It does not run the copy check. On a fault it removes the new folder and leaves flow-main as it was.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
 const SCRIPTS = 'nodejs/wishem/docs/flow-scripts'
 const PATHS = [SCRIPTS, 'nodejs/wishem/docs/flow/agents']
 const KEEP_OLDER = 3
+const STAMP_NAME = /^flow-main-\d{8}T\d{15}Z$/
 
 const run = (cmd, args, cwd) =>
   execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 })
@@ -62,14 +63,15 @@ export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = 
     rmSync(tar, { force: true })
     return { output: `refresh-flow-main: FAILED: ${firstLine(error)}; flow-main is not changed`, code: 1 }
   }
-  const keep = new Set([name, previous])
-  const older = readdirSync(stateDir)
-    .filter((n) => n.startsWith('flow-main-') && n < name)
+  // Only a real folder with a stamp name below the new name is a candidate. Keep the previous target and the 3 newest.
+  const candidates = readdirSync(stateDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && STAMP_NAME.test(e.name) && e.name < name)
+    .map((e) => e.name)
     .sort()
-  for (const n of older.slice(-KEEP_OLDER)) keep.add(n)
+  const keep = new Set([previous === undefined ? undefined : basename(previous), ...candidates.slice(-KEEP_OLDER)])
   let removed = 0
-  for (const n of readdirSync(stateDir)) {
-    if (!n.startsWith('flow-main-') || keep.has(n)) continue
+  for (const n of candidates) {
+    if (keep.has(n)) continue
     rmSync(join(stateDir, n), { recursive: true, force: true })
     removed += 1
   }
