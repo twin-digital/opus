@@ -41,7 +41,7 @@ Each text that lists the forms of the guard names the inspect text, with the sam
 
 - `construct-manager/README.md`, section "The secrets of a task and the secret guard": "For each value it checks the exact text, the URL-encoded text, the JSON-escaped text, and the text of `util.inspect` with no quotes."
 - `agent/guide/tasks.md`: "The guard finds the exact text of a key, its URL-encoded text, its JSON-escaped text, and its inspect text (the text that `console.log` of an object shows). It finds no other form." The test "gives the secret guard and its limits" of `agent/src/guide-topics.test.ts` expects the new sentence.
-- The delta spec of `wishem/agent/guide` moves the refusal texts, the mask, the forms, and the record items of "The topic tasks gives the network behavior and the declared secrets" into "The topic tasks gives the secret guard and its limits". The topic `tasks` holds each item already, so no other sentence of the topic changes.
+- The delta spec of `wishem/agent/guide` moves the refusal texts, the mask, the forms, and the record items of "The topic tasks gives the network behavior and the declared secrets" into "The topic tasks gives the secret guard and its limits". It moves the error `The secret "<name>" is not in the secret store.`, the path of the store file in the error of a store, and the store that each place reads into the new requirement "The topic tasks gives the errors of a secret and the store of each place". The topic `tasks` holds each item already, so no other sentence of the topic changes.
 - `docs/concepts.md`, `docs/glossary.md` (entry **Secret guard**), and `docs/designer-guide.md`: the same list of four forms in the words of each paragraph.
 
 ## Interfaces

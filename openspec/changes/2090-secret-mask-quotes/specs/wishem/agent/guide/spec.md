@@ -17,3 +17,14 @@ The topic `tasks` SHALL give the refusal texts of a result, a put, and a get, an
 
 - **WHEN** an agent reads `tasks`
 - **THEN** the topic holds the texts of a refused result, put, and get, `[secret <name>]`, the exact text, the URL-encoded text, the JSON-escaped text, and the inspect text with no other form, the network of Node.js 24, `--allow-net`, each name of the store, the raw `run` message, and `#1356`
+
+## ADDED Requirements
+
+### Requirement: The topic tasks gives the errors of a secret and the store of each place
+
+The topic `tasks` SHALL give the error `The secret "<name>" is not in the secret store.`, SHALL say that the error of a store shows the path of the store file, and SHALL give the store that each place reads (the workbench, `wishem start`, and a product build).
+
+#### Scenario: The errors and the stores in the topic
+
+- **WHEN** an agent reads `tasks`
+- **THEN** the topic holds `The secret "<name>" is not in the secret store.`, the path of the store file in the error of a store, and the store of the workbench, of `wishem start`, and of a product build
