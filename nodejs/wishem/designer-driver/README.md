@@ -41,6 +41,7 @@ wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] 
 - `open` starts the workbench of the checkout that holds the driver. With `--wishem <command>`, it starts `<command> workbench <project> --port <n> --hub-port <n>` instead (for example an installed `wishem`).
 - One project has at most one live session. A second `open` prints `open: <project> has an open session; run close first` and ends with exit code 1. The session file of a session process that has ended does not block `open`.
 - The browser container is `wishem-playwright-driver-<12 hex>`. The hex comes from the real path of the project, so two projects have two containers.
+- The browser container stops itself and is removed after 600 seconds with no browser connection. The container has the label `wishem.owner=<host>:<pid of the session process>`. Each `open` removes the driver containers of this host whose session process has ended (a cut run leaves such a container).
 - When the workbench ends before it serves the page, or the page does not show the wish dock, `open` prints the last 20 lines of `<project>/.wishem/driver/session.log` and ends with exit code 1. No process and no container stays.
 - When the session does not start in the start limit (default 180 seconds, `--start-limit <s>`), `open` stops each started process, prints the last lines of the log, and ends with exit code 1.
 - When the workbench or the browser of an open session ends, each later command except `close` prints `<command>: the session failed: <reason>` and ends with exit code 1.

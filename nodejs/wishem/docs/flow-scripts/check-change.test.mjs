@@ -1754,6 +1754,20 @@ test('uiParts of all gives the full parts: shards for workbench-app, one part fo
   assert.deepEqual(whole, { id: 'ui', kind: 'ui', command: commandFor('ui', '@t/c') })
 })
 
+test('uiParts of all splits the designer driver into 3 parts, each with its own variable and no shard flag', () => {
+  const parts = uiParts('@thrashplay/wishem-designer-driver', 'all')
+  assert.deepEqual(
+    parts.map((part) => part.id),
+    ['ui:g1of3', 'ui:g2of3', 'ui:g3of3'],
+  )
+  parts.forEach((part, at) => {
+    assert.deepEqual(part.command.slice(0, 2), ['env', `WISHEM_DRIVER_UI_PART=${at + 1}`])
+    assert.ok(part.command.includes('--env-mode=loose'))
+    assert.ok(!part.command.some((word) => word.startsWith('--shard') || word === '--'))
+  })
+  assert.deepEqual(uiParts('@thrashplay/wishem-designer-driver', ['tests/x.ui.test.ts']).length, 1)
+})
+
 test('uiParts of a list of 9 specs gives parts of 7 and 2 files after --', () => {
   const list = specNames(9)
   const parts = uiParts(APP, [...list].reverse())

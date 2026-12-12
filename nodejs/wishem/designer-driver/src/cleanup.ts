@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { hostname } from 'node:os'
 import { containerName, isLive, readSession, removeSession } from './session-file.js'
 
 const sleep = (ms: number) =>
@@ -86,4 +87,36 @@ export const cleanupSession = async (project: string, { graceMs = 20_000 }: Clea
   }
   await removeContainer(session?.container ?? containerName(project))
   removeSession(project)
+}
+
+/**
+ * Removes each driver container whose session process of this host has ended (a cut run leaves such a container).
+ * Returns the names that it removed.
+ */
+export const removeOrphanContainers = async (): Promise<string[]> => {
+  let listing: string
+  try {
+    listing = execFileSync(
+      'docker',
+      ['ps', '-a', '--filter', 'name=^wishem-playwright-driver-', '--format', '{{.Names}} {{.Label "wishem.owner"}}'],
+      { encoding: 'utf8' },
+    )
+  } catch {
+    // Docker is not there.
+    return []
+  }
+  const removed: string[] = []
+  for (const line of listing.split('\n')) {
+    const [name, owner = ''] = line.trim().split(' ')
+    const at = owner.lastIndexOf(':')
+    if (name === '' || at < 0 || owner.slice(0, at) !== hostname()) {
+      continue
+    }
+    const pid = Number(owner.slice(at + 1))
+    if (Number.isInteger(pid) && !isLive(pid)) {
+      await removeContainer(name)
+      removed.push(name)
+    }
+  }
+  return removed
 }

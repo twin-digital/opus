@@ -143,4 +143,19 @@ describe('runBrowserServer', () => {
     handlers.exit?.()
     expect(dockerCalls.at(-1)).toEqual(['rm', '-f', expect.stringMatching(/^wishem-playwright-/)])
   })
+
+  it('adds --rm, the idle watcher, and the labels with an idle limit', async () => {
+    await runBrowserServer({ packageDir: '/fake', idleLimitSeconds: 600, labels: { 'wishem.owner': 'h:1' } })
+    const run = dockerCalls.find(([verb]) => verb === 'run') ?? []
+    expect(run).toContain('--rm')
+    expect(run[run.indexOf('--label') + 1]).toBe('wishem.owner=h:1')
+    expect(run.at(-1)).toContain('-ge 600')
+  })
+
+  it('adds no --rm and no watcher without an idle limit', async () => {
+    await runBrowserServer({ packageDir: '/fake' })
+    const run = dockerCalls.find(([verb]) => verb === 'run') ?? []
+    expect(run).not.toContain('--rm')
+    expect(run.at(-1)).not.toContain('idle')
+  })
 })

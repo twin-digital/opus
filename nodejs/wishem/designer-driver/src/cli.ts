@@ -4,7 +4,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, statSync } 
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseCommand, UsageError, USAGE, type ParsedCommand } from './args.js'
-import { cleanupSession } from './cleanup.js'
+import { cleanupSession, removeOrphanContainers } from './cleanup.js'
 import { callSession } from './client.js'
 import type { CallResult, SessionFile } from './index.js'
 import type { PageHostOptions } from './page-host.js'
@@ -74,6 +74,7 @@ const runOpen = async (parsed: Extract<ParsedCommand, { command: 'open' }>, io: 
     return 1
   }
   await cleanupSession(project)
+  await removeOrphanContainers()
 
   const options: PageHostOptions = {
     token: randomBytes(32).toString('hex'),

@@ -18,6 +18,7 @@ import {
   readSessionData,
   REAL_LAUNCHER,
   runDriver,
+  skipPart,
   sessionPath,
   writeLauncher,
   type RunResult,
@@ -49,7 +50,7 @@ const waitFor = async (what: string, check: () => boolean, limitMs: number) => {
   }
 }
 
-await test('open, a second open, close, and the cleanup', { timeout: TEST_MS }, async () => {
+await test('open, a second open, close, and the cleanup', { timeout: TEST_MS, skip: skipPart(1) }, async () => {
   const trial = await makeTrial()
   const env = envOf(trial)
 
@@ -88,52 +89,60 @@ await test('open, a second open, close, and the cleanup', { timeout: TEST_MS }, 
   assert.equal(state.err, `state: no open session for ${realpathSync(trial.copy)}\n`)
 })
 
-await test('open of an empty folder ends with exit code 1 and leaves nothing', { timeout: TEST_MS }, async () => {
-  const trial = await makeTrial()
-  const empty = realpathSync(mkdtempSync(join(tmpdir(), 'driver-empty-')))
-  try {
-    const result = await runDriver(['open', empty], { env: envOf(trial) })
-    assert.equal(result.timedOut, false)
-    assert.equal(result.code, 1)
-    assert.match(result.err, /open: /)
-    assert.deepEqual(containersOf(empty), [])
-    assert.equal(existsSync(join(empty, '.wishem', 'driver', 'session.json')), false, 'no session file')
-    const left = processesOf(empty)
-    assert.deepEqual(left, [], 'no process with the path of the folder')
-  } finally {
-    rmSync(empty, { recursive: true, force: true })
-  }
-})
+await test(
+  'open of an empty folder ends with exit code 1 and leaves nothing',
+  { timeout: TEST_MS, skip: skipPart(1) },
+  async () => {
+    const trial = await makeTrial()
+    const empty = realpathSync(mkdtempSync(join(tmpdir(), 'driver-empty-')))
+    try {
+      const result = await runDriver(['open', empty], { env: envOf(trial) })
+      assert.equal(result.timedOut, false)
+      assert.equal(result.code, 1)
+      assert.match(result.err, /open: /)
+      assert.deepEqual(containersOf(empty), [])
+      assert.equal(existsSync(join(empty, '.wishem', 'driver', 'session.json')), false, 'no session file')
+      const left = processesOf(empty)
+      assert.deepEqual(left, [], 'no process with the path of the folder')
+    } finally {
+      rmSync(empty, { recursive: true, force: true })
+    }
+  },
+)
 
-await test('open --wishem starts the command with the workbench arguments', { timeout: TEST_MS }, async () => {
-  const trial = await makeTrial()
-  const record = join(trial.root, 'arguments.json')
-  const launcher = writeLauncher(
-    trial,
-    'launcher.mjs',
-    `import { spawn } from 'node:child_process'
+await test(
+  'open --wishem starts the command with the workbench arguments',
+  { timeout: TEST_MS, skip: skipPart(1) },
+  async () => {
+    const trial = await makeTrial()
+    const record = join(trial.root, 'arguments.json')
+    const launcher = writeLauncher(
+      trial,
+      'launcher.mjs',
+      `import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 writeFileSync(${JSON.stringify(record)}, JSON.stringify(process.argv.slice(2)))
 const child = spawn(process.execPath, [${JSON.stringify(REAL_LAUNCHER)}, ...process.argv.slice(2)], { stdio: 'inherit' })
 process.on('SIGTERM', () => child.kill('SIGTERM'))
 child.on('exit', (code) => process.exit(code ?? 1))
 `,
-  )
-  const opened = await runDriver(['open', trial.copy, '--wishem', launcher], { env: envOf(trial) })
-  assert.equal(opened.code, 0, opened.err)
-  const given = JSON.parse(readFileSync(record, 'utf8')) as string[]
-  assert.deepEqual(given.slice(0, 2), ['workbench', realpathSync(trial.copy)])
-  assert.equal(given[2], '--port')
-  assert.equal(given[4], '--hub-port')
-  assert.match(given[3] ?? '', /^\d+$/)
-  assert.match(given[5] ?? '', /^\d+$/)
-  assert.notEqual(given[3], given[5])
-  assert.equal(FORBIDDEN_RANGE(Number(given[3])) || FORBIDDEN_RANGE(Number(given[5])), false)
-  const closed = await runDriver(['close', '--project', trial.copy], { env: envOf(trial) })
-  assert.equal(closed.code, 0, closed.err)
-})
+    )
+    const opened = await runDriver(['open', trial.copy, '--wishem', launcher], { env: envOf(trial) })
+    assert.equal(opened.code, 0, opened.err)
+    const given = JSON.parse(readFileSync(record, 'utf8')) as string[]
+    assert.deepEqual(given.slice(0, 2), ['workbench', realpathSync(trial.copy)])
+    assert.equal(given[2], '--port')
+    assert.equal(given[4], '--hub-port')
+    assert.match(given[3] ?? '', /^\d+$/)
+    assert.match(given[5] ?? '', /^\d+$/)
+    assert.notEqual(given[3], given[5])
+    assert.equal(FORBIDDEN_RANGE(Number(given[3])) || FORBIDDEN_RANGE(Number(given[5])), false)
+    const closed = await runDriver(['close', '--project', trial.copy], { env: envOf(trial) })
+    assert.equal(closed.code, 0, closed.err)
+  },
+)
 
-await test('the start limit stops each started process', { timeout: TEST_MS }, async () => {
+await test('the start limit stops each started process', { timeout: TEST_MS, skip: skipPart(2) }, async () => {
   const trial = await makeTrial()
   const marker = join(trial.root, 'marker')
   // The hold point: the launcher writes its PID to the marker file, then waits for a signal.
@@ -165,25 +174,29 @@ process.on('SIGTERM', () => process.exit(0))
   assertNothingStays(trial, [])
 })
 
-await test('a workbench that ends tells the next command, and close still works', { timeout: TEST_MS }, async () => {
-  const trial = await makeTrial()
-  const env = envOf(trial)
-  const opened = await runDriver(['open', trial.copy], { env })
-  assert.equal(opened.code, 0, opened.err)
-  const session = readSessionData(trial.copy)
-  assert.ok(session)
-  const pids = [session.sessionPid, session.pageHostPid, session.workbenchPid]
-  killGroup(session.workbenchPid)
+await test(
+  'a workbench that ends tells the next command, and close still works',
+  { timeout: TEST_MS, skip: skipPart(2) },
+  async () => {
+    const trial = await makeTrial()
+    const env = envOf(trial)
+    const opened = await runDriver(['open', trial.copy], { env })
+    assert.equal(opened.code, 0, opened.err)
+    const session = readSessionData(trial.copy)
+    assert.ok(session)
+    const pids = [session.sessionPid, session.pageHostPid, session.workbenchPid]
+    killGroup(session.workbenchPid)
 
-  await waitFor('the failed state', () => readSessionData(trial.copy)?.state === 'failed', STEP_MS)
-  const state = await runDriver(['state', '--project', trial.copy], { env })
-  assert.equal(state.code, 1)
-  assert.match(state.err, /^state: the session failed: the workbench ended with (signal SIGKILL|exit code \d+)\n$/)
+    await waitFor('the failed state', () => readSessionData(trial.copy)?.state === 'failed', STEP_MS)
+    const state = await runDriver(['state', '--project', trial.copy], { env })
+    assert.equal(state.code, 1)
+    assert.match(state.err, /^state: the session failed: the workbench ended with (signal SIGKILL|exit code \d+)\n$/)
 
-  const closed = await runDriver(['close', '--project', trial.copy], { env })
-  assert.equal(closed.code, 0, closed.err)
-  assertNothingStays(trial, pids)
-})
+    const closed = await runDriver(['close', '--project', trial.copy], { env })
+    assert.equal(closed.code, 0, closed.err)
+    assertNothingStays(trial, pids)
+  },
+)
 
 const REPLY = 'The script Count adds 10 to the count at each tick.'
 
@@ -199,7 +212,7 @@ const wishesOf = (copy: string): { text: string; reply: string; timedOut: boolea
 
 await test(
   'the page commands: wish, wait-reply, click, key, state, shot, and the wish log',
-  { timeout: TEST_MS },
+  { timeout: TEST_MS, skip: skipPart(2) },
   async () => {
     const trial = await makeTrial()
     const env = envOf(trial)
@@ -259,37 +272,41 @@ await test(
   },
 )
 
-await test('a second wish, a click with no match, and the limit of wait-reply', { timeout: TEST_MS }, async () => {
-  const trial = await makeTrial({ fixture: 'success', hold: true })
-  const env = { ...envOf(trial), WISHEM_DRIVER_PROJECT: trial.copy }
-  const opened = await runDriver(['open', trial.copy], { env })
-  assert.equal(opened.code, 0, opened.err)
+await test(
+  'a second wish, a click with no match, and the limit of wait-reply',
+  { timeout: TEST_MS, skip: skipPart(3) },
+  async () => {
+    const trial = await makeTrial({ fixture: 'success', hold: true })
+    const env = { ...envOf(trial), WISHEM_DRIVER_PROJECT: trial.copy }
+    const opened = await runDriver(['open', trial.copy], { env })
+    assert.equal(opened.code, 0, opened.err)
 
-  const first = await runDriver(['wish', 'First wish'], { env })
-  assert.equal(first.code, 0, first.err)
-  assert.equal(first.out, 'wish: sent\n')
+    const first = await runDriver(['wish', 'First wish'], { env })
+    assert.equal(first.code, 0, first.err)
+    assert.equal(first.out, 'wish: sent\n')
 
-  const second = await runDriver(['wish', 'Second wish'], { env })
-  assert.equal(second.code, 1)
-  assert.match(second.err, /^wish: .+/)
+    const second = await runDriver(['wish', 'Second wish'], { env })
+    assert.equal(second.code, 1)
+    assert.match(second.err, /^wish: .+/)
 
-  const missing = await runDriver(['click', 'No such control'], { env })
-  assert.equal(missing.code, 1)
-  assert.equal(missing.err, 'click: no control has the name "No such control"\n')
+    const missing = await runDriver(['click', 'No such control'], { env })
+    assert.equal(missing.code, 1)
+    assert.equal(missing.err, 'click: no control has the name "No such control"\n')
 
-  const limited = await runDriver(['wait-reply', '--timeout', '5'], { env })
-  assert.equal(limited.code, 2, limited.err)
-  assert.match(limited.out, /wait-reply: limit 5 s\n$/)
-  const wishes = wishesOf(trial.copy)
-  assert.equal(wishes.length, 1)
-  assert.equal(wishes[0]?.timedOut, true)
-  assert.equal(wishes[0]?.text, 'First wish')
+    const limited = await runDriver(['wait-reply', '--timeout', '5'], { env })
+    assert.equal(limited.code, 2, limited.err)
+    assert.match(limited.out, /wait-reply: limit 5 s\n$/)
+    const wishes = wishesOf(trial.copy)
+    assert.equal(wishes.length, 1)
+    assert.equal(wishes[0]?.timedOut, true)
+    assert.equal(wishes[0]?.text, 'First wish')
 
-  const closed = await runDriver(['close'], { env })
-  assert.equal(closed.code, 0, closed.err)
-})
+    const closed = await runDriver(['close'], { env })
+    assert.equal(closed.code, 0, closed.err)
+  },
+)
 
-await test('two projects open at the same time', { timeout: TEST_MS }, async () => {
+await test('two projects open at the same time', { timeout: TEST_MS, skip: skipPart(3) }, async () => {
   const one = await makeTrial()
   const two = await makeTrial()
   const first = await runDriver(['open', one.copy], { env: envOf(one) })

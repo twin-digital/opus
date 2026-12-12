@@ -86,6 +86,12 @@ const UI_SPLITS = {
     // Each other file stays whole in one shard.
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],
+  // The 8 tests of one file take 135 to 150 s. `skipPart` of tests/support.ts reads the variable.
+  '@thrashplay/wishem-designer-driver': [1, 2, 3].map((part) => ({
+    shards: 1,
+    args: [],
+    env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
+  })),
 }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
@@ -248,9 +254,9 @@ const uiCommands = (name) =>
       ...(env ? ['env', ...env] : []),
       ...commandFor('ui', name),
       ...(env ? ['--env-mode=loose'] : []),
-      '--',
+      ...(args.length > 0 || shards > 1 ? ['--'] : []),
       ...args,
-      `--shard=${at + 1}/${shards}`,
+      ...(shards > 1 ? [`--shard=${at + 1}/${shards}`] : []),
     ]),
   )
 
@@ -269,8 +275,8 @@ export const uiParts = (name, selection) => {
       return { id: partId({ kind: 'ui', group }), kind: 'ui', group, command }
     })
   }
-  const split = UI_SPLITS[name]
-  const shards = split && selection.includes(STYLE_GUIDE_SPEC) ? uiCommands(name).slice(0, split[0].shards) : []
+  const guide = UI_SPLITS[name]?.find(({ args }) => args.includes('--project=style-guide'))
+  const shards = guide && selection.includes(STYLE_GUIDE_SPEC) ? uiCommands(name).slice(0, guide.shards) : []
   const specs = selection.filter((file) => shards.length === 0 || file !== STYLE_GUIDE_SPEC).sort()
   const parts = shards.map((command, at) => ({
     id: `ui-guide:g${at + 1}of${shards.length}`,
