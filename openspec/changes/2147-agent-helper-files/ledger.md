@@ -10,3 +10,4 @@ Plan check: read-pack.mjs exit 0 for tasks 1 to 8.
 - T5 done, review: 0 C/I, 1 M deferred.
 - T6 done, review: 0 C/I, 1 M deferred.
 - T7 done, review: 0 C/I, 2 M deferred.
+- T8 done, review: 2 I fixed (re-review 0 findings), 1 M fixed, 1 M deferred. All 8 tasks done. Next: break-test, gate, final review (lead).
