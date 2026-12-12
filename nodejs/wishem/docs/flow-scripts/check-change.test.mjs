@@ -1987,3 +1987,18 @@ test('verify rejects a receipt of format 2', async () => {
   assert.match(result.text, /receipt format 3 is required/)
   cleanup(world)
 })
+
+test('--lint-test plans lint and test only, with the build of the test config', async () => {
+  const world = makeWorld()
+  assert.equal(await main(['run', '--lint-test'], world.io), 0)
+  const kinds = world.execCalls.map((call) => call.command.join(' '))
+  assert.ok(kinds.some((line) => /lint/.test(line)))
+  assert.ok(kinds.some((line) => /test/.test(line)))
+  assert.ok(kinds.every((line) => !/typecheck/.test(line)))
+  assert.ok(kinds.every((line) => !/run build/.test(line) || /vitest-config/.test(line)))
+  const { path, json } = lastReceipt(world)
+  assert.ok(json.parts.every((part) => part.kind !== 'typecheck'))
+  assert.equal(verify(world, path).code, 1)
+  assert.equal(verify(world, path, '--need', 'lint,test').code, 0)
+  cleanup(world)
+})

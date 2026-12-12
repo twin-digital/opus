@@ -1,10 +1,11 @@
-// Usage: node check-change.mjs run [--base <ref>] [--repeat <n>] [--ui] [--ui-all] [--ui-only] [--packages a,b]
+// Usage: node check-change.mjs run [--base <ref>] [--repeat <n>] [--ui] [--ui-all] [--ui-only] [--lint-test] [--packages a,b]
 //          [--test-groups <n>] [--max-minutes <n>]
 //        node check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>]
 //          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
 // Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages. Each test runs for one package.
 // --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
+// --lint-test plans the scripts part, lint, and the tests only (ship.mjs uses it), with the build of the test config.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
 // 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
 // 128 plus the signal number after SIGHUP, SIGINT, or SIGTERM (run again).
@@ -347,7 +348,10 @@ const planParts = (root, packages, names, options) => {
       command: ['node', '--test', ...options.scripts],
     })
   }
-  for (const kind of uiOnly ? ['build'] : GROUPED) {
+  const lintTest = options.lintTest === true && !uiOnly
+  for (const kind of uiOnly ? ['build']
+  : lintTest ? ['build', 'lint']
+  : GROUPED) {
     let group = active.filter((name) => kind in packages.get(name).scripts)
     const config = packages.get(VITEST_CONFIG)
     if (
@@ -359,6 +363,7 @@ const planParts = (root, packages, names, options) => {
       !group.includes(VITEST_CONFIG)
     )
       group = [...group, VITEST_CONFIG]
+    if (lintTest && kind === 'build') group = group.filter((name) => name === VITEST_CONFIG)
     if (kind === 'lint') {
       for (let at = 0; at < group.length; at += LINT_PACKAGES_PER_PART)
         plan.push(groupPart(kind, group.slice(at, at + LINT_PACKAGES_PER_PART), false))
@@ -418,7 +423,7 @@ const parseOptions = (args) => {
       const value = inline ?? args[(at += 1)]
       if (value === undefined || value === '') options.errors.push(`${arg} needs a value`)
       else options.values[arg] = value
-    } else if (arg === '--ui' || arg === '--ui-all' || arg === '--ui-only') {
+    } else if (arg === '--ui' || arg === '--ui-all' || arg === '--ui-only' || arg === '--lint-test') {
       if (inline === undefined) options.flags.add(arg)
       else options.errors.push(`${arg} takes no value`)
     } else if (arg.startsWith('--')) options.errors.push(`unknown flag ${arg}`)
@@ -786,6 +791,7 @@ const run = async (options, io) => {
     repeat,
     ui: uiOn,
     uiOnly: options.flags.has('--ui-only'),
+    lintTest: options.flags.has('--lint-test'),
     selection,
     groups,
     scripts: found.scripts,
