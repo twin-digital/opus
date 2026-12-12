@@ -26,6 +26,10 @@ export interface AssetItem {
    * The hash of the first image of the asset.
    */
   hash?: string
+  /**
+   * True for an asset of the live model that the saved model does not have.
+   */
+  runOnly?: true
 }
 
 /**
@@ -165,12 +169,9 @@ export const assetImageHash = (asset: Asset, definitions: readonly ComponentType
   return undefined
 }
 
-/**
- * One item for each asset of the model, in the order of the model.
- */
-export const assetItems = (model: Model, files?: AssetFilesPart): AssetItem[] => {
+const itemsOf = (model: Model, assets: readonly Asset[], files?: AssetFilesPart): AssetItem[] => {
   const uses = assetUses(model)
-  return model.assets.map((asset) => {
+  return assets.map((asset) => {
     const hash = assetImageHash(asset, model.definitions)
     return {
       id: asset.id,
@@ -181,4 +182,22 @@ export const assetItems = (model: Model, files?: AssetFilesPart): AssetItem[] =>
       ...(hash === undefined ? {} : { hash }),
     }
   })
+}
+
+/**
+ * One item for each asset of the model, in the order of the model.
+ */
+export const assetItems = (model: Model, files?: AssetFilesPart): AssetItem[] => itemsOf(model, model.assets, files)
+
+/**
+ * One item with `runOnly` for each asset of the live model whose ID the saved model does not have, in the order of the live model.
+ * The uses count the uses in the live model.
+ */
+export const runOnlyItems = (saved: Model, live: Model, files?: AssetFilesPart): AssetItem[] => {
+  const known = new Set(saved.assets.map(({ id }) => id))
+  return itemsOf(
+    live,
+    live.assets.filter(({ id }) => !known.has(id)),
+    files,
+  ).map((item) => ({ ...item, runOnly: true as const }))
 }

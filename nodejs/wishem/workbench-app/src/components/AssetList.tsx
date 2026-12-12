@@ -31,7 +31,7 @@ const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 /**
  * A listbox with one option for each shown asset: the thumbnail, the labels, the short ID, and the number of uses.
  * One option is in the Tab order (the selected option, else the option that last had the focus, else the first).
- * The arrow keys, Home, and End move the focus. A click, Enter, or Space selects. A long list shows the last
+ * The arrow keys, Home, and End move the focus. A click, Enter, or Space selects, except for a run-only asset (`runOnly`), which only takes the focus. A long list shows the last
  * `LIST_LIMIT` assets until the person asks for all of them.
  */
 export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected, onSelect }: AssetListProps) => {
@@ -100,7 +100,9 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected,
         break
       case 'Enter':
       case ' ':
-        onSelect?.(from as Id)
+        if (shown[at].runOnly !== true) {
+          onSelect?.(from as Id)
+        }
         break
       default:
         return
@@ -152,6 +154,7 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected,
                 key={item.id}
                 role='option'
                 aria-selected={item.id === selected}
+                aria-disabled={item.runOnly === true ? true : undefined}
                 data-asset-option={item.id}
                 tabIndex={item.id === stop ? 0 : -1}
                 className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}`}
@@ -166,7 +169,9 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected,
                   }
                 }}
                 onClick={() => {
-                  onSelect?.(item.id)
+                  if (item.runOnly !== true) {
+                    onSelect?.(item.id)
+                  }
                   optionOf(item.id)?.focus()
                 }}
               >
@@ -179,6 +184,7 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected,
                     >
                       {item.label}
                     </span>
+                    {item.runOnly === true && <Badge variant='info'>Added in run</Badge>}
                     {!item.enabled && <Badge>Disabled</Badge>}
                   </span>
                   <span data-asset-id className={label}>
