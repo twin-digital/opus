@@ -224,6 +224,15 @@ These calls build the example generator and its select step. A text such as `<co
         }
       ]
     }
+  },
+  {
+    "tool": "writeView",
+    "arguments": {
+      "target": "workbench",
+      "name": "Latest",
+      "code": "<the tsx block of the section: The view of the select step>",
+      "sidecar": { "componentType": "<componentType of call 4>" }
+    }
   }
 ]
 ```
@@ -455,13 +464,13 @@ export default Generator
 
 ## The select step
 
-A select step takes one image of a list and pushes it into an asset of the product. Without `selected`, the step follows the newest image, and a new batch changes the image of the product. Tell the designer to pick a candidate to keep an image. When a wish asks for a generator and says nothing about a selection, add a select step `Latest`, and set `target` of the generator to it.
+A select step takes one image of a list and pushes it into an asset of the product. Without `selected`, the step follows the newest image, and a new batch changes the image of the product. Tell the designer to press `Pick` on a candidate in the view of the step to keep an image. When a wish asks for a generator and says nothing about a selection, add a select step `Latest`, and set `target` of the generator to it.
 
 The script of `Latest` is a task on `changed`. It runs when `images`, `target`, or `selected` changes:
 
 - With no `selected`, it takes the last item of `images` with no note `dropped`.
 - With `selected`, it takes the item whose `candidate` is `selected`. A new batch does not change the image. When that item is dropped or not in the list, the task fails with `The selected candidate is not in the list or is dropped.`
-- The field `selected` holds the ID of a candidate. A view of the step sets it with `wishem.setField('selected', id)` when the designer picks a candidate. The step runs again when `selected` changes.
+- The field `selected` holds the ID of a candidate. The view of the step (see "The view of the select step") sets it with `wishem.setField('selected', candidate)` when the designer presses `Pick`. The step runs again when `selected` changes.
 - With no `target`, it adds a product asset with an image component, sets `target`, and writes through it.
 - With a `target`, it only writes through it.
 - It writes the image of the item. It also writes each shared field of the image component of the candidate of the item.
@@ -527,6 +536,80 @@ export default {
     }
   }),
 } satisfies Script<Props, never, Refs>
+```
+
+## The view of the select step
+
+The view is a view of the target `workbench`, for the type `Latest`. It is one `Panel` with the title `Latest`. The panel lists the items of `images` that have a candidate and no note `dropped`. It shows the last 8 items, and the button `Show all <count>` shows the other items. Each item has a `Thumbnail`. The selected item shows the text `Selected`. Each other item has a button `Pick` that calls `wishem.setField('selected', item.candidate)`. The step runs again when `selected` changes. Call 11 writes this view.
+
+```tsx
+import { useCallback, useState } from 'react'
+import { Button, Panel, Thumbnail } from '@thrashplay/wishem-ui'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface Values {
+  selected: string
+}
+
+interface Props {
+  images: readonly Item[] | undefined
+  selected: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const SHOWN = 8
+
+const Latest = ({ images, selected, wishem }: Props) => {
+  const [all, setAll] = useState(false)
+  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
+  const items = (images ?? []).flatMap(({ image, candidate, notes }) =>
+    candidate === undefined || notes.dropped !== undefined ? [] : [{ image, candidate }],
+  )
+  const shown = all ? items : items.slice(-SHOWN)
+  return (
+    <Panel title='Latest'>
+      {items.length > SHOWN ?
+        <div className='flex flex-wrap items-center gap-2'>
+          <p className='text-small text-fg-muted'>
+            {all ? `${items.length} shown` : `${SHOWN} of ${items.length} shown`}
+          </p>
+          <Button
+            onClick={() => {
+              setAll(!all)
+            }}
+          >
+            {all ? `Show the last ${SHOWN}` : `Show all ${items.length}`}
+          </Button>
+        </div>
+      : null}
+      <div className='flex flex-wrap gap-2'>
+        {shown.map((item) => (
+          <div key={item.candidate} className='flex flex-col gap-1'>
+            <Thumbnail hash={item.image} bytesUrl={bytesUrl} />
+            {item.candidate === selected ?
+              <p className='text-small text-fg-muted'>Selected</p>
+            : <Button
+                onClick={() => {
+                  void wishem.setField('selected', item.candidate)
+                }}
+              >
+                Pick
+              </Button>
+            }
+          </div>
+        ))}
+      </div>
+    </Panel>
+  )
+}
+
+export default Latest
 ```
 
 ## The settings of each slot

@@ -56,6 +56,7 @@ describe('the topic generators', () => {
       'The script',
       'The view',
       'The select step',
+      'The view of the select step',
       'The settings of each slot',
       'The wish argument',
       'A change of a generator',
@@ -256,6 +257,7 @@ describe('the calls of the topic generators', () => {
       'writeScript',
       'addEntity',
       'addEntity',
+      'writeView',
     ])
     const types = calls().slice(0, 5)
     expect(types.map((call) => [call.arguments.target, call.arguments.label])).toEqual([
@@ -268,14 +270,16 @@ describe('the calls of the topic generators', () => {
     expect(argumentsOf(6).sidecar).toEqual({ componentType: '<componentType of call 5>', secrets: ['pixellab'] })
     expect(argumentsOf(7).sidecar).toEqual({ componentType: '<componentType of call 5>' })
     expect(argumentsOf(8).sidecar).toEqual({ componentType: '<componentType of call 4>' })
+    expect(argumentsOf(11).sidecar).toEqual({ componentType: '<componentType of call 4>' })
   })
 
   it('give each code as a placeholder that names the section of a block', () => {
-    const code = [6, 7, 8].map((number) => argumentsOf(number).code)
+    const code = [6, 7, 8, 11].map((number) => argumentsOf(number).code)
     expect(code).toEqual([
       '<the ts block of the section: The script>',
       '<the tsx block of the section: The view>',
       '<the ts block of the section: The select step>',
+      '<the tsx block of the section: The view of the select step>',
     ])
     for (const placeholder of code) {
       const [, language, title = ''] = /^<the (tsx?) block of the section: (.+)>$/.exec(placeholder ?? '') ?? []
@@ -402,6 +406,15 @@ describe('the view of the topic generators', () => {
     )
     expect(code).toContain("void wishem.setField('prompt', event.currentTarget.value)")
     expect(code).toContain("void wishem.setField('batch', next)")
+  })
+})
+
+describe('the view of the select step of the topic generators', () => {
+  it('sets selected with a Pick button', () => {
+    const code =
+      blocksOf(sectionOf('The view of the select step')).find((block) => block.language === 'tsx')?.text ?? ''
+    expect(code).toContain("void wishem.setField('selected', item.candidate)")
+    expect(code).toContain('Pick')
   })
 })
 

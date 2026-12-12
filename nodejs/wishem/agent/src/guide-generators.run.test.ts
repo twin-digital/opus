@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runInThisContext } from 'node:vm'
 import ts from 'typescript'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { decode, encode } from 'fast-png'
 import { GUIDE_FOLDER } from './guide.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
@@ -167,6 +167,68 @@ describe('the select step of the topic generators, by ID', () => {
     const dropped = [{ ...BATCH[0], notes: { dropped: 'x' } }, BATCH[1]]
     await expect(select(dropped, 'a1')).rejects.toThrow('The selected candidate is not in the list or is dropped.')
     await expect(select(BATCH, 'a9')).rejects.toThrow('The selected candidate is not in the list or is dropped.')
+  })
+})
+
+interface Node {
+  readonly type: unknown
+  readonly props: { readonly children?: unknown; readonly onClick?: () => void }
+}
+
+const nodesOf = (tree: unknown): Node[] => {
+  if (Array.isArray(tree)) {
+    return tree.flatMap(nodesOf)
+  }
+  if (typeof tree !== 'object' || tree === null) {
+    return []
+  }
+  const node = tree as Node
+  return [node, ...nodesOf(node.props.children)]
+}
+
+const textOf = (node: Node): string =>
+  [node.props.children]
+    .flat(Infinity)
+    .filter((child) => typeof child === 'string')
+    .join('')
+
+/**
+ * Calls the component of the tsx block of `The view of the select step` with a fake toolkit that gives each element as
+ * a plain node.
+ */
+const latestView = (images: object[], selected: string | undefined) => {
+  const { outputText } = ts.transpileModule(blockOf(generators, 'The view of the select step', 'tsx'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  })
+  const exports: { default?: (props: object) => unknown } = {}
+  const element = (type: unknown, props: object) => ({ type, props })
+  const modules: Record<string, unknown> = {
+    react: { useCallback: (fn: unknown) => fn, useState: (value: unknown) => [value, () => undefined] },
+    'react/jsx-runtime': { jsx: element, jsxs: element },
+    '@thrashplay/wishem-ui': new Proxy({}, { get: (_target, name) => name }),
+  }
+  const run = runInThisContext(`(exports, require) => {${outputText}}`) as (target: object, load: unknown) => void
+  run(exports, (name: string) => modules[name])
+  const setField = vi.fn()
+  const tree = exports.default?.({ images, selected, wishem: { setField, bytesUrl: () => '' } })
+  return { nodes: nodesOf(tree), setField }
+}
+
+describe('the view of the select step of the topic generators', () => {
+  it('lists the kept items with a Pick button that sets selected to the candidate', () => {
+    const dropped = [...BATCH, { image: 'h3', candidate: 'a3', notes: { dropped: 'x' } }]
+    const { nodes, setField } = latestView(dropped, undefined)
+    expect(nodes.filter((node) => node.type === 'Thumbnail')).toHaveLength(2)
+    const picks = nodes.filter((node) => node.type === 'Button' && textOf(node) === 'Pick')
+    expect(picks).toHaveLength(2)
+    picks[1].props.onClick?.()
+    expect(setField).toHaveBeenCalledWith('selected', 'a2')
+  })
+
+  it('shows the selected item with no Pick button', () => {
+    const { nodes } = latestView(BATCH, 'a1')
+    expect(nodes.filter((node) => node.type === 'Button' && textOf(node) === 'Pick')).toHaveLength(1)
+    expect(nodes.some((node) => node.type === 'p' && textOf(node) === 'Selected')).toBe(true)
   })
 })
 
