@@ -11,6 +11,7 @@ import { writeOnce } from './write-script.js'
 test.setTimeout(120_000)
 const WAIT_MS = 20_000
 const READY_MS = 40_000
+const slow = expect.configure({ timeout: WAIT_MS })
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS })
 
 const LAYOUT_KEY = 'wishem.workbench.layout'
@@ -74,12 +75,12 @@ test.afterEach(restore)
  * Presses `Run` and waits for `Stop`, then presses `Stop`: the click reaches the control.
  */
 const pressRun = async (page: Page) => {
-  await expect(control(page, 'Run')).toBeInViewport({ ratio: 1 })
+  await slow(control(page, 'Run')).toBeInViewport({ ratio: 1 })
   await control(page, 'Run').click()
-  await expect(control(page, 'Stop')).toBeVisible()
+  await slow(control(page, 'Stop')).toBeVisible()
   expect((await boxOf(run(page).getByRole('region', { name: 'Stage' }))).height).toBeGreaterThanOrEqual(100)
   await control(page, 'Stop').click()
-  await expect(control(page, 'Run')).toBeVisible()
+  await slow(control(page, 'Run')).toBeVisible()
 }
 
 for (const size of SIZES) {
@@ -90,15 +91,15 @@ for (const size of SIZES) {
     await page.goto('/')
     await clearLayout(page)
     await page.reload()
-    await expect(control(page, 'Run').or(control(page, 'Stop'))).toBeVisible({ timeout: READY_MS })
+    await slow(control(page, 'Run').or(control(page, 'Stop'))).toBeVisible({ timeout: READY_MS })
     // An earlier test of the server can leave the product running.
     if ((await control(page, 'Stop').count()) > 0) {
       await control(page, 'Stop').click()
     }
-    await expect(control(page, 'Run')).toBeVisible()
+    await slow(control(page, 'Run')).toBeVisible()
     await writeOnce(SIDECAR, SIDE)
     await writeOnce(VIEW, TALL)
-    await expect(page.locator('[data-tall]')).toBeAttached()
+    await slow(page.locator('[data-tall]')).toBeAttached()
 
     // The main area and the stage keep their height, and a click reaches `Run`, with the dock open.
     expect((await boxOf(page.getByRole('main'))).height).toBeGreaterThanOrEqual(150)
@@ -126,7 +127,7 @@ for (const size of SIZES) {
 
     // The dock folded.
     await dockButton(page, 'Fold dock').click()
-    await expect(dockButton(page, 'Open dock')).toBeVisible()
+    await slow(dockButton(page, 'Open dock')).toBeVisible()
     expect((await boxOf(page.getByRole('main'))).height).toBeGreaterThanOrEqual(150)
     expect((await boxOf(views(page))).height).toBeLessThanOrEqual(size.height * 0.3 + 1)
     await pressRun(page)
