@@ -65,7 +65,7 @@ const SCRIPTS_DIR = 'nodejs/wishem/docs/flow-scripts'
 const VITEST_CONFIG = '@twin-digital/vitest-config'
 const NO_CACHE = ['--only', '--cache=local:,remote:']
 const LTS_MAJOR = { iron: 20, jod: 22, krypton: 24, lithium: 26 }
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage'])
+const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage', 'fixtures'])
 // Files that a test of another package reads. The packages run their tests when the file changes.
 export const READERS = [
   [/^nodejs\/wishem\/docs\/architecture\//, ['@thrashplay/wishem-docs-check']],

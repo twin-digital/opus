@@ -597,6 +597,18 @@ test('no changed package gives a short answer and no receipt', async () => {
   cleanup(world)
 })
 
+test('--test-groups gives no test group to a test-like file under fixtures', async () => {
+  const world = makeWorld()
+  mkdirSync(join(world.root, 'tools/one/tests/fixtures/deep'), { recursive: true })
+  writeFileSync(join(world.root, 'tools/one/tests/fixtures/a.test.ts'), '')
+  writeFileSync(join(world.root, 'tools/one/tests/fixtures/deep/b.test.ts'), '')
+  await main(['run', '--packages', '@t/d', '--test-groups', '2'], world.io)
+  const tests = world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
+  const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1)).sort()
+  assert.deepEqual(files, ['src/x.test.ts', 'src/y.test.ts', 'src/z.test.ts'])
+  cleanup(world)
+})
+
 test('a group set that misses a test file now is not valid', async () => {
   const world = makeWorld()
   await main(['run', '--packages', '@t/d', '--test-groups', '2'], world.io)
