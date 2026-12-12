@@ -204,7 +204,7 @@ describe('the container diagram', () => {
     for (const name of ['Agent process', 'Agent reaper']) {
       expect(svg).toContain(`>${name}</text>`)
     }
-    expect(svg).toContain('Wishem has thirty-eight containers.')
+    expect(svg).toContain('Wishem has forty-one containers.')
   })
 
   it('shows the product tests folder and the arrow of the workbench process', () => {
@@ -242,6 +242,7 @@ describe('the container diagram', () => {
       'Example: sample-product',
       'Package: agent',
       'Package: agent',
+      'Package: browser-server',
       'Package: command',
       'Package: construct-manager',
       'Package: construct-manager',
@@ -249,6 +250,8 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
+      'Package: designer-driver',
+      'Package: designer-driver',
       'Package: host-nodejs',
       'Package: host-nodejs',
       'Package: host-nodejs',

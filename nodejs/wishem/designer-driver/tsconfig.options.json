@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    // The readers of the page run in the browser.
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    // The tests import each other with the `.ts` extension, as Node.js needs. The build rewrites it to `.js`.
+    "rewriteRelativeImportExtensions": true
+  }
+}

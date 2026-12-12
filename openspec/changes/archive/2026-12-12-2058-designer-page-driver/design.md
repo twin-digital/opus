@@ -85,7 +85,7 @@ When the workbench ends, or the browser disconnects, the page host writes `state
 
 The session folder is `<project>/.wishem/driver/` (mode 0700). `session.json` (mode 0600) holds the type `SessionFile` of "Interfaces". `isLive` is true when the process of `sessionPid` exists (`process.kill(pid, 0)`).
 
-- `open` with a live session: refusal (spec). With a file of a dead session: `open` first does the cleanup of `close` for it.
+- `open` with a live session: refusal (spec). With a file of a dead session: `open` first does the cleanup of `close` for it. `open` also removes each driver container of this host with a `wishem.owner` label whose session process has ended.
 - The control endpoint is HTTP on `127.0.0.1`, port 0. Each call is `POST /<command>` with the header `authorization: Bearer <token>` and a JSON body. The token is 32 random bytes in hex. A call with a wrong token gets status 403. The answer is JSON `CallResult`. The client sets no socket time limit; the page host applies the limit of each action. The client of `close` has a limit of 30 s; at the limit it does the cleanup of a dead session.
 - The page host runs one action at a time. A call that comes while an action runs waits for it.
 - `close` with a dead session process: send SIGTERM to the process group of `workbenchPid` when it is live, run `docker rm -f <container>`, remove the session file, and end with exit code 0.
@@ -104,7 +104,7 @@ The page host runs each action on its one `Page`. Each locator wait has a limit 
 
 ### D6. The browser container name
 
-`BrowserServerOptions` gets `container?: string`. When it is set, `runBrowserServer` uses it as the container name; else the name is as before. The driver sets `wishem-playwright-driver-<first 12 hex of sha1(realpath of project)>`. So two projects have two containers, and a session never removes the container of a test run of a package.
+`BrowserServerOptions` gets `container?: string`. When it is set, `runBrowserServer` uses it as the container name; else the name is as before. The driver sets `wishem-playwright-driver-<first 12 hex of sha1(realpath of project)>`. So two projects have two containers, and a session never removes the container of a test run of a package. The driver also sets `idleLimitSeconds` 600 and the label `wishem.owner=<host>:<session pid>`.
 
 ### D7. Ports
 
@@ -165,6 +165,10 @@ export interface BrowserServerOptions {
   packageDir: string
   /** The name of the browser container. Default: from the host name and `packageDir`. */
   container?: string
+  /** Seconds with no client connection after which the container stops and removes itself. Default: no limit. */
+  idleLimitSeconds?: number
+  /** The labels of the container. */
+  labels?: Record<string, string>
   prepare?: (context: Pick<BrowserServerContext, 'fail'>) => void
   afterStart?: (context: BrowserServerContext) => Promise<void>
 }
@@ -289,7 +293,7 @@ The lines of `state` depend on the page; the format is the format of `page-drive
 | Package                              | Published | Bump  | Why                                                             |
 | ------------------------------------ | --------- | ----- | --------------------------------------------------------------- |
 | `@thrashplay/wishem-designer-driver` | private   | minor | New package with the command `wishem-driver`                    |
-| `@thrashplay/wishem-browser-server`  | private   | minor | New optional field `container` of `BrowserServerOptions`        |
+| `@thrashplay/wishem-browser-server`  | private   | minor | New optional fields `container`, `idleLimitSeconds`, `labels`   |
 | `@thrashplay/wishem-docs-check`      | private   | patch | The new package is in the tools that the launcher does not hold |
 
 Changesets (`~/.claude/rules/changesets.md`): `2058-01` designer-driver (Task 1), `2058-02` docs-check (Task 1), `2058-03` browser-server (Task 2), `2058-04` designer-driver page commands (Task 3).
@@ -310,7 +314,9 @@ T=$(mktemp -d); D="node $PWD/nodejs/wishem/designer-driver/bin/wishem-driver.js"
 6. `$D shot $T/run.png` → `shot: $T/run.png`. Open the image → the workbench with the trial game on the stage.
 7. `$D close` → `close: done`. `docker ps --filter name=wishem-playwright-driver` → no container of this run. `$D state` → `state: no open session for $T/copy`, exit 1.
 
-Step 4 uses the real agent and a logged-in Claude command, so it is not in CI. Task 4 records its result here. The automated form of steps 2 to 7 is `tests/driver.ui.test.ts` with the fake agent. Expected time: about 60 s (the browser container and the workbench start), test timeout 300 s. Each wait for a child process has a limit of 80 % of the test timeout, and the test runs `close` and kills the process group of each child at the end. The `after` hook of each test runs even when a step fails: it runs `close` with a limit of 30 s, then reads session.json when it is there and sends SIGKILL to `sessionPid`, `pageHostPid`, and the group of `workbenchPid` when they are live, and runs `docker rm -f wishem-playwright-driver-<12 hex>` for the copy.
+Step 4 uses the real agent and a logged-in Claude command, so it is not in CI. Task 4 records its result here.
+
+Run of Task 4 (2026-12-11, wish sent at 22:15:15 UTC, real Claude command, claude 2.1.346, logged in with claude.ai): steps 1 to 7 passed with the expected output. The reply of step 4 took 13 s: "The game is a Space Invaders-style shooter. You move a ship along the bottom of the screen and fire one shot at a time upward. The shots hit enemies and break apart shield blocks." followed by two paragraphs of notes. `wishes.jsonl` had one line per reply. One fault: the first `wait-reply` ended with `wait-reply: wait-reply: the session did not answer in the limit of 30 s` after about 5 s, because the agent was still at work. A second `wait-reply` printed the reply. The cause is `callSession` in `src/client.ts`: the default agent of Node.js 26 sets a socket idle limit of 5000 ms, and the `timeout` event of the request raises the error for each command, not only for `close`. The automated form of steps 2 to 7 is `tests/driver.ui.test.ts` with the fake agent. Expected time: about 60 s (the browser container and the workbench start), test timeout 300 s. Each wait for a child process has a limit of 80 % of the test timeout, and the test runs `close` and kills the process group of each child at the end. The `after` hook of each test runs even when a step fails: it runs `close` with a limit of 30 s, then reads session.json when it is there and sends SIGKILL to `sessionPid`, `pageHostPid`, and the group of `workbenchPid` when they are live, and runs `docker rm -f wishem-playwright-driver-<12 hex>` for the copy.
 
 ## Other work and open bugs
 
@@ -320,7 +326,7 @@ Step 4 uses the real agent and a logged-in Claude command, so it is not in CI. T
 
 ## Risks / Trade-offs
 
-- [`wishem workbench` of the checkout needs the `dist/` of the launcher and its packages] → `test:ui` depends on `^build`, and `@thrashplay/wishem` is a development dependency. The guide says to build first.
+- [`wishem workbench` of the checkout needs the `dist/` of the launcher and its packages] → `test:ui` depends on `^build` and on the `build` of the package (`turbo.json` of the package), and `@thrashplay/wishem` is a development dependency. The guide says to build first.
 - [The install step of `wishem workbench` needs the network] → the trial game has no product package, so the install is local. If it fails in CI, Task 2 stops with a question to the lead agent.
 - [The wish dock changes its labels] → the readers use the labels of the wish-box spec (`Wishes`, `Conversation`, `Wish`, `Stop`); a change of that spec breaks the UI test of the driver.
 - [`state` and `page-driver.mjs` have two copies of the readers] → reported as a finding; `page-driver.mjs` is a milestone document and stays as it is.

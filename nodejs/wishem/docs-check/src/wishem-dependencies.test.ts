@@ -10,7 +10,8 @@ const LINT_RULES = '@thrashplay/wishem-lint-rules'
 const BENCH = '@thrashplay/wishem-bench'
 const ART_JUDGE = '@thrashplay/wishem-art-judge'
 const TRIAL_GAME = '@thrashplay/wishem-trial-game'
-const TOOLS = [DOCS_CHECK, LINT_RULES, BENCH, ART_JUDGE, TRIAL_GAME]
+const DESIGNER_DRIVER = '@thrashplay/wishem-designer-driver'
+const TOOLS = [DOCS_CHECK, LINT_RULES, BENCH, ART_JUDGE, TRIAL_GAME, DESIGNER_DRIVER]
 
 interface Manifest {
   name: string
@@ -34,7 +35,7 @@ const launcher = manifests.find((manifest) => manifest.name === LAUNCHER)
 const dependencies = launcher?.dependencies ?? {}
 
 describe('the dependencies of @thrashplay/wishem', () => {
-  it('@thrashplay/wishem depends on each Wishem package except docs-check, lint-rules, bench, art-judge, and trial-game', () => {
+  it('@thrashplay/wishem depends on each Wishem package except docs-check, lint-rules, bench, art-judge, trial-game, and designer-driver', () => {
     expect(launcher, `${LAUNCHER} has no package.json`).toBeDefined()
     const missing = manifests
       .map((manifest) => manifest.name)
@@ -51,11 +52,12 @@ describe('the dependencies of @thrashplay/wishem', () => {
     expect(wrong, `the range is not workspace:*: ${wrong.join(', ')}`).toEqual([])
   })
 
-  it('the dependencies do not name docs-check, lint-rules, bench, art-judge, or trial-game', () => {
+  it('the dependencies do not name docs-check, lint-rules, bench, art-judge, trial-game, or designer-driver', () => {
     expect(Object.keys(dependencies)).not.toContain(DOCS_CHECK)
     expect(Object.keys(dependencies)).not.toContain(LINT_RULES)
     expect(Object.keys(dependencies)).not.toContain(BENCH)
     expect(Object.keys(dependencies)).not.toContain(ART_JUDGE)
     expect(Object.keys(dependencies)).not.toContain(TRIAL_GAME)
+    expect(Object.keys(dependencies)).not.toContain(DESIGNER_DRIVER)
   })
 })

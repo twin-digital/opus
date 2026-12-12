@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
+import { idleWatcher } from './idle-watcher.js'
 import { endMarkedProcesses } from './marked-processes.js'
 
 const BROWSER_PORT = 3300
@@ -45,9 +46,22 @@ export interface BrowserServerOptions {
    */
   packageDir: string
   /**
+   * The name of the browser container. The default comes from the host name and `packageDir`.
+   */
+  container?: string
+  /**
    * Runs after the Docker check and before the container starts, for example a test build.
    */
   prepare?: (context: Pick<BrowserServerContext, 'fail'>) => void
+  /**
+   * Seconds without a client connection after which the container stops itself. Default: no limit.
+   * A container with a limit also removes itself when it stops.
+   */
+  idleLimitSeconds?: number
+  /**
+   * Labels of the container.
+   */
+  labels?: Record<string, string>
   /**
    * Runs after the browser server listens and before the command starts, for example to serve files in the container.
    */
@@ -69,7 +83,9 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
     version: string
   }
   const image = `mcr.microsoft.com/playwright:v${version}-noble`
-  const container = `wishem-playwright-${createHash('sha1').update(`${hostname()}:${packageDir}`).digest('hex').slice(0, 8)}`
+  const container =
+    options.container ??
+    `wishem-playwright-${createHash('sha1').update(`${hostname()}:${packageDir}`).digest('hex').slice(0, 8)}`
 
   const log = (message: string) => {
     console.log(`browser-server: ${message}`)
@@ -176,11 +192,14 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
   removeContainer()
   cleanup = removeContainer
 
+  const serverCommand = `npx -y playwright@${version} run-server --port ${String(BROWSER_PORT)} --host 0.0.0.0 --path ${secretPath}`
   const started = docker([
     'run',
     '-d',
     '--init',
     '--ipc=host',
+    ...(options.idleLimitSeconds === undefined ? [] : ['--rm']),
+    ...Object.entries(options.labels ?? {}).flatMap(([name, value]) => ['--label', `${name}=${value}`]),
     '--name',
     container,
     '-p',
@@ -188,7 +207,9 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
     image,
     '/bin/sh',
     '-c',
-    `npx -y playwright@${version} run-server --port ${BROWSER_PORT} --host 0.0.0.0 --path ${secretPath}`,
+    options.idleLimitSeconds === undefined ?
+      serverCommand
+    : idleWatcher(serverCommand, BROWSER_PORT, options.idleLimitSeconds),
   ])
   if (started === undefined) {
     fail(`the browser container did not start. Run: docker run ${image}`)

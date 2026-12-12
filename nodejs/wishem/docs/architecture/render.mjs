@@ -1256,6 +1256,55 @@ const cAgent = el(
   { h: 150 },
 )
 
+// The designer driver and its browser stand in a column right of the session log, outside the group. The driver
+// starts the workbench process, and the browser loads its page: the two arrows run along lanes to the top edge of the
+// workbench process.
+const DRIVER_X = 2000
+const DRIVER_LANE_X = 1960
+const BROWSER_LANE_X = 1985
+const DRIVER_FILES_LANE_X = DRIVER_X + CARD_W + 40
+// The heights of the two lanes above the session log, and the x of their steps down right of the byte stores.
+const DRIVER_START_Y = 440
+const DRIVER_LOAD_Y = 482
+const DRIVER_START_STEP_X = 602
+const DRIVER_LOAD_STEP_X = 630
+const cDriverAgent = el(
+  'external',
+  DRIVER_X,
+  24,
+  'Designer agent',
+  '[External system]',
+  'Plays the designer in a trial.',
+  { h: 124 },
+)
+const cDriver = el(
+  'container',
+  DRIVER_X,
+  cDriverAgent.y + cDriverAgent.h + 180,
+  'Designer driver',
+  '[Container: Node.js]',
+  'Opens the workbench and runs the commands.',
+  { pkg: 'Package: designer-driver' },
+)
+const cDriverBrowser = el(
+  'container',
+  DRIVER_X,
+  cDriver.y + CARD_H + 130,
+  'Driver browser',
+  '[Container: Chromium, Docker]',
+  'Holds the page of the workbench.',
+  { pkg: 'Package: browser-server' },
+)
+const cDriverFiles = el(
+  'store',
+  DRIVER_X,
+  cDriverBrowser.y + CARD_H + 110,
+  'Driver session files',
+  '[Container: JSON, JSONL files]',
+  'Hold the session, the log, and the wishes of a project.',
+  { h: STORE_H, pkg: 'Package: designer-driver' },
+)
+
 // The arrow k of the end user: the mirror of the arrows of the designer. It leaves the right edge of the end user,
 // runs up a lane to the right, and enters the right edge of `target`. A higher target gets a lane farther to the right.
 const endUserArrow = (k, tone, target, at, line) => {
@@ -1514,8 +1563,8 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has thirty-eight containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, relays the tasks of the product construct to it, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, has no network, and reads and watches the workbench scripts folder. The workbench process starts the task process, and starts, stops, and sends the tasks and bytes to it over IPC, also for the tasks of the product constructs. The Wishem command process starts a task process, and starts, stops, and sends the tasks and bytes to it over IPC, for the tasks of its product constructs. The task process runs the tasks with the permission model of Node.js and --allow-net, serves no link, has no connection to the hub, reads the workbench scripts folder and the product scripts folder, and calls a network service over HTTP or HTTPS. The reaper kills the workbench script process when the workbench process ends. The workbench process reads and writes the secret store, one file of the user outside each project, and the designer edits it with a text editor. The Wishem command process reads the secrets of a task from the secret store. The product process reads the secrets of a task from the secret store. Only the parent of a task process reads the store, and the task process gets only the declared values over IPC. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the product tests folder, the workbench scripts folder, and the views folders. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders and the product tests folder. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its model. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process and relays its tasks, a reaper of a build that kills the construct process when run.mjs ends, the task process of a build, and the Godot app of a build. The task process of a build runs the tasks of the construct process with --allow-net, serves no link, has no connection to the hub, reads the product build, and calls the network service over HTTP or HTTPS. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm. At the start and after a change of the packages, the workbench process starts the pnpm process, which installs the packages of the project in the project packages in the file system and gets them from the npm registry over HTTPS. The workbench process also starts the pnpm process to read the metadata of a package with pnpm view. The workbench process reads, watches, and writes the package files of the project packages, and the designer edits package.json. The workbench script process, the product construct process, and the check process import the packages of their own side from the project packages. The code check process reads the types of these packages. The Wishem command process reads the product packages to bundle them. The Wishem command process starts the construct process of a build for the load check, over a child process with an IPC channel. The workbench process starts the agent reaper and the agent process, which is the Claude command, outside Wishem. It sends the wish to the agent process over its standard input, and the agent process calls the tools of the tool server over MCP with a bearer token. The agent reaper kills the agent process when the workbench process ends. The workbench process writes the session log, one JSONL file for each run in the folder .wishem/sessions of the project, and the Wishem command process reads a session of it for wishem actions.',
-  width: SESSION_X + SESSION_W + 24,
+    'Wishem has forty-one containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, relays the tasks of the product construct to it, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, has no network, and reads and watches the workbench scripts folder. The workbench process starts the task process, and starts, stops, and sends the tasks and bytes to it over IPC, also for the tasks of the product constructs. The Wishem command process starts a task process, and starts, stops, and sends the tasks and bytes to it over IPC, for the tasks of its product constructs. The task process runs the tasks with the permission model of Node.js and --allow-net, serves no link, has no connection to the hub, reads the workbench scripts folder and the product scripts folder, and calls a network service over HTTP or HTTPS. The reaper kills the workbench script process when the workbench process ends. The workbench process reads and writes the secret store, one file of the user outside each project, and the designer edits it with a text editor. The Wishem command process reads the secrets of a task from the secret store. The product process reads the secrets of a task from the secret store. Only the parent of a task process reads the store, and the task process gets only the declared values over IPC. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the product tests folder, the workbench scripts folder, and the views folders. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders and the product tests folder. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its model. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process and relays its tasks, a reaper of a build that kills the construct process when run.mjs ends, the task process of a build, and the Godot app of a build. The task process of a build runs the tasks of the construct process with --allow-net, serves no link, has no connection to the hub, reads the product build, and calls the network service over HTTP or HTTPS. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm. At the start and after a change of the packages, the workbench process starts the pnpm process, which installs the packages of the project in the project packages in the file system and gets them from the npm registry over HTTPS. The workbench process also starts the pnpm process to read the metadata of a package with pnpm view. The workbench process reads, watches, and writes the package files of the project packages, and the designer edits package.json. The workbench script process, the product construct process, and the check process import the packages of their own side from the project packages. The code check process reads the types of these packages. The Wishem command process reads the product packages to bundle them. The Wishem command process starts the construct process of a build for the load check, over a child process with an IPC channel. The workbench process starts the agent reaper and the agent process, which is the Claude command, outside Wishem. It sends the wish to the agent process over its standard input, and the agent process calls the tools of the tool server over MCP with a bearer token. The agent reaper kills the agent process when the workbench process ends. The workbench process writes the session log, one JSONL file for each run in the folder .wishem/sessions of the project, and the Wishem command process reads a session of it for wishem actions. The designer agent runs the commands of the designer driver over HTTP on 127.0.0.1 with a bearer token. The designer driver starts the workbench process with wishem workbench as a child process group, drives the page in the driver browser, a Chromium browser in Docker, over a Playwright WebSocket, and writes the driver session files in the folder .wishem/driver of the project. The page in the driver browser loads the page and the link of the workbench process over HTTP and a WebSocket.',
+  width: DRIVER_FILES_LANE_X + 90,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
     { kind: 'group', x: 24, y: 212, w: CONTAINERS_WIDTH - 48, h: GROUP_BOTTOM - 212, label: SYSTEM },
@@ -1562,6 +1611,59 @@ const containers = {
     cEndUser,
     cRegistry,
     cNet,
+    cDriverAgent,
+    cDriver,
+    cDriverBrowser,
+    cDriverFiles,
+
+    // The designer driver
+    stacked(
+      'quiet',
+      cDriverAgent,
+      cDriver,
+      DRIVER_X + 125,
+      'Runs wishem-driver\ncommands [CLI,\nHTTP on 127.0.0.1,\nbearer token]',
+    ),
+    stacked('quiet', cDriver, cDriverBrowser, DRIVER_X + 125, 'Drives the page\n[Playwright\nWebSocket]'),
+    rel(
+      'quiet',
+      [
+        left(cDriver, cDriver.y + 30),
+        [DRIVER_LANE_X, cDriver.y + 30],
+        [DRIVER_LANE_X, DRIVER_START_Y],
+        [DRIVER_START_STEP_X, DRIVER_START_Y],
+        [DRIVER_START_STEP_X, 548],
+        [300, 548],
+        top(cProcess, 300),
+      ],
+      'Starts with\nwishem workbench\n[child process\ngroup]',
+      [1780, DRIVER_START_Y],
+    ),
+    rel(
+      'quiet',
+      [
+        left(cDriverBrowser, cDriverBrowser.y + 38),
+        [BROWSER_LANE_X, cDriverBrowser.y + 38],
+        [BROWSER_LANE_X, DRIVER_LOAD_Y],
+        [DRIVER_LOAD_STEP_X, DRIVER_LOAD_Y],
+        [DRIVER_LOAD_STEP_X, 574],
+        [330, 574],
+        top(cProcess, 330),
+      ],
+      'Loads the page\nand the link\n[HTTP, WebSocket,\nexposeNetwork]',
+      [1780, DRIVER_LOAD_Y],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cDriver, cDriver.y + 52),
+        [DRIVER_FILES_LANE_X, cDriver.y + 52],
+        [DRIVER_FILES_LANE_X, cDriverFiles.y + 64],
+        right(cDriverFiles, cDriverFiles.y + 64),
+      ],
+      'Writes\n[file system]',
+      [DRIVER_FILES_LANE_X, cDriverBrowser.y + 60],
+    ),
 
     // The designer
     designerArrow(0, 'flow', cPage, 340, 'Looks at, and\nimports files\n[web browser]'),
@@ -3701,7 +3803,16 @@ const packageLayers = [
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
   {
     name: 'Checks and releases',
-    packages: ['art-judge', 'bench', 'browser-server', 'docs-check', 'fake-image-service', 'lint-rules', 'trial-game'],
+    packages: [
+      'art-judge',
+      'bench',
+      'browser-server',
+      'designer-driver',
+      'docs-check',
+      'fake-image-service',
+      'lint-rules',
+      'trial-game',
+    ],
   },
 ]
 

@@ -1533,6 +1533,21 @@ test('the tests of a ui shard are counted in the colored output of turbo', async
   cleanup(world)
 })
 
+test('the tests of a ui shard that runs node --test are counted from its summary', async () => {
+  const lines = (pass, skipped) =>
+    ['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo']
+      .map((key, i) => `@t/w:test:ui: \x1b[34mℹ ${key} ${[pass + skipped, 0, pass, 0, 0, skipped, 0][i]}\x1b[39m\n`)
+      .join('')
+  const world = makeWorld({ withWorkbench: true, output: lines(5, 1) })
+  await main(UI_RUN, world.io)
+  assert.equal(lastReceipt(world).json.parts.find((part) => part.id === 'ui:g1of12').tests, 5)
+  cleanup(world)
+  const none = makeWorld({ withWorkbench: true, output: lines(0, 2) })
+  assert.equal(await main(UI_RUN, none.io), 1)
+  assert.equal(lastReceipt(none).json.parts.find((part) => part.id === 'ui:g1of12').result, 'zero')
+  cleanup(none)
+})
+
 test('verify rejects one unsplit ui part for a package with a split', async () => {
   const world = makeWorld({ withWorkbench: true })
   await main(UI_RUN, world.io)
@@ -1752,6 +1767,20 @@ test('uiParts of all gives the full parts: shards for workbench-app, one part fo
   assert.equal(shards[0].command.at(-1), '--shard=1/4')
   const [whole] = uiParts('@t/c', 'all')
   assert.deepEqual(whole, { id: 'ui', kind: 'ui', command: commandFor('ui', '@t/c') })
+})
+
+test('uiParts of all splits the designer driver into 4 parts, each with its own variable and no shard flag', () => {
+  const parts = uiParts('@thrashplay/wishem-designer-driver', 'all')
+  assert.deepEqual(
+    parts.map((part) => part.id),
+    ['ui:g1of4', 'ui:g2of4', 'ui:g3of4', 'ui:g4of4'],
+  )
+  parts.forEach((part, at) => {
+    assert.deepEqual(part.command.slice(0, 2), ['env', `WISHEM_DRIVER_UI_PART=${at + 1}`])
+    assert.ok(part.command.includes('--env-mode=loose'))
+    assert.ok(!part.command.some((word) => word.startsWith('--shard') || word === '--'))
+  })
+  assert.deepEqual(uiParts('@thrashplay/wishem-designer-driver', ['tests/x.ui.test.ts']).length, 1)
 })
 
 test('uiParts of a list of 9 specs gives parts of 7 and 2 files after --', () => {
