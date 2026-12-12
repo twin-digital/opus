@@ -42,6 +42,8 @@ The workbench process reports the problems that it finds in the files under the 
 
 Each scan calls invalidateFolder(server, folders) before its transforms, as the list request does. `startWorkbench` gives this call as the option `invalidate`.
 
+A changed file of the folder that is not a view file or a sidecar and that has no importer in the module graph gets no update and no reload (`hotUpdate` returns `[]`). Reason: the scan transforms such files, for example `<Name>.input.json`, but the page does not import them.
+
 The source scans when the server listens (`start()`), at each event `add`, `change`, or `unlink` of the Vite watcher for a file of the folder, and at each request of the list. One scan runs at a time. A request during a scan gives one more scan after it, not one for each request. `ProblemList.set` sends no input when the rows are equal (Task 1 of #1636). The source sends nothing after `close()`. A scan that throws prints one line `wishem: the problems of the product views cannot be read: <message>` and keeps the last rows.
 
 The rows have no thing: a file of the folder is not always a view. A transform prints no terminal line; the terminal lines of a refused file do not change.
@@ -60,7 +62,7 @@ The middleware handles only GET and HEAD; other methods call next(). It decodes 
 
 `loadProductViews` imports each pair in its own `try`. `ProductViews` gets `loadFailed: ReadonlySet<string>`, the URLs (with no query) of the view files whose import failed. At `vite:afterUpdate`, `main.tsx` reloads the page when a changed path is in `loadFailed`, in the same way as for the set `failed` of the project views. This reload stays when #1626 merges: #1626 removes only the reload of the set `thrown`. A view file that fails gives the view `failedView(<view file>, <message>)` and one row: `error`, the view file, the message `The view file cannot be loaded: <first line of the error>`, the thing of D8. When the sidecar of an unmarked pair fails to import, the pair is left out and gives one row: `error`, the sidecar, the first line of the error. Then `collectViews` runs once on the full set. A `ViewCollectionError` keeps the behavior of `main`: the full table fails with `The views of the product are not correct.` on the stage. It also gives one row for each name of `error.files`: `error`, the sidecar, the message of the error with no leading `wishem: `, and the thing of D8. A failure of the list (a status, a body that is not correct) gives one row with no file: `The list of the product views cannot be read.` A module that throws when it loads during a hot update keeps the last picture: Vite does not apply the update. Its row comes at the next load of the page. A repair save of a file in `loadFailed` reloads the page.
 
-Change of criterion 2 of #1638: `collectViews` accepts a sidecar that names a component type that does not exist, so that case gives no stage message. D7 gives its row. The step of a `ViewCollectionError` uses a sidecar with no `props`.
+Change of criterion 2 of #1638: `collectViews` accepts a sidecar that names a component type that does not exist, so that case gives no stage message. D7 gives its row. The step of a `ViewCollectionError` uses a sidecar whose `props` is not a map.
 
 ### D6: The view guard keeps a failure list
 
@@ -342,25 +344,25 @@ Each step is an automated test. The results are the results after the change.
 
 ### Step 2: the views in the browser
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=view-problems` (new file `tests/view-problems.guide.spec.ts`). Start `play`, then pause it, as `tests/run.guide.spec.ts` does. Each save waits 5 s for the panel or the stage (expected 1 s); timeout 90 s. Each test restores the files in `finally`.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=view-problems` (new file `tests/view-problems.guide.spec.ts`). Start `play`, then pause it, as `tests/run.guide.spec.ts` does. Each save waits 5 s for the panel or the stage (expected 1 s); timeout 90 s. Each test restores the files in `finally`.
 
-1. Add a symbolic link `Leak.tsx`: the tab `Problems` shows `1 warning`; a row `Warning` with the file `Leak.tsx`.
-2. Save `Count.view.json` with no `props`: the stage shows `The views of the product are not correct.`, and a row `Error` with the file `Count.view.json` and the message of the sidecar.
-3. Save `Count.view.json` with a component type `ct_missing`: a row `Error` with the message `The sidecar Count.view.json names the component type ct_missing, which does not exist.`; the views `Sprite` and `ClearColor` draw.
-4. Save `Count.tsx` with the broken text of step 1: a row `Error` with `Count.tsx` and `3:18`; the page has no element `vite-error-overlay`; the stage shows `The view Count.tsx cannot be drawn.`; the button `Step` works.
-5. Save the repair: the row leaves, and the stage shows `Count` with no reload by hand.
-6. Save a `Count.tsx` that reads a property of `undefined`: the stage shows the error box, and a row with `Count.tsx`, the thing `View Count · Counter`, and the message.
-7. Save the repair: the row leaves when the stage draws `Count`.
-8. Save a `Count.tsx` whose module throws `Error('boom')` when it loads, and reload the page: a row with `Count.tsx` and `The view file cannot be loaded: boom`; the stage shows the error box of `Count`, and `Sprite` and `ClearColor` draw. Save the repair: the page loads again, the row leaves, and the stage shows `Count`.
-9. No text of the panel holds the folder of the copy.
+- 2.1: Add a symbolic link `Leak.tsx`: the tab `Problems` shows `1 warning`; a row `Warning` with the file `Leak.tsx`.
+- 2.2: Save `Count.view.json` with `"props": 5` (the keeper of the prop maps fills a sidecar with no `props`): the stage shows `The views of the product are not correct.`, and a row `Error` with the file `Count.view.json` and the message of the sidecar.
+- 2.3: Save `Count.view.json` with a component type `ct_missing`: a row `Error` with the message `The sidecar Count.view.json names the component type ct_missing, which does not exist.`; the views `Sprite` and `ClearColor` draw.
+- 2.4: Save `Count.tsx` with the broken text of step 1: a row `Error` with `Count.tsx` and `3:18`; the page has no element `vite-error-overlay`; the stage shows `The view Count.tsx cannot be drawn.`; the button `Step` works.
+- 2.5: Save the repair: the row leaves, and the stage shows `Count` with no reload by hand.
+- 2.6: Save a `Count.tsx` that reads a property of `undefined`: the stage shows the error box, and a row with `Count.tsx`, the thing `View Count · Counter`, and the message.
+- 2.7: Save the repair: the row leaves when the stage draws `Count`.
+- 2.8: Save a `Count.tsx` whose module throws `Error('boom')` when it loads, and reload the page: a row with `Count.tsx` and `The view file cannot be loaded: boom`; the stage shows the error box of `Count`, and `Sprite` and `ClearColor` draw. Save the repair: the page loads again, the row leaves, and the stage shows `Count`.
+- 2.9: No text of the panel holds the folder of the copy.
 
 ### Step 3: the workbench views keep the overlay
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/view-problems.test.ts -t "middleware"`: a request of `/src/views/AppBar.tsx` and of a `/@fs` path outside the product views folder calls `next` with no transform; a request of a failed file of the folder answers `500` and does not call `next`. Then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-views` passes with no change of a test.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/view-problems.test.ts -t "productViewsMiddleware"`: a request of `/src/views/AppBar.tsx` and of a `/@fs` path outside the product views folder calls `next` with no transform; a request of a failed file of the folder answers `500` and does not call `next`. Then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=project-views` passes with no change of a test.
 
 ### Step 4: the style guide
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "problems"`: the screenshots of the group `problems` match, in light and dark, and axe finds no violation.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --grep "problems"`: the screenshots of the group `problems` match, in light and dark, and axe finds no violation.
 
 ## Risks / Trade-offs
 
