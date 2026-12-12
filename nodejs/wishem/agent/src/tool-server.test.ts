@@ -78,6 +78,7 @@ describe('tools/list', () => {
         'setEnabled',
         'putImage',
         'addAsset',
+        'setAssetName',
         'removeAsset',
         'addPackage',
         'removePackage',
@@ -181,6 +182,22 @@ describe('the argument clear of removeAsset', () => {
       const schema = tool?.inputSchema as { properties: Record<string, { type?: string }>; required?: string[] }
       expect(schema.properties.clear.type).toBe('boolean')
       expect(schema.required ?? []).not.toContain('clear')
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
+describe('the tool setAssetName', () => {
+  it('The list has it, its description says that an empty name clears the name, and asset and name are required', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const { tools } = await connection.client.listTools()
+      const tool = tools.find((candidate) => candidate.name === 'setAssetName')
+      expect(tool).toBeDefined()
+      expect(tool?.description).toContain('An empty name clears the name.')
+      const schema = tool?.inputSchema as { required?: string[] }
+      expect(schema.required).toEqual(expect.arrayContaining(['asset', 'name']))
     } finally {
       await connection.close()
     }

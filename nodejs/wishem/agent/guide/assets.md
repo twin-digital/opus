@@ -17,7 +17,11 @@ The model of the workbench and the model of the product each have `assets`. `put
 
 ## The name of an asset
 
-An asset has no name in the model. In the result of `query`, a `bytes` value of an asset has the key `file`: the path of its asset file, for example `assets/gold-ring.png`. The name of an imported asset comes from the name of the imported file, so `Gold Ring.png` gives `gold-ring`. Use `file` to find the asset that the designer names. Assets with the same bytes share one file, so they have the same `file`.
+The name of an asset is the value of its `Name` field. `query` gives it as the key `name` of the asset. An asset with no name has no key `name`.
+
+Call `setAssetName` with the ID of the asset and the name. When the asset has no `Name` field, the tool adds a `Name` component. An empty name clears the name.
+
+In the result of `query`, a `bytes` value of an asset has the key `file`: the path of its asset file, for example `assets/gold-ring.png`. The name of an imported asset comes from the name of the imported file, so `Gold Ring.png` gives `gold-ring`. Use `name` or `file` to find the asset that the designer names. Assets with the same bytes share one file, so they have the same `file`.
 
 ## The three layers
 
@@ -99,6 +103,15 @@ The calls below show the three tools. A call cannot hold the result of an earlie
   }
 ]
 ```
+
+## Replace the picture of an asset
+
+To give an asset a new picture, keep the new image and change the hash of the asset.
+
+1. Call `putImage`. Read the new hash in the result.
+2. Call `setField` with the new hash on the `bytes` field of the component of the asset.
+
+The asset keeps its ID and its uses. Each use shows the new picture. Do not add a new asset and do not change each use.
 
 ## Remove an asset
 

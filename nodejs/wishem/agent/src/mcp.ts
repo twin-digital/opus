@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import { guide } from './tools/guide.js'
-import { addAsset, removeAsset } from './tools/assets.js'
+import { addAsset, removeAsset, setAssetName } from './tools/assets.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
 import {
   addComponent,
@@ -38,6 +38,7 @@ import {
   readScriptSchema,
   readViewSchema,
   removeAssetSchema,
+  setAssetNameSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
   removeEntitySchema,
@@ -271,6 +272,13 @@ const TOOLS = [
     description: 'Adds an asset, with its components. Gives the ID of the asset and the ID of each component.',
     schema: addAssetSchema,
     run: addAsset,
+  }),
+  defineTool({
+    name: 'setAssetName',
+    description:
+      'Sets the name of an asset. The name goes in the Name field of the asset. When the asset has no Name field, the tool adds a Name component. An empty name clears the name.',
+    schema: setAssetNameSchema,
+    run: setAssetName,
   }),
   defineTool({
     name: 'removeAsset',
