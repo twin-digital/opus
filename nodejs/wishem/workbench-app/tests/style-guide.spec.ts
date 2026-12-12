@@ -642,22 +642,22 @@ test.describe('components section', only(IN_TEST), () => {
         name: 'Assets',
         exact: true,
       })
-      await expect(assets).toHaveText('Import PNGAn import adds an asset to the product.AssetsNo assets yet.')
+      await expect(assets).toHaveText('Import imagesAn import adds an asset to the product.AssetsNo assets yet.')
     })
 
     test(`${id}: the import specimens show the button, the results, and the overlay`, async ({ page }) => {
       await open(page, `components-assets-${theme}`)
       const idle = specimen(page, id, 'Import, idle')
-      await expect(idle.getByRole('button', { name: 'Import PNG' })).toBeEnabled()
+      await expect(idle.getByRole('button', { name: 'Import images' })).toBeEnabled()
       await expect(idle.getByRole('status')).toHaveAttribute('aria-atomic', 'false')
       await expect(idle.getByRole('status')).toHaveText('')
       await expect(idle.getByRole('button', { name: 'Clear results' })).toHaveCount(0)
       await expect(idle.locator('input[type="file"]')).toHaveAttribute('tabindex', '-1')
-      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Import PNG' })).toBeDisabled()
+      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Import images' })).toBeDisabled()
       const results = specimen(page, id, 'Import, results')
       await expect(results.getByRole('status').locator('li')).toHaveText([
         'ring.pngImported',
-        'notes.txtOnly a PNG file can be imported.',
+        'notes.txtThe product imports only image/png, image/jpeg, and image/webp files.',
         'gold-ring.pngImporting',
         'next.pngWaiting',
       ])
@@ -700,7 +700,7 @@ test.describe('components section', only(IN_TEST), () => {
     test(`${id}: the product panel shows the import button in the assets section`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const assets = specimen(page, id, 'Product panel').getByRole('region', { name: 'Assets', exact: true })
-      const button = assets.getByRole('button', { name: 'Import PNG' })
+      const button = assets.getByRole('button', { name: 'Import images' })
       await expect(button).toBeEnabled()
       const header = await assets.locator('[data-assets-header]').boundingBox()
       const item = await assets.locator('li').first().boundingBox()
@@ -1705,6 +1705,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, each severity',
     'Problems, long message',
     'Problems, no line and no thing',
+    'Problems, views',
     'Problems, more than the limit',
     'Dock, problems tab',
     'Dock, folded with problems',
@@ -1767,6 +1768,18 @@ test.describe('problems specimens', only('components-problems'), () => {
       const row = specimen(page, 'Problems, no line and no thing').getByRole('row').nth(1)
       await expect(row.getByRole('cell').nth(3)).toHaveText('')
       await expect(row.getByRole('cell').nth(4)).toHaveText('')
+    })
+
+    test(`${theme}: the rows of the views show the warning, the line, and the thing`, async ({ page }) => {
+      const table = specimen(page, 'Problems, views').getByRole('table', { name: 'Problems' })
+      await expect(table.getByRole('row')).toHaveCount(4)
+      const rows = table.getByRole('row')
+      // In one file, the row with no line comes first.
+      await expect(rows.nth(1).getByRole('cell').nth(0)).toHaveText('Error')
+      await expect(rows.nth(1).getByRole('cell').nth(4)).toHaveText('View Count · Counter')
+      await expect(rows.nth(2).getByRole('cell').nth(3)).toHaveText('3:18')
+      await expect(rows.nth(3).getByRole('cell').nth(0)).toHaveText('Warning')
+      await expect(rows.nth(3).getByRole('cell').nth(2)).toHaveText('Leak.tsx')
     })
 
     test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {

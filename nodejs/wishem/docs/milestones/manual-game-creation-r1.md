@@ -202,6 +202,114 @@ Stop the workbench with Ctrl+C.
 
     Result: `Tests  18 passed (18)` for the first command, and `Tests  1 passed (1)` for the second command.
 
+## The problems of the views
+
+The tab `Problems` shows each problem of the views of the product with the file in the views folder. The page shows no error overlay for a file of the product views. The stage shows the error state of the view, and the other views draw.
+
+1. Make copies of the sample product, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   S=nodejs/wishem/sample-product
+   cp -r "$S/model" "$D/model"
+   cp -r "$S/scripts" "$D/scripts"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   mkdir "$D/views"
+   cp "$S"/views/react/{ClearColor,Count,Sprite}.{tsx,view.json} "$D/views/"
+   cp "$D/views/Count.tsx" "$D/Count.tsx.orig"
+   cp "$D/views/Count.view.json" "$D/Count.view.json.orig"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/model" \
+     --product-scripts "$D/scripts" --product-views "$D/views" --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: a line is `wishem: workbench at http://127.0.0.1:4797/`. Open that address, press **Run**, and then **Pause**. The stage shows `Count`. Select the tab `Problems`.
+
+   Run on the branch: not run: UI run.
+
+2. In a second terminal, set `D` to the folder of step 1. Add a symbolic link:
+
+   ```bash
+   ln -s "$D/views/Count.tsx" "$D/views/Leak.tsx"
+   ```
+
+   Result: the tab shows `1 WARNING`, and the panel has a row `WARNING` with the file `Leak.tsx`. Remove the link with `rm "$D/views/Leak.tsx"`. The row goes away.
+
+   Run on the branch: not run: UI run.
+
+3. Save `Count.view.json` with no `props`:
+
+   ```bash
+   node -e 'const f=process.argv[1];const j=JSON.parse(require("fs").readFileSync(f,"utf8"));delete j.props;require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$D/views/Count.view.json"
+   ```
+
+   Result: the stage shows `The views of the product are not correct.` The panel has a row `ERROR` with the file `Count.view.json` and the message `the sidecar Count.view.json has no prop map. Run the generator to write it. No view is drawn.` Restore the file with `cp "$D/Count.view.json.orig" "$D/views/Count.view.json"`.
+
+   Run on the branch: not run: UI run.
+
+4. Save `Count.view.json` with the component type `ct_missing`:
+
+   ```bash
+   sed -i 's/"ct_[^"]*"/"ct_missing"/' "$D/views/Count.view.json"
+   ```
+
+   Result: the panel has a row `ERROR` with the message `the sidecar Count.view.json names the component type ct_missing, which does not exist.` The views `Sprite` and `ClearColor` draw. Restore the file as in step 3.
+
+   Run on the branch: not run: UI run.
+
+5. Save a `Count.tsx` with a syntax error:
+
+   ```bash
+   printf 'const Count = () => {\n  const x = 1\n  return <div>{x</div>\n}\n\nexport default Count\n' > "$D/views/Count.tsx"
+   ```
+
+   Result: the panel has a row `ERROR` with the file `Count.tsx`, the message `Unterminated regular expression`, and the line `3:18`. The page has no overlay of Vite. The stage shows `The view Count.tsx cannot be drawn.` The button **Step** works.
+
+   Run on the branch: not run: UI run.
+
+6. Restore the view: `cp "$D/Count.tsx.orig" "$D/views/Count.tsx"`.
+
+   Result: the row goes away, and the stage shows `Count` again. You press no key and reload no page.
+
+   Run on the branch: not run: UI run.
+
+7. Save a `Count.tsx` that reads a property of `undefined`:
+
+   ```bash
+   printf 'const Count = (props: { missing?: { value: string } }) => <p>{props.missing!.value}</p>\nexport default Count\n' > "$D/views/Count.tsx"
+   ```
+
+   Result: the stage shows the error box `The view Count.tsx cannot be drawn.` The panel has a row `ERROR` with the file `Count.tsx`, the thing `View Count · Counter`, and the message of the error. Restore the view as in step 6. Result: the row goes away when the stage draws `Count`.
+
+   Run on the branch: not run: UI run.
+
+8. Save a `Count.tsx` whose module throws when it loads, and reload the page:
+
+   ```bash
+   printf "throw new Error('boom')\nexport default () => null\n" > "$D/views/Count.tsx"
+   ```
+
+   Result: after the reload, the panel has a row `ERROR` with the file `Count.tsx` and the message `The view file cannot be loaded: boom`. The stage shows the error box of `Count`, and `Sprite` and `ClearColor` draw. Restore the view as in step 6. Result: the page loads again, the row goes away, and the stage shows `Count`.
+
+   Run on the branch: not run: UI run.
+
+9. Save the syntax error of step 5 again. Result: no text of the dock holds `$D`. The terminal can name the full path. Restore the view as in step 6.
+
+   Run on the branch: not run: UI run.
+
+Stop the workbench with Ctrl+C.
+
+### The views as a program
+
+10. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=view-problems
+    ```
+
+    Result: `9 passed`.
+
+    Run on the branch: not run: UI run.
+
 ## Keys of the run controls
 
 Start the e2e server on a free port. The server makes its own folders and removes them when it stops.
@@ -274,6 +382,29 @@ Stop the server with Ctrl+C.
 
     Result: `10 passed`.
 
+## Import a JPEG file and a WebP file
+
+The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/image-types/`.
+
+### Step 1: a JPEG and a WebP file in a new project
+
+1. Run `wishem new` in an empty folder, and start `wishem workbench` in it (see "What you need").
+2. Open the page. Drop `gold.jpg` and `gold.webp` on the page.
+3. Result: two results `Imported`. The assets section shows two assets with a gold thumbnail. `product/model/assets/` holds `gold.jpg` and `gold.webp`.
+4. Copy `gold-2.jpg` (bytes that no earlier step imported) to `/tmp/x.png` and drop `/tmp/x.png`. Result: `Imported`, and the folder holds `assets/x.jpg`.
+5. Drop a GIF file (`printf 'GIF89a\001\000\001\000\000\000\000;' > /tmp/ring.gif`). Result: `The product imports only image/png, image/jpeg, and image/webp files.`
+
+### Step 2: a product that accepts only PNG
+
+1. Run `wishem new` in a second empty folder. Before you import a file, change `"accept": ["image/*"]` of the type `Image` to `["image/png"]` and save. Start `wishem workbench` in the folder and open the page.
+2. Drop `gold.jpg`. Result: `The product imports only image/png files.`, and `product/model/assets/` and `.wishem/blobs/` have no new file.
+
+### Step 3: the stage and a build
+
+1. Copy `nodejs/wishem/sample-product` to a temporary folder. Add the entity of `nodejs/wishem/workbench-app/tests/fixtures/type-panel/entity.json` (a `Sprite` component with no value) to `entities` of `model/state.json` in the copy, because the sample product has no entity with a `Sprite` component. Start the workbench on the copy.
+2. Drop `gold.jpg`. Select the new asset in the field `image` of the `Sprite` component of the new entity in the inspector. Press `Run`. Result: the stage draws a gold square.
+3. Build the copy with `wishem build`, run the build, and open its page. Result: the page draws the gold square, and `curl -sI <url of the bytes>` gives `Content-Type: image/jpeg`.
+
 ## The layout of the page
 
 The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below is not run: UI run. A later run of the project `stage-fit` gives the real results.
@@ -342,6 +473,36 @@ Stop the server with Ctrl+C.
    ```
 
    Result: `7 passed` and `3 passed`.
+
+## The live values of the inspector
+
+Start the e2e server on a free port. The server mounts a copy of the sample product and removes it when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --run --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port.
+
+1. Select `Counter, Color`.
+2. Press `Run`. Result: the panel shows `Running: the inspector shows live values.`. In one second the row `count` shows a count that goes up, and the text `Saved value: 0`.
+3. Press `Pause`. Result: the mark says `Paused`. Press `Step`. Result: the count goes up by 1. Press `Step back`. Result: the count goes down by 1.
+4. Set `color` to `#ff0000` and press Enter. Result: the stage shows the new color, and `state.json` holds `#ff0000`.
+5. While the product is paused, press `Keep live value of count`. Result: `state.json` holds the live count, and the text `Saved value` goes away.
+6. Press `Stop`. Result: the mark goes away. The row `count` shows the saved count, and `color` shows `#ff0000`.
+7. With a screen reader, focus the control of `count` during a run. Result: it reads `Live value` and `Saved value: <n>`.
+
+Stop the server with Ctrl+C.
+
+### The live values as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=live-values
+   ```
+
+   Result: not run: UI run. The project has 3 tests.
 
 ## What the milestone did not build
 

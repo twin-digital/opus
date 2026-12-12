@@ -81,7 +81,7 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 - **The facts of the machine.** The rule "the folders of the machine" holds each path of the machine that the flow files name, and the rule R-001 holds the folder of Node.js (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)).
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
-  - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 4). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
+  - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 10). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
   - The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass`, and the page of the owner reads `ui.port`. Only `heavy.mjs` reads `testWorkers`. No script reads `caps.uiRuns` or `pace`.
   - The values of `limits.mjs` are the defaults. A default applies to each value that the file does not give. `control.mjs limit` can set such a value.
   - A cap, a stop, a number of heavy slots, or a gate switch that is not valid is a fault of `control.mjs check`, and `dispatch-check.mjs` then refuses each dispatch. Its line tells the lead agent: `Send a request mail to the concierge.`
@@ -99,6 +99,22 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 4. `control.mjs` checks the format, adds the line to `changes.log`, and posts the note on Process notes. The lead agent adds no second note for this rule.
 5. The concierge sends one `rule` mail to the lead agent.
 6. For a cap or a limit that [`autonomous-flow.md`](../autonomous-flow.md) must show, the concierge sends a `request` mail. The lead agent starts the flow pull request, with the opus review. The number applies from `limits.json` before that pull request.
+
+## The due item ui-sweep
+
+The concierge writes the file `control/due/ui-sweep.md` with this text:
+
+```markdown
+---
+id: ui-sweep
+every: 2h
+on: true
+---
+
+Run `node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/ui-sweep.mjs" start`. Then run `due.mjs done ui-sweep`.
+```
+
+To stop the sweep, the concierge sets `on: false`. The sweep is described in [The UI sweep](../autonomous-flow.md#the-ui-sweep) and in [scripts](scripts.md#ui-sweepmjs).
 
 ## The mail
 

@@ -1,6 +1,6 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { PROBLEMS_ID, type Id } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
 import { LargerStageButton } from './components/LargerStageButton.js'
@@ -19,6 +19,8 @@ import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
 import { useProblems } from './tools/problem-sources.js'
+import { useViewProblems } from './tools/view-problems.js'
+import type { ViewFailures } from './view-failures.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
@@ -40,6 +42,10 @@ export interface PageProps {
    * The React views of the product, for the stage.
    */
   productViews: ProductViews | undefined
+  /**
+   * The views of the product that fail now. No value gives no row of a view that throws.
+   */
+  viewFailures?: ViewFailures
 }
 
 /**
@@ -255,6 +261,8 @@ interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
   selection: readonly string[]
+  productViews: ProductViews | undefined
+  viewFailures: ViewFailures | undefined
   /**
    * Pixels. No value: the maximum height `--dock-max-height`.
    */
@@ -314,12 +322,27 @@ const useMeasuredHeight = (ref: RefObject<HTMLElement | null>, active: boolean):
  * `problems`. With neither part, no dock. The selected tab is state of the page; the first tab is selected at the load.
  * While the dock is open, the handle `Dock height` is above it.
  */
-const BottomDock = ({ port, input, selection, height, folded, onHeight, onFold }: BottomDockProps) => {
+const BottomDock = ({
+  port,
+  input,
+  selection,
+  productViews,
+  viewFailures,
+  height,
+  folded,
+  onHeight,
+  onFold,
+}: BottomDockProps) => {
   const frame = useRef<HTMLDivElement>(null)
   const windowHeight = useWindowHeight()
+
   const hasAgent = usePart(port, 'agent') !== undefined
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
-  const problems = useProblems(port)
+  const viewRows = useViewProblems(port, productViews, viewFailures)
+  const problems = useProblems(
+    port,
+    useMemo(() => [viewRows], [viewRows]),
+  )
   const [tab, setTab] = useState('wishes')
   const tabs: DockTab[] = [
     ...(hasAgent ?
@@ -375,8 +398,9 @@ const BottomDock = ({ port, input, selection, height, folded, onHeight, onFold }
 /**
  * One column: the pictures of the views, the main area, then the dock.
  */
-export const Page = ({ port, input, views, productViews }: PageProps) => {
+export const Page = ({ port, input, views, productViews, viewFailures }: PageProps) => {
   const [layout, setLayout] = usePageLayout()
+
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
   const root = useRef<HTMLDivElement>(null)
@@ -429,6 +453,8 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           port={port}
           input={input}
           selection={selection}
+          productViews={productViews}
+          viewFailures={viewFailures}
           height={layout.dockHeight}
           folded={layout.dockFolded}
           onHeight={(dockHeight) => {

@@ -11,6 +11,10 @@ const FS_PREFIX = '/@fs'
 export interface ProductViewPair {
   sidecar: string
   view: string
+  /**
+   * The view file or the sidecar cannot be transformed. The list request sets it when the workbench reports problems.
+   */
+  failed?: true
 }
 
 /**

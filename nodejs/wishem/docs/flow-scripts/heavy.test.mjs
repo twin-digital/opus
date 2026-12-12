@@ -16,6 +16,7 @@ import { connect } from 'node:net'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { slotLockNames } from './limits.mjs'
 
 const heavy = join(import.meta.dirname, 'heavy.mjs')
 const base = mkdtempSync(join(tmpdir(), 'heavy-test-'))
@@ -190,6 +191,7 @@ test('a full test:ui run outside the gate is refused with exit code 2 and no run
   const result = await runHeavy(UI)
   assert.equal(result.code, 2)
   assert.match(result.output, /test:ui/)
+  assert.match(result.output, /only for check-change\.mjs \(the gate and the sweep\)/)
   assert.match(result.output, /spec file or --grep/)
   assert.doesNotMatch(result.output, /^pnpm exec turbo/m)
 })
@@ -944,6 +946,29 @@ test('a request that waits for the limit exits 75 with a message and leaves no t
     assert.deepEqual(tickets(lockDir), [])
   } finally {
     stop()
+  }
+})
+
+test('with heavySlots 6, a run takes the sixth lock and waits when six locks are held', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const names = slotLockNames(6)
+  const state = mkdtempSync(join(base, 'state-'))
+  mkdirSync(join(state, 'control'))
+  writeFileSync(join(state, 'control/limits.json'), JSON.stringify({ heavySlots: 6 }))
+  const env = { WISHEM_LOCK_DIR: lockDir, WISHEM_STATE_DIR: state, WISHEM_HEAVY_WAIT_MS: '1500' }
+  const stopFive = await holdLocks(lockDir, names.slice(0, 5))
+  let stopSix = () => {}
+  try {
+    const free = await runHeavy(['echo', 'ran'], env)
+    assert.equal(free.code, 0, free.output)
+    assert.match(free.output, /^ran$/m)
+    stopSix = await holdLocks(lockDir, names.slice(5))
+    const busy = await runHeavy(['echo', 'ran'], env)
+    assert.equal(busy.code, 75, busy.output)
+    assert.doesNotMatch(busy.output, /^ran$/m)
+  } finally {
+    stopFive()
+    stopSix()
   }
 })
 
