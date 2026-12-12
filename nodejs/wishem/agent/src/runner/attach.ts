@@ -378,7 +378,12 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
               return
             }
             if (event.type === 'turn') {
-              if (!turnIds.has(event.id) && turns.length < MAX_TURN_ROWS) {
+              if (turnIds.has(event.id)) {
+                const row = turns.find((turn) => turn.id === event.id)
+                if (row !== undefined && event.outputTokens !== undefined) {
+                  row.outputTokens = event.outputTokens
+                }
+              } else if (turns.length < MAX_TURN_ROWS) {
                 turnIds.add(event.id)
                 turns.push({
                   id: event.id,

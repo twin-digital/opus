@@ -492,6 +492,7 @@ describe('the time record', () => {
         onEvent({ type: 'turn', id: 'msg_1', outputTokens: 99 })
         onEvent({ type: 'tool', name: 'query' })
         onEvent({ type: 'turn', id: 'msg_2' })
+        onEvent({ type: 'turn', id: 'msg_2', outputTokens: 120 })
         onEvent({ type: 'usage', apiMs: 10 })
         onEvent({ type: 'usage', apiMs: 12.4, turns: 5, outputTokens: 40 })
         return Promise.resolve({ ok: true, reply: 'ok' })
@@ -502,7 +503,8 @@ describe('the time record', () => {
       const entry = await f.ended(await f.wish())
       expect(entry.tools).toEqual(['query'])
       expect(records[0].turns.map((turn) => turn.id)).toEqual(['msg_1', 'msg_2'])
-      expect(records[0].turns[0]).toMatchObject({ outputTokens: 4 })
+      expect(records[0].turns[0]).toMatchObject({ outputTokens: 99 })
+      expect(records[0].turns[1]).toMatchObject({ id: 'msg_2', outputTokens: 120 })
       expect(entry.times).toMatchObject({ turns: 5, apiMs: 12, outputTokens: 40 })
     },
     TEST_TIMEOUT,
