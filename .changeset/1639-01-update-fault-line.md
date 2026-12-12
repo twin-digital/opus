@@ -11,6 +11,7 @@
 '@thrashplay/wishem-agent': patch
 '@thrashplay/wishem-art-judge': patch
 '@thrashplay/wishem-command': patch
+'@thrashplay/wishem-designer-driver': patch
 '@thrashplay/wishem-pixi-page': patch
 '@thrashplay/wishem-renderer-godot': patch
 '@thrashplay/wishem-trial-game': patch
