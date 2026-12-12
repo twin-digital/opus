@@ -31,6 +31,7 @@ None.
 ## Impact
 
 - `@thrashplay/wishem-core`: `meetsRequirement` in `src/references.ts`.
+- `nodejs/wishem/docs/concepts.md` (the text with the label **Agreed**, "Component references"), `nodejs/wishem/core/README.md`, `nodejs/wishem/docs/glossary.md`: the text of the exact match changes. The change of the Agreed text is recorded in design.md D3.
 - `@thrashplay/wishem-agent`: `guide/model-contract.md`, `guide/script-api.md`, tool descriptions in `src/mcp.ts`.
 - `@thrashplay/wishem-update`, `@thrashplay/wishem-workbench-app`: new tests only; their behavior changes through core.
 - Each dependent of core gets a patch changeset. All packages are private.
