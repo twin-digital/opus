@@ -7,3 +7,5 @@ Ruling: R3 of `1572-t1b-rulings.txt`: `design.md` "Context" says that the builde
 Ruling: R1 of `1573-plan-rulings2.txt`: a key event uses the snapshot and the stick steps of the last frame, and does not change the memory (D6, `actionValues`, tests)
 
 Note of the plan review (not a finding, no issue unless the owner asks): the cover of a build needs a key or a click on `Start`. A player with only a gamepad cannot press `Start`.
+
+Task 1: done (5690df6fd), review T1-M1 deferred.
