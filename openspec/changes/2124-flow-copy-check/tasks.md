@@ -51,8 +51,8 @@ Read: design.md "Context", D6, "Interfaces", "Failure Modes", "Tests and fixture
 Files: `refresh-flow-main.mjs` (new), `refresh-flow-main.test.mjs` (new)
 Interfaces: produces `refreshFlowMain`; consumes `STATE_DIR` and `requireStateDir` (`state-dir.mjs`), `isMain` (`main-guard.mjs`). It does not use the copy check.
 
-- [ ] 5.1 Write `refresh-flow-main.test.mjs` (design.md "Tests and fixtures"). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/refresh-flow-main.test.mjs`.
-- [ ] 5.2 Add `refresh-flow-main.mjs` with the steps of D6 and a usage comment at the top. Verify with the command of 5.1, 5 runs (3 plain, 2 under load).
+- [x] 5.1 Write `refresh-flow-main.test.mjs` (design.md "Tests and fixtures"). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/refresh-flow-main.test.mjs`.
+- [x] 5.2 Add `refresh-flow-main.mjs` with the steps of D6 and a usage comment at the top. Verify with the command of 5.1, 5 runs (3 plain, 2 under load).
 
 ## Task 6: The documents and the guard test
 
