@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildProduct } from '../build/build-product.js'
 import { writeAssetProduct } from './asset-product.js'
+import type { AssetProductOptions } from './asset-product.js'
 
 const SAMPLE = join(import.meta.dirname, '..', '..', '..', 'sample-product')
 const SAMPLE_VIEWS = join(SAMPLE, 'views', 'react')
@@ -30,6 +31,10 @@ export interface RunBuildOptions {
    * The product folder holds an asset of `RING` (`writeAssetProduct`), so the build holds `bytes.json`.
    */
   asset?: boolean
+  /**
+   * The options of the asset product of `asset`: the name, the bytes, and the hash of the asset file.
+   */
+  assetOptions?: AssetProductOptions
   /**
    * The hash of the `bytes` value of an entity, with the bytes in the hidden store only. Needs `asset`.
    */
@@ -73,7 +78,10 @@ export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBu
     let product = join(SAMPLE, 'model')
     if (options.asset === true) {
       product = join(root, 'product-folder')
-      await writeAssetProduct(product, options.entityHash === undefined ? {} : { entityHash: options.entityHash })
+      await writeAssetProduct(product, {
+        ...options.assetOptions,
+        ...(options.entityHash === undefined ? {} : { entityHash: options.entityHash }),
+      })
     }
     await buildProduct({
       product,

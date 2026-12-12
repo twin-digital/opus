@@ -92,6 +92,7 @@ import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from './view-files.ts'
+import { createViewProblems, productViewsMiddleware, type ViewProblems } from './view-problems.ts'
 
 /**
  * The packages of a project: the start install, and the install that the package storage runs.
@@ -498,6 +499,11 @@ interface ViewsListOptions {
    */
   checkTransform: boolean
   /**
+   * The process source of the problems of the product views. With it, the plugin scans at each request of the list,
+   * marks a pair that cannot be transformed with `failed`, and answers a request of a failed file with `500`.
+   */
+  problems?: ViewProblems
+  /**
    * Called before the reload for an added or a removed file of the folder; the reload then covers each file.
    */
   beforeReload?: (server: ViteDevServer) => void
@@ -510,7 +516,7 @@ interface ViewsListOptions {
  * With `checkTransform`, a saved view file that the page server cannot transform reloads the page, and the next correct
  * save of that file reloads it too. The check runs in the `hotUpdate` hook, after Vite invalidates the module.
  */
-const viewsListPlugin = ({ path, folder, list, checkTransform, beforeReload }: ViewsListOptions): Plugin => {
+const viewsListPlugin = ({ path, folder, list, checkTransform, problems, beforeReload }: ViewsListOptions): Plugin => {
   const folders = folder === undefined ? [] : [folder, realpathSync(folder)]
   const failed = new Set<string>()
   const isViewFile = (file: string) => file.endsWith(VIEW_SUFFIX) && !file.endsWith(TEST_VIEW_SUFFIX)
@@ -525,6 +531,15 @@ const viewsListPlugin = ({ path, folder, list, checkTransform, beforeReload }: V
   return {
     name: `wishem-views-list${path}`,
     configureServer: (server) => {
+      if (folder !== undefined && problems !== undefined) {
+        const absolute = resolve(folder)
+        const real = realpathSync(absolute)
+        server.middlewares.use(
+          productViewsMiddleware(absolute === real ? [absolute] : [absolute, real], (url) =>
+            server.environments.client.transformRequest(url),
+          ),
+        )
+      }
       server.middlewares.use(path, (request, response, next) => {
         if (request.method !== 'GET') {
           next()
@@ -537,18 +552,26 @@ const viewsListPlugin = ({ path, folder, list, checkTransform, beforeReload }: V
           return
         }
         invalidateFolder(server, folders)
-        list(folder)
+        const scanned = problems?.scan() ?? Promise.resolve()
+        scanned
+          .then(() => list(folder))
           .then(async (views) => {
             if (checkTransform) {
-              for (const entry of views as { view?: string | null }[]) {
+              for (const entry of views as { sidecar: string; view?: string | null; failed?: true }[]) {
                 const file = entry.view?.slice('/@fs'.length)
-                if (file === undefined) {
-                  continue
+                const viewFails = file !== undefined && (await transformFails(server, file))
+                if (file !== undefined) {
+                  if (viewFails) {
+                    failed.add(basename(file))
+                  } else {
+                    failed.delete(basename(file))
+                  }
                 }
-                if (await transformFails(server, file)) {
-                  failed.add(basename(file))
-                } else {
-                  failed.delete(basename(file))
+                if (
+                  problems !== undefined &&
+                  (viewFails || (await transformFails(server, entry.sidecar.slice('/@fs'.length))))
+                ) {
+                  entry.failed = true
                 }
               }
             }
@@ -583,11 +606,23 @@ const viewsListPlugin = ({ path, folder, list, checkTransform, beforeReload }: V
       }
       server.watcher.on('add', reloadAfterStyles).on('unlink', reloadAfterStyles).on('change', reloadSidecar)
     },
-    hotUpdate: async function ({ type, file, server }) {
+    hotUpdate: async function ({ type, file, modules, server }) {
       if (!checkTransform || this.environment.name !== 'client' || type !== 'update') {
         return undefined
       }
-      if (!folders.includes(dirname(file)) || !isViewFile(file)) {
+      if (!folders.includes(dirname(file))) {
+        return undefined
+      }
+      // A file that only the problems scan transformed has no importer; its change needs no reload.
+      if (
+        problems !== undefined &&
+        !isViewFile(file) &&
+        !file.endsWith(SIDECAR_SUFFIX) &&
+        modules.every((module) => module.importers.size === 0)
+      ) {
+        return []
+      }
+      if (!isViewFile(file)) {
         return undefined
       }
       const fails = await transformFails(server, file)
@@ -1395,6 +1430,33 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   const proxy = { target: construct.url, ws: true, changeOrigin: false }
   let server: ViteDevServer | undefined
   let links: { close: () => void } | undefined
+  const problemList = construct.problems
+  const viewProblems =
+    productViews === undefined || problemList === undefined ?
+      undefined
+    : createViewProblems({
+        folder: productViews,
+        set: (rows) => problemList.set('views', rows),
+        invalidate: () => {
+          if (server !== undefined) {
+            invalidateFolder(server, [resolve(productViews), realOf(productViews)])
+          }
+        },
+        transform: (url) => {
+          if (server === undefined) {
+            return Promise.reject(new Error('the page server is not started'))
+          }
+          return server.environments.client.transformRequest(url)
+        },
+        watch: (listener) => {
+          const watcher = server?.watcher
+          watcher?.on('add', listener).on('change', listener).on('unlink', listener)
+          return () => {
+            watcher?.off('add', listener).off('change', listener).off('unlink', listener)
+          }
+        },
+        log,
+      })
   let leftovers: ReadonlySet<string> = new Set()
   try {
     server = await withoutAddedExitHandlers(() =>
@@ -1415,6 +1477,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             folder: productViews,
             list: productViewPairs,
             checkTransform: true,
+            ...(viewProblems === undefined ? {} : { problems: viewProblems }),
           }),
           viewsListPlugin({
             path: '/@wishem/workbench-views.json',
@@ -1457,8 +1520,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await holdForTest(log)
     await listenOnFreePort(server, port)
     links = passProductLinks(server, manager)
+    await viewProblems?.start()
   } catch (error) {
     // Each part closes. The start error below is the one to report.
+    viewProblems?.close()
     if (server !== undefined && cacheDir !== undefined) {
       await waitForOptimizer(server, leftovers).catch(() => undefined)
     }
@@ -1507,6 +1572,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     hub: construct.hub,
     fatal,
     close: async () => {
+      viewProblems?.close()
       sessionState.detach?.()
       try {
         try {

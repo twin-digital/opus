@@ -1,10 +1,14 @@
 // Usage: node --test review-gate.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { commandFor } from './check-change.mjs'
 import { fresh } from './control-fixture.mjs'
-import { gate, writeRecord } from './review-gate.mjs'
+import { fileSize, gate, writeRecord } from './review-gate.mjs'
 
 const HEAD = 'a'.repeat(40)
 const OLD = 'b'.repeat(40)
@@ -27,9 +31,14 @@ const DESIGN = [
   '## Risks',
   '1. Not a step.',
 ].join('\n')
-const GUIDE = [`Commit: ${HEAD}`, 'Step 1: pass', 'Step 2: changed | the command needs --port 0', 'Step 3: pass'].join(
-  '\n',
-)
+const PROOFS = Object.fromEntries([1, 2, 3].map((n) => [`.superpowers/guide-proof/step-${n}.log`, `output ${n}\n`]))
+const proof = (n) => `proof: .superpowers/guide-proof/step-${n}.log`
+const GUIDE = [
+  `Commit: ${HEAD}`,
+  `Step 1: pass | ${proof(1)}`,
+  `Step 2: changed | ${proof(2)} | the command needs --port 0`,
+  `Step 3: pass | ${proof(3)}`,
+].join('\n')
 const changeset = (...names) => `---\n${names.map((name) => `'${name}': patch`).join('\n')}\n---\n\nText.\n`
 
 const make = (over = {}) => {
@@ -39,10 +48,12 @@ const make = (over = {}) => {
     '.changeset/9-01-core.md': changeset('@t/core'),
     '.changeset/9-02-dependents.md': changeset('@t/update', '@t/app'),
     '.superpowers/guide-run.txt': GUIDE,
+    ...PROOFS,
     ...over.files,
   }
   const io = {
     read: (path) => files[path],
+    size: (path) => files[path]?.length,
     head: () => HEAD,
     status: () => '',
     changed: () => ['nodejs/wishem/core/src/a.ts', 'openspec/changes/9-x/design.md', ...Object.keys(files)],
@@ -138,9 +149,11 @@ test('asks the receipt for build, typecheck, lint, test, and ui', () => {
 })
 
 test('fails for a guide step with no result line, and for a failed step', () => {
-  const missing = make({ files: { '.superpowers/guide-run.txt': `Commit: ${HEAD}\nStep 1: pass\nStep 3: pass` } })
+  const missing = make({
+    files: { '.superpowers/guide-run.txt': `Commit: ${HEAD}\nStep 1: pass | ${proof(1)}\nStep 3: pass | ${proof(3)}` },
+  })
   assert.equal(line(missing, 'guide'), 'FAIL guide: no result line for step 2')
-  const failed = GUIDE.replace('Step 3: pass', 'Step 3: fail | the page stays empty')
+  const failed = GUIDE.replace(/^Step 3: .*$/m, 'Step 3: fail | the page stays empty')
   const result = make({ files: { '.superpowers/guide-run.txt': failed } })
   assert.equal(line(result, 'guide'), 'FAIL guide: step 3 failed | the page stays empty')
   const none = make({ files: { '.superpowers/guide-run.txt': undefined } })
@@ -234,4 +247,156 @@ test('writeRecord writes the newest record as gate.json and replaces the older r
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), record)
   writeRecord({ ...record, result: 'pass', failed: 0 }, file)
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).result, 'pass')
+})
+
+const CHECK = join(import.meta.dirname, 'check-change.mjs')
+const PIXI = '@thrashplay/wishem-pixi-page'
+const SCRIPTS = { build: 'x', typecheck: 'x', lint: 'x', test: 'x', 'test:ui': 'x' }
+
+/** Makes a git repository with one UI package and one changed spec. Returns its folder and the verify call of the gate. */
+const makeRepo = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rg-'))
+  const repo = join(dir, 'repo')
+  mkdirSync(join(repo, 'p', 'pixi', 'tests'), { recursive: true })
+  writeFileSync(join(repo, 'pnpm-workspace.yaml'), 'packages:\n  - p/*\n')
+  writeFileSync(join(repo, 'p', 'pixi', 'package.json'), JSON.stringify({ name: PIXI, scripts: SCRIPTS }))
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+  const git = (...args) => {
+    const result = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout.trim()
+  }
+  git('init', '-q')
+  git('add', '.')
+  git('commit', '-qm', 'base', '--no-verify')
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  writeFileSync(join(repo, 'p', 'pixi', 'tests', 'reconnect.spec.ts'), '')
+  git('add', '.')
+  git('commit', '-qm', 'spec', '--no-verify')
+  const commit = git('rev-parse', 'HEAD')
+  const tree = git('rev-parse', 'HEAD^{tree}')
+  const part = (kind, command, extra = {}) => {
+    const log = join(dir, `${kind}-${extra.id ?? kind}.log`)
+    writeFileSync(log, kind)
+    return {
+      package: kind === 'build' || kind === 'typecheck' || kind === 'lint' ? '(group)' : PIXI,
+      ...(kind === 'build' || kind === 'typecheck' || kind === 'lint' ? { packages: [PIXI] } : {}),
+      id: kind,
+      kind,
+      command,
+      log,
+      logSha256: createHash('sha256').update(kind).digest('hex'),
+      result: 'passed',
+      cleanBefore: true,
+      cleanAfter: true,
+      ...extra,
+    }
+  }
+  const base = ['build', 'typecheck', 'lint'].map((kind) => part(kind, commandFor(kind, [PIXI])))
+  base.push(part('test', commandFor('test', PIXI)))
+  const listPart = part('ui', [...commandFor('ui', PIXI), '--', 'tests/reconnect.spec.ts'], {
+    id: 'ui-specs:g1of1',
+    specs: ['tests/reconnect.spec.ts'],
+  })
+  const receipt = (parts) => {
+    const path = join(dir, 'receipt.json')
+    writeFileSync(path, JSON.stringify({ format: 3, commit, tree, packages: [PIXI], ui: {}, parts }))
+    return path
+  }
+  const verify = (path, need) => {
+    const result = spawnSync(process.execPath, [CHECK, 'verify', path, '--need', need], {
+      cwd: repo,
+      env: { ...env, WISHEM_STATE_DIR: join(dir, 'state') },
+      encoding: 'utf8',
+    })
+    return { code: result.status ?? 1, out: `${result.stdout}${result.stderr}`.trim() }
+  }
+  return { dir, base, listPart, receipt, verify, commit }
+}
+
+test('the gate passes a receipt of the selected specs through the real verify', () => {
+  const repo = makeRepo()
+  try {
+    const path = repo.receipt([...repo.base, repo.listPart])
+    const result = make({ argv: ['9-x', '--receipt', path], io: { verify: repo.verify, head: () => repo.commit } })
+    assert.equal(line(result, 'receipt'), 'PASS receipt')
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true })
+  }
+})
+
+test('the gate fails a receipt that misses the UI part of the selection through the real verify', () => {
+  const repo = makeRepo()
+  try {
+    const path = repo.receipt(repo.base)
+    const result = make({ argv: ['9-x', '--receipt', path], io: { verify: repo.verify, head: () => repo.commit } })
+    assert.match(
+      line(result, 'receipt'),
+      new RegExp(`^FAIL receipt: RECEIPT not valid: .*${PIXI}: part ui missing or not passed`),
+    )
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true })
+  }
+})
+
+const guideOf = (...stepLines) => ({ '.superpowers/guide-run.txt': [`Commit: ${HEAD}`, ...stepLines].join('\n') })
+const guideLine = (result) => line(result, 'guide')
+const withSteps = (first, ...more) =>
+  guideOf(first, `Step 2: pass | ${proof(2)}`, `Step 3: pass | ${proof(3)}`, ...more)
+
+test('a pass line or a changed line with no proof fails', () => {
+  const pass = make({ files: withSteps('Step 1: pass') })
+  assert.equal(guideLine(pass), 'FAIL guide: step 1 has no proof')
+  const note = make({ files: withSteps('Step 1: pass | all fine') })
+  assert.equal(guideLine(note), 'FAIL guide: step 1 has no proof')
+  const changed = make({
+    files: guideOf(`Step 1: pass | ${proof(1)}`, 'Step 2: changed | a new port', `Step 3: pass | ${proof(3)}`),
+  })
+  assert.equal(guideLine(changed), 'FAIL guide: step 2 has no proof')
+})
+
+test('a proof field with an empty path counts as no proof', () => {
+  const result = make({ files: withSteps('Step 1: pass | proof:   | note') })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 has no proof')
+})
+
+test('a proof path that does not exist fails', () => {
+  const result = make({ files: withSteps('Step 1: pass | proof: .superpowers/guide-proof/missing.log') })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 proof .superpowers/guide-proof/missing.log does not exist')
+})
+
+test('a proof file of 0 bytes fails', () => {
+  const result = make({ files: { ...withSteps('Step 1: pass | proof: /e/empty.log'), '/e/empty.log': '' } })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 proof /e/empty.log is empty')
+})
+
+test('a fail line needs no proof and fails as a failed step', () => {
+  const result = make({ files: withSteps('Step 1: fail | not run: no binary') })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 failed | not run: no binary')
+  const withProof = make({ files: withSteps(`Step 1: fail | ${proof(1)} | exit code 1`) })
+  assert.equal(guideLine(withProof), `FAIL guide: step 1 failed | ${proof(1)} | exit code 1`)
+})
+
+test('the proof field can follow the note, and the proof path can be absolute', () => {
+  const after = make({ files: withSteps(`Step 1: changed | a new port | ${proof(1)}`) })
+  assert.equal(guideLine(after), 'PASS guide: 3 steps, 1 changed')
+  const absolute = make({ files: { ...withSteps('Step 1: pass | proof: /abs/p.png'), '/abs/p.png': 'png' } })
+  assert.equal(guideLine(absolute), 'PASS guide: 3 steps, 0 changed')
+})
+
+test('fileSize gives the byte count of a file, and undefined for a folder or a missing path', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'review-gate-test-'))
+  try {
+    writeFileSync(join(dir, 'a.log'), 'abcd')
+    mkdirSync(join(dir, 'sub'))
+    assert.equal(fileSize(join(dir, 'a.log')), 4)
+    assert.equal(fileSize(join(dir, 'sub')), undefined)
+    assert.equal(fileSize(join(dir, 'none')), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
