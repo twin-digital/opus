@@ -13,8 +13,9 @@ process.env.WISHEM_STATE_DIR = DRAIN_STATE
 process.env.WISHEM_PROJECTS_DIR = join(DRAIN_STATE, 'projects')
 const PROC = resolve(mkdtempSync(join(DRAIN_STATE, 'proc-')))
 process.env.WISHEM_PROC_DIR = PROC
-const { decide, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } =
+const { decide, defaultDeps, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } =
   await import('./lead-slot-hook.mjs')
+const { appendEventTo } = await import('./work-events.mjs')
 const drainLib = await import('./drain-lib.mjs')
 const { drainCard } = await import('./drain-status.mjs')
 
@@ -503,4 +504,32 @@ test('drain: a drain that does not apply (dead process) leaves the stop as befor
   } finally {
     stopDrain()
   }
+})
+
+test('the default claims count the live claims of the slot record of the work folder', async () => {
+  const state = fresh()
+  limitsWith(state, { implementers: 5, total: 9 })
+  const work = join(state, 'work')
+  const old = new Date(Date.now() - 60 * 60 * 1000)
+  const log = (session, id) => {
+    const dir = join(DRAIN_STATE, 'projects', 'p', session, 'subagents')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, `agent-${id}.jsonl`), '{"message":{"stop_reason":"tool_use"}}\n')
+  }
+  const dispatch = (agent, slot, session, now = new Date(), parent = null) =>
+    appendEventTo(work, { ev: 'dispatched', issue: 1, agent, slot, parent, session, by: 'test' }, now)
+  dispatch('lead', 'none', 'S1')
+  dispatch('a1', 'implementation', 'S1', new Date(), 'lead')
+  dispatch('a2', 'implementation', 'S1', new Date(), 'lead')
+  appendEventTo(work, { ev: 'returned', agent: 'a2', by: 'test' })
+  dispatch('a3', 'implementation', 'S0', old, 'lead')
+  log('S0', 'a3')
+  dispatch('a4', 'implementation', 'S1', old, 'lead')
+  dispatch('a5', 'implementation', 'S1', old, 'lead')
+  log('S1', 'a5')
+  const out = await hook(
+    {},
+    { ...defaultDeps(state), lib: lib({ softCaps: () => ({ implementers: 5 }) }), now: () => NOW },
+  )
+  assert.match(out.reason, /^3 implementation slot\(s\) are free \(2 of 5 in use/)
 })
