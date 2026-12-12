@@ -510,6 +510,16 @@ const config = defineConfig({
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
+    {
+      name: 'list-filter',
+      testMatch: 'list-filter.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('list-filter'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
   ],
 })
 

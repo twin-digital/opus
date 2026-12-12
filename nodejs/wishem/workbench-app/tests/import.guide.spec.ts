@@ -45,7 +45,7 @@ const deadline = (ms: number) => {
 }
 const itemOf = (page: Page, assetId: string) =>
   page.locator('[data-assets] li').filter({ hasText: assetId.slice(0, 10) })
-const lines = (page: Page) => page.locator('[data-assets] [role="status"] li')
+const lines = (page: Page) => page.locator('[data-assets] [role="status"]:not(.sr-only) li')
 const hashOfAsset = (port: Port, assetId: string) =>
   (port.read().product as Model).assets.find((asset) => asset.id === assetId)?.components[0]?.fields[IMAGE_BYTES_FIELD]
 
@@ -244,7 +244,10 @@ test.describe('the import of a file, with two pages', () => {
       const imported = until(port, 'a new asset', () => assetIds(port).length === startIds.length + 1)
       await dropFiles(page, [{ name: `Bench ${STAMP}.png`, type: 'image/png', bytes: ownPng('bench') }])
       await imported
-      await expect(page.locator('[data-assets] [role="status"] li')).toHaveText([`Bench ${STAMP}.pngImported`], WAIT)
+      await expect(page.locator('[data-assets] [role="status"]:not(.sr-only) li')).toHaveText(
+        [`Bench ${STAMP}.pngImported`],
+        WAIT,
+      )
       await expect(target.locator('option:checked')).toHaveText(shown ?? '', WAIT)
       await expect(page.getByText('An import adds an asset to the product.')).toBeVisible(WAIT)
     } finally {

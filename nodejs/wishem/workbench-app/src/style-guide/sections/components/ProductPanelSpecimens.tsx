@@ -19,6 +19,7 @@ import {
   type ComponentOptionGroup,
   type ReferenceOption,
 } from '../../../components/FieldRow.js'
+import { ListFilter } from '../../../components/ListFilter.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
@@ -109,6 +110,14 @@ const model: Model = {
 const listItems: EntityListItem[] = [
   { id: SAMPLE_ENTITY, name: 'Counter, Color', shortId: 'e_99969ed3', enabled: true },
   { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e', enabled: true },
+]
+const filterItems: EntityListItem[] = [
+  { id: 'e_0f12aa31-0000', name: 'Gold coin', shortId: 'e_0f12aa31', enabled: true },
+  { id: 'e_1c33b402-0000', name: 'Door', shortId: 'e_1c33b402', enabled: true },
+  { id: 'e_77c0d1e2-0000', name: 'Coin stack', shortId: 'e_77c0d1e2', enabled: true },
+  { id: 'e_5a90c7d3-0000', name: 'Key', shortId: 'e_5a90c7d3', enabled: true },
+  { id: 'e_9b44e810-0000', name: 'Lucky coin', shortId: 'e_9b44e810', enabled: true },
+  { id: 'e_d2e8f655-0000', name: 'Torch', shortId: 'e_d2e8f655', enabled: true },
 ]
 const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
 const scriptFaultItems: EntityListItem[] = [{ ...listItems[0], scriptError: true }, listItems[1]]
@@ -254,6 +263,34 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, script waits'>
       <div className='w-[288px]'>
         <EntityList items={scriptWaitItems} onSelect={select} onCreate={keep} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, filter'>
+      <div className='w-[288px]'>
+        <EntityList
+          items={filterItems}
+          selected='e_1c33b402-0000'
+          onSelect={select}
+          onCreate={keep}
+          initialFilter='coin'
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, filter, no match'>
+      <div className='w-[288px]'>
+        <EntityList items={filterItems} onSelect={select} onCreate={keep} initialFilter='zzz' />
+      </div>
+    </Specimen>
+    <Specimen label='List filter, empty'>
+      <div className='w-[288px]'>
+        <ListFilter label='Filter entities' value='' onChange={select} status='' />
+      </div>
+    </Specimen>
+    <Specimen label='List filter, text'>
+      <div className='w-[288px]'>
+        <Forced state='focus' testId='list-filter-focus'>
+          <ListFilter label='Filter entities' value='coin' onChange={select} status='3 of 30 entities shown' />
+        </Forced>
       </div>
     </Specimen>
     <Specimen label='Field row, string'>

@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "path": "assets/coin-ring.png",
+      "asset": "a_00000101-0000-4000-8000-000000000101",
+      "component": "c_00000101-0000-4000-8000-000000000101",
+      "field": "fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+    },
+    {
+      "path": "assets/iron-gate.png",
+      "asset": "a_00000102-0000-4000-8000-000000000102",
+      "component": "c_00000102-0000-4000-8000-000000000102",
+      "field": "fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+    },
+    {
+      "path": "assets/oak-tile.png",
+      "asset": "a_00000103-0000-4000-8000-000000000103",
+      "component": "c_00000103-0000-4000-8000-000000000103",
+      "field": "fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+    }
+  ]
+}

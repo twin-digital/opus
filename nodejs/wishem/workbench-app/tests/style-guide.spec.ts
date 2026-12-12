@@ -572,6 +572,36 @@ test.describe('components section', only(IN_TEST), () => {
       expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
     })
 
+    test(`${id}: the specimens of the list filter show the box, and the button Clear filter only with text`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const empty = specimen(page, id, 'List filter, empty')
+      await expect(empty.getByRole('searchbox', { name: 'Filter entities' })).toHaveAttribute(
+        'placeholder',
+        'Filter entities',
+      )
+      await expect(empty.getByRole('button', { name: 'Clear filter' })).toHaveCount(0)
+      const text = specimen(page, id, 'List filter, text')
+      await expect(text.getByRole('searchbox', { name: 'Filter entities' })).toHaveValue('coin')
+      await expect(text.getByRole('button', { name: 'Clear filter' })).toBeVisible()
+      await expect(text.getByRole('status')).toHaveText('3 of 30 entities shown')
+    })
+
+    test(`${id}: the specimens of the entity list filter show the matched rows, the count, and the message`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const filtered = specimen(page, id, 'Entity list, filter')
+      await expect(filtered.getByRole('searchbox', { name: 'Filter entities' })).toHaveValue('coin')
+      await expect(filtered.locator('li button')).toHaveCount(3)
+      await expect(filtered.getByText('3 of 6', { exact: true })).toBeVisible()
+      await expect(filtered.locator('[aria-current]')).toHaveCount(0)
+      const none = specimen(page, id, 'Entity list, filter, no match')
+      await expect(none.getByText('No entity matches the filter.')).toBeVisible()
+      await expect(none.locator('li')).toHaveCount(0)
+    })
+
     test(`${id}: the specimen of a valid component reference shows its owner as the asset text`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const target = specimen(page, id, 'Field row, component').getByRole('combobox', { name: 'target' })
@@ -804,11 +834,26 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(list.locator('li')).toHaveCount(3)
       await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
       await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
-      await expect(list.locator('button, a, input, select, li [tabindex]')).toHaveCount(0)
+      await expect(list.locator('button, a, input, select, li [tabindex]')).toHaveCount(1)
+      await expect(list.getByRole('searchbox', { name: 'Filter assets' })).toHaveCount(1)
       await expect(list.getByRole('listbox', { name: 'Assets' }).getByRole('option')).toHaveCount(3)
       await expect(list.locator('[tabindex="0"]')).toHaveCount(1)
       await expect(list.locator('[aria-selected="true"]')).toHaveCount(0)
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
+    })
+
+    test(`${id}: the specimens of the asset list filter show the matched option, the count, and the message`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const filtered = specimen(page, id, 'Asset list, filter')
+      await expect(filtered.getByRole('searchbox', { name: 'Filter assets' })).toHaveValue('ring.png')
+      await expect(filtered.getByRole('option')).toHaveCount(1)
+      await expect(filtered.locator('[data-asset-label]')).toHaveText('Image')
+      await expect(filtered.locator('[data-assets-header]')).toHaveText('Assets1 of 3')
+      const none = specimen(page, id, 'Asset list, filter, no match')
+      await expect(none.getByText('No asset matches the filter.')).toBeVisible()
+      await expect(none.getByRole('option')).toHaveCount(0)
     })
 
     test(`${id}: the selected asset option has the accent bar, and the forced focus shows a ring on a different option`, async ({

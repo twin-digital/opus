@@ -1139,6 +1139,71 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('Ctrl+F', () => {
+    const key = (target: Element, init: KeyboardEventInit): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+      act(() => {
+        target.dispatchEvent(event)
+      })
+      return event
+    }
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+    const field = () => container.querySelector<HTMLInputElement>('fieldset input[type="checkbox"]')
+
+    it('puts the focus in the filter box from the inspector, selects its text, and prevents the default', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      const input = box()
+      expect(input).not.toBeNull()
+      act(() => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        set?.call(input, 'coin')
+        input?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const target = field()
+      expect(target).not.toBeNull()
+      target?.focus()
+      const event = key(target as Element, { key: 'f', ctrlKey: true })
+      expect(event.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(box())
+      expect(box()?.selectionStart).toBe(0)
+      expect(box()?.selectionEnd).toBe(4)
+    })
+
+    it('does the same for Cmd+F and for a capital F', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      for (const init of [
+        { key: 'f', metaKey: true },
+        { key: 'F', ctrlKey: true },
+      ]) {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        const event = key(field() as Element, init)
+        expect(event.defaultPrevented).toBe(true)
+        expect(document.activeElement).toBe(box())
+      }
+    })
+
+    it('does nothing with no entity, with no filter box', () => {
+      draw({ model: { ...model, entities: [] }, scope: [{ store: 'product', model: { ...model, entities: [] } }] })
+      expect(box()).toBeNull()
+      const event = key(container.querySelector('section') as Element, { key: 'f', ctrlKey: true })
+      expect(event.defaultPrevented).toBe(false)
+    })
+
+    it('does nothing with Shift or Alt, or with no Ctrl or Cmd, or with another key', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      for (const init of [
+        { key: 'f', ctrlKey: true, shiftKey: true },
+        { key: 'f', ctrlKey: true, altKey: true },
+        { key: 'f' },
+        { key: 'g', ctrlKey: true },
+      ]) {
+        const event = key(field() as Element, init)
+        expect(event.defaultPrevented).toBe(false)
+        expect(document.activeElement).not.toBe(box())
+      }
+    })
+  })
+
   describe('a waiting script', () => {
     const OTHER_ENTITY = 'e_7a7a7a7a-bbbb-cccc'
     const two: Model = {
@@ -1846,6 +1911,44 @@ describe('ProductPanel', () => {
         await flush()
         expect(document.activeElement).not.toBe(rm(CH))
       })
+    })
+  })
+
+  describe('the entity filter', () => {
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+    const type = (text: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        setter?.call(box(), text)
+        box()?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    it('matches the full ID of an entity, not only its short ID', () => {
+      draw()
+      type('bbbb-cccc')
+      expect(items().map((item) => item.textContent)).toEqual(['Switche_5f0c1d2e'])
+    })
+
+    it('matches the label of a component type', () => {
+      draw()
+      type('counter')
+      expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3'])
+    })
+
+    it('keeps a hidden selected entity in the inspector', () => {
+      draw({ selected: SWITCH_ENTITY })
+      type('color')
+      expect(items()).toHaveLength(1)
+      expect(container.querySelector('h2')?.textContent).toBe('Switch')
+    })
+
+    it('clears the text when the source changes', () => {
+      draw()
+      type('color')
+      draw({ source: 'workbench' })
+      expect(box()?.value).toBe('')
+      expect(items()).toHaveLength(2)
     })
   })
 })

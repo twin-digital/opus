@@ -146,7 +146,7 @@ While the trimmed text of the box `Filter entities` is empty, the product panel 
 
 ### Requirement: The assets section shows each asset of the model
 
-The product panel SHALL show an assets section below the entity list. The section SHALL show the matched assets of the model of the panel, in the order of the model, with the label of the asset, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
+The product panel SHALL show an assets section below the entity list. The section SHALL show the matched assets of the model of the panel, in the order of the model, with the label of the asset, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. An item SHALL select its asset. Only the import SHALL change a value.
 
 #### Scenario: One asset with two uses
 

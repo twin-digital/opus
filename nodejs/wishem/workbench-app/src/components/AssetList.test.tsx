@@ -390,7 +390,7 @@ describe('AssetList', () => {
       expect(container.querySelector('button')).toBeNull()
       expect(container.textContent).not.toContain(' shown')
       expect(container.querySelector('[aria-describedby]')).toBeNull()
-      const above = container.querySelector('ul')?.previousElementSibling
+      const above = container.querySelector('ul')?.previousElementSibling?.previousElementSibling
       expect(above?.hasAttribute('data-assets-header') ?? count === 0).toBe(true)
     })
 
@@ -511,6 +511,135 @@ describe('AssetList', () => {
       draw({ items: numbered(20), controls: importButton() })
       draw({ items: numbered(3), controls: importButton() })
       expect(document.activeElement).toBe(document.body)
+    })
+  })
+  describe('the filter', () => {
+    const many = (count: number): AssetItem[] =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `a_${String(index + 1).padStart(2, '0')}`,
+        label: index % 5 === 0 ? 'Tile' : 'Image',
+        shortId: `a_${String(index + 1).padStart(2, '0')}`,
+        enabled: true,
+        uses: 0,
+      }))
+    const box = () => container.querySelector<HTMLInputElement>('input[type=search]')
+    const type = (text: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        setter?.call(box(), text)
+        box()?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    const labels = () => options().map((option) => option.querySelector('[data-asset-label]')?.textContent)
+    const count = () => container.querySelector('[data-assets-header] > span:nth-child(2)')?.textContent
+    const status = () => container.querySelector('[role=status]')?.textContent
+    const toggle = () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+
+    it('shows a box named Filter assets below the header, and above the controls', () => {
+      draw({ controls: <button type='button'>Import PNG</button> })
+      expect(box()?.getAttribute('aria-label')).toBe('Filter assets')
+      expect(count()).toBe('2')
+      expect(status()).toBe('')
+      const header = container.querySelector('[data-assets-header]') as Node
+      const import_ = container.querySelector('button') as Node
+      expect(header.compareDocumentPosition(box() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect((box() as Node).compareDocumentPosition(import_)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('shows the matched options, the count, and the status', () => {
+      draw()
+      type('sound')
+      expect(labels()).toEqual(['Image, Sound'])
+      expect(count()).toBe('1 of 2')
+      expect(status()).toBe('1 of 2 assets shown')
+    })
+
+    it('matches a term of the item, such as a file name with its extension', () => {
+      draw({ items: [{ ...first, terms: ['Image', 'ring.png'] }, second] })
+      type('ring.png')
+      expect(options().map((option) => option.dataset.assetOption)).toEqual([first.id])
+    })
+
+    it('uses the label and the ID with no terms', () => {
+      draw()
+      type('a_77aa12bc-bbbb')
+      expect(options().map((option) => option.dataset.assetOption)).toEqual([second.id])
+    })
+
+    it('shows each match of a long list, with no limit line', () => {
+      draw({ items: many(23) })
+      expect(options()).toHaveLength(8)
+      type('tile')
+      expect(labels()).toEqual(['Tile', 'Tile', 'Tile', 'Tile', 'Tile'])
+      expect(toggle()).toBeNull()
+      expect(container.textContent).not.toContain('Show all')
+      expect(count()).toBe('5 of 23')
+      expect(status()).toBe('5 of 23 assets shown')
+    })
+
+    it('shows each match when more than 8 assets match', () => {
+      draw({ items: many(23).map((item) => ({ ...item, label: 'Tile' })) })
+      type('tile')
+      expect(options()).toHaveLength(23)
+      expect(toggle()).toBeNull()
+      expect(count()).toBe('23 of 23')
+      expect(status()).toBe('23 of 23 assets shown')
+    })
+
+    it('shows a message and no list when no option matches', () => {
+      draw()
+      type('zzz')
+      expect(container.querySelector('ul')).toBeNull()
+      expect(container.textContent).toContain('No asset matches the filter.')
+      expect(count()).toBe('0 of 2')
+    })
+
+    it('shows the items again when the text clears, and keeps the long list state', () => {
+      draw({ items: many(23) })
+      act(() => {
+        toggle()?.click()
+      })
+      expect(options()).toHaveLength(23)
+      type('tile')
+      const clear = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Clear filter')
+      act(() => {
+        clear?.click()
+      })
+      expect(box()?.value).toBe('')
+      expect(options()).toHaveLength(23)
+      expect(count()).toBe('23')
+      expect(container.textContent).toContain('23 of 23 shown')
+      expect(toggle()?.textContent).toBe('Show the last 8')
+    })
+
+    it('moves the tab stop to a shown option when the selected option is hidden', () => {
+      draw({ selected: first.id })
+      type('sound')
+      expect(options().map((option) => option.getAttribute('tabindex'))).toEqual(['0'])
+      expect(options()[0]?.getAttribute('aria-selected')).toBe('false')
+    })
+
+    it('moves the focus among the shown options only', () => {
+      draw({ items: many(23) })
+      type('tile')
+      act(() => {
+        options()[0]?.focus()
+      })
+      act(() => {
+        options()[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+      })
+      expect(document.activeElement).toBe(options()[4])
+    })
+
+    it('shows no box with no item', () => {
+      draw({ items: [] })
+      expect(box()).toBeNull()
+    })
+
+    it('starts with initialFilter', () => {
+      draw({ initialFilter: 'sound' })
+      expect(box()?.value).toBe('sound')
+      expect(labels()).toEqual(['Image, Sound'])
     })
   })
 })

@@ -254,10 +254,36 @@ describe('assetItems', () => {
       }),
     )
     expect(items).toEqual([
-      { id: 'a_5f0e1d2c-aaaa', label: 'Image', shortId: 'a_5f0e1d2c', enabled: true, uses: 1, hash: HASH_A },
-      { id: 'a_77aa12bc-bbbb', label: 'Asset', shortId: 'a_77aa12bc', enabled: false, uses: 0 },
+      {
+        id: 'a_5f0e1d2c-aaaa',
+        label: 'Image',
+        shortId: 'a_5f0e1d2c',
+        enabled: true,
+        uses: 1,
+        hash: HASH_A,
+        terms: ['Image', 'Image', 'a_5f0e1d2c-aaaa'],
+      },
+      {
+        id: 'a_77aa12bc-bbbb',
+        label: 'Asset',
+        shortId: 'a_77aa12bc',
+        enabled: false,
+        uses: 0,
+        terms: ['Asset', 'a_77aa12bc-bbbb'],
+      },
     ])
     expect('hash' in (items[1] ?? {})).toBe(false)
+  })
+
+  it('gives each item the terms of the asset, with the file names of its paths', () => {
+    const items = assetItems(
+      model({
+        assets: [asset('a_5f0e1d2c-aaaa', [{ id: 'c_0', type: IMAGE, enabled: true, fields: {} }]), asset('a_2')],
+      }),
+      { 'a_5f0e1d2c-aaaa': ['art/rings/ring.png'] },
+    )
+    expect(items[0]?.terms).toEqual(['ring', 'Image', 'a_5f0e1d2c-aaaa', 'ring.png'])
+    expect(items[1]?.terms).toEqual(['Asset', 'a_2'])
   })
 
   it('gives no item for a model with no asset', () => {
