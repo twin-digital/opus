@@ -582,7 +582,7 @@ await tasks.close()
   - A name has no value: `The secret "<name>" is not in the secret store.`
   - A value is not usable: `The secret "<name>" has no usable value.` A usable value is a well-formed string of 8 or more characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029.
   - The reader rejects: the text of the error. A `SecretStoreError` holds the path of the store file and no value.
-- The parent makes one guard for each process that it starts. The guard holds each value that the process got, also a value of an earlier task and an old value. For each value it checks the exact text, the URL-encoded text, and the JSON-escaped text. When two names have one value, a hit names the first name in the sorted order.
+- The parent makes one guard for each process that it starts. The guard holds each value that the process got, also a value of an earlier task and an old value. For each value it checks the exact text, the URL-encoded text, the JSON-escaped text, and the text of `util.inspect` with no quotes. When two names have one value, a hit names the first name in the sorted order.
 - The guard checks each message of the process before anything else:
   - `done` with `result`: a key, a string, or the decimal text of a number that holds a value gives the outcome `{ error: SECRET_REFUSAL(name) }`. The text is `The task result holds the value of the secret "<name>". The result is refused.` The check does not recurse.
   - `done` with `error`, and `progress`: the parent replaces each value with `[secret <name>]`. A progress message that is not a string goes through `String`.
