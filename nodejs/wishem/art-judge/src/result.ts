@@ -5,6 +5,7 @@ import type { PartS } from './absolute.js'
 import { totalS } from './absolute.js'
 import type { HResult } from './measure.js'
 import type { Comparison } from './pairwise.js'
+import type { ResultPin } from './pin.js'
 import type { Image } from './png.js'
 import { writePng } from './png.js'
 
@@ -14,6 +15,7 @@ import { writePng } from './png.js'
 export interface JudgeResult {
   judgeVersion: string
   input: { set: string[]; manifest: string; brief: string; sha256: Record<string, string> }
+  pin: ResultPin | null
   ignored: string[]
   slots: HResult['slots']
   set: HResult['set']
@@ -30,6 +32,7 @@ export const buildResult = ({
   input,
   ignored,
   h,
+  pin = null,
   s = null,
   pairwise = null,
 }: {
@@ -37,11 +40,13 @@ export const buildResult = ({
   input: JudgeResult['input']
   ignored: string[]
   h: HResult
+  pin?: ResultPin | null
   s?: PartS | null
   pairwise?: { rating: number | null; comparisons: Comparison[]; errors: string[] } | null
 }): JudgeResult => ({
   judgeVersion,
   input: { set: input.set, manifest: input.manifest, brief: input.brief, sha256: input.sha256 },
+  pin: pin === null ? null : { trial: pin.trial, tag: pin.tag, commit: pin.commit, sha256: pin.sha256 },
   ignored,
   slots: h.slots,
   set: h.set,

@@ -3347,6 +3347,9 @@ importers:
 
   nodejs/wishem/art-judge:
     dependencies:
+      '@thrashplay/wishem-trial-game':
+        specifier: workspace:*
+        version: link:../trial-game
       fast-png:
         specifier: 'catalog:'
         version: 8.0.0

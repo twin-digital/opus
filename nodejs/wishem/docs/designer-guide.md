@@ -228,6 +228,17 @@ The tab `Problems` shows the number of errors and the number of warnings after i
 
 When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. A failed task of a workbench step also shows in the tab `Problems`, as one error row with the message `The task of the workbench script <script> failed: <error>`. The row goes away when the task has a new result. The problems of the workbench model files show in the terminal only.
 
+A problem in a view of the product shows in the tab `Problems` too, with no error overlay on the page. The file of a row is the name in the views folder, for example `Count.tsx`. These rows show:
+
+- A file in the views folder that Wishem refuses, for example a symbolic link (`Warning`). The terminal line does not change.
+- A view file or a sidecar with a syntax error (`Error`, with the line and the column). The stage shows `The view <file> cannot be drawn.` in the place of the view, and the other views draw.
+- A sidecar whose `props` is not a map (`Error`). The stage shows `The views of the product are not correct.`
+- A sidecar that names a component type that the product does not have (`Error`): `the sidecar <file> names the component type <ID>, which does not exist.` The other views draw.
+- A view file that throws when it loads (`Error`): `The view file cannot be loaded: <error>`. The row shows after the next load of the page.
+- A view that throws when it draws (`Error`, with the thing `View <name> · <component type>`). The row stays while the error box shows.
+
+Save a correct file, and the row goes away. A view that threw draws again with no action. After a view file that threw when it loaded, the page loads again by itself.
+
 ## The component type panel
 
 The component type panel shows one component type of your product. To open it, select an entity in the product panel. Then press the name of a component type in the inspector. The panel shows in the place of the product panel. Press `Back to the product panel` to close it. The product panel keeps its selection.
@@ -255,16 +266,18 @@ A change of the text sends nothing. While a wish of the panel runs, the box show
 
 ## Add images to your product
 
-You add PNG files to your product with an import. Use one of these two ways:
+You add PNG, JPEG, and WebP files to your product with an import. Use one of these two ways:
 
 - Drag the files from your file manager and drop them on the page of the workbench.
-- Press `Import PNG` in the assets section and select the files.
+- Press `Import images` in the assets section and select the files.
 
-An import needs a component type for PNG images. A new project has the type `Image` for PNG images. In a product without a type for PNG images, each file shows this result:
+An import needs a component type for images. A new project has the type `Image`. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
 
 ```
-The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
+The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.
 ```
+
+When the `bytes` fields of your product do not accept the media type of a file, the file shows `The product imports only <list> files.` The list holds the media types that your product accepts, for example `image/png` or `image/png and image/webp`. A file of a different type, such as a GIF file, shows this result with the list of the types that your product accepts. A file that is not a PNG, JPEG, or WebP image, or that is too large, shows `The file is not a PNG, JPEG, or WebP image, or the image is too large.`
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
@@ -272,17 +285,17 @@ Select an asset in the assets section to see and change it. The inspector shows 
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
-Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
+Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.<extension>` in your product model folder. The extension is `png`, `jpg`, or `webp`, as the bytes give it. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
 
 A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires. The list shows the last 8 items. With more than 8 items, a line above the list shows a count text such as `8 of 20 shown` and the button `Show all 20`. Press the button to see each item. Then press `Show the last 8` to see the last 8 items again.
 
 A field of the type `image-list` shows its images as a numbered list. Each item has a thumbnail, the asset that made the image (its name and short ID, or `no candidate`), and its notes as pairs of a name and a value (or `no notes`). The notes are in the order of their names. The list shows the last 8 images, and each image keeps its number. With more than 8 images, a line above the list shows a count text such as `8 of 20 shown` and the button `Show all 20`. Press the button to see each image. Then press `Show the last 8` to see the last 8 images again. The row shows `no value` when the field has no value, and `empty list` when the list has no item. Press `Clear` to remove the value of the field. The panel does not add, remove, or edit an item. The agent and the scripts of your product set the list.
 
-To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new PNG over its file in `assets/`. The thumbnail changes with no reload.
+To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new image over its file in `assets/`. The thumbnail changes with no reload.
 
 Limits:
 
-- Wishem imports only PNG files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
+- Wishem imports only PNG, JPEG, and WebP files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
 - The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
