@@ -13,8 +13,9 @@ process.env.WISHEM_STATE_DIR = DRAIN_STATE
 process.env.WISHEM_PROJECTS_DIR = join(DRAIN_STATE, 'projects')
 const PROC = resolve(mkdtempSync(join(DRAIN_STATE, 'proc-')))
 process.env.WISHEM_PROC_DIR = PROC
-const { decide, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } =
+const { decide, defaultDeps, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } =
   await import('./lead-slot-hook.mjs')
+const { appendEventTo } = await import('./work-events.mjs')
 const drainLib = await import('./drain-lib.mjs')
 const { drainCard } = await import('./drain-status.mjs')
 
@@ -26,23 +27,28 @@ const NOW = new Date('2026-12-11T09:00:00.000Z')
 const lib =
   (over = {}) =>
   () => ({
-    scanAgents: () => ({ agents: [] }),
-    slotView: () => ({ work: [] }),
     softCaps: () => ({ implementers: 2 }),
     ...over,
   })
-const deps = (state, over = {}) => ({ state, lib: lib(), now: () => NOW, notify: () => {}, ...over })
+const deps = (state, over = {}) => ({ state, claims: () => [], lib: lib(), now: () => NOW, notify: () => {}, ...over })
 const read = (state, file) => (existsSync(join(state, file)) ? readFileSync(join(state, file), 'utf8') : '')
 const rows = (state) => read(state, 'hook-faults.csv').split('\n').filter(Boolean)
 
-test('freeSlots takes slotView as an input and uses the lower cap', () => {
-  const slotView = () => ({ work: [1] })
-  assert.deepEqual(freeSlots({ agents: [], caps: { implementers: 5 }, soft: { implementers: 3 }, slotView }), {
+const claim = (id, slot, parent = null) => ({ id, slot, parent })
+const claimsOf = (work, fable = 0, other = 0) => [
+  ...Array.from({ length: work }, (_, i) => claim(`w${i}`, 'implementation')),
+  ...Array.from({ length: fable }, (_, i) => claim(`f${i}`, 'fable')),
+  ...Array.from({ length: other }, (_, i) => claim(`o${i}`, 'none')),
+]
+
+test('freeSlots takes the claims as an input and uses the lower cap', () => {
+  const claims = claimsOf(1)
+  assert.deepEqual(freeSlots({ caps: { implementers: 5 }, soft: { implementers: 3 }, claims }), {
     free: 2,
     limit: 3,
     used: 1,
   })
-  assert.equal(freeSlots({ agents: [], caps: {}, soft: {}, slotView }), null)
+  assert.equal(freeSlots({ caps: {}, soft: {}, claims }), null)
 })
 
 test('stopLine, throttled, and decide', () => {
@@ -83,8 +89,8 @@ test('a second stop passes with no fault row', async () => {
 
 test('no free slot gives no block and no row', async () => {
   const state = fresh()
-  const full = lib({ slotView: () => ({ work: [1, 2] }) })
-  assert.equal(await hook({}, deps(state, { lib: full })), null)
+  const full = { claims: () => claimsOf(2) }
+  assert.equal(await hook({}, deps(state, full)), null)
   assert.equal(rows(state).length, 0)
   assert.equal(read(state, 'lead-stops.csv'), '')
 })
@@ -133,10 +139,7 @@ test('a second stop with the stop-ping file calls notify; a first stop does not'
 test('the script blocks with the stub agents-lib of the state folder', () => {
   const state = fresh()
   mkdirSync(join(state, 'tools'))
-  writeFileSync(
-    join(state, 'tools/agents-lib.mjs'),
-    'export const scanAgents=()=>({agents:[]});export const slotView=()=>({work:[]});export const softCaps=()=>({implementers:2})',
-  )
+  writeFileSync(join(state, 'tools/agents-lib.mjs'), 'export const softCaps=()=>({implementers:2})')
   const result = run(state, 'lead-slot-hook.mjs', [], '{}')
   assert.equal(result.code, 0, result.err)
   const out = JSON.parse(result.out)
@@ -147,17 +150,12 @@ test('the script blocks with the stub agents-lib of the state folder', () => {
 
 const limitsWith = (state, caps) =>
   writeFileSync(join(state, 'control/limits.json'), JSON.stringify({ caps, pace: {} }))
-const agentsOf = (work, fable, other) => ({
-  work: Array(work).fill(1),
-  fable: Array(fable).fill(1),
-  other: Array(other).fill(1),
-})
 
 test('free implementer slots and a full total give no block and no row', async () => {
   const state = fresh()
   limitsWith(state, { implementers: 4, total: 6, fableSlots: 2 })
-  const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => agentsOf(3, 2, 1) })
-  assert.equal(await hook({}, deps(state, { lib: full })), null)
+  const full = { lib: lib({ softCaps: () => ({ implementers: 4 }) }), claims: () => claimsOf(3, 2, 1) }
+  assert.equal(await hook({}, deps(state, full)), null)
   assert.equal(rows(state).length, 0)
   assert.equal(read(state, 'lead-stops.csv'), '')
 })
@@ -165,8 +163,8 @@ test('free implementer slots and a full total give no block and no row', async (
 test('free implementer slots and room in the total block', async () => {
   const state = fresh()
   limitsWith(state, { implementers: 4, total: 7, fableSlots: 2 })
-  const room = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => agentsOf(3, 2, 1) })
-  const out = await hook({}, deps(state, { lib: room }))
+  const room = { lib: lib({ softCaps: () => ({ implementers: 4 }) }), claims: () => claimsOf(3, 2, 1) }
+  const out = await hook({}, deps(state, room))
   assert.equal(out.decision, 'block')
   assert.ok(out.reason.startsWith('1 implementation slot(s) are free (3 of 4'))
 })
@@ -174,30 +172,41 @@ test('free implementer slots and room in the total block', async () => {
 test('a free Fable slot and a full total give no block', async () => {
   const state = fresh()
   limitsWith(state, { implementers: 4, total: 6, fableSlots: 2 })
-  const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => agentsOf(4, 1, 1) })
-  assert.equal(await hook({}, deps(state, { lib: full })), null)
+  const full = { lib: lib({ softCaps: () => ({ implementers: 4 }) }), claims: () => claimsOf(4, 1, 1) }
+  assert.equal(await hook({}, deps(state, full)), null)
   assert.equal(rows(state).length, 0)
 })
 
 test('the total room limits the free count', () => {
-  const slotView = () => agentsOf(1, 1, 1)
-  const slots = freeSlots({ agents: [], caps: { implementers: 4, total: 5 }, soft: {}, slotView })
+  const claims = claimsOf(1, 1, 1)
+  const slots = freeSlots({ caps: { implementers: 4, total: 5 }, soft: {}, claims })
   assert.equal(slots.free, 2)
-  assert.equal(freeSlots({ agents: [], caps: { implementers: 4, total: 3 }, soft: {}, slotView }).free, 0)
+  assert.equal(freeSlots({ caps: { implementers: 4, total: 3 }, soft: {}, claims }).free, 0)
+})
+
+const sublead = (id, children) => [
+  claim(id, 'implementation'),
+  ...Array.from({ length: children }, (_, i) => claim(`${id}-k${i}`, 'none', id)),
+]
+
+test('the implementers of a sublead count as one slot group and each child counts in the total', async () => {
+  const claims = [...sublead('s1', 2), ...sublead('s2', 3)]
+  assert.deepEqual(freeSlots({ caps: { implementers: 4 }, soft: { implementers: 4 }, claims }), {
+    free: 2,
+    limit: 4,
+    used: 2,
+  })
+  assert.equal(freeSlots({ caps: { implementers: 4, total: 9 }, soft: { implementers: 4 }, claims }).free, 2)
+  assert.equal(freeSlots({ caps: { implementers: 4, total: 8 }, soft: { implementers: 4 }, claims }).free, 1)
+  assert.equal(freeSlots({ caps: { implementers: 4, total: 7 }, soft: { implementers: 4 }, claims }).free, 0)
 })
 
 test('the children of a sublead count in the total', async () => {
   const state = fresh()
   limitsWith(state, { implementers: 4, total: 7 })
-  const sub = { children: [1] }
-  const view = { work: [sub, sub, sub], fable: [], other: [1] }
-  assert.equal(
-    freeSlots({ agents: [], caps: { implementers: 4, total: 7 }, soft: { implementers: 4 }, slotView: () => view })
-      .free,
-    0,
-  )
-  const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => view })
-  assert.equal(await hook({}, deps(state, { lib: full })), null)
+  const claims = [...sublead('s1', 1), ...sublead('s2', 1), ...sublead('s3', 1), claim('o1', 'none')]
+  const full = { lib: lib({ softCaps: () => ({ implementers: 4 }) }), claims: () => claims }
+  assert.equal(await hook({}, deps(state, full)), null)
   assert.equal(rows(state).length, 0)
 })
 
@@ -403,8 +412,8 @@ test('hook: an empty released list passes with the row passed and no error line'
 
 test('hook: a stop after a block with no free slot reads no file and writes no row', async () => {
   const state = fresh()
-  const full = lib({ slotView: () => ({ work: [1, 2] }) })
-  assert.equal(await hook(ACTIVE, later(state, { lib: full })), null)
+  const full = { claims: () => claimsOf(2) }
+  assert.equal(await hook(ACTIVE, later(state, full)), null)
   assert.equal(read(state, 'lead-stops.csv'), '')
   assert.equal(read(state, 'control/hook-errors.log'), '')
 })
@@ -495,4 +504,32 @@ test('drain: a drain that does not apply (dead process) leaves the stop as befor
   } finally {
     stopDrain()
   }
+})
+
+test('the default claims count the live claims of the slot record of the work folder', async () => {
+  const state = fresh()
+  limitsWith(state, { implementers: 5, total: 9 })
+  const work = join(state, 'work')
+  const old = new Date(Date.now() - 60 * 60 * 1000)
+  const log = (session, id) => {
+    const dir = join(DRAIN_STATE, 'projects', 'p', session, 'subagents')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, `agent-${id}.jsonl`), '{"message":{"stop_reason":"tool_use"}}\n')
+  }
+  const dispatch = (agent, slot, session, now = new Date(), parent = null) =>
+    appendEventTo(work, { ev: 'dispatched', issue: 1, agent, slot, parent, session, by: 'test' }, now)
+  dispatch('lead', 'none', 'S1')
+  dispatch('a1', 'implementation', 'S1', new Date(), 'lead')
+  dispatch('a2', 'implementation', 'S1', new Date(), 'lead')
+  appendEventTo(work, { ev: 'returned', agent: 'a2', by: 'test' })
+  dispatch('a3', 'implementation', 'S0', old, 'lead')
+  log('S0', 'a3')
+  dispatch('a4', 'implementation', 'S1', old, 'lead')
+  dispatch('a5', 'implementation', 'S1', old, 'lead')
+  log('S1', 'a5')
+  const out = await hook(
+    {},
+    { ...defaultDeps(state), lib: lib({ softCaps: () => ({ implementers: 5 }) }), now: () => NOW },
+  )
+  assert.match(out.reason, /^3 implementation slot\(s\) are free \(2 of 5 in use/)
 })

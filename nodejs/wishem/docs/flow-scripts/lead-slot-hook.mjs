@@ -6,12 +6,13 @@
 // A passed stop sends a Pushover notice through notify.mjs only while the file control/stop-ping exists.
 // It does nothing while the last pace check is above pace.slotDownAbove.
 // A fault of the hook or of the line check never blocks: it goes to control/hook-errors.log. The file control/hook-off or control/hold makes it do nothing.
-// It loads tools/agents-lib.mjs of the state folder at run time.
+// It reads the claims of the slot record (capacity.mjs) and loads softCaps of tools/agents-lib.mjs of the state folder at run time.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { briefHead } from './brief-head.mjs'
+import { capacity, currentSession, liveClaims, openClaims } from './capacity.mjs'
 import { applies, drainCard, drainStatus } from './drain-status.mjs'
 import { endedSession, readDrain, writeDrain } from './drain-lib.mjs'
 import { appendFault } from './hook-faults.mjs'
@@ -20,20 +21,17 @@ import { STATE_DIR } from './state-dir.mjs'
 
 /**
  * The free implementation slots: `{ free, limit, used }`, or null when no cap is known.
- * The total of caps.total (implementer, Fable, and other agents) limits `free`.
+ * `claims` are the live claims of the slot record. The children of a sublead have the slot `none`: the sublead holds the one
+ * implementation slot, and each child counts only in the total. The total of caps.total limits `free`.
  */
-export const freeSlots = ({ agents, caps, soft, slotView }) => {
+export const freeSlots = ({ caps, soft, claims }) => {
   const hard = caps?.implementers ?? null,
     low = soft?.implementers ?? null
   const limit = hard != null && low != null ? Math.min(hard, low) : (low ?? hard)
   if (limit == null) return null
-  const view = slotView(agents)
-  const used = view.work.length
-  const inTotal = [...view.work, ...(view.fable ?? []), ...(view.other ?? [])].reduce(
-    (n, agent) => n + 1 + (agent.children?.length ?? 0),
-    0,
-  )
-  const room = caps?.total != null ? Math.max(0, caps.total - inTotal) : Infinity
+  const counts = capacity({ caps: caps ?? {} }, claims)
+  const used = counts.implementation.held
+  const room = caps?.total != null ? Math.max(0, caps.total - counts.total.held) : Infinity
   return { free: Math.min(Math.max(0, limit - used), room), limit, used }
 }
 
@@ -135,9 +133,10 @@ const logError = (state, now, error) => {
   } catch {}
 }
 
-/** The default dependencies: the state folder, the library of the state folder, the clock, and the notice. */
+/** The default dependencies: the state folder, the live claims, the library of the state folder, the clock, and the notice. */
 export const defaultDeps = (state = STATE_DIR) => ({
   state,
+  claims: () => liveClaims(openClaims(join(state, 'work')), { current: currentSession(join(state, 'work')) }),
   lib: () => import(pathToFileURL(join(state, 'tools', 'agents-lib.mjs')).href),
   now: () => new Date(),
   notify: (text, title) =>
@@ -166,12 +165,10 @@ export const hook = async (input, deps = defaultDeps()) => {
     const drained = drainStep(input)
     if (drained !== undefined) return drained
     const { caps, pace } = JSON.parse(readFileSync(join(state, 'control', 'limits.json'), 'utf8'))
-    const { scanAgents, slotView, softCaps } = await deps.lib()
+    const { softCaps } = await deps.lib()
     const soft = softCaps()
     if (throttled(soft, pace)) return null
-    const { agents, error } = scanAgents()
-    if (error) throw new Error(error)
-    const slots = freeSlots({ agents, caps, soft, slotView })
+    const slots = freeSlots({ caps, soft, claims: deps.claims() })
     const lines = input?.stop_hook_active && slots && slots.free > 0 ? checkLines(state, deps.now()) : null
     const out = decide(input, slots, lines)
     const result =
