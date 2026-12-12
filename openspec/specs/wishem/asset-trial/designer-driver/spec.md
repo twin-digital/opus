@@ -74,12 +74,17 @@ Each command other than `open` SHALL find the session from `--project <folder>`,
 
 ### Requirement: Wait-reply prints the reply of the agent
 
-`wishem-driver wait-reply [--timeout <s>]` SHALL wait until the in-app agent is not busy at 4 polls in a row, 1 second apart, then print the text of the last turn of the conversation and the line `wait-reply: <n> s`, and end with exit code 0. The default limit SHALL be 900 seconds.
+`wishem-driver wait-reply [--timeout <s>]` SHALL wait until the in-app agent is not busy at 4 polls in a row, 1 second apart, then print the text of the last turn of the conversation and the line `wait-reply: <n> s`, and end with exit code 0. The default limit SHALL be 900 seconds. When a question waits for an answer (the dock shows the text `Wishem waits for your answer`), the command SHALL return at once, print the text of the question, the line `buttons: <names>` with the names of its buttons, and the line `wait-reply: question`, and end with exit code 3. After `click` answers the question, the next `wait-reply` SHALL wait for the same wish.
 
 #### Scenario: The reply of a fake agent
 
 - **WHEN** the fake agent replies "The script Count adds 10 to the count at each tick." and an agent runs `wait-reply`
 - **THEN** the output holds that sentence and ends with the line `wait-reply: <n> s`, and the exit code is 0
+
+#### Scenario: A question of a package
+
+- **WHEN** the agent asks to add a package and an agent runs `wait-reply`
+- **THEN** the command returns at once, prints the question, `buttons: Allow, Deny`, and `wait-reply: question`, ends with exit code 3, and adds no line to the wish log
 
 #### Scenario: The limit
 
@@ -88,7 +93,7 @@ Each command other than `open` SHALL find the session from `--project <folder>`,
 
 ### Requirement: Each wish goes to the wish log
 
-The driver SHALL add one JSON line to `<project>/.wishem/driver/wishes.jsonl` for each reply that `wait-reply` prints, with the time, the text of the wish, the seconds of work, the seconds that a question waited for the person (`waitedSeconds`), whether the limit stopped the wait, and the reply. The seconds of work SHALL NOT include the time that a question waited.
+The driver SHALL add one JSON line to `<project>/.wishem/driver/wishes.jsonl` for each reply that `wait-reply` prints, and no line for a question. The line of a wish with a question holds the work time and the wait time of all calls of that wish. The line has the time, the text of the wish, the seconds of work, the seconds that a question waited for the person (`waitedSeconds`), whether the limit stopped the wait, and the reply. The seconds of work SHALL NOT include the time from the return of a question to the next call of `wait-reply`.
 
 #### Scenario: One wish
 
