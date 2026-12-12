@@ -20,7 +20,7 @@ Read: design.md "Context", D5, "Failure Modes", "Tests and fixtures"; spec `wish
 
 Files: `state.mjs`, `state.test.mjs`
 
-- [ ] 2.1 In `state.test.mjs`, make the fake `gh` answer the path `orgs/twin-digital/projectsV2/6/items` (pages of items with `content` and `fields`), and refuse a `project` or `graphql` call. Add the tests of design.md "Tests and fixtures" for `state.test.mjs`, and change the test of the refused read to the REST text. Show the failing run.
+- [ ] 2.1 In `state.test.mjs`, make the fake `gh` answer the path `orgs/twin-digital/projectsV2/6/items` (pages of items with `content` and `fields`), and refuse a `project` or `graphql` call. Add the tests of design.md "Tests and fixtures" for `state.test.mjs`, and change the test of the refused read to the REST text. Give the `spawnSync` of `state()` (`state.test.mjs:93`) `timeout: 30_000`, assert that `result.error` is undefined, and give each test `{ timeout: 60_000 }`. Show the failing run.
 - [ ] 2.2 Change the board section of `state.mjs` (D5), with no new import. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/state.test.mjs`, 5 runs in one call, and the 5 runs pass.
 
 ## Task 3: ui-sweep, rate-limit, the guard test, and the last documents

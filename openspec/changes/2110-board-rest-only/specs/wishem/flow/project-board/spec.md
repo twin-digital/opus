@@ -59,7 +59,7 @@ Each read and each write of the project board by `board.mjs`, `ui-sweep.mjs`, an
 
 ### Requirement: board.mjs refuses a bad argument
 
-`board.mjs` SHALL refuse an argument that is not `add`, an issue number, or `<issue>=<status>` with a known status, with the usage line on stderr and exit code 2, before any GitHub call. An item ID (for example `PVTI_x=done` or `320528783=done`) is not an issue number when it is not a positive integer below 1000000.
+`board.mjs` SHALL refuse an argument list that is not `add <issue>...` or `<issue>=<status>...` with a known status (a bare issue with no `add`, a mix of the two forms, and each other argument are refused), with the usage line on stderr and exit code 2, before any GitHub call. An item ID (for example `PVTI_x=done` or `320528783=done`) is not an issue number when it is not a positive integer below 1000000.
 
 #### Scenario: An item ID
 

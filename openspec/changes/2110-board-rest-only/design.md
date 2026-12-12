@@ -35,7 +35,7 @@ The 422 answer is the idempotent path: the POST is safe to repeat, and an add ne
 
 - `add <issue>...`: for each issue, `addIssue`. Lines: `#<n> added <id> todo` or `#<n> on the board <id>`.
 - `<issue>=<status>...`: for each pair, `findItem`; when undefined, `addIssue`; then `setStatus`. Line: `#<n> <status>`.
-- An issue is `<n>` or `#<n>`, with `n` a positive integer below 1000000. A status is `todo`, `progress`, `blocked`, or `done`. Each argument is checked before the first GitHub call. A bad argument, no argument, or `add` with no issue gives `usage: node board.mjs add <issue>... | node board.mjs <issue>=<todo|progress|blocked|done>...` on stderr and exit code 2.
+- An issue is `<n>` or `#<n>`, with `n` a positive integer below 1000000. A status is `todo`, `progress`, `blocked`, or `done`. Each argument is checked before the first GitHub call. A bad argument, no argument, `add` with no issue, a bare issue with no `add` (`2110`), or a mix of the two forms (`add 1 2=done`) gives `usage: node board.mjs add <issue>... | node board.mjs <issue>=<todo|progress|blocked|done>...` on stderr and exit code 2.
 - A fault for one issue gives `#<n> failed: <first line of error.stderr or error.message>`. The run goes on, and the exit code is 1.
 
 `readItems` and its GraphQL query are removed. The header comment names the two forms.
@@ -120,13 +120,15 @@ No package changes. `nodejs/wishem/docs/` is in no package. The change has one e
 
 No open `Bug` issue of `app:wishem` touches `board.mjs`, `state.mjs`, or `rate-limit.mjs`.
 
+Open Bug #2117 touches `ui-sweep.mjs` (the parse of the failing spec names), not `fileBug`. This change does not fix it and does not touch that code.
+
 ## The test guide
 
 Results are the results after the change. Run from the root of the worktree with `GH_ORG=twin-digital`.
 
 1. Run `node nodejs/wishem/docs/flow-scripts/state.mjs` (with `WISHEM_STATE_DIR` of the lead). Result: the section "Project items that are not Todo and not Done" has the same lines as `gh api --paginate -X GET 'orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=451429469' --jq '.[] | select(([.fields[] | select(.id == 451429469) | .value.name.raw] | first) as $s | $s == "In Progress" or $s == "Blocked") | .content.number'` (the same numbers; `In Progress` first).
-2. Run `node nodejs/wishem/docs/flow-scripts/board.mjs add 2110`. Result: `#2110 on the board <id>`, exit code 0, and the status of #2110 is not changed.
-3. Run `node nodejs/wishem/docs/flow-scripts/board.mjs 2110=progress`. Result: `#2110 progress`, exit code 0.
+2. Read the status of #2110 with `gh api 'orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=451429469&q=2110' --jq '.[] | select(.content.number == 2110) | ([.fields[] | select(.id == 451429469) | .value.name.raw] | first)'`. Then run `node nodejs/wishem/docs/flow-scripts/board.mjs add 2110` and read the status again. Result: `#2110 on the board <id>`, exit code 0, and the two status values are the same.
+3. Run `node nodejs/wishem/docs/flow-scripts/board.mjs 2110=progress`. Then read the status of #2110 with the command of step 2. Result: `#2110 progress`, exit code 0, and the status read is `In Progress`.
 4. Run `node nodejs/wishem/docs/flow-scripts/board.mjs PVTI_x=done`. Result: the usage line, exit code 2.
 
 ## Tests and fixtures
@@ -134,10 +136,10 @@ Results are the results after the change. Run from the root of the worktree with
 All tests use `node --test` and a fake `gh`. No test calls GitHub.
 
 - `board-rest.test.mjs`: `findItem` keeps only the item of the number and of `twin-digital/opus` (fixture with a pull request item, an item of another repository, and two pages); undefined for no match. `addIssue`: POST body, then the `Todo` PATCH; 422 gives `findItem` and no PATCH; 422 with no item throws; another error goes up. `setStatus`: PATCH body; an unknown status throws with no call.
-- `board.test.mjs`: the forms of D2 and their lines; an issue with no item is added and then set; each bad argument gives exit 2 and no call; one fault of two issues gives exit 1; no call has `graphql` or `project`.
+- `board.test.mjs`: the forms of D2 and their lines; an issue with no item is added and then set; each bad argument gives exit 2 and no call (including `2110` and `add 1 2=done`); one fault of two issues gives exit 1; no call has `graphql` or `project`.
 - `ui-sweep.test.mjs`: the board add is a POST to `ITEMS_PATH`; a failed add gives the `UI-SWEEP: board add failed` line, and the issue number is kept.
 - `rate-limit.test.mjs`: `unknown owner type` is not a refusal; a refused `projectsV2` REST call names the REST limit.
 - `state.test.mjs`: the fake `gh` answers the `orgs/.../projectsV2/6/items` path; the lines of the spec scenario "Two statuses"; a refused read; no call has `project` or `graphql` as its first argument.
 - `no-gh-project.test.mjs`: D6.
 
-**Margins and repeat runs.** Each test runs in less than 2 s. No test starts a process that stays, has a timer, or reads the real state folder. Run each new or changed test file 5 times in one `heavy.mjs` call, and the 5 runs pass.
+**Margins and repeat runs.** Each test runs in less than 2 s. No test starts a process that stays, has a timer, or reads the real state folder. `state.test.mjs` starts `state.mjs` and the fake `gh` as child processes. Each `spawnSync` of the helper `state()` has `timeout: 30_000` (expected under 2 s), and the test asserts that `result.error` is undefined. Each test of `state.test.mjs` has `{ timeout: 60_000 }`. Run each new or changed test file 5 times in one `heavy.mjs` call, and the 5 runs pass.
