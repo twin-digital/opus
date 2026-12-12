@@ -46,15 +46,13 @@ import {
 } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
-import { heavySlotCount, loadLimits, limitsFile, testWorkerCount } from './limits.mjs'
+import { heavySlotCount, loadLimits, limitsFile, slotLockNames, testWorkerCount } from './limits.mjs'
 import { STATE_DIR as STATE } from './state-dir.mjs'
 
 const LOG = join(STATE, 'heavy-log.csv')
 const TURBO_FILE = join(STATE, 'turbo-concurrency')
 const LOCK_DIR = process.env.WISHEM_LOCK_DIR || '/tmp'
-export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-heavy-3.lock', 'wishem-heavy-4.lock'].map(
-  (name) => join(LOCK_DIR, name),
-)
+export const ALL_SLOTS = slotLockNames().map((name) => join(LOCK_DIR, name))
 const BUSY = 201
 export const QUEUE_WAIT_MS = 100_000
 const WAIT_OVERRIDE = Number(process.env.WISHEM_HEAVY_WAIT_MS)

@@ -12,6 +12,9 @@ export const DEFAULT_LIMITS = {
   gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
 }
 export const MAX_HEAVY_SLOTS = 10
+/** The lock file names of the heavy slots: slot 1 has no number, slot N has `-N`. */
+export const slotLockNames = (count = MAX_HEAVY_SLOTS) =>
+  Array.from({ length: count }, (_, i) => (i === 0 ? 'wishem-heavy.lock' : `wishem-heavy-${i + 1}.lock`))
 export const limitsFile = (stateDir = STATE_DIR) => join(stateDir, 'control', 'limits.json')
 
 const count = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
