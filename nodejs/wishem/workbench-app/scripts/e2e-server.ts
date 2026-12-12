@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --view-problems] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -106,11 +106,13 @@
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
+// With `--view-problems`, the workbench mounts a copy of the sample product (as `--run`) from the folders
+// `.e2e-view-problems-{product,scripts,views,model}/`. Each start makes them again, and the server removes them when it stops.
 // With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
 // in `.e2e-scripts-model/`.
 // Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `view-problems`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -156,6 +158,7 @@ const { values } = parseArgs({
     'session-errors': { type: 'boolean' },
     secrets: { type: 'boolean' },
     'project-views': { type: 'boolean' },
+    'view-problems': { type: 'boolean' },
     tasks: { type: 'boolean' },
     'tasks-root': { type: 'string' },
     'tasks-fixture': { type: 'string' },
@@ -191,6 +194,7 @@ const withPackages = values.packages === true || withSessionErrors
 const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
+const withViewProblems = values['view-problems'] === true
 const withTasks = values.tasks === true
 const withTaskWish = values['task-wish'] === true
 const withNames = values.names === true
@@ -221,7 +225,7 @@ const withProductAdapter = withWishBox || withTypePanel || withStageFit
  * The modes that run the adapter of the wish box with its routes.
  */
 const withWishAdapter = withProductAdapter || withTaskWish || withInputMapFixture
-const withRun = values.run === true || withStageSend || withRefsWrite
+const withRun = values.run === true || withStageSend || withRefsWrite || withViewProblems
 const withProductCode =
   withRun ||
   withBytes ||
@@ -326,6 +330,13 @@ const problemsFolders = {
   model: withProblems ? owned(await mkdtemp(resolve(root, '.e2e-problems-model-'))) : '',
   product: withProblems ? owned(await mkdtemp(resolve(root, '.e2e-problems-product-'))) : '',
 }
+// The folders of `--view-problems`: made again at each start, removed at the stop.
+const viewProblemsFolders = {
+  model: withViewProblems ? owned(resolve(root, '.e2e-view-problems-model')) : '',
+  product: withViewProblems ? owned(resolve(root, '.e2e-view-problems-product')) : '',
+  scripts: withViewProblems ? owned(resolve(root, '.e2e-view-problems-scripts')) : '',
+  views: withViewProblems ? owned(resolve(root, '.e2e-view-problems-views')) : '',
+}
 const imageListFolders = {
   model: withImageList ? owned(await mkdtemp(resolve(root, '.e2e-image-list-model-'))) : '',
   product: withImageList ? owned(await mkdtemp(resolve(root, '.e2e-image-list-product-'))) : '',
@@ -395,6 +406,7 @@ const copy = resolve(
   : withNames ? namesFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
+  : withViewProblems ? viewProblemsFolders.model
   : withSecrets ? '.e2e-secrets-model'
   : withWishAdapter ? adapterFolders.model
   : withAssetList ? assetListFolders.model
@@ -419,6 +431,7 @@ const productCopy =
   : withWishAdapter ? adapterFolders.product
   : withAssetList ? assetListFolders.product
   : withProblems ? problemsFolders.product
+  : withViewProblems ? viewProblemsFolders.product
   : withImageList ? imageListFolders.product
   : withAgentRing ? owned(await mkdtemp(resolve(root, '.e2e-agent-ring-product-')))
   : withWriteTools ? owned(await mkdtemp(resolve(root, '.e2e-write-tools-product-')))
@@ -441,6 +454,7 @@ const viewsCopy = resolve(
   root,
   withPackageProject ? projectFolders.views
   : withWishAdapter ? adapterFolders.views
+  : withViewProblems ? viewProblemsFolders.views
   : withStageSend ? '.e2e-stage-views'
   : withWriteTools ? writeToolsViews
   : withAgentRing ? '.e2e-agent-ring-views'
@@ -454,6 +468,7 @@ const scriptsCopy = resolve(
   withAgentPackages ? resolve(agentPackagesFolders.project, 'product', 'scripts')
   : withPackages ? packagesFolders.scripts
   : withWishAdapter ? adapterFolders.scripts
+  : withViewProblems ? viewProblemsFolders.scripts
   : withStageSend ? '.e2e-stage-scripts'
   : withWriteTools ? writeToolsScripts
   : withAgentRing ? '.e2e-agent-ring-scripts'
@@ -469,6 +484,7 @@ const modeName =
   : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
+  : withViewProblems ? 'view-problems'
   : withSecrets ? 'secrets'
   : withAssetList ? 'asset-list'
   : withProblems ? 'problems'
@@ -513,6 +529,11 @@ const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
 
 // Overwrites files. Deletes only the folder of the workbench views, which each start makes again empty, and the two
 // folders of `--project-views`.
+if (withViewProblems) {
+  for (const folder of Object.values(viewProblemsFolders)) {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
 if (withProjectViews) {
   await rm(projectModelCopy, { recursive: true, force: true })
   await rm(projectViewsCopy, { recursive: true, force: true })
