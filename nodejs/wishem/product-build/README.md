@@ -122,7 +122,7 @@ The page shows the start control when the link is open, the part `time` has `run
 
 `pageConfig(views, outDir)` (`src/build/page-config.ts`) gives the Vite settings that build the page. It gives the virtual module `virtual:wishem-product-views`. That module holds the views table of each sidecar of the kind `react` in the folder `views`, with its view file, and no test file. A folder with no React view stops the build with `wishem: the folder <folder> holds no React view`. The build writes no source map.
 
-`pageConfig` also gives the virtual module `virtual:wishem-product-input-maps`. Its default export is the table of `collectInputMaps` for each `<Name>.input.json` of the folder `views`. The bundle holds the maps, and the page reads no map file.
+`pageConfig` also gives the virtual module `virtual:wishem-product-input-maps`. Its default export is the table of `collectInputMaps` for each `<Name>.input.json` of the folder `views` that is a regular file with a code file name (a dot file, a link, and a folder do not count). The bundle holds the maps, and the page reads no map file.
 
 ## The builder
 

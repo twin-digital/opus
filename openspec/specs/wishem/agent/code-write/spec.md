@@ -116,6 +116,11 @@ The tool SHALL send no input, and SHALL give an error result, when the target ha
 - **WHEN** the state has `scripts/Count.ts`, and a client calls `writeScript` with the name `count`
 - **THEN** the result is an error result with the text `The name count differs only in case from the script Count. Use the name Count, or a different name.`
 
+#### Scenario: A file whose suffix differs only in case
+
+- **WHEN** the state has `scripts/Count.SCRIPT.json` and no `scripts/Count.script.json`, and a client calls `writeScript` with the name `Count`
+- **THEN** the result is an error result with the text `The file scripts/Count.SCRIPT.json differs only in case from scripts/Count.script.json. Rename the file scripts/Count.SCRIPT.json to Count.script.json, or use a different name.`, and the record has no new input
+
 #### Scenario: A file on the disk that is not state
 
 - **WHEN** `Leak.ts` of the scripts folder of the product is a link, the code storage synced and did not take it, and a client calls `writeScript` with the name `Leak` and a `sidecar`

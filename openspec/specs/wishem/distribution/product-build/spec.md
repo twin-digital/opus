@@ -514,7 +514,7 @@ For each hash of `bytes.json` that no asset file of `model/assets/` holds, the b
 
 ### Requirement: The product build holds the input maps of the product
 
-With `--product-views`, the builder SHALL put each `<Name>.input.json` of the views folder into the bundle of the page. The page of the build SHALL read no input map from the disk.
+With `--product-views`, the builder SHALL put each `<Name>.input.json` of the views folder into the bundle of the page. A file counts only when it is a regular file (not a link and not a folder) and its name is a code file name of the views folder. A dot file (for example `.#Runner.input.json` or `._Runner.input.json`) does not count. The page of the build SHALL read no input map from the disk.
 
 #### Scenario: A build with an input map
 
@@ -525,6 +525,11 @@ With `--product-views`, the builder SHALL put each `<Name>.input.json` of the vi
 
 - **WHEN** the designer builds the sample product, which has no input map
 - **THEN** the build is the same as before, and the page takes no key
+
+#### Scenario: An editor lock and a link in the views folder
+
+- **WHEN** the views folder holds `Runner.input.json`, a dangling link `.#Runner.input.json`, a file `._Runner.input.json`, and a link `Linked.input.json`
+- **THEN** the builder reads only `Runner.input.json`, and no line names the other three
 
 ### Requirement: The builder refuses an input map that is not correct
 
