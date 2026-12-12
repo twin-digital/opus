@@ -17,6 +17,7 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 - Before an ack of work that is not done, add an `Open promises` line to the sheet (mail id, next step, what it waits for). Keep the sheet true at each return and at each heartbeat: remove or correct each row that `ListAgents` does not show.
 - Put independent calls in one batch. Start the agents whose results you need together in one turn.
 - End the turn with one line. Write a status of at most 10 lines only when a change merges, when a stop occurs, or when the owner asks.
+- Experiment S7 (#1770): when you have handled the events, do not end the turn. Make one foreground Bash call of `node <state>/tools/lead-wait.mjs`, with a timeout of 600000 ms. `<state>` is the state folder. The script returns when an agent that you started ends, when a `land.mjs` ends, when a mail with the priority `now` arrives, or after 570 seconds. Handle each event that it prints, and each notification that waits, together. Then call the script again. This rule replaces "One turn handles one event" and "End the turn with one line" of this section, and "One turn handles one event" of `autonomous-flow.md` ("The idle event").
 
 ## The dispatch
 
