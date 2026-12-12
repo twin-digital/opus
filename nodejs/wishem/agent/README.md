@@ -399,6 +399,27 @@ Example of a write:
 }
 ```
 
+## The edit tools
+
+`editScript` and `editView` change named parts of the code that the state has. They take `target`, `name`, `edits` (1 to 50 pairs `{ old, new }`, each `old` not empty), and the optional `sidecar`. `editScript` also takes the optional `wish` and the `secrets` of the sidecar. They take no `code`, so the call holds only the text of the edits.
+
+```json
+{ "target": "product", "name": "Count", "edits": [{ "old": "count + 1", "new": "count + 5" }] }
+```
+
+- The tool applies the edits in order. Edit `n` works on the text that the edits 1 to `n - 1` gave.
+- `old` is a plain text. The match is exact, with no change of the line ends or the white space. `old` occurs one time in that text. `new` is put in as it is, so a `$` in `new` has no special meaning.
+- The tool takes the code from the same read of the code part that the stop for a hand edit compares with. A hand edit before the read stays in the code. A hand edit during the check stops the write.
+- After the edits, the tool does what `writeScript` or `writeView` does with the new code: the refusals, the check, the stored wish rules, the sidecar rules, and the one input of the wish. The result has the same form. The name of the tool in the record of the input is `editScript` or `editView`.
+
+An edit sends no input, and gives an error result, in three more cases:
+
+- The state has no code file of the name: `The script <name> has no code in the state, so it was not changed. Use writeScript for a new script.` (`writeView` and `view` for a view).
+- The `old` of edit `n` is not in the code: `Edit <n>: the text of old is not in the code of the script <name>, so the script <name> was not written. Read it again.`
+- The `old` of edit `n` occurs more than one time: `Edit <n>: the text of old occurs more than one time in the code of the script <name>, so the script <name> was not written. Give more text around it.`
+
+An edit is not idempotent: a second call with the same edits finds no `old` when `new` does not hold it.
+
 ## The input map tools
 
 An input map says which keys of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`.

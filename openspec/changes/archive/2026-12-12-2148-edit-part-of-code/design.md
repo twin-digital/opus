@@ -164,20 +164,22 @@ Edit 1: the text of old occurs more than one time in the code of the script Coun
 
 ## Package Impact
 
-| Package                                | Published or private | Bump  | Why                                                          |
-| -------------------------------------- | -------------------- | ----- | ------------------------------------------------------------ |
-| `@thrashplay/wishem-agent`             | private              | minor | D1 to D3: the new tools `editScript` and `editView`.         |
-| `@thrashplay/wishem-agent`             | private              | patch | D4: the prompt and the guide give the rule of an edit.       |
-| `@thrashplay/wishem-workbench-app`     | private              | patch | Its tool server serves the new tools.                        |
-| `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the agent, so its tool server serves the new tools. |
+| Package                                | Published or private | Bump  | Why                                                               |
+| -------------------------------------- | -------------------- | ----- | ----------------------------------------------------------------- |
+| `@thrashplay/wishem-agent`             | private              | minor | D1 to D3: the new tools `editScript` and `editView`.              |
+| `@thrashplay/wishem-agent`             | private              | patch | D4: the prompt and the guide give the rule of an edit.            |
+| `@thrashplay/wishem-workbench-app`     | private              | patch | Its tool server serves the new tools.                             |
+| `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the agent, so its tool server serves the new tools.      |
+| `@thrashplay/wishem-docs-check`        | private              | patch | It depends on the agent, so its tool server serves the new tools. |
+| `@thrashplay/wishem-three-renderers`   | private              | patch | It depends on the agent, so its tool server serves the new tools. |
 
 The file `docs/architecture/README.md` has no package and no changeset.
 
-Changesets: `2148-01-agent-edit-tools.md` (agent minor), `2148-02-edit-tools-dependents.md` (workbench-app and workbench-archive patch), `2148-03-agent-edit-guide.md` (agent patch).
+Changesets: `2148-01-agent-edit-tools.md` (agent minor), `2148-02-edit-tools-dependents.md` (workbench-app, workbench-archive, docs-check, and three-renderers patch), `2148-03-agent-edit-guide.md` (agent patch).
 
 ## The measurement
 
-Criterion 10 of #2148 needs the real model. Task 3.2 runs one wish of the same project two times: with the edit tools, and with no edit tools (a build of the agent that does not register them). It records the time from the wish start to the end report, from the report of the wish in the wish list, and posts the two numbers on #1432. The measurement needs no input from #2136 (the time of each part of a wish): the time of the whole wish is enough. When #2136 has merged, the post also gives the time of each part. The run needs the credentials of the real model. When the machine has none, the implementer reports the stall and does not skip the step.
+Criterion 10 of #2148 moves to #1432 part A. Reason: the credentials of the real model stalled, and the measurement is not a code behavior. The measurement runs one wish of the same project two times: with the edit tools, and with no edit tools (a build of the agent that does not register them). It records the time from the wish start to the end report, from the report of the wish in the wish list, and posts the two numbers on #1432. The measurement needs no input from #2136 (the time of each part of a wish): the time of the whole wish is enough. When #2136 has merged, the post also gives the time of each part.
 
 ## Rules of the tests
 
