@@ -27,10 +27,11 @@ Decomposition: 6 tasks, and no part that can merge alone and gives the person a 
 
 Branch `1917-apply` from `origin/main` `2910ae054`. Sublead run 2 (2026-12-12). #713 is merged; main merged into the branch (59a2953e1, README conflict resolved). UI runs: not run: UI run (a gate runner runs them).
 
-| Task | State                              | Notes                                                                        |
-| ---- | ---------------------------------- | ---------------------------------------------------------------------------- |
-| 1    | done (review: 0 C, 0 I, 2 M)       | list-filter.ts and its test; reports in .superpowers/T1-*.txt                |
-| 2    | done (review: 0 C, 0 I, 2 M)       | ListFilter and specimens; CI ui-part style-guide failed on baselines, see T2 |
-| 3    | done (review: 0 C, 0 I, 0 M)       | e0391bb5a; 3.2 baselines: not run: UI run                                    |
-| 4    | done (review: 0 C, 1 I fixed, 0 M) | 710100b24, 6dca19539; 4.2 and 4.3 baselines: not run: UI run                 |
-| 5    | done (review: 0 C, 0 I, 0 M)       | 3f63a6945; package lint ok                                                   |
+| Task | State                                                   | Notes                                                                                                               |
+| ---- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1    | done (review: 0 C, 0 I, 2 M)                            | list-filter.ts and its test; reports in .superpowers/T1-*.txt                                                       |
+| 2    | done (review: 0 C, 0 I, 2 M)                            | ListFilter and specimens; CI ui-part style-guide failed on baselines, see T2                                        |
+| 3    | done (review: 0 C, 0 I, 0 M)                            | e0391bb5a; 3.2 baselines: not run: UI run                                                                           |
+| 4    | done (review: 0 C, 1 I fixed, 0 M)                      | 710100b24, 6dca19539; 4.2 and 4.3 baselines: not run: UI run                                                        |
+| 5    | done (review: 0 C, 0 I, 0 M)                            | 3f63a6945; package lint ok                                                                                          |
+| 6    | done, not run: UI run (review: 0 C, 1 I escalated, 1 M) | 6a2c8b2dc; the break run and 5 runs of list-filter.guide.spec.ts and all baselines (T2 to T4) go to the gate runner |
