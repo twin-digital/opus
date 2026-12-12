@@ -1,7 +1,16 @@
 // The player input subsystem: the input of a page that sends the values of the input maps.
 import { enabledComponents, isEqual, type Model } from '@thrashplay/wishem-core'
 import { SEND_INPUT, type EventValues, type SendPayload } from '@thrashplay/wishem-scripts'
-import { actionValues, type InputAction, type InputMap } from './input-map.js'
+import {
+  actionValues,
+  GAMEPAD_BUTTONS,
+  stickSteps,
+  usesGamepad,
+  type GamepadSnapshot,
+  type InputAction,
+  type InputMap,
+  type StickSteps,
+} from './input-map.js'
 import type { PortReader } from './Renderer.js'
 import { sendInput, type InputPort } from './view-tools.js'
 
@@ -34,6 +43,11 @@ const takesText = (target: EventTarget | null): boolean =>
 const isShortcut = (event: KeyboardEvent): boolean =>
   (event.ctrlKey || event.metaKey) && event.code !== 'ControlLeft' && event.code !== 'ControlRight'
 
+const snapshotOf = (pad: Gamepad): GamepadSnapshot => ({
+  buttons: GAMEPAD_BUTTONS.map((_, index) => pad.buttons.at(index)?.pressed ?? false),
+  axes: [0, 1, 2, 3].map((index) => pad.axes[index] ?? 0),
+})
+
 /**
  * Starts the player input subsystem. When a key changes a value of a map, it sends one `update/send` with all the values
  * of the map to each enabled component of the component type. When the focus leaves, it sends the released values. The
@@ -46,6 +60,12 @@ const isShortcut = (event: KeyboardEvent): boolean =>
 export const attachPlayerInput = ({ element, maps, port, input }: PlayerInputOptions): (() => void) => {
   const mapped = new Set(maps.flatMap((map) => Object.values(map.actions).flatMap(keysOfAction)))
   const keys = new Set<string>()
+  const polls = maps.some(usesGamepad)
+  let snapshot: GamepadSnapshot | undefined
+  let memory: StickSteps[] = maps.map(() => ({}))
+  const warned = new Set<string>()
+  let warnedRead = false
+  let frameId = 0
 
   const send = (map: InputMap, values: EventValues) => {
     const model = port.read().store as Model | undefined
@@ -65,11 +85,14 @@ export const attachPlayerInput = ({ element, maps, port, input }: PlayerInputOpt
   /**
    * Changes the held keys, and sends each map whose values change.
    */
+  const valuesOf = () => maps.map((map, index) => actionValues(map, { keys, gamepad: snapshot }, memory[index]))
+
   const update = (change: () => void) => {
-    const before = maps.map((map) => actionValues(map, { keys }))
+    const before = valuesOf()
     change()
+    const after = valuesOf()
     maps.forEach((map, index) => {
-      const values = actionValues(map, { keys })
+      const values = after[index]
       if (!isEqual(values, before[index])) {
         send(map, values)
       }
@@ -79,6 +102,46 @@ export const attachPlayerInput = ({ element, maps, port, input }: PlayerInputOpt
   const release = () => {
     update(() => {
       keys.clear()
+      snapshot = undefined
+      memory = maps.map(() => ({}))
+    })
+  }
+
+  const readPad = (): GamepadSnapshot | undefined => {
+    try {
+      const pads = (navigator as { getGamepads?: () => (Gamepad | null)[] }).getGamepads?.() ?? []
+      for (const pad of pads) {
+        if (!pad?.connected) {
+          continue
+        }
+        if (pad.mapping === 'standard') {
+          return snapshotOf(pad)
+        }
+        if (!warned.has(pad.id)) {
+          warned.add(pad.id)
+          console.warn(`wishem: the gamepad "${pad.id}" has no standard mapping. The player input does not read it.`)
+        }
+      }
+    } catch (error) {
+      if (!warnedRead) {
+        warnedRead = true
+        console.warn(`wishem: the page cannot read gamepads: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    return undefined
+  }
+
+  const page = element.ownerDocument
+
+  const onFrame = () => {
+    frameId = requestAnimationFrame(onFrame)
+    if (page.activeElement === null || !element.contains(page.activeElement) || page.visibilityState !== 'visible') {
+      snapshot = undefined
+      return
+    }
+    update(() => {
+      snapshot = readPad()
+      memory = maps.map((map, index) => stickSteps(map, snapshot, memory[index] ?? {}))
     })
   }
 
@@ -110,7 +173,6 @@ export const attachPlayerInput = ({ element, maps, port, input }: PlayerInputOpt
     }
   }
 
-  const page = element.ownerDocument
   const onVisibility = () => {
     if (page.visibilityState === 'hidden') {
       release()
@@ -122,8 +184,14 @@ export const attachPlayerInput = ({ element, maps, port, input }: PlayerInputOpt
   element.addEventListener('focusout', onFocusOut)
   page.addEventListener('visibilitychange', onVisibility)
   page.defaultView?.addEventListener('blur', release)
+  if (polls) {
+    frameId = requestAnimationFrame(onFrame)
+  }
 
   return () => {
+    if (polls) {
+      cancelAnimationFrame(frameId)
+    }
     element.removeEventListener('keydown', onKey)
     element.removeEventListener('keyup', onKey)
     element.removeEventListener('focusout', onFocusOut)
