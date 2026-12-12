@@ -20,6 +20,7 @@ import {
   runDriver,
   sessionPath,
   writeLauncher,
+  type RunResult,
   type Trial,
 } from './support.ts'
 
@@ -146,10 +147,15 @@ process.on('SIGTERM', () => process.exit(0))
 `,
   )
   mkdirSync(join(trial.root, 'x'), { recursive: true })
+  const run: { result?: RunResult } = {}
   const started = runDriver(['open', trial.copy, '--wishem', launcher, '--start-limit', '40'], {
     env: envOf(trial),
+  }).then((result) => {
+    run.result = result
+    return result
   })
-  await waitFor('the launcher marker', () => existsSync(marker), STEP_MS)
+  await waitFor('the launcher marker', () => existsSync(marker) || run.result !== undefined, STEP_MS)
+  assert.ok(existsSync(marker), `the launcher started: ${run.result?.err ?? ''}`)
   const launcherPid = Number(readFileSync(marker, 'utf8'))
   const result = await started
   assert.equal(result.timedOut, false)

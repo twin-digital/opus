@@ -12,6 +12,10 @@
         "tests/**",
         "scripts/**"
       ]
+    },
+    "test:ui": {
+      "dependsOn": ["$TURBO_EXTENDS$", "build"],
+      "inputs": ["$TURBO_EXTENDS$", "bin/**"]
     }
   }
 }

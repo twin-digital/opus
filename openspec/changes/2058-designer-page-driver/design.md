@@ -322,7 +322,7 @@ Run of Task 4 (2026-12-11, wish sent at 22:15:15 UTC, real Claude command, claud
 
 ## Risks / Trade-offs
 
-- [`wishem workbench` of the checkout needs the `dist/` of the launcher and its packages] → `test:ui` depends on `^build`, and `@thrashplay/wishem` is a development dependency. The guide says to build first.
+- [`wishem workbench` of the checkout needs the `dist/` of the launcher and its packages] → `test:ui` depends on `^build` and on the `build` of the package (`turbo.json` of the package), and `@thrashplay/wishem` is a development dependency. The guide says to build first.
 - [The install step of `wishem workbench` needs the network] → the trial game has no product package, so the install is local. If it fails in CI, Task 2 stops with a question to the lead agent.
 - [The wish dock changes its labels] → the readers use the labels of the wish-box spec (`Wishes`, `Conversation`, `Wish`, `Stop`); a change of that spec breaks the UI test of the driver.
 - [`state` and `page-driver.mjs` have two copies of the readers] → reported as a finding; `page-driver.mjs` is a milestone document and stays as it is.
