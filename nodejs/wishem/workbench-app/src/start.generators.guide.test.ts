@@ -278,7 +278,7 @@ describe('the test guide: the example of the topic generators', () => {
       const idsOf = (call: number) => results.get(call) as { componentType: string; fields: string[] }
       const [F_PRODUCT_BYTES = '', F_PRODUCT_PROMPT = ''] = idsOf(1).fields
       const [F_BYTES = '', F_PROMPT = ''] = idsOf(2).fields
-      const [F_GEN_PROMPT = '', F_SETTINGS = '', F_GEN_SERVICE = '', F_TIME = ''] = idsOf(3).fields
+      const [F_GEN_PROMPT = '', F_SETTINGS = '', F_GEN_SERVICE = '', F_TIME = '', , F_PRICE = ''] = idsOf(3).fields
       const [F_LATEST_IMAGES = '', F_LATEST_TARGET = ''] = idsOf(4).fields
       const [
         F_PROMPT_SETTING = '',
@@ -439,6 +439,7 @@ describe('the test guide: the example of the topic generators', () => {
           [F_SETTINGS]: '{"image_size":{"width":64,"height":64},"no_background":true}',
           [F_GEN_SERVICE]: address,
           [F_TIME]: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) as unknown,
+          [F_PRICE]: 0,
         })
       }
 

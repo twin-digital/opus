@@ -153,6 +153,7 @@ const generatorFixture = (): Fixture => {
     ['batch', 'number'],
     ['list', 'string'],
     ['images', 'image-list'],
+    ['price', 'number'],
   ])
   const requires: Record<string, unknown> = {
     target: [{ name: 'images', type: 'image-list' }],
@@ -168,6 +169,7 @@ const latestFixture = (shared: readonly (readonly [name: string, type: FieldType
   const base = fixtureOf('f', [
     ['images', 'image-list'],
     ['target', 'component'],
+    ['selected', 'string'],
   ])
   const requires = [
     { name: 'bytes', type: 'bytes', accept: 'image/*' },

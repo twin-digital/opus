@@ -49,11 +49,14 @@ describe('the topic generators', () => {
     expect([...body.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
       'The pattern',
       'The batch and the list',
+      'The raw image',
+      'The progress and the price',
       'The types',
       'The calls',
       'The script',
       'The view',
       'The select step',
+      'The settings of each slot',
       'The wish argument',
       'A change of a generator',
     ])
@@ -119,6 +122,25 @@ describe('the batch and the list', () => {
     const section = sectionOf('The batch and the list')
     expect(section).toContain('`The batch size is not an integer from 1 to 8.`')
     expect(section).toContain('`The list setting is not "this batch" or "all".`')
+  })
+})
+
+describe('the new rules of the topic generators', () => {
+  it('keeps the raw image, and gives the price and the progress', () => {
+    const raw = sectionOf('The raw image')
+    expect(raw).toContain('A repair step reads the `image` of its items, so it reads the raw image.')
+    expect(raw).toContain('The service gets no request, and no image costs money.')
+    const price = sectionOf('The progress and the price')
+    expect(price).toContain('for example `Image 2 of 4, 37 s`')
+    expect(price).toContain('`usage.usd`')
+  })
+
+  it('selects a candidate by its ID, and keeps settings for each slot', () => {
+    expect(sectionOf('The select step')).toContain(
+      'A new batch does not change the image. When that item is dropped or not in the list, the task fails with `The selected candidate is not in the list or is dropped.`',
+    )
+    expect(sectionOf('The settings of each slot')).toContain('Add one generator for each slot')
+    expect(sectionOf('The settings of each slot')).toContain('Do not share one field between slots.')
   })
 })
 
@@ -349,8 +371,8 @@ describe('the calls of the topic generators', () => {
 
   it('give each writeScript its wish, and no wish from the panel of the type', () => {
     expect([6, 8].map((number) => argumentsOf(number).wish)).toEqual([
-      'The generator asks the image service for a batch of images of its prompt, keeps each image as a candidate, and pushes the list of its list setting into the next step.',
-      'The select step keeps the latest image of its list and pushes it, with its prompt, into the image of the product.',
+      'The generator asks the image service for a batch of images of its prompt, keeps each raw image and its price as a candidate, shows the count and the time of the batch, and pushes the list of its list setting into the next step.',
+      'The select step pushes the candidate of its selected ID, or the latest image when it has no ID, with its prompt, into the image of the product.',
     ])
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Generator` gives no `wish`.')
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Latest` gives no `wish`.')
@@ -406,6 +428,7 @@ const TYPE_OF_CONSTANT = new Map([
   ['SERVICE', GENERATION_TYPE],
   ['TIME', GENERATION_TYPE],
   ['SEED', GENERATION_TYPE],
+  ['PRICE', GENERATION_TYPE],
 ])
 
 describe('the IDs of the code of the topic generators', () => {
