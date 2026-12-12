@@ -7,7 +7,7 @@
 // The run adds its ID to the list in the variable WISHEM_HEAVY_RUN, which a child process inherits. A nested run keeps
 // the IDs of the outer runs, so the sweep of an outer run also ends the leftovers of an inner run.
 // The number of slots: `heavySlots` of /workspace/.agent/wishem/control/limits.json is the maximum, and the file
-// /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 4).
+// /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 10).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1 and at most 8, if it is not set.
 // A command with --maxWorkers or --no-file-parallelism gets no limit from this script, except a light run (below).

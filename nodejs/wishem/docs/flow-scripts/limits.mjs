@@ -64,7 +64,7 @@ export const gateOn = (id, file = limitsFile()) => {
 
 /**
  * Returns the number of heavy slots. `heavySlots` of `limits.json` is the maximum. The file `heavy-slots` of the
- * state folder can give a lower number. With no valid `heavySlots`, the file applies (default 2, at most 4).
+ * state folder can give a lower number. With no valid `heavySlots`, the file applies (default 2, at most 10).
  */
 export const heavySlotCount = (stateDir = STATE_DIR) => {
   let owner
