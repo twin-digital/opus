@@ -31,8 +31,8 @@ Read: design.md "Context", D3, D4, "Interfaces", "Examples", "Failure Modes", "T
 Files: `flow-copies.mjs` (new), `flow-copies.test.mjs` (new)
 Interfaces: consumes `checkCopy`, `FLOW_SCRIPTS` (Task 1), `STATE_DIR` and `requireStateDir` (`state-dir.mjs`); produces `findCopies`, `listCopies`, `flowScriptsLine`.
 
-- [ ] 3.1 Write `flow-copies.test.mjs` (design.md "Tests and fixtures", the fixture state folder and each case). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/flow-copies.test.mjs`.
-- [ ] 3.2 Add `flow-copies.mjs` with the functions and the CLI of D3 and D4, and a usage comment at the top. Verify with the command of 3.1, 5 runs (3 plain, 2 under load).
+- [x] 3.1 Write `flow-copies.test.mjs` (design.md "Tests and fixtures", the fixture state folder and each case). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/flow-copies.test.mjs`.
+- [x] 3.2 Add `flow-copies.mjs` with the functions and the CLI of D3 and D4, and a usage comment at the top. Verify with the command of 3.1, 5 runs (3 plain, 2 under load).
 
 ## Task 4: The line of the flow scripts in the resume block
 
