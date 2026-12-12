@@ -61,8 +61,16 @@ describe('useRunProblems', () => {
     expect(latest).toEqual([])
   })
 
-  it('gives no row for the stage state off, also with a fault in a port', () => {
+  it('gives no row for the stage state off', () => {
     draw(fakeStagePort({ product: model }), STAGE_OFF)
+    expect(latest).toEqual([])
+  })
+
+  it('drops the rows when the stage state changes from connected to off', () => {
+    const workbench = fakeStagePort({ product: model })
+    draw(workbench, connected(fakeStagePort({ update: updatePart(fault()) })))
+    expect(latest).toHaveLength(1)
+    draw(workbench, STAGE_OFF)
     expect(latest).toEqual([])
   })
 
