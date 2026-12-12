@@ -911,8 +911,8 @@ When the button of the long list of the assets section goes away while it has th
 
 #### Scenario: A rewind while the button has the focus
 
-- **WHEN** the button `Show the last 8 assets` has the focus, the button `Import PNG` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
-- **THEN** the section shows the 3 items and no button of a long list, and the focus is on the button `Import PNG`
+- **WHEN** the button `Show the last 8 assets` has the focus, the button `Import images` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
+- **THEN** the section shows the 3 items and no button of a long list, and the focus is on the button `Import images`
 
 ### Requirement: The inspector shows a waiting script on its component
 

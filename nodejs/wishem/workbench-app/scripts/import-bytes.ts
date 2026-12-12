@@ -4,6 +4,7 @@ import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import { describeBytes } from '@thrashplay/wishem-host-nodejs/describe-bytes'
 import { isAllowedOrigin } from '@thrashplay/wishem-host-nodejs/link-server'
 import type { Plugin } from 'vite'
+import { IMPORT_TYPES } from '../src/tools/import-type.ts'
 
 export interface ImportLimits {
   /**
@@ -36,10 +37,12 @@ type Body = { kind: 'done'; data: Buffer } | { kind: 'large' } | { kind: 'late' 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /**
- * The part of a file name that `put` gets: no folder, no last `.png`. `undefined` when it is empty.
+ * The part of a file name that `put` gets: no folder, no last `.png`, `.jpg`, `.jpeg`, or `.webp`. `undefined` when it is empty.
  */
 const stemOf = (name: string): string | undefined => {
-  const stem = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).replace(/\.png$/i, '')
+  const stem = name
+    .slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1)
+    .replace(/\.(?:png|jpe?g|webp)$/i, '')
   return stem === '' ? undefined : stem
 }
 
@@ -141,8 +144,9 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
       refuse(403, 'The origin is not permitted')
       return true
     }
-    if (request.headers['content-type'] !== 'image/png') {
-      refuse(415, 'Use Content-Type image/png')
+    const type = IMPORT_TYPES.find((candidate) => candidate === request.headers['content-type'])
+    if (type === undefined) {
+      refuse(415, 'Use Content-Type image/png, image/jpeg, or image/webp')
       return true
     }
     const name = url.searchParams.get('name')
@@ -185,14 +189,14 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
       const entry = describeBytes(body.data)
       const { width, height } = entry
       if (
-        entry.mediaType !== 'image/png' ||
+        entry.mediaType !== type ||
         width === undefined ||
         height === undefined ||
         width > MAX_SIDE ||
         height > MAX_SIDE ||
         width * height > MAX_PIXELS
       ) {
-        answer(response, 415, { error: 'The body is not a PNG image' })
+        answer(response, 415, { error: 'The body is not an image of the type of the request' })
         return true
       }
       const stem = stemOf(name)

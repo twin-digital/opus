@@ -4,15 +4,17 @@
 // tasks: each box of tasks.md is checked.
 // changesets: the new changesets name each package with a changed file that is not `.md`, and each package that depends on one.
 // receipt: `check-change.mjs verify <receipt> --need build,typecheck,lint,test,ui` gives a valid receipt for the whole change.
-// guide: the result file (default .superpowers/guide-run.txt) has `Commit: <sha>` and one line `Step <n>: pass|changed|fail [| <note>]`
-//   for each numbered step of "The test guide" of design.md. No step failed. The commit is HEAD, or an ancestor with only
-//   changes in openspec/ and .changeset/ after it.
+// guide: the result file (default .superpowers/guide-run.txt) has `Commit: <sha>` and one line `Step <n>: <result>` for each
+//   numbered step of "The test guide" of design.md. The result is `pass`, `changed`, or `fail`, then fields split by `|`.
+//   Each `pass` and `changed` line has the field `proof: <path>` of a file that exists and is not empty (the path is absolute,
+//   or relative to the root of the worktree). No step failed. The commit is HEAD, or an ancestor with only changes in
+//   openspec/ and .changeset/ after it.
 // git status: the worktree is clean.
 // It writes the result as the gate record `reports/<number of the change>/gate.json` of the state folder: the change, the
 // head commit, `pass` or `fail`, the number of failed checks, the time, and the worktree. The file holds the newest record.
 // The dispatch hook reads it for the gate G1.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isMain } from './main-guard.mjs'
 import { changedPackages, discoverPackages, withDependents } from './check-change.mjs'
@@ -33,11 +35,18 @@ export const writeRecord = (record, file = gateRecordFile(record.change)) => {
   renameSync(temp, file)
 }
 
+/** Returns the size in bytes of a regular file, or undefined when the path is not a regular file. */
+export const fileSize = (path) => {
+  const stat = statSync(path, { throwIfNoEntry: false })
+  return stat?.isFile() ? stat.size : undefined
+}
+
 const defaults = () => ({
   now: () => new Date().toISOString(),
   worktree: () => process.cwd(),
   record: writeRecord,
   read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
+  size: fileSize,
   head: () => git('rev-parse', 'HEAD').trim(),
   status: () => git('status', '--porcelain'),
   changed: () => lines(git('diff', '--name-only', 'origin/main...HEAD')),
@@ -132,12 +141,22 @@ const checkGuide = (io, change, path) => {
   const results = new Map()
   for (const line of text.split('\n')) {
     const found = /^Step (\d+):\s*(pass|changed|fail)\b\s*(.*)$/.exec(line)
-    if (found) results.set(Number(found[1]), { result: found[2], note: found[3] })
+    if (!found) continue
+    const fields = found[3].split('|').map((field) => field.trim())
+    const proof = fields
+      .find((field) => field.startsWith('proof:'))
+      ?.slice('proof:'.length)
+      .trim()
+    results.set(Number(found[1]), { result: found[2], note: found[3], proof })
   }
   for (const step of steps) {
     const entry = results.get(step)
     if (entry === undefined) return { problem: `no result line for step ${step}` }
     if (entry.result === 'fail') return { problem: `step ${step} failed ${entry.note}`.trim() }
+    if (!entry.proof) return { problem: `step ${step} has no proof` }
+    const size = io.size(entry.proof)
+    if (size === undefined) return { problem: `step ${step} proof ${entry.proof} does not exist` }
+    if (size === 0) return { problem: `step ${step} proof ${entry.proof} is empty` }
   }
   const changed = steps.filter((step) => results.get(step).result === 'changed').length
   return { note: `${steps.length} steps, ${changed} changed` }

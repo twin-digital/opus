@@ -379,7 +379,7 @@ describe('AssetList', () => {
           Off
         </button>
         <button type='button' disabled={disabled} data-import>
-          Import PNG
+          Import images
         </button>
       </>
     )
@@ -477,7 +477,7 @@ describe('AssetList', () => {
       activate()
       draw({ items: numbered(count), controls: importButton() })
       const buttons = Array.from(container.querySelectorAll('button')).map((node) => node.textContent)
-      expect(buttons).toEqual(['Off', 'Import PNG'])
+      expect(buttons).toEqual(['Off', 'Import images'])
       expect(document.activeElement).toBe(container.querySelector('[data-import]'))
     })
 
