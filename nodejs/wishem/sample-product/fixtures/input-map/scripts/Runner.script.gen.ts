@@ -15,6 +15,8 @@ export interface Props {
   readonly sword: boolean | undefined
   /** The field "swings" (fld_6ae7a66e-eda0-4551-99f3-c32aecc420f0). */
   readonly swings: number | undefined
+  /** The field "pad" (fld_dc0cef85-557d-439e-956d-b7bccbfaa075). */
+  readonly pad: boolean | undefined
 }
 
 /** The props of the target of each component field, by the names of its requirement. */

@@ -17,6 +17,7 @@ describe('the root entry', () => {
       'IMAGE_TYPE',
       'MOVE_X_FIELD',
       'MOVE_Y_FIELD',
+      'PAD_FIELD',
       'RUNNER_COMPONENT',
       'RUNNER_ENTITY',
       'RUNNER_TYPE',
