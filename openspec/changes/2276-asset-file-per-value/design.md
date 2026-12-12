@@ -21,7 +21,7 @@ The hidden store (`.wishem/blobs/`) and the byte files (`bytes/`) keep one file 
 
 **Non-Goals:**
 
-- No change of the byte files, the hidden store, the byte index, or the part of the asset files (`AssetFilesPart`).
+- No change of the byte files, the hidden store, or the byte index. The part of the asset files (`AssetFilesPart`) keeps its shape. Its content changes: an asset with two equal files has two paths in its list.
 - No change of the name rules of `assetFileName` (slug, reserved names, 64 characters).
 
 ## Decisions
@@ -37,7 +37,7 @@ Pass 1, a value with a path in `valuePaths` (from the map, the restores, or the 
 
 Pass 2, a value with no usable path, in model order:
 
-1. The last path of the value in this session (`lastPaths`, keyed by the value key), when no file and no taken path holds it. This keeps "a rewind that restores a removed value gives its file the same name again".
+1. The last path of the value in this session (`lastPaths`, keyed by the value key), when no file and no taken path holds it. This keeps "a rewind that restores a removed value gives its file the same name again". The path can differ from the path of rule (b): a value that was renamed in the map gets its renamed path back.
 2. Else the first file of the file table (`files`) with the hash of the value that no value of this plan took (pass 1 runs first, so it took each kept path) (rule f: the first value in model order takes the file with its hash, each other value takes another unused file with the hash).
 3. Else a new path by `assetFileName` with the name of `put` for the hash (`names`), else the stem of an old path of the value, and the `taken` set (rule b).
 
@@ -68,7 +68,7 @@ For a map entry whose file does not exist:
 2. Else, when bytes of the hash are in the hidden store or in a different asset file, the entry is a restore: the start prints the line of the restore, and the first write job writes the file at the path of the entry. A different asset file does not become the file of the value.
 3. Else the start gives the problem of a missing file.
 
-The search by hash of D2 does the step 1 search. It already leaves out the paths that an entry names.
+The search by hash of D2 does the step 1 search. It already leaves out the paths that an entry names. The order of the claims is: the missing entries in model order first, then the values with no entry in model order.
 
 ### D4: A save changes only the values of its file
 
@@ -81,6 +81,9 @@ In `scan`, the holders of a save of `file` are the values `v` with `table.pathOf
 - `docs/architecture/render.mjs`: the link from `FieldValue` to `AssetFile` gets the mark `one` at `FieldValue` (it is `one-or-many`). Run the render script, and look at both SVG files, per the `diagrams` skill.
 - `docs/designer-guide.md`: an import of bytes that an asset file already holds writes a new file for the new asset, with `-2` when the name is taken.
 - `host-nodejs/README.md`: the list of the asset file rules, the watch, and the start agree with rules (a) to (f) and D3.
+- `docs/glossary.md`: "Asset file" holds the current bytes of one `bytes` value of an asset, and an import of equal bytes writes a new asset file. "Asset file map" ties each `bytes` value of an asset to its own asset file.
+- `command/README.md`: `assets/` holds one asset file for each `bytes` value of an asset.
+- `agent/guide/assets.md`: `name` names each new asset file of the image. A second file gets `-2`, `-3`, and so on.
 
 ## Interfaces
 
@@ -145,7 +148,9 @@ The expected results are the results after the change. Each step uses the root o
 4. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "two values with the same hash"`. Result: the test passes. A project with no map, two values of `H1`, and one file gets a second file with the bytes of `H1` after the first write job.
 5. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "two asset files with the same bytes"`. Result: the test passes, and `ring.png` and `ring-copy.png` both stay.
 
-These steps are automated tests that start no server, so they need no hold point. Run each new test 5 times: 3 plain, 2 under load.
+6. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui tests/import-files.guide.spec.ts`. Result: the test passes. After round 1, `assets/` holds `button-<STAMP>.png`. After round 2, it holds `button-<STAMP>.png` and `button-<STAMP>-2.png`.
+
+Steps 1 to 5 are automated tests that start no server, so they need no hold point. Step 6 starts the page server and a browser: it needs no hold point either, because no signal comes during the start. Each wait (a scan, a write job, a record entry, a poll of the page) has its own limit of at least 3 times its expected time and less than the test timeout. Each test stops its construct and its watch in `afterEach`, on a pass and on a failure, and leaves no process behind. Run each new or changed test 5 times: 3 plain, 2 under load with `node nodejs/wishem/docs/flow-scripts/under-load.mjs`.
 
 ## Risks / Trade-offs
 

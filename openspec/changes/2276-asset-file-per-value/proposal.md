@@ -19,7 +19,7 @@ The storage subsystem keeps one asset file for each hash. When a tool copies the
 - With no map entry, the first value in model order takes the file with its hash. Each other value with that hash takes another unused file with the hash, else a new file by rule b (rule f).
 - A map entry whose file does not exist is written again at its own path, also when a different asset file holds its hash.
 - A map from an earlier version can name one path in two entries. The first entry in model order keeps the path. Each other value gets a file by rule f.
-- `concepts.md`, `architecture/README.md` (with the entity diagram of the model folder), `designer-guide.md`, and the README of `host-nodejs` state the rules.
+- `concepts.md`, `glossary.md`, `architecture/README.md` (with the entity diagram of the model folder), `designer-guide.md`, `agent/guide/assets.md`, the README of `command`, and the README of `host-nodejs` state the rules.
 
 ## Capabilities
 
@@ -36,6 +36,8 @@ None.
 ## Impact
 
 - `@thrashplay/wishem-host-nodejs` (private): `src/asset-files.ts` (the file table), `src/model-bytes.ts` (the start), `src/model-folder-storage.ts` (the scan of the watch), and their tests.
-- `nodejs/wishem/docs`: `concepts.md`, `architecture/README.md`, `architecture/render.mjs` and the two SVG files of the entity diagram, `designer-guide.md`.
+- `nodejs/wishem/docs`: `concepts.md`, `glossary.md`, `architecture/README.md`, `architecture/render.mjs` and the two SVG files of the entity diagram, `designer-guide.md`. Also `command/README.md` and `agent/guide/assets.md`.
+- `@thrashplay/wishem-workbench-app` (private): the UI guide test `tests/import-files.guide.spec.ts` expects one shared file after two imports. The test changes to one file for each import. No source file of the package changes.
+- Bug #2272 concerns `readModelBytes` (the requirement "A file that changed while no construct ran is a new version"). This change does not fix it. D2 and D3 keep the path of a changed file (its hash differs from `state.json`) as the file of its entry. The change that lands second rebases on the start code of the first.
 - No public API changes. No new package and no new dependency.
 - A project folder with shared files gets one file for each value at its first write job. No file of a value is lost.
