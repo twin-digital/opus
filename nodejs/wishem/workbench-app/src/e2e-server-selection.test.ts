@@ -7,6 +7,7 @@ import {
   listOutput,
   projectFilters,
   serverNames,
+  usesStyleGuide,
   withoutSeparator,
 } from '../scripts/e2e-server-selection.ts'
 
@@ -187,5 +188,40 @@ describe('withoutSeparator', () => {
       'b',
     ])
     expect(withoutSeparator(['test', 'a.spec.ts'])).toEqual(['test', 'a.spec.ts'])
+  })
+})
+
+describe('usesStyleGuide', () => {
+  it.each([
+    [['playwright', 'test']],
+    [['playwright', 'test', '--workers', '1']],
+    [['playwright', 'test', '-g', 'x']],
+    [['playwright', 'test', '--shard=1/2']],
+    [['playwright', 'test', '--last-failed']],
+    [['playwright', 'test', '--ui']],
+    [['playwright', 'test', '--unknown-option', 'tests/product.spec.ts']],
+    [['playwright', 'test', 'tests/style-guide.spec.ts']],
+    [['playwright', 'test', 'style-guide']],
+    [['playwright', 'test', 'tests/style-guide.spec.ts:12']],
+    [['playwright', 'test', 'tests/product.spec.ts', 'style-guide.spec']],
+    [['playwright', 'test', 'spec.ts']],
+    [['playwright', 'test', '--project=style-guide']],
+    [['playwright', 'test', '--project', 'style*', 'run']],
+    [['playwright', 'show-report']],
+  ])('is true for %j', (argv) => {
+    expect(usesStyleGuide(argv)).toBe(true)
+  })
+
+  it.each([
+    [['playwright', 'test', 'tests/product.spec.ts']],
+    [['playwright', 'test', 'product', '-g', 'x']],
+    [['playwright', 'test', '--workers=1', 'tests/product.spec.ts']],
+    [['playwright', 'test', '-j', '1', '--reporter', 'list', 'tests/run.guide.spec.ts', 'tests/code.guide.spec.ts']],
+    [['playwright', 'test', '--project=run']],
+    [['playwright', 'test', '--project', 'run', 'refs*']],
+    [['playwright', 'test', '--list', 'tests/product.spec.ts']],
+    [['playwright', 'test', '--shard=1/2', 'tests/product.spec.ts']],
+  ])('is false for %j', (argv) => {
+    expect(usesStyleGuide(argv)).toBe(false)
   })
 })

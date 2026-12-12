@@ -154,3 +154,78 @@ export const serverNames = (
   )
   return [...new Set(selected.flatMap((project) => project.servers))]
 }
+
+const VALUE_OPTIONS = new Set([
+  '-c',
+  '--config',
+  '-g',
+  '--grep',
+  '-gv',
+  '--grep-invert',
+  '-j',
+  '--workers',
+  '--reporter',
+  '--retries',
+  '--timeout',
+  '--shard',
+  '--max-failures',
+  '--repeat-each',
+  '--output',
+  '--trace',
+  '--tag',
+  '--global-timeout',
+])
+
+const FLAG_OPTIONS = new Set(['--list', '--last-failed', '--only-changed', '--forbid-only', '--fully-parallel', '-x'])
+
+const STYLE_GUIDE_SPEC = 'tests/style-guide.spec.ts'
+
+/**
+ * Tells if a file filter of Playwright (a regular expression, with an optional line suffix) selects the spec of the
+ * style guide.
+ */
+const selectsStyleGuideSpec = (filter: string) => {
+  const pattern = filter.replace(/(:\d+){1,2}$/, '')
+  try {
+    return new RegExp(pattern).test(STYLE_GUIDE_SPEC)
+  } catch {
+    return STYLE_GUIDE_SPEC.includes(pattern)
+  }
+}
+
+/**
+ * Tells if a run can include `style-guide.spec.ts`. It is `false` only when a `--project` option or a file filter
+ * excludes the spec, and each other option is known. Each other command is `true`.
+ *
+ * @example
+ * usesStyleGuide(['playwright', 'test', 'tests/product.spec.ts']) // false
+ * usesStyleGuide(['playwright', 'test', '-g', 'x']) // true
+ */
+export const usesStyleGuide = (argv: readonly string[]): boolean => {
+  const at = argv.indexOf('test')
+  if (at === -1) {
+    return true
+  }
+  const args = argv.slice(at + 1)
+  const filters: string[] = []
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index] ?? ''
+    const name = arg.split('=')[0] ?? ''
+    if (name === '--project') {
+      while (!args[index + 1]?.startsWith('-') && index + 1 < args.length) {
+        index++
+      }
+    } else if (VALUE_OPTIONS.has(name)) {
+      index += arg.includes('=') ? 0 : 1
+    } else if (arg.startsWith('-') && !FLAG_OPTIONS.has(arg)) {
+      return true
+    } else if (!arg.startsWith('-')) {
+      filters.push(arg)
+    }
+  }
+  const projects = projectFilters(args)
+  if (projects.length > 0) {
+    return projects.some((project) => agrees(project, 'style-guide'))
+  }
+  return filters.length === 0 || filters.some(selectsStyleGuideSpec)
+}
