@@ -649,6 +649,29 @@ describe('startConstruct gives each store a byte index', () => {
         files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring.png')],
       })
     })
+
+    it('removes the second asset file of two files with the same bytes', async () => {
+      await makeProduct(
+        [
+          [A1, RING_HASH],
+          [A2, RING_HASH],
+        ],
+        [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-copy.png')],
+      )
+      await put('assets/ring.png', RING)
+      await put('assets/ring-copy.png', RING)
+
+      const started = await start()
+      const write = await writeAfter(0)
+
+      expect(write.removed).toEqual(['assets/ring-copy.png'])
+      expect(await readdir(p('assets'))).toEqual(['ring.png'])
+      expect(hashOf(productPart(started), A2)).toBe(RING_HASH)
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring.png')],
+      })
+      expect(new Uint8Array(await readFile(p(`.wishem/blobs/${RING_HASH}`)))).toEqual(RING)
+    })
   })
 
   describe('the test options carry the ID of the store', () => {
