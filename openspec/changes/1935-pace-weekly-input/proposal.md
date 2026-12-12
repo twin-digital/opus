@@ -20,6 +20,8 @@ The lead agent sets the soft caps from the units of the last 2 hours only. The w
 - New values of `pace` in `control/limits.json`: `weekBandPoints` (default 3) and `windowHours` (default 2).
 - The flow text (`flow/limits.md` "Hard caps and soft caps") gives the table of the steps and tells the lead agent to run the script. `flow/tokens.md`, `flow/scripts.md`, and `flow/concierge.md` name the script.
 
+This change covers #2121 except its last criterion. The due item that calls the script stays out of scope: it is state-folder work after the merge.
+
 ## Capabilities
 
 ### New Capabilities

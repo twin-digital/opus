@@ -4,11 +4,11 @@
 
 See proposal.md "Why". The current state:
 
-- `flow/limits.md` "Hard caps and soft caps" tells the lead agent to measure the pace each hour with `token-log.mjs` and to add one row to `<state>/pace-log.csv` by hand. The step uses the window pace only: above `pace.slotDownAbove` one less, below `pace.slotUpBelow` one more.
-- `token-log.mjs --since <ISO> --by model --json` prints `{ rows, total }`. `total.weighted` is the weighted units of the period. The script reads the transcripts under `~/.claude/projects` (the `HOME` environment variable sets the folder in a test).
-- `usage-report.mjs status --json` prints `pace` (the points of the last report against an even use of the week; positive: more use than even) and `reportDue` (true when no report exists or the last one is more than 8 hours old). It ends with exit code 3 when a report is due, and with 0 otherwise. `pace` is null when the last report is not from the current week. `WISHEM_UTILIZATION_FILE` sets the log and `WISHEM_NOW` sets the time.
-- `limits.mjs` `loadLimits()` gives `caps` with defaults. It does not read `pace`. `control/limits.json` has `pace.targetUnitsPerHour`, `pace.slotDownAbove`, and `pace.slotUpBelow`.
-- Readers of `pace-log.csv` outside the repository: `tools/agents-lib.mjs` `softCaps()` reads columns 0 to 7 by position and takes the rest of the line as the note. `tools/metrics-lib.mjs` reads the columns by the header. `lead-slot-hook.mjs` uses `softCaps()`.
+- `flow/limits.md` "Hard caps and soft caps" tells the lead agent to measure the pace each hour with `token-log.mjs` and to add one row to `<state>/pace-log.csv` by hand. The step uses the window pace only.
+- `token-log.mjs --since <ISO> --by model --json` prints `{ rows, total }`; `total.weighted` is the weighted units. It reads the transcripts under `~/.claude/projects` (`HOME` sets the folder in a test).
+- `usage-report.mjs status --json` prints `pace` (points of the last report against an even use of the week; positive: more use) and `reportDue` (true with no report, or one older than 8 hours). It ends with exit code 3 when a report is due. `pace` is null when the last report is not from the current week. `WISHEM_UTILIZATION_FILE` sets the log and `WISHEM_NOW` the time.
+- `loadLimits()` does not read `pace`. `control/limits.json` has `pace.targetUnitsPerHour`, `pace.slotDownAbove`, and `pace.slotUpBelow`.
+- Readers of `pace-log.csv` outside the repository: `tools/agents-lib.mjs` `softCaps()` reads columns 0 to 7 by position (the rest is the note). `tools/metrics-lib.mjs` reads by the header. `lead-slot-hook.mjs` uses `softCaps()`.
 
 ## Goals / Non-Goals
 
@@ -37,11 +37,13 @@ Reason: when the two inputs agree, or one is in the middle band, the step follow
 
 ### D2: The window and the band are numbers of `limits.json`
 
-`pace.windowHours` (default 2) and `pace.weekBandPoints` (default 3) are optional. `pace.slotDownAbove` and `pace.slotUpBelow` are required: without them the script ends with exit code 2. `target` of the row is `pace.targetUnitsPerHour`, or empty. Reason: the flow text gives 2 hours, and #2121 asks for 60 minutes. One number lets the lead agent set the window with no pull request.
+`pace.windowHours` (default 2) and `pace.weekBandPoints` (default 3) are optional. `pace.slotDownAbove` and `pace.slotUpBelow` are required. `target` of the row is `pace.targetUnitsPerHour`, or empty. Reason: #2121 asks for 60 minutes, the flow text gives 2. One number lets the lead agent set the window with no pull request.
+
+The script reads `pace` from the raw JSON of `limitsFile()` (`loadLimits()` does not read it). `slotDownAbove` and `slotUpBelow` are finite numbers with `slotUpBelow <= slotDownAbove`. `windowHours` is a finite number above 0 and at most 24. `weekBandPoints` is a finite number of 0 or more. `targetUnitsPerHour` is a finite number or absent. Any other value: one line `pace-check: limits.json pace.<key> is not valid` on stderr, exit code 2, no write. A `limits.json` that is not a JSON object gives the same with `limits.json is not a JSON object`.
 
 ### D3: The new columns go before `note`
 
-The header is `time,units_per_hour,window_hours,target,soft_implementers,soft_total,cap_implementers,cap_total,week_pace,window_band,week_band,step,note`. Reason: `softCaps()` reads columns 0 to 7 by position and takes the rest as the note, so it still reads the soft caps. `metrics-lib.mjs` reads by the header. The note can hold commas, so it stays last. `time` has the form `YYYY-MM-DDTHH:MMZ`, as the earlier rows. `units_per_hour` has one decimal. Each new line character of the note becomes a space.
+The header is `time,units_per_hour,window_hours,target,soft_implementers,soft_total,cap_implementers,cap_total,week_pace,window_band,week_band,step,note`. Reason: `softCaps()` reads columns 0 to 7 by position and takes the rest as the note, so it still reads the soft caps. `metrics-lib.mjs` reads by the header. The note can hold commas, so it stays last. `time` has the form `YYYY-MM-DDTHH:MMZ`, as the earlier rows. `units_per_hour` has one decimal. Each new line character of the note becomes a space. For a new row `softCaps()` gives a `note` with the four new values before the note (for example `5.1,high,ahead,down,planners c614`).
 
 ### D4: The earlier header is moved in place
 
@@ -81,7 +83,7 @@ export const paceRow = (fields) => {}
 export const paceCheck = async (options, deps) => {}
 ```
 
-The command: `node pace-check.mjs [--dry-run] [--note <text>]`. `defaultDeps()` uses `STATE_DIR`, `Date`, `node:fs`, and `spawnSync(process.execPath, [join(import.meta.dirname, script), ...args])`.
+The command: `node pace-check.mjs [--dry-run] [--note <text>]`. `defaultDeps()` uses `STATE_DIR`, `Date`, `node:fs`, and `spawnSync(process.execPath, [join(import.meta.dirname, script), ...args], { timeout: 120_000 })`. A timeout of `token-log.mjs` is the `token-log.mjs` failure row. A timeout of `usage-report.mjs` gives the week band `unknown`.
 
 ## Examples
 
@@ -90,9 +92,6 @@ $ node nodejs/wishem/docs/flow-scripts/pace-check.mjs --note "planners c614"
 pace check 2026-12-12T05:00Z: window 41.2 u/h (high: above 38), week +5.1 points (ahead: above 3), step down; soft caps 20/20 to 19/19 (hard 20/20)
 $ tail -1 /workspace/.agent/wishem/pace-log.csv
 2026-12-12T05:00Z,41.2,2,30,19,19,20,20,5.1,high,ahead,down,planners c614
-$ node nodejs/wishem/docs/flow-scripts/pace-check.mjs --dry-run
-pace check 2026-12-12T05:02Z: window 20.0 u/h (low: below 24), week no current report (unknown), step up; soft caps 19/19 to 20/20 (hard 20/20) (dry run: no write)
-2026-12-12T05:02Z,20.0,2,30,20,20,20,20,,low,unknown,up,
 $ node nodejs/wishem/docs/flow-scripts/pace-check.mjs
 pace-check: pace-log.csv has an unknown header: a,b,c
 $ echo $?
@@ -101,13 +100,13 @@ $ echo $?
 
 ## Failure Modes
 
-| Failure                                                                  | Behavior                                                                    | Recovery                                 |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------- |
-| `token-log.mjs` ends with a code other than 0, or its output is not JSON | One `pace-check:` line on stderr, exit code 2, no write                     | Run again                                |
-| `usage-report.mjs status` fails or is not JSON                           | Week band `unknown`; the window band decides                                | Record a report (`usage-report.mjs add`) |
-| `limits.json` has no `pace.slotDownAbove` or `pace.slotUpBelow`          | Exit code 2, no write                                                       | The lead agent sets the values           |
-| Unknown header of `pace-log.csv`                                         | Exit code 2, no write                                                       | The lead agent moves the file            |
-| Two runs at one time                                                     | Two rows; the second reads the soft caps of the first, or of the row before | The next hourly run corrects the caps    |
+| Failure                                                                                              | Behavior                                                                    | Recovery                                 |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
+| `token-log.mjs` ends with a code other than 0, or its output is not JSON, or it runs more than 120 s | One `pace-check:` line on stderr, exit code 2, no write                     | Run again                                |
+| `usage-report.mjs status` fails, is not JSON, or runs more than 120 s                                | Week band `unknown`; the window band decides                                | Record a report (`usage-report.mjs add`) |
+| `pace` of `limits.json` has a missing or invalid value (D2)                                          | One `pace-check:` line on stderr, exit code 2, no write                     | The lead agent sets the values           |
+| Unknown header of `pace-log.csv`                                                                     | Exit code 2, no write                                                       | The lead agent moves the file            |
+| Two runs at one time                                                                                 | Two rows; the second reads the soft caps of the first, or of the row before | The next hourly run corrects the caps    |
 
 A run is not idempotent: each run appends one row and can step the caps. The lead agent runs it once for each due item.
 
@@ -115,18 +114,16 @@ A run is not idempotent: each run appends one row and can step the caps. The lea
 
 - [`lead-slot-hook.mjs` does not block when the window band is `high`, also when the step is `none`] → The lead agent fills to the soft caps by R-037. Report it as a finding.
 - [A weekly report is coarse (whole percents)] → The band of 3 points is above one percent step.
+- [One report drives one step each hour for up to 8 hours (`reportDue` is true after 8 hours), though `pace` is the value at the report time] → The step is the result of the table; the lead agent records a new report each 8 hours or sooner.
+- [In the cell high/behind the table holds the caps, but the slot hook goes quiet: it reads `unitsPerHour`, not `step`] → Follow-up (R1 Tech Debt): `throttled()` reads `step === 'down'` from the row, with the current test for an earlier row.
 
 ## Migration Plan
 
-After the merge, the lead agent changes the due item to `node nodejs/wishem/docs/flow-scripts/pace-check.mjs`, and sets `pace.windowHours` in `limits.json` when it wants a window other than 2 hours. The first run moves the header. To roll back, revert the commit; the earlier readers still read the new rows (D3).
+After the merge, the lead agent changes the due item to `node nodejs/wishem/docs/flow-scripts/pace-check.mjs`, and sets `pace.windowHours` in `limits.json` when it wants a window other than 2 hours. The lead agent also changes two texts of the state folder: `tools/control-ui.mjs` ("with the units of the last 2 hours"; no text for `pace.windowHours` and `pace.weekBandPoints`; the `note` of a new row holds the four new values) and `control/due/pace-check.md` (it names the expired rule R-032). The first run moves the header. To roll back, revert the commit; the earlier readers still read the new rows (D3).
 
 ## Package Impact
 
-No package changes. `docs/flow-scripts/` and `docs/flow/` are in no package. The changeset is empty.
-
-## Open Bug issues
-
-No open `Bug` issue of `app:wishem` touches the pace check. The open Task #2121 asks for a script that writes the pace row. This change gives that script (all of its criteria except the due item in the state folder).
+No package changes. The changeset is empty. No open `Bug` issue of `app:wishem` touches the pace check. #2121 is covered except its last criterion (the due item).
 
 ## The test guide
 
@@ -147,5 +144,5 @@ Results are the results after the change. Run the steps from the root of the wor
 - `nextCaps`: up at the hard cap, down at 1, a cap above a lowered hard cap at `none`.
 - `lastSoftCaps`: no row, a row with an empty soft cap, a row with a note with commas.
 - `migrate`: the earlier header with two rows (one note with commas), the new header (no change), an empty text, an unknown header.
-- `paceCheck` with fake `deps` (a temporary state folder, a fixed `now`, a `runJson` stub): the row of a full run; `--dry-run` writes no file; a `token-log` failure gives code 2 and no write; a usage-report code 3 with `reportDue` true gives `unknown`; missing `slotDownAbove` gives code 2; the `windowHours` value sets `--since` and the division.
-- One command test with `spawnSync` of the script, with `HOME`, `WISHEM_STATE_DIR`, and `WISHEM_UTILIZATION_FILE` in a temporary folder (no transcripts: window pace 0.0). No test reads the real state folder.
+- `paceCheck` with fake `deps` (a temporary state folder, a fixed `now`, a `runJson` stub): the row of a full run; `--dry-run` writes no file; a `token-log` failure gives code 2 and no write; a usage-report code 3 with `reportDue` true gives `unknown`; missing `slotDownAbove`, `windowHours` 0, a string `slotDownAbove`, and `slotUpBelow` above `slotDownAbove` each give code 2 and no write; the `windowHours` value sets `--since` and the division; an earlier-header file with the row of test guide step 4 (the file has the new header, line 2 is `2026-12-09T21:09Z,39.2,2,21,3,7,5,9,,,,,one less, opus`, the new row has soft caps 4,8); an unknown header `a,b,c` (code 2, `out` is `pace-check: pace-log.csv has an unknown header: a,b,c`, the file bytes are unchanged).
+- One command test with `spawnSync` of the script, with `HOME`, `WISHEM_STATE_DIR`, and `WISHEM_UTILIZATION_FILE` in a temporary folder (no transcripts: window pace 0.0). `spawnSync` has `timeout: 20_000` (about 2 s expected, 3 times margin or more); the test has `{ timeout: 40_000 }`, above the spawn limit; it removes its temporary folder in `after`, also on a failure; `spawnSync` leaves no process. Task 2.1 verifies with 5 runs of the test file, 2 of them under load. No test reads the real state folder.
