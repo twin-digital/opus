@@ -158,13 +158,13 @@ test('fixOf leaves out a pull request that is not merged and a cross-reference o
   assert.equal(bug.pr, null)
 })
 
-test('fixOf with two merged pull requests takes the earliest', () => {
+test('fixOf with two merged pull requests takes the latest', () => {
   const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [
     refOf(2213, '2026-12-12T15:00:00Z'),
     refOf(2212, '2026-12-12T13:00:00Z'),
   ])
-  assert.equal(bug.pr, 2212)
-  assert.equal(bug.mergedAt, '2026-12-12T13:00:00Z')
+  assert.equal(bug.pr, 2213)
+  assert.equal(bug.mergedAt, '2026-12-12T15:00:00Z')
 })
 
 test('fixOf leaves out a merge before created_at', () => {
@@ -188,6 +188,36 @@ test('fixOf of a closed bug with no merge keeps the close time and no pull reque
     pr: null,
     mergedAt: null,
   })
+})
+
+test('fixOf takes the merged pull request that closes the bug, not the earlier plan pull request', () => {
+  const plan = { ...refOf(2301, '2026-12-12T11:00:00Z') }
+  plan.source.issue.body = 'Plan for #2200. Refs #2200.'
+  const fix = refOf(2302, '2026-12-12T15:00:00Z')
+  fix.source.issue.body = 'Fixes twin-digital/opus#2200'
+  const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [plan, fix])
+  assert.equal(bug.pr, 2302)
+  assert.equal(bug.mergedAt, '2026-12-12T15:00:00Z')
+  assert.equal(fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [fix, plan]).pr, 2302)
+})
+
+test('fixOf closes with a keyword for this bug only, and takes the latest closing pull request', () => {
+  const other = refOf(2303, '2026-12-12T16:00:00Z')
+  other.source.issue.body = 'Closes #22001'
+  const first = refOf(2304, '2026-12-12T12:00:00Z')
+  first.source.issue.body = 'Closes #2200'
+  const second = refOf(2305, '2026-12-12T14:00:00Z')
+  second.source.issue.body = 'resolved: #2200'
+  assert.equal(fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [first, second, other]).pr, 2305)
+})
+
+test('fixOf with no closing keyword takes the latest merged pull request that names the bug', () => {
+  const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [
+    refOf(2306, '2026-12-12T11:00:00Z'),
+    refOf(2307, '2026-12-12T15:00:00Z'),
+    refOf(2308, '2026-12-12T13:00:00Z'),
+  ])
+  assert.equal(bug.pr, 2307)
 })
 
 const fixed = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [refOf(2210, '2026-12-12T13:30:00Z')])
@@ -337,6 +367,28 @@ test('partsOf keeps the failed UI parts with a change number', () => {
     () => ['a.spec.ts'],
   )
   assert.deepEqual(parts, [{ change: 2150, start: '2026-12-12T11:00:00Z', minutes: 10, specs: ['a.spec.ts'] }])
+})
+
+test('partsOf gives 0 minutes and an errors line for a durationMs that is not a number', () => {
+  const errors = []
+  const parts = partsOf(
+    [receipt([part('2150-x', 'failed', { durationMs: 'abc' }), part('2151-y', 'failed', { durationMs: null })])],
+    () => [],
+    errors,
+  )
+  assert.deepEqual(
+    parts.map((entry) => entry.minutes),
+    [0, 0],
+  )
+  assert.equal(errors.length, 2)
+  assert.match(errors[0], /2150-x.*durationMs is not a number/)
+})
+
+test('partsOf with no durationMs gives 0 minutes and no errors line', () => {
+  const errors = []
+  const parts = partsOf([receipt([part('2150-x', 'failed', { durationMs: undefined })])], () => [], errors)
+  assert.equal(parts[0].minutes, 0)
+  assert.deepEqual(errors, [])
 })
 
 test('partsOf keeps a part of the bug change (reworkOf leaves it out)', () => {
@@ -595,6 +647,44 @@ test('collector: a closed bug is read one time', async () => {
   await collector.collect(FIXED_NOW)
   await collector.collect(FIXED_NOW + 3_600_000)
   assert.equal(issuesOf(calls).length, 1)
+})
+
+test('collector: the newest fail bug is read when its row is older than days', async () => {
+  const { io } = fakeIo([['2026-11-20T03:00:00Z', 'fail', '2140', 'a.spec.ts']], {
+    gh: async (path) =>
+      path.includes('/timeline') ?
+        [refOf(2310, '2026-12-12T05:00:00Z')]
+      : { number: 2140, state: 'open', created_at: '2026-11-20T03:00:00Z', closed_at: null },
+  })
+  const result = await createCollector(io).collect(FIXED_NOW, 14)
+  assert.equal(result.tile.state, 'fix-merged')
+  assert.deepEqual(result.windows, [])
+  assert.deepEqual(result.fixes, [])
+})
+
+test('collector: windows and fixes hold only the bugs of the last days', async () => {
+  const { io } = fakeIo([
+    ['2026-11-20T03:00:00Z', 'fail', '2139', 'a.spec.ts'],
+    ['2026-12-12T03:00:00Z', 'fail', '2140', 'a.spec.ts'],
+  ])
+  const result = await createCollector(io).collect(FIXED_NOW, 14)
+  assert.deepEqual(
+    result.windows.map((window) => window.bug),
+    [2140],
+  )
+  assert.deepEqual(
+    result.fixes.map((fix) => fix.bug),
+    [2140],
+  )
+})
+
+test('collector: a receipt part with a durationMs that is not a number gives an errors line', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readReceipts: async () => [receipt([part('2150-x', 'failed', { durationMs: 'abc' })])],
+  })
+  const result = await createCollector(io).collect(FIXED_NOW)
+  assert.equal(result.errors.length, 1)
+  assert.match(result.errors[0], /durationMs is not a number/)
 })
 
 test('collector: a gh that throws gives one errors line, no cache entry, and the other series', async () => {

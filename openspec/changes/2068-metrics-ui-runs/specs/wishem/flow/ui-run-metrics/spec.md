@@ -41,7 +41,7 @@ The data SHALL have one entry for each UTC day that has a run in the last 14 day
 
 ### Requirement: The fix cost of each bug
 
-For each bug number of a `fail` row, the data SHALL give the time of the bug, the merged fix pull request, the hours from the bug to the merge, and the weighted units of `token-log.mjs --by change` for that bug number. The merged fix SHALL be the pull request that refers to the bug and has the earliest merge time. An open bug SHALL have no fix and the hours up to now.
+For each bug number of a `fail` row, the data SHALL give the time of the bug, the merged fix pull request, the hours from the bug to the merge, and the weighted units of `token-log.mjs --by change` for that bug number. The merged fix SHALL be the latest merged pull request that closes the bug with a closing keyword (Closes, Fixes, or Resolves). With no such pull request, it SHALL be the latest merged pull request that refers to the bug. An open bug SHALL have no fix and the hours up to now.
 
 #### Scenario: A fixed bug
 

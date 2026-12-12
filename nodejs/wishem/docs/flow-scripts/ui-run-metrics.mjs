@@ -1,4 +1,4 @@
-// Purpose: data of the Metrics tab about the periodic UI runs of main (runs, failure rate).
+// Purpose: data of the Metrics tab about the periodic UI runs of main (runs, failure rate, fix cost, red windows, rework, main tile).
 // Usage: node ui-run-metrics.mjs [--days <n>]
 // The series functions are pure: they take `now` and never read the clock. `createCollector` reads the sources.
 import { execFile } from 'node:child_process'
@@ -61,17 +61,33 @@ export const bugNumbers = (rows) => [
   ...new Set(rows.filter((row) => row.result === 'fail' && /^\d+$/.test(row.bug ?? '')).map((row) => Number(row.bug))),
 ]
 
-/** Returns the `Bug` of `GET issues/<n>` and `GET issues/<n>/timeline`. The fix is the earliest merge at or after `created_at`. */
+/** Returns true when `body` holds a closing keyword (Closes, Fixes, Resolves) for the issue `number`. */
+const closesIssue = (body, number) =>
+  typeof body === 'string' &&
+  new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:[\\w.-]+/[\\w.-]+)?#${number}(?!\\d)`, 'i').test(
+    body,
+  )
+
+/**
+ * Returns the `Bug` of `GET issues/<n>` and `GET issues/<n>/timeline`. The fix is the latest merged pull request
+ * at or after `created_at` that closes the bug with a closing keyword. With none, it is the latest merged
+ * pull request that names the bug.
+ */
 export const fixOf = (issue, timeline) => {
   const created = Date.parse(issue.created_at)
-  let fix = null
+  let closing = null
+  let naming = null
+  const later = (best, mergedAt) => best === null || Date.parse(mergedAt) > Date.parse(best.mergedAt)
   for (const event of timeline) {
     if (!isObject(event) || event.event !== 'cross-referenced') continue
     const source = event.source?.issue
     const mergedAt = source?.pull_request?.merged_at
     if (!mergedAt || Date.parse(mergedAt) < created) continue
-    if (fix === null || Date.parse(mergedAt) < Date.parse(fix.mergedAt)) fix = { pr: source.number, mergedAt }
+    const entry = { pr: source.number, mergedAt }
+    if (closesIssue(source.body, issue.number) && later(closing, mergedAt)) closing = entry
+    if (later(naming, mergedAt)) naming = entry
   }
+  const fix = closing ?? naming
   return {
     bug: issue.number,
     createdAt: issue.created_at,
@@ -131,8 +147,11 @@ const safeSpecs = (specsOfPart, part) => {
   }
 }
 
-/** Returns the failed UI parts of the receipts that have a change number. `specsOfPart(part)` gives the spec files. */
-export const partsOf = (receipts, specsOfPart) =>
+/**
+ * Returns the failed UI parts of the receipts that have a change number. `specsOfPart(part)` gives the spec files.
+ * A part with a `durationMs` that is not a finite number has 0 minutes and adds a line to `errors`.
+ */
+export const partsOf = (receipts, specsOfPart, errors = []) =>
   receipts.filter(isObject).flatMap((receipt) =>
     (Array.isArray(receipt.parts) ? receipt.parts : []).flatMap((part) => {
       if (!isObject(part) || part.kind !== 'ui' || part.result !== 'failed') return []
@@ -142,11 +161,13 @@ export const partsOf = (receipts, specsOfPart) =>
           .pop(),
       )
       if (!match) return []
+      if (part.durationMs !== undefined && !Number.isFinite(part.durationMs))
+        errors.push(`receipt part ${String(part.worktree)}: durationMs is not a number`)
       return [
         {
           change: Number(match[1]),
           start: part.start,
-          minutes: oneDecimal((part.durationMs ?? 0) / MIN_MS),
+          minutes: Number.isFinite(part.durationMs) ? oneDecimal(part.durationMs / MIN_MS) : 0,
           specs: [...new Set(safeSpecs(specsOfPart, part))],
         },
       ]
@@ -387,7 +408,7 @@ export const createCollector = (io = {}) => {
             errors.push('receipt: not a JSON object')
           else receipts.push(receipt)
         }
-        parts = partsOf(receipts, (part) => testsOfPart(part).map((test) => test.file))
+        parts = partsOf(receipts, (part) => testsOfPart(part).map((test) => test.file), errors)
       } catch (error) {
         errors.push(`receipts: ${firstLine(error)}`)
       }

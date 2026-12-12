@@ -156,7 +156,7 @@ node nodejs/wishem/docs/flow-scripts/ui-run-metrics.mjs [--days <n>]
 - **Output.** `generatedAt` (ISO time), `days` (default 14), and these fields:
   - `runs`: one entry for each sweep run of the last `days` days, oldest first: `time`, `sha`, `result`, `bug`, `specs` (the count of failing spec files).
   - `daily`: one entry for each UTC day with a run: `day`, `runs`, `failed`, `errors`, `rate` (failed / (pass + failed), 3 decimals, or `null`).
-  - `fixes`: one entry for each bug of a `fail` row: `bug`, `createdAt`, `state` (`open`, `closed`, or `unknown`), `closedAt`, `pr`, `mergedAt` (the earliest merged pull request that names the bug), `hours` (from `createdAt` to `mergedAt`), `openHours` (an open bug with no merge), and `units` (the token units of the change of the bug, including the work after the merge).
+  - `fixes`: one entry for each bug of a `fail` row: `bug`, `createdAt`, `state` (`open`, `closed`, or `unknown`), `closedAt`, `pr`, `mergedAt` (the latest merged pull request that closes the bug with a closing keyword, else the latest merged pull request that names it), `hours` (from `createdAt` to `mergedAt`), `openHours` (an open bug with no merge), and `units` (the token units of the change of the bug, including the work after the merge).
   - `windows`: the red window of each bug: `bug`, `start` (the first `fail` row), `end` (the merge, the close, or now), `open`, `specs`.
   - `rework`: the work of other changes in a window: `bug`, `change`, `start`, `uiParts`, `uiMinutes`, `agents` (gate-runner and fixer agents with `minutes` in the window), `minutes`, `units`.
   - `reworkDaily`: `day`, `minutes`, and `units` of `rework`, for each UTC day of the first part.

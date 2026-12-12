@@ -19,7 +19,7 @@ Read: design.md "Context", D1, D3, "Interfaces", "Tests and fixtures"; spec `wis
 Files: `ui-run-metrics.mjs`, `ui-run-metrics.test.mjs`, `.changeset/2068-02-fix-cost.md`
 Interfaces: produces `fixOf(issue, timeline)`, `fixCosts(bugs, changeUnits, now)`, and the `Bug` and `Fix` shapes.
 
-- [x] 2.1 Write the tests of each scenario of the requirement, and of `fixOf` with no cross-reference, two merged pull requests (the earliest wins), a merge before `created_at` (left out), and a closed bug with no merge. Use the REST shapes of `GET issues/<n>` and `GET issues/<n>/timeline`. Show the failing run.
+- [x] 2.1 Write the tests of each scenario of the requirement, and of `fixOf` with no cross-reference, a plan pull request and a fix pull request (the closing one wins), two merged pull requests with no closing keyword (the latest wins), a merge before `created_at` (left out), and a closed bug with no merge. Use the REST shapes of `GET issues/<n>` and `GET issues/<n>/timeline`. Show the failing run.
 - [x] 2.2 Add `fixOf` and `fixCosts` (D3), with the bug numbers taken only from `fail` rows with a digits-only bug cell. Verify with the command of 1.2.
 
 ## Task 3: The red windows and the rework
