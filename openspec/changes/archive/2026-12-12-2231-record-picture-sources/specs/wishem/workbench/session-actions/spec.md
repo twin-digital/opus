@@ -21,7 +21,7 @@ The workbench SHALL give these kinds: `wish` (an `agent/wish` input), `undo` (an
 
 ### Requirement: An import and a change of an asset
 
-A `product/add-asset` input from the page SHALL give one `import` action with the asset ID. An input that is not from the agent, that adds, removes, or changes a product asset, and that is not an import, SHALL give one `asset-change` action for each changed asset, with the asset ID, the input type, and the source `by`. The source `by` SHALL be `task` for an input of type `tasks/*`, `script` for an input of type `update/*` or `time/*`, `page` for an input from the page, `storage` for an input from the storage of the product folder, and `unknown` for each other input.
+A `product/add-asset` input from the page SHALL give one `import` action with the asset ID. Another input that is not from the agent and that adds, removes, or changes a product asset SHALL give one `asset-change` action for each changed asset, with the asset ID, the input type, and the source `by`. The source `by` SHALL be `task` for `tasks/*`, `script` for `update/*` or `time/*`, `page` for the page, `storage` for the storage of the product folder, and `unknown` for each other input.
 
 #### Scenario: An imported PNG file
 
@@ -90,7 +90,7 @@ An input that is not from the agent, that has no error, and that adds one or mor
 
 ### Requirement: A picture has its source
 
-An input that is not of type `hub/*` or `agent/*`, and that sets a field of the type `bytes` of an asset of the workbench model or of the product model to a hash that the field did not have, SHALL give one `picture` action for each such field. The action SHALL have the sequence number, the model (`workbench` or `product`), the asset ID, the hash, and the source `by` of the input (`agent`, `script`, `task`, `page`, `storage`, or `unknown`). The source SHALL be `agent` for an input of a wish, and the action SHALL then have the wish ID in `wish`. A `picture` action in the product model whose hash is the hash of a workbench asset SHALL have the ID of that asset in `from`.
+An input that is not of type `hub/*` or `agent/*`, and that sets a `bytes` field of a workbench asset or a product asset to a new hash, SHALL give one `picture` action for each field, with the sequence number, the model, the asset ID, the hash, and the source `by`. The source `by` is `agent`, `script`, `task`, `page`, `storage`, or `unknown`. An action of the agent SHALL have the wish ID in `wish`. A product picture with the hash of a workbench asset SHALL have the ID of that asset in `from`.
 
 #### Scenario: A picture of the agent
 
