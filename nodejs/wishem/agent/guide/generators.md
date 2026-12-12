@@ -565,26 +565,29 @@ interface Props {
 
 const SHOWN = 8
 
-const Latest = ({ images, selected, wishem }: Props) => {
-  const [all, setAll] = useState(false)
-  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
-  const items = (images ?? []).flatMap(({ image, candidate, notes }) =>
+const keptOf = (images: readonly Item[] | undefined) =>
+  (images ?? []).flatMap(({ image, candidate, notes }) =>
     candidate === undefined || notes.dropped !== undefined ? [] : [{ image, candidate }],
   )
-  const shown = all ? items : items.slice(-SHOWN)
+
+const Latest = ({ images, selected, wishem }: Props) => {
+  const [limit, setLimit] = useState(SHOWN)
+  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
+  const items = keptOf(images)
+  const shown = items.slice(-limit)
   return (
     <Panel title='Latest'>
       {items.length > SHOWN ?
         <div className='flex flex-wrap items-center gap-2'>
           <p className='text-small text-fg-muted'>
-            {all ? `${items.length} shown` : `${SHOWN} of ${items.length} shown`}
+            {limit !== SHOWN ? `${items.length} shown` : `${SHOWN} of ${items.length} shown`}
           </p>
           <Button
             onClick={() => {
-              setAll(!all)
+              setLimit(limit === SHOWN ? items.length : SHOWN)
             }}
           >
-            {all ? `Show the last ${SHOWN}` : `Show all ${items.length}`}
+            {limit !== SHOWN ? `Show the last ${SHOWN}` : `Show all ${items.length}`}
           </Button>
         </div>
       : null}
