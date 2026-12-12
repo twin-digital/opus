@@ -33,3 +33,4 @@ Branch `1917-apply` from `origin/main` `2910ae054`. Sublead run 2 (2026-12-12). 
 | 2    | done (review: 0 C, 0 I, 2 M)       | ListFilter and specimens; CI ui-part style-guide failed on baselines, see T2 |
 | 3    | done (review: 0 C, 0 I, 0 M)       | e0391bb5a; 3.2 baselines: not run: UI run                                    |
 | 4    | done (review: 0 C, 1 I fixed, 0 M) | 710100b24, 6dca19539; 4.2 and 4.3 baselines: not run: UI run                 |
+| 5    | done (review: 0 C, 0 I, 0 M)       | 3f63a6945; package lint ok                                                   |
