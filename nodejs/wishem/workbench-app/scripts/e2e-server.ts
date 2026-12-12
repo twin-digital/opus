@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --view-problems] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --view-problems] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -84,7 +84,8 @@
 // With `--tasks`, the workbench runs a project (a workbench and a product with their models, scripts, and views) in the
 // folder of `--tasks-root`, or in a new folder `.e2e-tasks-<id>/`. `--tasks-fixture` selects the fixture of the folder
 // `tests/fixtures/`: `tasks-status` (default), `tasks-milestone`, which uses the product of `tasks-status`, or `motion`, which has its own
-// product (a moving ball). The server
+// product (a moving ball), or `run-asset`, which has its own product (a task that adds an asset) and the workbench of
+// `tasks-status`. The server
 // copies the fixture only when the folder has no `workbench/model/state.json`, and overwrites no file.
 // The secret store is `store/secrets.json` of that folder. The server does not remove the folder of `--tasks-root`.
 // `playwright.config.ts` starts no server of this mode: each spec starts its own.
@@ -204,8 +205,8 @@ const refuse = (line: string): never => {
   process.exit(2)
 }
 const tasksFixture = values['tasks-fixture'] ?? 'tasks-status'
-if (!['tasks-status', 'tasks-milestone', 'motion'].includes(tasksFixture)) {
-  refuse('e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, or motion')
+if (!['tasks-status', 'tasks-milestone', 'motion', 'run-asset'].includes(tasksFixture)) {
+  refuse('e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, motion, or run-asset')
 }
 if (values['tasks-fixture'] !== undefined && !withTasks) {
   refuse('e2e-server: --tasks-fixture needs --tasks')
@@ -551,7 +552,10 @@ if (withTaskWish) {
   const ownProduct = resolve(fixture, 'product')
   const product = existsSync(ownProduct) ? ownProduct : resolve(root, 'tests', 'fixtures', 'tasks-status', 'product')
   const options = { recursive: true, force: false }
-  await cp(resolve(fixture, 'workbench'), resolve(tasksRoot, 'workbench'), options)
+  const ownWorkbench = resolve(fixture, 'workbench')
+  const workbench =
+    existsSync(ownWorkbench) ? ownWorkbench : resolve(root, 'tests', 'fixtures', 'tasks-status', 'workbench')
+  await cp(workbench, resolve(tasksRoot, 'workbench'), options)
   await cp(product, resolve(tasksRoot, 'product'), options)
 }
 await rm(workbenchViewsCopy, { recursive: true, force: true })

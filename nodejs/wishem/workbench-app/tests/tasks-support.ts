@@ -1,7 +1,7 @@
 /**
  * The server `--tasks`, the fake image service, the link client, and the page of the specs `tasks.*.guide.spec.ts`.
  * Each spec starts its own server in its own process group, on its own copy of the fixture `tasks-status`,
- * `tasks-milestone`, or `motion`. The spec `task-wish.guide.spec.ts` starts the server `--task-wish` in the same way.
+ * `tasks-milestone`, `motion`, or `run-asset`. The spec `task-wish.guide.spec.ts` starts the server `--task-wish` in the same way.
  */
 import { expect as baseExpect, test as baseTest, type Locator, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -85,7 +85,7 @@ export interface Tasks {
    * The folder of the project. Each start of one test uses it.
    */
   folder: string
-  start: (fixture?: 'tasks-milestone' | 'motion') => Promise<TasksServer>
+  start: (fixture?: 'tasks-milestone' | 'motion' | 'run-asset') => Promise<TasksServer>
   /**
    * Starts the server `--task-wish` with the address of an image service.
    */

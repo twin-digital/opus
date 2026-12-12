@@ -757,6 +757,62 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('the run-only assets', () => {
+    const TEXT = 'An asset with the badge Added in run is in the running game only. Stop removes it.'
+    const saved = (count: number): Model => ({
+      ...model,
+      assets: Array.from({ length: count }, (_, index) => ({ id: `a_${index + 1}`, enabled: true, components: [] })),
+    })
+    const glow = { id: 'a_glow', label: 'Glow', shortId: 'a_glow', enabled: true, uses: 1, runOnly: true as const }
+    const section = () => container.querySelector('section[aria-label="Assets"]')
+    const options = () => Array.from(section()?.querySelectorAll('[role="option"]') ?? [])
+
+    it('shows the run-only items after the items of the model, and counts them', () => {
+      draw({ model: saved(2), run: 'running', liveAssets: [glow] })
+      expect(options()).toHaveLength(3)
+      expect(options().at(-1)?.textContent).toContain('Glow')
+      expect(options().at(-1)?.textContent).toContain('Added in run')
+      expect(options()[0]?.textContent).not.toContain('Added in run')
+      expect(section()?.textContent).toContain('3')
+    })
+
+    it('shows the last 8 of 8 saved assets and one run-only asset', () => {
+      draw({ model: saved(8), run: 'running', liveAssets: [glow] })
+      expect(options()).toHaveLength(8)
+      expect(options().at(-1)?.textContent).toContain('Glow')
+      expect(options()[0]?.textContent).not.toContain('a_1')
+      expect(options()[0]?.textContent).toContain('a_2')
+      expect(section()?.textContent).toContain('8 of 9 shown')
+      expect(section()?.querySelector('button[aria-label="Show all 9 assets"]')).not.toBeNull()
+    })
+
+    it('shows no run-only item with the source `workbench`', () => {
+      draw({ model: saved(2), run: 'running', liveAssets: [glow], source: 'workbench' })
+      expect(options()).toHaveLength(2)
+      expect(section()?.textContent).not.toContain('Added in run')
+    })
+
+    it('adds the text to the run mark with `run` and one run-only item', () => {
+      draw({ model: saved(1), run: 'running', liveAssets: [glow] })
+      expect(container.textContent).toContain(TEXT)
+      draw({ model: saved(1), run: 'paused', liveAssets: [glow] })
+      expect(container.textContent).toContain(TEXT)
+    })
+
+    it('adds no text with an empty `liveAssets`', () => {
+      draw({ model: saved(1), run: 'running', liveAssets: [] })
+      expect(container.textContent).not.toContain(TEXT)
+      draw({ model: saved(1), run: 'running' })
+      expect(container.textContent).not.toContain(TEXT)
+    })
+
+    it('adds no text and no item with no `run`', () => {
+      draw({ model: saved(1), liveAssets: [glow] })
+      expect(container.textContent).not.toContain(TEXT)
+      expect(section()?.textContent).not.toContain('Added in run')
+    })
+  })
+
   describe('an image-list field', () => {
     const SNAP_TYPE = 'ct_snap'
     const IMG_TYPE = 'ct_img'

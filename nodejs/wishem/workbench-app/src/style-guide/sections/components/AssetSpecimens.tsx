@@ -53,6 +53,15 @@ export const specimenItems: AssetItem[] = [
   { id: 'a_3c9d8e7f-0003', label: 'Wide banner', shortId: 'a_3c9d8e7f', enabled: true, uses: 2, hash: WIDE_HASH },
 ]
 
+export const runOnlyItem: AssetItem = {
+  id: 'a_9c8b7a6d-0005',
+  label: 'Glow',
+  shortId: 'a_9c8b7a6d',
+  enabled: true,
+  uses: 1,
+  runOnly: true,
+}
+
 const noop = () => undefined
 
 /**
@@ -155,6 +164,16 @@ export const AssetSpecimens = () => (
         <ForcedOption id={specimenItems[2]?.id}>
           <AssetList items={specimenItems} bytesUrl={specimenBytesUrl} selected={specimenItems[1]?.id} />
         </ForcedOption>
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, run-only item'>
+      <div className='w-72' data-testid='asset-list-run-only'>
+        <AssetList items={[...specimenItems, runOnlyItem]} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, run-only item, disabled'>
+      <div className='w-72' data-testid='asset-list-run-only-disabled'>
+        <AssetList items={[...specimenItems, { ...runOnlyItem, enabled: false }]} bytesUrl={specimenBytesUrl} />
       </div>
     </Specimen>
     <Specimen label='Inspector, an asset'>

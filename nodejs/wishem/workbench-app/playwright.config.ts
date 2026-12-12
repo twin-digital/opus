@@ -380,6 +380,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'run-assets',
+      testMatch: 'run-assets.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('tasks'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'task-wish',
       testMatch: 'task-wish.guide.spec.ts',
       use: {

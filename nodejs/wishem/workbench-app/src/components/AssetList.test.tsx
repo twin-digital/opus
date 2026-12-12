@@ -513,4 +513,66 @@ describe('AssetList', () => {
       expect(document.activeElement).toBe(document.body)
     })
   })
+
+  describe('a run-only item', () => {
+    const added: AssetItem = { ...second, enabled: true, runOnly: true }
+    const press = (node: HTMLElement, key: string) => {
+      act(() => {
+        node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      })
+    }
+    const texts = () => Array.from(container.querySelectorAll('li span.rounded-full')).map((badge) => badge.textContent)
+
+    it('shows the badge Added in run and aria-disabled', () => {
+      draw({ items: [first, added] })
+      expect(texts()).toEqual(['Added in run'])
+      expect(options()[1]?.getAttribute('aria-disabled')).toBe('true')
+      expect(options()[0]?.hasAttribute('aria-disabled')).toBe(false)
+    })
+
+    it('shows both badges for a disabled run-only item', () => {
+      draw({ items: [first, { ...added, enabled: false }] })
+      expect(texts().sort()).toEqual(['Added in run', 'Disabled'])
+    })
+
+    it('focuses the option on a click and does not select', () => {
+      const calls: string[] = []
+      draw({ items: [first, added], onSelect: (id) => calls.push(id) })
+      act(() => {
+        options()[1]?.click()
+      })
+      expect(document.activeElement).toBe(options()[1])
+      expect(calls).toEqual([])
+    })
+
+    it('does not select on Enter or Space', () => {
+      const calls: string[] = []
+      draw({ items: [first, added], onSelect: (id) => calls.push(id) })
+      act(() => {
+        options()[1]?.focus()
+      })
+      press(options()[1], 'Enter')
+      press(options()[1], ' ')
+      expect(calls).toEqual([])
+    })
+
+    it('moves the focus to it with the arrow key', () => {
+      draw({ items: [first, added] })
+      act(() => {
+        options()[0]?.focus()
+      })
+      press(options()[0], 'ArrowDown')
+      expect(document.activeElement).toBe(options()[1])
+    })
+
+    it('selects an item with no runOnly as before', () => {
+      const calls: string[] = []
+      draw({ items: [first, added], onSelect: (id) => calls.push(id) })
+      act(() => {
+        options()[0]?.click()
+      })
+      expect(calls).toEqual([first.id])
+      expect(options()[0]?.hasAttribute('aria-disabled')).toBe(false)
+    })
+  })
 })

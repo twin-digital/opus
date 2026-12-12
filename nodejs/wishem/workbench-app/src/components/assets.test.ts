@@ -1,6 +1,15 @@
 import type { Asset, ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { assetImageHash, assetItems, assetLabel, assetText, assetUses, byteEntryOf, headerFacts } from './assets.js'
+import {
+  assetImageHash,
+  assetItems,
+  assetLabel,
+  assetText,
+  assetUses,
+  byteEntryOf,
+  headerFacts,
+  runOnlyItems,
+} from './assets.js'
 
 const HASH_A = `sha256-${'a'.repeat(64)}`
 const HASH_B = `sha256-${'b'.repeat(64)}`
@@ -428,5 +437,40 @@ describe('headerFacts', () => {
       size: '3 \u00d7 1 px',
       uses: '1 use',
     })
+  })
+})
+
+describe('runOnlyItems', () => {
+  const ring = asset('a_5f0e1d2c-aaaa', [{ id: 'c_0', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } }])
+  const glow = asset('a_9c8b7a6d-cccc', [{ id: 'c_1', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_B } }])
+  const more = asset('a_11223344-dddd')
+
+  it('gives no item for an asset in both models', () => {
+    expect(runOnlyItems(model({ assets: [ring] }), model({ assets: [ring] }))).toEqual([])
+  })
+
+  it('gives one item with runOnly for an asset of the live model only, with the uses of the live model', () => {
+    const live = model({ assets: [ring, glow], entities: [entity('e_1', [sprite({ [FIRST]: glow.id })])] })
+    expect(runOnlyItems(model({ assets: [ring] }), live)).toEqual([
+      { id: glow.id, label: 'Image', shortId: 'a_9c8b7a6d', enabled: true, uses: 1, hash: HASH_B, runOnly: true },
+    ])
+  })
+
+  it('keeps the order of the live model', () => {
+    const items = runOnlyItems(model({}), model({ assets: [more, ring, glow] }))
+    expect(items.map(({ id }) => id)).toEqual([more.id, ring.id, glow.id])
+  })
+
+  it('gives no item with no live asset', () => {
+    expect(runOnlyItems(model({ assets: [ring] }), model({}))).toEqual([])
+  })
+
+  it('gives the file stem as the label when the files name the asset', () => {
+    const items = runOnlyItems(model({}), model({ assets: [more] }), { [more.id]: ['assets/spark.png'] })
+    expect(items[0]?.label).toBe('spark')
+  })
+
+  it('leaves runOnly out of assetItems', () => {
+    expect('runOnly' in (assetItems(model({ assets: [ring] }))[0] ?? {})).toBe(false)
   })
 })

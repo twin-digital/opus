@@ -19,7 +19,7 @@ import {
 } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
-import { assetImageHash } from '../components/assets.js'
+import { assetImageHash, runOnlyItems } from '../components/assets.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
 import type { IdPrefix } from './new-id.js'
@@ -155,6 +155,10 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
         Object.fromEntries(entity.components.map(({ id, fields }) => [id, fields] as const))
       : undefined
   }, [run, liveModel, entityId])
+  const liveAssets = useMemo(
+    () => (run && liveModel && product ? runOnlyItems(product, liveModel, files.product) : undefined),
+    [run, liveModel, product, files.product],
+  )
   const asset = exists && selected.kind === 'asset' ? model?.assets.find(({ id }) => id === selected.id) : undefined
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
@@ -256,6 +260,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
         waiting={waiting}
         live={live}
         run={run}
+        liveAssets={liveAssets}
         onKeepLive={
           input &&
           (async ({ component, field, value }) => {

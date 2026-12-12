@@ -1,0 +1,5 @@
+{
+  "id": "ct_e4a07c18-6d23-4b95-8f0e-3a9b1d5c2f67",
+  "label": "Maker",
+  "fields": [{ "id": "fld_6b2d9e14-3c70-4a85-91f8-d0e4a7c13b52", "label": "title", "type": "string" }]
+}
