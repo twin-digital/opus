@@ -86,7 +86,7 @@ The form follows the rename of the title in `AppBar`: Enter and a blur save, Esc
 
 A new module `src/tools/replace-image.ts` holds `replaceImage(file, target, send, options)`: `fileProblem(file)`, then `mediaTypeOf` of the first 12 bytes, then `acceptsMediaType(target.accept, mediaType)`, then `uploadImage(file, mediaType)`, then `send({ operation: 'set-field', payload: { component, field, value: hash } })`. It gives `{ saved: true }` or `{ saved: false, reason }`. The reason of a type that the field does not accept is `The field accepts only <typesText of the accepted IMPORT_TYPES> files.`; of a type that is not an image, `The file is not a PNG, JPEG, or WebP image.`.
 
-`AssetHeader` gets `onReplace?: (file: File) => Promise<ChangeOutcome>` and `replaceDisabled?: boolean`. It holds a hidden `<input type="file">` with `accept` set to the accepted `IMPORT_TYPES` of the field, and the quiet button `Replace image`, which clicks the input. The button shows its loading state while `onReplace` waits, and the header shows `The image is not replaced. <reason>` after a refusal. `ProductPanel` gets `onReplaceImage?: (asset: Id, file: File) => Promise<ChangeOutcome>`, which `ProductTool` gives only for the model `product` and only with an input port. The menu item `Replace image` opens the same picker through a ref that `ProductPanel` gives to the header (`openReplace`), after it selects the asset.
+`AssetHeader` gets `onReplace`, `accept`, `pickerRef`, and `initial` (see Interfaces). With no `onReplace` or no `accept`, `Replace image` is disabled. It holds a hidden `<input type="file">` with `accept` set to the accepted `IMPORT_TYPES` of the field, and the quiet button `Replace image`, which clicks the input. The button shows its loading state while `onReplace` waits, and the header shows `The image is not replaced. <reason>` after a refusal. `ProductPanel` gets `onReplaceImage?: (asset: Id, file: File) => Promise<ChangeOutcome>`, which `ProductTool` gives only for the model `product` and only with an input port. The menu item `Replace image` opens the same picker through `pickerRef`, after it selects the asset.
 
 ### D8: The row menu
 
@@ -390,6 +390,9 @@ Steps 2 to 7 are the browser test. Step 8 is in `agent/src/tools/assets.test.ts`
 - [`Replace image` keeps the old bytes in the hidden store] → The undo needs them; each change of a `bytes` value keeps them in the same way now.
 - [A Delete press in a text field reaches the row] → The key handler of the option acts only when the event target is the option itself.
 - [The menu and the roving focus of the listbox conflict] → The option calls `target.onKeyDown` first and the list acts only when `defaultPrevented` is false (contract of `Menu`).
+- [#2234 is open: a removal while a script runs can stop the script] → Not fixed here. The test guide presses Pause before step 5.
+- [#2174 is open: `structure.guide.spec.ts` fails on a focus race in CI] → Not fixed here. Task 2 runs `structure.guide.spec.ts` and reports a failure with the #2174 text.
+- [PR 2001 (#1917), change 1640-go-to-problem, and 1665-plan change the same files] → Tasks 2 to 5 apply after PR 2001 merges. The implementer reads `AssetList.tsx` on main first (the filter and the long list) and reports a difference. Order: PR 2001, then Task 1 (independent), then Tasks 2 to 6. 1640 and 1665 rebase on 1907, or the reverse, as the lead rules.
 
 ## Migration Plan
 

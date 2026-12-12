@@ -192,3 +192,76 @@ Each option of the assets section SHALL have a row menu (`Menu` of `ui`) with th
 
 - **WHEN** the panel shows `Workbench (tools)`, and the designer opens the row menu of an asset
 - **THEN** the item `Replace image` is disabled
+
+## MODIFIED Requirements
+
+### Requirement: The header of the asset inspector
+
+The header SHALL show the picture of the asset at 128 pixels, the rows `Media type`, `Size`, and `Uses`, and the quiet button `Replace image`. The picture SHALL be the thumbnail image of the asset. `Media type` SHALL be the media type of the entry of that hash in the byte index of the store of the panel, and `Size` SHALL be `<width> × <height> px` of that entry. `Uses` SHALL be the number of uses of the asset, as in the assets section.
+
+#### Scenario: An imported PNG
+
+- **WHEN** the selected asset has the image of `hero.png`, 2 by 2 pixels, and no use
+- **THEN** the header shows `image/png`, `2 × 2 px`, and `0 uses`, and the button `Replace image`
+
+#### Scenario: An asset of the workbench with one use
+
+- **WHEN** the designer selects `Workbench (tools)` and then the asset `a_1fffffff`, which an `asset-list` item of one entity names
+- **THEN** the header shows `image/png`, `2 × 2 px`, and `1 use`
+
+#### Scenario: An asset with no image
+
+- **WHEN** the selected asset has no `bytes` value in a field that accepts an image
+- **THEN** the picture shows `no image`, and the rows `Media type` and `Size` show `none`
+
+#### Scenario: A hash with no entry
+
+- **WHEN** the byte index of the store has no entry for the hash of the picture, or the entry has no width
+- **THEN** the row `Media type` shows the media type of the entry or `unknown`, and the row `Size` shows `unknown`
+
+#### Scenario: A new picture
+
+- **WHEN** the asset `hero` is selected, and a person saves an image of 3 by 1 pixels in its asset file
+- **THEN** the picture, `Size` (`3 × 1 px`), and the hash in the field row change with no reload
+
+### Requirement: The inspector removes an entity and a component
+
+The heading line SHALL end with the button `Remove entity` (accessible name `Remove entity <name> <short ID>`) for an entity, and with `Remove asset` for an asset. The button `Remove` at the end of the legend line of each group SHALL have the accessible name `Remove the component <type label> <short ID>`. A press of `Remove entity` or `Remove` SHALL send the removal input at once when it has no impact, else show the check first. A press of `Remove asset` SHALL always show the check.
+
+#### Scenario: A component with no value
+
+- **WHEN** the designer presses `Remove` of a component that has no field value and that no `component` value names
+- **THEN** the page sends one `product/remove-component` input with that component, and shows no check
+
+#### Scenario: A component with a value
+
+- **WHEN** the designer presses `Remove` of a component that has one field value
+- **THEN** the page shows the check, and sends no input
+
+#### Scenario: The heading line of an asset
+
+- **WHEN** the designer selects an asset
+- **THEN** the heading line shows `Remove asset` and no `Remove entity`
+
+### Requirement: The check before a removal
+
+The check SHALL show the question `Remove the entity <name> · <short ID>?`, `Remove the component <type label> · <short ID>?`, or `Remove the asset <label> · <short ID>?`. For an entity or a component, it SHALL then show `It loses <n> values.` when the removal drops values. With no field that blocks the removal, it SHALL show `Cancel` and the danger button `Remove`, and `Remove` SHALL send the removal input. One check SHALL show at a time.
+
+#### Scenario: Two values
+
+- **WHEN** the designer presses `Remove entity` of `Counter, Color`, which has two values
+- **THEN** the check shows `Remove the entity Counter, Color · <short ID>?`, `It loses 2 values.`, `Cancel`, and `Remove`
+
+#### Scenario: An asset
+
+- **WHEN** the designer presses `Remove asset` of `hero`
+- **THEN** the check shows `Remove the asset hero · <short ID>?`, `Cancel`, and `Remove`
+
+### Requirement: The focus of the check
+
+When the check opens, the focus SHALL go to `Cancel`. `Cancel` and Escape SHALL close the check, send nothing, and put the focus on the control that opened it: the remove button, or the option of the asset row when Delete or the row menu opened the check.
+
+#### Scenario: Escape
+
+- **WHEN** the check of a component is open and the designer presses Escape
+- **THEN** the check closes, no input is sent, and the focus is on the button `Remove` of that component
