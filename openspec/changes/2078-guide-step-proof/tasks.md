@@ -9,9 +9,9 @@ Read: design.md "Context", D1, D2, D3, "Interfaces", "Tests and fixtures"; spec 
 Files: `review-gate.mjs`, `review-gate.test.mjs`
 Interfaces: produces `fileSize(path)`, the `io.size` override, and the `FAIL guide` texts of D3.
 
-- [ ] 1.1 In `review-gate.test.mjs`, add `size` to `make` and the proof fields and proof files to the fixture `GUIDE` (design.md "Tests and fixtures"). Add the new tests of "Tests and fixtures", and show the failing run.
-- [ ] 1.2 In `review-gate.mjs`, add `fileSize` and the default `io.size`, parse the proof field (D1), and check it in `checkGuide` in the order of D3. Change the header comment of the guide check to the format of D1 and the proof rule. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/review-gate.test.mjs`.
-- [ ] 1.3 Run the test file 5 times in one `heavy.mjs` call (for example `node nodejs/wishem/docs/flow-scripts/heavy.mjs sh -c 'for i in 1 2 3 4 5; do node --test nodejs/wishem/docs/flow-scripts/review-gate.test.mjs || exit 1; done'`), and verify that the 5 runs pass.
+- [x] 1.1 In `review-gate.test.mjs`, add `size` to `make` and the proof fields and proof files to the fixture `GUIDE` (design.md "Tests and fixtures"). Add the new tests of "Tests and fixtures", and show the failing run.
+- [x] 1.2 In `review-gate.mjs`, add `fileSize` and the default `io.size`, parse the proof field (D1), and check it in `checkGuide` in the order of D3. Change the header comment of the guide check to the format of D1 and the proof rule. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/review-gate.test.mjs`.
+- [x] 1.3 Run the test file 5 times in one `heavy.mjs` call (for example `node nodejs/wishem/docs/flow-scripts/heavy.mjs sh -c 'for i in 1 2 3 4 5; do node --test nodejs/wishem/docs/flow-scripts/review-gate.test.mjs || exit 1; done'`), and verify that the 5 runs pass.
 
 ## Task 2: The gate runner writes a proof for each step
 
