@@ -449,7 +449,7 @@ With no problem, one `set-files` input holds only `<folder>/<file>`. Code that e
 
 ## The input map tools
 
-An input map says which keys of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`.
+An input map says which keys and gamepad sources of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`. The check knows the gamepad sources.
 
 | Tool            | Arguments                    | Result                           |
 | --------------- | ---------------------------- | -------------------------------- |
@@ -476,7 +476,7 @@ The check gives each problem with a `message` and a `path`. It stops after the f
 Before the check, `writeInputMap` gives an error result and sends no input in these cases, in this order:
 
 - The views folder is only read.
-- The name differs only in case from an input map of the code part.
+- The name differs only in case from an input map of the code part. When the file has a suffix that differs only in case, for example `Runner.INPUT.json`, the result names the file and tells the designer to rename it.
 - The disk has an entry at `views/<name>.input.json` that the code part does not have, for example a link.
 
 `writeInputMap` then makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. At the time of the input, the tool reads the code part again. When the text of the map file changed while the check ran, the result is the error `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.` The tool then checks for a second map. A map with problems gives an error result. The text of that result ends with `- <more> more problems` when `more` is more than 0. It has `destructiveHint: false` and `idempotentHint: true`.

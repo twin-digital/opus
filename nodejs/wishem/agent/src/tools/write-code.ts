@@ -206,6 +206,12 @@ const write = async (
   for (const file of [codeFile, sidecarFile]) {
     const other = caseOther(texts, file)
     if (other !== undefined) {
+      const suffix = file === codeFile ? kind.codeSuffix : kind.sidecarSuffix
+      if (!other.endsWith(suffix)) {
+        return refusal(
+          `The file ${role}/${other} differs only in case from ${role}/${file}. Rename the file ${role}/${other} to ${file}, or use a different name.`,
+        )
+      }
       return caseRefusal(name, `${kind.kind} ${nameOf(other)}`, nameOf(other))
     }
   }

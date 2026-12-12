@@ -1808,6 +1808,20 @@ describe('validateModel: component fields', () => {
       expect(warnings(data)).toEqual([])
     })
 
+    it('gives no warning for a target with a field whose prop name is the item', () => {
+      const tile = {
+        id: SPRITE,
+        label: 'Room',
+        fields: [{ id: IMAGE, label: 'Tile size', type: 'number' }],
+      }
+      const data = {
+        definitions: [tile, generator({ requires: [{ name: 'tileSize', type: 'number' }] })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)).toEqual([])
+    })
+
     it('gives no warning for a disabled target', () => {
       const data = {
         definitions: [spriteType(), generator({ requires: REQ })],

@@ -24,7 +24,14 @@ export interface CallResult {
 export interface WishLogLine {
   at: string
   text: string
+  /**
+   * Seconds of work. The time that a question waited for the person is not in it.
+   */
   seconds: number
+  /**
+   * Seconds that a question waited for the person.
+   */
+  waitedSeconds: number
   timedOut: boolean
   reply: string
 }
