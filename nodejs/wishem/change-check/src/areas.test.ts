@@ -22,11 +22,23 @@ describe('clear-area', () => {
     expect(result.pass).toBe(false)
     expect(result.damage).toBe(false)
     expect(result.failures[0]?.message).toContain('not empty')
+    expect(result.failures.map((f) => f.key)).toEqual(['clear-area-gone'])
+  })
+
+  it('gives both keys when the area is not empty and the edge has not the ink color', () => {
+    const result = goClear(['..ooo..', '.tttto.', '.tttto.', '..ooo..', '.......'])
+    expect(result.failures.map((f) => f.key)).toEqual(['clear-area-gone', 'clear-area-outline'])
+  })
+
+  it('gives only the gone key when the area is not empty and the edge has the ink color', () => {
+    const result = goClear(['..ooo..', '.oooto.', '.oooto.', '..ooo..', '.......'])
+    expect(result.failures.map((f) => f.key)).toEqual(['clear-area-gone'])
   })
 
   it('fails when the new edge is not ink (the area is cleared and the join is not)', () => {
     const result = goClear(['..ooo..', '...tto.', '...tto.', '..ooo..', '.......'])
     expect(result.failures[0]?.message).toContain('ink')
+    expect(result.failures.map((f) => f.key)).toEqual(['clear-area-outline'])
     expect(result.damage).toBe(false)
   })
 

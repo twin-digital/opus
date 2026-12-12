@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { PALETTE, png } from './test-world.js'
+import { sentenceFor } from './trial-requests.js'
 import { cli, makeWorld, OTHER, startRun, START_P, useTrialWorlds } from './trial-world.js'
 
 useTrialWorlds()
@@ -421,5 +422,64 @@ describe('done and the state of the driver', () => {
     expect(result.out).toContain('cannot be read (state: no open session)')
     expect(existsSync(join(world.run, 'tries.jsonl'))).toBe(false)
     expect((await cli(['status', world.run])).out).toContain('try 1 of 3')
+  })
+})
+
+describe('sentenceFor', () => {
+  const file = {
+    sha: '',
+    limits: { minutes: 1, wishes: 1 },
+    requests: [],
+    sentences: { default: 'DEFAULT', damage: 'DAMAGE' },
+  }
+  const request = {
+    id: 'r',
+    text: '',
+    references: '',
+    rules: [],
+    sentences: { 'k-gone': 'GONE.', 'k-outline': 'OUTLINE.' },
+  }
+
+  it('gives only the sentences of the keys that apply', () => {
+    expect(sentenceFor(request, file, ['k-gone'], false)).toBe('GONE.')
+    expect(sentenceFor(request, file, ['k-outline'], false)).toBe('OUTLINE.')
+    expect(sentenceFor(request, file, ['k-gone', 'k-outline'], false)).toBe('GONE. OUTLINE.')
+  })
+
+  it('gives the sentence for damage alone, and the default for an unknown key', () => {
+    expect(sentenceFor(request, file, ['k-gone'], true)).toBe('DAMAGE')
+    expect(sentenceFor(request, file, ['other'], false)).toBe('DEFAULT')
+  })
+})
+
+describe('the sentence of a clear-area failure', () => {
+  const setup = async (rows: string[]) => {
+    const world = makeWorld()
+    writeFileSync(
+      world.requests,
+      JSON.stringify({
+        sentences: { default: 'DEFAULT' },
+        requests: [
+          {
+            id: 'one',
+            text: 'TEXT-ONE',
+            references: 'ref-1',
+            sentences: { 'clear-area-gone': 'GONE.', 'clear-area-outline': 'OUTLINE.' },
+            rules: [{ rule: 'clear-area', piece: 'p', areas: [{ x: 0, y: 0, w: 1, h: 1 }], join: 1, ink: '#222222' }],
+          },
+        ],
+      }),
+    )
+    await startRun(world)
+    world.save('p', rows)
+    return (await cli(['done', world.run])).out
+  }
+
+  it('says the part is not gone when the area is not clear', async () => {
+    expect(await setup(['tt', 'tt'])).toBe('GONE.\nRequest 1, try 2 of 3.\n')
+  })
+
+  it('says the outline is not closed when the edge has not the ink color', async () => {
+    expect(await setup(['.t', 'tt'])).toBe('OUTLINE.\nRequest 1, try 2 of 3.\n')
   })
 })

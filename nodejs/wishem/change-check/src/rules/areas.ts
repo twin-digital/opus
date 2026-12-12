@@ -38,10 +38,13 @@ export const clearArea: Rule = (context, spec) => {
     problems.push({ message: `${name}: ${outside} pixels changed outside the area and its join`, damage: true })
   }
   if (solidInArea > 0) {
-    problems.push({ message: `${name}: the area is not empty (${solidInArea} solid pixels)` })
+    problems.push({ message: `${name}: the area is not empty (${solidInArea} solid pixels)`, key: 'clear-area-gone' })
   }
   if (notInk > 0) {
-    problems.push({ message: `${name}: ${notInk} solid pixels next to a clear pixel have not the ink color` })
+    problems.push({
+      message: `${name}: ${notInk} solid pixels next to a clear pixel have not the ink color`,
+      key: 'clear-area-outline',
+    })
   }
   return problems
 }
