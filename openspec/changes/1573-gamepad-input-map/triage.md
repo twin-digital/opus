@@ -8,3 +8,6 @@ T4-M1 | M | the guide never says the sign of the gamepad needs a view that shows
 T5-I1 | I | send-count baselines taken before the test link settles can flake | fixed | settled() wait added in dac7f071c, re-review found nothing
 T5-M1 | M | viewsFolder called outside the try block | deferred | follow-up: fixed in dac7f071c with the I1 fix, logged with minor-log
 T5-M2 | M | no failing run, 5 runs, or step results in the report | deferred | follow-up: the lead UI run supplies them, logged with minor-log
+T6-I1 | I | changeset lacks the package three-renderers | fixed | added in d5d8a702a, re-review found nothing
+T6-I2 | I | cover test takes its baseline before the test link settles | fixed | expectFields wait added in d5d8a702a, re-review found nothing
+T6-M1 | M | no failing run, 5 runs, or step results in the report | deferred | follow-up: the lead UI run supplies them, logged with minor-log

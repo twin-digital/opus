@@ -13,3 +13,4 @@ Task 2: done (616ca2efb), review T2-M1..M3 deferred.
 Task 3: done (c97174d33), T3-I1 escalated to the gate runner (UI run of input-map.page.ui.test.ts), T3-M1 deferred.
 Task 4: done (55481022c), T4-M1 deferred. Next: Task 5 (needs the UI run of the gate), Task 6.
 Task 5: done (dac7f071c), T5-I1 fixed, T5-M1 fixed, T5-M2 deferred (UI run of the lead: failing run, 5 runs, steps 1-12 of the test guide, test:ui of workbench-app). Next: Task 6.
+Task 6: done (d5d8a702a), T6-I1 and T6-I2 fixed, T6-M1 deferred (UI run of the lead: failing run, 5 runs, steps 13-16, test:ui of product-build). Tasks done; gate next.
