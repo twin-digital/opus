@@ -20,7 +20,7 @@ See proposal.md, "Why". The facts below come from a probe on Node.js 26.13.1 and
 
 **Non-Goals:**
 
-- A value whose own characters `util.inspect` escapes (for example a `'` in a string that holds `'`, `"`, and `` ` ``). See "Risks / Trade-offs".
+- A value whose own characters `util.inspect` escapes (for example a `'` in a string that holds `'`, `"`, and `` ` ``). Bug #2090 holds it. See "Risks / Trade-offs".
 - A cut of a long line in the parent after the mask.
 - A change of the text of `VALUE_RULE`.
 
@@ -43,7 +43,7 @@ The first statement of `serveTasks` after the check of `process.send` is `inspec
 - is not a string,
 - has fewer than 8 (`MIN_VALUE_LENGTH`) or more than 4096 (`MAX_VALUE_LENGTH`) characters,
 - is not well formed (`!value.isWellFormed()`),
-- has a character in `/[\u0000-\u001f\u007f-\u009f  ]/`.
+- has a character in `/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/`.
 
 Its doc comment names each refused class. `construct-manager/src/task-process.ts` imports `secretValueProblem` from `@thrashplay/wishem-host-nodejs/secret-store`. `isUsableValue` becomes `(value: unknown): boolean => secretValueProblem(value) === undefined`. Remove `MIN_SECRET_LENGTH` and `UNUSABLE_CHARACTER` from `task-process.ts`.
 
@@ -97,15 +97,16 @@ The expected results are the results after the change. Each step uses the reposi
 
 1. Run `pnpm --filter @thrashplay/wishem-construct-manager exec vitest run src/task-process.secrets.test.ts -t "inspect cut"`. Result: the two tests of `describe('the inspect cut (L)')` pass: "masks a value in a logged object whose string crosses the inspect cut" and "masks a value in a long property of a logged error".
 2. Run `pnpm --filter @thrashplay/wishem-product-build exec vitest run src/run/construct.tasks.test.ts`. Result: the test "writes the whole value of a logged object whose string crosses the inspect cut" passes.
-3. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/secret-store.test.ts -t secretValueProblem`. Result: a test for each refused class passes.
+3. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/secret-store.test.ts`. Result: each test passes, also a test for each refused class of `secretValueProblem` and the tests of `set` and of the read of the store.
+4. Run `pnpm --filter @thrashplay/wishem-construct-manager exec vitest run src/task-process.secrets.test.ts -t "the read of the store"`. Result: the tests of the 4097-character value, of U+2028, of a value that is not a string, and of the name `constructor` pass.
 
-The tests of steps 1 and 2 start processes. Their limits follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure (the `afterEach` of each file). They need no hold point: each waits for a line, with its own limit. Run each of them 5 times: 3 plain, 2 under load.
+The tests of steps 1 and 2 start processes. Their limits follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure (the `afterEach` of each file). They need no hold point: each waits for a line, with its own limit. Expected times: a test of `task-process.secrets.test.ts` takes about 3 s (limits: `WAIT_MS` 20 s, `TEST_MS` 90 s); the test of `construct.tasks.test.ts` takes about 3 s (limits: `LINE_MS` 10 s, `TEST_MS` 40 s). The limit of each wait is more than 3 times the expected time. Run each of them 5 times: 3 plain, 2 under load.
 
 ## Risks / Trade-offs
 
 - [A task logs a string of many megabytes, and the line is long] → The line goes through the mask and to the terminal in full. The cut of `util.inspect` never protected the terminal from a long `console.log` of a plain string.
 - [A store file that a person wrote by hand holds a value with U+0080 to U+009F, U+2028, U+2029, or a lone surrogate] → Each read of the store fails with the form reason, and no task with a secret runs until the person corrects the file. No task could use such a value before this change, so no working setup breaks.
-- [`util.inspect` escapes a `'` in a value when the string holds `'`, `"`, and `` ` ``, and the escaped form does not match the mask] → Not in this change. The planner reported it to the lead agent as a finding.
+- [`util.inspect` escapes a `'` in a value when the string holds `'`, `"`, and `` ` ``, and the escaped form does not match the mask] → Not in this change. Bug #2090 holds it. This change does not fix it: Task 2 keeps `'`, `"`, and `` ` `` valid, and #2090 decides between a mask of the escaped form and a rule that refuses the combination.
 
 ## Migration Plan
 

@@ -21,5 +21,5 @@ A value SHALL be a well-formed string of 8 to 4096 characters with no character 
 
 #### Scenario: A file with a line separator in a value
 
-- **WHEN** the file holds `{ "version": 1, "secrets": { "fake-image": "fake-key 5f2c" } }`
+- **WHEN** the file holds a value of `fake-key`, U+2028, and `5f2c` for `fake-image`
 - **THEN** a read fails with the reason `the form is not { "version": 1, "secrets": { ... } }`, and the error text does not hold `fake-key`

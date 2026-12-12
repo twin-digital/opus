@@ -32,6 +32,7 @@ None.
 
 - `nodejs/wishem/construct-manager`: `src/task-process-child.ts`, `src/task-process.ts`, their tests, and the fixture `src/fixtures/tasks/Keyed.ts`.
 - `nodejs/wishem/host-nodejs`: `src/secret-store.ts`, `src/secret-store.test.ts`, `README.md`.
+- `nodejs/wishem/construct-manager`: `README.md`, section "The secrets of a task and the secret guard".
 - `nodejs/wishem/product-build`: a test and a fixture task of `construct.mjs --tasks`. No source change.
 - The text of `VALUE_RULE` does not change, so the workbench routes, the panel `Settings`, and their tests keep the same text.
 - No new package and no new dependency between packages.
