@@ -250,6 +250,17 @@ The panel has these rows:
 - `Views`: each view of the type.
 - `Used by`: the number of entities that have the type.
 
+The panel has these controls:
+
+- `Rename` (below the heading): type a new label and press Enter or `Save`. The label of the type changes in the panel, in the entity list, and in the inspector. The name of the definition file does not change.
+- `Remove component type`: removes the type when no entity and no asset has a component of the type. Else the panel gives the count of the entities and the assets that have it, and says to remove these components first. The removal also removes the definition file. A script of the type stays.
+- `Add field`: type a label, select a type of field, and press `Add`. A field of the type `asset` or `asset-list` also asks for an asset type. A field of the type `bytes` also asks for the media types that it accepts.
+- `Rename field <label>` and `Remove field <label>` in each row of `Fields`. When entities or assets have a value for the field, `Remove field` shows a check with the count. Press `Remove` to remove the field with its values.
+
+A label of a type or of a field must be new in its place. A message shows when the label exists.
+
+The controls work while the product runs. The running product gets the new definitions. A script that uses a removed field shows as `Script waits`, and the product runs on.
+
 The status of the script is one of these:
 
 - `No script`: the type has no script.
@@ -263,6 +274,16 @@ The panel has two tabs. Use the arrow keys to move between them.
 - `Code` shows the file of the script and its code. You cannot change the code in the panel.
 
 A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.
+
+### Make a component type
+
+1. In the product panel, press `New component type`. Type a label and press `Create`. The panel of the new type opens with `No fields`.
+2. Press `Add field` for each field of the type. Type a label, select a type of field, and press `Add`.
+3. Add entities with the type. Use a wish, or a script of the product.
+4. To remove a field, press `Remove field <label>` in its row. Read the check and press `Remove`.
+5. To remove the type, press `Remove component type` and then `Remove`.
+
+Select `Model` before step 1 to choose which model gets the type: the product or the workbench.
 
 ## Add images to your product
 
