@@ -119,7 +119,7 @@ const sends = (client: Client) =>
     .filter(({ type }) => type === 'update/send')
     .map(valuesOf)
 
-const values = (moveX: number, moveY: number, sword = false) => ({ moveX, moveY, sword })
+const values = (moveX: number, moveY: number, sword = false) => ({ moveX, moveY, sword, gamepad: false })
 
 /**
  * Waits until the hub applied `count` events of the input map.
