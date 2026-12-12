@@ -4,12 +4,17 @@
 
 ### Requirement: The closed asset select shows the short ID of the value
 
-When the closed select of an `asset` field shows the text of an asset option, it SHALL show the label and the short ID as two parts. The label SHALL be cut with an ellipsis when it does not fit, and the short ID SHALL stay fully visible inside the select. The open list, the value, the accessible name, and the accessible value of the select SHALL NOT change.
+When the closed select of an `asset` field shows the text of an asset option, it SHALL show the label and the short ID as two parts. The label SHALL be cut with an ellipsis when it does not fit, and the short ID SHALL stay fully visible inside the select when the select is 128 pixels wide or more. Nothing SHALL draw over the native arrow or outside the select. The open list, the value, the accessible name, and the accessible value of the select SHALL NOT change.
 
 #### Scenario: A long label in a narrow panel
 
 - **WHEN** the field holds the ID of an asset with the label `portrait-of-the-old-king-of-the-northern-ring`, and the select is 240 pixels wide
 - **THEN** the closed select shows the start of the label, an ellipsis, and the full short ID of the asset inside the select
+
+#### Scenario: A very narrow select
+
+- **WHEN** the field holds the ID of an asset, and the select is 100 pixels wide
+- **THEN** the short ID can be clipped at the edge of the text area, and nothing draws over the native arrow or outside the select
 
 #### Scenario: A short label
 

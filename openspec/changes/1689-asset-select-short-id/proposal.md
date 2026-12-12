@@ -11,10 +11,10 @@ In the product panel, the closed select of an `asset` field shows the text of th
 
 ## What Changes
 
-- The closed select of an `asset` field shows the label and the short ID as two parts. The label is cut with an ellipsis when it does not fit. The short ID is a mono label in `fg-muted` and is never cut, in a select of 240 pixels or more.
+- The closed select of an `asset` field shows the label and the short ID as two parts. The label is cut with an ellipsis when it does not fit. The short ID is a mono label in `fg-muted` and is never cut, in a select of 128 pixels or more. In a narrower select, the layer clips the short ID at its own edge, off the native arrow.
 - The open list, the value of the select, its accessible name, and its accessible value do not change. Each option keeps the full text `<label> · <short ID>`.
 - A value that is not an option, or a value that is not valid, keeps the text of the native select.
-- The style guide specimen "Field row, asset, long name" shows the short ID.
+- The style guide specimen "Field row, asset, long name" shows the short ID, in a box of 384 pixels (a select of about 278 pixels).
 - The same display applies to a value that a wish set (an agent tool writes the field) and to a value that a person selected or edited by hand. The agent tools and their texts do not change.
 
 ## Capabilities
