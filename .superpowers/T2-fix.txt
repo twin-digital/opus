@@ -1,6 +1,0 @@
-plain 1:       Tests  5 passed (5)    Duration  4.73s (transform 2.48s, setup 0ms, import 2.83s, tests 1.71s, environment 0ms) 
-plain 2:       Tests  5 passed (5)    Duration  4.83s (transform 2.51s, setup 0ms, import 2.89s, tests 1.74s, environment 0ms) 
-plain 3:       Tests  5 passed (5)    Duration  4.92s (transform 2.56s, setup 0ms, import 2.95s, tests 1.76s, environment 0ms) 
-load 1:       Tests  5 passed (5)    Duration  5.01s (transform 2.52s, setup 0ms, import 2.91s, tests 1.89s, environment 0ms) 
-load 2:       Tests  5 passed (5)    Duration  4.98s (transform 2.64s, setup 0ms, import 3.01s, tests 1.77s, environment 0ms) 
-broken run: AssertionError: expected [] to have a length of 1 but got +0 (gives an error row for a call that throws)
