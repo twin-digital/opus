@@ -2,6 +2,7 @@
 '@thrashplay/wishem': patch
 '@thrashplay/wishem-art-judge': patch
 '@thrashplay/wishem-bench': patch
+'@thrashplay/wishem-change-check': patch
 '@thrashplay/wishem-command': patch
 '@thrashplay/wishem-construct-manager': patch
 '@thrashplay/wishem-designer-driver': patch
