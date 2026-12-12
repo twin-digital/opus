@@ -22,7 +22,7 @@ With the fixture `test` (the default) and the scripted adapter (the default), th
 
 ### Requirement: The bench case times a hand save
 
-The bench case SHALL start the construct `play` and save a new version of one product script to its file 5 times (the script `Score` with the fixture `test`, the script `Trap` with the fixture `large`). For each save, it SHALL time the write of the file to the new code in the part `product-code`, and to the first state of `play` that the new handler made. A save with no result in 30 s SHALL count as a timeout.
+With the scripted adapter, the bench case SHALL start the construct `play` and save a new version of one product script to its file 5 times (the script `Score` with the fixture `test`, the script `Trap` with the fixture `large`). For each save, it SHALL time the write of the file to the new code in the part `product-code`, and to the first state of `play` that the new handler made. A save with no result in 30 s SHALL count as a timeout.
 
 #### Scenario: Five hand saves
 
@@ -81,6 +81,11 @@ With `--adapter claude`, the bench case SHALL start the workbench with the Claud
 
 - **WHEN** a person runs `pnpm bench:wish --adapter gpt`
 - **THEN** the case prints `bench-wish: the adapter gpt is not scripted or claude` and ends with exit code 2
+
+#### Scenario: A real-model wish times no hand save
+
+- **WHEN** a person runs `pnpm bench:wish --fixture large --adapter claude --runs 1 --keep` and the wish ends `done`
+- **THEN** the case prints no hand-save line, and the `Trap` script of the kept folder is the one that the model wrote
 
 #### Scenario: A real-model wish that fails
 
