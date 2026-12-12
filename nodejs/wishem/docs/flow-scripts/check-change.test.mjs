@@ -609,6 +609,52 @@ test('--test-groups gives no test group to a test-like file under fixtures', asy
   cleanup(world)
 })
 
+const withManyFiles = (world, count) => {
+  const folder = join(world.root, 'nodejs/g/w/src')
+  for (let at = 0; at < count; at += 1) writeFileSync(join(folder, `f${String(at).padStart(2, '0')}.test.ts`), '')
+}
+const testCalls = (world) =>
+  world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
+
+test('the test of workbench-app runs in 6 groups with no --test-groups, and each file is in one group', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  assert.equal(await main(['run', '--packages', APP], world.io), 0)
+  const tests = testCalls(world)
+  assert.equal(tests.length, 6)
+  const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1))
+  assert.equal(files.length, 23)
+  assert.equal(new Set(files).size, 23)
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'test').map((part) => part.id),
+    Array.from({ length: 6 }, (_, at) => `test:g${at + 1}of6`),
+  )
+  assert.equal(verify(world, path, '--packages', APP).code, 0)
+  cleanup(world)
+})
+
+test('verify rejects one whole test part for workbench-app, and accepts a larger --test-groups', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  await main(['run', '--packages', APP, '--test-groups', '8'], world.io)
+  const eight = lastReceipt(world)
+  assert.equal(verify(world, eight.path, '--packages', APP).code, 0)
+  const whole = { package: APP, kind: 'test', id: 'test', command: testCalls(world)[0].command.slice(0, -3) }
+  const json = { ...eight.json, parts: [...eight.json.parts.filter((part) => part.kind !== 'test'), whole] }
+  json.parts[json.parts.length - 1] = {
+    ...eight.json.parts.find((part) => part.kind === 'test'),
+    ...whole,
+    group: undefined,
+    files: undefined,
+  }
+  writeFileSync(eight.path, JSON.stringify(json))
+  const result = verify(world, eight.path, '--packages', APP)
+  assert.equal(result.code, 1)
+  assert.match(result.text, /test/)
+  cleanup(world)
+})
+
 test('a group set that misses a test file now is not valid', async () => {
   const world = makeWorld()
   await main(['run', '--packages', '@t/d', '--test-groups', '2'], world.io)
@@ -1527,7 +1573,7 @@ test('a ui shard that is missing or has another command makes the receipt not va
 
 test('a ui shard that runs no test fails the part', async () => {
   const none = { status: 0, output: '@t/w:test:ui: Running 0 tests using 1 worker\n@t/w:test:ui:   2 skipped\n' }
-  const world = makeWorld({ withWorkbench: true, script: [0, none] })
+  const world = makeWorld({ withWorkbench: true, script: [0, 0, 0, none] })
   assert.equal(await main(UI_RUN, world.io), 1)
   assert.match(world.out.join('\n'), /ui:g1of12 \(0 TESTS RAN/)
   const { path, json } = lastReceipt(world)
