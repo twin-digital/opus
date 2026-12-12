@@ -142,6 +142,52 @@ describe('removeAsset', () => {
     expect(productOf(f).assets).toHaveLength(1)
   })
 
+  it('A removal with clear of a used asset', async () => {
+    const f = await start()
+    const result = await removeAsset(wishContext(f), { target: 'product', asset: USED, clear: true })
+    expect(result.ok).toBe(true)
+    const record = f.hub.record()
+    expect(record.map((input) => input.type)).toEqual(['product/remove-asset'])
+    expect(record[0]?.payload).toEqual({ asset: USED, clear: true })
+    expect(record[0]?.source).toBe(WISH)
+    expect(productOf(f).assets).toEqual([])
+    expect(productOf(f).entities[0]?.components[0]?.fields[SHEET]).toBeUndefined()
+  })
+
+  it('A removal with no clear', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    const added = values(await addAsset(context, { target: 'product' }))
+    values(await removeAsset(context, { target: 'product', asset: added.asset as string }))
+    const payload = f.hub.record()[1]?.payload as Record<string, unknown>
+    expect(payload).toEqual({ asset: added.asset })
+    expect(Object.keys(payload)).not.toContain('clear')
+  })
+
+  it('A removal with clear false of a used asset', async () => {
+    const f = await start()
+    const result = await removeAsset(wishContext(f), { target: 'product', asset: USED, clear: false })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain(HOLDER_ENTITY)
+    }
+    expect(f.hub.record()).toEqual([])
+    expect(productOf(f).assets).toHaveLength(1)
+  })
+
+  it('A rewind restores the cleared uses', async () => {
+    const f = await start()
+    const removed = values(await removeAsset(wishContext(f), { target: 'product', asset: USED, clear: true }))
+    const field = () => productOf(f).entities[0]?.components[0]?.fields[SHEET]
+    expect(productOf(f).assets).toEqual([])
+    expect(field()).toBeUndefined()
+    const keyboard = f.hub.attach({ id: 'keyboard', kind: 'input' })
+    const rewound = await keyboard.submit(hubInputs.rewind((removed.seq as number) - 1))
+    expect(rewound.ok).toBe(true)
+    expect(productOf(f).assets.map((asset) => asset.id)).toEqual([USED])
+    expect(field()).toBe(USED)
+  })
+
   it('gives The workbench has no product. when no product is mounted', async () => {
     fixture = await startFixture()
     expect(await removeAsset(toolContext(fixture.hub), { target: 'product', asset: USED })).toEqual({

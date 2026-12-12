@@ -551,6 +551,16 @@ describe('image-list in the guide', () => {
     expect(body).toMatch(/`candidate`[^.]*use/)
   })
 
+  it('The topic assets names clear', () => {
+    const body = text('assets')
+    const at = body.indexOf('## Remove an asset')
+    expect(at).toBeGreaterThan(-1)
+    const section = body.slice(at).split(/\n## /)[0] ?? ''
+    for (const word of ['clear: true', '`asset`', '`asset-list`', '`candidate`']) {
+      expect(section, word).toContain(word)
+    }
+  })
+
   it('script-api says that a written list replaces the list and that a list cannot go into a bytes field', () => {
     const body = text('script-api')
     expect(body).toMatch(/replaces the whole list of the target/)

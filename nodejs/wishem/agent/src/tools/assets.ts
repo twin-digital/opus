@@ -31,4 +31,6 @@ export const addAsset: Tool<AddAssetArgs> = (context, args) => {
 }
 
 export const removeAsset: Tool<RemoveAssetArgs> = (context, args) =>
-  submit(context, 'removeAsset', args.target, (inputs) => inputs.removeAsset(args.asset))
+  submit(context, 'removeAsset', args.target, (inputs) =>
+    inputs.removeAsset(args.asset, args.clear === undefined ? undefined : { clear: args.clear }),
+  )
