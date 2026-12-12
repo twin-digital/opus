@@ -263,7 +263,7 @@ Each step is an automated test. The results are the results after the change.
 
 ### Step 2: the rows of the run in the browser
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=run-problems` (new file `tests/run-problems.guide.spec.ts`, mode `--run-problems` of `scripts/e2e-server.ts`, the fixture `tests/fixtures/run-problems/`). Each wait has a limit of 5 s (expected 1 s); timeout 90 s. Each test restores the fixture files at its end, also on a failure.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/run-problems.guide.spec.ts --project=run-problems` (new file `tests/run-problems.guide.spec.ts`, mode `--run-problems` of `scripts/e2e-server.ts`, the fixture `tests/fixtures/run-problems/`). Each wait has a limit of 5 s (expected 1 s); timeout 90 s. Each test restores the fixture files at its end, also on a failure.
 
 The fixture is a new product with three component types and one entity of each: `Bomb` (a view with the button `Throw`, which sends `boom`; `Bomb.ts` throws `new Error('boom')` at line 4), `Job` (a view with the button `Fail task`, which sends `fail`; the task of `Job.ts` throws `new Error('The task failed on purpose.')`), and `Wait` (its sidecar names the field `fld_33333333-3333-4333-8333-333333333333`, which the definition of `Wait` does not have).
 
@@ -277,11 +277,11 @@ The fixture is a new product with three component types and one entity of each: 
 
 ### Step 3: the callouts stay
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=run --project=reload-faults --project=script-waits`: the tests that exist pass with no change. The callout of the fault, the badge `Script error`, and Resume are as on `main`.
+Three commands, each `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/<file> --project=<name>`, with the pairs `run.guide.spec.ts` and `run`, `reload-faults.guide.spec.ts` and `reload-faults`, `script-waits.guide.spec.ts` and `script-waits`: the tests that exist pass with no change. The callout of the fault, the badge `Script error`, and Resume are as on `main`.
 
 ### Step 4: the style guide
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "problems"`: the screenshots of the group `problems` match, in light and dark, and axe finds no violation.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=style-guide --grep problems`: the screenshots of the group `problems` match, in light and dark, and axe finds no violation.
 
 ## Risks / Trade-offs
 
