@@ -78,7 +78,7 @@ export const READERS = [
   [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
   [/^nodejs\/wishem\/workbench-app\/tests\/fixtures\/refs\//, ['@thrashplay/wishem-command']],
 ]
-// A `test:ui` that is longer than one slot of heavy.mjs: Playwright selections that together hold each test.
+// A `test:ui` that is longer than one slot of heavy.mjs: selections (Playwright shards, or parts that a variable selects) that together hold each test.
 const UI_SPLITS = {
   '@thrashplay/wishem-workbench-app': [
     // The tests of the style guide are independent and use no server of the computer.
@@ -86,6 +86,13 @@ const UI_SPLITS = {
     // Each other file stays whole in one shard.
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],
+  // The 8 tests of one file take 135 to 150 s, in 4 parts. `skipPart` of tests/support.ts reads the variable.
+  // The longest part (the start limit test) takes about 45 s: the margin to the 140 s cut of heavy.mjs is 3x.
+  '@thrashplay/wishem-designer-driver': [1, 2, 3, 4].map((part) => ({
+    shards: 1,
+    args: [],
+    env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
+  })),
 }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
@@ -248,9 +255,9 @@ const uiCommands = (name) =>
       ...(env ? ['env', ...env] : []),
       ...commandFor('ui', name),
       ...(env ? ['--env-mode=loose'] : []),
-      '--',
+      ...(args.length > 0 || shards > 1 ? ['--'] : []),
       ...args,
-      `--shard=${at + 1}/${shards}`,
+      ...(shards > 1 ? [`--shard=${at + 1}/${shards}`] : []),
     ]),
   )
 
@@ -269,8 +276,8 @@ export const uiParts = (name, selection) => {
       return { id: partId({ kind: 'ui', group }), kind: 'ui', group, command }
     })
   }
-  const split = UI_SPLITS[name]
-  const shards = split && selection.includes(STYLE_GUIDE_SPEC) ? uiCommands(name).slice(0, split[0].shards) : []
+  const guide = UI_SPLITS[name]?.find(({ args }) => args.includes('--project=style-guide'))
+  const shards = guide && selection.includes(STYLE_GUIDE_SPEC) ? uiCommands(name).slice(0, guide.shards) : []
   const specs = selection.filter((file) => shards.length === 0 || file !== STYLE_GUIDE_SPEC).sort()
   const parts = shards.map((command, at) => ({
     id: `ui-guide:g${at + 1}of${shards.length}`,
@@ -846,12 +853,19 @@ const summarize = (raw) => {
   }
 }
 
-/** Counts the tests that passed or failed from the summary of Playwright. */
-const countUiTests = (raw) =>
-  [...plain(raw).matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
+/** Counts the tests that passed or failed from the summary of Playwright or of node --test. */
+const countUiTests = (raw) => {
+  const text = plain(raw)
+  const playwright = [...text.matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
     (sum, found) => sum + Number(found[1]),
     0,
   )
+  const node = [...text.matchAll(/^(?:\S+:test:ui:)?\s*ℹ (?:pass|fail) (\d+)\s*$/gm)].reduce(
+    (sum, found) => sum + Number(found[1]),
+    0,
+  )
+  return playwright + node
+}
 
 /** Returns the packages of the names that have a turbo ERROR line. */
 const erroredPackages = (raw, names) => {
