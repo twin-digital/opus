@@ -15,14 +15,19 @@ The page server of the workbench process SHALL answer `POST /import?name=<file n
 - **WHEN** a client posts the bytes of `RING` with `name=Gold%20Ring.png`, `Content-Type: image/png`, and the origin of the page
 - **THEN** the answer is 200 with the hash `H1` and an entry with `image/png`, 75 bytes, 2 by 2, the part `product-bytes` has `H1`, `.wishem/blobs/` holds the file, and the part `product` has no new asset
 
+#### Scenario: A JPEG file and a WebP file
+
+- **WHEN** a client posts the bytes of an 8 by 8 JPEG with `name=gold.jpg` and `Content-Type: image/jpeg`, and then the bytes of an 8 by 8 WebP with `name=gold.webp` and `Content-Type: image/webp`
+- **THEN** each answer is 200 with an entry with `image/jpeg` or `image/webp`, 8 by 8, and the asset files of later assets with the two hashes are `assets/gold.jpg` and `assets/gold.webp`
+
 #### Scenario: The stem of a file name
 
-- **WHEN** a client posts with the name `Gold Ring.png`, `C:\x\Gold Ring.PNG`, or `ring.png.png`
-- **THEN** `put` gets the name `Gold Ring`, `Gold Ring`, or `ring.png`: the stem has no folder (each character up to the last `/` or `\`) and no last `.png`, removed one time in any case, and the asset file of a later asset with the hash of `Gold Ring.png` is `assets/gold-ring.png`
+- **WHEN** a client posts with the name `Gold Ring.png`, `C:\x\Gold Ring.PNG`, `ring.png.png`, `gold.JPEG`, or `gold.webp.jpg`
+- **THEN** `put` gets the name `Gold Ring`, `Gold Ring`, `ring.png`, `gold`, or `gold.webp`: the stem has no folder (each character up to the last `/` or `\`) and no last `.png`, `.jpg`, `.jpeg`, or `.webp`, removed one time in any case, and the asset file of a later asset with the hash of `Gold Ring.png` is `assets/gold-ring.png`
 
 #### Scenario: A file name with no stem
 
-- **WHEN** a client posts with the name `.png` or `x/`
+- **WHEN** a client posts with the name `.png`, `.jpg`, or `x/`
 - **THEN** the route calls `put` with no name, and the answer is 200
 
 #### Scenario: The same file again
@@ -37,7 +42,7 @@ The page server of the workbench process SHALL answer `POST /import?name=<file n
 
 ### Requirement: The import route refuses a request that it does not trust
 
-Before the body, the route SHALL check in this order, and SHALL answer with the status of the first failure: the method is `POST` (405, with `Allow: POST`); an `Origin` that the link permits (403); `Content-Type` is `image/png` with no parameter (415); `name` has 1 to 255 characters and no control character (400); a present `Content-Length` is at most 32 MiB (413); the workbench has a product (503); fewer than two imports run (429). A refusal SHALL write no byte and send no input.
+Before the body, the route SHALL check in this order, and SHALL answer with the status of the first failure: the method is `POST` (405, with `Allow: POST`); an `Origin` that the link permits (403); `Content-Type` is an import type with no parameter (415); `name` has 1 to 255 characters and no control character (400); a present `Content-Length` is at most 32 MiB (413); the workbench has a product (503); fewer than two imports run (429). A refusal SHALL write no byte and send no input.
 
 #### Scenario: A request with no Origin
 
@@ -51,8 +56,8 @@ Before the body, the route SHALL check in this order, and SHALL answer with the 
 
 #### Scenario: A type that needs no preflight
 
-- **WHEN** a client posts with `Content-Type: text/plain`
-- **THEN** the answer is 415
+- **WHEN** a client posts with `Content-Type: text/plain`, `image/gif`, or `image/jpeg; q=1` (the import types are `image/png`, `image/jpeg`, and `image/webp`)
+- **THEN** the answer is 415 with `Use Content-Type image/png, image/jpeg, or image/webp`
 
 #### Scenario: A name that is not correct
 
@@ -71,21 +76,21 @@ Before the body, the route SHALL check in this order, and SHALL answer with the 
 
 ### Requirement: The import route checks the body
 
-A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seconds SHALL get 408. A body that is not a PNG by the rule of the byte store, with a width and a height from 1 to 16384 and at most 67108864 pixels, SHALL get 415. A refused body SHALL write no byte to the disk and SHALL send no input.
+A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seconds SHALL get 408. A body SHALL get 415 when the media type of the byte store for it is not the `Content-Type` of the request, or when its width or height is not from 1 to 16384, or when it has more than 67108864 pixels. A refused body SHALL write no byte to the disk and SHALL send no input.
 
 #### Scenario: A file that is not a PNG
 
-- **WHEN** a client posts an SVG, a JPEG, a text, or no byte, with `Content-Type: image/png`
-- **THEN** the answer is 415, and nothing is stored
+- **WHEN** a client posts an SVG, a JPEG, a text, or no byte with `Content-Type: image/png`, or a PNG with `Content-Type: image/webp`
+- **THEN** the answer is 415 with `The body is not an image of the type of the request`, and nothing is stored
 
 #### Scenario: A PNG with a size that is not correct
 
-- **WHEN** the header of the PNG gives a width of 0 or of 16385
+- **WHEN** the header of a PNG or of a JPEG gives a width of 0 or of 16385
 - **THEN** the answer is 415
 
 #### Scenario: A PNG with too many pixels
 
-- **WHEN** the header of the PNG gives 16384 by 16384 pixels
+- **WHEN** the header of a PNG gives 16384 by 16384 pixels
 - **THEN** the answer is 415, and for 8192 by 8192 pixels it is 200
 
 #### Scenario: A body that is too long
@@ -119,12 +124,22 @@ Each error of the route SHALL be caught. When `put` gives a refusal, the answer 
 
 ### Requirement: The page imports dropped files
 
-While the page shows the product panel, the designer SHALL be able to drop files on each point of the page. A drag of files SHALL show an overlay that names the action. A drop of files SHALL NOT make the browser open a file. For each PNG file the page SHALL post the bytes to the import route, and then SHALL send one `product/add-asset` input through its input port, with a new asset that has one new component with the hash. A drag with no file or from the page SHALL keep its usual behavior.
+While the page shows the product panel, the designer SHALL be able to drop files on each point of the page. A drag of files SHALL show an overlay that names the action. A drop of files SHALL NOT make the browser open a file. For each accepted file the page SHALL post the bytes to the import route, and then SHALL send one `product/add-asset` input through its input port, with a new asset that has one new component with the hash. A drag with no file or from the page SHALL keep its usual behavior.
 
 #### Scenario: One dropped file
 
 - **WHEN** the designer drops `Gold Ring.png` on the page
 - **THEN** the hub records `product-bytes/add` and then one `product/add-asset` input with the source of the input subsystem of the page, the assets section shows the new asset with its thumbnail, the results show `Gold Ring.png` and `Imported`, and the product folder holds `assets/gold-ring.png`
+
+#### Scenario: A JPEG file and a WebP file in a new project
+
+- **WHEN** the designer drops `gold.jpg` and `gold.webp` on the workbench of a new project
+- **THEN** each result is `Imported`, the assets section shows two new assets with their thumbnails, and the product folder holds `assets/gold.jpg` and `assets/gold.webp`
+
+#### Scenario: A name that does not give the type
+
+- **WHEN** the designer drops `x.png` that holds the bytes of a JPEG that no earlier asset has
+- **THEN** the page posts it with `Content-Type: image/jpeg`, the result is `Imported`, the entry of the hash has `image/jpeg`, and the product folder holds `assets/x.jpg`
 
 #### Scenario: Two files
 
@@ -133,13 +148,13 @@ While the page shows the product panel, the designer SHALL be able to drop files
 
 #### Scenario: A file that is not a PNG
 
-- **WHEN** the designer drops `notes.txt` and `ring.png`
-- **THEN** the results show `Only a PNG file can be imported.` for `notes.txt`, the page sends no request for it, and `ring.png` is imported
+- **WHEN** the designer drops `notes.txt` and `ring.gif`, and then `ring.png`, on the workbench of a new project
+- **THEN** the results show `The product imports only image/png, image/jpeg, and image/webp files.` for `notes.txt` and for `ring.gif`, the page sends no request for them, and `ring.png` is imported
 
 #### Scenario: A file that the route refuses with 415
 
-- **WHEN** the designer drops a file of the type `image/png` whose image has more than 67108864 pixels
-- **THEN** the results show `The file is not a PNG image, or the image is too large.`, and the page sends no `product/add-asset` input
+- **WHEN** the designer drops a PNG file whose image has more than 67108864 pixels
+- **THEN** the results show `The file is not a PNG, JPEG, or WebP image, or the image is too large.`, and the page sends no `product/add-asset` input
 
 #### Scenario: A drag of text
 
@@ -163,11 +178,11 @@ While the page shows the product panel, the designer SHALL be able to drop files
 
 ### Requirement: The button Import selects files
 
-The assets section SHALL have a button `Import PNG` that opens the file dialog of the browser. The dialog SHALL permit more than one file. The import of selected files SHALL be the same as the import of dropped files. The designer SHALL be able to import with the keyboard only. With no input port, the button SHALL be disabled.
+The assets section SHALL have a button `Import images` that opens the file dialog of the browser. The dialog SHALL offer the types `image/png`, `image/jpeg`, and `image/webp`, and SHALL permit more than one file. The import of selected files SHALL be the same as the import of dropped files. The designer SHALL be able to import with the keyboard only. With no input port, the button SHALL be disabled.
 
 #### Scenario: A selected file
 
-- **WHEN** the designer focuses `Import PNG`, presses Enter, and selects `ring.png`
+- **WHEN** the designer focuses `Import images`, presses Enter, and selects `ring.png`
 - **THEN** the asset is imported, and the focus stays on the button
 
 #### Scenario: The same file two times
@@ -196,17 +211,27 @@ The page SHALL send one file at a time. At most 20 files SHALL wait or run; the 
 
 ### Requirement: The type of an imported asset
 
-The component of the new asset SHALL have the first type of the definitions of the product that has a `bytes` field that accepts `image/png`. The hash SHALL be in the first such field of that type. When no type has such a field, the result of each file SHALL be `The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.`, and the page SHALL send no request.
+The component of the new asset SHALL have the first type of the definitions of the product that has a `bytes` field that accepts the media type of the file. The hash SHALL be in the first such field of that type. When no `bytes` field accepts an import type, the result of each file SHALL be `The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.`, and the page SHALL send no request.
 
 #### Scenario: Two types
 
 - **WHEN** the product has the types `Sound` (accepts `audio/*`), `Image` (accepts `image/*`), and `Icon` (accepts `image/png`), in this order
-- **THEN** the component of the new asset has the type `Image`
+- **THEN** the component of the new asset of a PNG file and of a JPEG file has the type `Image`
+
+#### Scenario: A type for each media type
+
+- **WHEN** the product has the types `Photo` (accepts `image/jpeg`) and `Icon` (accepts `image/png`), in this order
+- **THEN** the component of the new asset of a PNG file has the type `Icon`, and of a JPEG file the type `Photo`
+
+#### Scenario: A product that accepts only PNG
+
+- **WHEN** the only `bytes` field of the product that accepts an image accepts `image/png`, and the designer drops `gold.jpg`
+- **THEN** the result is `The product imports only image/png files.`, the page sends no request, and `.wishem/blobs/` has no new file
 
 #### Scenario: No type
 
-- **WHEN** no definition of the product accepts `image/png`
-- **THEN** the designer sees the message, and `.wishem/blobs/` has no new file
+- **WHEN** no definition of the product accepts an import type
+- **THEN** the designer sees the message of no component type, and `.wishem/blobs/` has no new file
 
 #### Scenario: A new project
 
@@ -216,7 +241,7 @@ The component of the new asset SHALL have the first type of the definitions of t
 #### Scenario: A product with no definition
 
 - **WHEN** the product has no definition, and the designer drops two PNG files
-- **THEN** the result of each file is the message, and the page sends no request
+- **THEN** the result of each file is the message of no component type, and the page sends no request
 
 ### Requirement: An import goes to the product
 
@@ -229,7 +254,7 @@ An import SHALL go to the product with each value of the select `Model`. With `W
 
 ### Requirement: The results of an import
 
-The assets section SHALL show a result for each file of the current import: `Waiting`, `Importing`, `Imported`, or the reason of the failure. A failed file SHALL NOT stop the files after it. A result of a refused `product/add-asset` SHALL say that the asset is not added and SHALL give the reason of the store. The results SHALL stay until the designer presses `Clear results` or starts an import with no file that waits or runs. After `Clear results`, the focus SHALL be on `Import PNG`.
+The assets section SHALL show a result for each file of the current import: `Waiting`, `Importing`, `Imported`, or the reason of the failure. A failed file SHALL NOT stop the files after it. A result of a refused `product/add-asset` SHALL say that the asset is not added and SHALL give the reason of the store. The results SHALL stay until the designer presses `Clear results` or starts an import with no file that waits or runs. After `Clear results`, the focus SHALL be on `Import images`.
 
 #### Scenario: A refused add-asset
 
@@ -289,3 +314,31 @@ A rewind of the workbench construct to the sequence number before `product/add-a
 
 - **WHEN** two pages are open, and the designer drops a file on one
 - **THEN** the other page shows the asset and its thumbnail, and shows no result of the import
+
+### Requirement: The media type of a file comes from its bytes
+
+The page SHALL find the media type of each file from its first 12 bytes, not from its name or from the type of the browser. The import types SHALL be `image/png`, `image/jpeg`, and `image/webp`. When a field accepts an import type, but the file has no import type or no field accepts its media type, the result SHALL be `The product imports only <list> files.`, with each import type that a field accepts, in the order `image/png`, `image/jpeg`, `image/webp`, and the page SHALL send no request.
+
+#### Scenario: The signatures
+
+- **WHEN** the first bytes of a file are the PNG signature, `FF D8 FF`, or `RIFF`, 4 bytes, and `WEBP`
+- **THEN** the media type is `image/png`, `image/jpeg`, or `image/webp`, and other bytes have no import type
+
+#### Scenario: The list of the text
+
+- **WHEN** the product accepts `image/*`, only `image/png`, or `image/webp` and `image/png` in two types
+- **THEN** the list is `image/png, image/jpeg, and image/webp`, `image/png`, or `image/png and image/webp`
+
+### Requirement: An imported JPEG or WebP image shows on the stage and in a build
+
+An asset of an imported JPEG or WebP file SHALL be an ordinary asset: an entity that uses it SHALL show the picture on the stage of the workbench, and a build of the product SHALL serve its bytes with their media type and draw them.
+
+#### Scenario: The stage
+
+- **WHEN** the designer imports `gold.jpg` into a copy of the sample product, and selects the new asset in the field `image` of a `Sprite` component
+- **THEN** the stage draws an image 8 by 8 with the colour of the file, within 12 in each channel
+
+#### Scenario: A build
+
+- **WHEN** a product has an asset with the bytes of a JPEG in `assets/gold.jpg`, and the build runs
+- **THEN** the bytes URL of its hash answers 200 with `Content-Type: image/jpeg` and the same bytes

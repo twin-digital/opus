@@ -1164,6 +1164,60 @@ describe('ProductPanel', () => {
       expect(container.textContent).not.toContain('Script waits')
     })
   })
+  describe('the run mark and the live values', () => {
+    const counterId = cid(SAMPLE_ENTITY, COUNTER_TYPE)
+    const live = { [counterId]: { [COUNT_FIELD]: 7 } }
+    const count = () =>
+      Array.from(container.querySelectorAll<HTMLInputElement>('input[type="text"]')).find(
+        (input) => input.labels?.[0]?.textContent === 'count',
+      )
+    const callout = () => container.querySelector('[role="status"], [role="note"], [data-callout]')
+
+    it('shows the mark Running, the texts, the live value, and the border', () => {
+      draw({ selected: SAMPLE_ENTITY, run: 'running', live })
+      expect(container.textContent).toContain('Running')
+      expect(container.textContent).toContain('Running: the inspector shows live values.')
+      expect(container.textContent).toContain('An edit changes the saved model and the running game.')
+      expect(count()?.value).toBe('7')
+      expect(container.textContent).toContain('Saved value: 0')
+      expect(container.querySelector('section[class*="border-info"]')).not.toBeNull()
+      expect(callout()).not.toBeNull()
+    })
+
+    it('shows the mark Paused', () => {
+      draw({ selected: SAMPLE_ENTITY, run: 'paused', live })
+      expect(container.textContent).toContain('Paused: the inspector shows live values.')
+      expect(container.textContent).not.toContain('Running: the inspector')
+    })
+
+    it('shows no mark, no live value, and no border with no `run`', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      expect(container.textContent).not.toContain('the inspector shows live values')
+      expect(count()?.value).toBe('0')
+      expect(container.querySelector('section[class*="border-info"]')).toBeNull()
+    })
+
+    it('shows no mark and no live value with the source `workbench`', () => {
+      draw({ selected: SAMPLE_ENTITY, run: 'running', live, source: 'workbench' })
+      expect(container.textContent).not.toContain('the inspector shows live values')
+      expect(count()?.value).toBe('0')
+      expect(container.textContent).not.toContain('Saved value')
+      expect(container.querySelector('section[class*="border-info"]')).toBeNull()
+    })
+
+    it('calls onKeepLive with the component, the field, and the live value', async () => {
+      const onKeepLive = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ selected: SAMPLE_ENTITY, run: 'running', live, onKeepLive })
+      const button = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.ariaLabel === 'Keep live value of count',
+      )
+      pressElement(button as Element)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onKeepLive).toHaveBeenCalledExactlyOnceWith({ component: counterId, field: COUNT_FIELD, value: 7 })
+    })
+  })
 
   describe('the structure controls', () => {
     const ok = () => Promise.resolve({ saved: true as const })

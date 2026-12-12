@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commandFor } from './check-change.mjs'
 import { fresh } from './control-fixture.mjs'
-import { gate, writeRecord } from './review-gate.mjs'
+import { fileSize, gate, writeRecord } from './review-gate.mjs'
 
 const HEAD = 'a'.repeat(40)
 const OLD = 'b'.repeat(40)
@@ -31,9 +31,14 @@ const DESIGN = [
   '## Risks',
   '1. Not a step.',
 ].join('\n')
-const GUIDE = [`Commit: ${HEAD}`, 'Step 1: pass', 'Step 2: changed | the command needs --port 0', 'Step 3: pass'].join(
-  '\n',
-)
+const PROOFS = Object.fromEntries([1, 2, 3].map((n) => [`.superpowers/guide-proof/step-${n}.log`, `output ${n}\n`]))
+const proof = (n) => `proof: .superpowers/guide-proof/step-${n}.log`
+const GUIDE = [
+  `Commit: ${HEAD}`,
+  `Step 1: pass | ${proof(1)}`,
+  `Step 2: changed | ${proof(2)} | the command needs --port 0`,
+  `Step 3: pass | ${proof(3)}`,
+].join('\n')
 const changeset = (...names) => `---\n${names.map((name) => `'${name}': patch`).join('\n')}\n---\n\nText.\n`
 
 const make = (over = {}) => {
@@ -43,10 +48,12 @@ const make = (over = {}) => {
     '.changeset/9-01-core.md': changeset('@t/core'),
     '.changeset/9-02-dependents.md': changeset('@t/update', '@t/app'),
     '.superpowers/guide-run.txt': GUIDE,
+    ...PROOFS,
     ...over.files,
   }
   const io = {
     read: (path) => files[path],
+    size: (path) => files[path]?.length,
     head: () => HEAD,
     status: () => '',
     changed: () => ['nodejs/wishem/core/src/a.ts', 'openspec/changes/9-x/design.md', ...Object.keys(files)],
@@ -142,9 +149,11 @@ test('asks the receipt for build, typecheck, lint, test, and ui', () => {
 })
 
 test('fails for a guide step with no result line, and for a failed step', () => {
-  const missing = make({ files: { '.superpowers/guide-run.txt': `Commit: ${HEAD}\nStep 1: pass\nStep 3: pass` } })
+  const missing = make({
+    files: { '.superpowers/guide-run.txt': `Commit: ${HEAD}\nStep 1: pass | ${proof(1)}\nStep 3: pass | ${proof(3)}` },
+  })
   assert.equal(line(missing, 'guide'), 'FAIL guide: no result line for step 2')
-  const failed = GUIDE.replace('Step 3: pass', 'Step 3: fail | the page stays empty')
+  const failed = GUIDE.replace(/^Step 3: .*$/m, 'Step 3: fail | the page stays empty')
   const result = make({ files: { '.superpowers/guide-run.txt': failed } })
   assert.equal(line(result, 'guide'), 'FAIL guide: step 3 failed | the page stays empty')
   const none = make({ files: { '.superpowers/guide-run.txt': undefined } })
@@ -331,5 +340,63 @@ test('the gate fails a receipt that misses the UI part of the selection through 
     )
   } finally {
     rmSync(repo.dir, { recursive: true, force: true })
+  }
+})
+
+const guideOf = (...stepLines) => ({ '.superpowers/guide-run.txt': [`Commit: ${HEAD}`, ...stepLines].join('\n') })
+const guideLine = (result) => line(result, 'guide')
+const withSteps = (first, ...more) =>
+  guideOf(first, `Step 2: pass | ${proof(2)}`, `Step 3: pass | ${proof(3)}`, ...more)
+
+test('a pass line or a changed line with no proof fails', () => {
+  const pass = make({ files: withSteps('Step 1: pass') })
+  assert.equal(guideLine(pass), 'FAIL guide: step 1 has no proof')
+  const note = make({ files: withSteps('Step 1: pass | all fine') })
+  assert.equal(guideLine(note), 'FAIL guide: step 1 has no proof')
+  const changed = make({
+    files: guideOf(`Step 1: pass | ${proof(1)}`, 'Step 2: changed | a new port', `Step 3: pass | ${proof(3)}`),
+  })
+  assert.equal(guideLine(changed), 'FAIL guide: step 2 has no proof')
+})
+
+test('a proof field with an empty path counts as no proof', () => {
+  const result = make({ files: withSteps('Step 1: pass | proof:   | note') })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 has no proof')
+})
+
+test('a proof path that does not exist fails', () => {
+  const result = make({ files: withSteps('Step 1: pass | proof: .superpowers/guide-proof/missing.log') })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 proof .superpowers/guide-proof/missing.log does not exist')
+})
+
+test('a proof file of 0 bytes fails', () => {
+  const result = make({ files: { ...withSteps('Step 1: pass | proof: /e/empty.log'), '/e/empty.log': '' } })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 proof /e/empty.log is empty')
+})
+
+test('a fail line needs no proof and fails as a failed step', () => {
+  const result = make({ files: withSteps('Step 1: fail | not run: no binary') })
+  assert.equal(guideLine(result), 'FAIL guide: step 1 failed | not run: no binary')
+  const withProof = make({ files: withSteps(`Step 1: fail | ${proof(1)} | exit code 1`) })
+  assert.equal(guideLine(withProof), `FAIL guide: step 1 failed | ${proof(1)} | exit code 1`)
+})
+
+test('the proof field can follow the note, and the proof path can be absolute', () => {
+  const after = make({ files: withSteps(`Step 1: changed | a new port | ${proof(1)}`) })
+  assert.equal(guideLine(after), 'PASS guide: 3 steps, 1 changed')
+  const absolute = make({ files: { ...withSteps('Step 1: pass | proof: /abs/p.png'), '/abs/p.png': 'png' } })
+  assert.equal(guideLine(absolute), 'PASS guide: 3 steps, 0 changed')
+})
+
+test('fileSize gives the byte count of a file, and undefined for a folder or a missing path', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'review-gate-test-'))
+  try {
+    writeFileSync(join(dir, 'a.log'), 'abcd')
+    mkdirSync(join(dir, 'sub'))
+    assert.equal(fileSize(join(dir, 'a.log')), 4)
+    assert.equal(fileSize(join(dir, 'sub')), undefined)
+    assert.equal(fileSize(join(dir, 'none')), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

@@ -22,6 +22,7 @@ import {
   changedPackages,
   commandFor,
   discoverPackages,
+  lockScope,
   main,
   uiParts,
   withDependents,
@@ -116,6 +117,10 @@ const makeWorld = (options = {}) => {
     if (/^rev-parse [0-9a-f]{40}$/.test(key)) return { status: 0, stdout: `${args[1]}\n` }
     if (key.startsWith('merge-base --is-ancestor')) return { status: world.ancestor ? 0 : 1, stdout: '' }
     if (args[0] === 'ls-tree') return { status: 0, stdout: Object.keys(world.baseFiles).join('\n') + '\n' }
+    if (args[0] === 'show' && args[1].endsWith(':pnpm-lock.yaml')) {
+      const text = world.locks?.[args[1].split(':')[0]]
+      return text === undefined ? { status: 1, stdout: '' } : { status: 0, stdout: text }
+    }
     if (args[0] === 'show') return { status: 0, stdout: world.baseFiles[args[1].split(':')[1]] }
     if (args[0] === 'ls-files') {
       if (world.untracked) return { status: 0, stdout: '' }
@@ -654,6 +659,181 @@ test('a file that no package owns needs all packages, with a reason line', async
     assert.ok(reason[0].includes('all packages'))
     cleanup(world)
   }
+})
+
+const MERGE_BASE = 'f'.repeat(40)
+
+/** Builds a lock file text from top-level sections: { key: { entry: [lines] } } or { key: 'text' }. */
+const lockText = (sections) =>
+  [
+    "lockfileVersion: '9.0'",
+    '',
+    ...Object.entries({ importers: {}, packages: {}, snapshots: {}, ...sections }).flatMap(([key, value]) => {
+      if (typeof value === 'string') return [`${key}:`, value, '']
+      return [
+        `${key}:`,
+        '',
+        ...Object.entries(value).flatMap(([entry, body]) =>
+          body === '{}' ? [`  ${entry}: {}`, ''] : [`  ${entry}:`, ...body.map((line) => `    ${line}`), ''],
+        ),
+      ]
+    }),
+  ].join('\n')
+
+const lockWorld = (before, after, options = {}) => {
+  const world = makeWorld({ locks: { [MERGE_BASE]: before, [HEAD]: after }, ...options })
+  return { world, packages: discoverPackages(world.root) }
+}
+const scopeOf = (before, after, options) => {
+  const { world, packages } = lockWorld(before, after, options)
+  const result = lockScope(world.io, packages, MERGE_BASE, HEAD)
+  cleanup(world)
+  return result
+}
+const dep = (name, version) => ['dependencies:', `  ${name}:`, `    specifier: ${version}`, `    version: ${version}`]
+
+test('lockScope: a new importer selects its package only', () => {
+  const before = lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') } })
+  const after = lockText({
+    importers: { 'nodejs/g/a': dep('x', '1.0.0'), 'nodejs/g/b': dep('y', '1.0.0') },
+    packages: { 'y@1.0.0': ['resolution: {integrity: sha512-y}'] },
+    snapshots: { 'y@1.0.0': [] },
+  })
+  const found = scopeOf(before, after)
+  assert.deepEqual(found.names, ['@t/b'])
+  assert.match(found.reason, /^pnpm-lock\.yaml: importers of @t\/b changed$/)
+})
+
+test('lockScope: a changed importer selects its package only', () => {
+  const found = scopeOf(
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0'), 'tools/one': dep('x', '1.0.0') } }),
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0'), 'tools/one': dep('x', '2.0.0') } }),
+  )
+  assert.deepEqual(found.names, ['@t/d'])
+})
+
+test('lockScope: a removed importer of a deleted package selects the dependents at the base', () => {
+  const baseFiles = {
+    'nodejs/g/z/package.json': JSON.stringify({ name: '@t/z' }),
+    'nodejs/g/a/package.json': JSON.stringify({ name: '@t/a', dependencies: { '@t/z': 'workspace:*' } }),
+  }
+  const found = scopeOf(
+    lockText({ importers: { 'nodejs/g/z': dep('x', '1.0.0'), 'nodejs/g/a': dep('x', '1.0.0') } }),
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') } }),
+    { baseFiles },
+  )
+  assert.deepEqual(found.names, ['@t/a', '@t/z'])
+})
+
+test('lockScope: an added or removed entry of packages and snapshots adds nothing', () => {
+  const before = lockText({ packages: { 'old@1.0.0': ['resolution: {}'] }, snapshots: { 'old@1.0.0': [] } })
+  const after = lockText({ packages: { 'new@1.0.0': ['resolution: {}'] }, snapshots: { 'new@1.0.0': [] } })
+  const found = scopeOf(before, after)
+  assert.deepEqual(found.names, [])
+  assert.match(found.reason, /no importer changed/)
+})
+
+test('lockScope: a changed entry of packages or snapshots selects all packages', () => {
+  for (const section of ['packages', 'snapshots']) {
+    const found = scopeOf(
+      lockText({ [section]: { 'x@1.0.0': ['resolution: {integrity: sha512-a}'] } }),
+      lockText({ [section]: { 'x@1.0.0': ['resolution: {integrity: sha512-b}'] } }),
+    )
+    assert.equal(found.all, true)
+    assert.match(found.reason, /entry x@1\.0\.0 of /)
+  }
+})
+
+test('lockScope: an added entry that is written as {} adds nothing and hides no change', () => {
+  const body = ['resolution: {integrity: sha512-a}']
+  const found = scopeOf(
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') }, snapshots: { 'old@1.0.0': body } }),
+    lockText({ importers: { 'nodejs/g/a': dep('x', '2.0.0') }, snapshots: { 'old@1.0.0': body, 'x@1.0.0': '{}' } }),
+  )
+  assert.deepEqual(found.names, ['@t/a'])
+})
+
+test('lockScope: a changed entry with a quoted key names the key without quotes', () => {
+  const found = scopeOf(
+    lockText({ snapshots: { "'@s/x@1.0.0'": ['resolution: {integrity: sha512-a}'] } }),
+    lockText({ snapshots: { "'@s/x@1.0.0'": ['resolution: {integrity: sha512-b}'] } }),
+  )
+  assert.equal(found.all, true)
+  assert.match(found.reason, /entry @s\/x@1\.0\.0 of snapshots changed/)
+})
+
+test('lockScope: a changed catalogs section selects all packages and names catalogs', () => {
+  const found = scopeOf(
+    lockText({ catalogs: '  default:\n    x:\n      version: 1.0.0' }),
+    lockText({ catalogs: '  default:\n    x:\n      version: 1.0.1' }),
+  )
+  assert.equal(found.all, true)
+  assert.match(found.reason, /section catalogs changed/)
+})
+
+test('lockScope: a changed root importer selects all packages', () => {
+  const found = scopeOf(
+    lockText({ importers: { '.': dep('x', '1.0.0') } }),
+    lockText({ importers: { '.': dep('x', '2.0.0') } }),
+  )
+  assert.equal(found.all, true)
+  assert.match(found.reason, /root importer/)
+})
+
+test('lockScope: an importer that is no package selects all packages', () => {
+  const found = scopeOf(lockText({ importers: {} }), lockText({ importers: { 'nodejs/g/nope': dep('x', '1.0.0') } }))
+  assert.equal(found.all, true)
+  assert.match(found.reason, /importer nodejs\/g\/nope is not a package/)
+})
+
+test('lockScope: a lock file that git cannot read selects all packages', () => {
+  const world = makeWorld({ locks: { [HEAD]: lockText({}) } })
+  const found = lockScope(world.io, discoverPackages(world.root), MERGE_BASE, HEAD)
+  assert.equal(found.all, true)
+  assert.match(found.reason, /cannot compare the lock file/)
+  cleanup(world)
+})
+
+test('lockScope: a difference of blank lines only selects nothing', () => {
+  const before = lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') } })
+  const after = before.replaceAll('\n\n', '\n\n\n')
+  const found = scopeOf(before, `${after}\n\n`)
+  assert.deepEqual(found.names, [])
+})
+
+const NEW_IMPORTER_LOCKS = {
+  [MERGE_BASE]: lockText({ importers: { 'nodejs/g/b': dep('x', '1.0.0') } }),
+  [HEAD]: lockText({
+    importers: { 'nodejs/g/b': dep('x', '1.0.0'), 'nodejs/g/a': dep('y', '1.0.0') },
+    packages: { 'y@1.0.0': ['resolution: {}'] },
+  }),
+}
+
+test('run with a new importer checks only that package and its dependents, and verify accepts it', async () => {
+  const world = makeWorld({
+    changed: ['nodejs/g/a/package.json', 'pnpm-lock.yaml', 'README.md'],
+    locks: NEW_IMPORTER_LOCKS,
+  })
+  assert.equal(await main(['run'], world.io), 0)
+  assert.ok(ran(world).includes('pnpm exec turbo run build --filter @t/a --filter @t/b --filter @t/c'))
+  assert.match(
+    world.out.find((line) => line.startsWith('CHECK scope:')),
+    /pnpm-lock\.yaml: importers of @t\/a changed/,
+  )
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(json.packages, ['@t/a', '@t/b', '@t/c'])
+  assert.equal(verify(world, path).code, 0)
+  cleanup(world)
+})
+
+test('the lock file reason is shown before 4 documentation reasons', async () => {
+  const docs = ['a', 'b', 'c', 'd'].map((name) => `openspec/changes/x/${name}.md`)
+  const world = makeWorld({ changed: [...docs, 'README.md', 'pnpm-lock.yaml'], locks: NEW_IMPORTER_LOCKS })
+  assert.equal(await main(['run'], world.io), 0)
+  const line = world.out.find((text) => text.startsWith('CHECK scope:'))
+  assert.match(line, /pnpm-lock\.yaml: importers of @t\/a changed/)
+  assert.ok(line.indexOf('pnpm-lock.yaml') < line.indexOf('.md'))
+  cleanup(world)
 })
 
 test('a changeset file needs no check, and verify says not needed with exit 3', async () => {

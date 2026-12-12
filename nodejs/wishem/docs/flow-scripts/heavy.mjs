@@ -7,7 +7,7 @@
 // The run adds its ID to the list in the variable WISHEM_HEAVY_RUN, which a child process inherits. A nested run keeps
 // the IDs of the outer runs, so the sweep of an outer run also ends the leftovers of an inner run.
 // The number of slots: `heavySlots` of /workspace/.agent/wishem/control/limits.json is the maximum, and the file
-// /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 4).
+// /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 10).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1 and at most 8, if it is not set.
 // A command with --maxWorkers or --no-file-parallelism gets no limit from this script, except a light run (below).
@@ -46,15 +46,13 @@ import {
 } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
-import { heavySlotCount, loadLimits, limitsFile, testWorkerCount } from './limits.mjs'
+import { heavySlotCount, loadLimits, limitsFile, slotLockNames, testWorkerCount } from './limits.mjs'
 import { STATE_DIR as STATE } from './state-dir.mjs'
 
 const LOG = join(STATE, 'heavy-log.csv')
 const TURBO_FILE = join(STATE, 'turbo-concurrency')
 const LOCK_DIR = process.env.WISHEM_LOCK_DIR || '/tmp'
-export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-heavy-3.lock', 'wishem-heavy-4.lock'].map(
-  (name) => join(LOCK_DIR, name),
-)
+export const ALL_SLOTS = slotLockNames().map((name) => join(LOCK_DIR, name))
 const BUSY = 201
 export const QUEUE_WAIT_MS = 100_000
 const WAIT_OVERRIDE = Number(process.env.WISHEM_HEAVY_WAIT_MS)

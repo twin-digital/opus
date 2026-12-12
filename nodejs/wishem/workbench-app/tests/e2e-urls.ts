@@ -27,11 +27,13 @@ export const E2E_SERVERS = [
   'session-errors',
   'secrets',
   'project-views',
+  'view-problems',
   'tasks',
   'task-wish',
   'names',
   'problems',
   'stage-restart',
+  'import-types',
   'asset-select',
 ] as const
 
