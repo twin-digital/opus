@@ -124,3 +124,8 @@
 .e2e-view-problems-scripts/
 .e2e-view-problems-views/
 .e2e-view-problems-wb-views/
+.e2e-run-problems-model-*/
+.e2e-run-problems-product-*/
+.e2e-run-problems-scripts-*/
+.e2e-run-problems-views-*/
+.e2e-run-problems-wb-views/

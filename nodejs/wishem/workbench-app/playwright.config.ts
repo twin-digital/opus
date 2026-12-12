@@ -59,6 +59,7 @@ const servers = [
   server('secrets'),
   server('project-views'),
   server('view-problems'),
+  server('run-problems'),
   server('problems'),
 ]
 
@@ -67,6 +68,7 @@ const MORE_SERVERS: Record<string, string[]> = {
   run: ['workbench'],
   'project-views': ['workbench'],
   'view-problems': ['workbench'],
+  'run-problems': ['workbench'],
 }
 
 const config = defineConfig({
@@ -357,6 +359,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('view-problems'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'run-problems',
+      testMatch: 'run-problems.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run-problems'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

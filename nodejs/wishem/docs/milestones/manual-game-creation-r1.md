@@ -310,6 +310,81 @@ Stop the workbench with Ctrl+C.
 
     Run on the branch: not run: UI run.
 
+## The problems of the run
+
+The tab `Problems` shows the faults of the scripts while the product runs: a script that throws, a script that waits for a field, and a task that fails. A row leaves when its cause leaves. No row holds a folder, `file://`, or a stack. The callout of the fault and the button **Resume** stay as they are.
+
+1. Make a copy of the fixture of the run problems and of the base model, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   cp -r nodejs/wishem/workbench-app/tests/fixtures/run-problems/. "$D/"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   cp "$D/scripts/Bomb.ts" "$D/Bomb.ts.orig"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/model" \
+     --product-scripts "$D/scripts" --product-views "$D/views" --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: a line is `wishem: workbench at http://127.0.0.1:4797/`. Open that address, press **Run**, and select the tab `Problems`. The panel has one row `Warning` with the message `The script Wait waits for the field fld_33333333-3333-4333-8333-333333333333 of the prop "missing". ...`, the file `Wait.script.json`, and the thing `Wait`. The tab shows `0 errors` and `1 warning`.
+
+   Run on the branch: the start line is as written. The test `run-problems` does the actions of the page, with the same result.
+
+2. Press **Throw**.
+
+   Result: a row `Error` with the message `The script Bomb failed at the event boom: boom`, the file `Bomb.ts`, the line `4`, and the thing `Entity <short ID> · Bomb`. The tab shows `1 error`.
+
+   Run on the branch: done by the test `run-problems` (steps 1 to 4): passed.
+
+3. In a second terminal, set `D` to the folder of step 1. Save a `Bomb.ts` with no throw, and press **Resume**:
+
+   ```bash
+   printf "import type { Script } from '@thrashplay/wishem-scripts'\n\nexport default {\n  boom: () => undefined,\n} satisfies Script<Record<never, never>, 'boom'>\n" > "$D/scripts/Bomb.ts"
+   ```
+
+   Result: the row of `Bomb.ts` leaves, and the tab shows `0 errors`.
+
+   Run on the branch: done by the test `run-problems` (steps 1 to 4): passed.
+
+4. Restore `Bomb.ts` with `cp "$D/Bomb.ts.orig" "$D/scripts/Bomb.ts"`. Press **Throw** again. Then press **Stop**.
+
+   Result: after **Throw**, the row of `Bomb.ts` is back with the line `4`. After **Stop**, the row of `Bomb.ts` and the row of `Wait` leave.
+
+   Run on the branch: done by the test `run-problems` (steps 1 to 4): passed.
+
+5. Press **Run**. Add the field `fld_33333333-3333-4333-8333-333333333333` to the definition of `Wait`:
+
+   ```bash
+   node -e 'const f=process.argv[1];const j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.fields.push({id:"fld_33333333-3333-4333-8333-333333333333",label:"Missing",type:"string"});require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$D/model/definitions/wait.json"
+   ```
+
+   Result: the row of `Wait` leaves.
+
+   Run on the branch: done by the test `run-problems` (step 5): passed.
+
+6. Press **Fail task**. Then press **Stop**.
+
+   Result: after **Fail task**, a row `Error` with the message `The task of the script Job failed: The task failed on purpose.`, the file `Job.ts`, and the thing `Entity <short ID> · Job`. After **Stop**, the row leaves.
+
+   Run on the branch: done by the test `run-problems` (step 6): passed.
+
+7. In each step, read the text of the panel. Result: no text holds `$D`, `file://`, or `   at`. The terminal can name the full path.
+
+   Run on the branch: done by the test `run-problems` in each step: passed.
+
+Stop the workbench with Ctrl+C. Remove `$D`.
+
+### The run as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=run-problems
+   ```
+
+   Result: `3 passed`.
+
+   Run on the branch: `3 passed` in 5 runs of 5 (3 plain, 2 under load).
+
 ## Keys of the run controls
 
 Start the e2e server on a free port. The server makes its own folders and removes them when it stops.
