@@ -289,6 +289,11 @@ const handSaves = async (
     return found === undefined ? undefined : Number(found)
   }
   await until(() => (markOf() === 1000 ? true : undefined), PLAY_MS, 'first state of play with the mark 1000')
+  if (process.env.WISHEM_BENCH_HOLD === 'play') {
+    // Test-only hold point: play runs, the saves have not started.
+    say(`hold: folder ${root} link ${workbench.linkUrl}`)
+    await new Promise<never>(() => undefined)
+  }
   const path = join(root, 'product', 'scripts', 'Score.ts')
   const saves: Save[] = []
   for (let k = 1; k <= (options.small ? SMALL_SAVES : FULL_SAVES); k++) {

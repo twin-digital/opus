@@ -29,11 +29,11 @@ This note records the numbers of the bench case of the time of a wish (#2136). T
 | The save to the part `product-code`                        | 60 ms  | 62 ms   |
 | The save to the first state of `play` with the new handler | 101 ms | 103 ms  |
 
-The first write of a run is the slowest (about 0.5 s). It starts the checker process. Each later write is below 60 ms.
+The first write of a run is the slowest (536 to 567 ms). The first `writeView` of each run is the second slowest (366 to 412 ms, the 4th write of the replay). Each of the other 20 writes of a run takes 59 ms or less. The data of the result file does not show the cause of the first write of a view. The first write of a script is the start of the checker process.
 
 ## What the numbers say about the wish of 446 s
 
-The wish of the hands-on test of #1432 took 446 s with 22 changes. The tool calls of the fixture take 1.6 s of the 1.8 s of the replay. The checks take 1.6 s of that. So the tools and the checks can explain at most a few seconds of the 446 s. Nearly all of the time of such a wish is the time of the model: the turns between the tool calls.
+The wish of the hands-on test of #1432 took 446 s with 22 changes. The tool calls of the fixture take 1.6 s of the 1.8 s of the replay. The checks take 1.6 s of that. This is a lower bound from a fixture run: a warm checker, no package imports, a median check of 31 ms. The tools and the checks of the real game can take longer, so this run does not show how much of the 446 s they use. The bench case has no model, so it does not measure the turns between the tool calls.
 
 The model time of a real wish comes from its time record (`.wishem/wish-times/<wish>.json`), not from this bench case. The bench case has no model.
 

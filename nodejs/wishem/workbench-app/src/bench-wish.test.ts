@@ -4,15 +4,31 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createConnection } from 'node:net'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WishTimes } from '@thrashplay/wishem-agent'
-import { untilNoProcess } from './test/code-guide.js'
+import { processesOf, untilNoProcess } from './test/code-guide.js'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'bench-wish.ts')
 // The small run takes about 4 s. Each limit is more than 3 times that, and less than the timeout of the test.
 const EXIT_MS = 100_000
 const OPTION_EXIT_MS = 20_000
 const TEST_MS = 120_000
+// The hold point comes after the start of the workbench and of play, about 3 s. Each of the 2 signals gets its own waits.
+const HOLD_MS = 40_000
+const SIGNAL_EXIT_MS = 15_000
+
+const portOpen = (host: string, port: number) =>
+  new Promise<boolean>((resolve) => {
+    const socket = createConnection({ host, port })
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once('error', () => {
+      resolve(false)
+    })
+  })
 
 interface Finished {
   code: number | null
@@ -54,9 +70,13 @@ describe('the bench case of the time of a wish', () => {
     expect(left).toEqual([])
   })
 
-  const run = (args: string[], limit: number, what: string) =>
+  const run = (args: string[], limit: number, what: string, env: Record<string, string> = {}) =>
     new Promise<Finished>((resolve, reject) => {
-      const child = spawn('node', [script, ...args], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      const child = spawn('node', [script, ...args], {
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, ...env },
+      })
       children.push(child)
       let text = ''
       child.stdout.on('data', (chunk: Buffer) => {
@@ -138,4 +158,53 @@ describe('the bench case of the time of a wish', () => {
       expect(await untilNoProcess(folder)).toEqual([])
     },
   )
+
+  it('closes the workbench and play on SIGTERM and SIGINT, and exits with 1', { timeout: TEST_MS }, async () => {
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+      const child = spawn('node', [script, '--runs', '1', '--small', '--out', out], {
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, WISHEM_BENCH_HOLD: 'play' },
+      })
+      children.push(child)
+      let text = ''
+      const exited = new Promise<number | null>((resolve) => {
+        child.on('exit', (code) => {
+          resolve(code)
+        })
+      })
+      for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', (chunk: Buffer) => {
+          text += chunk.toString()
+        })
+      }
+      const held = await vi.waitFor(
+        () => {
+          const found = /bench-wish: hold: folder (\S+) link ws:\/\/([^:/\s]+):(\d+)/.exec(text)
+          if (found === null) {
+            throw new Error(`no hold line yet. Output:\n${text}`)
+          }
+          return { folder: found[1], host: found[2], port: Number(found[3]) }
+        },
+        { timeout: HOLD_MS, interval: 50 },
+      )
+      kept.push(held.folder)
+      expect(processesOf(held.folder).length, 'play runs at the hold point').toBeGreaterThan(0)
+      expect(await portOpen(held.host, held.port), 'the workbench listens at the hold point').toBe(true)
+
+      expect(child.pid).toBeDefined()
+      process.kill(child.pid ?? 0, signal)
+      const code = await Promise.race([
+        exited,
+        new Promise<string>((resolve) =>
+          setTimeout(() => {
+            resolve(`no exit in ${String(SIGNAL_EXIT_MS)} ms`)
+          }, SIGNAL_EXIT_MS),
+        ),
+      ])
+      expect(code, `exit code after ${signal}. Output:\n${text}`).toBe(1)
+      expect(await untilNoProcess(held.folder), `processes of play after ${signal}`).toEqual([])
+      expect(await portOpen(held.host, held.port), `the workbench listens after ${signal}`).toBe(false)
+    }
+  })
 })
