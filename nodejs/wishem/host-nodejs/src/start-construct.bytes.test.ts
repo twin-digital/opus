@@ -528,6 +528,47 @@ describe('startConstruct gives each store a byte index', () => {
       expect(started.hub.read()['product-bytes']).toEqual({ [RING2_HASH]: describeBytes(RING2) })
     })
 
+    it.each([
+      ['distinct', [H4, BAD_HASH]],
+      ['equal', [H4, H4]],
+    ])('takes in two distinct changed files with %s old hashes and no earlier bytes', async (_name, olds) => {
+      await makeProduct(
+        [
+          [A1, olds[0]],
+          [A2, olds[1]],
+        ],
+        [mapEntry(A1, 'assets/one.png'), mapEntry(A2, 'assets/two.png')],
+      )
+      await put('assets/one.png', RING)
+      await put('assets/two.png', RING2)
+
+      const started = await start()
+      await until(
+        () => hashOf(productPart(started), A1) === RING_HASH && hashOf(productPart(started), A2) === RING2_HASH,
+        'the new hashes',
+      )
+      await writeAfter(0)
+
+      expect(lines).toContain(
+        `wishem: ${p('assets/one.png')} changed while no construct ran, so its new bytes are sent`,
+      )
+      expect(lines).toContain(
+        `wishem: ${p('assets/two.png')} changed while no construct ran, so its new bytes are sent`,
+      )
+      expect(started.hub.read()['product-bytes']).toEqual({
+        [RING_HASH]: describeBytes(RING),
+        [RING2_HASH]: describeBytes(RING2),
+      })
+      const state = JSON.parse(await readFile(p('state.json'), 'utf8')) as { assets: Model['assets'] }
+      expect(state.assets.map((item) => item.components[0].fields[FLD_BYTES])).toEqual([RING_HASH, RING2_HASH])
+      await started.close()
+
+      lines = []
+      const again = await start()
+      expect(hashOf(productPart(again), A2)).toBe(RING2_HASH)
+      expect(lines.filter((line) => line.includes('changed while no construct ran'))).toEqual([])
+    })
+
     it('writes a missing asset file again from the hidden store', async () => {
       await makeProduct([[A1, RING_HASH]], [mapEntry(A1, 'assets/ring.png')])
       await blob(RING)
