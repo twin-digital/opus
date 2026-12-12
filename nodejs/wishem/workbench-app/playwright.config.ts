@@ -410,6 +410,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'import-types',
+      testMatch: 'import-image-types.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own servers, one at a time, on this port.
+        baseURL: e2eUrl('import-types'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'stage-restart',
       testMatch: 'stage-restart.guide.spec.ts',
       use: {

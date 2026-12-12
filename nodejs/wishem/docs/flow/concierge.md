@@ -100,6 +100,22 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 5. The concierge sends one `rule` mail to the lead agent.
 6. For a cap or a limit that [`autonomous-flow.md`](../autonomous-flow.md) must show, the concierge sends a `request` mail. The lead agent starts the flow pull request, with the opus review. The number applies from `limits.json` before that pull request.
 
+## The due item ui-sweep
+
+The concierge writes the file `control/due/ui-sweep.md` with this text:
+
+```markdown
+---
+id: ui-sweep
+every: 2h
+on: true
+---
+
+Run `node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/ui-sweep.mjs" start`. Then run `due.mjs done ui-sweep`.
+```
+
+To stop the sweep, the concierge sets `on: false`. The sweep is described in [The UI sweep](../autonomous-flow.md#the-ui-sweep) and in [scripts](scripts.md#ui-sweepmjs).
+
 ## The mail
 
 One file is one message. A message for the lead agent is in `mail/to-lead/`. A message for the concierge is in `mail/to-concierge/`. A message for the concierge is a message for the owner.

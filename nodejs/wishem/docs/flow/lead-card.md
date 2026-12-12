@@ -105,6 +105,7 @@ Tell the owner one time, by the channel that the control block gives. After each
 
 - Read the mail when a hook prints a `MAIL` line. Apply it. Then ack it.
 - Do a due item when a hook prints a `DUE` line. Then record it as done.
+- A `request` mail from `sweep` names a bug of a failed UI sweep. Bug first, fixer next: the next dispatch is a fixer of that bug, in a new worktree off `origin/main`, with one UI run in its brief, before each other dispatch. See `autonomous-flow.md` > "The UI sweep".
 - Write in the folders of the control and of the mail only with the scripts.
 
 ## The index
@@ -121,6 +122,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - A review returns findings: `flow/briefs-and-reviews.md` > "Fix rounds"
 - A finding is not in the scope of the task: `autonomous-flow.md` > "The scope of a task"
 - You create a follow-up issue: `flow/briefs-and-reviews.md` > "Follow-up issues"
+- A sweep bug arrives, or the due item `ui-sweep` is due: `autonomous-flow.md` > "The UI sweep"
 - You start a sublead: `flow/sublead.md` > "The split of the work"
 - A sublead ends: `flow/sublead.md` > "When the sublead ends"
 - `dispatch-check.mjs` answers `DISPATCH no`, or you start a Fable slot: `autonomous-flow.md` > "Limits on agents"

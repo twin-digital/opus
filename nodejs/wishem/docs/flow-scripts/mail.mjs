@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // The mailbox of the two-agent model. Usage: node mail.mjs <command>
-//   send --from <lead|concierge|owner> --to <lead|concierge> --kind <kind> [--priority <now|next|info>]
+//   send --from <lead|concierge|owner|sweep|outgoing> --to <lead|concierge> --kind <kind> [--priority <now|next|info>]
 //        [--ref <rule id, issue, or mail id>] [--owner-said "<exact words>"] <text | ->     (- reads the text from stdin)
 //   read --as <lead|concierge>         each message that waits for this reader, in full
 //   ack <id> --as <lead|concierge> [--note <text>]   after the message is applied
 //   line --as <lead|concierge>         one line when mail waits (for a hook)
 //   list                               the mail that waits, in each direction
-// Kinds: rule, limit, request, question, answer, notice, hold, release. A message has at most 15 lines.
+// Kinds: rule, limit, request, question, answer, notice, hold, release, handover. Only `outgoing` sends `handover`, to `lead`;
+//   `outgoing` also sends `notice` to `concierge`. A handover body has the lines Agent:, Result:, Report:, Change:, Next:
+//   (or the line `Result: drain done`). A message has at most 15 lines.
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { ack, ackRefusal, ageMinutes, mailLine, READERS, send, waiting } from './mail-lib.mjs'
