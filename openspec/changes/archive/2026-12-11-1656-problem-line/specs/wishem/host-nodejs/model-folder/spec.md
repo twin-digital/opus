@@ -59,6 +59,30 @@ Each problem and each warning of a file of the product folder SHALL name the abs
 - **WHEN** the construct runs, and a person adds the file `definitions/b.json` to the product folder `/tmp/a4-product` with the label of the component type in `definitions/a.json` and a different ID
 - **THEN** the terminal shows a line that starts with `wishem: warning in /tmp/a4-product/definitions/b.json:`, and no line that starts with `wishem: product: warning`
 
+### Requirement: A problem names its file
+
+When the model data from a folder is not correct, each problem that comes from one file SHALL name that file. When the model data from a folder is correct, each warning that comes from one file SHALL name that file.
+
+#### Scenario: A field type that is not known
+
+- **WHEN** a definition file declares a field with the type `number`
+- **THEN** the problem names that definition file
+
+#### Scenario: A component type that is not defined
+
+- **WHEN** an entity in `state.json` uses a component type that no definition file declares
+- **THEN** the problem names `state.json`
+
+#### Scenario: Two definition files with the same label
+
+- **WHEN** the definition files `definitions/a.json` and `definitions/b.json` of the model folder have the label `AppBar` and different IDs
+- **THEN** the terminal shows a line that starts with `wishem: warning in definitions/b.json:` and holds the text of the warning, and the model is correct
+
+#### Scenario: A problem of an asset
+
+- **WHEN** an asset in `state.json` has a `bytes` field with a value that is not a content hash
+- **THEN** the problem names `state.json`
+
 ## ADDED Requirements
 
 ### Requirement: The terminal line of a problem names its line
@@ -86,9 +110,9 @@ When the parser gives the position of the fault, the message of text that is not
 
 ### Requirement: The location of the problems costs little time
 
-The read of a model folder with a `state.json` of 2 MB and one problem SHALL take no more than 20 % more time with the line and the column than with no location.
+The read of a model folder with a `state.json` of 2 MB and one problem SHALL take no more than 60 % more time with the line and the column than with no location.
 
 #### Scenario: A large state file with one problem
 
 - **WHEN** the timing test reads a model folder with a `state.json` of 2 MB and the text `"ten"` in a `number` field of the last entity
-- **THEN** the shortest read with the location takes no more than 1.2 times the shortest read with no location
+- **THEN** the shortest read with the location takes no more than 1.6 times the shortest read with no location

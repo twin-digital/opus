@@ -47,6 +47,21 @@ describe('formatProblem', () => {
     expect(formatProblem(problem('error'))).toBe('wishem: problem: the text is not valid JSON')
   })
 
+  it('names the line and the column of a problem', () => {
+    expect(formatProblem({ ...problem('error', 'state.json'), line: 14, column: 23 })).toBe(
+      'wishem: problem in state.json:14:23: the text is not valid JSON',
+    )
+    expect(formatProblem({ ...problem('warning', 'definitions/a.json'), line: 6, column: 15 })).toBe(
+      'wishem: warning in definitions/a.json:6:15: the text is not valid JSON',
+    )
+  })
+
+  it('names the line of a problem with no column', () => {
+    expect(formatProblem({ ...problem('error', 'state.json'), line: 3 })).toBe(
+      'wishem: problem in state.json:3: the text is not valid JSON',
+    )
+  })
+
   it('names a warning', () => {
     expect(formatProblem(problem('warning', 'definitions/a.json'))).toBe(
       'wishem: warning in definitions/a.json: the text is not valid JSON',

@@ -338,7 +338,7 @@ Result:
 ```text
 wishem: model /tmp/a4-model
 wishem: product /tmp/a4-dup
-wishem: warning in /tmp/a4-dup/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json: Component types ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d and ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512 have the same label "Color"
+wishem: warning in /tmp/a4-dup/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json:3:12: Component types ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d and ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512 have the same label "Color"
 wishem: 1 component type, 1 entity
 wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4748/link
