@@ -8,10 +8,10 @@ Read: design.md "Context", D1, D2, D3, D4, "The test guide", "Tests and fixtures
 
 Files: `nodejs/wishem/docs/flow-scripts/retrospective.test.mjs` (new), `nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`, `nodejs/wishem/docs/flow/retrospective.md`, `nodejs/wishem/docs/flow/lead-card.md`, `nodejs/wishem/docs/flow/scripts.md`
 
-- [ ] 1.1 Write `retrospective.test.mjs` and the new case of `lead-card.test.mjs` (design.md "Tests and fixtures"). Show the failing run of `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/retrospective.test.mjs nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`.
-- [ ] 1.2 Edit `retrospective.md` steps 1, 2, and 7 (D1, D2), the section "The record" of `lead-card.md` (D3), and the two items of `scripts.md` (D4). Verify with the command of 1.1 (all pass).
-- [ ] 1.3 Do test guide step 2 with a temporary `WISHEM_STATE_DIR`, and put the output in the report.
-- [ ] 1.4 Add no changeset: the empty changeset `.changeset/1936-00-plan.md` of the plan commit covers the change. Verify with `git status --short`.
+- [x] 1.1 Write `retrospective.test.mjs` and the new case of `lead-card.test.mjs` (design.md "Tests and fixtures"). Show the failing run of `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/retrospective.test.mjs nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`.
+- [x] 1.2 Edit `retrospective.md` steps 1, 2, and 7 (D1, D2), the section "The record" of `lead-card.md` (D3), and the two items of `scripts.md` (D4). Verify with the command of 1.1 (all pass).
+- [x] 1.3 Do test guide step 2 with a temporary `WISHEM_STATE_DIR`, and put the output in the report.
+- [x] 1.4 Add no changeset: the empty changeset `.changeset/1936-00-plan.md` of the plan commit covers the change. Verify with `git status --short`.
 
 ## Workflow follow-up
 
