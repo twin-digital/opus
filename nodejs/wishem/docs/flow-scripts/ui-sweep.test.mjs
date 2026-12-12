@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { bugBody, HEADER, lastGreen, main, parseRows, prsInRange, sweepRow } from './ui-sweep.mjs'
+import { bugBody, HEADER, lastGreen, main, parseRows, prsInRange, sweepRow, testsOfPart } from './ui-sweep.mjs'
 
 const SHA = 'abc1234def5678abc1234def5678abc1234def56'
 const GREEN = 'def5678abc1234def5678abc1234def5678abc12'
@@ -403,4 +403,38 @@ test('an unknown command exits 2 with a usage line', async () => {
   const { io, lines } = setup()
   assert.equal(await main(['nope'], io), 2)
   assert.match(lines[0], /^usage: /)
+})
+
+const partLog = (text) => {
+  const file = join(folder(), 'part.log')
+  writeFileSync(file, text)
+  return { id: 'ui-part', log: file }
+}
+
+test('testsOfPart reads a Playwright line with the turbo prefix', () => {
+  const part = partLog(
+    '@thrashplay/wishem-workbench-app:test:ui:   1) [tasks] › tests/tasks.motion.guide.spec.ts:83:1 › steps 2 to 7: all ───\n',
+  )
+  assert.deepEqual(testsOfPart(part), [{ file: 'tests/tasks.motion.guide.spec.ts', title: 'steps 2 to 7: all' }])
+})
+
+test('testsOfPart reads a vitest FAIL line with the turbo prefix', () => {
+  const part = partLog('@thrashplay/wishem-hub:test:ui:  FAIL  src/a.test.ts > suite > case\n')
+  assert.deepEqual(testsOfPart(part), [{ file: 'src/a.test.ts', title: 'suite › case' }])
+})
+
+test('testsOfPart reads a TAP not ok line with the turbo prefix', () => {
+  const part = partLog('@thrashplay/wishem-bench:test:ui: not ok 3 - the bench case\n')
+  assert.deepEqual(testsOfPart(part), [{ file: 'ui-part', title: 'the bench case' }])
+})
+
+test('testsOfPart reads a node --test "test at" line with the turbo prefix', () => {
+  const part = partLog(
+    '@thrashplay/wishem:test:ui: test at tests/project.guide.test.ts:442:11\n@thrashplay/wishem:test:ui: test at tests/project.guide.test.ts:90:3\n',
+  )
+  assert.deepEqual(testsOfPart(part), [{ file: 'tests/project.guide.test.ts', title: '' }])
+})
+
+test('testsOfPart gives the part id when the log is missing', () => {
+  assert.deepEqual(testsOfPart({ id: 'ui-part', log: join(folder(), 'none.log') }), [{ file: 'ui-part', title: '' }])
 })

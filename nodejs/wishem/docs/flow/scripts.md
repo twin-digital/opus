@@ -139,10 +139,35 @@ node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs status
 - **The run log folder.** The output of each run is `<state>/ui-sweep/<time>.log`. The time has `-` in place of `:`.
 - **Variables.** `WISHEM_REPO` is the repository (default `/workspace/opus`). `WISHEM_SWEEP_WORKTREE` is the worktree. With `WISHEM_SWEEP_NO_GITHUB=1`, `run` makes no `gh` call, and the `bug` cell of a `fail` row is `not-filed`. `WISHEM_STATE_DIR` sets the state folder. A `gh` call uses `GH_ORG=twin-digital`.
 - **`ui-sweep.csv`.** The file is `<state>/ui-sweep.csv`. A new or empty file gets the header `time,sha,result,bug,failing_specs,last_green,run_min,reason` first. A cell with a comma, a `"`, or a `;` is in double quotes. `time` is the start time (ISO 8601, UTC). `sha` is the full SHA of `origin/main`. `result` is `pass`, `fail`, or `error`. `bug` is the issue number, `not-filed`, or empty. `failing_specs` is the failing spec files, joined with `;`. `last_green` is the SHA of the newest earlier `pass` row, or empty. `run_min` is the run time in minutes with one decimal. `reason` is the cause of an `error` row.
-- **The three results.** `pass`: `check-change.mjs` ends with exit code 0. `fail`: at least one part has the result `failed`. The failing spec files come from the logs of the failed parts (`failedTests` of `main-health.mjs`, or the `not ok` lines of a `node --test` part). A failed part with no test name gives its part id in place of a spec file. `error`: each other end. This includes a failed fetch or install, exit code 2, a part that is cut, has no slot, or runs on the wrong Node.js, and the end of the 3 hours.
+- **The three results.** `pass`: `check-change.mjs` ends with exit code 0. `fail`: at least one part has the result `failed`. The failing spec files come from the logs of the failed parts (`failedTests` of `main-health.mjs`, or the `not ok` lines of a `node --test` part). A `node --test` part gives the files of its `test at <file>:<line>:<col>` lines. A failed part with no test name gives its part id in place of a spec file. `error`: each other end. This includes a failed fetch or install, exit code 2, a part that is cut, has no slot, or runs on the wrong Node.js, and the end of the 3 hours.
 - **The bug.** A `fail` run creates one `Bug` issue in `twin-digital/opus` with the label `app:wishem` and no milestone, and adds it to the project 6. The title is `UI sweep fails on main at <short sha>`. When an open issue has that title, `run` uses it. The body has the sections "Failing specs" (at most 30 lines), "Commit range" (`<last_green>..<sha>` with a compare link), and "Pull requests in the range" (the `(#<n>)` of the first-parent subjects). With no earlier green run, the body says so and lists no pull request. When the creation fails, the `bug` cell is `not-filed`.
 - **The mail.** `run` sends the mail with the sender `sweep` to `lead`. A `fail` run sends `request` with the priority `now`: `UI sweep fail at <short sha>: bug #<n>, <k> specs (<first spec>). Put the bug first and start a fixer now.` When the bug is not filed, the mail tells the lead agent to run `ui-sweep.mjs bug`. An `error` run sends `notice` with the priority `next`. A `pass` run sends no mail. When the mail fails, the run log gets one line.
 - Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-sweep.test.mjs`.
+
+## ui-run-metrics.mjs
+
+`ui-run-metrics.mjs` reads the UI sweep rows, GitHub, the token log, the receipts, and the events. It prints the data of the Metrics tab as one JSON object. It writes nothing. The wiring of the page is #2114.
+
+```bash
+node nodejs/wishem/docs/flow-scripts/ui-run-metrics.mjs [--days <n>]
+```
+
+- **Sources.** `<state>/ui-sweep.csv` (the runs), `gh api repos/twin-digital/opus/issues/<n>` and `.../timeline?per_page=100` (REST, one bug at a time), `token-log.mjs --json --since <t> --by change` and `--by agent` (`<t>` is the earliest start of a red window; with no window, no call), `<state>/receipts/*.json` (the failed UI parts), and `<state>/work/events-*.jsonl` (the `dispatched` events). A `gh` call has a time limit of 30 seconds. A `token-log` call has a time limit of 120 seconds.
+- **Output.** `generatedAt` (ISO time), `days` (default 14), and these fields:
+  - `runs`: one entry for each sweep run of the last `days` days, oldest first: `time`, `sha`, `result`, `bug`, `specs` (the count of failing spec files).
+  - `daily`: one entry for each UTC day with a run: `day`, `runs`, `failed`, `errors`, `rate` (failed / (pass + failed), 3 decimals, or `null`).
+  - `fixes`: one entry for each bug of a `fail` row: `bug`, `createdAt`, `state` (`open`, `closed`, or `unknown`), `closedAt`, `pr`, `mergedAt` (the latest merged pull request that closes the bug with a closing keyword, else, for a bug closed as completed, the latest merged pull request that names it and merged at or before the close; an open bug has no fix), `hours` (from `createdAt` to `mergedAt`), `openHours` (an open bug with no merge), and `units` (the token units of the change of the bug, including the work after the merge).
+  - `windows`: the red window of each bug: `bug`, `start` (the first `fail` row), `end` (the merge, the close, or now), `open`, `specs`.
+  - `rework`: the work of other changes in a window: `bug`, `change`, `start`, `uiParts`, `uiMinutes`, `agents` (gate-runner and fixer agents with `minutes` in the window), `minutes`, `units`.
+  - `reworkDaily`: `day`, `minutes`, and `units` of `rework`, for each UTC day of the first part.
+  - `tile`: `state` (`green`, `red`, `fix-merged`, or `unknown`), `since`, `bug`, `sha`.
+  - `errors`: one line for each source that failed.
+- **The cache.** One process reads an open bug at most one time in 10 minutes. A closed bug is read one time. A failed read is not cached.
+- **The `errors` lines.** `github #<n>: <first line>`, `token-log: <first line>` (also `token-log: no rows array`), `receipt <file>: <first line>`, `receipt: not a JSON object`, `receipt part <worktree>: durationMs is not a number`, `receipts: <first line>`, `sweep: <first line>`, and `events: <first line>`. The other series are still made: a bug with no GitHub data has no fix, and the units are 0.
+- **Variables.** `WISHEM_STATE_DIR` sets the state folder. With `WISHEM_NO_GITHUB=1`, no `gh` process starts, and each bug gets an `errors` line. `WISHEM_TOKEN_LOG` replaces the path of `token-log.mjs` (the tests use a stub).
+- **Exit codes.** 0 with the JSON, also when a source fails. 2 for a usage error: the usage line goes to stderr.
+- **The fixture.** `node nodejs/wishem/docs/flow-scripts/ui-run-metrics-fixture.mjs <dir>` writes a fixture state folder with a stub of `token-log.mjs`.
+- Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-run-metrics.test.mjs`.
 
 ## The scripts
 
