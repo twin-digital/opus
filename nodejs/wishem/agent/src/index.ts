@@ -42,3 +42,4 @@ export type {
   CodeKind,
   CodeProblem,
 } from './check/checker.js'
+export * from './changes/index.js'

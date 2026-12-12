@@ -307,7 +307,7 @@ describe('the start script of the workbench', () => {
     const run = start(['--port', '0', '--hub-port', '0'])
 
     expect(await run.exit).toBe(1)
-    expect(run.output()).toContain('wishem: problem in state.json: the text is not valid JSON')
+    expect(run.output()).toContain('wishem: problem in state.json:1:3: the text is not valid JSON')
     expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
     expect(run.output()).not.toContain('workbench at')
   })
@@ -402,6 +402,42 @@ describe('the start script of the workbench', () => {
       expect(counts.runner).toBe(1)
       expect(servers.listened()).toBeGreaterThan(0)
       expect(servers.open()).toEqual([])
+    })
+  })
+
+  describe('a failed start with a session log', () => {
+    const sessionFolder = () => join(mkdtempSync(join(tmpdir(), 'wishem-sessions-')), 'sessions')
+
+    it('leaves no session file when the page port is in use', { timeout: 30000 }, async () => {
+      const actual = await vi.importActual<typeof import('vite')>('vite')
+      vite.createServer.mockImplementation(actual.createServer)
+      const blocker = createServer()
+      blockers.push(blocker)
+      await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+      const pagePort = (blocker.address() as { port: number }).port
+      const sessions = sessionFolder()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: pagePort, hubPort: 0, sessions, log: () => undefined }),
+      ).rejects.toThrow('the port of the page is in use')
+
+      expect(readdirSync(sessions)).toEqual([])
+      rmSync(resolve(sessions, '..'), { recursive: true, force: true })
+    })
+
+    it('leaves no session file when the page server cannot listen', { timeout: 30000 }, async () => {
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.reject(new Error('listen failed')),
+        close: () => Promise.resolve(),
+      })
+      const sessions = sessionFolder()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: 0, hubPort: 0, sessions, log: () => undefined }),
+      ).rejects.toThrow('listen failed')
+
+      expect(readdirSync(sessions)).toEqual([])
+      rmSync(resolve(sessions, '..'), { recursive: true, force: true })
     })
   })
 
@@ -796,6 +832,7 @@ describe('the start script of the workbench', () => {
             'agent',
             'asset-files',
             'bytes',
+            'changes',
             'code',
             'constructs',
             'problems',
@@ -831,7 +868,9 @@ describe('the start script of the workbench', () => {
         const run = start(['--port', '0', '--hub-port', '0', '--product', product])
 
         expect(await run.exit).toBe(1)
-        expect(run.output()).toContain(`wishem: problem in ${join(product, 'state.json')}: the text is not valid JSON`)
+        expect(run.output()).toContain(
+          `wishem: problem in ${join(product, 'state.json')}:1:3: the text is not valid JSON`,
+        )
         expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
         expect(run.output()).not.toContain('workbench at')
       },
@@ -981,6 +1020,7 @@ describe('the start script of the workbench', () => {
             'agent',
             'asset-files',
             'bytes',
+            'changes',
             'code',
             'constructs',
             'problems',
@@ -1784,6 +1824,7 @@ describe('the start script of the workbench', () => {
           'agent',
           'asset-files',
           'bytes',
+          'changes',
           'code',
           'constructs',
           'problems',
@@ -1966,10 +2007,22 @@ describe('the start script of the workbench', () => {
     })
     const workbench = await startWorkbench({ model, views, port: 0, hubPort: 0, log: () => undefined })
 
-    expect(attached).toEqual(['agent-runner:input', 'agent-runner-reader:output', 'view-types:output'])
+    expect(attached).toEqual([
+      'change-runner:input',
+      'change-runner-reader:output',
+      'agent-runner:input',
+      'agent-runner-reader:output',
+      'view-types:output',
+    ])
     await workbench.close()
 
-    expect(closed).toEqual(['view-types', 'agent-runner', 'agent-runner-reader'])
+    expect(closed).toEqual([
+      'view-types',
+      'agent-runner',
+      'agent-runner-reader',
+      'change-runner',
+      'change-runner-reader',
+    ])
   })
 
   describe('the prop maps of the product views', () => {

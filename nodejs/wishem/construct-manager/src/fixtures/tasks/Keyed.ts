@@ -88,7 +88,7 @@ export default {
   put: async (_props: Props, context: TaskContext) => {
     try {
       await context.bytes.put(new TextEncoder().encode(secretOf(context)), 'text/plain')
-      return { caught: null }
+      return { caught: undefined }
     } catch (error) {
       return { caught: (error as Error).message }
     }
@@ -96,7 +96,7 @@ export default {
   'put-type': async (_props: Props, context: TaskContext) => {
     try {
       await context.bytes.put(new Uint8Array([1]), `text/${secretOf(context)}`)
-      return { caught: null }
+      return { caught: undefined }
     } catch (error) {
       return { caught: (error as Error).message }
     }
@@ -104,7 +104,7 @@ export default {
   get: async (_props: Props, context: TaskContext) => {
     try {
       await context.bytes.get(secretOf(context))
-      return { caught: null }
+      return { caught: undefined }
     } catch (error) {
       return { caught: (error as Error).message }
     }

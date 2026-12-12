@@ -258,7 +258,7 @@ const TOOLS = [
   defineTool({
     name: 'removeAsset',
     description:
-      'Removes an asset with its components. The store refuses it while a field of an entity, an item of a list, or the candidate of an item of an image-list field names it.',
+      'Removes an asset with its components. The store refuses it while a field of an entity, an item of a list, or the candidate of an item of an image-list field names it. With clear: true, it clears each use of the asset, then removes the asset, in one change.',
     schema: removeAssetSchema,
     run: removeAsset,
     destructive: true,

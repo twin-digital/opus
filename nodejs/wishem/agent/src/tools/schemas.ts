@@ -227,7 +227,11 @@ export const addAssetSchema = z.object({
 
 export type AddAssetArgs = z.infer<typeof addAssetSchema>
 
-export const removeAssetSchema = z.object({ target: targetSchema, asset: idSchema('the asset') })
+export const removeAssetSchema = z.object({
+  target: targetSchema,
+  asset: idSchema('the asset'),
+  clear: z.boolean().optional().describe('true: clear each use of the asset, then remove it. Default: false.'),
+})
 
 export type RemoveAssetArgs = z.infer<typeof removeAssetSchema>
 

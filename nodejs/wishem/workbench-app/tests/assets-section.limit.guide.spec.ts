@@ -157,7 +157,7 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
     await expect(page.locator('body')).toHaveAttribute('data-guide', 'loaded', { timeout: WAIT })
     // An input of step 2 would be before the add. The storage sends `asset-files/set` after the add.
     const sent = client.applied.slice(appliedBefore).map((input) => input.type)
-    expect(sent.filter((type) => type !== 'asset-files/set')).toEqual(['store/add-asset'])
+    expect(sent.filter((type) => type !== 'asset-files/set' && type !== 'changes/report')).toEqual(['store/add-asset'])
 
     // Step 4: a change of the select `Model` shows the last 8 again.
     await selectModel(page, 'Game')
