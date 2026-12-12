@@ -79,6 +79,16 @@ const fieldsOf = (port: Port): Record<string, unknown> =>
     .flatMap((entity) => entity.components)
     .find((component) => component.id === RUNNER_COMPONENT)?.fields ?? {}
 
+/**
+ * Waits until the model of play holds the stick and the gamepad flag, so that each send before is applied.
+ */
+const settled = (play: Play, moveX: number, pad: boolean): Promise<void> =>
+  until(
+    play.port,
+    `moveX ${String(moveX)} and pad ${String(pad)}`,
+    () => fieldsOf(play.port).moveX === moveX && fieldsOf(play.port).pad === pad,
+  )
+
 const ticksOf = (port: Port) => (port.read().time as { ticks: number }).ticks
 
 interface Play {
@@ -275,8 +285,9 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
   const errors = errorsOf(page)
   await page.addInitScript({ path: FAKE })
   const session = await openSession()
-  const file = join(await viewsFolder(), 'Runner.input.json')
+  let file = ''
   try {
+    file = join(await viewsFolder(), 'Runner.input.json')
     await page.goto('/')
     const area = stage(page)
     const shown = area.locator('p', { hasText: /^x / })
@@ -332,12 +343,14 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
     // A slow move of 40 frames from 0 to 1 gives at most 8 sends.
     await fake(page, 'set', { axes: [0, 0, 0, 0] })
     await expect(shown).toHaveText(line('0,0', false, 1, true, '31\\.5'))
+    await settled(play, 0, true)
     const slow = play.sends().length
     for (let step = 1; step <= 40; step += 1) {
       await fake(page, 'set', { axes: [step / 40, 0, 0, 0] })
       await frames(page, 2)
     }
     await expect(shown).toHaveText(line('1,0', false, 1, true, '31\\.5'))
+    await settled(play, 1, true)
     const slowSends = play.sends().length - slow
     expect(slowSends).toBeGreaterThan(0)
     expect(slowSends).toBeLessThanOrEqual(8)
@@ -345,9 +358,11 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
     // A stick that is held for 2 seconds of the game gives one send.
     await fake(page, 'set', { axes: [0, 0, 0, 0] })
     await expect(shown).toHaveText(line('0,0', false, 1, true, '31\\.5'))
+    await settled(play, 0, true)
     const held = play.sends().length
     await fake(page, 'set', { axes: [0.6, 0, 0, 0] })
     await expect(shown).toHaveText(line('0.5,0', false, 1, true, '31\\.5'))
+    await settled(play, 0.5, true)
     await advance(session, play, 40)
     await expect(shown).toHaveText(line('0.5,0', false, 1, true, '101\\.5'))
     expect(play.sends().slice(held)).toEqual([values(0.5, 0, false, true)])
@@ -366,6 +381,7 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
     await expect(shown).toHaveText(line('0.5,0', false, 1, true, '101\\.5'))
     await wishBox(page).click()
     await expect(shown).toHaveText(line('0,0', false, 1, false, '101\\.5'))
+    await settled(play, 0, false)
     const outside = play.sends().length
     await fake(page, 'set', { axes: [1, 0, 0, 0] })
     await frames(page, 5)
@@ -394,6 +410,7 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
     // The focus leaves the stage with the stick at 1: one send, and no send for a later move.
     await fake(page, 'set', { axes: [1, 0, 0, 0] })
     await expect(shown).toHaveText(line('1,0', false, 1, true, '101\\.5'))
+    await settled(play, 1, true)
     const leaving = play.sends().length
     await wishBox(page).click()
     await expect(shown).toHaveText(line('0,0', false, 1, false, '101\\.5'))
@@ -448,6 +465,8 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
     expect(errors).toEqual([])
   } finally {
     await session.end()
-    await rm(file, { force: true })
+    if (file !== '') {
+      await rm(file, { force: true })
+    }
   }
 })
