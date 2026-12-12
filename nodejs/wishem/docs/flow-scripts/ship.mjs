@@ -1,16 +1,25 @@
-// Usage: node ship.mjs "<message>" [--all | <path>...] [--no-push] [-- <path>...]
+// Usage: node ship.mjs "<message>" [--all | <path>...] [--no-push] [--wip "<reason>"] [-- <path>...]
 // Paths after `--` can start with `--`.
-// Run from the root of a worktree. Stages, commits (--no-verify), runs finish-check.mjs, and pushes.
-// Exit code: 0 shipped, 1 refused or finish-check failed (the commit stays), 2 token found in the git config.
+// Run from the root of a worktree. Stages, commits (--no-verify), runs finish-check.mjs, runs lint and the tests of the
+// changed packages (check-change.mjs run --lint-test), and pushes. A change with no package file runs no test.
+// --wip "<reason>" skips lint and tests and adds one line to <state>/ship-wip.log (time, branch, commit, reason).
+// --no-push runs no lint and no test.
+// Exit code: 0 shipped, 1 refused, finish-check failed, or lint or tests failed (the commit stays), 2 token found in the git config.
 import { spawnSync } from 'node:child_process'
+import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { STATE_DIR } from './state-dir.mjs'
 
 const argv = process.argv.slice(2)
 const message = argv[0]?.startsWith('--') ? undefined : argv[0]
 const rest = argv.slice(1)
 const separator = rest.indexOf('--')
-const options = separator === -1 ? rest : rest.slice(0, separator)
+const rawOptions = separator === -1 ? rest : rest.slice(0, separator)
+const wipAt = rawOptions.indexOf('--wip')
+const wip = wipAt !== -1
+const wipReason = wip ? (rawOptions[wipAt + 1] ?? '').trim() : ''
+const options = wip ? rawOptions.filter((_, at) => at !== wipAt && at !== wipAt + 1) : rawOptions
 const all = options.includes('--all')
 const noPush = options.includes('--no-push')
 const paths = [
@@ -19,6 +28,11 @@ const paths = [
 ]
 if (message === undefined || message.trim() === '') {
   console.error('usage: node ship.mjs "<message>" [--all | <path>...] [--no-push]')
+  process.exit(1)
+}
+
+if (wip && (wipReason === '' || wipReason.startsWith('--'))) {
+  console.error('ship: --wip needs a reason')
   process.exit(1)
 }
 
@@ -49,7 +63,8 @@ if (staged) {
   if (commit.status !== 0) refuse(`commit failed: ${commit.stderr.trim() || commit.stdout.trim()}`)
 }
 
-const check = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'finish-check.mjs')], {
+const here = dirname(fileURLToPath(import.meta.url))
+const check = spawnSync(process.execPath, [process.env.SHIP_FINISH_CHECK ?? join(here, 'finish-check.mjs')], {
   encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024,
   env: process.env,
@@ -60,6 +75,26 @@ if (check.status !== 0 || fails.length > 0) {
   if (fails.length === 0)
     console.log(`FAIL finish-check: exit ${check.status} ${check.stderr.trim().split('\n').at(-1)}`.trim())
   process.exit(1)
+}
+
+let wipState = 'none'
+if (wip) {
+  const sha = git('rev-parse', '--short', 'HEAD').stdout.trim()
+  mkdirSync(STATE_DIR, { recursive: true })
+  appendFileSync(join(STATE_DIR, 'ship-wip.log'), `${new Date().toISOString()}\t${branch}\t${sha}\t${wipReason}\n`)
+  wipState = 'logged'
+} else if (!noPush) {
+  const tests = spawnSync(
+    process.execPath,
+    [process.env.SHIP_CHECK_CHANGE ?? join(here, 'check-change.mjs'), 'run', '--lint-test'],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: process.env },
+  )
+  if (tests.status !== 0) {
+    const lines = `${tests.stdout}${tests.stderr}`.split('\n').filter((line) => line.trim() !== '')
+    for (const line of lines.slice(-15)) console.log(line)
+    if (tests.status === 3) refuse('lint and tests stopped before the end: run ship.mjs again')
+    refuse(`checks failed (exit ${tests.status}): fix them, or push with --wip "<reason>"`)
+  }
 }
 
 let push = 'skipped'
@@ -77,4 +112,4 @@ if (tokens > 0) {
   process.exit(2)
 }
 const sha = git('rev-parse', '--short', 'HEAD').stdout.trim()
-console.log(`shipped ${sha} ${branch} finish-check=pass push=${push} tokens-in-config=0`)
+console.log(`shipped ${sha} ${branch} finish-check=pass push=${push} wip=${wipState} tokens-in-config=0`)
