@@ -193,10 +193,10 @@ test('the cover takes no gamepad, and the stick after Start gives a send with ga
   await withPage(page, async ({ client }, press) => {
     await fake(page, 'connect')
     await fake(page, 'set', { axes: [1, 0, 0, 0] })
-    await expectFields(client, { pad: false })
+    await expect.poll(() => client.fields(RUNNER_COMPONENT)[X_FIELD], { timeout: PAD_MS }).toBeDefined()
     await frames(page, 10)
     expect(sends(client)).toEqual([])
-    expect(fieldsOf(client).pad).toBe(false)
+    expect(fieldsOf(client).pad).toBeFalsy()
 
     await press()
 

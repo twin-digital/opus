@@ -2,7 +2,15 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
 import { webSocketChannel, type Input, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
-import { RUNNER_COMPONENT, X_FIELD } from '@thrashplay/wishem-sample-product'
+import {
+  MOVE_X_FIELD,
+  MOVE_Y_FIELD,
+  PAD_FIELD,
+  RUNNER_COMPONENT,
+  SWINGS_FIELD,
+  SWORD_FIELD,
+  X_FIELD,
+} from '@thrashplay/wishem-sample-product'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -74,10 +82,20 @@ const until = (port: Port, name: string, check: () => boolean): Promise<void> =>
     done()
   })
 
-const fieldsOf = (port: Port): Record<string, unknown> =>
-  (port.read().store as Model | undefined)?.entities
-    .flatMap((entity) => entity.components)
-    .find((component) => component.id === RUNNER_COMPONENT)?.fields ?? {}
+const fieldsOf = (port: Port): Record<string, unknown> => {
+  const fields =
+    (port.read().store as Model | undefined)?.entities
+      .flatMap((entity) => entity.components)
+      .find((component) => component.id === RUNNER_COMPONENT)?.fields ?? {}
+  return {
+    ...fields,
+    moveX: fields[MOVE_X_FIELD],
+    moveY: fields[MOVE_Y_FIELD],
+    sword: fields[SWORD_FIELD],
+    swings: fields[SWINGS_FIELD],
+    pad: fields[PAD_FIELD],
+  }
+}
 
 /**
  * Waits until the model of play holds the stick and the gamepad flag, so that each send before is applied.
