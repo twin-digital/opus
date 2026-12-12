@@ -15,4 +15,5 @@ Files: `nodejs/wishem/docs/flow-scripts/retrospective.test.mjs` (new), `nodejs/w
 
 ## Workflow follow-up
 
+- The PR uses `Refs #1936`. The lead agent closes #1936 after the result comment of the next retrospective on #521.
 - Test guide step 3 is done by the lead agent at the first retrospective after the merge.

@@ -6,7 +6,7 @@ See proposal.md "Why". The scripts exist in `nodejs/wishem/docs/flow-scripts/` a
 
 - `lead-fault.mjs add --source <scan|lead> --kind <brief|ruling|dispatch|forbidden|other> --quote "<text>" [--note "<text>"]` writes one row to `lead-faults/pool.jsonl` of the state folder.
 - `lead-fault.mjs rotate` moves the pool to `lead-faults/done/pool-<UTC>.jsonl` and prints that path. With no pool, it prints `no pool file: nothing to rotate` and exits 0.
-- `lead-fault-review.mjs <pool file>` starts one reviewer (sonnet). Its last output line is the path of `lead-faults/done/notes-<UTC>.md`. The notes start with the line `## Lead faults (<first> to <last>, <n> candidates, <m> real)`. Exit code 2: the file is not there.
+- `lead-fault-review.mjs <pool file>` starts one reviewer (sonnet). Its last output line is the path of `lead-faults/done/notes-<UTC>.md`. The notes start with the line `## Lead faults (<first> to <last>, <n> candidates, <m> real)`. Exit code 1: the reviewer failed. Exit code 2: the file is not there.
 
 `flow/retrospective.md` "How to do a retrospective" has steps 1 to 8. Step 4 already rotates and reviews the Minor log with the same pattern. The lead card `flow/lead-card.md` has the section "The record". `flow-scripts/lead-card.test.mjs` reads the card. No test reads `retrospective.md`.
 
@@ -49,7 +49,7 @@ No code interface changes. The doc tests read the files as text.
 ## Risks / Trade-offs
 
 - [The review costs one sonnet run for each retrospective] → The pool holds only the rows of one period; the reviewer reads one file.
-- [The scan stall leaves the pool with few rows] → Out of scope (comment of the issue). The fact "no pool" or a small count shows it in the result comment.
+- [The scan stall leaves the pool with few rows] → Out of scope. The Bug issue #2128 tracks it. The fact "no pool" or a small count shows it in the result comment.
 
 ## Migration Plan
 
@@ -62,7 +62,7 @@ No package changes: the files are docs and doc tests in `nodejs/wishem/docs/`, w
 ## The test guide
 
 1. `node --test nodejs/wishem/docs/flow-scripts/retrospective.test.mjs nodejs/wishem/docs/flow-scripts/lead-card.test.mjs` passes.
-2. With `WISHEM_STATE_DIR` set to a new temporary folder: `lead-fault.mjs rotate` prints `no pool file: nothing to rotate`; `lead-fault.mjs add --source lead --kind other --quote "test"` then `rotate` prints a path under `lead-faults/done/`. Do not run `lead-fault-review.mjs` (it starts a model).
+2. With `WISHEM_STATE_DIR` set to a new temporary folder: `lead-fault.mjs rotate` prints `no pool file: nothing to rotate`; `lead-fault.mjs add --source lead --kind other --quote "test"` then `rotate` prints a path under `lead-faults/done/`. Do not run `lead-fault-review.mjs` (it starts a model). Covered by `lead-fault.test.mjs`, tests at lines 175 and 197 (`rotate: ...`, no change).
 3. After the merge, the lead agent does the next retrospective with the new step 1. Its result comment on #521 holds the line `## Lead faults (...)` or a fact of D1. This closes the item "The next retrospective uses the reviewed pool" of the issue.
 
 ## Tests and fixtures
@@ -70,6 +70,8 @@ No package changes: the files are docs and doc tests in `nodejs/wishem/docs/`, w
 - `retrospective.test.mjs` (new, `node:test`, reads `../flow/retrospective.md` as text, like `lead-card.test.mjs`). Cut the text of step 1 (the line that starts `1. `) and of step 7. Cases:
   - step 1 holds `lead-fault.mjs rotate` and `lead-fault-review.mjs <pool file>`, and `rotate` comes before `lead-fault-review.mjs`;
   - step 1 holds `no pool file` and `review failed`;
-  - step 7 holds `## Lead faults`.
+  - step 7 holds `## Lead faults`;
+  - step 2 (the line that starts `2. `) holds `real lead fault`;
+  - the items of `lead-fault.mjs` and `lead-fault-review.mjs` in `scripts.md` hold `retrospective`.
 - `lead-card.test.mjs`: one new case: the section "The record" (from `## The record` to the next `## `) holds `lead-fault.mjs add --source lead`.
 - Each new case fails on the text of `main` before the doc edit. Show that run.

@@ -31,4 +31,4 @@ None.
 
 - Files: `nodejs/wishem/docs/flow/retrospective.md`, `nodejs/wishem/docs/flow/lead-card.md`, `nodejs/wishem/docs/flow/scripts.md`, `nodejs/wishem/docs/flow-scripts/retrospective.test.mjs` (new), `nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`.
 - No package code, no script behavior. One empty changeset.
-- Not in this change: the scan run that ends with `ERROR the log is not readable` (comment of the issue), and the run of the next retrospective, which the lead agent does after the merge.
+- Not in this change: the scan run that ends with `ERROR the log is not readable`. The Bug issue #2128 tracks it. Also not in this change: the run of the next retrospective, which the lead agent does after the merge.
