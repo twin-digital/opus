@@ -35,3 +35,18 @@ Branch `1917-apply` from `origin/main` `2910ae054`. Sublead run 2 (2026-12-12). 
 | 4    | done (review: 0 C, 1 I fixed, 0 M)                      | 710100b24, 6dca19539; 4.2 and 4.3 baselines: not run: UI run                                                        |
 | 5    | done (review: 0 C, 0 I, 0 M)                            | 3f63a6945; package lint ok                                                                                          |
 | 6    | done, not run: UI run (review: 0 C, 1 I escalated, 1 M) | 6a2c8b2dc; the break run and 5 runs of list-filter.guide.spec.ts and all baselines (T2 to T4) go to the gate runner |
+
+## Final review fixes
+
+Final review of HEAD 1b67c5e79: 1 C, 3 I, 4 M. Fixer run (2026-12-12).
+
+| Finding | State                                                                                                                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1      | done: 24 baselines from CI run 48981721760 (ci-baselines.mjs), commit b33e24983. CI run 48982870580 of that commit: each job passed. Images looked at: 8 of 24 (the rest passed in CI). |
+| I1      | done: the delta of "The assets section shows each asset of the model" keeps "An item SHALL select its asset. Only the import SHALL change a value."                                     |
+| I2      | done: changeset 1917-02 (filter box) and 1917-05 (Ctrl+F).                                                                                                                              |
+| I3      | done: break run (matchesFilter returns true): fails at `toHaveCount(3)`, step 1. 5 runs after the restore: 3 plain passed (2.8 s, 2.7 s, 2.7 s), 2 under load passed (3.0 s, 3.3 s).    |
+| FR-M1   | done: changeset 1917-01 removed.                                                                                                                                                        |
+| FR-M2   | done: `assetTerms` moved to assets.ts, no import cycle.                                                                                                                                 |
+| FR-M3   | done: README entry of `EntityList`.                                                                                                                                                     |
+| FR-M4   | out of scope (flow scripts).                                                                                                                                                            |
