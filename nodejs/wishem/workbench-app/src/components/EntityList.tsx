@@ -28,6 +28,15 @@ export interface EntityListItem {
   terms?: readonly string[]
 }
 
+/**
+ * The actions of a row. Each one acts on the entity with the ID.
+ */
+export interface EntityListActions {
+  duplicate: (id: Id) => void
+  remove: (id: Id) => void
+  addComponent: (id: Id) => void
+}
+
 export interface EntityListProps {
   items: readonly EntityListItem[]
   selected?: Id
@@ -48,12 +57,20 @@ export interface EntityListProps {
    * The first text of the filter, for the style guide and the tests.
    */
   initialFilter?: string
+  /**
+   * The actions of a row. With no value, a row has no action.
+   */
+  actions?: EntityListActions
+  /**
+   * The text of the alert of a refused duplicate. Its place is the place of the alert of `Create entity`.
+   */
+  duplicateError?: string
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 
 /**
- * A list of buttons, one for each entity, the button `Create entity`, and a filter box. The filter keeps each item whose terms hold the text. The selected item has `aria-current`. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
+ * A list of buttons, one for each entity, the button `Create entity`, and a filter box. The filter keeps each item whose terms hold the text. The selected item has `aria-current`. Each button has `data-entity-row` with the ID. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
  */
 export const EntityList = ({
   items,
@@ -63,6 +80,7 @@ export const EntityList = ({
   initialCreate,
   filterRef,
   initialFilter = '',
+  duplicateError,
 }: EntityListProps) => {
   const [filter, setFilter] = useState(initialFilter)
   const action = useStructureAction('The entity is not created.', onCreate, initialCreate)
@@ -71,9 +89,10 @@ export const EntityList = ({
       Create entity
     </Button>
   )
-  const alert = action.error !== undefined && (
+  const alertText = action.error ?? duplicateError
+  const alert = alertText !== undefined && (
     <p role='alert' className='px-4 pb-2 text-ui break-words text-danger-text'>
-      {action.error}
+      {alertText}
     </p>
   )
   const filtering = filter.trim() !== ''
@@ -109,6 +128,7 @@ export const EntityList = ({
                   <li key={item.id}>
                     <button
                       type='button'
+                      data-entity-row={item.id}
                       aria-current={current ? 'true' : undefined}
                       onClick={() => {
                         onSelect(item.id)
