@@ -234,6 +234,18 @@ describe('checkInputMap', () => {
     ],
     ['17 values', withActions(SEVENTEEN), 'The input map gives 17 values. The limit is 16.', ['actions']],
     [
+      'a button name that is not known',
+      withActions({ sword: { button: ['Space'], gamepad: { buttons: ['A'] } } }),
+      'The button "A" is not a valid button name.',
+      ['actions', 'sword', 'gamepad', 'buttons', 0],
+    ],
+    [
+      'a stick that is not valid',
+      withActions({ turn: { axis: { negative: ['KeyA'], positive: ['KeyD'] }, gamepad: { stick: 'Left' } } }),
+      'The stick "Left" is not valid. Use one of: LeftX, LeftY, RightX, RightY.',
+      ['actions', 'turn', 'gamepad', 'stick'],
+    ],
+    [
       'an event name that is not a custom name',
       { ...fixtureMap, event: 'time/advance' },
       'The event name "time/advance" is not a custom name.',
@@ -407,6 +419,23 @@ describe('writeInputMap', () => {
     expect(productCode()[MAP_PATH]).toBe(fixtureText)
   })
 
+  it('refuses a dead zone that is not valid, and writes nothing', async () => {
+    const { hub, context, productCode } = await rig()
+    const result = await write(
+      context,
+      withActions({
+        move: {
+          direction: { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'] },
+          gamepad: { stick: 'Left', deadZone: 1.5 },
+        },
+      }),
+    )
+    expect(errorText(result)).toContain('The dead zone 1.5 is not from 0 to less than 1.')
+    expect(result.value).toMatchObject({ ok: false, passes: false })
+    expect(hub.record()).toEqual([])
+    expect(productCode()[MAP_PATH]).toBe(fixtureText)
+  })
+
   it('refuses a second map of the component type', async () => {
     const { hub, context } = await rig()
     const result = await write(context, fixtureMap, 'Walker')
@@ -567,6 +596,21 @@ describe('a write that the storage cannot do', () => {
       expect(errorText(result)).toBe(
         'The name runner differs only in case from the input map Runner. Use the name Runner, or a different name.',
       )
+      expect(hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names the file and tells the designer to rename it when its suffix differs in case',
+    async () => {
+      const { hub, context } = await rig({
+        files: { [MAP_PATH]: null, 'views/Runner.INPUT.json': fixtureText },
+      })
+      const text =
+        'The file views/Runner.INPUT.json differs only in case from views/Runner.input.json. Rename the file views/Runner.INPUT.json to Runner.input.json, or use a different name.'
+      expect(errorText(await write(context, fixtureMap))).toBe(text)
+      expect(errorText(await write(context, fixtureMap))).toBe(text)
       expect(hub.record()).toEqual([])
     },
     TEST_TIMEOUT,

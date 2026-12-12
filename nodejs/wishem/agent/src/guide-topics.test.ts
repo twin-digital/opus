@@ -1,7 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES, validateModel } from '@thrashplay/wishem-core'
-import { inputMapProblems, KEY_NAMES } from '@thrashplay/wishem-renderer-react/input-map'
+import {
+  DEFAULT_DEAD_ZONE,
+  GAMEPAD_BUTTONS,
+  inputMapProblems,
+  KEY_NAMES,
+} from '@thrashplay/wishem-renderer-react/input-map'
 import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
@@ -1087,6 +1092,56 @@ describe('sidecars: the input map', () => {
   })
 })
 
+describe('sidecars: the gamepad sources', () => {
+  const section = () => sectionOf(text('sidecars'), 'The input map')
+  const example = () =>
+    JSON.parse(blocksOf(section()).find((block) => block.text.includes('"gamepad"'))?.text ?? 'null') as {
+      actions: Record<string, { gamepad?: object }>
+    } | null
+
+  it('has an example with gamepad sources for a direction and a button that passes the rules', () => {
+    const actions = Object.values(example()?.actions ?? {})
+    expect(actions.some((action) => 'direction' in action && action.gamepad !== undefined)).toBe(true)
+    expect(actions.some((action) => 'button' in action && action.gamepad !== undefined)).toBe(true)
+    expect(inputMapProblems(example())).toEqual([])
+  })
+
+  it('gives each button name, the default dead zone, and the value gamepad', () => {
+    for (const name of GAMEPAD_BUTTONS) {
+      expect(section(), name).toContain('`' + name + '`')
+    }
+    expect(section()).toContain('`' + String(DEFAULT_DEAD_ZONE) + '`')
+    expect(section()).toContain('`gamepad`')
+  })
+
+  it('gives the labels, the sticks, the dead zone, the steps, the order, and the rules', () => {
+    for (const word of [
+      'Xbox',
+      'PlayStation',
+      '`LeftX`',
+      '`RightY`',
+      '`deadZone`',
+      '`stick`',
+      '`buttons`',
+      '1/8',
+      'keys, then gamepad buttons, then the stick',
+      'The whole vector of a direction comes from one source.',
+      'The button "A" is not a valid button name.',
+      'The action name `gamepad` is the name of the gamepad value.',
+      'A browser gives a gamepad to the page only after the player presses a button of it.',
+      'No `Controller ready`: open the console. A gamepad with no standard mapping is not read.',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+  })
+
+  it('gives the send step with a gamepad', () => {
+    expect(section()).toContain(
+      '{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 0.5, "moveY": 0, "sword": false, "gamepad": true } } }',
+    )
+  })
+})
+
 describe('view-api: the keys of the player', () => {
   it('puts the keys into an input map of the topic sidecars', () => {
     const section = sectionOf(text('view-api'), 'A player input')
@@ -1124,6 +1179,7 @@ describe('image-filters', () => {
       'A repair step',
       'A measure step',
       'A select step',
+      'A fit step',
     ])
   })
 
@@ -1189,7 +1245,7 @@ describe('image-filters', () => {
 
   it('has three examples, each with one task on changed', () => {
     const blocks = blocksOf(text('image-filters')).filter((block) => block.language === 'ts')
-    expect(blocks).toHaveLength(3)
+    expect(blocks).toHaveLength(4)
     for (const block of blocks) {
       expect(block.text.startsWith('// fixture package\n'), String(block.line)).toBe(true)
       expect(block.text).toMatch(/^import \{ task \} from '@thrashplay\/wishem-scripts'$/m)
@@ -1198,12 +1254,14 @@ describe('image-filters', () => {
       expect(block.text.match(/\btask\(/g)).toHaveLength(1)
       expect(block.text).toMatch(/\bchanged: task\(/)
     }
-    const [snap, fill, best] = blocks.map((block) => block.text)
+    const [snap, fill, best, fit] = blocks.map((block) => block.text)
     expect(snap).toContain("import { decode, encode } from 'fast-png'")
     expect(fill).toContain("import { decode } from 'fast-png'")
     expect(snap).toContain('eachImage(')
     expect(fill).toContain('eachImage(')
     expect(best).toContain(NO_IMAGE)
+    expect(fit).toContain("import { decode, encode } from 'fast-png'")
+    expect(fit).toContain('eachImage(')
   })
 
   it('gives the rule of an empty list', () => {
@@ -1324,5 +1382,21 @@ describe('image-filters', () => {
     expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
       '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.',
     )
+  })
+})
+
+describe('the requirement name of a label with a space', () => {
+  it('is in the topic model-contract', () => {
+    const body = text('model-contract')
+    expect(body).toContain('Tile size')
+    expect(body).toContain('tileSize')
+  })
+
+  it('is in the section of a write through a reference of script-api', () => {
+    const body = text('script-api')
+    const at = body.indexOf('## A write through a reference')
+    const section = body.slice(at).split(/\n## /, 2)[0] ?? ''
+    expect(section).toContain("ref('room')?.tileSize")
+    expect(section).toContain('needs no script and no sidecar')
   })
 })

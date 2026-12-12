@@ -13,7 +13,7 @@ import type { AgentAdapter } from './adapters/types.js'
 import { createCodeChecker } from './check/checker.js'
 import type { CodeChecker } from './check/checker.js'
 import { attachAgent } from './runner/attach.js'
-import type { AgentRunner } from './runner/attach.js'
+import type { AgentOptions, AgentRunner } from './runner/attach.js'
 import { startToolServer } from './tool-server.js'
 import type { PlayTestOptions, ToolContext } from './tools/types.js'
 import type { ToolServer, ToolServerOptions, WishSession } from './tool-server.js'
@@ -417,6 +417,10 @@ export interface AgentFixtureOptions {
    * The options of the tool `playTest`. Default: none.
    */
   playTest?: PlayTestOptions
+  /**
+   * The option `onTimes` of the agent subsystem. Default: none.
+   */
+  onTimes?: AgentOptions['onTimes']
 }
 
 /**
@@ -483,6 +487,7 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
       }
     },
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    ...(options.onTimes === undefined ? {} : { onTimes: options.onTimes }),
   })
   const part = () => hub.read()[AGENT_ID] as AgentPart
   const entry = (wish: string) => part().wishes.find((item) => item.wish === wish)

@@ -511,9 +511,12 @@ describe('the start script of the workbench', () => {
     })
     await workbench.close()
 
-    const config = vite.createServer.mock.calls[0]?.[0] as { configLoader?: string; server: { fs?: unknown } }
+    const config = vite.createServer.mock.calls[0]?.[0] as {
+      configLoader?: string
+      server: { fs?: { allow?: string[] } }
+    }
     expect(config.configLoader).toBe('runner')
-    expect(config.server.fs).toBeUndefined()
+    expect(config.server.fs?.allow?.length).toBeGreaterThan(0)
   })
 
   it('names the port and fails when the hub port is in use', { timeout: 30000 }, async () => {

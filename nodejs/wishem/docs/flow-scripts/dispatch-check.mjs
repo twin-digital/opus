@@ -39,6 +39,7 @@ import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS, sl
 import { STATE_DIR } from './state-dir.mjs'
 import { clearHandOff, writeHandOff } from './work-events.mjs'
 import { logFacts } from './claim-check.mjs'
+import { logReasons } from './resource-verdict.mjs'
 
 export { OWNER_MODEL_RULES, ROLE_MODELS }
 
@@ -51,29 +52,6 @@ const NO_HEAVY_ROLES = new Set(['ruling', 'ab-judge', 'scout-runner', 'scout'])
 const FABLE_LABEL = 'agent:fable'
 const FABLE_ROLE = 'fable-slot'
 const NEAR_MERGE = new Set(['gate-runner', 'final-review', 'finisher'])
-
-const INVALID = 'resource log line not valid'
-const MAX_FUTURE_MS = 5000
-const finiteCell = (cell) => cell !== undefined && cell.trim() !== '' && Number.isFinite(Number(cell))
-
-const logReasons = (csv, now, stops) => {
-  const lines = (csv ?? '').split('\n').filter((entry) => entry !== '')
-  if (lines.length < 2) return ['resource log has no data']
-  const header = lines[0].split(',')
-  const cells = lines.at(-1).split(',')
-  if (cells.length !== header.length) return [INVALID]
-  const field = (name) => (header.includes(name) ? cells[header.indexOf(name)] : undefined)
-  const age = now - Date.parse(field('time') ?? '')
-  if (!Number.isFinite(age) || age < -MAX_FUTURE_MS) return [INVALID]
-  const names = ['anon_mb', 'mem_max_mb', 'mem_psi_some60']
-  if (!names.every((name) => finiteCell(field(name))) || Number(field('mem_max_mb')) <= 0) return [INVALID]
-  const anonPct = Math.round((1000 * Number(field('anon_mb'))) / Number(field('mem_max_mb'))) / 10
-  const reasons = []
-  if (age > stops.maxLogAgeMinutes * 60_000) reasons.push(`log is ${Math.floor(age / 60_000)} min old`)
-  if (anonPct >= stops.anonPct) reasons.push(`anon memory ${anonPct} %`)
-  if (Number(field('mem_psi_some60')) >= stops.memoryPsi) reasons.push(`memory pressure ${field('mem_psi_some60')}`)
-  return reasons
-}
 
 /** Returns a store of the last known answers of GitHub: one JSON file for each key in `dir`. A file that is missing or not valid gives `undefined`. */
 export const fileStore = (dir) => ({

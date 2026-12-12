@@ -15,6 +15,10 @@ const prettierIgnorePath = path.join(monorepoRoot, '.prettierignore')
 // unaffected. Set on the environment so it survives the shell hop in `$`.
 process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--max-old-space-size=8192'].filter(Boolean).join(' ')
 
-$`eslint --no-error-on-unmatched-pattern --ignore-pattern node_modules/ .`
+// A local run reuses the ESLint cache. CI runs every file: a type change in one file can break another.
+// The cache is under node_modules, which git ignores. ESLint hashes its version and the config, with the plugin versions.
+const cacheFlags = process.env.CI ? '' : '--cache --cache-location node_modules/.cache/eslint/.eslintcache'
+
+$`eslint --no-error-on-unmatched-pattern --ignore-pattern node_modules/ ${cacheFlags} .`
 $`prettier --check --ignore-path ${gitIgnorePath} --ignore-path ${prettierIgnorePath} .`
 $`prettier-package-json --list-different ./package.json`
