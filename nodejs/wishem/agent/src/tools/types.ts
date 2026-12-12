@@ -224,6 +224,15 @@ export type ToolResult =
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
 
 /**
+ * One image that a tool of a wish kept.
+ */
+export interface ImageCall {
+  wish: string
+  tool: string
+  hash: string
+}
+
+/**
  * The time of one tool call. `start` is `performance.now()` at the start of the call.
  */
 export interface CallRow {
@@ -314,6 +323,10 @@ export interface ToolContext {
    */
   readonly setAnswer: (answer: WishAnswer) => void
   readonly holdBeforeSubmit?: (tool: string) => Promise<void>
+  /**
+   * Called after a tool keeps an image in a byte storage, with the wish, the tool, and the hash.
+   */
+  readonly onImageCall?: (call: ImageCall) => void
   /**
    * The play-tests of the tool server. Not set when the tool server has no launcher.
    */

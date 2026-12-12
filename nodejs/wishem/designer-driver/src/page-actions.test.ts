@@ -29,6 +29,18 @@ describe('replyResult', () => {
     })
   })
 
+  it('gives the time of the wish in the log line so that one wish counts once', () => {
+    const { line } = replyResult({
+      ...base,
+      sentAt: '2026-12-11T09:59:00.000Z',
+      seconds: 1,
+      waitedSeconds: 0,
+      limit: 9,
+      timedOut: false,
+    })
+    expect(line.wishAt).toBe('2026-12-11T09:59:00.000Z')
+  })
+
   it('prints the limit, exit code 2, and timedOut: true at the limit', () => {
     const { result, line } = replyResult({ ...base, seconds: 5, waitedSeconds: 0, limit: 5, timedOut: true })
     expect(result).toEqual({ exitCode: 2, out: 'One sentence.\nwait-reply: limit 5 s\n' })
@@ -181,6 +193,48 @@ describe('wait-reply with a question that waits', () => {
       }
       expect(line.waitedSeconds).toBe(3)
       expect(line.seconds).toBe(4)
+    } finally {
+      rmSync(project, { recursive: true, force: true })
+    }
+  })
+
+  it('gives the replies of one wish the same wishAt', async () => {
+    const project = mkdtempSync(join(tmpdir(), 'driver-wish-'))
+    try {
+      const actions = createActions(project)
+      const wish = actions.wish
+      const waitReply = actions['wait-reply']
+      if (wish === undefined || waitReply === undefined) {
+        throw new Error('no wish or wait-reply action')
+      }
+      const box = {
+        waitFor: () => Promise.resolve(),
+        count: () => Promise.resolve(0),
+        isDisabled: () => Promise.resolve(false),
+        fill: () => Promise.resolve(),
+        press: () => Promise.resolve(),
+      }
+      const page = {
+        locator: (selector: string) =>
+          selector.includes('Conversation') ?
+            { count: () => Promise.resolve(1), nth: () => ({ innerText: () => Promise.resolve('Done.') }) }
+          : {
+              getByRole: () => box,
+              getByText: () => ({ count: () => Promise.resolve(0) }),
+            },
+        evaluate: () => Promise.resolve(0),
+        waitForFunction: () => Promise.resolve(),
+      } as unknown as Page
+      expect((await wish(page, { text: 'Add a hat' })).exitCode).toBe(0)
+      await waitReply(page, {})
+      await waitReply(page, {})
+      const lines = readFileSync(join(project, '.wishem', 'driver', 'wishes.jsonl'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as { wishAt?: string })
+      expect(lines).toHaveLength(2)
+      expect(typeof lines[0]?.wishAt).toBe('string')
+      expect(lines[1]?.wishAt).toBe(lines[0]?.wishAt)
     } finally {
       rmSync(project, { recursive: true, force: true })
     }

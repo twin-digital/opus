@@ -1,7 +1,7 @@
 import { isEqual } from '@thrashplay/wishem-core'
 import type { Asset, Model } from '@thrashplay/wishem-core'
 import type { JoinedState, RecordedInput } from '@thrashplay/wishem-hub'
-import type { Action } from '@thrashplay/wishem-host-nodejs/session-log'
+import type { Action, ChangeSource } from '@thrashplay/wishem-host-nodejs/session-log'
 
 /**
  * The roles of the sources of the inputs. The start script knows the source IDs of the ports and the subsystems.
@@ -86,6 +86,83 @@ const selected = (before: Model | undefined, after: Model): readonly string[] =>
 }
 
 /**
+ * Who made the input: the agent by its source, a task or a script by the type of the input, else the role of the source.
+ */
+const sourceOf = (input: RecordedInput, roles: SourceRoles): ChangeSource => {
+  if (roles.isAgent(input.source)) {
+    return 'agent'
+  }
+  if (input.type.startsWith('tasks/')) {
+    return 'task'
+  }
+  if (input.type.startsWith('update/') || input.type.startsWith('time/')) {
+    return 'script'
+  }
+  if (roles.isPage(input.source)) {
+    return 'page'
+  }
+  return roles.isProductStorage(input.source) ? 'storage' : 'unknown'
+}
+
+const STORES = [
+  ['workbench', 'store'],
+  ['product', 'product'],
+] as const
+
+/**
+ * The values of the fields of the type `bytes` of the components of the assets, by component and field.
+ */
+const bytesValues = (model: Model | undefined): ReadonlyMap<string, { asset: string; hash: string }> => {
+  const values = new Map<string, { asset: string; hash: string }>()
+  for (const asset of model?.assets ?? []) {
+    for (const component of asset.components) {
+      const definition = model?.definitions.find(({ id }) => id === component.type)
+      for (const field of definition?.fields ?? []) {
+        const value = component.fields[field.id]
+        if (field.type === 'bytes' && typeof value === 'string' && value !== '') {
+          values.set(`${component.id}/${field.id}`, { asset: asset.id, hash: value })
+        }
+      }
+    }
+  }
+  return values
+}
+
+/**
+ * One `picture` action for each value of a `bytes` field of an asset that the input sets to a new hash.
+ * A picture in the product that has the hash of a workbench asset names that asset in `from`.
+ */
+const pictures = (
+  input: RecordedInput,
+  before: JoinedState,
+  after: JoinedState,
+  by: ChangeSource,
+): readonly Action[] => {
+  const candidates = bytesValues(modelOf(after, 'store'))
+  return STORES.flatMap(([store, part]) => {
+    const old = bytesValues(modelOf(before, part))
+    return [...bytesValues(modelOf(after, part))].flatMap(([key, { asset, hash }]) => {
+      if (old.get(key)?.hash === hash) {
+        return []
+      }
+      const from = store === 'product' ? [...candidates.values()].find((item) => item.hash === hash)?.asset : undefined
+      return [
+        {
+          kind: 'picture' as const,
+          seq: input.seq,
+          store,
+          asset,
+          hash,
+          by,
+          ...(by === 'agent' ? { wish: input.source } : {}),
+          ...(from === undefined ? {} : { from }),
+        },
+      ]
+    })
+  })
+}
+
+/**
  * Gives the actions of one applied input: the rules of the design in order. It is pure.
  *
  * `earlier` holds the actions of the session so far. A generation of a generator with an earlier
@@ -109,22 +186,32 @@ export const classifyInput = (
   if (type === 'agent/undo') {
     return [{ kind: 'undo', seq }]
   }
-  if (type.startsWith('agent/') || roles.isAgent(source)) {
+  if (type.startsWith('agent/')) {
     return []
+  }
+  const by = sourceOf(input, roles)
+  if (by === 'agent') {
+    return pictures(input, before, after, by)
   }
 
   const store = modelOf(after, 'store')
-  if (type === 'tasks/result' && payload.error === undefined && store !== undefined) {
+  if (payload.error === undefined && store !== undefined) {
     const types = generationTypes(store)
     const images = added(assetsOf(modelOf(before, 'store')), store.assets).filter((asset) =>
       isGeneration(asset, types),
     ).length
     if (images > 0) {
-      const generator = typeof payload.component === 'string' ? payload.component : ''
+      const generator = typeof payload.component === 'string' ? payload.component : type
       const again = earlier.some(
         (action) => (action.kind === 'generation' || action.kind === 'regeneration') && action.generator === generator,
       )
-      return [{ kind: again ? 'regeneration' : 'generation', seq, generator, images }]
+      return [
+        { kind: again ? 'regeneration' : 'generation', seq, generator, images },
+        ...changedAssets(assetsOf(modelOf(before, 'product')), assetsOf(modelOf(after, 'product'))).map(
+          (asset): Action => ({ kind: 'asset-change', seq, asset, input: type, by }),
+        ),
+        ...pictures(input, before, after, by),
+      ]
     }
   }
 
@@ -132,22 +219,21 @@ export const classifyInput = (
   const productAfter = assetsOf(modelOf(after, 'product'))
   if (type === 'product/add-asset' && roles.isPage(source)) {
     const asset = added(productBefore, productAfter).at(0)
-    return asset === undefined ? [] : [{ kind: 'import', seq, asset: asset.id }]
+    return asset === undefined ? [] : [{ kind: 'import', seq, asset: asset.id }, ...pictures(input, before, after, by)]
   }
 
   const actions: Action[] = []
-  if (roles.isPage(source) || roles.isProductStorage(source)) {
-    actions.push(
-      ...changedAssets(productBefore, productAfter).map((asset): Action => ({
-        kind: 'asset-change',
-        seq,
-        asset,
-        input: type,
-      })),
-    )
-  }
+  actions.push(
+    ...changedAssets(productBefore, productAfter).map((asset): Action => ({
+      kind: 'asset-change',
+      seq,
+      asset,
+      input: type,
+      by,
+    })),
+  )
   if (store !== undefined) {
     actions.push(...selected(modelOf(before, 'store'), store).map((asset): Action => ({ kind: 'select', seq, asset })))
   }
-  return actions
+  return [...actions, ...pictures(input, before, after, by)]
 }

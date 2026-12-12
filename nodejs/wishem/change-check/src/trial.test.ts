@@ -75,6 +75,17 @@ describe('start', () => {
     expect(result.err).toContain('is not empty')
   })
 
+  it('starts in a run folder that holds only run.json and dispatch.md', async () => {
+    const world = makeWorld()
+    mkdirSync(world.run)
+    writeFileSync(join(world.run, 'run.json'), '{}')
+    writeFileSync(join(world.run, 'dispatch.md'), 'x')
+    const result = await startRun(world)
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('Request 1, try 1 of 3.')
+    expect(readFileSync(join(world.run, 'dispatch.md'), 'utf8')).toBe('x')
+  })
+
   it('refuses a request without a reference folder', async () => {
     const world = makeWorld()
     writeFileSync(
@@ -271,6 +282,20 @@ describe('status', () => {
     now += 10 * 60_000
     const result = await cli(['status', world.run], { clock })
     expect(result.out).toBe('Request 1, try 1 of 3.\nMinutes left: 140. Wishes left: 38.\n')
+  })
+
+  it('counts one wish when the driver logged several replies for it', async () => {
+    const world = makeWorld()
+    const clock = { now: () => 1_000_000, sleep: () => Promise.resolve() }
+    await startRun(world, { clock })
+    mkdirSync(join(world.project, '.wishem', 'driver'), { recursive: true })
+    const line = (wishAt: string) => JSON.stringify({ wishAt, text: 't' })
+    writeFileSync(
+      join(world.project, '.wishem', 'driver', 'wishes.jsonl'),
+      [line('a'), line('a'), line('a'), line('b'), line('b')].join('\n') + '\n',
+    )
+    const result = await cli(['status', world.run], { clock })
+    expect(result.out).toBe('Request 1, try 1 of 3.\nMinutes left: 150. Wishes left: 38.\n')
   })
 
   it('refuses a folder that is not a run', async () => {

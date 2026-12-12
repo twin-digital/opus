@@ -112,7 +112,7 @@ const assetMap = async (model: string) => {
   return text === '' ? [] : (JSON.parse(text) as { files: { path: string; asset: string }[] }).files
 }
 
-const lines = (page: Page) => page.locator('[data-assets] [role="status"] li')
+const lines = (page: Page) => page.locator('[data-assets] [role="status"]:not(.sr-only) li')
 
 /**
  * The natural size and the first pixel of each `img` that `selector` finds.

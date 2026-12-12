@@ -15,6 +15,7 @@ import type { WishSession } from './sessions.js'
 import type {
   ByteWriter,
   GameReader,
+  ImageCall,
   PackageView,
   PlayTestOptions,
   ProjectFolder,
@@ -84,6 +85,10 @@ export interface ToolServerOptions {
    * For tests only: a call waits for this promise before it sends its input.
    */
   holdBeforeSubmit?: (tool: string) => Promise<void>
+  /**
+   * Called after a tool keeps an image in a byte storage. Default: none.
+   */
+  onImageCall?: (call: ImageCall) => void
 }
 
 export interface ToolServer {
@@ -151,6 +156,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         onCall: session.addCall,
         record: () => options.hub.record(),
         ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
+        ...(options.onImageCall === undefined ? {} : { onImageCall: options.onImageCall }),
       })
     },
     { legacy: 'stateless', onerror: () => undefined },
