@@ -173,7 +173,11 @@ Edit 1: the text of old occurs more than one time in the code of the script Coun
 
 The file `docs/architecture/README.md` has no package and no changeset.
 
-Changesets: `2137-01-agent-edit-tools.md` (agent minor), `2137-02-edit-tools-dependents.md` (workbench-app and workbench-archive patch), `2137-03-agent-edit-guide.md` (agent patch).
+Changesets: `2148-01-agent-edit-tools.md` (agent minor), `2148-02-edit-tools-dependents.md` (workbench-app and workbench-archive patch), `2148-03-agent-edit-guide.md` (agent patch).
+
+## The measurement
+
+Criterion 10 of #2148 needs the real model. Task 3.2 runs one wish of the same project two times: with the edit tools, and with no edit tools (a build of the agent that does not register them). It records the time from the wish start to the end report, from the report of the wish in the wish list, and posts the two numbers on #1432. The measurement needs no input from #2136 (the time of each part of a wish): the time of the whole wish is enough. When #2136 has merged, the post also gives the time of each part. The run needs the credentials of the real model. When the machine has none, the implementer reports the stall and does not skip the step.
 
 ## Rules of the tests
 

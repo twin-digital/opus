@@ -21,10 +21,38 @@
 - **WHEN** a person added the line `// hand edit` to the end of `Count.ts` by hand, and the wish then calls `editScript` with the edit `{ "old": "count + 1", "new": "count + 5" }`
 - **THEN** the written `Count.ts` holds the line `// hand edit` and `count + 5`
 
+#### Scenario: A hand edit inside the text of old
+
+- **WHEN** a person changed the line of `Count.ts` that holds `count + 1` by hand after the last read of the agent, and a wish calls `editScript` with the `old` text `count + 1`
+- **THEN** the result is an error result with the text that starts `Edit 1: the text of old is not in the code`, the record holds no input of the wish, and the part keeps the hand edit
+
 #### Scenario: Edits that give the code of the state
 
 - **WHEN** a wish calls `editScript` for `Count` with `edits: [{ "old": "count + 1", "new": "count + 1" }]`, and the sidecar does not change
 - **THEN** the result is `{ ok, unchanged: true, props, warnings }`, and the tool sends no input
+
+### Requirement: A small edit has a small call
+
+The arguments of `editScript` and `editView` SHALL hold the edits only. No argument SHALL hold the lines of the file that the edits do not name.
+
+#### Scenario: One line in a script of 300 lines
+
+- **WHEN** a script of 300 lines is in the state, and a wish calls `editScript` with one edit that changes one line
+- **THEN** the arguments of the call, as JSON, are smaller than 1 KB (1024 bytes), and the result is ok
+
+### Requirement: An edit is one change of the wish
+
+A successful `editScript` or `editView` SHALL be one input of the wish, and one change in the change list of the wish, as a successful write is. The undo of the wish SHALL restore the code that the state had before the edit.
+
+#### Scenario: Undo of a wish with an edit
+
+- **WHEN** a wish changes `Count.ts` with `editScript`, and the designer undoes the wish
+- **THEN** `Count.ts` holds the code that it had before the wish, and a hand edit made before the wish stays
+
+#### Scenario: The change list shows an edit
+
+- **WHEN** a wish makes one successful `editScript` call
+- **THEN** the entry of the wish in the wish list has the tool `editScript` and `changes: 1`, as an entry with one `writeScript` has
 
 ### Requirement: An edit that does not name one part of the code is refused
 
