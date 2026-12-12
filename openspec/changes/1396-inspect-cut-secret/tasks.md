@@ -30,5 +30,5 @@ Read: design.md "Rules of the tests"; spec `wishem/update/task-secrets` requirem
 
 Files: `construct-manager`: `src/task-process.secrets.test.ts`
 
-- [ ] 3.1 In `describe('the read of the store')` of `src/task-process.secrets.test.ts`, add the test "fails a task that declares constructor when the reader result does not hold it": `setup(() => Promise.resolve({}))`, run `echo` with the declared names `['constructor']`; expect `{ error: 'The secret "constructor" is not in the secret store.' }` and `processesOf(folder)` is `[]`. Show that the test fails with `held` of `src/task-process.ts` changed to `(name) => values[name]`, then restore the code. Verify that the test passes.
-- [ ] 3.2 Run Prettier on the changed file. Run lint and test of `@thrashplay/wishem-construct-manager`, one command in each slot. No changeset: the task changes only a test.
+- [x] 3.1 In `describe('the read of the store')` of `src/task-process.secrets.test.ts`, add the test "fails a task that declares constructor when the reader result does not hold it": `setup(() => Promise.resolve({}))`, run `echo` with the declared names `['constructor']`; expect `{ error: 'The secret "constructor" is not in the secret store.' }` and `processesOf(folder)` is `[]`. Show that the test fails with `held` of `src/task-process.ts` changed to `(name) => values[name]`, then restore the code. Verify that the test passes.
+- [x] 3.2 Run Prettier on the changed file. Run lint and test of `@thrashplay/wishem-construct-manager`, one command in each slot. No changeset: the task changes only a test.

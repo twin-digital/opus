@@ -527,6 +527,18 @@ describe('the secret guard of a task process', () => {
 
   describe('the read of the store', () => {
     it(
+      'fails a task that declares constructor when the reader result does not hold it',
+      async () => {
+        const { run, folder } = setup(() => Promise.resolve({}))
+        expect(await run('echo', 'Keyed', undefined, undefined, ['constructor'])).toEqual({
+          error: 'The secret "constructor" is not in the secret store.',
+        })
+        expect(processesOf(folder)).toEqual([])
+      },
+      TEST_MS,
+    )
+
+    it(
       'fails a task with a missing name, and starts no process',
       async () => {
         const { run, folder, puts } = setup(() => Promise.resolve({}))
