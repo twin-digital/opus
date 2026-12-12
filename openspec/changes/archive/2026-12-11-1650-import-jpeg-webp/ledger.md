@@ -15,3 +15,15 @@ Plan of #1650. Base: `origin/main` at `96b9316de`.
 - #1691: the same bytes share one asset file. Not fixed by this change. The test guide uses `gold-2.jpg` for `x.png` because of it.
 - #1689: the closed asset select cuts the short ID. Not fixed by this change. Step 3.2 selects the asset in that select.
 - #1693: `asset-list.guide.spec.ts`, in the same tests folder and the same assets section. Not fixed by this change.
+
+## Apply
+
+Worktree `.claude/worktrees/1650-apply`, branch `1650-apply`, base `d044b712d`. Sublead run 1.
+
+| Task | State                   | Commit      | Notes                   |
+| ---- | ----------------------- | ----------- | ----------------------- |
+| 1    | done, review 0 findings | see git log |                         |
+| 2    |                         |             |                         |
+| 3    |                         |             | UI run: not run: UI run |
+| 4    |                         |             | UI run: not run: UI run |
+| 5    |                         |             |                         |

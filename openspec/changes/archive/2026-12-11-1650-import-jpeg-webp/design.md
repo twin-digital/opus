@@ -227,8 +227,8 @@ Each result is the result after the change.
 
 ### Step 3: the stage and a build
 
-1. Copy `nodejs/wishem/sample-product` to a temporary folder, and start the workbench on it.
-2. Drop `gold.jpg`. Select the new asset in the field `image` of the `Sprite` component of an entity in the inspector. Result: the stage draws a gold square.
+1. Copy `nodejs/wishem/sample-product` to a temporary folder. Add the entity of `nodejs/wishem/workbench-app/tests/fixtures/type-panel/entity.json` (a `Sprite` component with no value) to `entities` of `model/state.json` in the copy, because the sample product has no entity with a `Sprite` component. Start the workbench on the copy.
+2. Drop `gold.jpg`. Select the new asset in the field `image` of the `Sprite` component of the new entity in the inspector. Press `Run`. Result: the stage draws a gold square.
 3. Build the copy with `wishem build`, run the build, and open its page. Result: the page draws the gold square, and `curl -sI <url of the bytes>` gives `Content-Type: image/jpeg`.
 
 Steps 1, 2, and 3.2 are the Playwright guide test of Task 4. Step 3.3 is the build test of Task 4 (with no browser). The build test checks the `Content-Type` and the bytes. The check "the page draws the gold square" of Step 3.3 is a manual step of the gate runner. The reason: the page of a build draws the asset with the same `img` element and a bytes URL as the stage, and Step 3.2 automates that drawing.

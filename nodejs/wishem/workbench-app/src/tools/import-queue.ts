@@ -1,4 +1,5 @@
 import type { ImportResult } from '../components/ImportControls.js'
+import type { ImportType } from './import-type.js'
 import { fileProblem } from './upload.js'
 
 /**
@@ -20,8 +21,16 @@ export interface ImportQueueOptions {
    * A text: the file fails with no upload.
    */
   precheck: () => string | undefined
-  upload: (file: File, signal: AbortSignal) => Promise<{ ok: true; hash: string } | { ok: false; text: string }>
-  addAsset: (hash: string) => Promise<{ ok: true } | { ok: false; text: string }>
+  /**
+   * The media type of the file, or a text: the file fails with no upload.
+   */
+  classify: (file: File) => Promise<{ ok: true; mediaType: ImportType } | { ok: false; text: string }>
+  upload: (
+    file: File,
+    mediaType: ImportType,
+    signal: AbortSignal,
+  ) => Promise<{ ok: true; hash: string } | { ok: false; text: string }>
+  addAsset: (hash: string, mediaType: ImportType) => Promise<{ ok: true } | { ok: false; text: string }>
   onState: (state: ImportState) => void
 }
 
@@ -44,7 +53,13 @@ const GENERAL = 'The workbench did not import the file.'
  *
  * It has no React. `onState` gets each new state.
  */
-export const createImportQueue = ({ precheck, upload, addAsset, onState }: ImportQueueOptions): ImportQueue => {
+export const createImportQueue = ({
+  precheck,
+  classify,
+  upload,
+  addAsset,
+  onState,
+}: ImportQueueOptions): ImportQueue => {
   const end = new AbortController()
   let closed = false
   let results: ImportResult[] = []
@@ -52,6 +67,9 @@ export const createImportQueue = ({ precheck, upload, addAsset, onState }: Impor
   let skipped = 0
   let running = false
   let nextId = 0
+
+  // TypeScript narrows `closed` at an await; the function reads it again.
+  const isClosed = () => closed
 
   const pending = () => results.filter((result) => result.state === 'waiting' || result.state === 'importing').length
 
@@ -76,15 +94,24 @@ export const createImportQueue = ({ precheck, upload, addAsset, onState }: Impor
       return
     }
     try {
-      const uploaded = await upload(file, end.signal)
+      const classified = await classify(file)
       if (closed) {
+        return
+      }
+      if (!classified.ok) {
+        fail(id, classified.text)
+        return
+      }
+      const { mediaType } = classified
+      const uploaded = await upload(file, mediaType, end.signal)
+      if (isClosed()) {
         return
       }
       if (!uploaded.ok) {
         fail(id, uploaded.text)
         return
       }
-      const added = await addAsset(uploaded.hash)
+      const added = await addAsset(uploaded.hash, mediaType)
       if (added.ok) {
         set(id, { state: 'imported' })
       } else {
