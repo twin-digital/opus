@@ -3,3 +3,5 @@
 - T1 done: commit on 1665-apply; review T1-M1 only (deferred). workbench-app full test run not finished (timeouts in start*/e2e* guide tests; none import entity-name).
 - T2 done: set-entity-name in core; review Minor only (T2-M1, T2-M2 deferred).
 - T3 done: agent query name and setEntityName tool; T3-M1 deferred.
+- T4 done: cli.entity-name.guide.test.ts and test guide section; T4-I1 escalated (design.md step 6 says Counter/Counter 2 after clearing; spec gives "Counter, Name"/"Counter"); Task 6 fixes design.md, guide step, structure.guide.spec.ts.
+- Tasks 5 to 7 wait for #1654 and PR #2001 (both open). Merge main before task 5.
