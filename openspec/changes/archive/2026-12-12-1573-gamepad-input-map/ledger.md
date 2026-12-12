@@ -14,3 +14,4 @@ Task 3: done (c97174d33), T3-I1 escalated to the gate runner (UI run of input-ma
 Task 4: done (55481022c), T4-M1 deferred. Next: Task 5 (needs the UI run of the gate), Task 6.
 Task 5: done (dac7f071c), T5-I1 fixed, T5-M1 fixed, T5-M2 deferred (UI run of the lead: failing run, 5 runs, steps 1-12 of the test guide, test:ui of workbench-app). Next: Task 6.
 Task 6: done (d5d8a702a), T6-I1 and T6-I2 fixed, T6-M1 deferred (UI run of the lead: failing run, 5 runs, steps 13-16, test:ui of product-build). Tasks done; gate next.
+Final review: 0 Critical, 1 Important (F-I1 fixed), 4 Minor (fixed); report /workspace/.agent/wishem/reports/1573/final.txt. Gate pass; archived as 2026-12-12-1573-gamepad-input-map.
