@@ -617,5 +617,9 @@ describe('the text of the guide', () => {
       expect(text, file).toContain('for a small change')
       expect(text, file).toContain('for a new')
     }
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('writes nothing when the check finds a problem')
+    }
   })
 })

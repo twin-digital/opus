@@ -119,6 +119,7 @@ describe('the system prompt', () => {
     expect(prompt).toContain(
       'For a small change of a file that the state has, use `editScript` or `editView`: give only the text that changes, with enough text around it to occur one time. Use `writeScript` or `writeView` for a new file or a large change.',
     )
+    expect(prompt).toContain('An edit also checks the code first, and writes nothing when the check finds a problem.')
     expect(prompt).toMatch(
       /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit/,
     )
