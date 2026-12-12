@@ -1,10 +1,10 @@
-# Spec Delta
+# wishem/flow/lead-handover Specification
 
 ## Purpose
 
 Two lead sessions run during a drain. The outgoing session finishes the work of its running agents and starts no work. The new session does all new work. The hooks read the drain file at each call, so the rules reach a session that runs.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The drain file names the outgoing session
 
@@ -32,12 +32,17 @@ Two lead sessions run during a drain. The outgoing session finishes the work of 
 
 ### Requirement: The state of a drain
 
-`control.mjs drain status` SHALL print one state of `active`, `done`, `dead`, `past-limit`, then each live agent and each land run of the outgoing session. The first state that applies SHALL be the state: `dead` (the recorded process of the session does not run, or no record exists), `done` (no live agent, no land run, and no new transcript line for 20 minutes), `past-limit` (after `until`), else `active`.
+`control.mjs drain status` SHALL print one state of `active`, `done`, `dead`, `past-limit`, then each live agent and each land run of the outgoing session. The first state that applies SHALL be the state: `dead` (the recorded process of the session does not run, or no record exists), `done` (no live agent, no land run, and no new transcript line for 20 minutes or an `emptySince` older than 20 minutes; `drain status` sets `emptySince` at the first status with no agent and no land run and clears it at the first status with one), `past-limit` (after `until`), else `active`.
 
 #### Scenario: No live agent
 
 - **WHEN** the outgoing session has no live agent and no land run, and its transcript has no line for 25 minutes
 - **THEN** `drain status` prints `done`
+
+#### Scenario: The outgoing lead runs the status itself
+
+- **WHEN** the outgoing session has no live agent and no land run, its transcript is new, and two `drain status` runs are more than 20 minutes apart
+- **THEN** the second `drain status` prints `done`
 
 #### Scenario: The process ended
 
@@ -46,7 +51,12 @@ Two lead sessions run during a drain. The outgoing session finishes the work of 
 
 ### Requirement: The rules of a drain apply only in a live drain
 
-The hooks SHALL apply the rules of a drain only in the states `active` and `past-limit`. In the states `done` and `dead`, and with no drain file, each hook SHALL act as with no drain.
+The hooks SHALL apply the rules of a drain only in the states `active` and `past-limit`. In the states `done` and `dead`, and with no drain file, each hook SHALL act as with no drain, except for the session of the newest file of `control/drain-done/` while its recorded process runs: the dispatch hook SHALL refuse an Agent call of its main thread, its Stop hook SHALL give no dispatch prompt, and the guard SHALL refuse its writes.
+
+#### Scenario: The outgoing session after drain end
+
+- **WHEN** `drain end` moved the drain file and the process of the outgoing session runs
+- **THEN** an Agent call of its main thread is refused, its stop gives no dispatch prompt, and a write of the sheet, `land.mjs`, and a mail read as lead are refused
 
 #### Scenario: A dead drain
 
