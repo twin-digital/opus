@@ -137,11 +137,42 @@ Each trial run starts from a fresh copy of the project, so that each run starts 
 2. Run `trial-pin check <pin>` for the pin folder of the trial. When it prints `trial-pin: ok`, start the workbench of the pin in the copy: `/home/ana/trials/pin-1/node_modules/.bin/wishem workbench /home/ana/trials/run-1`. Open the address after `workbench at` in a web browser.
 3. Press `Run` in the region `Run`. Select the stage to give it the keys. Play with the arrow keys and Space.
 4. The designer changes the PNG files in `product/model/assets/` of the copy, with the tools of the workbench or with an image editor.
-5. Give the folder `product/model/assets/` of the copy and the file `asset-slots.json` to the art judge.
+5. Give the folder `product/model/assets/` of the copy and the file `asset-slots.json` to the art judge, and the pin folder (`--pin <pin>`).
 
 The copy holds each file of `project/`. It does not hold the files that a run of the workbench or a build leaves in a project: `.wishem/`, `node_modules/`, `build/`, and `pnpm-lock.yaml`.
 
 `freshCopy(target?, source?)` is the function behind the script.
+
+## The run report
+
+Each trial run has a run report. Copy this template and fill each field:
+
+```markdown
+# Run report: <trial>, run <n>
+
+- Trial: <trial>
+- Tag: wishem/trial/<trial>
+- Commit: <commit>
+- sha256 of trial-pin.json: <sha256>
+- Designer: <name>
+- Date: <yyyy-mm-dd>
+- Art judge result: <path of result.json>
+```
+
+Copy the pin values from the line of `trial-pin check`. Run this command from the root of the repository. `<pin>` is the absolute path of the pin folder:
+
+```sh
+pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check <pin>
+```
+
+The command prints `trial-pin: ok <trial> <commit> <sha256>`. Use these values:
+
+- Trial: the word after `trial-pin: ok`.
+- Tag: `wishem/trial/<trial>`, with the same trial.
+- Commit: the second value.
+- sha256 of trial-pin.json: the third value.
+
+When the art judge ran with `--pin <pin>`, the key `pin` of its `result.json` has the same commit and sha256.
 
 ## The kept play-tests
 
