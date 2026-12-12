@@ -852,12 +852,19 @@ const summarize = (raw) => {
   }
 }
 
-/** Counts the tests that passed or failed from the summary of Playwright. */
-const countUiTests = (raw) =>
-  [...plain(raw).matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
+/** Counts the tests that passed or failed from the summary of Playwright or of node --test. */
+const countUiTests = (raw) => {
+  const text = plain(raw)
+  const playwright = [...text.matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
     (sum, found) => sum + Number(found[1]),
     0,
   )
+  const node = [...text.matchAll(/^(?:\S+:test:ui:)?\s*ℹ (?:pass|fail) (\d+)\s*$/gm)].reduce(
+    (sum, found) => sum + Number(found[1]),
+    0,
+  )
+  return playwright + node
+}
 
 /** Returns the packages of the names that have a turbo ERROR line. */
 const erroredPackages = (raw, names) => {

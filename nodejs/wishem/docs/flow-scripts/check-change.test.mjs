@@ -1533,6 +1533,21 @@ test('the tests of a ui shard are counted in the colored output of turbo', async
   cleanup(world)
 })
 
+test('the tests of a ui shard that runs node --test are counted from its summary', async () => {
+  const lines = (pass, skipped) =>
+    ['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo']
+      .map((key, i) => `@t/w:test:ui: \x1b[34mℹ ${key} ${[pass + skipped, 0, pass, 0, 0, skipped, 0][i]}\x1b[39m\n`)
+      .join('')
+  const world = makeWorld({ withWorkbench: true, output: lines(5, 1) })
+  await main(UI_RUN, world.io)
+  assert.equal(lastReceipt(world).json.parts.find((part) => part.id === 'ui:g1of12').tests, 5)
+  cleanup(world)
+  const none = makeWorld({ withWorkbench: true, output: lines(0, 2) })
+  assert.equal(await main(UI_RUN, none.io), 1)
+  assert.equal(lastReceipt(none).json.parts.find((part) => part.id === 'ui:g1of12').result, 'zero')
+  cleanup(none)
+})
+
 test('verify rejects one unsplit ui part for a package with a split', async () => {
   const world = makeWorld({ withWorkbench: true })
   await main(UI_RUN, world.io)
