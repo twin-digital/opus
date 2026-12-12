@@ -1794,4 +1794,42 @@ describe('ProductPanel', () => {
       })
     })
   })
+
+  describe('the entity filter', () => {
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+    const type = (text: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        setter?.call(box(), text)
+        box()?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    it('matches the full ID of an entity, not only its short ID', () => {
+      draw()
+      type('bbbb-cccc')
+      expect(items().map((item) => item.textContent)).toEqual(['Switche_5f0c1d2e'])
+    })
+
+    it('matches the label of a component type', () => {
+      draw()
+      type('counter')
+      expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3'])
+    })
+
+    it('keeps a hidden selected entity in the inspector', () => {
+      draw({ selected: SWITCH_ENTITY })
+      type('color')
+      expect(items()).toHaveLength(1)
+      expect(container.querySelector('h2')?.textContent).toBe('Switch')
+    })
+
+    it('clears the text when the source changes', () => {
+      draw()
+      type('color')
+      draw({ source: 'workbench' })
+      expect(box()?.value).toBe('')
+      expect(items()).toHaveLength(2)
+    })
+  })
 })

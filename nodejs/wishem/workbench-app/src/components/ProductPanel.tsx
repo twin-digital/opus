@@ -22,6 +22,7 @@ import { assetListView } from './asset-list-field.js'
 import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
+import { entityTerms } from './list-filter.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
@@ -167,6 +168,7 @@ export const ProductPanel = ({
     id: entity.id,
     name: entityName(entity, model.definitions),
     shortId: shortId(entity.id),
+    terms: entityTerms(entity, model.definitions),
     enabled: entity.enabled,
     scriptError: fault?.entity === entity.id,
     scriptWaits: entity.components.some((component) => waitTexts.has(component.type)),
@@ -368,6 +370,7 @@ export const ProductPanel = ({
           </Field>
         </div>
         <EntityList
+          key={source}
           items={items}
           selected={entity?.id}
           onSelect={onSelect}

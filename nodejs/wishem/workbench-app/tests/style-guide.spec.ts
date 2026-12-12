@@ -588,6 +588,20 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(text.getByRole('status')).toHaveText('3 of 30 entities shown')
     })
 
+    test(`${id}: the specimens of the entity list filter show the matched rows, the count, and the message`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const filtered = specimen(page, id, 'Entity list, filter')
+      await expect(filtered.getByRole('searchbox', { name: 'Filter entities' })).toHaveValue('coin')
+      await expect(filtered.locator('li button')).toHaveCount(3)
+      await expect(filtered.getByText('3 of 6', { exact: true })).toBeVisible()
+      await expect(filtered.locator('[aria-current]')).toHaveCount(0)
+      const none = specimen(page, id, 'Entity list, filter, no match')
+      await expect(none.getByText('No entity matches the filter.')).toBeVisible()
+      await expect(none.locator('li')).toHaveCount(0)
+    })
+
     test(`${id}: the specimen of a valid component reference shows its owner as the asset text`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const target = specimen(page, id, 'Field row, component').getByRole('combobox', { name: 'target' })

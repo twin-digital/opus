@@ -1,6 +1,9 @@
+import { useState, type Ref } from 'react'
 import type { Id } from '@thrashplay/wishem-core'
 import { Badge, Button, ZeroState } from '@thrashplay/wishem-ui'
 import type { ChangeOutcome } from './FieldRow.js'
+import { ListFilter } from './ListFilter.js'
+import { matchesFilter } from './list-filter.js'
 import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface EntityListItem {
@@ -19,6 +22,10 @@ export interface EntityListItem {
    * With `true`, the item shows the badge `Script waits`.
    */
   scriptWaits?: boolean
+  /**
+   * The texts that the filter looks in. Default: the name and the ID.
+   */
+  terms?: readonly string[]
 }
 
 export interface EntityListProps {
@@ -33,14 +40,31 @@ export interface EntityListProps {
    * The first state of the button `Create entity`, for the style guide.
    */
   initialCreate?: InitialAction
+  /**
+   * The ref of the filter box, for a key that moves the focus to it.
+   */
+  filterRef?: Ref<HTMLInputElement>
+  /**
+   * The first text of the filter, for the style guide and the tests.
+   */
+  initialFilter?: string
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 
 /**
- * A list of buttons, one for each entity, and the button `Create entity`. The selected item has `aria-current`. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
+ * A list of buttons, one for each entity, the button `Create entity`, and a filter box. The filter keeps each item whose terms hold the text. The selected item has `aria-current`. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
  */
-export const EntityList = ({ items, selected, onSelect, onCreate, initialCreate }: EntityListProps) => {
+export const EntityList = ({
+  items,
+  selected,
+  onSelect,
+  onCreate,
+  initialCreate,
+  filterRef,
+  initialFilter = '',
+}: EntityListProps) => {
+  const [filter, setFilter] = useState(initialFilter)
   const action = useStructureAction('The entity is not created.', onCreate, initialCreate)
   const button = (
     <Button variant='maker' data-create-entity disabled={!onCreate} loading={action.pending} onClick={action.run}>
@@ -52,6 +76,8 @@ export const EntityList = ({ items, selected, onSelect, onCreate, initialCreate 
       {action.error}
     </p>
   )
+  const filtering = filter.trim() !== ''
+  const shown = items.filter((item) => matchesFilter(filter, item.terms ?? [item.name, item.id]))
   return (
     <nav aria-label='Entities' tabIndex={-1} className='min-w-0 focus:outline-none'>
       {items.length === 0 ?
@@ -63,42 +89,52 @@ export const EntityList = ({ items, selected, onSelect, onCreate, initialCreate 
       : <>
           <div className='flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2'>
             <span className={label}>Entities</span>
-            <span className={label}>{items.length}</span>
+            <span className={label}>{filtering ? `${shown.length} of ${items.length}` : items.length}</span>
             <span className='ms-auto'>{button}</span>
           </div>
           {alert}
-          <ul>
-            {items.map((item) => {
-              const current = item.id === selected
-              return (
-                <li key={item.id}>
-                  <button
-                    type='button'
-                    aria-current={current ? 'true' : undefined}
-                    onClick={() => {
-                      onSelect(item.id)
-                    }}
-                    className={`grid w-full gap-0.5 border-s-2 px-4 py-2 text-start hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${current ? 'border-accent' : 'border-transparent'}`}
-                  >
-                    <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                      <span
-                        data-entity-name
-                        className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}
-                      >
-                        {item.name}
+          <ListFilter
+            label='Filter entities'
+            value={filter}
+            onChange={setFilter}
+            status={filtering ? `${shown.length} of ${items.length} entities shown` : ''}
+            inputRef={filterRef}
+          />
+          {shown.length === 0 ?
+            <p className='px-4 py-2 text-small text-fg-muted'>No entity matches the filter.</p>
+          : <ul>
+              {shown.map((item) => {
+                const current = item.id === selected
+                return (
+                  <li key={item.id}>
+                    <button
+                      type='button'
+                      aria-current={current ? 'true' : undefined}
+                      onClick={() => {
+                        onSelect(item.id)
+                      }}
+                      className={`grid w-full gap-0.5 border-s-2 px-4 py-2 text-start hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${current ? 'border-accent' : 'border-transparent'}`}
+                    >
+                      <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                        <span
+                          data-entity-name
+                          className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}
+                        >
+                          {item.name}
+                        </span>
+                        {!item.enabled && <Badge>Disabled</Badge>}
+                        {item.scriptError === true && <Badge variant='danger'>Script error</Badge>}
+                        {item.scriptWaits === true && <Badge variant='warning'>Script waits</Badge>}
                       </span>
-                      {!item.enabled && <Badge>Disabled</Badge>}
-                      {item.scriptError === true && <Badge variant='danger'>Script error</Badge>}
-                      {item.scriptWaits === true && <Badge variant='warning'>Script waits</Badge>}
-                    </span>
-                    <span data-entity-id className={label}>
-                      {item.shortId}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+                      <span data-entity-id className={label}>
+                        {item.shortId}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          }
         </>
       }
     </nav>
