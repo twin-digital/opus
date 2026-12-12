@@ -7,9 +7,9 @@ Read: design.md "Context", D1, "Interfaces", "Rules of the tests", "The test gui
 Files: `nodejs/wishem/agent/src/check/checker.ts`, `nodejs/wishem/agent/src/check/problems.ts`, `nodejs/wishem/agent/src/check/messages.ts`, `nodejs/wishem/agent/src/check/check-program.ts`, `nodejs/wishem/agent/src/check/worker.ts`, `nodejs/wishem/agent/src/check/helper-cases.test.ts` (new)
 Interfaces: produces `CodeChecker.checkHelper(kind, file, code, files, options)` and `CodeRequest.helper`
 
-- [ ] 1.1 Write `helper-cases.test.ts` with each scenario of the two requirements (scripts folder and views folder, a rule of a script, a type error, no default export, the size limit); show the failing run
-- [ ] 1.2 Add the helper request to `startCheck` (D1: no sidecar, no generated types, no probe, `checkRules` with no component type, the rules of an imported helper, the diagnostics, no default-export check) and `checkHelper` to the checker; verify step 1 of the test guide passes
-- [ ] 1.3 Verify that `script-cases.test.ts`, `view-cases.test.ts`, and `check-program.test.ts` still pass
+- [x] 1.1 Write `helper-cases.test.ts` with each scenario of the two requirements (scripts folder and views folder, a rule of a script, a type error, no default export, the size limit); show the failing run
+- [x] 1.2 Add the helper request to `startCheck` (D1: no sidecar, no generated types, no probe, `checkRules` with no component type, the rules of an imported helper, the diagnostics, no default-export check) and `checkHelper` to the checker; verify step 1 of the test guide passes
+- [x] 1.3 Verify that `script-cases.test.ts`, `view-cases.test.ts`, and `check-program.test.ts` still pass
 
 ## Task 2: The helper files of a code part, readHelper, and the query list
 
@@ -18,9 +18,9 @@ Read: design.md "Context", D2, D3, D6, "Interfaces", "Rules of the tests", "The 
 Files: `nodejs/wishem/agent/src/tools/helper-files.ts` (new), `nodejs/wishem/agent/src/tools/helper-files.test.ts` (new), `nodejs/wishem/agent/src/tools/read-helper.ts` (new), `nodejs/wishem/agent/src/tools/helper-tools.test.ts` (new), `nodejs/wishem/agent/src/tools/query.ts`, `nodejs/wishem/agent/src/tools/query.test.ts`, `nodejs/wishem/agent/src/tools/schemas.ts`, `nodejs/wishem/agent/src/mcp.ts`, `nodejs/wishem/agent/src/tool-server.test.ts`
 Interfaces: produces `isHelperFile`, `isWritableHelperName`, `helperFiles`, `importersOf`, `reachingCodeFiles`, `readHelperSchema`, and the tool `readHelper`
 
-- [ ] 2.1 Write `helper-files.test.ts` for the name rules, `helperFiles`, `importersOf` (a static import, an `export from`, a dynamic import, a `.js` path to a `.ts` file, an import type) and `reachingCodeFiles` (a chain of two helper files, a cycle); show the failing run, then implement `helper-files.ts` and verify the tests pass
-- [ ] 2.2 Write the `readHelper` tests in `helper-tools.test.ts` (each scenario of the two readHelper requirements); show the failing run, then implement `read-helper.ts`, the schema, and the registration in `mcp.ts`; verify the tests and the tool-list test of `tool-server.test.ts` pass, with `readHelper` after `editView`
-- [ ] 2.3 Add `helpers` to the result of `query` with a test of each scenario of "query lists the helper files of the target"; verify step 2 of the test guide passes for `helper-files.test.ts` and `query.test.ts`
+- [x] 2.1 Write `helper-files.test.ts` for the name rules, `helperFiles`, `importersOf` (a static import, an `export from`, a dynamic import, a `.js` path to a `.ts` file, an import type) and `reachingCodeFiles` (a chain of two helper files, a cycle); show the failing run, then implement `helper-files.ts` and verify the tests pass
+- [x] 2.2 Write the `readHelper` tests in `helper-tools.test.ts` (each scenario of the two readHelper requirements); show the failing run, then implement `read-helper.ts`, the schema, and the registration in `mcp.ts`; verify the tests and the tool-list test of `tool-server.test.ts` pass, with `readHelper` after `editView`
+- [x] 2.3 Add `helpers` to the result of `query` with a test of each scenario of "query lists the helper files of the target"; verify step 2 of the test guide passes for `helper-files.test.ts` and `query.test.ts`
 
 ## Task 3: writeHelper
 
