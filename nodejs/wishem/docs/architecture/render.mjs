@@ -2611,8 +2611,8 @@ const componentsPage = {
       [
         left(pProblems, P_ROW(9) + 24),
         [P_PROBLEMS_STAGE_X, P_ROW(9) + 24],
-        [P_PROBLEMS_STAGE_X, P_ROW(6) + 50],
-        right(pStage, P_ROW(6) + 50),
+        [P_PROBLEMS_STAGE_X, P_ROW(6) + 96],
+        right(pStage, P_ROW(6) + 96),
       ],
       'Reads update\nand tasks\n[stage link]',
       [P_PROBLEMS_STAGE_X, P_ROW(8) + 10],

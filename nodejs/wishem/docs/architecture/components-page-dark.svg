@@ -200,8 +200,8 @@
 <polygon points="582,1312 571,1317.5 571,1306.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="455" y="1984" width="94" height="24" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
 <text x="502" y="2000.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Draws with</text>
-<path d="M582 2040 L440 2040 Q430 2040 430 2030 L430 1476 Q430 1466 420 1466 L384 1466" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="374,1466 385,1460.5 385,1471.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
+<path d="M582 2040 L440 2040 Q430 2040 430 2030 L430 1522 Q430 1512 420 1512 L384 1512" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="374,1512 385,1506.5 385,1517.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="375.8" y="1798.5" width="108.4" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
 <text x="430" y="1815.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads update</text>
 <text x="430" y="1830.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">and tasks</text>
