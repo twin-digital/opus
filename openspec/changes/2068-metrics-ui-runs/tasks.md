@@ -9,8 +9,8 @@ Read: design.md "Context", D1, D2, "Interfaces", "Tests and fixtures"; spec `wis
 Files: `ui-run-metrics.mjs`, `ui-run-metrics.test.mjs`, `.changeset/2068-01-runs.md`
 Interfaces: consumes `parseRows` of `ui-sweep.mjs`; produces `runSeries(rows, now, days)`, `dailyRates(runs)`.
 
-- [ ] 1.1 Write the tests of each scenario of the two requirements, a row 15 days old, and the rate rounding (1 of 3 gives 0.333), with rows from `parseRows`. Show the failing run.
-- [ ] 1.2 Add `ui-run-metrics.mjs` with a header comment (purpose, usage line of D8) and `runSeries` and `dailyRates` (D2). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-run-metrics.test.mjs`.
+- [x] 1.1 Write the tests of each scenario of the two requirements, a row 15 days old, and the rate rounding (1 of 3 gives 0.333), with rows from `parseRows`. Show the failing run.
+- [x] 1.2 Add `ui-run-metrics.mjs` with a header comment (purpose, usage line of D8) and `runSeries` and `dailyRates` (D2). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-run-metrics.test.mjs`.
 
 ## Task 2: The fix cost of each bug
 
