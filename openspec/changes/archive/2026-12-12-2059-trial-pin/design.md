@@ -58,6 +58,8 @@ Alternative: a script in `workbench-archive`. Rejected: the pin serves only the 
 
 `runHeavy(args, cwd)` runs `node <heavy> ...args`. Exit 0: done. Exit 75: run again, at most 40 calls in total. Exit 124, the 40th exit 75, or another code: `TrialPinError('build', 'trial-pin: build of <package> failed (exit <code>)')`. The archive step uses the name `archive` in place of a package name.
 
+Each heavy call, and `pnpm install`, has a limit of 1,800,000 ms (30 minutes), because the slot wait of `heavy.mjs` is inside the call.
+
 ### D5 `trial-pin.json`
 
 ```json
@@ -154,9 +156,6 @@ export const checkPin: (folder: string, options: { repo: string; run?: Runner })
 
 ```
 $ pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin pin asset-trial-1 --out /home/ana/trials/pin-1
-trial-pin: build @thrashplay/wishem-core (1 of 31)
-...
-trial-pin: archive wishem-workbench-0.0.0-asset-trial-1.g7cabdaff9e1c.tgz
 trial-pin: asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 3f5a...e2c1
 $ pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check /home/ana/trials/pin-1
 trial-pin: ok asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 3f5a...e2c1
