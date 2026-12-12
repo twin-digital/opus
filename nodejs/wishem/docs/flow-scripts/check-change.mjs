@@ -78,7 +78,7 @@ export const READERS = [
   [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
   [/^nodejs\/wishem\/workbench-app\/tests\/fixtures\/refs\//, ['@thrashplay/wishem-command']],
 ]
-// A `test:ui` that is longer than one slot of heavy.mjs: Playwright selections that together hold each test.
+// A `test:ui` that is longer than one slot of heavy.mjs: selections (Playwright shards, or parts that a variable selects) that together hold each test.
 const UI_SPLITS = {
   '@thrashplay/wishem-workbench-app': [
     // The tests of the style guide are independent and use no server of the computer.
@@ -87,6 +87,7 @@ const UI_SPLITS = {
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],
   // The 8 tests of one file take 135 to 150 s. `skipPart` of tests/support.ts reads the variable.
+  // The longest part takes about 70 s: the margin to the 140 s cut of heavy.mjs is 2x.
   '@thrashplay/wishem-designer-driver': [1, 2, 3].map((part) => ({
     shards: 1,
     args: [],
