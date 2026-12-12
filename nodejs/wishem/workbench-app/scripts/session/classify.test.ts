@@ -14,6 +14,10 @@ const CT_PLAIN = uid('ct', 3)
 const F_PROMPT = uid('fld', 1)
 const F_PICKED = uid('fld', 2)
 const F_NOTE = uid('fld', 3)
+const CT_PICTURE = uid('ct', 4)
+const F_BYTES = uid('fld', 4)
+const HASH_A = `sha256-${'a'.repeat(64)}`
+const HASH_B = `sha256-${'b'.repeat(64)}`
 
 /**
  * The asset and the component of the candidate, the plain asset, and the generator `n`.
@@ -52,6 +56,11 @@ const model = (assets: NewAsset[] = []): Model => ({
       fields: [{ id: F_PICKED, label: 'Picked', type: 'asset' }],
     },
     { id: CT_PLAIN, label: 'Plain', fields: [{ id: F_NOTE, label: 'Note', type: 'string' }] },
+    {
+      id: CT_PICTURE,
+      label: 'Picture',
+      fields: [{ id: F_BYTES, label: 'bytes', type: 'bytes', accept: ['image/png'] }],
+    },
   ],
   entities: [],
   assets: assets.map((asset) => ({
@@ -69,6 +78,14 @@ const candidate = (n: number): NewAsset => ({
 const plain = (n: number): NewAsset => ({
   id: plainId(n),
   components: [{ id: plainComponent(n), type: CT_PLAIN, fields: { [F_NOTE]: 'x' } }],
+})
+
+const pictureId = (n: number): string => uid('a', 400 + n)
+const pictureComponent = (n: number): string => uid('c', 400 + n)
+
+const picture = (n: number, hash: string): NewAsset => ({
+  id: pictureId(n),
+  components: [{ id: pictureComponent(n), type: CT_PICTURE, fields: { [F_BYTES]: hash } }],
 })
 
 const generator = (n: number, picked: string): NewAsset => ({
@@ -201,7 +218,7 @@ describe('classifyInput', () => {
     const input = product.setAssetEnabled({ asset: plainId(1), enabled: false })
     const { before, after } = productStep(model([plain(1)]), [input])
     expect(classify(recorded(PAGE, 'product/set-asset-enabled', input.payload), before, after)).toEqual([
-      { kind: 'asset-change', seq: 7, asset: plainId(1), input: 'product/set-asset-enabled' },
+      { kind: 'asset-change', seq: 7, asset: plainId(1), input: 'product/set-asset-enabled', by: 'page' },
     ])
   })
 
@@ -209,14 +226,99 @@ describe('classifyInput', () => {
     const input = product.setField({ component: plainComponent(1), field: F_NOTE, value: 'y' })
     const { before, after } = productStep(model([plain(1)]), [input])
     expect(classify(recorded(STORAGE, 'product/set-field', input.payload), before, after)).toEqual([
-      { kind: 'asset-change', seq: 7, asset: plainId(1), input: 'product/set-field' },
+      { kind: 'asset-change', seq: 7, asset: plainId(1), input: 'product/set-field', by: 'storage' },
     ])
   })
 
-  it('gives nothing for a change of a product asset from a task source', () => {
+  it('gives an asset-change with the source script for a change of a product asset from a script', () => {
     const input = product.setField({ component: plainComponent(1), field: F_NOTE, value: 'y' })
     const { before, after } = productStep(model([plain(1)]), [input])
-    expect(classify(recorded(SCRIPT, 'product/set-field', input.payload), before, after)).toEqual([])
+    expect(classify(recorded(SCRIPT, 'update/send', input.payload), before, after)).toEqual([
+      { kind: 'asset-change', seq: 7, asset: plainId(1), input: 'update/send', by: 'script' },
+    ])
+  })
+
+  it('gives an asset-change with the source task for a change of a product asset from a task result', () => {
+    const input = product.setField({ component: plainComponent(1), field: F_NOTE, value: 'y' })
+    const { before, after } = productStep(model([plain(1)]), [input])
+    expect(classify(recorded(TASKS, 'tasks/result', { component: 'c', seq: 1 }), before, after)).toEqual([
+      { kind: 'asset-change', seq: 7, asset: plainId(1), input: 'tasks/result', by: 'task' },
+    ])
+  })
+
+  it('gives a picture with the source agent and the wish for a hash that an agent call adds', () => {
+    const input = product.addAsset(picture(1, HASH_A))
+    const { before, after } = productStep(model(), [input])
+    expect(classify(recorded(WISH, 'product/add-asset', input.payload), before, after)).toEqual([
+      { kind: 'picture', seq: 7, store: 'product', asset: pictureId(1), hash: HASH_A, by: 'agent', wish: WISH },
+    ])
+  })
+
+  it('gives a picture with the source script for a new hash from a script', () => {
+    const input = product.setField({ component: pictureComponent(1), field: F_BYTES, value: HASH_B })
+    const { before, after } = productStep(model([picture(1, HASH_A)]), [input])
+    expect(classify(recorded(SCRIPT, 'update/send', {}), before, after)).toEqual([
+      { kind: 'asset-change', seq: 7, asset: pictureId(1), input: 'update/send', by: 'script' },
+      { kind: 'picture', seq: 7, store: 'product', asset: pictureId(1), hash: HASH_B, by: 'script' },
+    ])
+  })
+
+  it('gives a picture with the source task and the candidate for a select step of a task', () => {
+    const candidate = picture(2, HASH_B)
+    const input = product.setField({ component: pictureComponent(1), field: F_BYTES, value: HASH_B })
+    const before = state(model([candidate]), model([picture(1, HASH_A)]))
+    const after = state(model([candidate]), applied('product', model([picture(1, HASH_A)]), [input]))
+    expect(classify(recorded(TASKS, 'tasks/result', { component: 'c', seq: 1 }), before, after)).toEqual([
+      { kind: 'asset-change', seq: 7, asset: pictureId(1), input: 'tasks/result', by: 'task' },
+      { kind: 'picture', seq: 7, store: 'product', asset: pictureId(1), hash: HASH_B, by: 'task', from: pictureId(2) },
+    ])
+  })
+
+  it('gives the generation and the pictures of its candidates', () => {
+    const candidateWithBytes: NewAsset = {
+      ...candidate(1),
+      components: [...candidate(1).components, ...picture(1, HASH_A).components],
+    }
+    const { before, after } = workbenchStep(model(), [workbench.addAsset(candidateWithBytes)])
+    const input = recorded(TASKS, 'tasks/result', { component: generatorComponent(1), seq: 3 })
+    expect(classify(input, before, after)).toEqual([
+      { kind: 'generation', seq: 7, generator: generatorComponent(1), images: 1 },
+      { kind: 'picture', seq: 7, store: 'workbench', asset: candidateId(1), hash: HASH_A, by: 'task' },
+    ])
+  })
+
+  it('gives a picture with the source page for an import of an image', () => {
+    const input = product.addAsset(picture(1, HASH_A))
+    const { before, after } = productStep(model(), [input])
+    expect(classify(recorded(PAGE, 'product/add-asset', input.payload), before, after)).toEqual([
+      { kind: 'import', seq: 7, asset: pictureId(1) },
+      { kind: 'picture', seq: 7, store: 'product', asset: pictureId(1), hash: HASH_A, by: 'page' },
+    ])
+  })
+
+  it('gives a picture with the source page for a new hash from the page', () => {
+    const input = product.setField({ component: pictureComponent(1), field: F_BYTES, value: HASH_B })
+    const { before, after } = productStep(model([picture(1, HASH_A)]), [input])
+    expect(classify(recorded(PAGE, 'product/set-field', input.payload), before, after)).toEqual([
+      { kind: 'asset-change', seq: 7, asset: pictureId(1), input: 'product/set-field', by: 'page' },
+      { kind: 'picture', seq: 7, store: 'product', asset: pictureId(1), hash: HASH_B, by: 'page' },
+    ])
+  })
+
+  it('gives no picture when the hash stays', () => {
+    const input = product.setAssetEnabled({ asset: pictureId(1), enabled: false })
+    const { before, after } = productStep(model([picture(1, HASH_A)]), [input])
+    expect(classify(recorded(PAGE, 'product/set-asset-enabled', input.payload), before, after)).toEqual([
+      { kind: 'asset-change', seq: 7, asset: pictureId(1), input: 'product/set-asset-enabled', by: 'page' },
+    ])
+  })
+
+  it('gives a picture with the source task for each candidate of a generation in the workbench', () => {
+    const { before, after } = workbenchStep(model(), [workbench.addAsset(picture(1, HASH_A))])
+    const input = recorded(TASKS, 'tasks/result', { component: generatorComponent(1), seq: 3 })
+    expect(classify(input, before, after)).toEqual([
+      { kind: 'picture', seq: 7, store: 'workbench', asset: pictureId(1), hash: HASH_A, by: 'task' },
+    ])
   })
 
   it('gives a select for a pick of an earlier candidate from the page', () => {

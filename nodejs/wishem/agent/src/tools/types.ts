@@ -223,6 +223,15 @@ export type ToolResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
 
+/**
+ * One image that a tool of a wish kept.
+ */
+export interface ImageCall {
+  wish: string
+  tool: string
+  hash: string
+}
+
 export interface ToolContext {
   readonly port: Port
   /**
@@ -279,6 +288,10 @@ export interface ToolContext {
    */
   readonly setAnswer: (answer: WishAnswer) => void
   readonly holdBeforeSubmit?: (tool: string) => Promise<void>
+  /**
+   * Called after a tool keeps an image in a byte storage, with the wish, the tool, and the hash.
+   */
+  readonly onImageCall?: (call: ImageCall) => void
   /**
    * The play-tests of the tool server. Not set when the tool server has no launcher.
    */

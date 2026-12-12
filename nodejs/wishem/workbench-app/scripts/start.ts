@@ -1317,6 +1317,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   try {
     tools = await startToolServer({
       hub: construct.hub,
+      onImageCall: (call) => {
+        sessionState.log?.append({ kind: 'image-call', ...call })
+      },
       bytes: {
         workbench: construct.bytes.store,
         ...(product === undefined ? {} : { product: construct.bytes.product }),
