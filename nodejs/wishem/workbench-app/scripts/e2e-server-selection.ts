@@ -177,21 +177,22 @@ const VALUE_OPTIONS = new Set([
   '--global-timeout',
 ])
 
-const FLAG_OPTIONS = new Set(['--list', '--last-failed', '--only-changed', '--forbid-only', '--fully-parallel', '-x'])
+const FLAG_OPTIONS = new Set(['--list', '--last-failed', '--forbid-only', '--fully-parallel', '-x'])
 
 // Playwright matches a file filter against the absolute path of a spec.
 const STYLE_GUIDE_SPEC = resolve(import.meta.dirname, '..', 'tests', 'style-guide.spec.ts')
 
 /**
- * Tells if a file filter of Playwright (a regular expression, with an optional line suffix) selects the spec of the
- * style guide.
+ * Tells if a file filter of Playwright selects the spec of the style guide. As Playwright does, `/re/flags` is a
+ * regular expression literal, and each other text is a pattern with the flags `gi`. A line suffix does not count.
  */
 const selectsStyleGuideSpec = (filter: string) => {
-  const pattern = filter.replace(/(:\d+){1,2}$/, '')
+  const literal = /^\/(.*)\/([gi]*)$/.exec(filter)
+  const pattern = literal ? (literal[1] ?? '') : filter.replace(/(:\d+){1,2}$/, '')
   try {
-    return new RegExp(pattern).test(STYLE_GUIDE_SPEC)
+    return new RegExp(pattern, literal ? literal[2] : 'gi').test(STYLE_GUIDE_SPEC)
   } catch {
-    return STYLE_GUIDE_SPEC.includes(pattern)
+    return STYLE_GUIDE_SPEC.toLowerCase().includes(pattern.toLowerCase())
   }
 }
 
