@@ -35,7 +35,7 @@ See proposal.md "Why". The current state on `main` (c1251b798):
 
 ### D3: The fix of a bug
 
-The bug numbers are the distinct `bug` cells of `fail` rows that are digits only (`not-filed` and empty cells give no bug). For each bug, the collector reads `GET repos/twin-digital/opus/issues/<n>` (`created_at`, `state`, `closed_at`) and `GET repos/twin-digital/opus/issues/<n>/timeline?per_page=100`. The fix is the `cross-referenced` event whose `source.issue.pull_request.merged_at` is set and is at or after `created_at`, with the earliest `merged_at`. Its pull request number is `source.issue.number`. Alternative: the `closed` event of the bug. Rejected: a bug closed as not planned has a `closed` event and no fix.
+The bug numbers are the distinct `bug` cells of `fail` rows that are digits only (`not-filed` and empty cells give no bug). For each bug, the collector reads `GET repos/twin-digital/opus/issues/<n>` (`created_at`, `state`, `closed_at`) and `GET repos/twin-digital/opus/issues/<n>/timeline?per_page=100`. The fix is the `cross-referenced` event whose `source.issue.pull_request.merged_at` is set and is at or after `created_at`. The fix is the one of these pull requests whose body (`source.issue.body`) closes the bug with a closing keyword (`Closes`, `Fixes`, or `Resolves`, with `#<n>`, `twin-digital/opus#<n>`, or the URL of the issue of `twin-digital/opus`), with the latest `merged_at`. When no pull request closes the bug with a keyword, a bug closed as completed has the pull request with the latest `merged_at` that is at or before `closed_at`. An open bug, or a bug closed as not planned, with no closing pull request has no fix. Its pull request number is `source.issue.number`. A plan pull request names the bug and merges before the fix, so the earliest merge is wrong (bugs #1858 and #1985). Alternative: the `closed` event of the bug. Rejected: a bug closed as not planned has a `closed` event and no fix, and the event of a closed bug has no `commit_id` here.
 
 `fixCosts(bugs, changeUnits, now)` gives one entry for each bug: `hours` is `(merged_at - created_at)` in hours with one decimal, or `null` with no fix; `openHours` is `(now - created_at)` for an open bug with no fix, else `null`. `units` is the `weighted` value of the `--by change` row whose `key` is the bug number, rounded to 2 decimals, or 0. The units include each session and agent of the bug change after the bug opened, also after the merge (the archive, for example).
 
@@ -114,6 +114,7 @@ type Agent = { change: number; role: 'gate-runner' | 'fixer'; key: string; first
 type Rework = {
   bug: number
   change: number
+  start: string
   uiParts: number
   uiMinutes: number
   agents: (Agent & { minutes: number })[]
@@ -189,16 +190,16 @@ With no `ui-sweep.csv`, the output has empty lists, the tile `{ "state": "unknow
 
 All reads are read-only and idempotent. Two collectors at one time are safe: they write nothing.
 
-| Failure                                                     | Behavior                                                                                                                   | Recovery                                  |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `ui-sweep.csv` is missing                                   | Empty series, tile `unknown`, no error line                                                                                | The next sweep writes the file            |
-| A row is not complete (a sweep writes it now)               | `parseRows` gives empty cells; a row with no valid `time` is left out                                                      | The next read sees the full row           |
-| `gh` fails, times out (30 s), or is refused (rate limit)    | One `errors` line for each bug; the bug has no fix; no cache entry, so the next read tries again                           | Automatic at the next read                |
-| `WISHEM_NO_GITHUB` is set                                   | No `gh` process; one `errors` line for each bug                                                                            | None needed                               |
-| `token-log.mjs` fails, times out (120 s), or prints no JSON | One `errors` line; units are 0                                                                                             | Automatic at the next read                |
-| A receipt is not JSON                                       | One `errors` line; the receipt is left out                                                                                 | None needed                               |
-| A part log is missing                                       | `testsOfPart` gives the part id as the spec, which matches no window spec (a real part id such as `ui` is not a spec file) | None needed                               |
-| The timeline has more than 100 events                       | Only the first 100 are read; a fix in a later event is not found                                                           | Accepted: a bug of a sweep has few events |
+| Failure                                                     | Behavior                                                                                                    | Recovery                                  |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `ui-sweep.csv` is missing                                   | Empty series, tile `unknown`, no error line                                                                 | The next sweep writes the file            |
+| A row is not complete (a sweep writes it now)               | `parseRows` gives empty cells; a row with no valid `time` is left out                                       | The next read sees the full row           |
+| `gh` fails, times out (30 s), or is refused (rate limit)    | One `errors` line for each bug; the bug has no fix; no cache entry, so the next read tries again            | Automatic at the next read                |
+| `WISHEM_NO_GITHUB` is set                                   | No `gh` process; one `errors` line for each bug                                                             | None needed                               |
+| `token-log.mjs` fails, times out (120 s), or prints no JSON | One `errors` line; units are 0                                                                              | Automatic at the next read                |
+| A receipt is not JSON                                       | One `errors` line; the receipt is left out                                                                  | None needed                               |
+| A part log is missing                                       | `testsOfPart` gives the part id; the collector keeps only spec file paths, so the part id matches no window | None needed                               |
+| The timeline has more than 100 events                       | Only the first 100 are read; a fix in a later event is not found                                            | Accepted: a bug of a sweep has few events |
 
 ## Risks / Trade-offs
 
@@ -216,7 +217,7 @@ No package changes. `nodejs/wishem/docs/` is in no package. Each task adds one e
 
 ## Open Bug issues
 
-Bug #2117 (`ui-sweep` writes the part id, not the spec files, in `failing_specs` and in the bug body): fixed by this change (Task 3). No other open `Bug` issue touches `ui-sweep.mjs`, `token-log.mjs`, the receipts, or the Metrics tab (checked on 2026-12-12). #2114 (Task) holds the page wiring.
+Bug #2117 (`ui-sweep` writes the part id, not the spec files, in `failing_specs` and in the bug body): fixed by this change (Task 3), for a Playwright, vitest, or `node --test` log (the `test at <file>:<line>:<col>` lines). No other open `Bug` issue touches `ui-sweep.mjs`, `token-log.mjs`, the receipts, or the Metrics tab (checked on 2026-12-12). #2114 (Task) holds the page wiring.
 
 ## The test guide
 
@@ -232,7 +233,7 @@ Each result is the result after the change. `W` is the worktree of the change. R
 All tests use `node --test` and folders in `.superpowers/`. No test reads the real state folder, the transcripts, or GitHub.
 
 - `ui-run-metrics.test.mjs` uses `makeState` (D9) for each test that needs a state folder.
-- `ui-run-metrics.test.mjs`, pure functions: each scenario of the spec; a run row 15 days old; the rate rounding (1 of 3); `fixOf` with no cross-reference, with two merged pull requests (the earliest wins), with a merge before `created_at` (left out), and a closed bug with no merge; `partsOf` with a worktree with no number, a `passed` part, and a part of the bug change; `agentsOf` with events: a `gate-runner` (`#2058 gate re-run`), a `fixer` (`#1583 fixer: findings of the final review`), a re-review (`#2150 re-review of the fix`, left out), an implementer (left out), and an agent with no event (left out); `reworkOf` with an agent that starts before the window (minutes cut at the start), and with two open windows that hold the same part and the same agent (each counts one time, in the window with the earliest start); the tile in each state, with `not-filed`, and with an `error` row last.
+- `ui-run-metrics.test.mjs`, pure functions: each scenario of the spec; a run row 15 days old; the rate rounding (1 of 3); `fixOf` with no cross-reference, with a plan pull request and a fix pull request for one bug (the closing pull request wins), with two merged pull requests and no closing keyword (the latest wins), with a merge before `created_at` (left out), and a closed bug with no merge; `partsOf` with a worktree with no number, a `passed` part, and a part of the bug change; `agentsOf` with events: a `gate-runner` (`#2058 gate re-run`), a `fixer` (`#1583 fixer: findings of the final review`), a re-review (`#2150 re-review of the fix`, left out), an implementer (left out), and an agent with no event (left out); `reworkOf` with an agent that starts before the window (minutes cut at the start), and with two open windows that hold the same part and the same agent (each counts one time, in the window with the earliest start); the tile in each state, with `not-filed`, and with an `error` row last.
 - `ui-run-metrics.test.mjs`, the collector with an injected io: the cache (two `collect` calls within 10 minutes give one `gh` read of an open bug; an 11-minute gap gives two; a closed bug is read one time); a `gh` that throws, also with a timeout error (one `errors` line, the next `collect` reads again); a `token-log` that throws; a receipt that is not JSON; no window gives no `token-log` call.
 - `ui-run-metrics.test.mjs`, the command line: one test starts `node ui-run-metrics.mjs` on the fixture state of D9, with `WISHEM_NO_GITHUB=1` and the stub `token-log`. It checks the exit code and the JSON of step 1 of the test guide, and the usage error of step 2. The expected time of a process is less than 2 seconds. Each process has a limit of 30 seconds, the test has the option `{ timeout: 90_000 }`, and `t.after` kills the child.
 - `ui-sweep.test.mjs`: the exported `testsOfPart` on a real prefixed Playwright line (`@thrashplay/wishem-workbench-app:test:ui:   1) [tasks] › tests/tasks.motion.guide.spec.ts:83:1 › steps 2 to 7: ...` gives `tests/tasks.motion.guide.spec.ts`), a prefixed vitest `FAIL` line, a prefixed TAP `not ok` line, and a missing log.
