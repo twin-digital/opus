@@ -1,5 +1,5 @@
 import { PROBLEMS_ID, TASKS_ID, type ProblemsPart, type ProductProblem } from '@thrashplay/wishem-core'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { compareCodePoints } from '../components/problem-order.js'
 import type { PagePort } from './page-port.js'
 import { usePart } from './use-part.js'
@@ -23,12 +23,24 @@ export const joinProblems = (
   ]
 }
 
+const sameLists = (a: readonly (readonly ProductProblem[])[], b: readonly (readonly ProductProblem[])[]): boolean =>
+  a.length === b.length && a.every((list, index) => list === b[index])
+
 /**
- * The joined list of the port: the part `problems`, then the rows of the failed tasks of the part `tasks`.
- * It changes by identity only when one of the two parts changes.
+ * The joined list of the port: the part `problems`, the rows of the failed tasks of the part `tasks`, then each page
+ * list in order. It changes by identity only when the part, the part `tasks`, or one page list changes.
  */
-export const useProblems = (port: PagePort): readonly ProductProblem[] => {
+export const useProblems = (
+  port: PagePort,
+  pageLists: readonly (readonly ProductProblem[])[] = [],
+): readonly ProductProblem[] => {
   const part = usePart(port, PROBLEMS_ID) as ProblemsPart | undefined
   const tasks = usePart(port, TASKS_ID)
-  return useMemo(() => joinProblems(part, [workbenchTaskRows(tasks)]), [part, tasks])
+  const taskRows = useMemo(() => workbenchTaskRows(tasks), [tasks])
+  const stable = useRef(pageLists)
+  if (!sameLists(stable.current, pageLists)) {
+    stable.current = pageLists
+  }
+  const lists = stable.current
+  return useMemo(() => joinProblems(part, [taskRows, ...lists]), [part, taskRows, lists])
 }
