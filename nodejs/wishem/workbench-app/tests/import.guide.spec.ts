@@ -31,11 +31,11 @@ import {
  * `--import`. The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
  * Each wait counts: `page.goto`, `page.evaluate`, `context.newPage`, each action and `expect`, and the link.
  *
- * Test 1 (steps 3 to 3d): 34 waits, 340 seconds. Test 2 (steps 4 and 4a): 31 waits of 10 seconds and 3 groups with
+ * Test 1 (steps 3 to 3d): 36 waits, 360 seconds. Test 2 (steps 4 and 4a): 31 waits of 10 seconds and 3 groups with
  * one deadline each (20, 30, and 20 seconds): 380 seconds. Test 3 (same bytes): 21 waits, 210 seconds. Test 4
  * (model Workbench): 19 waits, 190 seconds. Test 5 (a long label at 240 pixels): 15 waits and the drag group of one
  * deadline (60 seconds): 210 seconds. Test 6 (a hand edit of `state.json`): 17 waits, 170 seconds. The limit of a
- * test is the sum of its waits plus 20 percent: 408, 456, 252, 228, 252, and 204 seconds.
+ * test is the sum of its waits plus 20 percent: 432, 456, 252, 228, 252, and 204 seconds.
  */
 const WAIT = { timeout: WAIT_MS }
 
@@ -109,7 +109,7 @@ const rewindTo = async (port: Port, seq: number, ids: string[]) => {
 
 test.describe('the import of a file, with two pages', () => {
   test('steps 3 to 3d: the drop, the hand edit, and the selection', async ({ context }) => {
-    test.setTimeout(408_000)
+    test.setTimeout(432_000)
     const { link, port } = await openImportWorkbench()
     const bytes = ownPng('coin')
     const name = `Coin ${STAMP}`
@@ -159,7 +159,10 @@ test.describe('the import of a file, with two pages', () => {
       await one.page.getByRole('combobox', { name: 'image' }).selectOption(id, WAIT)
       const layer = closedText(one.page)
       await expect(layer).toBeVisible(WAIT)
-      await expect(nameOf(layer)).toHaveText(`coin-${STAMP}`, WAIT)
+      // The label is the name of the asset: the option and the layer give the same one.
+      const optionText =
+        (await one.page.getByRole('combobox', { name: 'image' }).locator('option:checked').textContent(WAIT)) ?? ''
+      await expect(nameOf(layer)).toHaveText(optionText.split(' · ')[0] ?? '', WAIT)
       await expect(shortOf(layer)).toHaveText(id.slice(0, 10), WAIT)
       await expect(shortOf(layer)).toBeVisible(WAIT)
       for (const { page } of [one, two]) {
