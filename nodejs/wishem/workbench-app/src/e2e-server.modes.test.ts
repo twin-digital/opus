@@ -427,7 +427,7 @@ describe('e2e-server --tasks-fixture', () => {
   it.each([
     [
       ['--tasks', '--tasks-fixture', 'other'],
-      'e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, or motion',
+      'e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, motion, or run-asset',
     ],
     [['--tasks-fixture', 'tasks-milestone'], 'e2e-server: --tasks-fixture needs --tasks'],
   ])(
