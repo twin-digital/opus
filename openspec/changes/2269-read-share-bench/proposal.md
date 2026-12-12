@@ -13,10 +13,10 @@ Issue #2149 (a code map and part reads) starts only when the reads of scripts an
 
 - The time record of a wish gets the input tokens and the tool names of each turn, and the bytes of code of each successful read call. All new fields are optional, and the record stays version 1.
 - A new generator in `@thrashplay/wishem-agent` makes a large fixture game: 20 component types, 20 scripts and 20 views of about 150 lines each, 2 helper files, and 1 input map. Tests check its size and shape, and the code check of each file.
-- `bench:wish` gets the options `--fixture large` and `--adapter claude`. The real-model mode sends one fixed wish that changes one handler. The bench writes the time record, the share of the reads (model time and input tokens), and the bytes of code in the read results.
+- `bench:wish` gets the options `--fixture large` and `--adapter claude`. The real-model mode sends one fixed wish that changes one handler. The bench writes the time record, the share of the reads (model time and input tokens, for the turns that read and for the turns after a read), and the bytes of code in the read results.
 - A measurement note gives the share. The share goes on #1432 as the "no map" number of #2149.
-- Stop rule: a share of the model time under 20 % means that the lead agent asks the owner in a Question issue before #2149 starts.
-- Work by hand: `--keep` keeps the folder of the large game, so a person can open it in the workbench and change it by hand.
+- Stop rule: when both median time shares (the share of the turns that read, and the share of the turns after a read) are under 20 %, that the lead agent asks the owner in a Question issue before #2149 starts.
+- Work by hand: `--keep` keeps the folder of the large game, so a person can open it in the workbench and change it by hand. The bench also times 5 hand saves of `Trap` on the large game.
 
 ## Capabilities
 
@@ -29,7 +29,7 @@ None.
 - `wishem/agent/claude-adapter`: the `turn` event also holds the input tokens and the tool names of the turn.
 - `wishem/agent/tool-server`: the row of a successful read call holds the bytes of the code that it gives.
 - `wishem/agent/agent-subsystem`: the turn rows and the call rows of the time record hold the new fields.
-- `wishem/bench/wish-time-bench`: the large fixture, the real-model mode, and the share of the reads.
+- `wishem/bench/wish-time-bench`: the large fixture, the real-model mode, and the share of the reads. The requirements of the test fixture, the replay, and the hand save name the fixture `test`.
 
 ## Impact
 

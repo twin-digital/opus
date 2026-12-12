@@ -37,9 +37,10 @@ Definitions, applied to the turn rows and call rows of one time record:
 - The **model time** of turn k is `atMs(k) - ready(k)`, and not less than 0.
 - The **input tokens** of a turn are its `inputTokens`. A turn with no `inputTokens` counts as 0 for tokens, and the bench counts these turns.
 - **Time share** = sum of the model time of the reading turns / sum of the model time of all turns. **Token share** = the same with input tokens. "All turns" is the whole wish: the time after the last turn (the reply) is not a turn and is not in the share.
-- The median of the runs is the number for #1432. Stop rule: a median time share under 20 % means that the lead agent asks the owner in a Question issue before #2149 starts.
+- Turn k is an **after-read turn** when a `readScript` or `readView` call ends in `[atMs(k-1), atMs(k))`. **After-read time share** = model time of the after-read turns / all. **After-read token share** = sum over after-read turns of `max(0, inputTokens(k) - inputTokens(k-1))` / sum of `inputTokens` (`inputTokens(0)` is 0).
+- The medians of the runs of the four shares are the numbers for #1432. Stop rule: when BOTH median time shares (decide and after-read) are under 20 %, the lead agent asks the owner in a Question issue before #2149 starts.
 
-Reason: the issue names "the turns that read". The turn that calls a read and the turns after it carry the read text in their input tokens; the code bytes of D3 show that size apart from the share. Alternative: count the turn after each read. Rejected: it mixes the reads with the next decision of the model, and the issue does not name it.
+Reason: the issue names "the turns that read" (decide share). The read text enters the input of the next turns, and parallel reads make the reading turn short. The decide share alone is low by bias, so the after-read share measures the model work that the read text causes. The two shares bound the real share.
 
 ### D2: The stream and the record
 
@@ -70,16 +71,16 @@ Alternative: generalize `workbench-app/src/bench/wish-fixture.ts`. Rejected: the
 
 `bench-wish.ts` gets:
 
-- `--fixture test|large` (default `test`). `large` builds with `writeLargeGame`, replays `largeGameCalls()`, and has no hand saves (`saves: []`, no hand-save line).
-- `--adapter scripted|claude` (default `scripted`). `claude` passes no `agent` to `startWorkbench`, sends `LARGE_GAME_WISH` (`When a trap is reset, set its damage to 5, not 0.`) or, with the fixture `test`, the same text, and waits at most `CLAUDE_WISH_MS` (1,800,000 ms). A run fails when the end status is not `done` or `changes` is 0. A refused call does not fail a real-model run (the model can recover); the scripted run keeps the rule that a refused call fails it.
+- `--fixture test|large` (default `test`). `large` builds with `writeLargeGame`, replays `largeGameCalls()`, and times 5 hand saves of `Trap` (`largeGameHandSave(k)`) in the same way as the `test` fixture times `Score`.
+- `--adapter scripted|claude` (default `scripted`). `claude` passes no `agent` to `startWorkbench` (a test-only env `WISHEM_BENCH_CLAUDE_COMMAND`, a JSON array of strings, gives it as `claudeCommand`), sends `LARGE_GAME_WISH` (`When a trap is reset, set its damage to 5, not 0.`) or, with the fixture `test`, the same text, and waits at most `CLAUDE_WISH_MS` (1,800,000 ms). A run fails when the end status is not `done` or `changes` is 0. A refused call does not fail a real-model run (the model can recover); the scripted run keeps the rule that a refused call fails it.
 - `--small` with `--fixture large` is a wrong option.
-- After the runs, the bench prints the share line (D1) and the code-bytes line. The result file gets `fixture`, `adapter`, and for each run `share` (`readShare` output) and `codeBytes: { read, project }`. `project` is the sum of the UTF-8 bytes of the scripts (`*.ts` with no `.gen.`), views (`*.tsx`), and helper files of the fixture.
+- After the runs, the bench prints the share line (D1, the four medians) and the code-bytes line. The result file gets `fixture`, `adapter`, and for each run `share` (`readShare` output) and `codeBytes: { read, project }`. `project` is the sum of the UTF-8 bytes of the scripts (`*.ts` with no `.gen.`), views (`*.tsx`), and helper files of the fixture.
 
 `workbench-app/src/bench/read-share.ts` holds the pure function `readShare` (D1) and the median, so a unit test covers them with no process.
 
 ### D6: Work by hand and docs
 
-- With `--keep`, the bench prints the folder. A person can run the workbench on it (`pnpm start` with the folders of the README) and change the large game by hand, or send other wishes. The README section of `bench:wish` gives the new options, the share, and this use.
+- With `--keep`, the bench prints the folder `<at>`. A person starts the workbench on it with `pnpm --filter @thrashplay/wishem-workbench-app start --model <at>/model --product <at>/product --product-scripts <at>/product/scripts --product-views <at>/product/views`, changes the large game by hand, or sends other wishes. The hand saves of D5 time the work by hand on the large game. The README section of `bench:wish` gives the new options, the share, and this use.
 - `docs/measurements/read-share.md` (new) holds the run (date, commit, machine, `claude --version`, command), the table of the shares and bytes for each run and the median, what the numbers say, and the limits. `docs/README.md` names it in the `measurements/` line.
 
 ## Interfaces
@@ -127,6 +128,7 @@ export const LARGE_GAME_WISH = 'When a trap is reset, set its damage to 5, not 0
 export const largeGameFiles: () => FixtureFiles // paths under the fixture folder: product/model/..., product/scripts/..., product/views/...
 export const largeGameDefinitions: () => ComponentTypeDefinition[]
 export const largeGameAnswer: () => { name: 'Trap'; code: string }
+export const largeGameHandSave: (k: number) => string // `Trap` with `damage` 1000 + k in `time/advance`
 export const largeGameCalls: () => { tool: string; arguments: Record<string, unknown> }[]
 export const writeLargeGame: (folder: string) => Promise<void>
 ```
@@ -140,10 +142,14 @@ export interface ReadShare {
   turnsWithNoTokens: number
   modelMs: number
   readModelMs: number
+  afterReadModelMs: number
   inputTokens: number
   readInputTokens: number
+  afterReadInputTokens: number
   timeShare: number // 0 to 1
   tokenShare: number // 0 to 1; 0 when inputTokens is 0
+  afterReadTimeShare: number
+  afterReadTokenShare: number
 }
 export const readShare: (times: WishTimes) => ReadShare | undefined // undefined when the record has no turn
 export const readCodeBytes: (times: WishTimes) => number // sum of codeBytes of the call rows
@@ -161,6 +167,7 @@ bench-wish: readView: 20 calls, median 0 ms, max 0 ms, check median 0 ms
 bench-wish: writeScript: 1 calls, median 540 ms, max 540 ms, check median 530 ms
 bench-wish: totals: median total 1.2 s, tools 0.6 s, checks 0.5 s
 bench-wish: read share: no turns
+bench-wish: hand save: 5 saves, ...
 bench-wish: code bytes: read median 231400, project 236900
 bench-wish: result in .results/wish-tools-2026-12-13T10-02-11Z.json
 ```
@@ -171,7 +178,7 @@ A real-model run:
 $ pnpm --filter @thrashplay/wishem-workbench-app bench:wish --fixture large --adapter claude --runs 3
 bench-wish: run 1 of 3: done, 1 changes, 9 calls
 ...
-bench-wish: read share: median time 38.5 %, median input tokens 44.1 %, 3 runs, 0 turns with no tokens
+bench-wish: read share: median time 38.5 %, input tokens 44.1 %, after-read time 61.0 %, after-read input tokens 52.3 %, 3 runs, 0 turns with no tokens
 bench-wish: code bytes: read median 23100, project 236900
 ```
 
@@ -182,6 +189,7 @@ Errors: `bench-wish: the fixture huge is not test or large`, `bench-wish: the ad
 | Failure                                       | Behavior                                                                    | Recovery                                             |
 | --------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Claude command not installed or not logged in | The wish ends `failed`; the run fails with exit code 1 and the problem text | Log in (`claude auth login`), run again              |
+| Signal during a run                           | The bench closes the workbench, `play`, and the Claude child; exit code 1   | None needed                                          |
 | Usage limit of the Claude account             | The wish ends `failed` with `usage-limit`                                   | Run again after the time in the message              |
 | The model does not finish in 30 minutes       | The run fails: `no end of the wish in 1800000 ms`                           | Run again; report it in the note                     |
 | The model changes nothing (`changes` 0)       | The run fails                                                               | Run again; report the count of such runs in the note |
@@ -191,6 +199,7 @@ Each run uses a new folder, so a run is idempotent. A real-model run costs model
 
 ## Risks / Trade-offs
 
+- [The Purpose text of `wish-time-bench` says "with no real model"] → The Purpose text changes at archive (a delta cannot change it).
 - [The `atMs` of a turn is the time of its first stream line, not of its last] → The model time of a turn is the time to its first line. The note states this limit.
 - [One real wish can vary much from run to run] → 3 runs, median, and each run in the note.
 - [The model can read few files, because the wish names the component] → That is the "no map" behavior that #2149 compares with. The note gives the read bytes against the project bytes.
@@ -210,10 +219,11 @@ No migration. The record stays version 1; readers of older files see no new fiel
 
 Each result is the result after the change. `W` is the worktree of the change. Run from `$W`. The steps run no UI test and use no port of `docs/flow/ports.md`. Build first: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm build --filter '@thrashplay/wishem-workbench-app^...'`.
 
-1. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app bench:wish --fixture large --runs 1 --keep --out $W/.superpowers/tg-bench`. Result: `run 1 of 1: done, 1 changes, 41 calls`, `read share: no turns`, a code-bytes line, exit code 0. In the kept folder, the record file has 41 call rows, and each `readScript` and `readView` row has `codeBytes` more than 0.
+1. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app bench:wish --fixture large --runs 1 --keep --out $W/.superpowers/tg-bench`. Result: `run 1 of 1: done, 1 changes, 41 calls`, `read share: no turns`, `hand save: 5 saves ... 0 timeouts`, a code-bytes line, exit code 0. In the kept folder, the record file has 41 call rows, and each `readScript` and `readView` row has `codeBytes` more than 0.
 2. Run the command of step 1 with `--small`. Result: `bench-wish: --small works only with the fixture test`, exit code 2.
 3. Run `pnpm --filter @thrashplay/wishem-workbench-app bench:wish --runs 1 --small`. Result: the lines of the `test` fixture as before, with 2 hand saves.
-4. Real model (needs a Claude login; not in CI): run `pnpm --filter @thrashplay/wishem-workbench-app bench:wish --fixture large --adapter claude --runs 1`. Result: `done`, at least 1 change, a `read share: median time ...` line, and the `Trap` script of the kept folder sets `damage` to 5 in `trap-reset`.
+4. Real model (needs a Claude login; not in CI): run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app bench:wish --fixture large --adapter claude --runs 1 --keep --out $W/.superpowers/tg-claude`. Result: `done`, at least 1 change, a `read share: median time ...` line. Read `<fixture at>/product/scripts/Trap.ts`: it sets `damage` to 5 in `trap-reset`.
+5. Work by hand: start the workbench on the kept folder `<at>` of step 4 with the command of D6. Edit `<at>/product/scripts/Trap.ts` by hand: `damage` 7 in `trap-reset`. Result: the workbench prints no check problem, the part `product-code` holds the new text, and `play` runs the new handler (a `trap-reset` input sets `damage` to 7).
 
 ## Tests and fixtures
 
@@ -221,6 +231,6 @@ Each result is the result after the change. `W` is the worktree of the change. R
 - `agent/src/runner/attach.test.ts`: a fake adapter that sends two `turn` events of one ID: one row, `inputTokens` of the last event, `tools` appended.
 - `agent/src/runner/times.test.ts`: `wishTimes` copies `inputTokens`, `tools`, and `codeBytes`.
 - `agent/src/tool-server.times.test.ts`: a read of a script with the code `const a = 'é'\n` gives `codeBytes` 16; a refused read and a write give none.
-- `agent/src/fixtures/large-game.test.ts` (new): counts, line ranges, sidecars, helpers, input map, two builds equal, `largeGameCalls()` (41 calls), and `checkCode` of each script and view with a real checker, and `inputMapProblems` of the input map is empty. The folder is `agent/.large-game-test/<pid>` (the checker finds the packages of the package); add `.large-game-test/` to `agent/.gitignore`. Use one checker for the file and a test timeout of 300 s; the file runs alone if it is above 150 s.
+- `agent/src/fixtures/large-game.test.ts` (new): counts, line ranges, sidecars, helpers, input map, two builds equal, `largeGameCalls()` (41 calls), and `checkCode` of each script and view with a real checker, and `inputMapProblems` of the input map is empty. The folder is `agent/.large-game-test/<pid>` (the checker finds the packages of the package); add `.large-game-test/` to `agent/.gitignore`, and remove the folder in `afterAll` on a pass and on a failure. Use one checker for the file. Measure the time of the file; the test timeout is at least 3 times it, each wait limit is at least 3 times its wait and less than the test timeout, and the job through `heavy.mjs` is below 150 s or the file is split.
 - `workbench-app/src/bench/read-share.test.ts` (new): the scenario numbers of the spec, a turn with no tokens, calls that end after the next turn, the median.
-- `workbench-app/src/bench-wish.test.ts`: the three new option errors (exit code 2 and the line). One run with `--fixture large --runs 1 --keep`: exit code 0, `41 calls`, the record has `codeBytes` on the read rows, and the result file has `fixture: "large"`. No test runs the Claude adapter.
+- `workbench-app/src/bench-wish.test.ts`: the three new option errors (exit code 2 and the line). One run with `--fixture large --runs 1 --keep`: exit code 0, `41 calls`, 5 hand saves, the record has `codeBytes` on the read rows, the result file has `fixture: "large"`, and `untilNoProcess(folder)` is empty at the end. Cases of `--adapter claude --fixture large --runs 1` with `WISHEM_BENCH_CLAUDE_COMMAND` set to the fake command of `agent/tests/fake-claude.mjs` (script as in `start.agent.guide.test.ts`): (a) the fake exits as not logged in: exit code 1 and the line of the spec; (b) the fake streams 2 assistant lines with `usage` that call `mcp__wishem__readScript`, then `writeScript` of `Trap`: exit code 0 and a `read share: median time ...` line with the numbers that the test computes from the fake lines; (c) the fake makes one refused call: the run still passes. A signal case with `--fixture large --adapter claude`, the fake with `hold`, and `WISHEM_BENCH_HOLD=wish` (a second hold point, after the wish is sent and before its end): SIGTERM and SIGINT give exit code 1, `untilNoProcess(folder)` is empty, and the fake process (the Claude child) is gone. Each case has an expected time that a measured run gives (a constant in the file). Each wait limit is at least 3 times it and less than the test timeout. The limits `EXIT_MS` and `TEST_MS` of the file are checked against the large run. Each case ends with `untilNoProcess(folder)`.
