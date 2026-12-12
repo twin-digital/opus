@@ -342,7 +342,7 @@ Open the page address that the command prints. The automated test is `workbench-
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide -- --grep "type-panel|product"`
 
-Result: the screenshots of the groups `type-panel` and `product` in light and dark match the baselines, and the axe checks pass. A person runs `pnpm --filter @thrashplay/wishem-workbench-app style-guide` and sees the specimens of the catalog spec.
+Result: `8 passed`: the axe checks of the groups `type-panel` and `product` in light and dark pass, and 4 other tests of the groups pass. A run with no `CI` variable compares no screenshot; the pull request checks compare the screenshots of both groups against the baselines. A person runs `pnpm --filter @thrashplay/wishem-workbench-app style-guide` and sees the specimens of the catalog spec.
 
 ## Risks / Trade-offs
 
