@@ -841,6 +841,20 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
     })
 
+    test(`${id}: the specimens of the asset list filter show the matched option, the count, and the message`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const filtered = specimen(page, id, 'Asset list, filter')
+      await expect(filtered.getByRole('searchbox', { name: 'Filter assets' })).toHaveValue('ring.png')
+      await expect(filtered.getByRole('option')).toHaveCount(1)
+      await expect(filtered.locator('[data-asset-label]')).toHaveText('Image')
+      await expect(filtered.locator('[data-assets-header]')).toHaveText('Assets1 of 3')
+      const none = specimen(page, id, 'Asset list, filter, no match')
+      await expect(none.getByText('No asset matches the filter.')).toBeVisible()
+      await expect(none.getByRole('option')).toHaveCount(0)
+    })
+
     test(`${id}: the selected asset option has the accent bar, and the forced focus shows a ring on a different option`, async ({
       page,
     }) => {
