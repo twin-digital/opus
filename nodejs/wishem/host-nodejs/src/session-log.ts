@@ -2,7 +2,23 @@ import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 export type ActionKind =
-  'wish' | 'generation' | 'regeneration' | 'import' | 'asset-change' | 'select' | 'undo' | 'error'
+  | 'wish'
+  | 'generation'
+  | 'regeneration'
+  | 'import'
+  | 'asset-change'
+  | 'select'
+  | 'picture'
+  | 'image-call'
+  | 'undo'
+  | 'error'
+
+/**
+ * Who made a change: the in-app agent, a script, a task, the page, the storage of the product folder, or an unknown source.
+ */
+export type ChangeSource = 'agent' | 'script' | 'task' | 'page' | 'storage' | 'unknown'
+
+export const CHANGE_SOURCES: readonly ChangeSource[] = ['agent', 'script', 'task', 'page', 'storage', 'unknown']
 
 export const ACTION_KINDS: readonly ActionKind[] = [
   'wish',
@@ -11,6 +27,8 @@ export const ACTION_KINDS: readonly ActionKind[] = [
   'import',
   'asset-change',
   'select',
+  'picture',
+  'image-call',
   'undo',
   'error',
 ]
@@ -27,8 +45,19 @@ export type Action =
   | { kind: 'undo'; seq: number }
   | { kind: 'generation' | 'regeneration'; seq: number; generator: string; images: number }
   | { kind: 'import'; seq: number; asset: string }
-  | { kind: 'asset-change'; seq: number; asset: string; input: string }
+  | { kind: 'asset-change'; seq: number; asset: string; input: string; by?: ChangeSource }
   | { kind: 'select'; seq: number; asset: string }
+  | {
+      kind: 'picture'
+      seq: number
+      store: 'workbench' | 'product'
+      asset: string
+      hash: string
+      by: ChangeSource
+      wish?: string
+      from?: string
+    }
+  | { kind: 'image-call'; wish: string; tool: string; hash: string }
   | { kind: 'error'; text: string }
 
 export type ActionLine = Action & { at: string }
@@ -39,6 +68,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isSource = (value: unknown): value is ChangeSource => CHANGE_SOURCES.includes(value as ChangeSource)
 
 const parseAction = (value: Record<string, unknown>): Action | undefined => {
   const { kind, seq } = value
@@ -61,8 +91,38 @@ const parseAction = (value: Record<string, unknown>): Action | undefined => {
     case 'select':
       return isNumber(seq) && isString(value.asset) ? { kind, seq, asset: value.asset } : undefined
     case 'asset-change':
-      return isNumber(seq) && isString(value.asset) && isString(value.input) ?
-          { kind, seq, asset: value.asset, input: value.input }
+      if (!isNumber(seq) || !isString(value.asset) || !isString(value.input)) {
+        return undefined
+      }
+      if (value.by === undefined) {
+        return { kind, seq, asset: value.asset, input: value.input }
+      }
+      return isSource(value.by) ? { kind, seq, asset: value.asset, input: value.input, by: value.by } : undefined
+    case 'picture':
+      if (
+        !isNumber(seq) ||
+        (value.store !== 'workbench' && value.store !== 'product') ||
+        !isString(value.asset) ||
+        !isString(value.hash) ||
+        !isSource(value.by) ||
+        (value.wish !== undefined && !isString(value.wish)) ||
+        (value.from !== undefined && !isString(value.from))
+      ) {
+        return undefined
+      }
+      return {
+        kind,
+        seq,
+        store: value.store,
+        asset: value.asset,
+        hash: value.hash,
+        by: value.by,
+        ...(value.wish === undefined ? {} : { wish: value.wish }),
+        ...(value.from === undefined ? {} : { from: value.from }),
+      }
+    case 'image-call':
+      return isString(value.wish) && isString(value.tool) && isString(value.hash) ?
+          { kind, wish: value.wish, tool: value.tool, hash: value.hash }
         : undefined
     default:
       return undefined
@@ -188,6 +248,14 @@ export interface SessionSummary {
   file: string
   counts: Record<ActionKind, number>
   images: { generation: number; regeneration: number }
+  /**
+   * The count of the `picture` lines for each source.
+   */
+  pictures: Record<ChangeSource, number>
+  /**
+   * The image calls of the in-app agent for each wish, in order of the first line of the wish.
+   */
+  wishes: readonly { wish: string; imageCalls: readonly { tool: string; hash: string; at: string }[] }[]
   first?: string
   last?: string
   durationMs: number
@@ -201,6 +269,8 @@ export interface SessionSummary {
 export const summarizeSession = (file: string, text: string): SessionSummary => {
   const counts = Object.fromEntries(ACTION_KINDS.map((kind) => [kind, 0])) as Record<ActionKind, number>
   const images = { generation: 0, regeneration: 0 }
+  const pictures = Object.fromEntries(CHANGE_SOURCES.map((source) => [source, 0])) as Record<ChangeSource, number>
+  const wishes = new Map<string, { tool: string; hash: string; at: string }[]>()
   const errors: { at: string; text: string }[] = []
   let session = path.basename(file, '.jsonl')
   let first: string | undefined
@@ -223,6 +293,17 @@ export const summarizeSession = (file: string, text: string): SessionSummary => 
     if (line.kind === 'generation' || line.kind === 'regeneration') {
       images[line.kind] += line.images
     }
+    if (line.kind === 'picture') {
+      pictures[line.by] += 1
+    }
+    if (line.kind === 'wish' && line.wish !== undefined && !wishes.has(line.wish)) {
+      wishes.set(line.wish, [])
+    }
+    if (line.kind === 'image-call') {
+      const calls = wishes.get(line.wish) ?? []
+      calls.push({ tool: line.tool, hash: line.hash, at: line.at })
+      wishes.set(line.wish, calls)
+    }
     if (line.kind === 'error') {
       errors.push({ at: line.at, text: line.text })
     }
@@ -235,6 +316,8 @@ export const summarizeSession = (file: string, text: string): SessionSummary => 
     file,
     counts,
     images,
+    pictures,
+    wishes: [...wishes].map(([wish, imageCalls]) => ({ wish, imageCalls })),
     ...(first === undefined ? {} : { first }),
     ...(last === undefined ? {} : { last }),
     durationMs,
@@ -267,8 +350,18 @@ const imageNote = (count: number): string => `   (${String(count)} ${count === 1
 export const formatSummary = (summary: SessionSummary): string => {
   const rows = ACTION_KINDS.map((kind) => {
     const note = kind === 'generation' || kind === 'regeneration' ? imageNote(summary.images[kind]) : ''
-    return `${kind.padEnd(15)}${String(summary.counts[kind])}${note}`
+    const pictures =
+      kind === 'picture' && summary.counts.picture > 0 ?
+        `   (${CHANGE_SOURCES.filter((source) => summary.pictures[source] > 0)
+          .map((source) => `${source} ${String(summary.pictures[source])}`)
+          .join(', ')})`
+      : ''
+    return `${kind.padEnd(15)}${String(summary.counts[kind])}${note}${pictures}`
   })
+  const wishes = summary.wishes.map(
+    ({ wish, imageCalls }) =>
+      `wish ${wish}: ${String(imageCalls.length)} image ${imageCalls.length === 1 ? 'call' : 'calls'}`,
+  )
   const range =
     summary.first === undefined || summary.last === undefined ?
       ''
@@ -281,6 +374,7 @@ export const formatSummary = (summary: SessionSummary): string => {
     `wishem: session ${summary.session}`,
     `file: ${summary.file}`,
     ...rows,
+    ...wishes,
     `time: ${formatDuration(summary.durationMs)}${range}`,
     ...errors,
   ].join('\n')

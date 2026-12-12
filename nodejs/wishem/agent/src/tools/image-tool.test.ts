@@ -141,6 +141,32 @@ describe('putImage with pixels', () => {
   })
 })
 
+describe('putImage and the image call', () => {
+  it('reports the wish, the tool, and the hash of a kept image', async () => {
+    const { writer } = fakeWriter()
+    const calls: unknown[] = []
+    const context = await contextWith(writer, {
+      onImageCall: (call) => {
+        calls.push(call)
+      },
+    })
+    values(await putImage(context, { target: 'product', pixels: PIXELS }))
+    expect(calls).toEqual([{ wish: context.wish, tool: 'putImage', hash: HASH }])
+  })
+
+  it('reports no call for a refused image', async () => {
+    const { writer } = fakeWriter()
+    const calls: unknown[] = []
+    const context = await contextWith(writer, {
+      onImageCall: (call) => {
+        calls.push(call)
+      },
+    })
+    refusal(await putImage(context, { target: 'product' }))
+    expect(calls).toEqual([])
+  })
+})
+
 describe('putImage with svg', () => {
   it('gives the UTF-8 bytes of the text to put with the media type image/svg+xml', async () => {
     const { calls, writer } = fakeWriter()

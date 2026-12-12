@@ -131,6 +131,12 @@ export const UI_MAP = [
   },
   {
     package: APP,
+    name: 'list-filter',
+    sources: [`${APP_FIXTURES}/list-filter/`],
+    specs: ['tests/list-filter.guide.spec.ts'],
+  },
+  {
+    package: APP,
     name: 'asset-list',
     sources: [`${APP_FIXTURES}/asset-list/`],
     specs: [
