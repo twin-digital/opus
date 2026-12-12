@@ -1,11 +1,26 @@
 // Usage: node --test lead-slot-hook.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { briefHead } from './brief-head.mjs'
 import { fresh, run } from './control-fixture.mjs'
-import { decide, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } from './lead-slot-hook.mjs'
+
+// The drain files come from this state folder; each `hook` call takes its own `deps.state`.
+const DRAIN_STATE = resolve(mkdtempSync(join('.superpowers', 'drain-hook-test-')))
+mkdirSync(join(DRAIN_STATE, 'control'), { recursive: true })
+process.env.WISHEM_STATE_DIR = DRAIN_STATE
+process.env.WISHEM_PROJECTS_DIR = join(DRAIN_STATE, 'projects')
+const PROC = resolve(mkdtempSync(join(DRAIN_STATE, 'proc-')))
+process.env.WISHEM_PROC_DIR = PROC
+const { decide, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } =
+  await import('./lead-slot-hook.mjs')
+const drainLib = await import('./drain-lib.mjs')
+const { drainCard } = await import('./drain-status.mjs')
+
+test('the drain tests write no transcript outside the test state folder', () => {
+  assert.ok(drainLib.transcriptFile('S1').startsWith(`${DRAIN_STATE}/`), drainLib.transcriptFile('S1'))
+})
 
 const NOW = new Date('2026-12-11T09:00:00.000Z')
 const lib =
@@ -392,4 +407,92 @@ test('hook: a stop after a block with no free slot reads no file and writes no r
   assert.equal(await hook(ACTIVE, later(state, { lib: full })), null)
   assert.equal(read(state, 'lead-stops.csv'), '')
   assert.equal(read(state, 'control/hook-errors.log'), '')
+})
+
+// --- the drain step (D7) ---
+const startDrain = (extra = {}) => {
+  mkdirSync(join(PROC, '100'), { recursive: true })
+  const rest = Array.from({ length: 19 }, (_, i) => (i === 17 ? '5000' : '0'))
+  writeFileSync(join(PROC, '100', 'stat'), `100 (claude) S 1 ${rest.join(' ')} 0 0\n`)
+  drainLib.writeDrain({
+    session: 'S1',
+    since: '2026-12-12T10:00:00Z',
+    until: '2999-01-01T00:00:00Z',
+    by: 'owner',
+    ...extra,
+  })
+  writeFileSync(drainLib.LEAD_PIDS_FILE, JSON.stringify({ S1: { pid: 100, started: '5000', at: 'x' } }))
+  const transcript = drainLib.transcriptFile('S1')
+  mkdirSync(join(transcript, '..'), { recursive: true })
+  writeFileSync(transcript, '{}\n')
+}
+const stopDrain = () => drainLib.writeDrain(null)
+
+test('drain: the first stop of the drain session blocks with the card and sets cardGiven; the second passes', async () => {
+  const state = fresh()
+  startDrain()
+  try {
+    const first = await hook({ session_id: 'S1' }, deps(state))
+    assert.equal(first.decision, 'block')
+    assert.equal(first.reason, drainCard())
+    assert.ok(drainLib.readDrain().cardGiven)
+    assert.equal(await hook({ session_id: 'S1', stop_hook_active: true }, deps(state)), null)
+    assert.equal(await hook({ session_id: 'S1' }, deps(state)), null)
+  } finally {
+    stopDrain()
+  }
+})
+
+test('drain: after drain end the stop of the outgoing session passes with no card, no block, and no row', async () => {
+  const state = fresh()
+  startDrain({ cardGiven: 'x' })
+  const done = join(DRAIN_STATE, 'control', 'drain-done')
+  mkdirSync(done, { recursive: true })
+  renameSync(drainLib.DRAIN_FILE, join(done, '2026-12-12T10:00:00Z.json'))
+  try {
+    assert.equal(await hook({ session_id: 'S1' }, deps(state)), null)
+    assert.equal(read(state, 'lead-stops.csv'), '')
+    const other = await hook({ session_id: 'S2' }, deps(state))
+    assert.ok(other.reason.startsWith('2 implementation slot(s) are free'))
+  } finally {
+    rmSync(done, { recursive: true, force: true })
+  }
+})
+
+test('drain: no row in lead-stops.csv and no fault row', async () => {
+  const state = fresh()
+  startDrain()
+  try {
+    await hook({ session_id: 'S1' }, deps(state))
+    await hook({ session_id: 'S1' }, deps(state))
+    assert.equal(read(state, 'lead-stops.csv'), '')
+    assert.equal(read(state, 'hook-faults.csv'), '')
+  } finally {
+    stopDrain()
+  }
+})
+
+test('drain: a different session acts as before', async () => {
+  const state = fresh()
+  startDrain()
+  try {
+    const out = await hook({ session_id: 'S2' }, deps(state))
+    assert.ok(out.reason.startsWith('2 implementation slot(s) are free'))
+    assert.match(read(state, 'lead-stops.csv'), /blocked,2,0,2\n$/)
+    assert.equal(drainLib.readDrain().cardGiven, undefined)
+  } finally {
+    stopDrain()
+  }
+})
+
+test('drain: a drain that does not apply (dead process) leaves the stop as before', async () => {
+  const state = fresh()
+  startDrain()
+  writeFileSync(drainLib.LEAD_PIDS_FILE, JSON.stringify({}))
+  try {
+    const out = await hook({ session_id: 'S1' }, deps(state))
+    assert.ok(out.reason.startsWith('2 implementation slot(s) are free'))
+  } finally {
+    stopDrain()
+  }
 })
