@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { importPlugin } from '../scripts/import-bytes.js'
 import {
   importHeaders,
+  jpegHeader,
   pngHeader,
+  webpHeader,
   send,
   startImportServer,
   type ImportServer,
@@ -18,6 +20,8 @@ import {
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 5000 })
 
 const PNG = pngHeader(2, 2)
+const TYPES_TEXT = 'Use Content-Type image/png, image/jpeg, or image/webp'
+const WRONG_BODY = 'The body is not an image of the type of the request'
 
 let server: ImportServer | undefined
 const start = async (options?: ImportServerOptions) => {
@@ -97,19 +101,15 @@ describe('the import route: the rows of the checks', () => {
     }
   })
 
-  it('3: needs exactly image/png, with no parameter and no case difference', async () => {
+  it('3: needs an import type, with no parameter and no case difference', async () => {
     await start()
-    for (const type of ['image/png; charset=binary', 'Image/PNG', 'text/plain', 'image/jpeg']) {
+    for (const type of ['image/png; charset=binary', 'image/jpeg; q=1', 'Image/PNG', 'text/plain', 'image/gif']) {
       const response = await post(undefined, { headers: importHeaders({ 'Content-Type': type }) })
-      await refused(response, 415, 'Use Content-Type image/png')
+      await refused(response, 415, TYPES_TEXT)
     }
     const headers = importHeaders()
     delete headers['Content-Type']
-    await refused(
-      await post(undefined, { headers, body: undefined, method: 'POST' }),
-      415,
-      'Use Content-Type image/png',
-    )
+    await refused(await post(undefined, { headers, body: undefined, method: 'POST' }), 415, TYPES_TEXT)
   })
 
   it('4: needs a name of 1 to 255 units with no control character', async () => {
@@ -176,7 +176,7 @@ describe('the import route: the body', () => {
     const response = await post(undefined, { body: pngHeader(width, height) })
     expect(response.status).toBe(status)
     if (status === 415) {
-      expect(await json(response)).toEqual({ error: 'The body is not a PNG image' })
+      expect(await json(response)).toEqual({ error: WRONG_BODY })
       expect(server?.puts).toEqual([])
     }
   })
@@ -185,10 +185,10 @@ describe('the import route: the body', () => {
     await start()
     const body = pngHeader(2, 2)
     body[0] = 0
-    await refused(await post(undefined, { body }), 415, 'The body is not a PNG image')
+    await refused(await post(undefined, { body }), 415, WRONG_BODY)
   })
 
-  it('10: refuses an SVG, a JPEG, a text, and no byte with 415', async () => {
+  it('10: refuses an SVG, a JPEG, a text, and no byte with image/png with 415', async () => {
     await start()
     const bodies = [
       new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"></svg>'),
@@ -197,7 +197,52 @@ describe('the import route: the body', () => {
       new Uint8Array(0),
     ]
     for (const body of bodies) {
-      await refused(await post(undefined, { body }), 415, 'The body is not a PNG image')
+      await refused(await post(undefined, { body }), 415, WRONG_BODY)
+    }
+  })
+})
+
+describe('the import route: a JPEG body and a WebP body', () => {
+  const postAs = (type: string, body: Uint8Array<ArrayBuffer>, name = 'x') =>
+    post(`/import?name=${name}`, { headers: importHeaders({ 'Content-Type': type }), body })
+
+  it('10: gives 200 for a JPEG with image/jpeg and a WebP with image/webp', async () => {
+    await start()
+    expect((await postAs('image/jpeg', jpegHeader(8, 8), 'gold.jpg')).status).toBe(200)
+    expect((await postAs('image/webp', webpHeader(8, 8), 'gold.webp')).status).toBe(200)
+    expect(server?.puts.map((put) => put.options?.name)).toEqual(['gold', 'gold'])
+  })
+
+  it('10: refuses a body of a different type than the request with 415', async () => {
+    await start()
+    const cases: [string, Uint8Array<ArrayBuffer>][] = [
+      ['image/png', jpegHeader(8, 8)],
+      ['image/jpeg', PNG],
+      ['image/jpeg', webpHeader(8, 8)],
+      ['image/webp', PNG],
+      ['image/webp', jpegHeader(8, 8)],
+      ['image/jpeg', new Uint8Array(0)],
+    ]
+    for (const [type, body] of cases) {
+      await refused(await postAs(type, body), 415, WRONG_BODY)
+    }
+  })
+
+  it.each([
+    ['0 wide', 0, 1, 415],
+    ['16384 wide', 16384, 1, 200],
+    ['16385 wide', 16385, 1, 415],
+    ['0 high', 1, 0, 415],
+    ['8192 by 8192', 8192, 8192, 200],
+    ['8193 by 8192', 8193, 8192, 415],
+    ['16384 by 16384', 16384, 16384, 415],
+  ])('10: a JPEG header %s gives %i', async (_name, width, height, status) => {
+    await start()
+    const response = await postAs('image/jpeg', jpegHeader(width, height))
+    expect(response.status).toBe(status)
+    if (status === 415) {
+      expect(await json(response)).toEqual({ error: WRONG_BODY })
+      expect(server?.puts).toEqual([])
     }
   })
 })
@@ -208,7 +253,13 @@ describe('the import route: the name that put gets', () => {
     ['../../x/../Gold Ring.png', 'Gold Ring'],
     ['C:\\x\\Gold Ring.PNG', 'Gold Ring'],
     ['ring.png.png', 'ring.png'],
-    ['ring.jpg', 'ring.jpg'],
+    ['gold.JPEG', 'gold'],
+    ['gold.webp.jpg', 'gold.webp'],
+    ['gold.jpg', 'gold'],
+    ['gold.Webp', 'gold'],
+    ['gold.gif', 'gold.gif'],
+    ['.jpg', undefined],
+    ['.webp', undefined],
     ['.png', undefined],
     ['x/', undefined],
   ])('%s gives %s', async (name, stem) => {

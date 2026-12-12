@@ -27,20 +27,24 @@ const tick = () => new Promise<void>((resolve) => setImmediate(resolve))
 /**
  * A queue whose uploads and `add-asset` calls the test holds and settles.
  */
-const setup = (precheck: () => string | undefined = () => undefined) => {
+const setup = (
+  precheck: () => string | undefined = () => undefined,
+  classify: ImportQueueOptions['classify'] = () => Promise.resolve({ ok: true, mediaType: 'image/png' }),
+) => {
   const states: ImportState[] = []
-  const uploads: { name: string; signal: AbortSignal; held: Deferred<UploadResult> }[] = []
-  const adds: { hash: string; held: Deferred<AddResult> }[] = []
+  const uploads: { name: string; mediaType: string; signal: AbortSignal; held: Deferred<UploadResult> }[] = []
+  const adds: { hash: string; mediaType: string; held: Deferred<AddResult> }[] = []
   const queue = createImportQueue({
     precheck,
-    upload: (file, signal) => {
+    classify,
+    upload: (file, mediaType, signal) => {
       const held = deferred<UploadResult>()
-      uploads.push({ name: file.name, signal, held })
+      uploads.push({ name: file.name, mediaType, signal, held })
       return held.promise
     },
-    addAsset: (hash) => {
+    addAsset: (hash, mediaType) => {
       const held = deferred<AddResult>()
-      adds.push({ hash, held })
+      adds.push({ hash, mediaType, held })
       return held.promise
     },
     onState: (state) => states.push(state),
@@ -51,6 +55,7 @@ const setup = (precheck: () => string | undefined = () => undefined) => {
    * Finishes the upload and the `add-asset` of the file that runs.
    */
   const finish = async (n: number, add: AddResult = { ok: true }) => {
+    await tick()
     const upload = uploads[n]
     upload.held.resolve({ ok: true, hash: HASH(n) })
     await tick()
@@ -64,6 +69,7 @@ describe('createImportQueue', () => {
   it('runs one file at a time, in order', async () => {
     const t = setup()
     t.queue.add([png('a.png'), png('b.png')])
+    await tick()
     expect(t.uploads.map((u) => u.name)).toEqual(['a.png'])
     expect(t.names()).toEqual(['a.png:importing', 'b.png:waiting'])
     await t.finish(0)
@@ -100,6 +106,7 @@ describe('createImportQueue', () => {
     const t = setup()
     t.queue.add([png('a.png')])
     t.queue.add([png('b.png')])
+    await tick()
     expect(t.names()).toEqual(['a.png:importing', 'b.png:waiting'])
     t.queue.add(Array.from({ length: 19 }, (_v, i) => png(`${String(i)}.png`)))
     expect(t.last().results).toHaveLength(20)
@@ -111,6 +118,7 @@ describe('createImportQueue', () => {
   it('goes on with a correct file after a failed file', async () => {
     const t = setup()
     t.queue.add([png('a.png'), png('b.png')])
+    await tick()
     t.uploads[0]?.held.resolve({ ok: false, text: 'The file name cannot be used.' })
     await tick()
     expect(t.names()).toEqual(['a.png:failed', 'b.png:importing'])
@@ -119,11 +127,19 @@ describe('createImportQueue', () => {
     expect(t.names()).toEqual(['a.png:failed', 'b.png:imported'])
   })
 
-  it('fails a file that is not a PNG with no upload', async () => {
-    const t = setup()
+  it('fails a file that classify refuses, with no upload', async () => {
+    const t = setup(
+      () => undefined,
+      (file) =>
+        Promise.resolve(
+          file.name === 'notes.txt' ?
+            { ok: false, text: 'The product imports only image/png files.' }
+          : { ok: true, mediaType: 'image/png' },
+        ),
+    )
     t.queue.add([new File(['x'], 'notes.txt', { type: 'text/plain' }), png('a.png')])
     await tick()
-    expect(t.last().results[0]).toMatchObject({ state: 'failed', text: 'Only a PNG file can be imported.' })
+    expect(t.last().results[0]).toMatchObject({ state: 'failed', text: 'The product imports only image/png files.' })
     expect(t.uploads.map((u) => u.name)).toEqual(['a.png'])
     await t.finish(0)
     expect(t.names()).toEqual(['notes.txt:failed', 'a.png:imported'])
@@ -141,6 +157,53 @@ describe('createImportQueue', () => {
     expect(t.last().running).toBe(false)
   })
 
+  it('calls classify after precheck, and passes the media type to upload and addAsset', async () => {
+    const order: string[] = []
+    const t = setup(
+      () => {
+        order.push('precheck')
+        return undefined
+      },
+      () => {
+        order.push('classify')
+        return Promise.resolve({ ok: true, mediaType: 'image/webp' })
+      },
+    )
+    t.queue.add([png('a.png')])
+    await t.finish(0)
+    expect(order).toEqual(['precheck', 'classify'])
+    expect(t.uploads[0]?.mediaType).toBe('image/webp')
+    expect(t.adds[0]?.mediaType).toBe('image/webp')
+  })
+
+  it('does not call classify for a file that precheck or fileProblem refuses', async () => {
+    let calls = 0
+    const classify: ImportQueueOptions['classify'] = () => {
+      calls++
+      return Promise.resolve({ ok: true, mediaType: 'image/png' })
+    }
+    const refused = setup(() => 'No.', classify)
+    refused.queue.add([png('a.png')])
+    await tick()
+    const empty = setup(() => undefined, classify)
+    empty.queue.add([new File([], 'e.png')])
+    await tick()
+    expect(calls).toBe(0)
+    expect(empty.last().results[0]?.text).toBe('The file is empty.')
+  })
+
+  it('gives the general text when classify rejects, and runs the next file', async () => {
+    let n = 0
+    const t = setup(
+      () => undefined,
+      () => (n++ === 0 ? Promise.reject(new Error('boom')) : Promise.resolve({ ok: true, mediaType: 'image/png' })),
+    )
+    t.queue.add([png('a.png'), png('b.png')])
+    await tick()
+    expect(t.names()).toEqual(['a.png:failed', 'b.png:importing'])
+    expect(t.last().results[0]?.text).toBe('The workbench did not import the file.')
+  })
+
   it('reads the precheck at the time of each file', async () => {
     const given: { text?: string } = {}
     const t = setup(() => given.text)
@@ -155,6 +218,7 @@ describe('createImportQueue', () => {
     const states: ImportState[] = []
     const queue = createImportQueue({
       precheck: () => undefined,
+      classify: () => Promise.resolve({ ok: true, mediaType: 'image/png' }),
       upload: (file) => {
         if (file.name === 'a.png') {
           throw new Error('boom')
@@ -176,6 +240,7 @@ describe('createImportQueue', () => {
   it('gives the general text when addAsset rejects, and runs the next file', async () => {
     const t = setup()
     t.queue.add([png('a.png'), png('b.png')])
+    await tick()
     t.uploads[0]?.held.resolve({ ok: true, hash: HASH(0) })
     await tick()
     t.adds[0]?.held.reject(new Error('boom'))
@@ -223,6 +288,7 @@ describe('createImportQueue', () => {
   it('close aborts the upload, drops the waiting files, and sets no state', async () => {
     const t = setup()
     t.queue.add([png('a.png'), png('b.png')])
+    await tick()
     const count = t.states.length
     t.queue.close()
     expect(t.uploads[0]?.signal.aborted).toBe(true)

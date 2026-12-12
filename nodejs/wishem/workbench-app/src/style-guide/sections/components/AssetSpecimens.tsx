@@ -62,7 +62,12 @@ export const idleImports: ImportControlsProps = { results: [], skipped: 0, onFil
 
 const results: ImportResult[] = [
   { id: 1, name: 'ring.png', state: 'imported' },
-  { id: 2, name: 'notes.txt', state: 'failed', text: 'Only a PNG file can be imported.' },
+  {
+    id: 2,
+    name: 'notes.txt',
+    state: 'failed',
+    text: 'The product imports only image/png, image/jpeg, and image/webp files.',
+  },
   { id: 3, name: 'gold-ring.png', state: 'importing' },
   { id: 4, name: 'next.png', state: 'waiting' },
 ]

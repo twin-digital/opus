@@ -4,6 +4,7 @@ import { Button, Callout, Checkbox, Field, Select, ZeroState, type SelectOption 
 import type { AssetOption } from './asset-list-field.js'
 import { AssetHeader, type AssetHeaderProps } from './AssetHeader.js'
 import { shortId } from './entity-name.js'
+import { liveRow } from './live-values.js'
 import {
   FieldRow,
   type ChangeOutcome,
@@ -115,6 +116,18 @@ export interface EntityInspectorProps {
    * With a value, the inspector shows an asset: the header, and `Asset enabled`.
    */
   asset?: AssetHeaderProps
+  /**
+   * The live values of each component, by component ID. With a value, the inspector is in the run mode.
+   */
+  live?: Readonly<Record<Id, Readonly<Record<Id, FieldValue>>>>
+  /**
+   * The run mode. With a value, the inspector has a border in the color `info`.
+   */
+  run?: 'running' | 'paused'
+  /**
+   * Keeps a live value in the saved model. With no value, the button `Keep live value` is disabled.
+   */
+  onKeepLive?: (component: Id, field: Id, value: FieldValue | undefined) => Promise<ChangeOutcome>
 }
 
 /**
@@ -305,6 +318,9 @@ export const EntityInspector = ({
   onOpenType,
   bytesUrl,
   asset,
+  live,
+  run,
+  onKeepLive,
 }: EntityInspectorProps) => {
   const scope = useId()
   if (!entity) {
@@ -315,7 +331,7 @@ export const EntityInspector = ({
     )
   }
   return (
-    <section aria-label={entity.name} className='min-w-0'>
+    <section aria-label={entity.name} className={`min-w-0${run ? ' border-s-4 border-info' : ''}`}>
       <div className='grid gap-0.5 px-4 py-3'>
         <div className='flex flex-wrap items-center justify-between gap-x-2'>
           <h2 className='min-w-0 text-ui font-semibold break-words text-fg'>{entity.name}</h2>
@@ -404,21 +420,28 @@ export const EntityInspector = ({
               </Callout>
             </div>
           )}
-          {definition.fields.map((field) => (
-            <FieldRow
-              key={field.id}
-              field={field}
-              value={values[field.id]}
-              options={options}
-              groups={targetFields?.[field.id]?.groups}
-              reference={targetFields?.[field.id]?.reference}
-              assets={targetFields?.[field.id]?.assets}
-              bytesUrl={bytesUrl}
-              onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
-              onListChange={onChange && ((change) => onChange(id, field.id, change))}
-              onClear={onClear && (() => onClear(id, field.id))}
-            />
-          ))}
+          {definition.fields.map((field) => {
+            const liveValues = live?.[id]
+            const row = liveRow(values, liveValues, field.id)
+            return (
+              <FieldRow
+                key={field.id}
+                field={field}
+                value={row.value}
+                saved={row.saved}
+                live={liveValues !== undefined}
+                onKeepLive={onKeepLive && (() => onKeepLive(id, field.id, row.value))}
+                options={options}
+                groups={targetFields?.[field.id]?.groups}
+                reference={targetFields?.[field.id]?.reference}
+                assets={targetFields?.[field.id]?.assets}
+                bytesUrl={bytesUrl}
+                onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
+                onListChange={onChange && ((change) => onChange(id, field.id, change))}
+                onClear={onClear && (() => onClear(id, field.id))}
+              />
+            )
+          })}
         </fieldset>
       ))}
       <AddComponentRow types={types} onAdd={onAddComponent} initial={initialAdd} />
