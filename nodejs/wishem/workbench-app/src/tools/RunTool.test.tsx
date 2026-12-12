@@ -71,8 +71,8 @@ const ColorView: ComponentType<{ color?: string }> = ({ color }) => <p>Color {co
 const views: ViewTable = new Map([
   [TYPE, { sidecar: 'Color.view.json', componentType: TYPE, props: { color: FIELD }, view: ColorView as never }],
 ])
-const withViews: ProductViews = { views }
-const noViews: ProductViews = { views: new Map() }
+const withViews: ProductViews = { views, problems: [], loadFailed: new Set() }
+const noViews: ProductViews = { views: new Map(), problems: [], loadFailed: new Set() }
 const NO_VIEWS =
   'The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.'
 const NO_TYPE =
@@ -362,7 +362,7 @@ describe('RunTool', () => {
     expect(stage()?.textContent).toContain('Color #1d4ed8')
     draw(input, noViews)
     expect(stage()?.textContent).toContain(NO_VIEWS)
-    draw(input, { views, error: 'The views of the product are not correct.' })
+    draw(input, { ...withViews, views, error: 'The views of the product are not correct.' })
     expect(stage()?.textContent).toContain('The views of the product are not correct.')
   })
 
@@ -465,7 +465,7 @@ describe('RunTool', () => {
       draw()
       await running('paused')
       const stagePort = fakeStagePort({ store: model, time: time(3, false) })
-      draw(input, { views: capturing }, connected(stagePort))
+      draw(input, { ...withViews, views: capturing }, connected(stagePort))
       return stagePort
     }
 

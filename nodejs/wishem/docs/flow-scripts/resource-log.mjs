@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import { constants } from 'node:os'
 import { dirname, join } from 'node:path'
+import { slotLockNames } from './limits.mjs'
 import { STATE_DIR as dir } from './state-dir.mjs'
 
 const out = join(dir, 'resources.csv')
@@ -41,12 +42,8 @@ process.on('uncaughtException', onFault)
 process.on('unhandledRejection', onFault)
 // WISHEM_CGROUP_DIR sets the cgroup folder. Only a test sets it.
 const CG = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
-const LOCKS = [
-  '/tmp/wishem-heavy.lock',
-  '/tmp/wishem-heavy-2.lock',
-  '/tmp/wishem-heavy-3.lock',
-  '/tmp/wishem-heavy-4.lock',
-]
+// WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp), as for heavy.mjs. Only a test sets it.
+const LOCKS = slotLockNames().map((name) => join(process.env.WISHEM_LOCK_DIR || '/tmp', name))
 const HEAVY = /vitest|tsc|eslint|turbo|tsdown|playwright|godot|docker/
 const intervalMs = Number(process.argv[2] ?? 60000)
 const MB = 1024 * 1024

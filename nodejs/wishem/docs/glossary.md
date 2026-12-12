@@ -92,7 +92,7 @@ Terms in each group are in alphabetical order.
 
 **Image item**: One item of the value of an `image-list` field: `{ image, candidate?, notes }`. The `image` is a content hash. The `candidate` is the ID of an asset of the same model, and it is optional. The `notes` are an object of strings, numbers, and booleans. An image item has no asset file.
 
-**Import** (**Proposed**): The action of the designer that adds PNG files to the product. The designer drops files on the page or presses `Import PNG`. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
+**Import** (**Proposed**): The action of the designer that adds PNG, JPEG, and WebP files to the product. The designer drops files on the page or presses `Import images`. The media type comes from the bytes of the file. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
 
 **Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it. A change of a label does not change the name of a prop.
 

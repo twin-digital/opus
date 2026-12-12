@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { briefHead } from './brief-head.mjs'
 import { fresh, run } from './control-fixture.mjs'
-import { decide, freeSlots, hook, stopLine, throttled } from './lead-slot-hook.mjs'
+import { decide, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } from './lead-slot-hook.mjs'
 
 const NOW = new Date('2026-12-11T09:00:00.000Z')
 const lib =
@@ -32,9 +32,9 @@ test('freeSlots takes slotView as an input and uses the lower cap', () => {
 
 test('stopLine, throttled, and decide', () => {
   const slots = { free: 1, limit: 2, used: 1 }
-  assert.equal(stopLine({}, slots, NOW), '2026-12-11T09:00:00.000Z,blocked,1,1,2\n')
-  assert.equal(stopLine({ stop_hook_active: true }, slots, NOW), '2026-12-11T09:00:00.000Z,passed,1,1,2\n')
-  assert.equal(stopLine({}, { ...slots, free: 0 }, NOW), null)
+  for (const result of ['blocked', 'passed', 'lines-missing', 'passed-no-lines'])
+    assert.equal(stopLine(result, slots, NOW), `2026-12-11T09:00:00.000Z,${result},1,1,2\n`)
+  assert.equal(stopLine('blocked', { ...slots, free: 0 }, NOW), null)
   assert.equal(throttled({ unitsPerHour: 9 }, { slotDownAbove: 5 }), true)
   assert.equal(throttled({ unitsPerHour: 3 }, { slotDownAbove: 5 }), false)
   assert.equal(decide({ stop_hook_active: true }, slots), null)
@@ -184,4 +184,212 @@ test('the children of a sublead count in the total', async () => {
   const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => view })
   assert.equal(await hook({}, deps(state, { lib: full })), null)
   assert.equal(rows(state).length, 0)
+})
+
+const CLOCK = new Date('2026-12-12T09:03:10.000Z')
+const iso = (map) => Object.fromEntries([...map].map(([n, d]) => [n, d.toISOString()]))
+
+test('lineTimes reads one milestone and a time for each line', () => {
+  assert.deepEqual(iso(lineTimes('- M45: 09:02Z no work\n', CLOCK)), { 45: '2026-12-12T09:02:00.000Z' })
+  assert.deepEqual(iso(lineTimes('- M45: 2026-12-12T08:30:15Z x\n- M51: 2026-12-12T08:31:00.250Z y', CLOCK)), {
+    45: '2026-12-12T08:30:15.000Z',
+    51: '2026-12-12T08:31:00.250Z',
+  })
+  assert.deepEqual(iso(lineTimes('- M45: 08:00Z a\n- M45: 09:01Z b\n- M45: 08:30Z c', CLOCK)), {
+    45: '2026-12-12T09:01:00.000Z',
+  })
+})
+
+test('lineTimes ignores a combined line and a line with no time', () => {
+  assert.equal(lineTimes('- 01:05Z No start more: M51 M50 M45 wait', CLOCK).size, 0)
+  assert.equal(lineTimes('- M51 M50: 09:01Z wait', CLOCK).size, 0)
+  assert.equal(lineTimes('- M45: no time here', CLOCK).size, 0)
+  assert.equal(lineTimes('', CLOCK).size, 0)
+})
+
+test('lineTimes reads a short time after the clock as of the day before', () => {
+  const now = new Date('2026-12-12T00:01:00.000Z')
+  assert.deepEqual(iso(lineTimes('- M45: 23:59Z x', now)), { 45: '2026-12-11T23:59:00.000Z' })
+})
+
+test('lastBlock gives null with no blocked row', () => {
+  assert.equal(lastBlock(''), null)
+  assert.equal(lastBlock(undefined), null)
+  assert.equal(lastBlock('time,result,free,used,limit\n'), null)
+  assert.equal(lastBlock('time,result,free,used,limit\n2026-12-12T09:00:00.000Z,passed,1,1,2\n'), null)
+})
+
+test('lastBlock gives the last block and the lines-missing rows after it', () => {
+  const csv = [
+    'time,result,free,used,limit',
+    '2026-12-12T08:00:00.000Z,blocked,2,0,2',
+    '2026-12-12T08:01:00.000Z,lines-missing,2,0,2',
+    '2026-12-12T08:02:00.000Z,passed,2,0,2',
+    '2026-12-12T09:00:30.000Z,blocked,2,0,2',
+    '2026-12-12T09:01:00.000Z,lines-missing,2,0,2',
+    '',
+  ].join('\n')
+  const block = lastBlock(csv)
+  assert.equal(block.time.toISOString(), '2026-12-12T09:00:30.000Z')
+  assert.equal(block.linesMissing, 1)
+})
+
+test('missingLines names each released milestone with no fresh line, in the order of released', () => {
+  const block = new Date('2026-12-12T09:00:30.000Z')
+  const t = (hm) => new Date(`2026-12-12T${hm}:00.000Z`)
+  assert.deepEqual(
+    missingLines({
+      released: [45, 51],
+      times: new Map([
+        [45, t('09:01')],
+        [51, t('09:00')],
+      ]),
+      block,
+    }),
+    [],
+  )
+  assert.deepEqual(
+    missingLines({
+      released: [45, 51],
+      times: new Map([
+        [45, t('09:01')],
+        [51, t('08:40')],
+      ]),
+      block,
+    }),
+    [51],
+  )
+  assert.deepEqual(missingLines({ released: [51, 45, 49], times: new Map([[49, t('09:05')]]), block }), [51, 45])
+  assert.deepEqual(missingLines({ released: [], times: new Map(), block }), [])
+})
+
+const LINES = { missing: [49, 51], block: new Date('2026-12-12T09:00:30.000Z'), linesMissing: 0 }
+const SLOTS = { free: 1, limit: 2, used: 1 }
+
+test('decide: a stop after a block names the missing lines', () => {
+  const out = decide({ stop_hook_active: true }, SLOTS, LINES)
+  assert.equal(out.decision, 'block')
+  assert.equal(
+    out.reason,
+    'No-start lines are missing in lead.md for M49, M51 (each line "- M<number>: <HH:MM>Z <reason>", not older than 09:00Z of the block). Dispatch work into a free slot, or write the missing lines; then end the turn.',
+  )
+  assert.ok(decide({ stop_hook_active: true }, SLOTS, { ...LINES, linesMissing: 1 }))
+})
+
+test('decide: a stop after a block passes with no gap, at the bound, with no check, or with no slot', () => {
+  const input = { stop_hook_active: true }
+  assert.equal(decide(input, SLOTS, { ...LINES, missing: [] }), null)
+  assert.equal(decide(input, SLOTS, { ...LINES, linesMissing: 2 }), null)
+  assert.equal(decide(input, SLOTS, null), null)
+  assert.equal(decide(input, { ...SLOTS, free: 0 }, LINES), null)
+})
+
+test('decide: the first block shows the form of a no-start line and keeps the brief head', () => {
+  const { reason } = decide({}, SLOTS, null)
+  assert.ok(reason.includes('"- M<number>: <HH:MM>Z <reason>" (one milestone for each line)'))
+  assert.ok(reason.includes('in the order of control/milestones.json'))
+  assert.ok(reason.endsWith(`A valid brief head:\n${briefHead()}`))
+})
+
+const T = '2026-12-12T09:00:30.000Z'
+const CSV_HEAD = 'time,result,free,used,limit\n'
+const lastRow = (state) => read(state, 'lead-stops.csv').trim().split('\n').at(-1)
+const setup = (state, { released = [45, 51], sheet, csv = `${CSV_HEAD}${T},blocked,2,0,2\n` } = {}) => {
+  writeFileSync(join(state, 'control/milestones.json'), JSON.stringify({ released, order: [51], paused: {} }))
+  if (sheet != null) writeFileSync(join(state, 'lead.md'), sheet)
+  if (csv != null) writeFileSync(join(state, 'lead-stops.csv'), csv)
+}
+const later = (state, over = {}) => deps(state, { now: () => CLOCK, ...over })
+const ACTIVE = { stop_hook_active: true }
+
+test('hook: all lines present passes with the row passed', async () => {
+  const state = fresh()
+  setup(state, { sheet: '- M45: 09:01Z a\n- M51: 09:00Z b\n' })
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.match(lastRow(state), /^2026-12-12T09:03:10\.000Z,passed,2,0,2$/)
+  assert.equal(rows(state).length, 0)
+})
+
+test('hook: a missing line blocks with the row lines-missing and one stop fault row', async () => {
+  const state = fresh()
+  setup(state, { sheet: '- M45: 09:01Z a\n- M51: 08:40Z b\n' })
+  const out = await hook(ACTIVE, later(state))
+  assert.equal(out.decision, 'block')
+  assert.match(out.reason, /for M51 \(/)
+  assert.doesNotMatch(out.reason, /M45/)
+  assert.match(lastRow(state), /,lines-missing,2,0,2$/)
+  const faults = rows(state)
+  assert.equal(faults.length, 2)
+  assert.match(faults[1], /,lead-slot-hook,stop,"No-start lines are missing/)
+})
+
+test('hook: two lines-missing rows after the block give passed-no-lines and no fault row', async () => {
+  const state = fresh()
+  const csv = `${CSV_HEAD}${T},blocked,2,0,2\n2026-12-12T09:01:00.000Z,lines-missing,2,0,2\n2026-12-12T09:02:00.000Z,lines-missing,2,0,2\n`
+  setup(state, { sheet: '- M45: 09:01Z a\n', csv })
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.match(lastRow(state), /,passed-no-lines,2,0,2$/)
+  assert.equal(rows(state).length, 0)
+})
+
+test('hook: a stop sequence blocks at most 3 times in a row', async () => {
+  const state = fresh()
+  setup(state, { sheet: '', csv: null })
+  assert.equal((await hook({}, later(state))).decision, 'block')
+  assert.equal((await hook(ACTIVE, later(state))).decision, 'block')
+  assert.equal((await hook(ACTIVE, later(state))).decision, 'block')
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.deepEqual(
+    read(state, 'lead-stops.csv')
+      .trim()
+      .split('\n')
+      .slice(1)
+      .map((row) => row.split(',')[1]),
+    ['blocked', 'lines-missing', 'lines-missing', 'passed-no-lines'],
+  )
+})
+
+test('hook: a fault of the line check passes with the row passed and one error line', async () => {
+  const faults = {
+    'lead.md missing': { sheet: undefined, msg: /lead\.md/ },
+    'no released array': { sheet: '', released: null, msg: /released/ },
+    'no blocked row': { sheet: '', csv: `${CSV_HEAD}${T},passed,2,0,2\n`, msg: /blocked/ },
+  }
+  for (const [name, f] of Object.entries(faults)) {
+    const state = fresh()
+    setup(state, { sheet: f.sheet, csv: f.csv })
+    if (f.released === null) writeFileSync(join(state, 'control/milestones.json'), '{"order":[]}')
+    assert.equal(await hook(ACTIVE, later(state)), null, name)
+    assert.match(lastRow(state), /,passed,2,0,2$/, name)
+    const log = read(state, 'control/hook-errors.log').trim().split('\n')
+    assert.equal(log.length, 1, name)
+    assert.match(log[0], /^2026-12-12T09:03:10\.000Z lead-slot-hook: /, name)
+    assert.match(log[0], f.msg, name)
+    assert.equal(rows(state).length, 0, name)
+  }
+})
+
+test('hook: bad milestones.json text is a fault that passes', async () => {
+  const state = fresh()
+  setup(state, { sheet: '' })
+  writeFileSync(join(state, 'control/milestones.json'), '{')
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.match(lastRow(state), /,passed,2,0,2$/)
+  assert.equal(read(state, 'control/hook-errors.log').trim().split('\n').length, 1)
+})
+
+test('hook: an empty released list passes with the row passed and no error line', async () => {
+  const state = fresh()
+  setup(state, { released: [], sheet: '' })
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.match(lastRow(state), /,passed,2,0,2$/)
+  assert.equal(read(state, 'control/hook-errors.log'), '')
+})
+
+test('hook: a stop after a block with no free slot reads no file and writes no row', async () => {
+  const state = fresh()
+  const full = lib({ slotView: () => ({ work: [1, 2] }) })
+  assert.equal(await hook(ACTIVE, later(state, { lib: full })), null)
+  assert.equal(read(state, 'lead-stops.csv'), '')
+  assert.equal(read(state, 'control/hook-errors.log'), '')
 })

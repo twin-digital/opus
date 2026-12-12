@@ -323,3 +323,11 @@ test(
     assert.ok(Date.parse(JSON.parse(readFileSync(state, 'utf8')).last) >= before - 1000)
   },
 )
+
+test('the sender sweep sends a request to the lead and not to itself', () => {
+  const dir = fresh()
+  const sent = mail(dir, 'send', '--from', 'sweep', '--to', 'lead', '--kind', 'request', '--priority', 'now', 'Bug #1.')
+  assert.match(sent.out, /^sent \d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-s001$/, sent.err)
+  assert.match(mail(dir, 'read', '--as', 'lead').out, /\| request \| now \| from sweep \|[^\n]*\nBug #1\./)
+  assert.equal(mail(dir, 'send', '--from', 'sweep', '--to', 'sweep', '--kind', 'notice', 'x').code, 1)
+})

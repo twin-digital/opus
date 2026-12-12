@@ -54,6 +54,30 @@ const bare: ProductProblem[] = [
   { severity: 'message', source: 'model', message: 'The last correct model stays.' },
 ]
 
+const views: ProductProblem[] = [
+  {
+    severity: 'warning',
+    source: 'view',
+    message: 'The file is a symbolic link. The workbench does not follow it.',
+    file: 'Leak.tsx',
+  },
+  {
+    severity: 'error',
+    source: 'view',
+    message: 'Unterminated regular expression',
+    file: 'Count.tsx',
+    line: 3,
+    column: 18,
+  },
+  {
+    severity: 'error',
+    source: 'view',
+    message: "Cannot read properties of undefined (reading 'value')",
+    file: 'Count.tsx',
+    thing: { kind: 'view', view: 'Count.tsx', componentType: 'ct_6af38bd9', label: 'View Count · Counter' },
+  },
+]
+
 const many: ProductProblem[] = Array.from({ length: 130 }, (_, index) => ({
   severity: index % 10 === 0 ? 'warning' : 'error',
   source: 'model',
@@ -82,7 +106,7 @@ const dockOf = (problems: readonly ProductProblem[], folded = false) => (
 )
 
 /**
- * The problems panel in five states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
+ * The problems panel in six states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
  */
 export const ProblemsSpecimens = () => (
   <div className='grid items-start gap-4'>
@@ -104,6 +128,11 @@ export const ProblemsSpecimens = () => (
     <Specimen label='Problems, no line and no thing'>
       <div className='bg-surface p-4'>
         <ProblemsPanel problems={bare} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, views'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={views} />
       </div>
     </Specimen>
     <Specimen label='Problems, more than the limit'>
