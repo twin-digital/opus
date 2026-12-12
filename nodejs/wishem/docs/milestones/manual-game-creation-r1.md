@@ -549,6 +549,15 @@ Stop the server with Ctrl+C.
 
    Result: not run: UI run. The project has 3 tests.
 
+## Give an entity a name
+
+An entity gets a name from a `Name` field. Steps 3 to 6 of this section need the rename of the entity list. The numbers of the steps are the numbers of the test guide of the change 1665-entity-name-rename. The automated tests are `nodejs/wishem/command/src/cli.entity-name.guide.test.ts` (steps 1 and 2) and `nodejs/wishem/agent/src/tools/query.test.ts` (step 8). Step 7 is by hand.
+
+1. Copy the sample product and add two entities with one `Counter` component each (the command of the section "Make and change a component type", step 5, with `label==='Counter'` and `label==='count'` in place of `Player` and `x`, and the values 1 and 2). Start the workbench. Result: the entity list shows `Counter, Color`, `Counter`, and `Counter 2`.
+2. Stop the workbench. Result: `state.json` has no `Name` component. The older model loaded with no problem.
+3. Wish (needs the agent): type `Give the second Counter the name Bronze coin`. Result: the list shows `Bronze coin`.
+4. The same with the agent tool: `query` gives `name: "Bronze coin"` for that entity.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).
