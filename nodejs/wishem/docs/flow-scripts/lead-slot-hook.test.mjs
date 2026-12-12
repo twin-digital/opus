@@ -1,6 +1,15 @@
 // Usage: node --test lead-slot-hook.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { briefHead } from './brief-head.mjs'
@@ -495,4 +504,65 @@ test('drain: a drain that does not apply (dead process) leaves the stop as befor
   } finally {
     stopDrain()
   }
+})
+
+const noSlotState = () => {
+  const state = fresh()
+  mkdirSync(join(state, 'tools'))
+  writeFileSync(
+    join(state, 'tools/agents-lib.mjs'),
+    'export const scanAgents=()=>({agents:[]});export const slotView=()=>({work:[]});export const softCaps=()=>({implementers:0})',
+  )
+  return state
+}
+const SINCE = '2026-01-01T00:00Z'
+const dueItem = (state, every = '1h') =>
+  writeFileSync(
+    join(state, 'control/due/retro.md'),
+    `---\nid: retro\nevery: ${every}\non: true\nsince: ${SINCE}\n---\nDo it.\n`,
+  )
+const stamp = (state, event, agoMs) =>
+  appendFileSync(
+    join(state, 'control/due-log.jsonl'),
+    `${JSON.stringify({ id: 'retro', event, at: new Date(Date.now() - agoMs).toISOString(), by: 'lead', since: SINCE })}\n`,
+  )
+const HOUR = 3_600_000
+
+test('an overdue due item with no start record blocks a stop, also after a block', () => {
+  const state = noSlotState()
+  dueItem(state)
+  stamp(state, 'done', 3 * HOUR)
+  for (const input of ['{}', '{"stop_hook_active":true}']) {
+    const result = run(state, 'lead-slot-hook.mjs', [], input)
+    assert.equal(result.code, 0, result.err)
+    const out = JSON.parse(result.out)
+    assert.equal(out.decision, 'block')
+    assert.match(out.reason, /overdue.*no start record: retro \(.*control\/due\/retro\.md\)/)
+    assert.match(out.reason, /due\.mjs start <id>/)
+  }
+})
+
+test('a started due item, a late item inside its interval, and an item that is done do not block a stop', () => {
+  const state = noSlotState()
+  dueItem(state)
+  stamp(state, 'done', 3 * HOUR)
+  stamp(state, 'start', HOUR)
+  assert.equal(run(state, 'lead-slot-hook.mjs', [], '{}').out, '')
+  const second = noSlotState()
+  dueItem(second)
+  stamp(second, 'done', 1.5 * HOUR)
+  assert.equal(run(second, 'lead-slot-hook.mjs', [], '{}').out, '')
+  const third = noSlotState()
+  dueItem(third)
+  stamp(third, 'done', 3 * HOUR)
+  stamp(third, 'done', 10_000)
+  assert.equal(run(third, 'lead-slot-hook.mjs', [], '{}').out, '')
+})
+
+test('a start record of an earlier cycle does not count', () => {
+  const state = noSlotState()
+  dueItem(state)
+  stamp(state, 'start', 6 * HOUR)
+  stamp(state, 'done', 5 * HOUR)
+  assert.equal(JSON.parse(run(state, 'lead-slot-hook.mjs', [], '{}').out).decision, 'block')
 })

@@ -107,7 +107,7 @@ Tell the owner one time, by the channel that the control block gives. After each
 ## The mail
 
 - Read the mail when a hook prints a `MAIL` line. Apply it. Then ack it.
-- Do a due item when a hook prints a `DUE` line. Then record it as done.
+- Do a due item when a hook prints a `DUE` line. First run `due.mjs start <id>`. Then record it as done. The `Stop` hook blocks a stop while an item is late by more than its interval and has no start record.
 - A `request` mail from `sweep` names a bug of a failed UI sweep. Bug first, fixer next: the next dispatch is a fixer of that bug, in a new worktree off `origin/main`, with one UI run in its brief, before each other dispatch. See `autonomous-flow.md` > "The UI sweep".
 - Write in the folders of the control and of the mail only with the scripts.
 
