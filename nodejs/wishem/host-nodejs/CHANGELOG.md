@@ -1,5 +1,29 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.5.0
+
+### Minor Changes
+
+- f51b7eb: Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`.
+- f51b7eb: The message of text that is not valid JSON has no `(line N)` when the parser gives the position.
+- 3cf4751: Add the subpath `session-log`: the line format of the session log of the workbench, the writer, the list and the summary of the sessions, and the text of the summary.
+
+### Patch Changes
+
+- 21665a1: The secret store refuses a value with a character in U+0080 to U+009F, U+2028, or U+2029, or a value that is not well formed.
+- f51b7eb: Locate the problems of a model file with one pass over the text.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+  - @thrashplay/wishem-core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

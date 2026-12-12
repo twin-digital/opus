@@ -1,5 +1,40 @@
 # @thrashplay/wishem-update
 
+## 0.6.0
+
+### Minor Changes
+
+- 85b12a8: A task result clears a field with `undefined`.
+  
+  `runTask` sends `undefined` of an own prop, or of a name of `through.<prop>`, as `null` in the payload `tasks/result`. The update subsystem applies `null` at these two places as a `clear-field` write. `runTask` fails the task for a `null` of the script at these two places.
+  
+  A replay of a record made before this change can differ. A task result of that record with `null` at one of these two places failed with `not a prop value`. The replay now applies a clear. Only a script that returned `null` made such a record.
+- 16be692: The package exports `TASK_STOPPED`, the error of a task that a view stopped.
+
+### Patch Changes
+
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [d044b71]
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-clock@0.1.4
+  - @thrashplay/wishem-scripts@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

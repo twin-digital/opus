@@ -1,5 +1,42 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.5
+
+### Patch Changes
+
+- 21665a1: Depend on `construct-manager`, whose task process shows each string of `util.inspect` in full.
+- 21665a1: Depend on `host-nodejs` and `construct-manager`, which share one rule of a secret value.
+- 85b12a8: Take the change of `@thrashplay/wishem-update`: a task that these packages run clears a field with `undefined`.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- 5e9c780: Update the dependency on the construct manager, which now finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- c66e2a6: Remove the script `test:ui:update`. The baselines of the screenshot tests come from the images of a run of the pull request checks (`ci-baselines.mjs`).
+- c66e2a6: A UI test run with no `CI` variable compares no screenshot and skips each `: screenshot` test.
+- 2910ae0: Update the dependency on the construct manager, which now finds the end of a task process and of a workbench script process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: Update the dependency on the construct manager, which now reports an earlier process that ends after `thaw` in a failed restart.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- Updated dependencies [269a6d7]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+  - @thrashplay/wishem-renderer-pixi@0.3.2
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-clock@0.1.4
+
 ## 0.1.4
 
 ### Patch Changes

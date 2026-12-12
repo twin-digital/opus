@@ -1,5 +1,13 @@
 # @thrashplay/wishem-clock
 
+## 0.1.4
+
+### Patch Changes
+
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+
 ## 0.1.3
 
 ### Patch Changes
