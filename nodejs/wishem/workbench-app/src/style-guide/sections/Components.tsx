@@ -24,6 +24,7 @@ import { MenuButtonSpecimens } from './components/MenuButtonSpecimens.js'
 import { MenuSpecimens } from './components/MenuSpecimens.js'
 import { TabsSpecimens } from './components/TabsSpecimens.js'
 import { TaskSpecimens } from './components/TaskSpecimens.js'
+import { UndoBarSpecimens } from './components/UndoBarSpecimens.js'
 import { ViewSpecimens } from './components/ViewSpecimens.js'
 import { WishBoxSpecimens } from './components/WishBoxSpecimens.js'
 import { WorkbenchScriptFault } from './components/WorkbenchScriptFault.js'
@@ -94,6 +95,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='views'>
       <ViewSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='undo-bar'>
+      <UndoBarSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='layout'>
       <LayoutSpecimens />

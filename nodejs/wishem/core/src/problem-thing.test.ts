@@ -45,6 +45,18 @@ describe('modelProblemThing', () => {
     expect(modelProblemThing(data, ['entities', 0, 'components'])).toMatchObject({ kind: 'entity' })
   })
 
+  it('gives the second owner for the path of a duplicate ID', () => {
+    const E2 = 'e_22222222-0000-4000-8000-000000000002'
+    const A2 = 'a_22222222-0000-4000-8000-000000000002'
+    const two = {
+      ...data,
+      entities: [...data.entities, { id: E2, enabled: true, components: [] }],
+      assets: [...data.assets, { id: A2, enabled: true, components: [] }],
+    }
+    expect(modelProblemThing(two, ['entities', 1])).toEqual({ kind: 'entity', entity: E2, label: 'Entity e_22222222' })
+    expect(modelProblemThing(two, ['assets', 1])).toEqual({ kind: 'asset', asset: A2, label: 'Asset a_22222222' })
+  })
+
   it('gives a component with the label of its component type', () => {
     expect(modelProblemThing(data, ['entities', 0, 'components', 0, 'enabled'])).toEqual({
       kind: 'component',

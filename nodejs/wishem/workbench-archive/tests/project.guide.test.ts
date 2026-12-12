@@ -508,6 +508,7 @@ await test('the project of the installed workbench', async (t) => {
         'asset-files',
         'build',
         'bytes',
+        'changes',
         'code',
         'constructs',
         'packages',

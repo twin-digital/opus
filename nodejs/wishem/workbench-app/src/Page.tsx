@@ -15,6 +15,7 @@ import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { PackagesTool } from './tools/PackagesTool.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
+import { ChangeUndoTool } from './tools/ChangeUndoTool.js'
 import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
@@ -404,6 +405,7 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
         </PagePartsContext>
       )}
       {port && <ScriptFault port={port} input={input} />}
+      {port && <ChangeUndoTool port={port} input={input} />}
       {port ?
         <Content
           port={port}

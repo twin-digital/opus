@@ -2,7 +2,7 @@
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--product-tests <folder>] [--project <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
 //   [--sessions <folder>]
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect, type AddressInfo, type Socket } from 'node:net'
@@ -12,12 +12,15 @@ import { parseArgs } from 'node:util'
 import {
   AGENT_RUNNER_ID,
   attachAgent,
+  attachChangeUndo,
+  createChangeList,
   createClaudeAdapter,
   createWishList,
   isWishId,
   startToolServer,
   type AgentAdapter,
   type AgentRunner,
+  type ChangeUndoRunner,
   type CodeCheckerOptions,
   type PackageView,
   type ToolServer,
@@ -1188,6 +1191,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         ...(product === undefined ? [] : [createConstructList()]),
         createWishList(),
         ...(project === undefined ? [] : [createBuildState({ project: basename(project.root) })]),
+        createChangeList(),
         ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
       ],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
@@ -1239,13 +1243,25 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   started.packageStorage = construct.packageStorage
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
-  // The task storage writes its last facts before the hub stops.
+  let changeUndo: ChangeUndoRunner | undefined
+  // The change runner ends first, then the task storage writes its last facts, then the hub stops.
   const closeConstruct = async () => {
     try {
-      await taskStorage?.close()
+      try {
+        await changeUndo?.close()
+      } finally {
+        await taskStorage?.close()
+      }
     } finally {
       await construct.close()
     }
+  }
+  try {
+    changeUndo = attachChangeUndo({ hub: construct.hub, log })
+  } catch (error) {
+    await closeConstruct()
+    await closeScripts().catch(() => undefined)
+    throw error
   }
 
   if (product !== undefined) {
@@ -1478,6 +1494,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await closeManager().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
+    if (sessionState.log !== undefined) {
+      rmSync(sessionState.log.file, { force: true })
+    }
     if (isPortInUse(error)) {
       log(`wishem: port ${port} is in use`)
       throw new StartError('the port of the page is in use')

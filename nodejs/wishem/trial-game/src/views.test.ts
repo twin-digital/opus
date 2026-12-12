@@ -33,7 +33,7 @@ const NAMES = Object.keys(VIEWS)
 /**
  * The screen pixels of one pixel of the art.
  */
-const SCALE = 2
+const SCALE = 1
 
 const PRELOAD = /<link rel="preload"[^>]*\/>/g
 
@@ -155,10 +155,10 @@ describe('The sidecars of the views', () => {
 
 describe('Each piece draws the image of its slot', () => {
   it.each([
-    ['Player', 'player-ship', 104, 224],
-    ['Enemy', 'enemy-a', 32, 40],
-    ['ShieldBlock', 'shield-block', 38, 188],
-  ])('%s draws %s at its place, at 2 screen pixels for each pixel', (name, slot, x, y) => {
+    ['Player', 'player-ship', 200, 448],
+    ['Enemy', 'enemy-a', 32, 48],
+    ['ShieldBlock', 'shield-block', 76, 376],
+  ])('%s draws %s at its place, at 1 screen pixel for each pixel', (name, slot, x, y) => {
     expect(drawFirst(name)).toBe(imageOf(slotOf(slot), x, y))
   })
 
@@ -210,8 +210,8 @@ describe('The view of the game', () => {
     const markup = drawFirst('Game', { sprites: [], score: 120, wave: 3, lives: 2 })
     expect(markup).toContain('SCORE 00120')
     expect(markup).toContain('WAVE 3')
-    expect(markup).toContain(imageOf(slotOf('lives-icon'), 208, 4))
-    expect(markup).toContain(imageOf(slotOf('lives-icon'), 196, 4))
+    expect(markup).toContain(imageOf(slotOf('lives-icon'), 408, 4))
+    expect(markup).toContain(imageOf(slotOf('lives-icon'), 376, 4))
     expect(markup.split(`/bytes/${hashOf(model, slotOf('lives-icon').asset)}"`)).toHaveLength(3)
   })
 
