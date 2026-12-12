@@ -18,7 +18,7 @@ type ActionCommand = Exclude<Command, 'open' | 'close'>
  */
 export type PageActions = Partial<Record<ActionCommand, (page: Page, body: object) => Promise<CallResult>>>
 
-const ACTION_COMMANDS: readonly string[] = ['wish', 'wait-reply', 'click', 'key', 'shot', 'state']
+const ACTION_COMMANDS: readonly string[] = ['wish', 'wait-reply', 'click', 'fill', 'controls', 'key', 'shot', 'state']
 
 export interface EndpointOptions {
   token: string

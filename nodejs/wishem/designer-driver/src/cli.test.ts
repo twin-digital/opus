@@ -54,7 +54,7 @@ describe('runCli', () => {
     expect(result.err).toBe('open: /no/such/folder is not a folder\n')
   })
 
-  it.each(['wish hi', 'wait-reply', 'click Go', 'key a', 'shot a.png', 'state'])(
+  it.each(['wish hi', 'wait-reply', 'click Go', 'fill a b', 'controls', 'key a', 'shot a.png', 'state'])(
     'tells that %s has no open session',
     async (line) => {
       const folder = tempFolder()
