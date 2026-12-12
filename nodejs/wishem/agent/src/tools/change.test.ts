@@ -1,3 +1,4 @@
+import type { ModelSubsystem } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { connect, sampleProductModel, startFixture, toolContext } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
@@ -38,6 +39,51 @@ describe('a change tool that the store accepts', () => {
     expect(hub.record().map((input) => [input.type, input.source])).toEqual([
       ['product/set-field', context.port.subsystem.id],
     ])
+  })
+})
+
+/**
+ * A part `update` that holds a fault of the script `Generator` for each `product/set-field` input.
+ */
+const faultingUpdate = (): ModelSubsystem<{ fault: unknown }> => ({
+  id: 'update',
+  inputs: ['product/set-field'],
+  initial: { fault: null },
+  apply: (_part, input) => ({
+    fault: {
+      script: 'Generator',
+      event: 'changed',
+      entity: 'e_1',
+      component: 'c_1',
+      message: 'The byte index "bytes" has no bytes with that hash',
+      seq: input.seq,
+    },
+  }),
+})
+
+describe('a change tool whose input stops a script', () => {
+  it('gives the fault of the script in the result of the step', async () => {
+    fixture = await startFixture({ product: await sampleProductModel(), subsystems: [faultingUpdate()] })
+    const result = await setField(toolContext(fixture.hub), {
+      target: 'product',
+      component: COLOR_COMPONENT,
+      field: COLOR_FIELD,
+      value: '#b91c1c',
+    })
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        ok: true,
+        seq: 1,
+        fault: {
+          script: 'Generator',
+          event: 'changed',
+          entity: 'e_1',
+          component: 'c_1',
+          message: 'The byte index "bytes" has no bytes with that hash',
+        },
+      },
+    })
   })
 })
 

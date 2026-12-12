@@ -95,7 +95,7 @@ The workbench SHALL open a wish session for a wish ID of the form `wish-<UUID in
 
 ### Requirement: A change tool sends one input and gives the result of the store
 
-Each call of a change tool SHALL send at most one input to the hub. When the hub accepts the input, the result SHALL hold `ok: true`, the sequence number of the input, and the ID of each new thing. When the hub refuses it, the result SHALL be an error result that gives each problem of the store with its path. A tool SHALL NOT send an input when its arguments are not correct.
+Each call of a change tool SHALL send at most one input to the hub. When the hub accepts the input, the result SHALL hold `ok: true`, the sequence number of the input, and the ID of each new thing. When a script faults at that input, the result SHALL also hold `fault`: the `script`, the `event`, the `entity`, the `component`, and the `message` of the fault. When the hub refuses it, the result SHALL be an error result that gives each problem of the store with its path. A tool SHALL NOT send an input when its arguments are not correct.
 
 #### Scenario: The store accepts a change
 
@@ -106,6 +106,11 @@ Each call of a change tool SHALL send at most one input to the hub. When the hub
 
 - **WHEN** a client calls `setField` for the target `product` with the field `count` of the component type `Counter`, whose type is `number`, and the value `"ten"`
 - **THEN** the result is an error result whose text holds the problem of the store `… has the value "ten" for the field "count" of "Counter", but the type of the field is "number"` and its path, and the record of the hub holds no new input
+
+#### Scenario: The input stops a script
+
+- **WHEN** the hub accepts the input of a change tool, and a handler of a script faults at that input, so the part `update` holds a `fault` with the sequence number of the input
+- **THEN** the result holds `fault` with the keys `script`, `event`, `entity`, `component`, and `message` of that fault
 
 #### Scenario: Arguments that are not correct
 

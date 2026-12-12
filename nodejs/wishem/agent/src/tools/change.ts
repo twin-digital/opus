@@ -10,6 +10,26 @@ export const NOT_RUNNING = 'The workbench is stopping, so the change was not mad
 export const problemLine = ({ message, path }: InputProblem): string =>
   path === undefined ? `- ${message}` : `- ${message} (at ${path.join('.')})`
 
+const UPDATE_PART = 'update'
+
+/**
+ * The fault that the input `seq` caused in the part `update`, or `undefined` when the part has no such fault.
+ */
+const faultOf = (port: ToolContext['port'], seq: number): Readonly<Record<string, unknown>> | undefined => {
+  const { fault } = (port.read()[UPDATE_PART] ?? {}) as {
+    fault?: { script: string; event: string; entity: string; component: string; message: string; seq: number } | null
+  }
+  return fault?.seq === seq ?
+      {
+        script: fault.script,
+        event: fault.event,
+        entity: fault.entity,
+        component: fault.component,
+        message: fault.message,
+      }
+    : undefined
+}
+
 export interface SubmitOptions {
   /**
    * Runs after the hold and the check of the session, before the input. An error result sends no input.
@@ -45,9 +65,16 @@ export const submit = async (
   const result = await context.port.submit(build(storeInputs(context.stores[target])))
   if (result.ok) {
     const lines = (await warnings?.()) ?? []
+    const fault = faultOf(context.port, result.seq)
     return {
       ok: true,
-      value: { ok: true, seq: result.seq, ...extra, ...(lines.length === 0 ? {} : { warnings: lines }) },
+      value: {
+        ok: true,
+        seq: result.seq,
+        ...extra,
+        ...(lines.length === 0 ? {} : { warnings: lines }),
+        ...(fault === undefined ? {} : { fault }),
+      },
     }
   }
   switch (result.reason) {
