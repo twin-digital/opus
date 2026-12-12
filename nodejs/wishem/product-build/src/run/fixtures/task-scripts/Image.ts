@@ -39,6 +39,11 @@ export default {
     }, 10)
     return Promise.resolve({})
   }),
+  // Logs an object with a string that crosses the cut of 10000 characters of `util.inspect`.
+  'inspect-long': task<Props>((props) => {
+    console.log({ a: 'x'.repeat(9995) + props.key })
+    return Promise.resolve({})
+  }),
   pid: task<Props>(() => Promise.resolve({ note: String(process.pid) })),
   // Sends a progress line, then blocks the event loop.
   block: task<Props>((_props, context) => {

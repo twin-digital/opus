@@ -12,14 +12,16 @@ import { generateLadder, writeLadder } from './ladder.js'
 import { measure } from './measure.js'
 import { rateAgainstLadder } from './pairwise.js'
 import { loadPack } from './pack.js'
+import { PinError, readPin } from './pin.js'
+import type { ResultPin } from './pin.js'
 import { buildResult, hashFile, writeOutput } from './result.js'
 import type { JudgeResult } from './result.js'
 import { createClaudeRunner, stopModelRuns } from './runner.js'
 import { renderSheet } from './sheet.js'
 
 const USAGE = `usage:
-  wishem-art-judge measure --set <dir> --manifest <file> --brief <file> --out <dir>
-  wishem-art-judge judge   --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]
+  wishem-art-judge measure --set <dir> --manifest <file> --brief <file> --out <dir> [--pin <dir>]
+  wishem-art-judge judge   --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n] [--pin <dir>]
   wishem-art-judge anchors --manifest <file> --brief <file> --out <dir>
   wishem-art-judge health  --out <dir> [--repeats n] [--samples n] [--levels 0,2,4]
   wishem-art-judge compare <old result.json> <new result.json> --health <health.json>`
@@ -41,6 +43,7 @@ const parse = (argv: string[]) => {
         out: { type: 'string' },
         samples: { type: 'string' },
         seed: { type: 'string' },
+        pin: { type: 'string' },
         'no-pairwise': { type: 'boolean' },
         repeats: { type: 'string' },
         levels: { type: 'string' },
@@ -85,6 +88,21 @@ const runSet = async (verb: string, values: Values, withModel: boolean) => {
   }
   const samples = wholeNumber('samples', values.samples, 0)
   const seed = wholeNumber('seed', values.seed, 1)
+  let pin: ResultPin | null = null
+  if (typeof values.pin === 'string') {
+    try {
+      pin = await readPin(values.pin)
+    } catch (error) {
+      if (!(error instanceof PinError)) {
+        throw error
+      }
+      process.stderr.write(
+        `${error.faults.join('\n')}\nwishem-art-judge: the pin ${values.pin} does not agree, so no result is written\n`,
+      )
+      process.exitCode = 1
+      return
+    }
+  }
   const slots = await readManifest(manifest)
   const briefValue = await readBrief(brief, slots)
   const { images, missing, ignored } = await readSet(set, slots)
@@ -120,6 +138,7 @@ const runSet = async (verb: string, values: Values, withModel: boolean) => {
     input: { set: present, manifest: basename(manifest), brief: basename(brief), sha256 },
     ignored,
     h,
+    pin,
     s,
     pairwise,
   })
@@ -132,7 +151,10 @@ const runSet = async (verb: string, values: Values, withModel: boolean) => {
   if (unanswered) {
     throw new ModelError(`${NO_ANSWER}. See s.errors in ${join(out, 'result.json')}.`)
   }
-  process.stdout.write(`${summary(result)}\nwrote ${join(out, 'result.json')} and ${join(out, 'sheet.png')}\n`)
+  const pinLine = pin === null ? '' : `pin ${pin.trial} ${pin.commit} ${pin.sha256}\n`
+  process.stdout.write(
+    `${summary(result)}\n${pinLine}wrote ${join(out, 'result.json')} and ${join(out, 'sheet.png')}\n`,
+  )
 }
 
 const runAnchors = async (values: Values) => {

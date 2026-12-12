@@ -30,6 +30,11 @@
 // The `dispatched` event has slot, milestone, parent, and session (see flow/scripts.md).
 // An allowed PreToolUse dispatch takes the file `work/next/<issue>-<role>.json` of dispatch-check once (not older than 15 minutes) as `next`.
 // A dispatch of an issue that the snapshot (`work/state.json`) shows as merged, with a running agent, or paused adds one line to `additionalContext`.
+// A drain (drain-status.mjs, `control/drain.json`) in the state `active` or `past-limit` adds two rules after the hold check:
+// the main thread of the outgoing session starts no agent, and a different session takes no issue that the outgoing lead owns.
+// A fault of the drain read is logged, and no drain rule applies.
+// At each `Agent` call of a main thread (no `agent_id`) with a `session_id`, it records the `claude` process of the session
+// in `control/lead-pids.json` (drain-lib.mjs). A fault of the record goes to `control/hook-errors.log`. `WISHEM_PROC_DIR` replaces `/proc`.
 // A fault of an event write goes to `control/hook-errors.log` and does not change the answer.
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
 // permits the call, with one exception: a gate or a dispatch check that did not decide refuses the call.
@@ -46,6 +51,7 @@ const CONTROL = join(STATE, 'control')
 const TOOLS = ['Agent', 'Task']
 const WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']
 const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2' }
+const PROC = process.env.WISHEM_PROC_DIR ?? '/proc'
 
 const answer = (fields) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...fields } })
 const deny = (reason, what = 'dispatch') =>
@@ -184,7 +190,7 @@ const checkWords = (text) => {
 let checkedMilestone
 
 /** The dispatch check. Returns `{ refused }` with the reason that the dispatch is refused, or `{ line }` with the answer of the check. */
-const dispatchCheck = async (call, role, models) => {
+const dispatchCheck = async (call, role, models, input = {}) => {
   const brief = briefText(call.prompt)
   const found = /^[ \t]*Check:[ \t]*(.*)$/m.exec(brief)
   const issue = briefIssue(brief) ?? textIssue(call.description)
@@ -206,6 +212,15 @@ const dispatchCheck = async (call, role, models) => {
     if (HOOK_OPTIONS.includes(words[at])) {
       if (words[at + 1] !== undefined && !words[at + 1].startsWith('--')) at += 1
     } else kept.push(words[at])
+  }
+  const added = await outgoingAdded(input)
+  for (const [name, value] of [
+    ['--implementers', added.implementation],
+    ['--total', added.total],
+    ['--fable-running', added.fable],
+  ]) {
+    const at = kept.indexOf(name)
+    if (at !== -1 && /^\d+$/.test(kept[at + 1] ?? '')) kept[at + 1] = String(Number(kept[at + 1]) + value)
   }
   const argv = [
     ...kept,
@@ -237,7 +252,8 @@ const dispatchCheck = async (call, role, models) => {
     }
   const { output, code, milestone } = dispatch(argv, { shadowLog: true })
   checkedMilestone = milestone
-  if (code === 0) return { line: `dispatch check: ${output}` }
+  const drainLine = added.line === undefined ? [] : [added.line]
+  if (code === 0) return { line: `dispatch check: ${output}`, drainLine }
   return {
     kind: code === 2 ? 'usage' : 'correct',
     refused:
@@ -261,6 +277,77 @@ const gateOf = (input) => {
   return role === undefined ? null : GATE_ROLES[role]
 }
 
+/**
+ * The rules of a drain for one dispatch call (D5). Returns the answer of a refusal, or `null` when no rule applies.
+ * A fault of the drain read is logged, and no rule applies.
+ */
+const drainRule = async (input, call) => {
+  try {
+    const { applies, DRAIN_CARD_FILE, drainStatus } = await import('./drain-status.mjs')
+    const status = drainStatus({ proc: PROC })
+    const session = typeof input.session_id === 'string' ? input.session_id : undefined
+    if (!applies(status)) {
+      const ended = status ? undefined : (await import('./drain-lib.mjs')).endedSession({ proc: PROC })
+      if (ended === undefined || session !== ended || input.agent_id !== undefined) return null
+      return refuse(
+        'correct',
+        `drain: this session (${session}) is the outgoing lead. It starts no agent. Follow the drain card: ${DRAIN_CARD_FILE}.`,
+      )
+    }
+    if (session === status.drain.session) {
+      if (input.agent_id !== undefined) return null
+      return refuse(
+        'correct',
+        `drain: this session (${session}) is the outgoing lead. It starts no agent. Follow the drain card: ${DRAIN_CARD_FILE}.`,
+      )
+    }
+    const issue =
+      briefIssue(typeof call?.prompt === 'string' ? briefText(call.prompt) : '') ?? textIssue(call?.description)
+    if (issue === undefined) return null
+    const claim = status.claims.find((entry) => entry.issue === issue)
+    if (claim === undefined && !status.lands.includes(issue)) return null
+    const who = claim?.id ? `agent ${claim.id}` : 'land run'
+    return refuse('correct', `drain: #${issue} is owned by the outgoing lead (${who}). Wait for its handover mail.`)
+  } catch (error) {
+    logFault(error)
+    return null
+  }
+}
+
+/** Records the `claude` process of the session of a main-thread `Agent` call. Never throws: a fault goes to the log. */
+const recordLead = async (input) => {
+  try {
+    if (input.hook_event_name === 'PostToolUse' || !TOOLS.includes(input.tool_name)) return
+    if (input.agent_id !== undefined || typeof input.session_id !== 'string' || input.session_id === '') return
+    if (existsSync(join(CONTROL, 'hook-off'))) return
+    ;(await import('./drain-lib.mjs')).recordLeadPid(input.session_id, { proc: PROC })
+  } catch (error) {
+    logFault(error)
+  }
+}
+
+/**
+ * The counts of the live agents of the outgoing lead for a dispatch of a different session during a drain that applies (D6).
+ * Returns `{ implementation, fable, total, line }`. The counts are 0 and `line` is `undefined` in each other case.
+ */
+const outgoingAdded = async (input) => {
+  const none = { implementation: 0, fable: 0, total: 0 }
+  try {
+    const { applies, drainStatus, outgoingCounts } = await import('./drain-status.mjs')
+    const status = drainStatus({ proc: PROC })
+    if (!applies(status) || input.session_id === status.drain.session) return none
+    const { limits } = (await import('./limits.mjs')).loadLimits()
+    const counts = outgoingCounts(status, limits)
+    return {
+      ...counts,
+      line: `drain: added the agents of the outgoing lead: implementers +${counts.implementation}, fable +${counts.fable}, total +${counts.total}`,
+    }
+  } catch (error) {
+    logFault(error)
+    return none
+  }
+}
+
 /** Returns the answer of the hook for one hook input, or `null` when the hook does nothing. */
 const decide = async (input) => {
   if (existsSync(join(CONTROL, 'hook-off'))) return null
@@ -278,6 +365,8 @@ const decide = async (input) => {
       'correct',
       'the file control/hold exists. Start no agent until the owner or the concierge removes the hold.',
     )
+  const drained = await drainRule(input, input.tool_input)
+  if (drained !== null) return drained
   const { AGENT_ROLES, ROLE_MODELS, briefOwnerRule, dispatchRole, modelFault, roleFault, roleSource } =
     await import('./role.mjs')
   const call = input.tool_input
@@ -305,17 +394,19 @@ const decide = async (input) => {
   pending = null
   // The check is the last step that can refuse: it adds the sheet row.
   let checked = null
+  let drainLines = []
   const isLead = input.agent_id === undefined
   const logger = isLead ? (await import('./logger-check.mjs')).ensureLogger() : ''
   if (isLead && (await import('./limits.mjs')).gateOn('hookCheck')) {
     pending = 'hookCheck'
-    const result = await dispatchCheck(call, role, ROLE_MODELS[role])
+    const result = await dispatchCheck(call, role, ROLE_MODELS[role], input)
     if (result.refused !== undefined)
       return refuse(
         result.kind,
         logger === '' ? result.refused : `${result.refused}. ${logger} Dispatch again in about 10 s.`,
       )
     checked = result.line
+    drainLines = result.drainLine
     pending = null
   }
   const block = lib.briefBlock(role)
@@ -323,6 +414,7 @@ const decide = async (input) => {
   const prompt = block === '' || call.prompt.includes(block) ? call.prompt : `${call.prompt.trimEnd()}\n\n${block}\n`
   const lines = [
     ...(checked === null ? [] : [checked]),
+    ...drainLines,
     ids.length === 0 ?
       `rules added for the role ${role}: none`
     : `rules added for the role ${role}: ${ids.join(' ')} (${Buffer.byteLength(block)} bytes)`,
@@ -474,6 +566,7 @@ const noteDispatch = async (input, result) => {
 
 try {
   const input = JSON.parse(readFileSync(0, 'utf8'))
+  await recordLead(input)
   const result = await noteDispatch(input, await decide(input))
   if (result !== null) console.log(JSON.stringify(result))
   if (refusal !== null) appendFault(STATE, { hook: 'flow-hook', ...refusal })

@@ -55,7 +55,7 @@ const hashOfAsset = (port: Port, assetId: string) =>
 const openPage = async (context: BrowserContext) => {
   const page = await context.newPage()
   await page.goto('/', { timeout: WAIT_MS })
-  await expect(page.getByRole('button', { name: 'Import PNG' })).toBeEnabled(WAIT)
+  await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled(WAIT)
   await showAllAssets(page)
   return { page, count: await assetCount(page) }
 }

@@ -2,13 +2,14 @@
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
 // `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed row.
+// A lock `<sheet>.lock` (5 s wait, a lock older than 30 s is removed) lets one writer at a time read, change, and rename the sheet.
 // A sheet above 6000 bytes gives one warning line on stderr. The exit code stays 0.
 //
 // Usage: node sheet.mjs pause|block|wait|abandon <issue> [--on <issue>] [--by <lead|concierge>] "<reason>" | resume <issue> [--by <lead|concierge>] ["<reason>"]
 // Each of these verbs writes one work event (work-events.mjs) and changes no sheet: `paused`, `blocked`, `waiting`, `abandoned`, `resumed`.
 // `wait` needs `--on <issue>` (the event field `on` is `#<issue>`). `block` can have it. `--by` is `lead` by default.
 // Each verb but `resume` needs a reason. A call that is not valid gives exit 2 and writes no event.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 import { appendEvent } from './work-events.mjs'
@@ -68,9 +69,9 @@ if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('sheet')
 const file = process.env.WISHEM_LEAD_SHEET ?? join(STATE_DIR, 'lead.md')
 const WARN_BYTES = 6000
 const [command, first, second] = process.argv.slice(2)
+class SheetError extends Error {}
 const fail = (message) => {
-  console.error(`sheet: ${message}`)
-  process.exit(1)
+  throw new SheetError(message)
 }
 const isRow = (line) => line.startsWith('|')
 const isSeparator = (line) => /^\|[\s|:-]+\|?$/.test(line)
@@ -81,37 +82,97 @@ if (!['row', 'add', 'drop'].includes(command) || !first || (command === 'row' &&
   process.exit(2)
 }
 
-const lines = readFileSync(file, 'utf8').split('\n')
-const isHeader = (index) => isSeparator(lines[index + 1] ?? '')
-const findOne = () => {
-  const hits = lines.flatMap((line, index) =>
-    isRow(line) && !isSeparator(line) && !isHeader(index) && line.includes(first) ? [index] : [],
-  )
-  if (hits.length !== 1) fail(`${hits.length} rows contain "${first}"; need exactly 1`)
-  return hits[0]
+const change = (lines) => {
+  const isHeader = (index) => isSeparator(lines[index + 1] ?? '')
+  const findOne = () => {
+    const hits = lines.flatMap((line, index) =>
+      isRow(line) && !isSeparator(line) && !isHeader(index) && line.includes(first) ? [index] : [],
+    )
+    if (hits.length !== 1) fail(`${hits.length} rows contain "${first}"; need exactly 1`)
+    return hits[0]
+  }
+
+  let changed
+  if (command === 'row') {
+    const index = findOne()
+    lines[index] = asRow(second)
+    changed = lines[index]
+  } else if (command === 'drop') {
+    const index = findOne()
+    changed = lines[index]
+    lines.splice(index, 1)
+  } else {
+    const header = lines.findIndex(isRow)
+    if (header === -1) fail('no table in the sheet')
+    let last = header
+    while (last + 1 < lines.length && isRow(lines[last + 1])) last += 1
+    changed = asRow(first)
+    lines.splice(last + 1, 0, changed)
+  }
+
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  return { text: lines.join('\n').replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`), changed }
 }
 
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+const lockFile = `${file}.lock`
+const LOCK_WAIT_MS = Number(process.env.WISHEM_SHEET_LOCK_WAIT_MS ?? 5000)
+const STALE_MS = 30_000
+const takeLock = () => {
+  const end = Date.now() + LOCK_WAIT_MS
+  let staleRemoved = false
+  for (;;) {
+    try {
+      closeSync(openSync(lockFile, 'wx'))
+      return
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error
+    }
+    if (!staleRemoved) {
+      try {
+        if (Date.now() - statSync(lockFile).mtimeMs > STALE_MS) {
+          staleRemoved = true
+          rmSync(lockFile, { force: true })
+          continue
+        }
+      } catch {
+        continue
+      }
+    }
+    if (Date.now() >= end) fail(`the lock ${lockFile} is held`)
+    pause(50)
+  }
+}
+
+let text
 let changed
-if (command === 'row') {
-  const index = findOne()
-  lines[index] = asRow(second)
-  changed = lines[index]
-} else if (command === 'drop') {
-  const index = findOne()
-  changed = lines[index]
-  lines.splice(index, 1)
-} else {
-  const header = lines.findIndex(isRow)
-  if (header === -1) fail('no table in the sheet')
-  let last = header
-  while (last + 1 < lines.length && isRow(lines[last + 1])) last += 1
-  changed = asRow(first)
-  lines.splice(last + 1, 0, changed)
+let heldLock = false
+try {
+  takeLock()
+  heldLock = true
+  const lines = readFileSync(file, 'utf8').split('\n')
+  const hold = process.env.WISHEM_SHEET_HOLD
+  if (hold) {
+    writeFileSync(`${hold}.read-${process.pid}`, '')
+    const holdEnd = Date.now() + 20_000
+    while (!existsSync(hold) && Date.now() < holdEnd) pause(20)
+  }
+  ;({ text, changed } = change(lines))
+  const temporary = `${file}.tmp-${process.pid}`
+  try {
+    writeFileSync(temporary, text)
+    renameSync(temporary, file)
+  } finally {
+    rmSync(temporary, { force: true })
+  }
+} catch (error) {
+  if (!(error instanceof SheetError)) throw error
+  console.error(`sheet: ${error.message}`)
+  process.exitCode = 1
+} finally {
+  if (heldLock) rmSync(lockFile, { force: true })
 }
-
-const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
-const text = lines.join('\n').replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`)
-writeFileSync(file, text)
+if (process.exitCode === 1) process.exit(1)
 const bytes = Buffer.byteLength(text)
 if (bytes > WARN_BYTES) console.error(`sheet: ${bytes} bytes (target 5000): move the done rows to the archive`)
 console.log(changed.length > 300 ? `${changed.slice(0, 300)}...` : changed)

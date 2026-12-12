@@ -339,6 +339,29 @@ Stop the server with Ctrl+C.
 
    Result: `2 passed`.
 
+## Import a JPEG file and a WebP file
+
+The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/image-types/`.
+
+### Step 1: a JPEG and a WebP file in a new project
+
+1. Run `wishem new` in an empty folder, and start `wishem workbench` in it (see "What you need").
+2. Open the page. Drop `gold.jpg` and `gold.webp` on the page.
+3. Result: two results `Imported`. The assets section shows two assets with a gold thumbnail. `product/model/assets/` holds `gold.jpg` and `gold.webp`.
+4. Copy `gold-2.jpg` (bytes that no earlier step imported) to `/tmp/x.png` and drop `/tmp/x.png`. Result: `Imported`, and the folder holds `assets/x.jpg`.
+5. Drop a GIF file (`printf 'GIF89a\001\000\001\000\000\000\000;' > /tmp/ring.gif`). Result: `The product imports only image/png, image/jpeg, and image/webp files.`
+
+### Step 2: a product that accepts only PNG
+
+1. Run `wishem new` in a second empty folder. Before you import a file, change `"accept": ["image/*"]` of the type `Image` to `["image/png"]` and save. Start `wishem workbench` in the folder and open the page.
+2. Drop `gold.jpg`. Result: `The product imports only image/png files.`, and `product/model/assets/` and `.wishem/blobs/` have no new file.
+
+### Step 3: the stage and a build
+
+1. Copy `nodejs/wishem/sample-product` to a temporary folder. Add the entity of `nodejs/wishem/workbench-app/tests/fixtures/type-panel/entity.json` (a `Sprite` component with no value) to `entities` of `model/state.json` in the copy, because the sample product has no entity with a `Sprite` component. Start the workbench on the copy.
+2. Drop `gold.jpg`. Select the new asset in the field `image` of the `Sprite` component of the new entity in the inspector. Press `Run`. Result: the stage draws a gold square.
+3. Build the copy with `wishem build`, run the build, and open its page. Result: the page draws the gold square, and `curl -sI <url of the bytes>` gives `Content-Type: image/jpeg`.
+
 ## The layout of the page
 
 The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below is not run: UI run. A later run of the project `stage-fit` gives the real results.
@@ -446,6 +469,36 @@ Stop the workbench with Ctrl+C.
    ```
 
    Result: `1 passed`.
+
+## The live values of the inspector
+
+Start the e2e server on a free port. The server mounts a copy of the sample product and removes it when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --run --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port.
+
+1. Select `Counter, Color`.
+2. Press `Run`. Result: the panel shows `Running: the inspector shows live values.`. In one second the row `count` shows a count that goes up, and the text `Saved value: 0`.
+3. Press `Pause`. Result: the mark says `Paused`. Press `Step`. Result: the count goes up by 1. Press `Step back`. Result: the count goes down by 1.
+4. Set `color` to `#ff0000` and press Enter. Result: the stage shows the new color, and `state.json` holds `#ff0000`.
+5. While the product is paused, press `Keep live value of count`. Result: `state.json` holds the live count, and the text `Saved value` goes away.
+6. Press `Stop`. Result: the mark goes away. The row `count` shows the saved count, and `color` shows `#ff0000`.
+7. With a screen reader, focus the control of `count` during a run. Result: it reads `Live value` and `Saved value: <n>`.
+
+Stop the server with Ctrl+C.
+
+### The live values as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=live-values
+   ```
+
+   Result: not run: UI run. The project has 3 tests.
 
 ## What the milestone did not build
 

@@ -33,6 +33,7 @@ export const E2E_SERVERS = [
   'names',
   'problems',
   'stage-restart',
+  'import-types',
   'asset-select',
   'list-filter',
 ] as const
