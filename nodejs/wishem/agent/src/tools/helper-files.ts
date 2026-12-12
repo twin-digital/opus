@@ -68,7 +68,7 @@ const specifierCache = new Map<string, { text: string; specifiers: string[] }>()
  * The relative specifiers of a file. A file that TypeScript cannot parse has none. The cache is keyed on the file text.
  */
 const specifiersOf = (
-  ts: typeof import('typescript').default,
+  ts: typeof import('typescript'),
   sitesOf: typeof import('../check/rules.js').sitesOf,
   isRelativeSpecifier: (specifier: string) => boolean,
   key: string,
@@ -79,7 +79,7 @@ const specifiersOf = (
   if (cached?.text === text) {
     return cached.specifiers
   }
-  let specifiers: string[] = []
+  let specifiers: string[]
   try {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, false)
     specifiers = [...new Set(sitesOf(source).map((site) => site.specifier))].filter(isRelativeSpecifier)

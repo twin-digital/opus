@@ -12,7 +12,7 @@ import {
 const { parse } = vi.hoisted(() => ({ parse: vi.fn() }))
 
 vi.mock('typescript', async (importOriginal) => {
-  const original = await importOriginal<typeof import('typescript')>()
+  const original = await importOriginal<{ default: typeof import('typescript') }>()
   const real = original.default
   parse.mockImplementation((...args: Parameters<typeof real.createSourceFile>) => real.createSourceFile(...args))
   return { ...original, default: { ...real, createSourceFile: parse } }
