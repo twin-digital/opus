@@ -175,13 +175,9 @@ The changeset of each task names `@thrashplay/wishem-workbench-app` (patch).
 
 ## The test guide
 
-### Step 1: the text path
+1. **The text path.** `pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`.
 
-`pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`.
-
-### Step 2: the views of the issue in the browser
-
-In the guide of the milestone, after "The limits of the closed area": a section "The styles of a view". It uses the folder and the start command of "The stage is a closed area" and writes these views over `Count`. After each one, the step gives the result after the change:
+2. **The views of the issue in the browser.** In the guide of the milestone, after "The limits of the closed area": a section "The styles of a view". It uses the folder and the start command of "The stage is a closed area" and writes these views over `Count`. After each one, the step gives the result after the change:
 
 - The `button { background: red; font-size: 40px }` rule with a button. Result after the change: the button of the view is red with a 40 px font. The buttons of the run controls do not change.
 - The `body { overflow: hidden }` rule. Result after the change: the page keeps its scroll bar and scrolls.
@@ -191,9 +187,7 @@ In the guide of the milestone, after "The limits of the closed area": a section 
 - A `background-image` rule and an `img` element with an image of the sample product. Result after the change: the picture shows both images.
 - A CSS file `look.css` with `button { background: red }`. Result after the change: only the buttons of the views are red.
 
-### Step 3: the same steps as a program
-
-`pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit` passes.
+3. **The same steps as a program.** `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit` passes.
 
 ## Risks / Trade-offs
 
