@@ -3,11 +3,11 @@
  * Runs steps 2 to 13 of the test guide of the change 1615-select-pushes-shared-image-fields with real processes and the
  * in-process fake image service. The calls of the topic `generators` go to the tool server, the clicks, the dropped items, and the
  * rewinds are link inputs, a new hub replays the record, and the workbench stops and starts again.
- * Limits: the start 24 s (expected 8 s), 11 calls of 4 s (under 1 s), the reload 6 s (2 s), 12 field writes of 4 s (1 s),
+ * Limits: the start 24 s (expected 8 s), 12 calls of 4 s (under 1 s), the reload 6 s (2 s), 12 field writes of 4 s (1 s),
  * 4 ends of `generate` of 8 s (2 s), 8 tasks of `Latest` of 8 s (2 s), 3 failed `generate` of 8 s (2 s), out of
  * date 4 s (1 s), 2 rewinds of 4 s (1 s), the replay 12 s (3 s), the stop before the restart 15 s (3 s), the restart
  * 24 s (8 s), the product state file 4 s (1 s), the last stop 15 s (3 s), and no process 10 s (1 s).
- * The sum is 334 s, and the test timeout is 360 s.
+ * The sum is 338 s, and the test timeout is 360 s.
  * Each `guide.until` in a `within` has a shorter limit, so that a hang shows the last terminal lines.
  */
 import { execFile } from 'node:child_process'
@@ -251,6 +251,7 @@ describe('the test guide: the example of the topic generators', () => {
         'writeScript',
         'addEntity',
         'addEntity',
+        'writeView',
       ])
       const results: Results = new Map()
       const send = (tool: string, args: Record<string, unknown>) =>

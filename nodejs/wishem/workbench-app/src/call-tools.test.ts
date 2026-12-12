@@ -485,7 +485,7 @@ describe('call-tools.ts as a process', () => {
   })
 
   it(
-    'sends the 10 calls of the topic generators, and the generator holds the URL of --service',
+    'sends the 11 calls of the topic generators, and the generator holds the URL of --service',
     { timeout: 70000 },
     async () => {
       folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
@@ -525,7 +525,7 @@ describe('call-tools.ts as a process', () => {
       })
       await within(done, 45000, () => `the end of the calls:\n${out}${errors}`)
 
-      expect(out.split('\n').filter((line) => /^wishem: call \d+ \w+: ok /.test(line))).toHaveLength(10)
+      expect(out.split('\n').filter((line) => /^wishem: call \d+ \w+: ok /.test(line))).toHaveLength(11)
 
       const address = /^wishem: link at (\S+)$/m.exec(out)?.[1] ?? ''
       const connected = async () =>
