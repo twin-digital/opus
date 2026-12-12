@@ -27,8 +27,8 @@ Decomposition: 6 tasks, and no part that can merge alone and gives the person a 
 
 Branch `1917-apply` from `origin/main` `2910ae054`. Sublead run 2 (2026-12-12). #713 is merged; main merged into the branch (59a2953e1, README conflict resolved). UI runs: not run: UI run (a gate runner runs them).
 
-| Task | State                        | Notes                                                         |
-| ---- | ---------------------------- | ------------------------------------------------------------- |
-| 1    | done (review: 0 C, 0 I, 2 M) | list-filter.ts and its test; reports in .superpowers/T1-*.txt |
+| Task | State                        | Notes                                                                        |
+| ---- | ---------------------------- | ---------------------------------------------------------------------------- |
+| 1    | done (review: 0 C, 0 I, 2 M) | list-filter.ts and its test; reports in .superpowers/T1-*.txt                |
 | 2    | done (review: 0 C, 0 I, 2 M) | ListFilter and specimens; CI ui-part style-guide failed on baselines, see T2 |
-| 3    | done (review: 0 C, 0 I, 0 M) | e0391bb5a; 3.2 baselines: not run: UI run |
+| 3    | done (review: 0 C, 0 I, 0 M) | e0391bb5a; 3.2 baselines: not run: UI run                                    |
