@@ -28,6 +28,7 @@ A fault of a running script shows only in the run area and in the inspector, and
 ### Modified Capabilities
 
 - `wishem/update/update-subsystem`: a new requirement: the fault of a handler has the line of the throw.
+- `wishem/workbench/problems-panel`: the requirements "The panel follows the part" and "Only a failed task of the workbench gives a row" name the rows of the run. The row of a failed task of the product is in `wishem/workbench/run-problems`.
 
 ## Impact
 

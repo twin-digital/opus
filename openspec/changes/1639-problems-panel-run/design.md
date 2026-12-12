@@ -94,6 +94,8 @@ import type { Model, ProductProblem } from '@thrashplay/wishem-core'
 import type { PortReader } from '@thrashplay/wishem-renderer-react'
 import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 
+import type { StageState } from './use-stage-link.js'
+
 export const withoutPaths: (text: string) => string
 export const runProblemRows: (parts: {
   update: UpdatePart | undefined

@@ -33,3 +33,4 @@ This file holds the text that no implementer needs: the outline, the decisions t
 - #1641 (filters, plan on `main`) changes `ProblemsPanel` and the dock. When it merged first, keep its code and add only the page list of the run.
 - #1657 (live values in the inspector) gives the stage link to `ProductTool` as the prop `stage`. D5 moves only the call of `useStageLink`; the prop stays.
 - #1671 (the problems of the workbench scripts) is a different source. This change adds no row for a fault of a workbench script.
+- #1058 (Bug) touches the fault of a handler in `update.ts`; this change does nothing for it. No other open Bug touches these files.
