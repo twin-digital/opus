@@ -166,7 +166,13 @@ The later changes are the live inputs after `F` of another source whose type sta
 
 ## The adapters
 
-An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`. The request holds `wish`, `text`, `place`, `selection`, `turns`, `tools` (`url` and `token`), and `systemPromptFile`. The adapter calls the tools of the tool server itself through MCP. It calls `onEvent({ type: 'tool', name })` for each tool call. It resolves with `{ ok: true, reply }`, with `{ ok: false, problem }`, or, after an abort of the signal, with `{ ok: false, stopped: true }`.
+An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`. The request holds `wish`, `text`, `place`, `selection`, `turns`, `tools` (`url` and `token`), and `systemPromptFile`. The adapter calls the tools of the tool server itself through MCP. It reports these events with `onEvent`:
+
+- `{ type: 'tool', name }` for each tool call. Only this event counts as a tool of the wish.
+- `{ type: 'turn', id, outputTokens? }` for each assistant line of the model that has a message ID. Lines with the same `id` are parts of one turn. `outputTokens` is present when the line gives a whole number of 0 or more.
+- `{ type: 'usage', apiMs?, turns?, outputTokens? }` one time, for the result line of the run (`duration_api_ms`, `num_turns`, `usage.output_tokens`). A value that is not a whole number of 0 or more is left out.
+
+The adapter resolves with `{ ok: true, reply }`, with `{ ok: false, problem }`, or, after an abort of the signal, with `{ ok: false, stopped: true }`.
 
 `wishPrompt(request)` makes the text for the standard input of an adapter. It has the lines `The place of the wish:`, `The selection:`, `The last turns:` (with `- Wish: ...` and `  Reply: ...` for each turn), and `The wish:` followed by the text. A line with no value is not written.
 

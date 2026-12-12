@@ -278,6 +278,28 @@ describe('the problems of the adapter', () => {
   )
 })
 
+describe('the events of an adapter', () => {
+  it(
+    'keeps only the tool events in the tools of the entry, and ignores the turn and usage events',
+    async () => {
+      const adapter: AgentAdapter = {
+        name: 'turns',
+        run: (_request, { onEvent }) => {
+          onEvent({ type: 'turn', id: 'msg_1' })
+          onEvent({ type: 'tool', name: 'query' })
+          onEvent({ type: 'turn', id: 'msg_2', outputTokens: 5 })
+          onEvent({ type: 'usage', apiMs: 10, turns: 2, outputTokens: 5 })
+          return Promise.resolve({ ok: true, reply: 'ok' } satisfies AdapterResult)
+        },
+      }
+      const { f } = await startWith(adapter)
+      const entry = await f.ended(await f.wish())
+      expect(entry).toMatchObject({ status: 'done', tools: ['query'] })
+    },
+    TEST_TIMEOUT,
+  )
+})
+
 describe('a wish ID of the record', () => {
   it(
     'opens no session and reports failed for a wish ID that a rewind removed',

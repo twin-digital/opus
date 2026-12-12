@@ -352,7 +352,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
         result = await adapter.run(request, {
           signal: controller.signal,
           onEvent: (event) => {
-            if (current.ending) {
+            if (current.ending || event.type !== 'tool') {
               return
             }
             used.push(event.name)
