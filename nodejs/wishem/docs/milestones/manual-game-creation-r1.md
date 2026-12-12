@@ -90,7 +90,7 @@ Stop the workbench with Ctrl+C.
 
 A component of the type `Position` gives an entity a place in the picture of the stage. This section needs a new project with the type `Coin` and its view. Each Result line below is the result after this change (no run on `main` is possible).
 
-1. Get the type `Coin` and its view. Send the wish `Make a component type Coin with a view of a yellow box of 40 by 40 px`. Or copy the files `Coin` and `Coin.tsx` of `nodejs/wishem/product-build/tests/fixtures/position/` to the folders of the project.
+1. Get the type `Coin` and its view. Send the wish `Make a component type Coin with a view of a yellow box of 40 by 40 px`. Or copy `model/definitions/ct_c9d52fe8-2109-4560-9dc8-815d7672417a.json` of `nodejs/wishem/product-build/tests/fixtures/position/` to `product/model/definitions/`, and `views/Coin.tsx` and `views/Coin.view.json` of the same folder to `product/views/react/`.
 
    Result: the type `Coin` is in the model, and the view draws a box of 40 by 40 px.
 
@@ -129,7 +129,7 @@ Stop the workbench with Ctrl+C.
    pnpm --dir nodejs/wishem/product-build run test:ui position.page.ui.test.ts
    ```
 
-   Result: not run: UI run. The program `position.guide.spec.ts` holds 4 tests. The program `position.page.ui.test.ts` holds 1 test.
+   Result: 4 passed for `position.guide.spec.ts`, and the page test `position.page.ui.test.ts` passed (receipt of the gate run).
 
 ## The limits of the closed area
 
