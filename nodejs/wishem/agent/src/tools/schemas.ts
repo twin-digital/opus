@@ -35,6 +35,14 @@ export const readViewSchema = z.object({
 
 export type ReadViewArgs = z.infer<typeof readViewSchema>
 
+export const readHelperSchema = z.object({
+  target: targetSchema,
+  folder: z.enum(['scripts', 'views']).describe('The folder of the helper file.'),
+  file: z.string().min(1).max(200).describe('The file name of a helper file, for example "rules.ts".'),
+})
+
+export type ReadHelperArgs = z.infer<typeof readHelperSchema>
+
 const sidecarSchema = z
   .object({
     componentType: z.string().describe('The ID of the component type of the code.'),

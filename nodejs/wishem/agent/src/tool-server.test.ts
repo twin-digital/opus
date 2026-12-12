@@ -47,7 +47,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the thirty tools, with their annotations', async () => {
+  it('names the tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -62,6 +62,7 @@ describe('tools/list', () => {
         'writeView',
         'editScript',
         'editView',
+        'readHelper',
         'readInputMap',
         'checkInputMap',
         'writeInputMap',
@@ -96,6 +97,7 @@ describe('tools/list', () => {
         const reads =
           names.indexOf(tool.name) < 6 ||
           [
+            'readHelper',
             'readInputMap',
             'checkInputMap',
             'playTest',

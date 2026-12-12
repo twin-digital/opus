@@ -2,6 +2,8 @@ import { nameOf, validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, CodePart, ComponentOwner, Model } from '@thrashplay/wishem-core'
 import { readCodeSidecars } from './code-state.js'
 import type { FolderContents } from './folders.js'
+import { helperFiles, importersOf } from './helper-files.js'
+import type { HelperFolder } from './helper-files.js'
 import type { QueryArgs } from './schemas.js'
 import { resolveTarget } from './target.js'
 import type { Target, Tool, ToolContext, ToolResult } from './types.js'
@@ -34,6 +36,11 @@ const referenceWarnings = (
     })
     .map(({ message }) => message)
 }
+
+const helpersOf = (part: CodePart | undefined, folder: HelperFolder) =>
+  part === undefined ?
+    []
+  : helperFiles(part, folder).map((file) => ({ file, importedBy: importersOf(part, folder, file) }))
 
 const run = (context: ToolContext, args: QueryArgs): ToolResult => {
   const target = resolveTarget(context, args.target)
@@ -154,6 +161,7 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
       componentTypes,
       entities,
       assets,
+      helpers: { scripts: helpersOf(part, 'scripts'), views: helpersOf(part, 'views') },
       warnings: [...folders.warnings, ...referenceLines],
     },
   }

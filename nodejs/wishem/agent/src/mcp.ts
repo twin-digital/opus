@@ -37,6 +37,7 @@ import {
   replySchema,
   readScriptSchema,
   readViewSchema,
+  readHelperSchema,
   removeAssetSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
@@ -60,6 +61,7 @@ import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests
 import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
+import { readHelper } from './tools/read-helper.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
@@ -153,6 +155,14 @@ const TOOLS = [
       'Changes parts of the code of a React view of the workbench or of the product that the state has, then does what writeView does with the new code. Each edit is { old, new }: old must occur exactly one time in the code, and the edits apply in order. Use it for a small change. Use writeView for a new view or a large change.',
     schema: editViewSchema,
     run: editView,
+  }),
+  defineTool({
+    name: 'readHelper',
+    description:
+      'Reads the text of a helper file of the scripts folder or of the views folder of the workbench or of the product. A helper file is a code file that is not the code file or the sidecar of a script or a view, for example rules.ts. Gives the file, the code, changedBy, and the warnings.',
+    schema: readHelperSchema,
+    run: readHelper,
+    readOnly: true,
   }),
   defineTool({
     name: 'readInputMap',
