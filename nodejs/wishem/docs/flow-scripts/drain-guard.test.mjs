@@ -152,3 +152,25 @@ test('each refusal adds one row and a permit adds none', () => {
   denied(run(bash('node land.mjs 1 --issue 2')))
   assert.equal(rows().length, 1)
 })
+
+/** Moves the drain of S1 to drain-done, as `drain end` does. */
+const endDrain = () => {
+  mkdirSync(join(state, 'control/drain-done'), { recursive: true })
+  writeFileSync(join(state, 'control/drain-done/2026-12-12T00:00:00Z.json'), JSON.stringify({ session: 'S1' }))
+  noDrain()
+}
+
+test('drain-guard: after drain end the outgoing session with a live process is still refused', () => {
+  liveDrain()
+  endDrain()
+  for (const command of REFUSED) denied(run(bash(command)))
+  permitted(run(bash('cat /w/state/lead.md')))
+  permitted(run(bash('node /x/land.mjs 12 --issue 7', 'S2')))
+})
+
+test('drain-guard: after drain end the outgoing session with a dead process is permitted', () => {
+  liveDrain()
+  endDrain()
+  writeFileSync(lib.LEAD_PIDS_FILE, '{}')
+  for (const command of REFUSED) permitted(run(bash(command)))
+})

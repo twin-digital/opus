@@ -18,6 +18,7 @@ Do now:
    - `done` (shown at the second status with no agent): send `Result: drain done` (one `handover` mail), send one notice to the concierge, delete the cron, end the turn.
    - `past-limit`: send one notice to the concierge. Stop no agent.
    - `STOP NOW`: stop each agent. Send `Result: stopped` for each.
+   - `no drain` (the new lead ended the drain): send `Result: drain done` (one `handover` mail) if you did not send it, send one notice to the concierge, delete the cron, end the turn.
 
 Handover mail:
 

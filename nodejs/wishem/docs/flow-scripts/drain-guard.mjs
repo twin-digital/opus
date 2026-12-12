@@ -3,10 +3,12 @@
 // Usage: node drain-guard.mjs < hook-input.json. It refuses, in the drain session only, an edit of the lead sheet
 // and each Bash command that writes the sheet, reads or acks mail as lead, marks a due item done, or runs
 // land.mjs, dispatch-check.mjs, or sheet.mjs row|add|drop.
+// After `drain end` the rules stay on while the process of the outgoing session runs.
 // With no drain that applies, a different session, or a fault: no output and exit code 0.
 // Each refusal adds one row (hook drain-guard, class correct) to hook-faults.csv.
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import { endedSession } from './drain-lib.mjs'
 import { applies, DRAIN_CARD_FILE, drainStatus } from './drain-status.mjs'
 import { appendFault } from './hook-faults.mjs'
 import { isMain } from './main-guard.mjs'
@@ -61,8 +63,14 @@ export const refusal = (input) => {
 }
 
 /** The hook answer for `input`, or `null` to permit. */
-export const hook = (input, status = drainStatus()) => {
-  if (!applies(status) || input?.session_id !== status.drain.session) return null
+export const hook = (
+  input,
+  status = drainStatus(),
+  ended = status ? undefined : endedSession({ proc: process.env.WISHEM_PROC_DIR ?? '/proc' }),
+) => {
+  const session = input?.session_id
+  const live = applies(status) && session === status.drain.session
+  if (!live && (ended === undefined || session !== ended)) return null
   const reason = refusal(input)
   if (reason === null) return null
   return {

@@ -13,7 +13,7 @@ Use a handover to start a lead session with new settings, while the running agen
 - **New lead:** the lead session that the drain file does not name. It is the one lead for the sheet, the mail, the due items, and each dispatch.
 - **Drain file:** `<state>/control/drain.json`. It holds `session`, `since`, `until`, `by`, and optional `cardGiven`, `stop`, and `emptySince`. `drain status` sets `emptySince` at the first status with no agent and no land run, and clears it at the first status with one.
 
-The hooks read the drain file at each call. The rules of a drain apply only in the states `active` and `past-limit`. In the states `done` and `dead`, and with no drain file, each hook acts as with no drain. After `drain end`, the hooks keep the rules for the main thread of the outgoing session while its process lives: its Stop hook gives no dispatch prompt, and `flow-hook` refuses its `Agent` calls.
+The hooks read the drain file at each call. The rules of a drain apply only in the states `active` and `past-limit`. In the states `done` and `dead`, and with no drain file, each hook acts as with no drain. After `drain end`, the hooks keep the rules for the main thread of the outgoing session while its process lives: its Stop hook gives no dispatch prompt, `flow-hook` refuses its `Agent` calls, and the guard refuses its writes.
 
 ## The steps of the owner
 
@@ -42,7 +42,7 @@ The entry of the guard goes in `~/.claude/settings.json`, under `hooks.PreToolUs
 }
 ```
 
-The guard gives no output and exit code 0 in each other session, with no drain, and on each fault.
+The guard gives no output and exit code 0 in each other session, with no drain (except the outgoing session after `drain end` while its process lives), and on each fault.
 
 ## The rollback
 

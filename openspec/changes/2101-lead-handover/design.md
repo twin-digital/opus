@@ -31,7 +31,7 @@ Plan size (rule 3 of "The size of a plan"): one change. Each extra change costs 
 
 ### D1: The drain file and the commands
 
-`control/drain.json`: `{ session, since, until, by, cardGiven?, stop? }` (ISO times). `drain-lib.mjs` reads and writes it with `writeAtomic` of `control-lib.mjs`.
+`control/drain.json`: `{ session, since, until, by, cardGiven?, stop?, emptySince? }` (ISO times). `drain-lib.mjs` reads and writes it with `writeAtomic` of `control-lib.mjs`.
 
 `control.mjs drain <sub>` (`--by <owner|concierge|lead>` is necessary for `start`, `end`, and `cancel`; each records the change with `lib.commit`):
 
@@ -59,7 +59,7 @@ This record replaces the process ID record in `resume-hook.mjs` of issue section
 
 - `outgoingClaims(drain)`: `liveClaims(openClaims(), { current: [drain.session, currentSession()] })` with `claim.session === drain.session`.
 - `landRuns(proc, rootPid)`: the issues of each `land.mjs <pr> --issue <n>` process (`/proc/<pid>/cmdline`) whose parent chain has `rootPid`.
-- `drainStatus({ now, proc })`: `null` with no file. Else `{ drain, state, claims, lands }`. State: `dead` when no record or `processMatches` is false; `done` when no claim, no land run, and the transcript `mtime` is more than 20 minutes old; `past-limit` when now is after `until`; else `active`.
+- `drainStatus({ now, proc })`: `null` with no file. Else `{ drain, state, claims, lands }`. State: `dead` when no record or `processMatches` is false; `done` when no claim, no land run, and the transcript `mtime` or `emptySince` is more than 20 minutes old (`markEmpty(status, now)`, called by `drain status`, sets `emptySince` at the first status with no claim and no land run, and clears it at the first status with one); `past-limit` when now is after `until`; else `active`.
 - `applies(status)`: the state is `active` or `past-limit`.
 - `ownedIssues(status)`: the issues of the claims and the land runs, when `applies`. Else none.
 - `outgoingCounts(status, limits)`: `capacity(limits, claims)` held counts `{ implementation, fable, total }`, when `applies`. Else zeros.
@@ -79,6 +79,8 @@ In `decide` of `flow-hook.mjs`, after the `hold` check and before the role check
 3. `session_id` is the drain session with an `agent_id`: no rule.
 4. A different session: the issue of the brief (`briefIssue`, else `textIssue`) in `ownedIssues`: refuse (class `correct`): `drain: #<n> is owned by the outgoing lead (agent <id> or land run). Wait for its handover mail.`
 
+5. No drain file, and `endedSession()` is the session, with no `agent_id`: refuse as rule 2.
+
 A fault of the drain read is logged, and no rule applies: a lost drain is better than a stop of all dispatches.
 
 ### D6: The counts
@@ -87,7 +89,7 @@ In `dispatchCheck` of `flow-hook.mjs`, for a different session during a drain th
 
 ### D7: The drain card, the Stop hook, and the resume text
 
-`flow-scripts/drain-card.md` holds the drain card (in `flow-main`). Text, in short: start no agent; do not read or ack mail to `lead`, do no due item, do not write the lead sheet, run no `land.mjs` and no `dispatch-check.mjs`; delete the heartbeat cron and make one cron of 30 minutes that runs `control.mjs drain status`; at each agent return send one `handover` mail and take no next step; at `done` send `Result: drain done`, one notice to the concierge, delete the cron, end the turn; at `past-limit` send one notice to the concierge and stop no agent; at `STOP NOW` stop each agent and send `Result: stopped` for each.
+`flow-scripts/drain-card.md` holds the drain card (in `flow-main`). Text, in short: start no agent; do not read or ack mail to `lead`, do no due item, do not write the lead sheet, run no `land.mjs` and no `dispatch-check.mjs`; delete the heartbeat cron and make one cron of 30 minutes that runs `control.mjs drain status`; at each agent return send one `handover` mail and take no next step; at `done` send `Result: drain done`, one notice to the concierge, delete the cron, end the turn; at `past-limit` send one notice to the concierge and stop no agent; at `STOP NOW` stop each agent and send `Result: stopped` for each; at `no drain` (the new lead ended the drain) send `Result: drain done` if not sent, send one notice to the concierge, delete the cron, end the turn. After `drain end`, a stop of `endedSession()` passes, and `drain-guard.mjs` refuses its writes while its process runs.
 
 `lead-slot-hook.mjs` `hook`: before the slot count, read `drainStatus`. When it `applies` and `input.session_id` is the drain session: when `cardGiven` is not set, set it and block with the card; else pass. No row in `lead-stops.csv`.
 
@@ -132,7 +134,7 @@ erDiagram
 stateDiagram-v2
   [*] --> active: drain start
   active --> past_limit: until passed
-  active --> done: no claim, no land run, 20 min idle
+  active --> done: no claim, no land run, 20 min idle or empty
   past_limit --> done
   active --> dead: process ended
   past_limit --> dead
@@ -152,11 +154,13 @@ export const claudeProcess = (proc, start) => /* { pid, started } | null */ unde
 export const recordLeadPid = (session, { proc = '/proc', start = process.ppid, now } = {}) => undefined
 export const readLeadPids = () => /* { [session]: { pid, started, at } } */ undefined
 export const processMatches = (proc, record) => /* boolean */ undefined
+export const endedSession = ({ proc = '/proc' } = {}) => /* string | undefined */ undefined
 export const drainSession = ({ proc = '/proc' } = {}) => /* string | undefined */ undefined
 export const transcriptFile = (session) => /* path */ undefined
 // drain-status.mjs
 export const drainStatus = ({ now = Date.now(), proc = '/proc', claims, current } = {}) =>
   /* null | { drain, state: 'active'|'done'|'dead'|'past-limit', claims, lands } */ undefined
+export const markEmpty = (status, now) => undefined
 export const applies = (status) => /* boolean */ undefined
 export const ownedIssues = (status) => /* number[] */ undefined
 export const outgoingCounts = (status, limits) => /* { implementation, fable, total } */ undefined
