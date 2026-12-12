@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test'
 import {
   MOVE_X_FIELD,
   MOVE_Y_FIELD,
+  PAD_FIELD,
   RUNNER_COMPONENT,
   SWINGS_FIELD,
   SWORD_FIELD,
@@ -118,7 +119,7 @@ const sends = (client: Client) =>
     .filter(({ type }) => type === 'update/send')
     .map(valuesOf)
 
-const values = (moveX: number, moveY: number, sword = false) => ({ moveX, moveY, sword })
+const values = (moveX: number, moveY: number, sword = false) => ({ moveX, moveY, sword, gamepad: false })
 
 /**
  * Waits until the hub applied `count` events of the input map.
@@ -133,6 +134,7 @@ const fieldsOf = (client: Client) => {
     moveY: fields[MOVE_Y_FIELD],
     sword: fields[SWORD_FIELD],
     swings: fields[SWINGS_FIELD],
+    pad: fields[PAD_FIELD],
   }
 }
 
