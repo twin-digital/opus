@@ -1032,15 +1032,49 @@ test('a command that is no test suite starts at 90 percent CPU', async () => {
 
 test('a waiting full test suite starts when the CPU falls', async () => {
   const state = mkdtempSync(join(base, 'state-'))
+  const mark = join(state, 'cpu-wait.mark')
   writeCpu(state, 90)
   const run = runHeavy(['pnpm', 'test'], {
     PATH,
     WISHEM_STATE_DIR: state,
     WISHEM_HEAVY_WAIT_MS: '10000',
     WISHEM_HEAVY_TIMEOUT_MS: '20000',
+    WISHEM_HEAVY_CPU_WAIT_MARK: mark,
   })
-  await new Promise((resolve) => setTimeout(resolve, 1200))
-  writeCpu(state, 40)
+  try {
+    // The hold point: heavy.mjs has read the 90 % row and waits.
+    const end = Date.now() + 5000
+    while (!existsSync(mark) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.ok(existsSync(mark), 'heavy.mjs did not wait at 90 percent CPU')
+  } finally {
+    writeCpu(state, 40)
+  }
   const result = await run
   assert.equal(result.code, 0, result.output)
+})
+
+test('a run of a file with a line number or a narrow UI run starts at 90 percent CPU', async () => {
+  for (const words of [
+    ['pnpm', 'exec', 'vitest', 'run', `${testFile}:12`],
+    ['pnpm', 'exec', 'vitest', 'run', 'b.test.ts:3', 'c.test.ts:4'],
+    ['pnpm', 'test:ui', '--', '--grep', 'name'],
+    ['pnpm', 'run', 'test:ui', '--', '--project=style-guide'],
+    ['pnpm', 'exec', 'playwright', 'test', '--grep', 'name'],
+  ]) {
+    const result = await atCpu(words, 90)
+    assert.equal(result.code, 0, `${words.join(' ')}: ${result.output}`)
+  }
+})
+
+test('the CPU stop logs its own slot, and the error line has the CPU value', async () => {
+  const state = mkdtempSync(join(base, 'state-'))
+  writeCpu(state, 90)
+  const result = await runHeavy(['pnpm', 'test'], {
+    PATH,
+    WISHEM_STATE_DIR: state,
+    WISHEM_HEAVY_WAIT_MS: '1000',
+  })
+  assert.equal(result.code, 75, result.output)
+  assert.match(result.output, /\(cpu_pct 90\)/)
+  assert.match(readFileSync(join(state, 'heavy-log.csv'), 'utf8'), /,cpu-busy,\d+,0,75,/)
 })

@@ -25,11 +25,13 @@
 // A full test suite of a package (a test task or `vitest` with no named test file) waits while the `cpu_pct` of the last
 // row of resources.csv is above CPU_STOP_PCT (85) percent. The row must be at most CPU_ROW_AGE_MS (180 seconds) old; with no
 // fresh row there is no wait. The request waits before it joins the queue, so a run of named files can start first.
-// The wait has the same limit as the queue (QUEUE_WAIT_MS). Then the call exits 75 with no run.
+// The CPU wait and the queue wait share one deadline of QUEUE_WAIT_MS from the start. At the deadline the call exits 75 with no run
+// and logs the slot `cpu-busy`. A run with a named test file (also `file:12`), `--grep`, or `--project` is not a full test suite.
 // A retry gets a new ticket at the end of the queue (a known limit). A ticket file in WISHEM_LOCK_DIR marks each waiting request;
 // a ticket of a process that ended is ignored.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_WAIT_MS sets the queue limit in milliseconds (at least 1000). check-change.mjs and finish-change.mjs set it; a test sets it.
+// WISHEM_HEAVY_CPU_WAIT_MARK is the path of a file that the run creates when it first waits for the CPU. Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
 // no --project is a full UI run. It runs only through check-change.mjs (the gate and the sweep): it sets WISHEM_UI_GATE=1 for each part.
@@ -183,10 +185,12 @@ const CPU_STOP_PCT = 85
 const CPU_ROW_AGE_MS = 180_000
 const TEST_TASK = /^(test(:[\w:-]+)?|vitest|--test)$/
 
-/** True when the command runs a test task or vitest and names no test file: a full test suite. */
+/** True when the command runs a test task or vitest and names no test file, --grep, or --project: a full test suite. */
 const isFullSuite = (words) => {
   const tokens = words.flatMap((word) => word.split(/\s+/)).filter(Boolean)
-  return tokens.some((word) => TEST_TASK.test(word)) && !tokens.some((word) => TEST_FILE.test(word))
+  return (
+    tokens.some((word) => TEST_TASK.test(word)) && !tokens.some((word) => TEST_FILE.test(word) || SELECTOR.test(word))
+  )
 }
 
 /** The `cpu_pct` of the last row of resources.csv, or undefined when the row is missing, old, or not valid. */
@@ -435,11 +439,12 @@ const names = light ? lanes : slots
 
 // A full test suite waits here, before it joins the queue, while the CPU is high.
 if (!light && isFullSuite(command)) {
-  while ((cpuPct() ?? 0) > CPU_STOP_PCT) {
+  for (let cpu = cpuPct(); (cpu ?? 0) > CPU_STOP_PCT; cpu = cpuPct()) {
+    if (process.env.WISHEM_HEAVY_CPU_WAIT_MARK) writeFileSync(process.env.WISHEM_HEAVY_CPU_WAIT_MARK, '')
     if (Date.now() >= deadline) {
-      log('busy', Date.now() - start, 0, 75, slots.length)
+      log('cpu-busy', Date.now() - start, 0, 75, slots.length)
       console.error(
-        `heavy: the CPU of the container is above ${CPU_STOP_PCT} % (cpu_pct ${cpuPct()}). A full test suite does not start. Run the same command again later, or run named test files.`,
+        `heavy: the CPU of the container is above ${CPU_STOP_PCT} % (cpu_pct ${cpu}). A full test suite does not start. Run the same command again later, or run named test files.`,
       )
       process.exit(75)
     }
