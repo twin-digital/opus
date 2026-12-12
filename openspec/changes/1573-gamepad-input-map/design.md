@@ -363,7 +363,7 @@ The margin rule applies to each test with a browser or a real process: each wait
 - `renderer-react/src/fake-gamepad.test.ts`: the names of the file equal `GAMEPAD_BUTTONS`; `connect`, `set`, `disconnect` change the result of `navigator.getGamepads()`.
 - `sample-product/src/input-map-fixture.test.ts`: the map passes the rules and gives four values; the scenario "A replay of gamepad values"; the existing scenarios still pass.
 - `agent/src/tools/input-map.test.ts`: each scenario of the gamepad requirement; `agent/src/guide-topics.test.ts`: the scenarios of the topic.
-- `workbench-app/tests/gamepad.guide.spec.ts` (project `input-map-gamepad`, which runs after the project `input-map` on the same server and keeps the input map that this project leaves; the fake by `addInitScript`): the wish `add the gamepad to the runner`; AC 1, 2, 4, 5, 6 on the stage text; AC 3: the time runs, the stick goes to 0.6, the test waits for 40 applied `time/advance`, and the applied inputs of `play` hold one `update/send` for that position; a slow move of 40 frames from 0 to 1 gives at most 8 `update/send`; the hand edit of the dead zone; **Stop** then **Run**; the steps of the scenario "The same gamepad steps" against `expected-fields-gamepad.json`.
+- `workbench-app/tests/gamepad.guide.spec.ts` (project `input-map-gamepad`, which runs after the project `input-map` on the same server and keeps the input map that the project `input-map` leaves; the fake by `addInitScript`): the wish `add the gamepad to the runner`; AC 1, 2, 4, 5, 6 on the stage text; AC 3: the time runs, the stick goes to 0.6, the test waits for 40 applied `time/advance`, and the applied inputs of `play` hold one `update/send` for that position; a slow move of 40 frames from 0 to 1 gives at most 8 `update/send`; the hand edit of the dead zone; **Stop** then **Run**; the steps of the scenario "The same gamepad steps" against `expected-fields-gamepad.json`.
 - `product-build/tests/gamepad.page.ui.test.ts`: a build of the fixture, `run.mjs` on port 0, the fake; no event while the cover shows; `Start`; the scenario "The same gamepad steps" against the same `expected-fields-gamepad.json`; the disconnect.
 - An implementer of a Playwright test that comes after its code removes the frame loop for a moment, shows the failing run, and restores it.
 
@@ -394,7 +394,7 @@ Steps 2–11 are the test of step 16 for the stage, steps 13–15 are its tests 
 
 - #1572 must be merged first. Each task merges `main` before it starts and reports each conflict.
 - PR #1595 (#1556, the draw between two ticks) changes `Renderer`, `RunTool.tsx`, and `ProductPage.tsx`. This change edits none of them.
-- #1567 (`fix(wishem)`, PR #1581) changes `workbench-app/README.md` and `product-build/README.md`. This change does not edit them.
+- #1567 (`fix(wishem)`, PR #1581) changes `workbench-app/README.md` and `product-build/README.md`. This change edits one line of `workbench-app/README.md` (the project `input-map-gamepad`) and does not edit `product-build/README.md`.
 - #1520 (test hygiene of `renderer-react`) and #1541 (gaps in the values of a custom event) are open Tasks in nearby files. This change does not fix them.
 - No open issue of the type `Bug` names the input map, the player input subsystem, or the gamepad.
 

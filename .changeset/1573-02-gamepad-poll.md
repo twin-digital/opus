@@ -17,4 +17,4 @@
 '@thrashplay/wishem-workbench-app': patch
 ---
 
-Read the gamepad in the player input subsystem at each animation frame, and add the fake gamepad script for tests.
+Read the gamepad in the player input subsystem at each animation frame.
