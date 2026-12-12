@@ -57,7 +57,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 
    If a step fails, the script prints `refresh-flow-main: FAILED: ...; flow-main is not changed` and exits 1. The one change to `flow-main` is a rename. It is one rename, so the name `flow-main` always points to a full copy. A new folder that a failed refresh leaves is removed by a later refresh. The cleanup removes only real folders named `flow-main-<UTC time>` that sort below the new folder. It keeps the previous target and the 3 newest of them. It never removes another name, a link, or a newer folder. A hook that started before the refresh then finds its files. A long-running process that imports files through `flow-main` (for example `tools/control-ui.mjs` of the state folder) holds the real path of the folder that it started from. Restart it after the refresh. Paths with `flow-main-<UTC time>` in the output of a script (for example from `mail.mjs`) work until 3 more refreshes pass.
 
-   **One-time conversion.** If `<state>/flow-main` is a real folder (not a symlink), run these commands once, before the commands above. They rename the folder to a versioned name and make the symlink. A hook that runs between the two commands finds no `flow-main`, so run them while the lead session does not run.
+   **One-time conversion.** If `<state>/flow-main` is a real folder (not a symlink), run these commands once, before the command above. They rename the folder to a versioned name and make the symlink. A hook that runs between the two commands finds no `flow-main`, so run them while the lead session does not run.
 
    ```bash
    STATE=<state>

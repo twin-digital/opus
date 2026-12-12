@@ -127,7 +127,7 @@ test('the fault line names the exit code of a child that exits with no message',
 
 test('the fault cause names the time limit and the signal', async () => {
   const { faultCause } = await import('./lead-resume-extra.mjs')
-  assert.equal(faultCause({ code: 'ETIMEDOUT', message: 'spawnSync node ETIMEDOUT' }), 'timed out after 15 s')
-  assert.equal(faultCause({ killed: true, signal: 'SIGTERM', message: 'x' }), 'timed out after 15 s')
+  assert.equal(faultCause({ code: 'ETIMEDOUT', message: 'spawnSync node ETIMEDOUT' }), 'timed out after 30 s')
+  assert.equal(faultCause({ killed: true, signal: 'SIGTERM', message: 'x' }), 'timed out after 30 s')
   assert.equal(faultCause({ message: 'spawn failed\nmore' }), 'spawn failed')
 })

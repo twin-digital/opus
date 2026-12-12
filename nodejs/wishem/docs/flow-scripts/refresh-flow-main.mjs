@@ -39,8 +39,8 @@ const firstLine = (error) => {
 export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = {}) => {
   const name = folderName()
   const dir = join(stateDir, name)
-  const tmpLink = join(stateDir, 'flow-main.tmp')
-  const tar = join(stateDir, 'flow-main.tar')
+  const tmpLink = join(stateDir, `${name}.tmp`)
+  const tar = join(stateDir, `${name}.tar`)
   let previous
   try {
     previous = readlinkSync(join(stateDir, 'flow-main'))

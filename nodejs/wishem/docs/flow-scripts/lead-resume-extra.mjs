@@ -28,7 +28,7 @@ const flowLine = () => {
     const script = `${STATE_DIR}/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs`
     return execFileSync(process.execPath, [script, '--line'], {
       encoding: 'utf8',
-      timeout: 15000,
+      timeout: 30000,
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim()
   } catch (error) {
@@ -38,7 +38,7 @@ const flowLine = () => {
 
 /** Returns the cause of a failed child on one line: the time limit, the error line, the first line, or the exit code. */
 export const faultCause = (error) => {
-  if (error.code === 'ETIMEDOUT' || (error.killed && error.signal)) return 'timed out after 15 s'
+  if (error.code === 'ETIMEDOUT' || (error.killed && error.signal)) return 'timed out after 30 s'
   const lines = String(error.stderr || '')
     .split('\n')
     .map((line) => line.trim())
