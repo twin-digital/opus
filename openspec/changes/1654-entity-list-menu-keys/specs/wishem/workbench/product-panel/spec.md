@@ -22,7 +22,7 @@
 #### Scenario: A rewind
 
 - **WHEN** the designer duplicates an entity and then rewinds the workbench one input
-- **THEN** the list does not show the copy, and `state.json` does not hold it
+- **THEN** the list does not show the copy, `state.json` does not hold it, and the original keeps its values
 
 #### Scenario: A duplicate during a run
 
@@ -120,12 +120,22 @@ ArrowUp, ArrowDown, Home, End, Delete, Ctrl+D, Shift+F10, and the menu key SHALL
 
 ### Requirement: The style guide shows the menu of a row of the entity list
 
-The style guide SHALL show the entity list with the menu of a row open, in light and in dark, with a screenshot test and an axe test for each theme. The specimen SHALL also show a narrow list of 390 pixels with the open menu.
+The style guide SHALL show the entity list with the menu of a row open, in light and in dark, with a screenshot test and an axe test for each theme. The style guide SHALL also show the list narrow (390 pixels) with the open menu, a row with an item highlighted, and the list with no input port (the menu disabled). The closed menu is the rows with no open menu.
 
 #### Scenario: The specimen
 
 - **WHEN** a person opens the section of the product panel of the style guide
 - **THEN** it shows the entity list with the open menu `Duplicate`, `Remove`, and `Add component`, in light and in dark, and the axe test of each theme finds no violation
+
+#### Scenario: An item highlighted
+
+- **WHEN** the pointer is on `Duplicate` in the open menu of the specimen
+- **THEN** the background of `Duplicate` differs from the background of `Remove`
+
+#### Scenario: No input port
+
+- **WHEN** a person opens the specimen of the list with no input port
+- **THEN** the rows show no open menu, and the menu of a row is disabled
 
 ### Requirement: The focus after a removal from the entity list
 

@@ -4,7 +4,7 @@
 
 Read: design.md "Context", D1, "Interfaces", "Package Impact", "Rules of the tests", "The test guide"; spec `wishem/core/model` requirement "The core gives the copy of an entity"; spec `wishem/core/model` requirement "The copy of a component reference to the same entity names the copy"
 
-Files: `core`: `src/duplicate.ts` (new), `src/duplicate.test.ts` (new), `src/index.ts`, `README.md` (if it lists the exports); `.changeset/1654-01-core-duplicate.md`, `.changeset/1654-02-core-dependents.md`
+Files: `core`: `src/duplicate.ts` (new), `src/duplicate.test.ts` (new), `src/index.ts`, `README.md` (the list in "API": `duplicateEntity` and `DuplicateIdPrefix`); `.changeset/1654-01-core-duplicate.md`, `.changeset/1654-02-core-dependents.md`
 Interfaces: produces `duplicateEntity(entity, definitions, makeId): NewEntity` and `DuplicateIdPrefix` from `@thrashplay/wishem-core`
 
 - [ ] 1.1 Write `src/duplicate.test.ts` first (each scenario of the two requirements, plus: the original is not changed, the order of the components, a component of a type that the definitions do not hold keeps its values, a `string` field with the text of a component ID keeps it), and show its failing run
@@ -27,7 +27,7 @@ Interfaces: consumes `duplicateEntity` of Task 1; produces the MCP tool `duplica
 
 Read: design.md "Context", D3, D4, D6, "Interfaces", "Failure Modes", "Package Impact", "Merge order", "Rules of the tests"; spec `wishem/workbench/product-panel` requirement "Duplicate sends one add-entity input with the copy"; spec `wishem/workbench/product-panel` requirement "The copy is selected"; spec `wishem/workbench/product-panel` requirement "The items of the menu of a row"; spec `wishem/workbench/product-panel` requirement "The focus after a removal from the entity list"; spec `wishem/workbench/product-panel` requirement "The focus of the check"
 
-Files: `workbench-app`: `src/components/ProductPanel.tsx`, `src/components/ProductPanel.test.tsx`, `src/components/EntityList.tsx` (the types `EntityListActions`, the props `actions` and `duplicateError`, the alert, and `data-entity-row` on each row; no menu and no key yet), `src/tools/ProductTool.tsx`, `src/tools/ProductTool.test.tsx`; `.changeset/1654-05-duplicate-by-hand.md`
+Files: `workbench-app`: `src/components/ProductPanel.tsx`, `src/components/ProductPanel.test.tsx`, `src/components/EntityList.tsx` (the types `EntityListActions`, the props `actions` and `duplicateError`, the alert, and `data-entity-row` on each row; no menu and no key yet), `src/tools/ProductTool.tsx`, `src/tools/ProductTool.test.tsx`, `README.md` (the Create entity flow and the focus after a removal: Duplicate, `onDuplicated`, and the focus rules of D6); `.changeset/1654-05-duplicate-by-hand.md`
 Interfaces: consumes `duplicateEntity` of Task 1; produces `EntityListActions` (`duplicate`, `remove`, `addComponent`) that `ProductPanel` passes to `EntityList`, the prop `onDuplicated` of `ProductPanel`, and `data-entity-row`
 
 - [ ] 3.1 Check that `main` holds PR #2001 ("Merge order"); else stop and report to the lead agent
@@ -39,23 +39,23 @@ Interfaces: consumes `duplicateEntity` of Task 1; produces `EntityListActions` (
 
 Read: design.md "Context", D4, D5, D7, D8, "UI", "Interfaces", "Rules of the tests", "The test guide"; spec `wishem/workbench/product-panel` requirement "Each row of the entity list has a menu"; spec `wishem/workbench/product-panel` requirement "The arrow keys move the selection of the entity list"; spec `wishem/workbench/product-panel` requirement "Delete and Ctrl+D act on the row with the focus"; spec `wishem/workbench/product-panel` requirement "A key of the entity list acts only on a row of the list"; spec `wishem/workbench/product-panel` requirement "The style guide shows the menu of a row of the entity list"
 
-Files: `workbench-app`: `src/components/EntityList.tsx`, `src/components/EntityList.test.tsx`, `src/components/ProductPanel.test.tsx` (the test of Delete in a text box of the inspector only), `src/style-guide/sections/components/StructureSpecimens.tsx`; `.changeset/1654-06-entity-list-menu-keys.md`
+Files: `workbench-app`: `src/components/EntityList.tsx`, `src/components/EntityList.test.tsx`, `README.md` (the props of `EntityList` and its keys), `nodejs/wishem/docs/designer-guide.md` (the menu, the keys, and Duplicate), `src/components/ProductPanel.test.tsx` (the test of Delete in a text box of the inspector only), `src/style-guide/sections/components/StructureSpecimens.tsx`, `tests/style-guide.spec.ts` (the hover test of the item); `.changeset/1654-06-entity-list-menu-keys.md`
 Interfaces: consumes `Menu` of `@thrashplay/wishem-ui` and `EntityListActions` of Task 3; produces the prop `menuOpen` of `EntityList`
 
-- [ ] 4.1 Write the tests first, in `EntityList.test.tsx` with `vi.fn()` actions: the right click and Shift+F10 select the row and open the menu with its three items and the name `Actions of <name> <short ID>`; Escape returns the focus to the row; each item calls its action with the ID; no `actions` keeps the menu closed and Delete and Ctrl+D do nothing; ArrowDown, ArrowUp, Home, and End select and focus the right row with no wrap; Delete calls `remove`; Ctrl+D calls `duplicate` and is `defaultPrevented`. In `ProductPanel.test.tsx`: Delete in a string field of the inspector removes a character and sends no input. Show the failing run
+- [ ] 4.1 Write the tests first, in `EntityList.test.tsx` with `vi.fn()` actions: the right click, Shift+F10, and the menu key (`ContextMenu`) select the row and open the menu with its three items and the name `Actions of <name> <short ID>`; Escape returns the focus to the row; each item calls its action with the ID; no `actions` keeps the menu closed and Delete and Ctrl+D do nothing; ArrowDown, ArrowUp, Home, and End select and focus the right row with no wrap; Delete calls `remove`; Ctrl+D calls `duplicate` and is `defaultPrevented`. In `ProductPanel.test.tsx`: Delete in a string field of the inspector removes a character and sends no input. Show the failing run
 - [ ] 4.2 Write D4 (the menu) and D5 (the keys); verify with `vitest run` of the two test files and `heavy.mjs pnpm turbo run typecheck lint --filter @thrashplay/wishem-workbench-app`
-- [ ] 4.3 Add the specimens of D8 in `StructureSpecimens.tsx`; verify with test guide step 5 (axe, light and dark). Take the screenshot baselines from the CI run of the pull request
+- [ ] 4.3 Add the four specimens of D8 in `StructureSpecimens.tsx` (menu open, narrow, item highlighted, no input port), and the hover test of `Duplicate` in `tests/style-guide.spec.ts` (write it first, and show its failing run); verify with test guide step 5 (axe, light and dark). Take the screenshot baselines from the CI run of the pull request
 - [ ] 4.4 Add the changeset (workbench-app minor)
 
 ## Task 5: The test guide of the milestone and the guide test
 
 Read: design.md "Rules of the tests", "The test guide", "Merge order"; spec `wishem/workbench/product-panel` requirement "Duplicate sends one add-entity input with the copy"; spec `wishem/workbench/product-panel` requirement "The arrow keys move the selection of the entity list"; spec `wishem/workbench/product-panel` requirement "A key of the entity list acts only on a row of the list"
 
-Files: `workbench-app`: `tests/duplicate.guide.spec.ts` (new), `tests/e2e-urls.ts` (a new link name), `playwright.config.ts` (only if a new spec needs an entry); `docs/milestones/manual-game-creation-r1.md`; `.changeset/1654-07-duplicate-guide-test.md` (workbench-app patch)
+Files: `workbench-app`: `tests/duplicate.guide.spec.ts` (new), `playwright.config.ts` (the new project `duplicate` on the server `run`), `README.md` (the line `duplicate` in the list of the UI tests); `nodejs/wishem/docs/flow-scripts/ui-select.mjs` (the entry `duplicate` in `UI_MAP`; run `ui-select.test.mjs`); `docs/milestones/manual-game-creation-r1.md`; `.changeset/1654-07-duplicate-guide-test.md` (workbench-app patch)
 Interfaces: consumes the page of Tasks 3 and 4
 
-- [ ] 5.1 Write the section "Duplicate an entity, the menu, and the keys" of `docs/milestones/manual-game-creation-r1.md`, with its steps 1 to 7 (design "The test guide" step 4) as exact actions and results, and a part "The same steps as a program" that names the spec file
-- [ ] 5.2 Write `tests/duplicate.guide.spec.ts` with the test "steps 1 to 7: duplicate, the menu, the keys, and a run"; break the code once (for example, no map of the component reference in D1) and show that the test fails, then restore it
+- [ ] 5.1 Write the section "Duplicate an entity, the menu, and the keys" of `docs/milestones/manual-game-creation-r1.md`, with its steps 1 to 8 (design "The test guide" step 4) as exact actions and results, and a part "The same steps as a program" that names the spec file
+- [ ] 5.2 Write `tests/duplicate.guide.spec.ts` with the test "steps 1 to 8: duplicate, the menu, the keys, a run, and a rewind"; each focus check waits first for the state of the page, the limits are 3 times the expected times, and a `finally` rewinds the hub, stops `play`, and writes the original `state.json` ("Rules of the tests"); break the code once (for example, no map of the component reference in D1) and show that the test fails, then restore it
 - [ ] 5.3 Run the spec 5 times (3 plain, 2 with `under-load.mjs`) through `heavy.mjs`, and give the result line of each run in the report
 - [ ] 5.4 Add the changeset
 
