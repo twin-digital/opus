@@ -114,7 +114,7 @@ The editor SHALL take the free height of the panel, and SHALL show at least 15 l
 #### Scenario: 1440 by 900
 
 - **WHEN** a person opens the tab `Code` of `Counter` at 1440 by 900 pixels
-- **THEN** at least 15 lines of the editor are in the viewport
+- **THEN** the box of the editor is in the viewport, and its height is at least 15 times the line height of the editor
 
 ### Requirement: The marked line of a go-to in the editor
 

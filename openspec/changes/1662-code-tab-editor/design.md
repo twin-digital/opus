@@ -35,7 +35,7 @@ In order: a path that does not match `^(scripts/[A-Za-z][A-Za-z0-9]*\.ts|views/[
 
 ### D5: `CodeEditor`
 
-`workbench-app/src/components/CodeEditor.tsx` wraps one `EditorView`. The owner gives an `EditorState` (so each file keeps its undo, D6) and gets each new state through `onChange`. Extensions: `lineNumbers`, `history`, `drawSelection`, `indentOnInput`, `bracketMatching`, `syntaxHighlighting` with a `HighlightStyle` of tokens (D11), `javascript({ typescript: true, jsx })`, keymaps (`Mod-s` → `onSave`, `indentWithTab`, `historyKeymap`, `defaultKeymap`), `lintGutter`, `EditorView.contentAttributes` `{ 'aria-label': 'Code of <path>' }`, and a line decoration of the marked line. Problems go in through `setDiagnostics` (from 1-based line and column to positions; a line past the end goes to the last line). `markedLine` scrolls with `EditorView.scrollIntoView(pos, { y: 'center' })`.
+`workbench-app/src/components/CodeEditor.tsx` wraps one `EditorView`. The owner gives an `EditorState` (so each file keeps its undo, D6) and gets each new state through `onChange`. Extensions: `lineNumbers`, `history`, `drawSelection`, `indentOnInput`, `bracketMatching`, `syntaxHighlighting` with a `HighlightStyle` of tokens (D11), `javascript({ typescript: true, jsx })`, keymaps (`Mod-s` → `onSave`, `indentWithTab`, `historyKeymap`, `defaultKeymap`), `lintGutter`, `EditorView.contentAttributes` `{ 'aria-label': 'Code of <path>' }`, and a line decoration of the marked line. Problems go in through `setDiagnostics` (from 1-based line and column to positions; a line past the end goes to the last line). `markedLine` scrolls with `EditorView.scrollIntoView(pos, { y: 'center' })`. The panel of the tab `Code` also has a `keydown` handler: `Mod-s` calls `preventDefault`, and it saves when the selected file is editable and no save runs. So Ctrl+S never opens the save dialog of the browser, also with the focus on `File` or `Save`.
 
 ### D6: The drafts of the tab
 
@@ -280,7 +280,7 @@ Option: CodeMirror in the region of the read-only code of #1640, with the contro
 
 The section `Change the code of a component type` of `docs/milestones/manual-game-creation-r1.md` gives these steps; the automated test is `workbench-app/tests/code-edit.guide.spec.ts` (project `code-edit`, mode `--code-edit` of `e2e-server.ts`: the folders of `--type-edit`, with the sample product). Each wait 10 s (expected 2 s); timeout 90 s.
 
-1. Open the panel of `Counter`, select `Code`: the editor shows `scripts/Count.ts`; at 1440 by 900, at least 15 `.cm-line` elements are in the viewport (AC 9).
+1. Open the panel of `Counter`, select `Code`: the editor shows `scripts/Count.ts`; at 1440 by 900, the box of `.cm-editor` is in the viewport and its height is at least 15 times `view.defaultLineHeight` (AC 9). `Count.ts` has 5 lines, so the test does not count `.cm-line` elements.
 2. Change the number that `Count` adds to 2, press Ctrl+S: `Saved.`; the file on the disk holds the change; the count of the stage grows by 2 at each tick in a run (AC 1, 5).
 3. Select the view file in `File`, change a text, save: the stage shows the new text (AC 2).
 4. Write a type error, save: the line has a mark, the list has the row, the file holds the text (AC 3). With #1642, the problems panel has the row.
