@@ -108,7 +108,7 @@ const newProjectIn = async (folder: string): Promise<{ args: string[]; model: st
 /**
  * A link with an input port. A link that opens after the limit is closed.
  */
-const openLink = async (): Promise<RemoteLink> => {
+const openGuideLink = async (): Promise<RemoteLink> => {
   const socket = new WebSocket(e2eLink('import-audio'))
   const opening = webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'guide', kind: 'input' }]))
   try {
@@ -228,7 +228,7 @@ test('steps 9 and 10: a change of the definition file of Sound in the running wo
     const original = await readFile(file, 'utf8')
     expect(original).toContain('"audio/*"')
     await startServer(args, started)
-    const link = await openLink()
+    const link = await openGuideLink()
     links.push(link)
     const port = link.ports.guide
     const definitions = () => (port.read().product as Model | undefined)?.definitions ?? []
