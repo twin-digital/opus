@@ -9,3 +9,4 @@ Plan check: read-pack.mjs exit 0 for tasks 1 to 8.
 - T4 done (4b475173a), review: 0 C/I, 2 M deferred. 4 tasks done; stop. Next: T5.
 - T5 done, review: 0 C/I, 1 M deferred.
 - T6 done, review: 0 C/I, 1 M deferred.
+- T7 done, review: 0 C/I, 2 M deferred.
