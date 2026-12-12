@@ -28,3 +28,4 @@ Plan of #1639. Base: `main` `bf7c221ef`, with #1636 and #1638 merged.
 - T1 done: commit f4f094b5a, review 0 C, 0 I, 2 M (deferred).
 - T2 done: commits 01487fd91, 46c181cbd; review 0 C, 1 I (fixed), 1 M (deferred). Full workbench-app test needs wishem-agent dist built (environment).
 - T3 done: commits b9d28cc63, f31751bde; review 0 C, 1 I (fixed). Baselines components-problems-*.png written locally with CI=1; CI must confirm.
+- T4 done: commit 171d1819c; review 0 C, 0 I, 2 M (deferred). All 4 tasks done; no gate runner, no final review, no merge (brief).
