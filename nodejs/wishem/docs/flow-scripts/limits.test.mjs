@@ -4,7 +4,15 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh } from './control-fixture.mjs'
-import { DEFAULT_LIMITS, FLOW_NUMBERS, flowDifferences, heavySlotCount, loadLimits } from './limits.mjs'
+import {
+  DEFAULT_LIMITS,
+  FLOW_NUMBERS,
+  MAX_HEAVY_SLOTS,
+  flowDifferences,
+  heavySlotCount,
+  loadLimits,
+  slotLockNames,
+} from './limits.mjs'
 
 const FLOW = readFileSync(join(import.meta.dirname, '../autonomous-flow.md'), 'utf8')
 /** Writes `limits.json` in a new state folder. Returns the path of the file. */
@@ -115,4 +123,18 @@ test('a flow file that is not readable, or that has no number, gives one line', 
     lines[0],
     'DIFFERS caps.total: autonomous-flow.md gives no number (the pattern of limits.mjs found none)',
   )
+})
+
+test('slotLockNames gives one lock name for each slot, and keeps the names of slots 1 to 4', () => {
+  const names = slotLockNames()
+  assert.equal(names.length, MAX_HEAVY_SLOTS)
+  assert.equal(new Set(names).size, MAX_HEAVY_SLOTS)
+  assert.deepEqual(names.slice(0, 4), [
+    'wishem-heavy.lock',
+    'wishem-heavy-2.lock',
+    'wishem-heavy-3.lock',
+    'wishem-heavy-4.lock',
+  ])
+  assert.equal(slotLockNames(6).length, 6)
+  assert.equal(slotLockNames(6)[5], 'wishem-heavy-6.lock')
 })

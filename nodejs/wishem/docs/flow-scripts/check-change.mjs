@@ -377,10 +377,95 @@ const gitText = (io, args) => {
   return result.status === 0 ? result.stdout.trim() : undefined
 }
 
+const LOCK_FILE = 'pnpm-lock.yaml'
+const ENTRY_SECTIONS = new Set(['importers', 'packages', 'snapshots'])
+
+/** Splits a lock file into sections, and the entry sections into entries. Blank lines are dropped. */
+const parseLock = (text) => {
+  const sections = new Map()
+  let section
+  let entry
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    if (!/^[ #]/.test(line)) {
+      const key = line.slice(0, line.indexOf(':'))
+      section = { lines: [], entries: new Map() }
+      entry = undefined
+      sections.set(key, section)
+      if (!ENTRY_SECTIONS.has(key)) section.lines.push(line)
+    } else if (section) {
+      if (
+        /^ {2}\S/.test(line) &&
+        /:( \{\})?$/.test(line.trimEnd()) &&
+        ENTRY_SECTIONS.has([...sections.keys()].at(-1))
+      ) {
+        const key = line
+          .trim()
+          .replace(/:( \{\})?$/, '')
+          .replaceAll(/^['"]|['"]$/g, '')
+        entry = []
+        section.entries.set(key, entry)
+      }
+      if (entry) entry.push(line)
+      else section.lines.push(line)
+    }
+  }
+  return sections
+}
+
+/** Returns the scope of a change of pnpm-lock.yaml between the merge base and the commit. */
+export const lockScope = (io, packages, mergeBase, commit) => {
+  const everything = (reason) => ({ all: true, reason: `${LOCK_FILE}: ${reason}, so all packages are needed` })
+  const read = (ref) => {
+    const shown = ref === undefined ? undefined : io.git(['show', `${ref}:${LOCK_FILE}`])
+    return shown?.status === 0 ? parseLock(shown.stdout) : undefined
+  }
+  const before = read(mergeBase)
+  const after = read(commit)
+  if (!before?.has('importers') || !after?.has('importers')) return everything('cannot compare the lock file')
+  const same = (left, right) => left.join('\n') === right.join('\n')
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    if (ENTRY_SECTIONS.has(key)) continue
+    if (!before.has(key) || !after.has(key) || !same(before.get(key).lines, after.get(key).lines))
+      return everything(`section ${key} changed`)
+  }
+  for (const key of ['packages', 'snapshots']) {
+    const left = before.get(key)?.entries ?? new Map()
+    const right = after.get(key)?.entries ?? new Map()
+    for (const [name, lines] of left) {
+      if (right.has(name) && !same(lines, right.get(name))) return everything(`entry ${name} of ${key} changed`)
+    }
+  }
+  const oldImporters = before.get('importers').entries
+  const newImporters = after.get('importers').entries
+  const changed = [...new Set([...oldImporters.keys(), ...newImporters.keys()])].filter(
+    (key) => !oldImporters.has(key) || !newImporters.has(key) || !same(oldImporters.get(key), newImporters.get(key)),
+  )
+  const names = new Set()
+  let previous
+  for (const folder of changed) {
+    if (folder === '.') return everything('root importer changed')
+    const current = [...packages.values()].find((pkg) => pkg.dir === folder)
+    if (current) {
+      names.add(current.name)
+      continue
+    }
+    previous ??= basePackages(io, mergeBase)
+    const gone = [...previous.values()].find((pkg) => pkg.dir === folder)
+    if (!gone) return everything(`importer ${folder} is not a package`)
+    for (const name of withDependents(previous, [gone.name])) names.add(name)
+  }
+  const list = [...names].sort()
+  const reason =
+    list.length > 0 ? `${LOCK_FILE}: importers of ${list.join(', ')} changed` : `${LOCK_FILE}: no importer changed`
+  return { names: list, reason }
+}
+
 /** Sorts each changed file: its package, the packages that read it, the flow scripts, or all packages. */
-const classify = (io, packages, files, mergeBase) => {
+const classify = (io, packages, files, mergeBase, commit) => {
   const direct = new Set()
   const reasons = []
+  const first = []
   let all = false
   let scripts = false
   let previous
@@ -388,7 +473,12 @@ const classify = (io, packages, files, mergeBase) => {
     const readers = READERS.filter(([pattern]) => pattern.test(file)).flatMap(([, names]) => names)
     for (const name of readers) direct.add(name)
     const owner = ownerOf(packages, file)
-    if (owner) {
+    if (file === LOCK_FILE) {
+      const found = lockScope(io, packages, mergeBase, commit)
+      if (found.all) all = true
+      for (const name of found.names ?? []) direct.add(name)
+      first.push(found.reason)
+    } else if (owner) {
       direct.add(owner.name)
     } else if (file.startsWith('.changeset/')) {
       continue
@@ -415,7 +505,7 @@ const classify = (io, packages, files, mergeBase) => {
   return {
     names: withDependents(packages, seeds),
     scripts: scripts ? scriptTests(io.root) : undefined,
-    reasons: [...new Set(reasons)],
+    reasons: [...new Set([...first, ...reasons])],
   }
 }
 
@@ -428,7 +518,7 @@ const needFor = (io, packages, options, commit) => {
   const diff =
     mergeBase === undefined ? undefined : gitText(io, ['diff', '--name-only', '--no-renames', mergeBase, commit])
   if (diff === undefined) return undefined
-  const found = classify(io, packages, lines(diff), mergeBase)
+  const found = classify(io, packages, lines(diff), mergeBase, commit)
   const empty = found.names.length === 0 && found.scripts === undefined
   const reason = found.reasons.length > 0 ? found.reasons.join('; ') : 'no changed file needs a check'
   return { ...found, mergeBase, empty, reason }
