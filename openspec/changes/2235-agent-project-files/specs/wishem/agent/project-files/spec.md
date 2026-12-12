@@ -8,12 +8,17 @@ Lets the in-app agent list and read the text files of the project folder, for ex
 
 ### Requirement: The tools of the project folder are read-only
 
-The tool server SHALL have the tools `listProjectFiles` and `readProjectFile`, after `readGame` and before `reply`. Each SHALL have the annotation `readOnlyHint: true`. No call of either tool SHALL write, move, or remove a file, or send an input.
+The tool server SHALL have the tools `listProjectFiles` and `readProjectFile`, after `readGame` and before `reply`. Each SHALL have the annotation `readOnlyHint: true`. Neither tool SHALL take the argument `target`. No call of either tool SHALL write, move, or remove a file, or send an input.
 
 #### Scenario: The tool list
 
 - **WHEN** a client lists the tools
 - **THEN** the list has `listProjectFiles` and `readProjectFile` after `readGame` and before `reply`, each with `readOnlyHint: true`
+
+#### Scenario: No argument target
+
+- **WHEN** a client lists the tools
+- **THEN** the input schema of `listProjectFiles` has only the optional `folder`, and the input schema of `readProjectFile` has only the required `path`
 
 #### Scenario: A read changes nothing
 
@@ -78,7 +83,7 @@ Both tools SHALL refuse an empty path, an absolute path, a path with `\`, a path
 
 ### Requirement: The tools refuse a file that can hold a secret
 
-Both tools SHALL refuse a path when one of its segments, or one segment of its real path, has a secret name, case ignored. They SHALL also refuse each file that the workbench names as a secret file, for example the file of the secret store. `listProjectFiles` SHALL leave out each such entry.
+Both tools SHALL refuse a path when one of its segments, or one segment of its real path, has a secret name, case ignored. They SHALL also refuse each file that the workbench names as a secret file, for example the file of the secret store, and each file in the same folder whose name starts with the name of that file plus `.` (the temporary file of the secret store). `listProjectFiles` SHALL leave out each such entry.
 
 #### Scenario: The secret names
 
@@ -94,6 +99,11 @@ Both tools SHALL refuse a path when one of its segments, or one segment of its r
 
 - **WHEN** `WISHEM_SECRETS_FILE` names `keys/store.json` of the project folder and the agent calls `readProjectFile` for `keys/store.json`
 - **THEN** the result is the same refusal for `keys/store.json`
+
+#### Scenario: The temporary file of the secret store
+
+- **WHEN** `WISHEM_SECRETS_FILE` names `keys/store.json` of the project folder, `keys/store.json.4242.ab12cd34.tmp` exists, and the agent calls `readProjectFile` for `keys/store.json.4242.ab12cd34.tmp`
+- **THEN** the result is the error `The file keys/store.json.4242.ab12cd34.tmp can hold a secret. The tool does not read it.`, and `listProjectFiles` does not list it
 
 ### Requirement: The tools refuse a file that git ignores
 

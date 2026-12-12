@@ -10,7 +10,7 @@ See proposal.md "Why". The facts that shape the design:
 - The secret store is a file outside the project by default (`host-nodejs/src/secret-store.ts`, `secretStoreFile`). `WISHEM_SECRETS_FILE` can name a file in the project folder. `start.ts` knows the file (`secretsFileOf`).
 - `wishem new` writes `.gitignore` in the project with `node_modules/` (`workbench-archive/src/launcher/workspace.ts`). The person may have no git program.
 - The package `ignore@7.0.6` is in the lockfile as a dependency of other packages. It reads `.gitignore` rules as git does, with no git program.
-- The tool list test is `names the thirty tools, with their annotations` in `agent/src/tool-server.test.ts`.
+- The tool list test is `names the tools, with their annotations` in `agent/src/tool-server.test.ts`.
 
 ## Goals / Non-Goals
 
@@ -42,7 +42,7 @@ A new module `agent/src/tools/project-paths.ts` has the rules. `resolveProjectPa
 2. The given path: each segment against the hidden folders and the secret names (below), and the path against the ignore rules.
 3. `realpath` of the root and of the path. `ENOENT` gives `The file <path> does not exist.` `ELOOP` and other errors give `The file <path> cannot be read: <message>`. A real path that is not the real root and does not start with the real root plus `sep` gives `The file <path> is a link to a file outside the project folder.`
 4. The real path, relative to the real root: the same checks as step 2. So a link in the project to `.env` is refused.
-5. The real path against each path of `hidden` (compared after `realpath`; a hidden file that does not exist is skipped).
+5. The real path against each path of `hidden` (compared after `realpath`; a hidden file that does not exist keeps its resolved path, with the real path of its folder). A real path is refused when it equals a hidden path, or when it is in the same folder as a hidden file and its name starts with the name of the hidden file plus `.`. This covers the temporary file `<file>.<pid>.<hex>.tmp` of the secret store.
 
 The texts of the refusals: `The file <path> can hold a secret. The tool does not read it.` (secret names and `hidden`), and `Git ignores the file <path>. The tool does not read it.` (hidden folders and ignore rules).
 
@@ -63,7 +63,7 @@ Both tools are registered in `mcp.ts` with `readOnly: true`, after `readGame` an
 
 ### D4: The guide and the prompt
 
-The system prompt (`agent/prompt/system.md`) gets two lines in "Your tools", after `readGame`, and one rule: "When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file." The topic `workbench-and-product` gets the section `## The files of the project` with the two tools, the rule, that the tools write nothing, the refusals, and that the model is read with `query`, not from its files.
+The system prompt (`agent/prompt/system.md`) gets two lines in "Your tools", after `readGame`. The sentence at line 51 ("Each tool except `guide`, ... needs the argument `target`") also names `listProjectFiles` and `readProjectFile`, because neither tool has `target`. The prompt also gets one rule: "When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file." The topic `workbench-and-product` gets the section `## The files of the project` with the two tools, the rule, that the tools write nothing, the refusals, and that the model is read with `query`, not from its files. The topic also says which tool reads which file: a script with `readScript`, a view with `readView`, a helper file with `readHelper` (#2147), and a data file of the project with `readProjectFile`. `readProjectFile` is not the tool for code of the model.
 
 ## Interfaces
 
@@ -160,12 +160,15 @@ Both tools are idempotent and write nothing.
 | `@thrashplay/wishem-agent`         | private   | minor | New tools `listProjectFiles` and `readProjectFile`, the option `project`, the guide and the prompt text. |
 | `@thrashplay/wishem-workbench-app` | private   | minor | `start.ts` gives the option `project` to the tool server.                                                |
 
+The documents of the change: `agent/README.md`, `workbench-app/README.md`, `docs/architecture/README.md`, and `docs/designer-guide.md`. The change adds no container, so `render.mjs` needs no new element.
+
 ## Rules of the tests
 
 - Write each test first and show its failing run in the report, before the code.
 - A path test makes its own project folder with `mkdtemp` under `os.tmpdir()`, and removes it in `afterEach`. A link test makes the link with `symlink`. A test that needs a file outside the project makes it in a second `mkdtemp` folder.
 - `project-paths.test.ts` tests `resolveProjectPath` with no tool server. `project-files.test.ts` calls the tools with `toolContext` of `test-support.ts` and a `project` field.
-- The tool list test is `names the thirty tools, with their annotations` of `agent/src/tool-server.test.ts`: add the two names, and add both to the list of reads.
+- The tool list test is `names the tools, with their annotations` of `agent/src/tool-server.test.ts`: add the two names, and add both to the list of reads.
+- Run each new test file (`project-paths.test.ts`, `project-files.test.ts`, `tool-server.test.ts`) five times before the review. Each test removes its `mkdtemp` folders in `afterEach`, also on a failure, and holds no process after the test.
 - The start test is in `workbench-app/src/start.packages.test.ts`, next to `gives the root and the view of the packages to the tool server`.
 
 ## The test guide
@@ -181,7 +184,7 @@ The expected results are the results after the change. Each step uses the reposi
 
 - [A secret file with a name that is not in the list] → The tool reads it. The list has the common names, and the person keeps secrets in the secret store of the workbench, which the tool refuses.
 - [The ignore rules of git have more sources (`.git/info/exclude`, the global file)] → The tools use only the `.gitignore` files of the project and the always-hidden folders. A file that only the global rules ignore can be read.
-- [#2147 changes the same lines of `mcp.ts`, `schemas.ts`, and the tool list test] → The change that merges second rebases and keeps both sets of tools.
+- [#2147 (PR 2193) changes the same lines of `mcp.ts`, `schemas.ts`, `system.md`, the READMEs, and the tool list test] → PR 2193 merges first. The apply of #2235 starts from `main` after PR 2193 merges, and keeps both sets of tools.
 
 ## Migration Plan
 
