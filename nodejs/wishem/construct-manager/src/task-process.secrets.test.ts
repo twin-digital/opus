@@ -198,6 +198,23 @@ describe('the secret guard of a task process', () => {
       ).catch((error: unknown) => {
         throw new Error(`${String(error)}; lines: ${JSON.stringify(lines)}`)
       })
+    /**
+     * Resolves when a line that the process wrote holds the text `text`.
+     */
+    const lineWith = async (text: string): Promise<void> =>
+      within(
+        new Promise<void>((resolve) => {
+          const check = (): void => {
+            if (lines.some((line) => line.includes(text))) {
+              resolve()
+            }
+          }
+          waiters.push(check)
+          check()
+        }),
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}; lines: ${JSON.stringify(lines.map((line) => line.slice(-120)))}`)
+      })
     const run = async (
       type: string,
       script = 'Keyed',
@@ -206,7 +223,7 @@ describe('the secret guard of a task process', () => {
       secrets: readonly string[] | undefined = script === 'Keyed' ? ['fake-image'] : undefined,
     ): Promise<TaskOutcome> =>
       within((async () => task.execute(await requestOf(folder, type, {}, 1, script, secrets), signal, progress))())
-    return { folder, task, hold, calls, lines, lineOf, puts, gets: () => gets, current, run }
+    return { folder, task, hold, calls, lines, lineOf, lineWith, puts, gets: () => gets, current, run }
   }
 
   describe('the result (R)', () => {
@@ -339,6 +356,24 @@ describe('the secret guard of a task process', () => {
         expect(await run('late-error-long')).toEqual({ result: {} })
         await lineOf(`the script Keyed has an asynchronous error: ${'x'.repeat(492)}[secret ...`)
         expect(lines.join('\n')).not.toContain(KEY.slice(0, 2))
+      },
+      TEST_MS,
+    )
+  })
+
+  describe('the inspect cut (L)', () => {
+    it.each([
+      ['masks a value in a logged object whose string crosses the inspect cut', 'inspect-long'],
+      ['masks a value in a long property of a logged error', 'inspect-error'],
+    ])(
+      '%s',
+      async (_title, type) => {
+        const { run, lines, lineWith } = setup()
+        await run(type)
+        await lineWith('[secret fake-image]')
+        const text = lines.join('\n')
+        expect(text).not.toContain('x'.repeat(20) + KEY.slice(0, 2))
+        expect(text).not.toContain(KEY)
       },
       TEST_MS,
     )
