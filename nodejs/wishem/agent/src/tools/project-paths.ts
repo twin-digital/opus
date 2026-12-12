@@ -38,7 +38,7 @@ export const isSecretName = (name: string): boolean => {
   )
 }
 
-const isHiddenFolder = (name: string): boolean => HIDDEN_FOLDERS.has(name)
+const isHiddenFolder = (name: string): boolean => HIDDEN_FOLDERS.has(name.toLowerCase())
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -142,7 +142,12 @@ const isHiddenFile = async (real: string, hidden: readonly string[]): Promise<bo
     if (entry.file === real) {
       return true
     }
-    if (folder === entry.folder && (name === entry.name || name.startsWith(`${entry.name}.`))) {
+    const lowerName = name.toLowerCase()
+    const lowerEntry = entry.name.toLowerCase()
+    if (
+      folder.toLowerCase() === entry.folder.toLowerCase() &&
+      (lowerName === lowerEntry || lowerName.startsWith(`${lowerEntry}.`))
+    ) {
       return true
     }
   }

@@ -248,6 +248,27 @@ describe('resolveProjectPath: folders that git ignores', () => {
     )
   })
 
+  it.each(['.GIT', 'Node_Modules', '.Wishem'])(
+    'refuses %s with upper-case letters, also when it does not exist',
+    async (name) => {
+      expect(await resolveProjectPath(project, `a/${name}/f.txt`)).toEqual(
+        refusal(`Git ignores the file a/${name}/f.txt. The tool does not read it.`),
+      )
+      await put(`${name}/f.txt`)
+      expect(await resolveProjectPath(project, `${name}/f.txt`)).toEqual(
+        refusal(`Git ignores the file ${name}/f.txt. The tool does not read it.`),
+      )
+    },
+  )
+
+  it('refuses a hidden file with other case letters in its name', async () => {
+    await put('keys/Store.JSON')
+    project = { root, hidden: [join(root, 'keys', 'store.json')] }
+    expect(await resolveProjectPath(project, 'keys/Store.JSON')).toEqual(
+      refusal('The file keys/Store.JSON can hold a secret. The tool does not read it.'),
+    )
+  })
+
   it('refuses a hidden folder at the root', async () => {
     await put('.wishem/cache.json')
     expect(await resolveProjectPath(project, '.wishem/cache.json')).toEqual(
