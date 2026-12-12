@@ -3047,9 +3047,11 @@ const WP_WIDTH = WP_SESSION_X + WP_SESSION_W + 24
 // The lane of the tool server to the pnpm process runs above the top row of cards.
 const WP_VIEW_LANE_Y = 42
 const WP_VIEW_LANE_X = 1450
-// The lane of the tool server to the session log writer runs above the view lane, and right of the group.
-const WP_IMAGE_CALL_LANE_Y = 22
-const WP_IMAGE_CALL_LANE_X = 1700
+// The lane of the tool server to the session log writer runs left of the cards, and under the script bridge.
+const WP_IMAGE_CALL_LANE_X = 40
+const WP_IMAGE_CALL_TURN_Y = 556
+const WP_IMAGE_CALL_LANE_Y = 1328
+const WP_IMAGE_CALL_END_X = 1096
 const WP_GROUP_W = WP_CODE_X + CARD_W + 40 - 24
 const WP_BLOBS_LANE_X = 979
 const WP_MID = (row) => WP_ROW(row) + CARD_H + 48
@@ -3473,14 +3475,16 @@ const componentsWorkbenchProcess = {
     rel(
       'quiet',
       [
-        top(wTool, 330),
-        [330, WP_IMAGE_CALL_LANE_Y],
+        bottom(wTool, 100),
+        [100, WP_IMAGE_CALL_TURN_Y],
+        [WP_IMAGE_CALL_LANE_X, WP_IMAGE_CALL_TURN_Y],
         [WP_IMAGE_CALL_LANE_X, WP_IMAGE_CALL_LANE_Y],
-        [WP_IMAGE_CALL_LANE_X, wSession.y + 52 + 50],
-        right(wSession, wSession.y + 52 + 50),
+        [WP_IMAGE_CALL_END_X, WP_IMAGE_CALL_LANE_Y],
+        [WP_IMAGE_CALL_END_X, wSession.y + 72],
+        left(wSession, wSession.y + 72),
       ],
       'Reports each kept\nimage\n[function call]',
-      [WP_IMAGE_CALL_LANE_X, 700],
+      [800, WP_IMAGE_CALL_LANE_Y],
     ),
 
     // The task storage
