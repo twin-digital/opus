@@ -189,6 +189,11 @@ const checkWords = (text) => {
 // The milestone that the issue read of the dispatch check gave, or undefined.
 let checkedMilestone
 
+// The text that a refusal by the resource log gets.
+const RESOURCE_REASON = /anon memory|memory pressure|log is \d+ min old|resource log/
+const CAPACITY_HINT =
+  '\nRun `node nodejs/wishem/docs/flow-scripts/capacity.mjs` and read the line AGENT START. Start the agent only when that line says yes.'
+
 /** The dispatch check. Returns `{ refused }` with the reason that the dispatch is refused, or `{ line }` with the answer of the check. */
 const dispatchCheck = async (call, role, models, input = {}) => {
   const brief = briefText(call.prompt)
@@ -259,7 +264,7 @@ const dispatchCheck = async (call, role, models, input = {}) => {
     refused:
       code === 2 ?
         `dispatch check: the line Check is not valid. ${output.replace(/\s*\n\s*/g, ' ')}`
-      : `dispatch check: ${output}`,
+      : `dispatch check: ${output}${RESOURCE_REASON.test(output) ? CAPACITY_HINT : ''}`,
   }
 }
 
