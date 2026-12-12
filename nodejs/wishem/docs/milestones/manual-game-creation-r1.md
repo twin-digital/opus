@@ -438,6 +438,49 @@ Stop the server with Ctrl+C.
 
    Result: not run: UI run. The project has 3 tests.
 
+## The run-only assets
+
+Product: a copy of `nodejs/wishem/workbench-app/tests/fixtures/run-asset/product`. It has the definitions `Ring`, `Glow` (no fields), and `Maker`. It has one asset `Ring` and one entity with a `Maker` component. The script `Maker` has the task `make`, which adds one asset with a `Glow` component. The view `Maker.tsx` has the button `Make`.
+
+1. Make the copies and start the workbench:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/run-asset/product
+   cp -r "$F/model" "$D/model"
+   cp -r "$F/scripts" "$D/scripts"
+   cp -r "$F/views" "$D/views"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   cp -r nodejs/wishem/workbench/scripts "$D/wb-scripts"
+   node nodejs/wishem/workbench-app/scripts/start.ts --model "$D/wb-model" --scripts "$D/wb-scripts" \
+     --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Open `http://127.0.0.1:4797/`. Select the model `Game`. Result: the assets section shows `Ring`, and the header shows `1`. No badge `Added in run` shows.
+
+2. Press `Run`, then `Make` on the stage. Result: the item `Glow` with the badge `Added in run` shows after `Ring`. The header shows `2`. The run mark has the second paragraph `An asset with the badge Added in run is in the running game only. Stop removes it.`
+
+3. Click the item `Glow`, then press Enter and Space on it. Result: the item gets the focus. The selection and the inspector do not change.
+
+4. Press `Pause`. Result: the mark says `Paused`. The item `Glow` and its badge stay.
+
+5. Press `Stop`. Result: the item `Glow` and the second paragraph go away. The header shows `1`. `state.json` of the copy (`$D/model/state.json`) holds the one asset `Ring` only.
+
+6. Press `Run` again, with no `Make`. Result: no item `Glow` and no second paragraph. Press `Make`. Result: one new item `Glow` with the badge, and the header shows `2`.
+
+Stop the workbench with Ctrl+C.
+
+### The run-only assets as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=run-assets
+   ```
+
+   Result: `1 passed`.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).
