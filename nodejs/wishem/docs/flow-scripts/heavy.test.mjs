@@ -190,6 +190,7 @@ test('a full test:ui run outside the gate is refused with exit code 2 and no run
   const result = await runHeavy(UI)
   assert.equal(result.code, 2)
   assert.match(result.output, /test:ui/)
+  assert.match(result.output, /only for check-change\.mjs \(the gate and the sweep\)/)
   assert.match(result.output, /spec file or --grep/)
   assert.doesNotMatch(result.output, /^pnpm exec turbo/m)
 })

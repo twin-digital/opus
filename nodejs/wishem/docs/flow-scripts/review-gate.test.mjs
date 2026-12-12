@@ -1,8 +1,12 @@
 // Usage: node --test review-gate.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { commandFor } from './check-change.mjs'
 import { fresh } from './control-fixture.mjs'
 import { gate, writeRecord } from './review-gate.mjs'
 
@@ -234,4 +238,98 @@ test('writeRecord writes the newest record as gate.json and replaces the older r
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), record)
   writeRecord({ ...record, result: 'pass', failed: 0 }, file)
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).result, 'pass')
+})
+
+const CHECK = join(import.meta.dirname, 'check-change.mjs')
+const PIXI = '@thrashplay/wishem-pixi-page'
+const SCRIPTS = { build: 'x', typecheck: 'x', lint: 'x', test: 'x', 'test:ui': 'x' }
+
+/** Makes a git repository with one UI package and one changed spec. Returns its folder and the verify call of the gate. */
+const makeRepo = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rg-'))
+  const repo = join(dir, 'repo')
+  mkdirSync(join(repo, 'p', 'pixi', 'tests'), { recursive: true })
+  writeFileSync(join(repo, 'pnpm-workspace.yaml'), 'packages:\n  - p/*\n')
+  writeFileSync(join(repo, 'p', 'pixi', 'package.json'), JSON.stringify({ name: PIXI, scripts: SCRIPTS }))
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+  const git = (...args) => {
+    const result = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout.trim()
+  }
+  git('init', '-q')
+  git('add', '.')
+  git('commit', '-qm', 'base', '--no-verify')
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  writeFileSync(join(repo, 'p', 'pixi', 'tests', 'reconnect.spec.ts'), '')
+  git('add', '.')
+  git('commit', '-qm', 'spec', '--no-verify')
+  const commit = git('rev-parse', 'HEAD')
+  const tree = git('rev-parse', 'HEAD^{tree}')
+  const part = (kind, command, extra = {}) => {
+    const log = join(dir, `${kind}-${extra.id ?? kind}.log`)
+    writeFileSync(log, kind)
+    return {
+      package: kind === 'build' || kind === 'typecheck' || kind === 'lint' ? '(group)' : PIXI,
+      ...(kind === 'build' || kind === 'typecheck' || kind === 'lint' ? { packages: [PIXI] } : {}),
+      id: kind,
+      kind,
+      command,
+      log,
+      logSha256: createHash('sha256').update(kind).digest('hex'),
+      result: 'passed',
+      cleanBefore: true,
+      cleanAfter: true,
+      ...extra,
+    }
+  }
+  const base = ['build', 'typecheck', 'lint'].map((kind) => part(kind, commandFor(kind, [PIXI])))
+  base.push(part('test', commandFor('test', PIXI)))
+  const listPart = part('ui', [...commandFor('ui', PIXI), '--', 'tests/reconnect.spec.ts'], {
+    id: 'ui-specs:g1of1',
+    specs: ['tests/reconnect.spec.ts'],
+  })
+  const receipt = (parts) => {
+    const path = join(dir, 'receipt.json')
+    writeFileSync(path, JSON.stringify({ format: 3, commit, tree, packages: [PIXI], ui: {}, parts }))
+    return path
+  }
+  const verify = (path, need) => {
+    const result = spawnSync(process.execPath, [CHECK, 'verify', path, '--need', need], {
+      cwd: repo,
+      env: { ...env, WISHEM_STATE_DIR: join(dir, 'state') },
+      encoding: 'utf8',
+    })
+    return { code: result.status ?? 1, out: `${result.stdout}${result.stderr}`.trim() }
+  }
+  return { dir, base, listPart, receipt, verify, commit }
+}
+
+test('the gate passes a receipt of the selected specs through the real verify', () => {
+  const repo = makeRepo()
+  try {
+    const path = repo.receipt([...repo.base, repo.listPart])
+    const result = make({ argv: ['9-x', '--receipt', path], io: { verify: repo.verify, head: () => repo.commit } })
+    assert.equal(line(result, 'receipt'), 'PASS receipt')
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true })
+  }
+})
+
+test('the gate fails a receipt that misses the UI part of the selection through the real verify', () => {
+  const repo = makeRepo()
+  try {
+    const path = repo.receipt(repo.base)
+    const result = make({ argv: ['9-x', '--receipt', path], io: { verify: repo.verify, head: () => repo.commit } })
+    assert.match(
+      line(result, 'receipt'),
+      new RegExp(`^FAIL receipt: RECEIPT not valid: .*${PIXI}: part ui missing or not passed`),
+    )
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true })
+  }
 })
