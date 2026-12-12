@@ -45,7 +45,7 @@ Alternative: a YAML parser from the workspace. Rejected, because the flow script
 
 ### D2: The seam in classify
 
-`needFor` passes `commit` to `classify`. In `classify`, the file `pnpm-lock.yaml` goes to `lockScope` before the branch of a file that no package owns. Its names go into `direct`, its `all` sets `all`, and its reason goes into `reasons`. `withDependents` of `classify` adds the dependents of the current workspace. Because `verify` calls the same `needFor` with the commit of the receipt, the scope of `verify` is the same.
+`needFor` passes `commit` to `classify`. In `classify`, the file `pnpm-lock.yaml` goes to `lockScope` before the branch of a file that no package owns. Its names go into `direct`, its `all` sets `all`, and its reason goes into `reasons`. `classify` puts the reason of `pnpm-lock.yaml`, and each reason that selects all packages, before the other reasons. The line `CHECK scope` of `scopeLine` shows only the first 3 reasons, so the lock file reason is always shown. `withDependents` of `classify` adds the dependents of the current workspace. Because `verify` calls the same `needFor` with the commit of the receipt, the scope of `verify` is the same.
 
 ### D3: The flow text
 
@@ -69,7 +69,7 @@ A change that adds `nodejs/wishem/designer-driver`:
 
 ```
 $ node nodejs/wishem/docs/flow-scripts/check-change.mjs run --ui
-CHECK scope: README.md: documentation that no test reads; pnpm-lock.yaml: importers of @thrashplay/wishem-designer-driver changed
+CHECK scope: pnpm-lock.yaml: importers of @thrashplay/wishem-designer-driver changed; README.md: documentation that no test reads
 ```
 
 A change of a catalog version:
@@ -80,11 +80,22 @@ CHECK scope: pnpm-lock.yaml: section catalogs changed, so all packages are neede
 
 ## Tests and fixtures
 
-In `check-change.test.mjs`. The fake `world.git` answers `show <ref>:pnpm-lock.yaml` from a new option `world.locks` (`{ [ref]: text }`, keys `'f'.repeat(40)` for the merge base and `HEAD` for the commit); a missing key gives `status: 1`. Each other `show` keeps its present answer. A small helper builds a lock text from sections. Cases (one test each):
+In `check-change.test.mjs`. The fake `world.git` answers `show <ref>:pnpm-lock.yaml` from a new option `world.locks` (`{ [ref]: text }`, keys `'f'.repeat(40)` for the merge base and the test constant `HEAD` (`'a'.repeat(40)`) for the commit, because `run` gives the output of `rev-parse HEAD` to `lockScope`); a missing key gives `status: 1`. The fake answers for `show` come before the branch of `baseFiles`, so `world.locks` is checked first for the path `pnpm-lock.yaml`. Each other `show` keeps its present answer. A small helper builds a lock text from sections. Cases (one test each):
 
 - Unit tests of `lockScope`: a new importer; a changed importer; a removed importer of a deleted package (its dependents at the base, from `world.baseFiles`); an added `packages:` and `snapshots:` entry (nothing); a changed `packages:` entry (all); a changed `catalogs:` section (all); the root importer (all); an importer that is no package (all); a lock that `git show` cannot read (all); blank-line differences only (nothing).
 - `run` with `changed: ['nodejs/g/a/package.json', 'pnpm-lock.yaml', 'README.md']` and a new importer `nodejs/g/a`: the build group has only `@t/a` and its dependents; the `CHECK scope` line names the importer; `verify` of the receipt exits 0.
+- `run` with `changed`: 4 files `.md` of `openspec/changes/x/`, `README.md`, and `pnpm-lock.yaml` with a new importer: the `CHECK scope` line contains `pnpm-lock.yaml: importers of`.
 - The present test "a file that no package owns needs all packages" keeps `pnpm-lock.yaml` with no `world.locks` (the case "cannot compare").
+
+## The test guide
+
+The `CHECK scope` line is output that the gate runner reads. Test it on the branch with a change of the lock file only (one new dependency line in one importer block):
+
+1. Run `node nodejs/wishem/docs/flow-scripts/check-change.mjs run`.
+2. Expected, after the change: `CHECK scope: pnpm-lock.yaml: importers of <package> changed`, and only that package and its dependents in the build group.
+3. Before the change, the same run gives all packages.
+
+Step 1.3 of tasks.md checks the same rule on the real lock files of PR #2066 and PR #1998.
 
 ## Package Impact
 
