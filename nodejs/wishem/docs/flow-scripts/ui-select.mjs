@@ -155,6 +155,12 @@ export const UI_MAP = [
   },
   {
     package: APP,
+    name: 'view-problems',
+    sources: [SAMPLE],
+    specs: ['tests/view-problems.guide.spec.ts'],
+  },
+  {
+    package: APP,
     name: 'project-views-files',
     sources: [`${APP_FIXTURES}/project-views/`],
     specs: ['tests/project-views-files.guide.spec.ts'],
@@ -188,8 +194,15 @@ export const UI_MAP = [
     specs: ['tests/task-wish.guide.spec.ts'],
   },
   { package: APP, name: 'names', sources: [`${APP_FIXTURES}/names/`], specs: ['tests/names.guide.spec.ts'] },
+  {
+    package: APP,
+    name: 'import-types',
+    sources: [`${APP_FIXTURES}/image-types/`, `${APP_FIXTURES}/type-panel/`],
+    specs: ['tests/import-image-types.guide.spec.ts'],
+  },
   { package: APP, name: 'stage-restart', sources: [SAMPLE], specs: ['tests/stage-restart.guide.spec.ts'] },
   { package: APP, name: 'run', sources: [SAMPLE], specs: ['tests/run.guide.spec.ts'] },
+  { package: APP, name: 'live-values', sources: [SAMPLE], specs: ['tests/live-values.guide.spec.ts'] },
   { package: APP, name: 'scripts', sources: [SAMPLE, UPDATE, `${W}/clock/`], specs: ['tests/scripts.guide.spec.ts'] },
   { package: APP, name: 'reload', sources: [], specs: ['tests/reload.guide.spec.ts'] },
   { package: APP, name: 'reload-faults', sources: [], specs: ['tests/reload-faults.guide.spec.ts'] },

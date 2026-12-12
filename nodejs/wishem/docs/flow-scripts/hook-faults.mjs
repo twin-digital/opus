@@ -10,7 +10,7 @@ const REASON_LIMIT = 160
 /**
  * Makes one CSV line (no new line) for a refusal of a hook.
  * The reason has single spaces, at most 160 characters, doubled quotes, and outer quotes.
- * @param {{ hook: 'flow-hook' | 'lead-slot-hook' | 'bash-hook', kind: 'usage' | 'correct' | 'gate' | 'crash' | 'stop', reason: string, now?: Date }} row
+ * @param {{ hook: 'flow-hook' | 'lead-slot-hook' | 'bash-hook' | 'drain-guard', kind: 'usage' | 'correct' | 'gate' | 'crash' | 'stop', reason: string, now?: Date }} row
  */
 export const faultRow = ({ hook, kind, reason, now = new Date() }) => {
   const text = String(reason).replace(/\s+/g, ' ').trim().slice(0, REASON_LIMIT).replaceAll('"', '""')
