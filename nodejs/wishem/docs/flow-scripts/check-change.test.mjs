@@ -207,7 +207,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(code, 0)
   assert.match(
     world.out.find((line) => line.startsWith('CHECK ')),
-    /^CHECK passed: 6 parts/,
+    /^CHECK passed: 7 parts/,
   )
   const { path, json } = lastReceipt(world)
   assert.equal(json.commit, HEAD)
@@ -219,7 +219,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(result.code, 0)
   assert.equal(
     result.text,
-    'RECEIPT valid: 6 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
+    'RECEIPT valid: 7 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
   )
   cleanup(world)
 })
@@ -606,6 +606,67 @@ test('--test-groups gives no test group to a test-like file under fixtures', asy
   const tests = world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
   const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1)).sort()
   assert.deepEqual(files, ['src/x.test.ts', 'src/y.test.ts', 'src/z.test.ts'])
+  cleanup(world)
+})
+
+const withManyFiles = (world, count) => {
+  const folder = join(world.root, 'nodejs/g/w/src')
+  for (let at = 0; at < count; at += 1) writeFileSync(join(folder, `f${String(at).padStart(2, '0')}.test.ts`), '')
+}
+const testCalls = (world) =>
+  world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
+
+test('the test of workbench-app runs in 6 groups with no --test-groups, and each file is in one group', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  assert.equal(await main(['run', '--packages', APP], world.io), 0)
+  const tests = testCalls(world)
+  assert.equal(tests.length, 6)
+  const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1))
+  assert.equal(files.length, 23)
+  assert.equal(new Set(files).size, 23)
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'test').map((part) => part.id),
+    Array.from({ length: 6 }, (_, at) => `test:g${at + 1}of6`),
+  )
+  assert.equal(verify(world, path, '--packages', APP).code, 0)
+  cleanup(world)
+})
+
+test('verify rejects one whole test part for workbench-app, and accepts a larger --test-groups', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  await main(['run', '--packages', APP, '--test-groups', '8'], world.io)
+  const eight = lastReceipt(world)
+  assert.equal(verify(world, eight.path, '--packages', APP).code, 0)
+  const whole = { package: APP, kind: 'test', id: 'test', command: testCalls(world)[0].command.slice(0, -3) }
+  const json = { ...eight.json, parts: [...eight.json.parts.filter((part) => part.kind !== 'test'), whole] }
+  json.parts[json.parts.length - 1] = {
+    ...eight.json.parts.find((part) => part.kind === 'test'),
+    ...whole,
+    group: undefined,
+    files: undefined,
+  }
+  writeFileSync(eight.path, JSON.stringify(json))
+  const result = verify(world, eight.path, '--packages', APP)
+  assert.equal(result.code, 1)
+  assert.match(result.text, /test/)
+  cleanup(world)
+})
+
+test('verify rejects a complete group set with fewer than 6 groups for workbench-app', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  await main(['run', '--packages', APP], world.io)
+  const { path, json } = lastReceipt(world)
+  const tests = json.parts.filter((part) => part.kind === 'test').slice(0, 3)
+  const three = tests.map((part, at) => ({ ...part, id: `test:g${at + 1}of3`, group: { index: at + 1, count: 3 } }))
+  json.parts = [...json.parts.filter((part) => part.kind !== 'test'), ...three]
+  writeFileSync(path, JSON.stringify(json))
+  const result = verify(world, path, '--packages', APP)
+  assert.equal(result.code, 1)
+  assert.match(result.text, /missing or not passed/)
   cleanup(world)
 })
 
@@ -998,16 +1059,34 @@ test('the ui part runs with no cache', async () => {
   cleanup(world)
 })
 
-test('build, typecheck, and lint are one group for all packages', async () => {
+test('build and typecheck are one group for all packages, and lint runs 2 packages in each part', async () => {
   const world = makeWorld()
   await main(['run'], world.io)
-  assert.deepEqual(ran(world).slice(0, 3), [
+  assert.deepEqual(ran(world).slice(0, 4), [
     'pnpm exec turbo run build --filter @t/a --filter @t/b --filter @t/c',
     'pnpm exec turbo run typecheck --filter @t/a --filter @t/b --filter @t/c',
-    'pnpm exec turbo run lint --filter @t/a --filter @t/b --filter @t/c',
+    'pnpm exec turbo run lint --filter @t/a --filter @t/b',
+    'pnpm exec turbo run lint --filter @t/c',
   ])
   const { json } = lastReceipt(world)
   assert.deepEqual(json.parts[0].packages, ['@t/a', '@t/b', '@t/c'])
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'lint').map((part) => part.packages),
+    [['@t/a', '@t/b'], ['@t/c']],
+  )
+  cleanup(world)
+})
+
+test('verify refuses a lint part of more than 2 packages', async () => {
+  const world = makeWorld()
+  await main(['run'], world.io)
+  const { path, json } = lastReceipt(world)
+  const [first, second] = json.parts.filter((part) => part.kind === 'lint')
+  first.packages = [...first.packages, ...second.packages]
+  first.command = ['pnpm', 'exec', 'turbo', 'run', 'lint', ...first.packages.flatMap((name) => ['--filter', name])]
+  json.parts = json.parts.filter((part) => part !== second)
+  writeFileSync(path, JSON.stringify(json))
+  assert.equal(verify(world, path).code, 1)
   cleanup(world)
 })
 
@@ -1527,7 +1606,7 @@ test('a ui shard that is missing or has another command makes the receipt not va
 
 test('a ui shard that runs no test fails the part', async () => {
   const none = { status: 0, output: '@t/w:test:ui: Running 0 tests using 1 worker\n@t/w:test:ui:   2 skipped\n' }
-  const world = makeWorld({ withWorkbench: true, script: [0, none] })
+  const world = makeWorld({ withWorkbench: true, script: [0, 0, 0, none] })
   assert.equal(await main(UI_RUN, world.io), 1)
   assert.match(world.out.join('\n'), /ui:g1of12 \(0 TESTS RAN/)
   const { path, json } = lastReceipt(world)
@@ -1967,5 +2046,20 @@ test('verify rejects a receipt of format 2', async () => {
   const result = verify(world, path, '--need', 'ui')
   assert.equal(result.code, 1)
   assert.match(result.text, /receipt format 3 is required/)
+  cleanup(world)
+})
+
+test('--lint-test plans lint and test only, with the build of the test config', async () => {
+  const world = makeWorld()
+  assert.equal(await main(['run', '--lint-test'], world.io), 0)
+  const kinds = world.execCalls.map((call) => call.command.join(' '))
+  assert.ok(kinds.some((line) => /lint/.test(line)))
+  assert.ok(kinds.some((line) => /test/.test(line)))
+  assert.ok(kinds.every((line) => !/typecheck/.test(line)))
+  assert.ok(kinds.every((line) => !/run build/.test(line) || /vitest-config/.test(line)))
+  const { path, json } = lastReceipt(world)
+  assert.ok(json.parts.every((part) => part.kind !== 'typecheck'))
+  assert.equal(verify(world, path).code, 1)
+  assert.equal(verify(world, path, '--need', 'lint,test').code, 0)
   cleanup(world)
 })
