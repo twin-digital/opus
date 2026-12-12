@@ -27,6 +27,23 @@
       "label": "image",
       "type": "asset",
       "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_8b47870e-9eaa-4629-a8f4-1fe1887be378",
+      "label": "hits",
+      "type": "number"
+    },
+    {
+      "id": "fld_97cc6086-cabb-4709-9042-0d2977201aa1",
+      "label": "image2",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_2d819748-e164-4146-8788-d91e93d673f3",
+      "label": "image3",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
     }
   ]
 }
