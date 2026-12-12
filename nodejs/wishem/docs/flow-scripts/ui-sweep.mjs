@@ -33,6 +33,7 @@ const MAX_RUN_MS = 3 * 3_600_000
 const SHORT = 7
 const SHORT_LINE = 8
 const NOT_FILED = 'not-filed'
+const TURBO_PREFIX = /^\S+?:[\w:-]+: ?/
 const NOT_OK = /^\s*not ok \d+ - (.+?)(?: # .*)?$/
 
 const cell = (text) => (/[,";\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
@@ -221,13 +222,18 @@ const rangeSubjects = (io, green, sha) => {
   return result.status === 0 ? stdoutOf(result).split('\n').filter(Boolean) : []
 }
 
-const testsOfPart = (part) => {
+/** Returns `{ file, title }[]` of the failed tests of a part log. Turbo prefixes `<package>:<task>: ` are stripped. */
+export const testsOfPart = (part) => {
   let text = ''
   try {
     text = readFileSync(part.log, 'utf8')
   } catch {
     // no log: the part id stands for the spec
   }
+  text = text
+    .split('\n')
+    .map((line) => line.replace(TURBO_PREFIX, ''))
+    .join('\n')
   const named = [...failedTests(text)].map((entry) => {
     const [file, ...title] = entry.split(/ › | > /)
     return { file, title: title.join(' › ') }

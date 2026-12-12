@@ -86,3 +86,131 @@ export const fixCosts = (bugs, changeUnits, now) =>
     const row = changeUnits.find((unit) => unit.key === String(bug.bug))
     return { ...bug, hours, openHours, units: row ? Math.round(row.weighted * 100) / 100 : 0 }
   })
+
+const MIN_MS = 60_000
+const twoDecimals = (value) => Math.round(value * 100) / 100
+
+/** Returns one window for each bug of the `fail` rows. `now` is in ms. */
+export const redWindows = (rows, bugs, now) => {
+  const windows = []
+  for (const number of bugNumbers(rows)) {
+    const own = rows.filter((row) => row.result === 'fail' && row.bug === String(number))
+    const bug = bugs.find((entry) => entry.bug === number)
+    const end = bug?.mergedAt ?? (bug?.state === 'closed' ? bug.closedAt : null) ?? null
+    const specs = [...new Set(own.flatMap((row) => (row.failing_specs ?? '').split(';').filter((spec) => spec !== '')))]
+    windows.push({
+      bug: number,
+      start: own[0].time,
+      end: end ?? new Date(now).toISOString(),
+      open: end === null,
+      specs,
+    })
+  }
+  return windows
+}
+
+/** Returns the failed UI parts of the receipts that have a change number. `specsOfPart(part)` gives the spec files. */
+export const partsOf = (receipts, specsOfPart) =>
+  receipts.flatMap((receipt) =>
+    (receipt.parts ?? []).flatMap((part) => {
+      if (part.kind !== 'ui' || part.result !== 'failed') return []
+      const match = /^(\d+)-/.exec(
+        String(part.worktree ?? '')
+          .split('/')
+          .pop(),
+      )
+      if (!match) return []
+      return [
+        {
+          change: Number(match[1]),
+          start: part.start,
+          minutes: oneDecimal((part.durationMs ?? 0) / MIN_MS),
+          specs: [...new Set(specsOfPart(part))],
+        },
+      ]
+    }),
+  )
+
+/** Returns the gate-runner and fixer agents of the `--by agent` rows. The role and the change come from the `dispatched` events. */
+export const agentsOf = (rows, events) => {
+  const dispatched = new Map()
+  for (const event of events) {
+    if (
+      event.ev === 'dispatched' &&
+      (event.role === 'gate-runner' || event.role === 'fixer') &&
+      event.agent !== undefined
+    )
+      dispatched.set(event.agent, event)
+  }
+  return rows.flatMap((row) => {
+    const event = dispatched.get(row.key.split(' ')[1])
+    if (!event) return []
+    return [
+      { change: event.issue, role: event.role, key: row.key, first: row.first, last: row.last, units: row.weighted },
+    ]
+  })
+}
+
+/** Returns one entry for each window and change. Each part and each agent counts in the window with the earliest start. */
+export const reworkOf = (windows, parts, agents) => {
+  const ordered = [...windows].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+  const entries = new Map()
+  for (const part of parts) {
+    const at = Date.parse(part.start)
+    const window = ordered.find(
+      (candidate) =>
+        at >= Date.parse(candidate.start) &&
+        at < Date.parse(candidate.end) &&
+        part.change !== candidate.bug &&
+        part.specs.some((spec) => candidate.specs.includes(spec)),
+    )
+    if (!window) continue
+    const id = `${window.bug}/${part.change}`
+    const entry = entries.get(id) ?? { window, change: part.change, parts: [], agents: [] }
+    entry.parts.push(part)
+    entries.set(id, entry)
+  }
+  for (const agent of agents) {
+    const first = Date.parse(agent.first)
+    const last = Date.parse(agent.last)
+    const entry = ordered
+      .map((window) => entries.get(`${window.bug}/${agent.change}`))
+      .find(
+        (candidate) =>
+          candidate && first < Date.parse(candidate.window.end) && last > Date.parse(candidate.window.start),
+      )
+    if (!entry) continue
+    const from = Math.max(first, Date.parse(entry.window.start))
+    const to = Math.min(last, Date.parse(entry.window.end))
+    entry.agents.push({ ...agent, minutes: oneDecimal((to - from) / MIN_MS) })
+  }
+  return ordered.flatMap((window) =>
+    [...entries.values()]
+      .filter((entry) => entry.window === window)
+      .map((entry) => ({
+        bug: window.bug,
+        change: entry.change,
+        start: entry.parts.map((part) => part.start).sort()[0],
+        uiParts: entry.parts.length,
+        uiMinutes: oneDecimal(entry.parts.reduce((sum, part) => sum + part.minutes, 0)),
+        agents: entry.agents,
+        minutes: oneDecimal(entry.agents.reduce((sum, agent) => sum + agent.minutes, 0)),
+        units: twoDecimals(entry.agents.reduce((sum, agent) => sum + agent.units, 0)),
+      })),
+  )
+}
+
+/** Returns the minutes and units of the rework for each UTC day of the first part of each entry. */
+export const reworkDaily = (rework) => {
+  const days = new Map()
+  for (const entry of rework) {
+    const day = entry.start.slice(0, 10)
+    const total = days.get(day) ?? { day, minutes: 0, units: 0 }
+    total.minutes += entry.minutes
+    total.units += entry.units
+    days.set(day, total)
+  }
+  return [...days.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map(({ day, minutes, units }) => ({ day, minutes: oneDecimal(minutes), units: twoDecimals(units) }))
+}
