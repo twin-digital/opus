@@ -8,7 +8,7 @@ Two lead sessions run during a drain. The outgoing session finishes the work of 
 
 ### Requirement: The drain file names the outgoing session
 
-`control.mjs drain start --by <owner|concierge>` SHALL write `control/drain.json` with the session, the start time, the end time (`until`), and `by`. `drain start` SHALL refuse when a drain file exists, and when the session has no transcript. `drain cancel` SHALL remove the file. `drain end` SHALL move the file to `control/drain-done/`.
+`control.mjs drain start --by <owner|concierge|lead>` SHALL write `control/drain.json` with the session, the start time, the end time (`until`), and `by`. `drain start` SHALL refuse when a drain file exists, when the session has no transcript, and when the session has no live process record. `drain cancel` SHALL remove the file. `drain end` SHALL move the file to `control/drain-done/`.
 
 #### Scenario: The defaults of drain start
 
@@ -19,6 +19,11 @@ Two lead sessions run during a drain. The outgoing session finishes the work of 
 
 - **WHEN** a drain file exists and `drain start --by owner` runs
 - **THEN** the command ends with exit code 1, names the session of the existing drain, and changes no file
+
+#### Scenario: A session with no process record
+
+- **WHEN** `drain start --by owner` runs for a session with no matching process record
+- **THEN** the command ends with exit code 1, and no drain file exists
 
 #### Scenario: Cancel restores one lead
 

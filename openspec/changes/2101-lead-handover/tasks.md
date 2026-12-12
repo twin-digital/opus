@@ -11,7 +11,7 @@ Read: design.md "Context", D1, D2, D4, "Data Model", "Interfaces", "Examples", "
 Files: `drain-lib.mjs` (new), `drain-lib.test.mjs` (new), `control.mjs`, `control.test.mjs`
 Interfaces: produces `DRAIN_FILE`, `readDrain`, `writeDrain`, `claudeProcess`, `recordLeadPid`, `readLeadPids`, `processMatches`, `drainSession`, `transcriptFile`; consumes `currentSession` (`capacity.mjs`), `writeAtomic` and `commit` (`control-lib.mjs`).
 
-- [ ] 1.1 Write the tests of `drain-lib.test.mjs` (design.md "Tests and fixtures") with a fake `/proc` and the commands `drain start` and `drain cancel` in `control.test.mjs`. Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/drain-lib.test.mjs nodejs/wishem/docs/flow-scripts/control.test.mjs`.
+- [ ] 1.1 Write the tests of `drain-lib.test.mjs` (design.md "Tests and fixtures") with a fake `/proc` and the commands `drain start` (also the refusal of a session with no live process record) and `drain cancel` in `control.test.mjs`. Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/drain-lib.test.mjs nodejs/wishem/docs/flow-scripts/control.test.mjs`.
 - [ ] 1.2 Add `drain-lib.mjs` (D1, D2, D4 `drainSession`) and the commands `drain start` and `drain cancel` in `control.mjs` (D1). Add the options `hours`, `session`, and `now` to `parseArgs`, and `drain` to the usage line. Verify with the command of 1.1.
 
 ## Task 2: The handover mail
@@ -71,7 +71,7 @@ Read: design.md "Context", D3, D8, "Failure Modes", "Tests and fixtures"; spec `
 Files: `drain-guard.mjs` (new), `drain-guard.test.mjs` (new)
 Interfaces: consumes `drainStatus`, `applies`, `DRAIN_CARD_FILE`, `appendFault` (`hook-faults.mjs`).
 
-- [ ] 7.1 Write the tests: each refusal of D8 (`Edit` of the sheet through a symbolic link, each Bash pattern, also after `&&` and in `bash -c`); permitted commands (`mail.mjs send --from outgoing`, `cat lead.md`, `control.mjs drain status`); a different session; no drain; a `dead` drain; bad JSON on stdin; a bad drain file (each: exit 0, no output); the fault row. Run the script as a child process. Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/drain-guard.test.mjs`.
+- [ ] 7.1 Write the tests: each refusal of D8 (`Edit` of the sheet through a symbolic link, each Bash pattern, also after `&&` and in `bash -c`); permitted commands (`mail.mjs send --from outgoing`, `cat lead.md`, `control.mjs drain status`); a different session; no drain; a `dead` drain; bad JSON on stdin; a bad drain file (each: exit 0, no output); the fault row. Run the script as a child process with `spawnSync` and `timeout: 5000`. Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/drain-guard.test.mjs`.
 - [ ] 7.2 Add `drain-guard.mjs` (D8) with a header comment. Verify with the command of 7.1.
 
 ## Task 8: The sheet lock
@@ -81,7 +81,7 @@ Read: design.md D10, "Tests and fixtures"; spec `wishem/flow/lead-handover` "The
 Files: `sheet.mjs`, `sheet.test.mjs`
 Interfaces: none (the command line stays the same).
 
-- [ ] 8.1 Write the tests: 10 `add` child processes at the same time (all rows in the sheet); a stale lock (removed); a held lock (exit 1 after the wait; use a short wait through an environment variable that only the test sets); no `.tmp-` file and no lock after a run. Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/sheet.test.mjs`.
+- [ ] 8.1 Write the tests: the test creates `<sheet>.lock` (the hold point), starts 10 `add` child processes, checks that each runs and the sheet has no new row, removes the lock, and checks that all 10 rows are there; a test-only environment `WISHEM_SHEET_HOLD=<file>` makes `sheet.mjs` wait for that file after its read, and the no-lock break check releases it when all 10 have read; each child has its own timeout of 10 s, the test timeout is 30 s, and a `finally` kills each child; a stale lock (removed); a held lock (exit 1 after the wait; use a short wait through an environment variable that only the test sets); no `.tmp-` file and no lock after a run. Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/sheet.test.mjs`. Run `sheet.test.mjs` and `drain-guard.test.mjs` 5 times (3 plain, 2 under `under-load.mjs`) and give the 5 results in the report.
 - [ ] 8.2 Add the lock and the rename (D10) and the header comment line. Verify with the command of 8.1, and `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/dispatch-check.test.mjs nodejs/wishem/docs/flow-scripts/after-merge.test.mjs`.
 
 ## Task 9: The flow documents
@@ -91,10 +91,10 @@ Read: design.md "Context", D1, D3, D7, D8, D9, "Migration Plan", "Examples", "Th
 Files: `nodejs/wishem/docs/flow/lead-handover.md` (new), `nodejs/wishem/docs/flow/starting-the-lead.md`, `nodejs/wishem/docs/flow/scripts.md`, `nodejs/wishem/docs/autonomous-flow.md`
 Interfaces: none.
 
-- [ ] 9.1 Write `flow/lead-handover.md`: when to use a handover; the terms; "The steps of the owner" (issue section 8, and the exact JSON entry of `drain-guard.mjs` for `~/.claude/settings.json`: event `PreToolUse`, matcher `Bash|Edit|Write|MultiEdit|NotebookEdit`, command `node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/drain-guard.mjs`, timeout 5); the rollback; the steps of the new lead (owned issues, the handover mail ack after the sheet row, `drain end`, the check of the logger and `work-state.mjs watch`, a `dead` drain); a link to `flow-scripts/drain-card.md` (no copy of its text); the faults of D3.
+- [ ] 9.1 Write `flow/lead-handover.md`: when to use a handover; the terms; "The steps of the owner" (issue section 8, and the exact JSON entry of `drain-guard.mjs` for `~/.claude/settings.json`: event `PreToolUse`, matcher `Bash|Edit|Write|MultiEdit|NotebookEdit`, command `node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/drain-guard.mjs`, timeout 5); the rollback; the steps of the new lead (owned issues, no removal of a worktree of an owned issue (`drain status` lists them), the handover mail ack after the sheet row, `drain end`, the check of the logger and `work-state.mjs watch`, a `dead` drain); a link to `flow-scripts/drain-card.md` (no copy of its text); the faults of D3.
 - [ ] 9.2 `starting-the-lead.md` step 1: no other lead session runs, except the session of the drain file (`control.mjs drain status`). `scripts.md`: one item each for `drain-lib.mjs`, `drain-status.mjs`, `drain-guard.mjs`, and the changes of `control.mjs`, `flow-hook.mjs`, `lead-slot-hook.mjs`, `claim-check.mjs`, `mail.mjs`, `sheet.mjs`. `autonomous-flow.md`: one pointer to `flow/lead-handover.md` next to "The agents of an earlier session", with the exception for a live agent of the outgoing lead.
 - [ ] 9.3 Run the test guide steps of design.md and record each result in the report. Run Prettier on each changed file, and `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`.
 
 ## Workflow follow-up
 
-- After the merge, the lead does the state folder edits of design.md "Migration Plan" step 2, and sends one mail to the owner with the settings entry. The live trial of #2101 runs after the owner confirms the entry.
+- After the merge, the lead refreshes `flow-main`, does the state folder edits of design.md "Migration Plan" step 2, and then sends one mail to the owner with the settings entry. The live trial of #2101 runs after the owner confirms the entry.

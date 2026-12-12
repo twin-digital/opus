@@ -35,7 +35,7 @@ Plan size (rule 3 of "The size of a plan"): one change. Each extra change costs 
 
 `control.mjs drain <sub>` (`--by <owner|concierge|lead>` is necessary for `start`, `end`, and `cancel`; each records the change with `lib.commit`):
 
-- `start [--hours <n>] [--session <id>]`: the session is `--session`, else `currentSession()`. Refuse when the file exists (name its session), when no session is known, and when `<projects>/-workspace-opus/<session>.jsonl` does not exist (`WISHEM_PROJECTS_DIR` as in `claim-check.mjs`). `until` = now + n hours (default 4, an integer from 1 to 24).
+- `start [--hours <n>] [--session <id>]`: the session is `--session`, else `leadSession` of `work-fold.mjs`. Refuse when the file exists (name its session), when no session is known, when `<projects>/-workspace-opus/<session>.jsonl` does not exist (`WISHEM_PROJECTS_DIR` as in `claim-check.mjs`), and when `processMatches(proc, readLeadPids()[session])` is false. The last refusal prints `control.mjs: session <id> has no live process record: it must make one dispatch after the flow-main refresh`. `until` = now + n hours (default 4, an integer from 1 to 24).
 - `status`: D3.
 - `end`: refuse when the state is `active` or `past-limit` and the session has a live agent or a land run (print them; give `--now`). Else move the file to `control/drain-done/<since>.json`.
 - `end --now`: set `stop` to now. `drain status` then prints the line `STOP NOW`. The outgoing lead stops each agent and sends one `handover` mail with `Result: stopped` for each. Later, `drain end` ends the drain.
@@ -48,7 +48,7 @@ Plan size (rule 3 of "The size of a plan"): one change. Each extra change costs 
 `flow-hook.mjs`, at each `PreToolUse` Agent call with no `agent_id` and a `session_id`, calls `recordLeadPid(session)` before `decide`. It never changes the answer: a fault goes to `control/hook-errors.log`.
 
 - `claudeProcess(proc, start)`: from `start` (the `process.ppid` of the hook), go up the parent chain of `<proc>/<pid>/stat` for at most 10 steps, to the first process with the name `claude`. Return `{ pid, started }` (`started` is field 22), or `null`. Read the fields after the last `)`.
-- `control/lead-pids.json`: `{ "<session>": { pid, started, at } }`, written with `writeAtomic`. Keep the 20 newest sessions.
+- `control/lead-pids.json`: `{ "<session>": { pid, started, at } }`, written with `writeAtomic`. Keep the 20 newest sessions. Do not overwrite the record of the drain session.
 - `processMatches(proc, record)`: true when `<proc>/<pid>/stat` exists and its field 22 is `record.started`.
 
 This record replaces the process ID record in `resume-hook.mjs` of issue section 7 (ruling R3).
@@ -95,7 +95,7 @@ In `dispatchCheck` of `flow-hook.mjs`, for a different session during a drain th
 
 - `outgoing` (the drain session, `source` not `resume`, the drain `applies`): the card.
 - `dead` (the drain session, `source` is `resume`): `Your agents are dead. Send one handover mail. Stop.` and the mail form.
-- `new` (a different session, a drain that applies): `DRAIN: the outgoing lead owns #a, #b. Do not dispatch for them.`
+- `new` (a different session, a drain that applies): `DRAIN: the outgoing lead owns #a, #b. Do not dispatch for them and do not remove their worktrees.`
 - `none`: empty text.
 
 ### D8: The guard
@@ -105,7 +105,7 @@ In `dispatchCheck` of `flow-hook.mjs`, for a different session during a drain th
 - `Edit`, `Write`, `MultiEdit`, `NotebookEdit` whose real path is `<state>/lead.md`.
 - `Bash` whose command matches one of: `mail\.mjs\s+(read|ack)\b` with `--as\s+lead\b`; `due\.mjs\s+done\b`; `\bland\.mjs\b`; `\bdispatch-check\.mjs\b`; `sheet\.mjs\s+(row|add|drop)\b`; `lead\.md` with one of `>`, `tee`, `sed -i`, `mv`, `cp`, `rm`.
 
-Each fault: exit 0 and no output. Each refusal adds one row to `hook-faults.csv` (hook `drain-guard`, class `correct`). The matcher of the entry: `Bash|Edit|Write|MultiEdit|NotebookEdit`. The entry points to `<state>/flow-main`, as the other hooks of the lead. `<state>/main/` holds only single copied files with no imports (ruling R2 named it).
+Each fault: exit 0 and no output. Each refusal adds one row to `hook-faults.csv` (hook `drain-guard`, class `correct`). The matcher of the entry: `Bash|Edit|Write|MultiEdit|NotebookEdit`. The entry points to `<state>/flow-main`, as the other hooks of the lead. `<state>/main/` holds only single copied files with no imports (ruling R2 named it; ruling R4 accepts flow-main).
 
 ### D9: The handover mail
 
@@ -188,16 +188,16 @@ Next: gate runner"
 
 ## Failure Modes
 
-| Failure                                       | Behavior                                                                                     | Recovery                                                                  |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `drain.json` is not valid JSON                | `flow-hook` logs it and applies no drain rule; `drain-guard` permits; `drain status` exits 1 | `drain cancel`, then `drain start`                                        |
-| No process record of the session              | state `dead`; no hook applies                                                                | the new lead follows "The agents of an earlier session", then `drain end` |
-| PID reused by a new process                   | start time differs: `dead`                                                                   | as above                                                                  |
-| The drain names a wrong session               | the lead of that session gets refusals that name the drain                                   | mail; `drain cancel`                                                      |
-| Two `drain start` at the same time            | the second sees the file, or both write; the last write wins, with the same session          | `drain status` shows the one session                                      |
-| Two sheet writes at the same time             | the lock serializes them                                                                     | a lock older than 30 s is removed                                         |
-| The outgoing process ends early               | `dead`; claims of the session release as `other session`                                     | as row 2                                                                  |
-| `--now` with no reaction of the outgoing lead | `STOP NOW` stays                                                                             | the owner closes the terminal: `dead`                                     |
+| Failure                                       | Behavior                                                                                     | Recovery                                                                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `drain.json` is not valid JSON                | `flow-hook` logs it and applies no drain rule; `drain-guard` permits; `drain status` exits 1 | `drain cancel`, then `drain start`                                                                                        |
+| No process record of the session              | state `dead`; no hook applies                                                                | the new lead follows "The agents of an earlier session", then `drain end`; `drain start` refuses a session with no record |
+| PID reused by a new process                   | start time differs: `dead`                                                                   | as above                                                                                                                  |
+| The drain names a wrong session               | the lead of that session gets refusals that name the drain                                   | mail; `drain cancel`                                                                                                      |
+| Two `drain start` at the same time            | the second sees the file, or both write; the last write wins, with the same session          | `drain status` shows the one session                                                                                      |
+| Two sheet writes at the same time             | the lock serializes them                                                                     | a lock older than 30 s is removed                                                                                         |
+| The outgoing process ends early               | `dead`; claims of the session release as `other session`                                     | as row 2                                                                                                                  |
+| `--now` with no reaction of the outgoing lead | `STOP NOW` stays                                                                             | the owner closes the terminal: `dead`                                                                                     |
 
 Each command is idempotent except `drain start` (refused a second time) and `mail send` (one file each).
 
@@ -211,7 +211,7 @@ Each command is idempotent except `drain start` (refused a second time) and `mai
 
 1. Merge. Refresh `flow-main` (`flow/starting-the-lead.md`).
 2. The lead (ruling R2), with a backup of each file: in `<state>/resume-hook.mjs`, add `drain-lib.mjs`, `drain-status.mjs`, `drain-card.md`, and their imports to the copy list, and call `drainResume(input)`: for `outgoing` and `dead` give only its text; for `new` add its text to the control block. In `<state>/tools/agents-lib.mjs` `scanAgents`, an agent of `drainSession()` is not `lost`. Run `tools/agents-lib.test.mjs` through `heavy.mjs`, and commit in the git repository of `tools/`.
-3. The owner adds the entry of `flow/lead-handover.md` "The steps of the owner" to `~/.claude/settings.json`.
+3. After the merge, refresh `flow-main` again before the lead sends the settings entry to the owner, so the entry never points to a missing file. The owner adds the entry of `flow/lead-handover.md` "The steps of the owner" to `~/.claude/settings.json`.
 4. The live trial of #2101.
 
 Rollback: `drain cancel`. Revert the commit. The file `control/hook-off` turns off `flow-hook`; remove the guard entry.
@@ -222,16 +222,16 @@ No package. `nodejs/wishem/docs/flow-scripts/` and `nodejs/wishem/docs/flow/` ar
 
 ## Open Bug issues
 
-No open `Bug` issue of `app:wishem` touches these files. In-flight changes on the same files: #2029 (`lead-slot-hook.mjs`) and #2031 (`bash-hook.mjs`, `shell-words.mjs`). Rebase on the one that merges first.
+No open `Bug` issue of `app:wishem` touches these files. In-flight changes on the same files: #2029 (`lead-slot-hook.mjs`), #2031 (`bash-hook.mjs`, `shell-words.mjs`), #1956 (`flow-hook.mjs`, `lead-slot-hook.mjs`, `hook-faults.mjs`, `dispatch-check.mjs`), and #2067 (`mail-lib.mjs`, `mail.mjs`). Rebase on the one that merges first.
 
 ## The test guide
 
-From the root of the worktree, in one shell. `F=nodejs/wishem/docs/flow-scripts`.
+From the root of the worktree, in one shell. `F=nodejs/wishem/docs/flow-scripts`. The results are the results after the change.
 
 1. `S=$(mktemp -d $PWD/.superpowers/tg-XXXX) && mkdir -p $S/control $S/work $S/p/-workspace-opus && echo '{"caps":{"total":9,"implementers":4}}' > $S/control/limits.json && touch $S/p/-workspace-opus/s1.jsonl && export WISHEM_STATE_DIR=$S WISHEM_PROJECTS_DIR=$S/p`. Result: no output.
-2. `node $F/control.mjs drain start --by owner --session s1`. Result: `drain started: session s1 until …`. `node $F/control.mjs drain status` prints `DRAIN dead …` (no process record). `node $F/control.mjs drain start --by owner --session s1` again: exit 1.
-3. `echo '{"s1":{"pid":'$$',"started":'$(awk '{print $22}' /proc/$$/stat)',"at":"x"}}' > $S/control/lead-pids.json && node $F/control.mjs drain status`. Result: `DRAIN active` (the process matches, and the transcript is new). `touch -d '-30 min' $S/p/-workspace-opus/s1.jsonl` and run it again. Result: `DRAIN done`.
-4. `echo '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"node mail.mjs read --as lead"}}' | node $F/drain-guard.mjs`. Result: a `deny` with `drain-guard`. With `"session_id":"s2"`: no output, exit 0.
+2. `node $F/control.mjs drain start --by owner --session s1`. Result: exit 1, `has no live process record`. Then `echo '{"s1":{"pid":'$$',"started":'$(awk '{print $22}' /proc/$$/stat)',"at":"x"}}' > $S/control/lead-pids.json && node $F/control.mjs drain start --by owner --session s1`. Result: `drain started: session s1 until …`. Run it again: exit 1.
+3. `node $F/control.mjs drain status`. Result: `DRAIN active` (the process matches, and the transcript is new). `touch -d '-30 min' $S/p/-workspace-opus/s1.jsonl` and run it again. Result: `DRAIN done`. Write the record with `"started":1` and run it again after a `touch` of the transcript. Result: `DRAIN dead`.
+4. Write the right record again, `touch $S/p/-workspace-opus/s1.jsonl && node $F/control.mjs drain status` (Result: `DRAIN active`), then `echo '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"node mail.mjs read --as lead"}}' | node $F/drain-guard.mjs`. Result: a `deny` with `drain-guard`. With `"session_id":"s2"`: no output, exit 0.
 5. `node $F/mail.mjs send --from outgoing --to lead --kind handover "Agent: x"`. Result: exit 1, names `Result:`.
 6. `node $F/control.mjs drain cancel --by owner && ls $S/control/drain.json`. Result: no such file.
 
@@ -241,7 +241,7 @@ No test reads the real state folder, `/proc`, or `~/.claude`. Use `control-fixtu
 
 - `drain-lib.test.mjs`: `claudeProcess` (direct parent, through a shell, no `claude` in 10 steps, a name with spaces and `)`); `recordLeadPid` (keeps 20); `processMatches` (same, other start, missing); `drainSession`.
 - `drain-status.test.mjs`: each state and the order of D3; `ownedIssues` and `outgoingCounts` (zeros when not `applies`); `landRuns` (descendant only); `drainResume` (each mode).
-- `control.test.mjs`: each command and refusal of D1.
+- `control.test.mjs`: each command and refusal of D1 (also a session with no live process record).
 - `claim-check.test.mjs`, `capacity.test.mjs`: a list `current`.
 - `flow-hook.test.mjs`: D2, each rule of D5, D6 (the spec scenario of the caps), a bad drain file.
-- `lead-slot-hook.test.mjs`, `drain-guard.test.mjs`, `mail.test.mjs`, `sheet.test.mjs` (two child processes that add at the same time; a stale lock; a held lock): the cases of D7 to D10.
+- `lead-slot-hook.test.mjs`, `drain-guard.test.mjs`, `mail.test.mjs`, `sheet.test.mjs` (10 child processes held at a lock; a stale lock; a held lock): the cases of D7 to D10.
