@@ -154,12 +154,44 @@ describe('the map', () => {
     expect(parseAssetFileMap('{"files": 3}', [value(H1)])).toBeUndefined()
     expect(parseAssetFileMap('null', [value(H1)])).toBeUndefined()
     expect(parseAssetFileMap('{"files": [{"path": "assets/a.png"}]}', [value(H1)])).toBeUndefined()
-    expect(parseAssetFileMap(toAssetFileMap([entry(A1, C1, '../state.json')]), [value(H1)])).toBeUndefined()
-    expect(parseAssetFileMap(toAssetFileMap([entry(A1, C1, 'assets/sub/a.png')]), [value(H1)])).toBeUndefined()
   })
 
-  it.each(['assets/.hidden', 'x/assets/a.png', 'assets/a\\b.png', 'assets/'])('ignores the path %s', (path) => {
-    expect(parseAssetFileMap(toAssetFileMap([entry(A1, C1, path)]), [value(H1)])).toBeUndefined()
+  it.each(['../state.json', 'assets/sub/a.png'])('leaves out an entry with the path %s and reports it', (path) => {
+    const refused: string[] = []
+    const text = toAssetFileMap([entry(A1, C1, path)])
+    expect(parseAssetFileMap(text, [value(H1)], (item) => refused.push(item))).toEqual([])
+    expect(refused).toEqual([path])
+  })
+
+  it.each(['assets/.hidden', 'x/assets/a.png', 'assets/a\\b.png', 'assets/'])(
+    'leaves out an entry with the path %s and reports it',
+    (path) => {
+      const refused: string[] = []
+      const text = toAssetFileMap([entry(A1, C1, path)])
+      expect(parseAssetFileMap(text, [value(H1)], (item) => refused.push(item))).toEqual([])
+      expect(refused).toEqual([path])
+    },
+  )
+
+  it('leaves out a refused entry and keeps the good entry', () => {
+    const refused: string[] = []
+    const text = toAssetFileMap([entry(A1, C1, 'assets/a\\b.png'), entry(A2, C2, 'assets/b.png')])
+    expect(parseAssetFileMap(text, [value(H1), other(H2)], (item) => refused.push(item))).toEqual([
+      entry(A2, C2, 'assets/b.png'),
+    ])
+    expect(refused).toEqual(['assets/a\\b.png'])
+  })
+
+  it('reports a refused entry that names no value of the model', () => {
+    const refused: string[] = []
+    const text = toAssetFileMap([entry(A2, C2, 'assets/sub/gone.png')])
+    expect(parseAssetFileMap(text, [value(H1)], (item) => refused.push(item))).toEqual([])
+    expect(refused).toEqual(['assets/sub/gone.png'])
+  })
+
+  it('leaves out a refused entry with no callback', () => {
+    const text = toAssetFileMap([entry(A1, C1, 'assets/a\\b.png')])
+    expect(parseAssetFileMap(text, [value(H1)])).toEqual([])
   })
 
   it('ignores an entry that names no bytes value of the model', () => {

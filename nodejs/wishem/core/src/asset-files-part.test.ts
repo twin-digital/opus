@@ -7,6 +7,7 @@ import {
   assetFilesInputs,
   assetFilesProblems,
   createAssetFilesPart,
+  isAssetFilePath,
   readAssetFilesPart,
   setAssetFilesType,
 } from './asset-files-part.js'
@@ -148,6 +149,24 @@ describe('the input set', () => {
     expect(part()).toEqual(TWO)
     expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
     expect(part()).toEqual(RING)
+  })
+})
+
+describe('isAssetFilePath', () => {
+  it.each(['assets/a.png', 'assets/ring-2.png'])('accepts %s', (path) => {
+    expect(isAssetFilePath(path)).toBe(true)
+  })
+
+  it.each([
+    'assets/a\\b.png',
+    'assets/\\a.png',
+    'assets/.a.png',
+    'assets/sub/a.png',
+    '../state.json',
+    'x/assets/a.png',
+    'assets/',
+  ])('refuses %s', (path) => {
+    expect(isAssetFilePath(path)).toBe(false)
   })
 })
 

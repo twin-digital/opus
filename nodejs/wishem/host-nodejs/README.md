@@ -280,7 +280,7 @@ model/
 - A new version keeps the name when no other value holds the old hash. A new media type changes the extension, and the storage subsystem removes the old file. A rewind that restores a removed value gives its file the same name again in the same session.
 - `assetFileName` gives the path of a new asset file. It is internal: the root entry does not export it.
 
-The file `asset-files.json` is the map of the asset files. It is next to `state.json`, and git holds it. It has one entry for each `bytes` value of an asset, in the order of the model, with the path, the asset, the component, and the field. It holds no hash. The storage subsystem ignores a map that is not valid, and an entry that names no `bytes` value of the model. It writes the map with a temporary file and a rename, and only when its content differs from the content that it last read or wrote.
+The file `asset-files.json` is the map of the asset files. It is next to `state.json`, and git holds it. It has one entry for each `bytes` value of an asset, in the order of the model, with the path, the asset, the component, and the field. It holds no hash. The storage subsystem ignores a map that is not valid, and an entry that names no `bytes` value of the model. At the start, it leaves out an entry with a path that is not `assets/<name>` with one warning for each entry, and it keeps each other entry. It writes the map with a temporary file and a rename, and only when its content differs from the content that it last read or wrote.
 
 The storage subsystem writes the files of one change in this order. The folder gives a correct model after each write.
 

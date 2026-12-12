@@ -236,7 +236,9 @@ The part of the asset files is a model subsystem. Its part is a frozen record fr
 - An input with the same asset IDs and the same lists in the same order gives the same part object.
 - A refused input does not change the part. The reason is `invalid`, and each problem has its path in the payload.
 
-`assetFilesProblems(paths)` gives the problems of a value. A correct value is a plain object. Each key is a string that is not empty. Each value is a list of one path or more. Each path is `assets/<name>`, with no folder in `<name>` and no `.` at the start of `<name>`. A list holds a path one time.
+`assetFilesProblems(paths)` gives the problems of a value. A correct value is a plain object. Each key is a string that is not empty. Each value is a list of one path or more. Each path is `assets/<name>` (`isAssetFilePath`), with no folder and no `\` in `<name>`, and no `.` at the start of `<name>`. A list holds a path one time.
+
+`isAssetFilePath(path)` gives `true` for a path `assets/<name>`, for example `assets/ring.png`. It gives `false` for a path with a `\`, for example `assets/a\b.png`.
 
 `readAssetFilesPart(value)` gives `value` when it has no problem, else `{}`. Use it to read a part from the link.
 
@@ -347,7 +349,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
 - `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, `bytesProblems(model, index, indexId, before?)`, and `modelHashes(model)`: the byte index. See "The byte index".
-- `createAssetFilesPart(options)`, `assetFilesInputs(id)`, `setAssetFilesType(id)`, `assetFilesProblems(paths)`, `readAssetFilesPart(value)`, `ASSET_FILES_ID`, `PRODUCT_ASSET_FILES_ID`, and the types `AssetFilesPart` and `SetAssetFilesPayload`: the part of the asset files. See "The part of the asset files".
+- `createAssetFilesPart(options)`, `assetFilesInputs(id)`, `setAssetFilesType(id)`, `assetFilesProblems(paths)`, `isAssetFilePath(path)`, `readAssetFilesPart(value)`, `ASSET_FILES_ID`, `PRODUCT_ASSET_FILES_ID`, and the types `AssetFilesPart` and `SetAssetFilesPayload`: the part of the asset files. See "The part of the asset files".
 - `createCode(options)`, `codeInputs(id)`, `setFilesType(id)`, `isCodeFileName(role, name)`, `isCodePath(path)`, and `CODE_LIMITS`: the code part. See "The code part".
 - `createPackages(options)`, `packagesInputs`, `packageNameProblem`, `rangeProblem`, `sideProblem`, `manifestEntries`, `manifestProblems`, `PACKAGE_LIMITS`, `PACKAGES_ID`, and `PACKAGES_FILES_ID`: the part packages. See "The part packages".
 - `secretNameProblem(name)` and `SECRET_NAME_PATTERN`: the rule of a secret name. See "The rule of a secret name".

@@ -224,6 +224,11 @@ For each `bytes` value of a component of an asset in the store, the storage subs
 - **WHEN** an input sets a `bytes` field of a component of an entity
 - **THEN** no file in `assets/` changes
 
+#### Scenario: Two asset files with the same bytes
+
+- **WHEN** `asset-files.json` ties a value of `H1` to `assets/ring.png` in its first entry and a second value of `H1` to `assets/ring-copy.png`, both files hold the bytes of `H1`, and the construct starts
+- **THEN** after the first write job `assets/` holds `ring.png` and no `ring-copy.png`, both entries of `asset-files.json` name `assets/ring.png`, and `.wishem/blobs/H1` holds the bytes of `H1`
+
 ### Requirement: An asset file has a name that a person can read
 
 The name of a new asset file SHALL come from the name that the writer gave to `put` for its hash, and else from the label of the component type and the first eight digits of the UUID of the asset, for example `image-5f0e1d2c`. The name SHALL hold only lowercase letters, digits, and hyphens, with at most 64 characters, and SHALL NOT be a reserved device name of Windows.
@@ -688,3 +693,17 @@ The part SHALL accept only an input `<part>/set` whose payload has the key `path
 
 - **WHEN** a hub applies `asset-files/set` with the path `../state.json` for an asset
 - **THEN** the input is refused, and the part does not change
+
+### Requirement: The start leaves out a map entry with a refused path
+
+At the start, the storage subsystem SHALL leave out each entry of `asset-files.json` whose path is not `assets/<name>`, with no folder in `<name>`, no `\` in `<name>`, and no `.` at the start of `<name>`. It SHALL keep each other entry of the map. The terminal SHALL show one warning for each entry that it leaves out. A value of an entry that it leaves out SHALL be found by its hash.
+
+#### Scenario: An entry with a path that is not valid
+
+- **WHEN** `asset-files.json` ties a value with the hash `H1` to `assets/a\b.png` and a value with the hash `H2` to `assets/ring-two.png`, `assets/ring.png` holds the bytes of `H1`, `assets/ring-two.png` does not exist, `.wishem/blobs/H2` holds the bytes of `H2`, and the construct starts
+- **THEN** the terminal shows the warning `the path "assets/a\b.png" is not a path "assets/<name>", so its entry is ignored` one time and no warning `the map of the asset files is not valid, so it is ignored`, the terminal shows the line `wishem: <path>/assets/ring-two.png does not exist, so it is written again from the hidden store`, and after the first write job `assets/ring-two.png` holds the bytes of `H2` and `asset-files.json` ties the value of `H1` to `assets/ring.png`
+
+#### Scenario: An entry with a field that is not a string
+
+- **WHEN** an entry of `asset-files.json` has a path that is not a string, and the construct starts
+- **THEN** the terminal shows the warning `the map of the asset files is not valid, so it is ignored`, and the start finds the files by their hash

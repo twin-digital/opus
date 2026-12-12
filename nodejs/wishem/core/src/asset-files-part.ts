@@ -24,6 +24,11 @@ export interface SetAssetFilesPayload {
 }
 
 const ASSET_PATH = /^assets\/[^./\\][^/\\]*$/
+/**
+ * Whether a path is `assets/<name>`, with no folder, no `\`, and no `.` at the start of `<name>`.
+ */
+export const isAssetFilePath = (path: string): boolean => ASSET_PATH.test(path)
+
 const NO_PATHS: AssetFilesPart = deepFreeze({})
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
@@ -54,7 +59,7 @@ export const assetFilesProblems = (paths: unknown): InputProblem[] => {
     // `entries` also visits the holes of a list.
     for (const [index, item] of (list as unknown[]).entries()) {
       const path = ['paths', asset, index]
-      if (typeof item !== 'string' || !ASSET_PATH.test(item)) {
+      if (typeof item !== 'string' || !isAssetFilePath(item)) {
         problems.push({ message: `An item of the asset "${asset}" is not a path "assets/<name>"`, path })
       } else if (seen.has(item)) {
         problems.push({ message: `The asset "${asset}" has the path "${item}" two times`, path })
