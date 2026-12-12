@@ -183,6 +183,7 @@ export const UI_MAP = [
       'tests/tasks.invalid.guide.spec.ts',
       'tests/tasks.milestone.guide.spec.ts',
       'tests/tasks.motion.guide.spec.ts',
+      'tests/tasks.port.guide.spec.ts',
       'tests/tasks.restart.guide.spec.ts',
       'tests/tasks.stage.guide.spec.ts',
       'tests/tasks.status.guide.spec.ts',

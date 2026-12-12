@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { createServer } from 'node:net'
-import { describe, expect, it } from 'vitest'
+import { createServer, Server } from 'node:net'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { freePorts } from '../tests/free-port.ts'
 
 const canListen = (port: number) =>
@@ -17,6 +17,27 @@ const canListen = (port: number) =>
   })
 
 describe('freePorts', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('holds all ports open at the same time until the first close', async () => {
+    const servers: Server[] = []
+    let openAtFirstClose: number | undefined
+    const listen = Server.prototype.listen
+    const close = Server.prototype.close
+    vi.spyOn(Server.prototype, 'listen').mockImplementation(function (this: Server, ...args: never[]) {
+      servers.push(this)
+      return (listen as (...a: never[]) => Server).apply(this, args)
+    })
+    vi.spyOn(Server.prototype, 'close').mockImplementation(function (this: Server, ...args: never[]) {
+      openAtFirstClose ??= servers.filter((server) => server.listening).length
+      return (close as (...a: never[]) => Server).apply(this, args)
+    })
+    await freePorts(5)
+    expect(openAtFirstClose).toBe(5)
+  })
+
   it('gives different ports at the same time, and each port is free', async () => {
     const ports = await freePorts(20)
     expect(new Set(ports).size).toBe(20)
