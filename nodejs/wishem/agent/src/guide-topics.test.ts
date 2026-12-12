@@ -11,6 +11,8 @@ import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
 
+const IMPORT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'audio/ogg', 'audio/mpeg', 'audio/wav']
+
 const TOPICS = [
   'assets',
   'generators',
@@ -272,10 +274,43 @@ describe('assets', () => {
 })
 
 describe('assets: the files of the designer', () => {
-  it('says that the import accepts only PNG, and that an audio file cannot be imported', () => {
-    const body = text('assets')
-    expect(body).toContain('The import of the workbench accepts only PNG files.')
-    expect(body).toContain('An audio file cannot be imported.')
+  const part = (): string => sectionOf(text('assets'), 'Files of the designer')
+
+  it('names the six import types and the OGG, MP3, and WAV files', () => {
+    const body = part()
+    for (const type of IMPORT_TYPES) {
+      expect(body, type).toContain(`\`${type}\``)
+    }
+    for (const word of ['OGG', 'MP3', 'WAV']) {
+      expect(body, word).toContain(word)
+    }
+  })
+
+  it('names only the six import types and audio/* in the import part', () => {
+    const body = part()
+    const found = body.match(/\b(?:image|audio|video)\/[a-z0-9*.+-]+/g) ?? []
+    expect(found.length).toBeGreaterThan(0)
+    for (const type of found) {
+      expect([...IMPORT_TYPES, 'audio/*'], type).toContain(type)
+    }
+    expect(body).not.toMatch(/only PNG/i)
+  })
+
+  it('names the FLAC file and the video file as files that the designer cannot import', () => {
+    const body = part()
+    expect(body).toContain('FLAC')
+    expect(body).toContain('video')
+    expect(body).toContain('Do not tell the designer to import them')
+    expect(body).toContain('add no component type for them')
+  })
+
+  it('gives the type of an imported file and the wish with no sound type', () => {
+    const body = part()
+    expect(body).toContain('first component type with a `bytes` field that accepts its media type')
+    expect(body).toContain('The type `Sound`')
+    expect(body).toContain('accepts `audio/*`')
+    expect(body).toContain('add a component type with a `bytes` field that accepts `audio/*`')
+    expect(body).toContain('the button `Import files`')
   })
 })
 

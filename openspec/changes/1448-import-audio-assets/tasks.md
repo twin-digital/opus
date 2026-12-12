@@ -69,9 +69,9 @@ Read: design.md "Context", D7; spec `wishem/agent/guide` "The guide and the syst
 
 Files: `agent`: `prompt/system.md` (the import line), `guide/assets.md` (section "Files of the designer"), `src/guide-topics.test.ts` and `src/system-prompt.test.ts` (they hold the current scenario "A wish for music from a file"); `.changeset/1448-06-agent-import-types.md`
 
-- [ ] 6.1 Change the tests first: each scenario of the two requirements; no text of the two files says that only PNG files can be imported. Show the failing run.
-- [ ] 6.2 Write the texts of D7 in STE. Verify: the tests of 6.1 and each guide test of `agent` pass.
-- [ ] 6.3 Write the changeset (patch of `@thrashplay/wishem-agent` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-agent` pass.
+- [x] 6.1 Change the tests first: each scenario of the two requirements; no text of the two files says that only PNG files can be imported. Show the failing run.
+- [x] 6.2 Write the texts of D7 in STE. Verify: the tests of 6.1 and each guide test of `agent` pass.
+- [x] 6.3 Write the changeset (patch of `@thrashplay/wishem-agent` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-agent` pass.
 
 ## Workflow follow-up
 
