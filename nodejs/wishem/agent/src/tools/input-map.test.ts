@@ -6,10 +6,10 @@ import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { inputMapProblems } from '@thrashplay/wishem-renderer-react/input-map'
-import { afterEach, describe, expect, it } from 'vitest'
-import { CodeCheckError, createCodeChecker } from '../check/checker.js'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { CodeCheckError } from '../check/checker.js'
 import type { CodeChecker } from '../check/checker.js'
-import { connect, MODEL, modelOf, startFixture, toolContext, wishemPath } from '../test-support.js'
+import { connect, MODEL, modelOf, sharedChecker, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Connection, Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { SESSION_CLOSED } from './change.js'
@@ -40,10 +40,14 @@ const runnerCode = await readFile(join(SCRIPTS, 'Runner.ts'), 'utf8')
 const writtenText = `${JSON.stringify(fixtureMap, null, 2)}\n`
 
 const hubs: Hub[] = []
-const checkers: CodeChecker[] = []
 const connections: Connection[] = []
 const temporary: string[] = []
 let fixture: Fixture | undefined
+const shared = sharedChecker()
+
+afterAll(async () => {
+  await shared.close()
+})
 
 afterEach(async () => {
   for (const connection of connections.splice(0)) {
@@ -53,9 +57,6 @@ afterEach(async () => {
   fixture = undefined
   for (const hub of hubs.splice(0)) {
     hub.stop()
-  }
-  for (const checker of checkers.splice(0)) {
-    await checker.close()
   }
   for (const folder of temporary.splice(0)) {
     await rm(folder, { recursive: true, force: true })
@@ -114,8 +115,7 @@ const rig = async (setup: Setup = {}) => {
   })
   hub.start()
   hubs.push(hub)
-  const checker = createCodeChecker()
-  checkers.push(checker)
+  const checker = shared.get()
   // The disk agrees with a state that has no input map.
   const folders = setup.folders ?? (setup.files?.[MAP_PATH] === null ? await noMapFolders() : FOLDERS)
   const context = toolContext(hub, folders, checker)
@@ -641,6 +641,22 @@ describe('the input map tools through the transport', () => {
       const read = await call('readInputMap', {})
       expect(read.structuredContent).toEqual({ text: writtenText, inputMap: fixtureMap })
       expect(fixture.hub.record().map((input) => input.type)).toEqual(['product-code/set-files'])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the check process of the file', () => {
+  it(
+    'is one process for the checks of two tests',
+    async () => {
+      const first = await rig()
+      const second = await rig()
+      expect(second.context.checker).toBe(first.context.checker)
+      for (const { context } of [first, second]) {
+        expect(await check(context, fixtureMap)).toEqual(PASSES)
+      }
+      expect(new Set(shared.started).size).toBe(1)
     },
     TEST_TIMEOUT,
   )
