@@ -20,6 +20,7 @@
 - No check of the brief. R-004 says "unless your brief gives you a UI test run". The hook cannot read the brief of a subagent from its input. `heavy.mjs` keeps its own rule for a full UI run.
 - No check of a command that a script starts (for example `execSync('pnpm test')` in `node -e`). The hook sees only the command line.
 - No check of the lead agent. The lead calls pass.
+- No check of `GH_ORG` (R-009: "Set `GH_ORG=twin-digital` for each `gh` command"). The hook refuses only the forbidden `gh` forms.
 - No change of `lead-settings.json` or of `container-kill-hook.mjs` (both are outside the repository).
 
 ## Decisions
@@ -28,8 +29,8 @@
 
 `shell-words.mjs` exports `base`, `split`, and `strip`, with the behavior of the splitter of `container-kill-hook.mjs`:
 
-- `split(text)` gives the simple commands (word lists). It ends a command at `;`, `|`, `&`, `(`, `)`, and a new line, outside quotes. It removes the quotes of a word: a word in quotes is one word. A `\` escapes the next character. A `$(...)` or backquote substitution gives its own commands (split again), and the outer word holds `$` in its place.
-- `strip(words)` removes the assignments (`NAME=value`) and the wrappers in front of the program: `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, `{`, `command`, `exec`, `env`, `sudo`, `nohup`, `time`, `timeout`, `xargs`, `setsid`. After a wrapper, it also removes the options and a number of seconds (`60`, `5m`).
+- `split(text)` gives the simple commands (word lists). It ends a command at `;`, `|`, `&`, `(`, `)`, and a new line, outside quotes. It removes the quotes of a word: a word in quotes is one word. A `\` escapes the next character. A `$(...)` or backquote substitution gives its own commands (split again), and the outer word holds `$` in its place. A heredoc (`<<WORD`, `<<-WORD`, `<<'WORD'`, `<<"WORD"`; not `<<<`) gives no commands from its body: `split` skips each line after the line of the heredoc, up to and including the line that is `WORD` (with `<<-`, the line may start with tabs). The words of the heredoc operator stay in the command that holds it.
+- `strip(words)` removes the assignments (`NAME=value`) and the wrappers in front of the program: `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, `{`, `command`, `exec`, `env`, `sudo`, `nohup`, `time`, `timeout`, `xargs`, `setsid`. After a wrapper, it also removes the options and a number of seconds (`60`, `5m`). These options take the next word as their value, and `strip` removes both: `sudo -u|-g|-C`, `timeout -s|-k`, `env -u|-C`, `xargs -I|-n|-P|-L|-d`.
 - `base(word)` is the last part of a path.
 
 Alternative: a full shell parser package. Rejected: a new dependency for a small grammar, and the hook must start fast (timeout 10 s).
@@ -39,9 +40,9 @@ Alternative: a full shell parser package. Rejected: a new dependency for a small
 `bash-hook.mjs` exports `verdict(text)`. It walks the commands of `split(text)`:
 
 - Each command goes through `strip`. An empty command is skipped.
-- `sh`, `bash`, `zsh` with `-c <string>`: walk the string. `eval <words>`: walk the words joined with spaces.
+- `sh`, `bash`, `zsh` with an option word that matches `^-[a-z]*c[a-z]*$` (`-c`, `-lc`, `-ec`): walk the next word as a string. `eval <words>`: walk the words joined with spaces.
 - A run of `heavy.mjs`: the program is `node` and the first word that does not start with `-` has the base `heavy.mjs`. The words after it are one command, which goes through `strip` and the walk again, with the flag `heavy`. Under `heavy`, the rule R-004 does not apply. The other rules apply.
-- The first rule that matches gives the result `{ rule, reason }`. No match in each command gives `null`.
+- Each rule compares `base(program)`, so `/usr/bin/pkill` and `/usr/bin/gh` are named. The first rule that matches gives the result `{ rule, reason }`. No match in each command gives `null`.
 
 The rules, in this order:
 
@@ -54,7 +55,7 @@ The rules, in this order:
    - `curl` or `wget` with a word that matches `/nodejs\.org\/(dist|download)|\/node-v\d/`.
    - A program word that matches `/\/node\/v(\d+)\./` with a major other than 26.
 4. **R-004** (not under `heavy`): the program, after these forms:
-   - `pnpm` (skip `--filter <v>`, `-F <v>`, `-C <v>`, `--dir <v>`, and the other options), `npm`, `yarn`: the next word is a heavy script, or `run` and then a heavy script, or `exec`/`dlx` and then a heavy program.
+   - `pnpm` (skip `--filter <v>`, `-F <v>`, `-C <v>`, `--dir <v>`, and the other options), `npm`, `yarn`: the next word is a heavy script, or `run` and then a heavy script, or `exec`/`dlx` and then a heavy program. Under `pnpm` and `yarn`, the next word is also refused when it is a heavy program (`pnpm playwright test x.spec.ts`, `pnpm vitest run`, `pnpm tsc --noEmit`, `pnpm eslint .`, `pnpm turbo run build`, `yarn vitest`), because they run a bin of `node_modules/.bin` when no script has that name.
    - `npx`, `pnpx`: the first word that is not an option is a heavy program.
    - `turbo`: a word after `run`, or the first word, is a heavy task (`<package>#` removed).
    - `node` with the option `--test`.
@@ -135,7 +136,7 @@ No package. `nodejs/wishem/docs/flow-scripts/` is in no package. The changeset i
 
 ## The test guide
 
-Run the steps from the root of the worktree, in one shell.
+Run the steps from the root of the worktree, in one shell. The results are the results after the change.
 
 1. `mkdir -p .superpowers && S=$PWD/$(mktemp -d .superpowers/tg-XXXX) && mkdir -p $S/control`. Result: no output.
 2. `H=nodejs/wishem/docs/flow-scripts/bash-hook.mjs; j() { node -e 'console.log(JSON.stringify({tool_name:"Bash",agent_id:"a1",tool_input:{command:process.argv[1]}}))' "$1"; }`. Result: no output.
@@ -143,19 +144,19 @@ Run the steps from the root of the worktree, in one shell.
 4. `j 'cd x && timeout 60 bash -c "pnpm lint"' | WISHEM_STATE_DIR=$S node $H`. Result: a deny with `R-004`.
 5. `j 'node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm lint' | WISHEM_STATE_DIR=$S node $H`. Result: no output.
 6. `j 'nvm install 24' | WISHEM_STATE_DIR=$S node $H`. Result: a deny with `R-001`.
-7. `j 'killall node' | WISHEM_STATE_DIR=$S node $H`. Result: a deny with `kill <pid>`. Then `cat $S/hook-faults.csv`. Result: the header and 4 rows `bash-hook,usage,`.
+7. `j 'killall node' | WISHEM_STATE_DIR=$S node $H`. Result: a deny with `kill <pid>`. Then `cat $S/hook-faults.csv`. Result: the header and 4 rows `bash-hook,usage,` (one row for each deny of steps 3, 4, 6, and 7).
 8. `j 'git commit -m "gh pr view and pkill"' | WISHEM_STATE_DIR=$S node $H; echo '{"tool_name":"Bash","tool_input":{"command":"pkill x"}}' | WISHEM_STATE_DIR=$S node $H`. Result: no output (quoted text; a lead call).
 9. `echo 'not json' | WISHEM_STATE_DIR=$S node $H; echo $?; cat $S/control/hook-errors.log`. Result: `0` and one line with `bash-hook:`.
 
 ## Tests and fixtures
 
-All tests use `node --test`. The process tests use `control-fixture.mjs` (`fresh`, `run`) with a state folder in `.superpowers/`. No test reads the real state folder or calls GitHub. No test starts a server or leaves a process.
+All tests use `node --test`. The process tests use `control-fixture.mjs` (`fresh`) and `spawnSync` with `timeout: 10000` (less than the test timeout of 30000; `run` of `control-fixture.mjs` has no timeout) with a state folder in `.superpowers/`. No test reads the real state folder or calls GitHub. No test starts a server or leaves a process.
 
-- `shell-words.test.mjs`: `split` of a list (`;`, `&&`, `||`, `&`, a new line), a pipe, `$(...)`, backquotes, double and single quotes (one word), a `\` escape, a quote that is not closed; `strip` of assignments, each wrapper, `timeout 60`, `env -i`, `sudo -u x`; `base` of a path.
+- `shell-words.test.mjs`: `split` of a list (`;`, `&&`, `||`, `&`, a new line), a pipe, `$(...)`, backquotes, double and single quotes (one word), a `\` escape, a quote that is not closed; `split` of a heredoc (`<<WORD`, `<<-WORD`, `<<'WORD'`, `<<"WORD"`: the body gives no command; a command after the end word is kept; `<<<` is no heredoc); `strip` of assignments, each wrapper, `timeout 60`, `env -i`, and each value option with its expected program (`sudo -u x pkill y` gives `pkill y`; `timeout -s KILL 60 pnpm test` gives `pnpm test`; `env -u A -C d tsc` gives `tsc`; `xargs -I {} -n 1 killall` gives `killall`); `base` of a path.
 - `bash-hook.test.mjs`, `verdict` tables:
-  - Refused (with the rule): each example of the spec; `gh -R twin-digital/opus issue view 3`; `pnpm test`, `pnpm run lint`, `pnpm -C nodejs/wishem/hub typecheck`, `pnpm build:docs`, `pnpm test:ui`, `npm test`, `npx vitest run x.test.ts`, `pnpm exec tsc --noEmit`, `turbo run build --filter x`, `turbo lint`, `./node_modules/.bin/eslint .`, `node --test a.test.mjs`, `echo heavy.mjs; pnpm test`, `x=$(pnpm test)`, `eval "pnpm test"`, `nvm use 24`, `n 24`, `fnm install 24`, `volta install node@24`, `pnpm env use --global 24`, `npx node@24 -v`, `npm i -g node@24`, `wget https://nodejs.org/download/release/v24.0.0/`, `/usr/local/share/nvm/versions/node/v24.1.0/bin/node x.mjs`, `pkill -P 12`, `xargs killall`.
-  - Permitted (`null`): `gh api ...`, `gh pr create`, `gh issue list`, `git status`, `pnpm install`, `pnpm sync`, `pnpm exec prettier --write a.ts`, `pnpm exec openspec validate x --strict`, `tsc --version`, `nvm use 26`, `kill 1234`, `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm test`, `node nodejs/wishem/docs/flow-scripts/heavy.mjs sh -c "pnpm exec playwright test a.spec.ts --grep x"`, `node nodejs/wishem/docs/flow-scripts/check-change.mjs run`, `node nodejs/wishem/docs/flow-scripts/ship.mjs "m" --all`, `turbo prune x`, `echo "pnpm test"`, the commit of the spec.
+  - Refused (with the rule): each example of the spec; `gh -R twin-digital/opus issue view 3`; `pnpm test`, `pnpm run lint`, `pnpm -C nodejs/wishem/hub typecheck`, `pnpm build:docs`, `pnpm test:ui`, `npm test`, `npx vitest run x.test.ts`, `pnpm exec tsc --noEmit`, `turbo run build --filter x`, `turbo lint`, `./node_modules/.bin/eslint .`, `node --test a.test.mjs`, `echo heavy.mjs; pnpm test`, `x=$(pnpm test)`, `eval "pnpm test"`, `nvm use 24`, `n 24`, `fnm install 24`, `volta install node@24`, `pnpm env use --global 24`, `npx node@24 -v`, `npm i -g node@24`, `wget https://nodejs.org/download/release/v24.0.0/`, `/usr/local/share/nvm/versions/node/v24.1.0/bin/node x.mjs`, `pkill -P 12`, `xargs killall`, `gh pr checks 5`, `GH_ORG=twin-digital gh pr checks 5`, `nvm install 24`, `killall node`, `timeout 60 bash -c "pnpm lint"`, `bash -lc "pnpm test"`, `sh -ec "pnpm lint"`, `sudo -u x pkill y`, `timeout -s KILL 60 pnpm test`, `/usr/bin/pkill x`, `/usr/bin/gh pr view 1`, `pnpm playwright test x.spec.ts`, `pnpm vitest run`, `pnpm tsc --noEmit`, `pnpm eslint .`, `pnpm turbo run build`, `yarn vitest`, `cat <<EOF\nx\nEOF\npkill y` (a command after the end word of a heredoc is walked).
+  - Permitted (`null`): `gh api ...`, `gh pr create`, `gh issue list`, `git status`, `pnpm install`, `pnpm sync`, `pnpm exec prettier --write a.ts`, `pnpm exec openspec validate x --strict`, `tsc --version`, `nvm use 26`, `kill 1234`, `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm test`, `node nodejs/wishem/docs/flow-scripts/heavy.mjs sh -c "pnpm exec playwright test a.spec.ts --grep x"`, `node nodejs/wishem/docs/flow-scripts/check-change.mjs run`, `node nodejs/wishem/docs/flow-scripts/ship.mjs "m" --all`, `turbo prune x`, `echo "pnpm test"`, the commit of the spec, `pnpm --version`, and two heredoc commands: `git commit -m "$(cat <<'EOF'\nfix(wishem): x\n\ntsc reports no errors now\nEOF\n)"` and `cat > r.txt <<'EOF'\npkill x\ngh pr view 1\nEOF` (a heredoc body is text, not commands).
   - The exact text of each of the four reasons, once.
 - `bash-hook.test.mjs`, process (`run`): a deny prints the JSON of D3 and adds one row; the lead input, a `Read` input, and `hook-off` print nothing and add no row; `not json` gives exit 0, no output, and one `hook-errors.log` line; a folder in the place of `hook-faults.csv` gives the same deny and exit 0.
 
-**Margins and repeat runs.** The test command sets `--test-timeout=30000`, more than 10 times the time of one run. No test has a hold point, a signal, or a wait. Run each new test file 5 times (one `heavy.mjs` call with a loop of 5 runs of `node --test --test-timeout=30000 <files>`), and the 5 runs pass.
+**Margins and repeat runs.** The test command sets `--test-timeout=30000`, more than 10 times the time of one run. No test has a hold point, a signal, or a wait. Each `spawnSync` has its own limit of 10000. Run each new test file 5 times (one `heavy.mjs` call with a loop of 5 runs of `node --test --test-timeout=30000 <files>`), and the 5 runs pass.
