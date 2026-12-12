@@ -47,7 +47,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the thirty tools, with their annotations', async () => {
+  it('names the tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -88,10 +88,17 @@ describe('tools/list', () => {
         'removePlayTest',
         'runPlayTests',
         'readGame',
+        'listProjectFiles',
+        'readProjectFile',
         'reply',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
+      const schemaOf = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema
+      expect(Object.keys(schemaOf('listProjectFiles')?.properties ?? {})).toEqual(['folder'])
+      expect(schemaOf('listProjectFiles')?.required ?? []).toEqual([])
+      expect(Object.keys(schemaOf('readProjectFile')?.properties ?? {})).toEqual(['path'])
+      expect(schemaOf('readProjectFile')?.required).toEqual(['path'])
       for (const tool of tools) {
         const reads =
           names.indexOf(tool.name) < 6 ||
@@ -103,6 +110,8 @@ describe('tools/list', () => {
             'readPlayTest',
             'runPlayTests',
             'readGame',
+            'listProjectFiles',
+            'readProjectFile',
             'reply',
           ].includes(tool.name)
         const removes = tool.name.startsWith('remove')
