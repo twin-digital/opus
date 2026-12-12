@@ -1,0 +1,277 @@
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { png } from './test-world.js'
+import { cli, makeWorld, OTHER, startRun, START_P, useTrialWorlds } from './trial-world.js'
+
+useTrialWorlds()
+
+const tries = (run: string): { request: string; try: number; pass: boolean; damage: boolean; replaced?: string[] }[] =>
+  readFileSync(join(run, 'tries.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as never)
+
+describe('start', () => {
+  it('shows request 1 only, and keeps a copy of the start pieces', async () => {
+    const world = makeWorld()
+    const result = await startRun(world)
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('Request 1, try 1 of 3.')
+    expect(result.out).toContain('TEXT-ONE')
+    expect(result.out).not.toContain('TEXT-TWO')
+    expect(existsSync(join(world.run, 'start', 'p.png'))).toBe(true)
+    expect(existsSync(join(world.run, 'start', 'q.png'))).toBe(true)
+  })
+
+  it('shows the open request again on a second start and keeps the count of tries', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    world.save('p', OTHER)
+    await cli(['done', world.run])
+    const again = await startRun(world)
+    expect(again.code).toBe(0)
+    expect(again.out).toContain('Request 1, try 2 of 3.')
+    expect((await cli(['status', world.run])).out).toContain('try 2 of 3')
+  })
+
+  it('refuses a second start for another project or request file', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    const other = makeWorld()
+    const result = await cli(['start', world.run, '--project', other.project, '--requests', world.requests])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('another project')
+  })
+
+  it('refuses a request file inside the project', async () => {
+    const world = makeWorld()
+    const inside = join(world.project, 'requests.json')
+    writeFileSync(inside, readFileSync(world.requests))
+    const result = await cli(['start', world.run, '--project', world.project, '--requests', inside])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('outside the project and the run folder')
+    expect(existsSync(world.run)).toBe(false)
+  })
+
+  it('refuses a request file inside the run folder', async () => {
+    const world = makeWorld()
+    mkdirSync(world.run)
+    const inside = join(world.run, 'requests.json')
+    writeFileSync(inside, readFileSync(world.requests))
+    const result = await cli(['start', world.run, '--project', world.project, '--requests', inside])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('outside the project and the run folder')
+  })
+
+  it('refuses a run folder that is not empty and has no run', async () => {
+    const world = makeWorld()
+    mkdirSync(world.run)
+    writeFileSync(join(world.run, 'other.txt'), 'x')
+    const result = await startRun(world)
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('is not empty')
+  })
+
+  it('refuses a request without a reference folder', async () => {
+    const world = makeWorld()
+    writeFileSync(
+      world.requests,
+      JSON.stringify({ requests: [{ text: 'x', rules: [{ rule: 'general' }], references: 'nowhere' }] }),
+    )
+    const result = await startRun(world)
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('no reference folder')
+  })
+})
+
+describe('done', () => {
+  it('passes at try 1 and shows the next request only', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    const result = await cli(['done', world.run])
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('Request 1 passed at try 1.')
+    expect(result.out).toContain('Request 2, try 1 of 3.')
+    expect(result.out).toContain('TEXT-TWO')
+    expect(result.out).not.toContain('TEXT-THREE')
+    expect(tries(world.run).map((line) => [line.request, line.try, line.pass])).toEqual([['one', 1, true]])
+  })
+
+  it('passes at try 3 after two failed tries with one sentence each', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    world.save('p', OTHER)
+    const first = await cli(['done', world.run])
+    expect(first.out).toBe('The piece p is not as before.\nRequest 1, try 2 of 3.\n')
+    const second = await cli(['done', world.run])
+    expect(second.out).toContain('Request 1, try 3 of 3.')
+    world.save('p', START_P)
+    const third = await cli(['done', world.run])
+    expect(third.out).toContain('Request 1 passed at try 3.')
+    expect(tries(world.run).map((line) => [line.try, line.pass])).toEqual([
+      [1, false],
+      [2, false],
+      [3, true],
+    ])
+  })
+
+  it('puts the reference pieces in place after the third failed try and continues', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    world.save('p', OTHER)
+    await cli(['done', world.run])
+    await cli(['done', world.run])
+    const third = await cli(['done', world.run])
+    expect(third.code).toBe(0)
+    expect(third.out).toContain('Request 1 failed after 3 tries.')
+    expect(third.out).toContain('Request 2, try 1 of 3.')
+    expect(third.out).not.toContain('TEXT-THREE')
+    expect(readFileSync(join(world.assets, 'p.png'))).toEqual(Buffer.from(png(START_P)))
+    const last = tries(world.run).at(-1)
+    expect(last?.replaced).toEqual(['p'])
+    expect(last?.pass).toBe(false)
+    expect((await cli(['done', world.run])).out).toContain('Request 2 passed at try 1.')
+  })
+
+  it('reports a damaged piece with the sentence for damage', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    world.save('q', OTHER)
+    const result = await cli(['done', world.run])
+    expect(result.out).toBe('Another piece also changed.\nRequest 1, try 2 of 3.\n')
+    expect(tries(world.run)[0]?.damage).toBe(true)
+  })
+
+  it('counts a failed play test as a failed try', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    writeFileSync(join(world.project, 'fail-tests'), '')
+    const result = await cli(['done', world.run])
+    expect(result.out).toBe('A check failed.\nRequest 1, try 2 of 3.\n')
+    expect(tries(world.run)[0]?.pass).toBe(false)
+  })
+
+  it('stops with a message and counts no try when the play tests cannot run', async () => {
+    const world = makeWorld()
+    await cli([
+      'start',
+      world.run,
+      '--project',
+      world.project,
+      '--requests',
+      world.requests,
+      '--wishem',
+      '/nonexistent/wishem',
+    ])
+    const result = await cli(['done', world.run])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('play tests cannot run')
+    expect(existsSync(join(world.run, 'tries.jsonl'))).toBe(false)
+    expect((await cli(['status', world.run])).out).toContain('try 1 of 3')
+  })
+
+  it('refuses done after the last request', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    for (let index = 0; index < 3; index++) {
+      await cli(['done', world.run])
+    }
+    const result = await cli(['done', world.run])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('no request is left')
+    expect((await cli(['status', world.run])).out).toContain('No request is left.')
+    expect(tries(world.run)).toHaveLength(3)
+  })
+
+  it('refuses a request file that changed after start', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    writeFileSync(world.requests, readFileSync(world.requests, 'utf8').replace('TEXT-TWO', 'TEXT-2'))
+    const result = await cli(['done', world.run])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('changed after start')
+  })
+})
+
+const WRITER = `
+const { writeFileSync } = require('node:fs')
+let count = Number(process.argv[2])
+const file = process.argv[1]
+const timer = setInterval(() => {
+  writeFileSync(file, 'x'.repeat(count++ % 50 + 1))
+  if (count > Number(process.argv[3])) clearInterval(timer)
+}, 40)
+`
+
+const startWriter = (file: string, writes: number) => {
+  const child = spawn(process.execPath, ['-e', WRITER, file, '0', String(writes)], { stdio: 'ignore' })
+  const ended = new Promise<void>((finish) => {
+    child.once('exit', () => {
+      finish()
+    })
+  })
+  return { child, ended }
+}
+
+describe('done while the workbench writes', () => {
+  it('counts no try while a file of the pictures still changes', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    const writer = startWriter(join(world.assets, 'w.txt'), 100_000)
+    try {
+      const result = await cli(['done', world.run], { quietMs: 400, quietLimitMs: 1500 })
+      expect(result.code).toBe(2)
+      expect(result.out).toContain('No try is counted')
+      expect(existsSync(join(world.run, 'tries.jsonl'))).toBe(false)
+    } finally {
+      writer.child.kill('SIGKILL')
+      await writer.ended
+    }
+    expect((await cli(['status', world.run])).out).toContain('try 1 of 3')
+  })
+
+  it('waits for the end of the writes and then counts the try', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    const writer = startWriter(join(world.assets, 'w.txt'), 25)
+    try {
+      const result = await cli(['done', world.run], { quietMs: 300, quietLimitMs: 15_000 })
+      expect(result.code).toBe(0)
+      expect(result.out).toContain('Request 1 passed at try 1.')
+    } finally {
+      writer.child.kill('SIGKILL')
+      await writer.ended
+    }
+  })
+})
+
+describe('status', () => {
+  it('shows the request, the try, and the limits that are left, and no later request', async () => {
+    const world = makeWorld()
+    let now = 1_000_000
+    const clock = { now: () => now, sleep: () => Promise.resolve() }
+    await startRun(world, { clock })
+    mkdirSync(join(world.project, '.wishem', 'driver'), { recursive: true })
+    writeFileSync(join(world.project, '.wishem', 'driver', 'wishes.jsonl'), '{"a":1}\n{"a":2}\n')
+    now += 10 * 60_000
+    const result = await cli(['status', world.run], { clock })
+    expect(result.out).toBe('Request 1, try 1 of 3.\nMinutes left: 140. Wishes left: 38.\n')
+  })
+
+  it('refuses a folder that is not a run', async () => {
+    const world = makeWorld()
+    const result = await cli(['status', world.root])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('not a run folder')
+  })
+})
+
+describe('usage', () => {
+  it('prints the usage for an unknown command', async () => {
+    const result = await cli(['jump', '/x'])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('usage:')
+  })
+})

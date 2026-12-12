@@ -22,7 +22,11 @@
       }
     }
   },
+  "bin": {
+    "wishem-change-trial": "./bin/wishem-change-trial.js"
+  },
   "files": [
+    "bin",
     "dist",
     "!dist/**/*.d.ts.map"
   ],
