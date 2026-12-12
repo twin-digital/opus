@@ -217,7 +217,7 @@ The gate runner adds each dependent that `check-change.mjs` names. No breaking c
 
 ## Architecture
 
-No new package, process, store, or dependency between packages. A dev dependency is not an edge of the package view. The C4 levels do not change. `docs/concepts.md`, `docs/glossary.md`, `docs/designer-guide.md` (the text `1 component type, 0 entities` at line 125 and the button text at line 272), `docs/milestones/assets.md` (the button text), and the README of `workbench-app` name the six import types and the type `Sound` of a new project.
+No new package, process, store, or dependency between packages. A dev dependency is not an edge of the package view. The C4 levels do not change. `docs/concepts.md`, `docs/glossary.md`, `docs/designer-guide.md` (the text `1 component type, 0 entities` at line 125 and the button text at line 272), `docs/milestones/assets.md` (the button text), `docs/milestones/manual-game-creation-r1.md` (lines 352 and 357: the same texts as lines 170 and 196 of `import-image-types.guide.spec.ts`), and the README of `workbench-app` name the six import types and the type `Sound` of a new project.
 
 ## Tests and fixtures
 
