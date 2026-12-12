@@ -147,6 +147,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         ...(options.installLimitMs === undefined ? {} : { installLimitMs: options.installLimitMs }),
         ...(options.callLimitMs === undefined ? {} : { callLimitMs: options.callLimitMs }),
         isOpen: session.isOpen,
+        onCall: session.addCall,
         record: () => options.hub.record(),
         ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
         ...(options.onImageCall === undefined ? {} : { onImageCall: options.onImageCall }),

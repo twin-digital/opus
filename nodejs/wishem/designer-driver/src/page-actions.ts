@@ -302,7 +302,7 @@ export const createActions = (project: string): PageActions => {
 
   const state = async (page: Page): Promise<CallResult> => ({
     exitCode: 0,
-    out: `${formatState(await readState(page))}\n`,
+    out: `${formatState({ ...(await readState(page)), agent: (await isBusy(page)) ? 'busy' : 'idle' })}\n`,
   })
 
   return { wish, 'wait-reply': waitReply, click, key, shot, state }

@@ -49,11 +49,15 @@ describe('the topic generators', () => {
     expect([...body.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
       'The pattern',
       'The batch and the list',
+      'The raw image',
+      'The progress and the price',
       'The types',
       'The calls',
       'The script',
       'The view',
       'The select step',
+      'The view of the select step',
+      'The settings of each slot',
       'The wish argument',
       'A change of a generator',
     ])
@@ -119,6 +123,25 @@ describe('the batch and the list', () => {
     const section = sectionOf('The batch and the list')
     expect(section).toContain('`The batch size is not an integer from 1 to 8.`')
     expect(section).toContain('`The list setting is not "this batch" or "all".`')
+  })
+})
+
+describe('the new rules of the topic generators', () => {
+  it('keeps the raw image, and gives the price and the progress', () => {
+    const raw = sectionOf('The raw image')
+    expect(raw).toContain('A repair step reads the `image` of its items, so it reads the raw image.')
+    expect(raw).toContain('The service gets no request, and no image costs money.')
+    const price = sectionOf('The progress and the price')
+    expect(price).toContain('for example `Image 2 of 4, 37 s`')
+    expect(price).toContain('`usage.usd`')
+  })
+
+  it('selects a candidate by its ID, and keeps settings for each slot', () => {
+    expect(sectionOf('The select step')).toContain(
+      'A new batch does not change the image. When that item is dropped or not in the list, the task fails with `The selected candidate is not in the list or is dropped.`',
+    )
+    expect(sectionOf('The settings of each slot')).toContain('Add one generator for each slot')
+    expect(sectionOf('The settings of each slot')).toContain('Do not share one field between slots.')
   })
 })
 
@@ -234,6 +257,7 @@ describe('the calls of the topic generators', () => {
       'writeScript',
       'addEntity',
       'addEntity',
+      'writeView',
     ])
     const types = calls().slice(0, 5)
     expect(types.map((call) => [call.arguments.target, call.arguments.label])).toEqual([
@@ -246,14 +270,16 @@ describe('the calls of the topic generators', () => {
     expect(argumentsOf(6).sidecar).toEqual({ componentType: '<componentType of call 5>', secrets: ['pixellab'] })
     expect(argumentsOf(7).sidecar).toEqual({ componentType: '<componentType of call 5>' })
     expect(argumentsOf(8).sidecar).toEqual({ componentType: '<componentType of call 4>' })
+    expect(argumentsOf(11).sidecar).toEqual({ componentType: '<componentType of call 4>' })
   })
 
   it('give each code as a placeholder that names the section of a block', () => {
-    const code = [6, 7, 8].map((number) => argumentsOf(number).code)
+    const code = [6, 7, 8, 11].map((number) => argumentsOf(number).code)
     expect(code).toEqual([
       '<the ts block of the section: The script>',
       '<the tsx block of the section: The view>',
       '<the ts block of the section: The select step>',
+      '<the tsx block of the section: The view of the select step>',
     ])
     for (const placeholder of code) {
       const [, language, title = ''] = /^<the (tsx?) block of the section: (.+)>$/.exec(placeholder ?? '') ?? []
@@ -349,8 +375,8 @@ describe('the calls of the topic generators', () => {
 
   it('give each writeScript its wish, and no wish from the panel of the type', () => {
     expect([6, 8].map((number) => argumentsOf(number).wish)).toEqual([
-      'The generator asks the image service for a batch of images of its prompt, keeps each image as a candidate, and pushes the list of its list setting into the next step.',
-      'The select step keeps the latest image of its list and pushes it, with its prompt, into the image of the product.',
+      'The generator asks the image service for a batch of images of its prompt, keeps each raw image and its price as a candidate, shows the count and the time of the batch, and pushes the list of its list setting into the next step.',
+      'The select step pushes the candidate of its selected ID, or the latest image when it has no ID, with its prompt, into the image of the product.',
     ])
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Generator` gives no `wish`.')
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Latest` gives no `wish`.')
@@ -383,6 +409,15 @@ describe('the view of the topic generators', () => {
   })
 })
 
+describe('the view of the select step of the topic generators', () => {
+  it('sets selected with a Pick button', () => {
+    const code =
+      blocksOf(sectionOf('The view of the select step')).find((block) => block.language === 'tsx')?.text ?? ''
+    expect(code).toContain("void wishem.setField('selected', item.candidate)")
+    expect(code).toContain('Pick')
+  })
+})
+
 describe('a change of a generator', () => {
   it('says which generator the topic sidecars means', () => {
     expect(sectionOf('A change of a generator')).toContain(
@@ -406,6 +441,7 @@ const TYPE_OF_CONSTANT = new Map([
   ['SERVICE', GENERATION_TYPE],
   ['TIME', GENERATION_TYPE],
   ['SEED', GENERATION_TYPE],
+  ['PRICE', GENERATION_TYPE],
 ])
 
 describe('the IDs of the code of the topic generators', () => {

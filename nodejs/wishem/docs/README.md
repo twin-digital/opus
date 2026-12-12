@@ -44,6 +44,7 @@ Text with no label has no status. It is explanation, an example, or the reading 
 | See what the workbench is made of            | `architecture/README.md`                                           |
 | Work with little help from the owner         | `autonomous-flow.md`                                               |
 | Learn why the design has this shape          | `brainstorm.md`                                                    |
+| See the time of a wish and of a hand save    | `measurements/wish-time.md`                                        |
 
 ## Files
 
@@ -53,6 +54,7 @@ Text with no label has no status. It is explanation, an example, or the reading 
 - `design-system/style-guide-preview.html`: a static page that shows the design tokens, the typography, and the components of the brainstorm for [Workbench design system](https://github.com/twin-digital/opus/issues/496). It is the record of that brainstorm, not a specification. The style guide of `workbench-app` shows each component of the workbench.
 - `../workbench-app/`: the workbench application. Its style guide is the record of how the colors and the type are implemented. It shows the design tokens, the typography, and each component in each state. To start it, run `pnpm --filter @thrashplay/wishem-workbench-app style-guide`.
 - `architecture/`: what the workbench is made of. It holds four kinds of C4 diagram (a system context diagram, a container diagram, a dynamic diagram of the path of a change, and two component diagrams of the page and the workbench process), an entity diagram of the model folder, and the package dependency view (not a C4 diagram). `render.mjs` writes the SVG files of the diagrams.
+- `measurements/`: the numbers of the measurements of the workbench. `measurements/wish-time.md` holds the time of the tool calls of a wish and of a hand save, from `pnpm bench:wish`.
 - `concepts.md`: the project and its two parts, the entity and component model, constructs, the hub and the subsystems, time, storage, processes and links, renderers, the three kinds of directive, and contracts.
 - `glossary.md`: one term for each concept, and the terms that are not used.
 - `rules.md`: the numbered rules that every part of Wishem obeys, with the reason for each rule and the alternatives that were rejected. This file is the record of what is decided until a specification exists.

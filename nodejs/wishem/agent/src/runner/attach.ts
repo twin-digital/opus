@@ -1,6 +1,6 @@
 import { hubInputs, REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
-import type { AdapterResult, AgentAdapter, WishRequest } from '../adapters/types.js'
+import type { AdapterEvent, AdapterResult, AgentAdapter, WishRequest } from '../adapters/types.js'
 import { SYSTEM_PROMPT_FILE } from '../system-prompt.js'
 import type { ToolServer, WishSession } from '../tool-server.js'
 import { AGENT_ID, AGENT_RUNNER_ID } from '../wishes/ids.js'
@@ -16,6 +16,8 @@ import type {
   WishStatus,
 } from '../wishes/wish-list.js'
 import { liveInputs, planUndo } from './undo.js'
+import { wishTimes } from './times.js'
+import type { TurnTime, WishTimes } from './times.js'
 
 /**
  * The ID of the output port of the agent subsystem.
@@ -53,6 +55,11 @@ export interface AgentOptions {
    * Gets each line for the terminal. Default: `console.log`.
    */
   log?: (line: string) => void
+  /**
+   * Gets the time record of each wish that reached the adapter, after the end report. A throw or a rejection gives one
+   * terminal line and does not change the wish.
+   */
+  onTimes?: (times: WishTimes) => void | Promise<void>
 }
 
 export interface AgentRunner {
@@ -108,6 +115,7 @@ const reportOf = (entry: WishEntry): WishReport => ({
   ...(entry.reply === undefined ? {} : { reply: entry.reply }),
   ...(entry.answer === undefined ? {} : { answer: entry.answer }),
   ...(entry.problem === undefined ? {} : { problem: entry.problem }),
+  ...(entry.times === undefined ? {} : { times: entry.times }),
   ...(entry.undone === undefined ? {} : { undone: entry.undone }),
 })
 
@@ -131,6 +139,7 @@ const wishKey = (report: WishReport): string =>
     report.reply ?? null,
     report.answer ?? null,
     report.problem ? [report.problem.code, report.problem.message] : null,
+    report.times ?? null,
     report.undone ?? null,
   ])
 
@@ -145,6 +154,13 @@ const undoKey = (undo: Omit<UndoReport, 'kind' | 'entry' | 'status'> & { status:
     undo.later ?? null,
     undo.laterSeqs ?? null,
   ])
+
+const MAX_TURN_ROWS = 2000
+
+const seconds = (ms: number): string => (ms / 1000).toFixed(1)
+
+const timesText = ({ totals }: WishTimes): string =>
+  `total ${seconds(totals.totalMs)} s, model ${seconds(totals.modelMs)} s, tools ${seconds(totals.toolMs)} s, checks ${seconds(totals.checkMs)} s, ${String(totals.calls)} calls, ${String(totals.turns)} turns`
 
 const changesText = (count: number): string => `${String(count)} ${count === 1 ? 'change' : 'changes'}`
 
@@ -333,6 +349,9 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       }
     }
     const used: string[] = []
+    const turns: TurnTime[] = []
+    const turnIds = new Set<string>()
+    let usage: Extract<AdapterEvent, { type: 'usage' }> | undefined
     let reports: Promise<void> = Promise.resolve()
     log(`wishem: agent: wish ${wish} started`)
     const request: WishRequest = {
@@ -346,13 +365,36 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     }
 
     let result: AdapterResult | { ok: false; stopped: true } = { ok: false, stopped: true }
+    let started: { startedAt: string; t0: number } | undefined
     try {
       // A stop during the store ends the wish before the adapter starts.
       if (current.reason === undefined) {
+        started = { startedAt: new Date().toISOString(), t0: performance.now() }
+        const { t0 } = started
         result = await adapter.run(request, {
           signal: controller.signal,
           onEvent: (event) => {
             if (current.ending) {
+              return
+            }
+            if (event.type === 'turn') {
+              if (turnIds.has(event.id)) {
+                const row = turns.find((turn) => turn.id === event.id)
+                if (row !== undefined && event.outputTokens !== undefined) {
+                  row.outputTokens = event.outputTokens
+                }
+              } else if (turns.length < MAX_TURN_ROWS) {
+                turnIds.add(event.id)
+                turns.push({
+                  id: event.id,
+                  atMs: performance.now() - t0,
+                  ...(event.outputTokens === undefined ? {} : { outputTokens: event.outputTokens }),
+                })
+              }
+              return
+            }
+            if (event.type === 'usage') {
+              usage = event
               return
             }
             used.push(event.name)
@@ -374,6 +416,18 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     clearTimeout(current.wishTimer)
     clearTimeout(current.requestTimer)
     current.requestSeq = undefined
+    const record =
+      started === undefined ? undefined : (
+        wishTimes({
+          wish,
+          startedAt: started.startedAt,
+          t0: started.t0,
+          end: performance.now(),
+          turns,
+          ...(usage === undefined ? {} : { usage }),
+          calls: session.calls(),
+        })
+      )
     const answer = session.answer()
     await session.close()
     await reports
@@ -413,6 +467,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       ...(reply === undefined ? {} : { reply }),
       ...(answer === undefined ? {} : { answer }),
       ...(problem === undefined ? {} : { problem }),
+      ...(record === undefined ? {} : { times: record.totals }),
     })
     const count = changesText(changes)
     if (status === 'done') {
@@ -421,6 +476,19 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       log(`wishem: agent: wish ${wish} stopped, ${count}`)
     } else {
       log(`wishem: agent: wish ${wish} failed: ${problem?.message ?? ''}`)
+    }
+    if (record === undefined) {
+      return
+    }
+    log(`wishem: agent: wish ${wish} times: ${timesText(record)}`)
+    const { onTimes } = options
+    if (onTimes === undefined) {
+      return
+    }
+    try {
+      await onTimes(record)
+    } catch (error) {
+      log(`wishem: agent: the time record of wish ${wish} was not kept: ${messageOf(error)}`)
     }
   }
 

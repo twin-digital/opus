@@ -49,4 +49,10 @@ describe('formatState', () => {
       ),
     )
   })
+
+  it('prints the line agent as the last line', () => {
+    const lines = formatState({ ...panel, run, agent: 'busy' }).split('\n')
+    expect(lines.at(-1)).toBe('agent: busy')
+    expect(formatState({ panel: false, alerts: [], run: undefined, agent: 'idle' })).toBe('panel: none\nagent: idle')
+  })
 })

@@ -1,0 +1,30 @@
+# @thrashplay/wishem-change-check
+
+The package checks that a change of PNG art landed and that no other pixel changed. It has two parts. The function `checkRequest` runs the rules of one change request. The command `wishem-change-trial` gives the change requests of a trial to a designer, one at a time.
+
+The package is private. It runs in Node.js.
+
+## The command wishem-change-trial
+
+```
+wishem-change-trial start <run folder> --project <copy> --requests <file> [--wishem <command>] [--driver <command>] [--test-limit <s>]
+wishem-change-trial done <run folder>
+wishem-change-trial status <run folder>
+```
+
+| Command  | Result                                                                                                                      |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `start`  | Keeps a copy of the start pieces in the run folder, and shows request 1. A second `start` shows the open request again.     |
+| `done`   | Waits for a quiet state, runs the play tests and the checks, then shows the next request or one sentence of the fixed list. |
+| `status` | Shows the number of the request, the try, and the minutes and wishes that are left. It shows no later request and no total. |
+
+- The request file is JSON. It must be outside the project and the run folder. `start` refuses it otherwise.
+- The request file has `requests` (each with `text`, `rules`, `references`, and optional `id` and `sentences`), optional `sentences`, and optional `limits` (`minutes`, `wishes`). `references` is a folder of PNG files, relative to the request file.
+- The sentence of a failed try comes from `sentences` of the request, then of the file. The keys are `damage`, the name of a failed rule, `play-tests`, and `default`.
+- A request has 3 tries. After the third failed try, the command saves the reference pieces over the pieces of the project, and shows the next request.
+- The pieces of the project are `<copy>/product/model/assets/*.png`. The play tests run as `<command> test <copy>`. The command is `wishem` unless `--wishem` gives another one.
+- The quiet state is a time of 3 seconds in which no file of the pictures changes, `<driver> state --project <copy>` shows `agent: idle`, and no row has the mark `[saving]`. The driver is `wishem-driver` unless `--driver` gives another one. When the state does not hold at the limit of 60 seconds, or the state cannot be read, `done` says why, ends with exit code 2, and counts no try.
+- A workbench task that a person starts by a click, that writes only at its end, and that shows no busy mark, is not seen by the quiet state.
+- Exit codes: 0 done, 1 refusal or error, 2 the workbench is not quiet, or the state of the driver cannot be read.
+- Each try adds one line to `<run folder>/tries.jsonl`: time, request, try, pass, damage, failures, the hash of each piece, and after a replacement the pieces that it wrote.
+- The state of the run is `<run folder>/trial-run.json`. A new start of the command keeps the open request and the count of tries.

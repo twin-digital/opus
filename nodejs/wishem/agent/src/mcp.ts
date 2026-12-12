@@ -62,6 +62,7 @@ import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
+import { timedChecker } from './check/timed.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
 import { editScript, editView, writeScript, writeView } from './tools/write-code.js'
 
@@ -384,7 +385,23 @@ const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<
         : tool.destructive === true ? { destructiveHint: true }
         : { destructiveHint: false, ...(tool.idempotent === true ? { idempotentHint: true } : {}) },
     },
-    async (args) => toCallToolResult(await tool.run(context, args)),
+    async (args) => {
+      const start = performance.now()
+      let checkMs = 0
+      const timed: ToolContext = {
+        ...context,
+        checker: timedChecker(context.checker, (ms) => {
+          checkMs += ms
+        }),
+      }
+      let result: ToolResult | undefined
+      try {
+        result = await tool.run(timed, args)
+        return toCallToolResult(result)
+      } finally {
+        context.onCall?.({ tool: tool.name, start, ms: performance.now() - start, checkMs, ok: result?.ok === true })
+      }
+    },
   )
 }
 

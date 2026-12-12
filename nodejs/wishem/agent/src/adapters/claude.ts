@@ -236,10 +236,10 @@ export const createClaudeAdapter = (options: ClaudeAdapterOptions = {}): AgentAd
           stopMs,
           onLine: (line) => {
             for (const step of stream.line(line)) {
-              if (step.type === 'tool') {
-                onEvent({ type: 'tool', name: step.name })
-              } else {
+              if (step.type === 'stop') {
                 state.guarded = true
+              } else {
+                onEvent(step)
               }
             }
             return state.guarded

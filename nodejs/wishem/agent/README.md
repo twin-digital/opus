@@ -34,6 +34,14 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `WishSession.close()` removes the token and closes the port. The server refuses the token of a closed session with `401`. `ToolServer.close()` closes each session, ends the open connections, stops to listen, and releases the port.
 
+### The rows of the calls
+
+The tool server times each tool call of an open wish session. `register` of `mcp.ts` gives a `CallRow` to `ToolContext.onCall` when the call ends, also when the tool throws (`ok: false`). A row has `tool`, `start` (`performance.now()` at the start), `ms` (the duration), `checkMs`, and `ok` (the result is not an error).
+
+`checkMs` is the sum of the durations of the code checks of the call, from the request to the checker to its result or its error, with the wait in the queue of the checker. `timedChecker(checker, add)` wraps a `CodeChecker` for each call, so two calls at one time have separate check times. A call that starts no check has `checkMs` 0. A call that the MCP layer refuses because its arguments do not fit the schema gets no row.
+
+`WishSession.calls()` gives `{ rows, dropped }`. The session keeps at most `MAX_CALL_ROWS` (2000) rows, the first ones, and `dropped` counts the other rows. A row after the close of the session is dropped with no count. `calls()` also works after the close.
+
 ## The wish list
 
 `createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.
@@ -122,9 +130,24 @@ The subsystem handles one event at a time. For an `agent/wish` it does these ste
 1. It reports `failed` with `The wish ID "<id>" is in use.` when an input of the record has the wish ID as its source. It opens no session.
 2. It opens a wish session of the tool server. For the place `component-type`, it calls `session.storeWish(place, text)` first (see "The start of a wish of a component type"). It gives the adapter the wish, the place, the selection, the turns, the address and the token of the session, and the system prompt file.
 3. It reports each tool event of the adapter. The entry shows the tool names while the wish runs.
-4. It reads the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
+4. It reads `session.calls()` and the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
 
 The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `wishem: agent: wish <id> stopped, <n> changes`, and `wishem: agent: wish <id> failed: <text>`.
+
+### The time record
+
+For each wish that reaches the adapter, the subsystem makes one time record (`WishTimes`, `runner/times.ts`). It keeps `startedAt` and `performance.now()` before `adapter.run`. It adds one turn row (`{ id, atMs, outputTokens? }`) at the first `turn` event of an ID (at most 2000 rows), sets its `outputTokens` from each later event of the ID that gives them, and keeps the last `usage` event. After the adapter returns, for a `done`, `stopped`, or `failed` end, and before the session closes, `wishTimes()` makes the record from these and from `session.calls()`. A wish that fails before the adapter, or that a stop ends before the adapter starts, has no record.
+
+The end report carries the totals as `times` (`WishTimeTotals`). A report of a running wish has no `times`. The totals are whole numbers in ms, except the counts:
+
+- `totalMs`: the time from the start of the adapter to its end.
+- `toolMs`: the sum of the durations of the tool calls. Calls can overlap, so this is a sum and can be more than `totalMs`.
+- `checkMs`: the sum of the code check times of the calls.
+- `modelMs`: `totalMs - toolMs`, and not less than 0. It is the time outside tool calls: the model, the Claude command, and the transport.
+- `calls`: the number of call rows plus the dropped rows. `turns`: `usage.turns`, or else the number of turn rows.
+- `apiMs` and `outputTokens`: from the `usage` event when it has them. `outputTokens` else is the sum of the tokens of the turn rows, when a row has them.
+
+After the end line, the subsystem writes `wishem: agent: wish <id> times: total <s> s, model <s> s, tools <s> s, checks <s> s, <n> calls, <n> turns` (seconds with one decimal). Then it calls the option `onTimes(record)` and waits for it. A throw or a rejection gives the line `wishem: agent: the time record of wish <id> was not kept: <message>`, and the wish keeps its status.
 
 ### Limits of a package request
 
@@ -166,7 +189,13 @@ The later changes are the live inputs after `F` of another source whose type sta
 
 ## The adapters
 
-An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`. The request holds `wish`, `text`, `place`, `selection`, `turns`, `tools` (`url` and `token`), and `systemPromptFile`. The adapter calls the tools of the tool server itself through MCP. It calls `onEvent({ type: 'tool', name })` for each tool call. It resolves with `{ ok: true, reply }`, with `{ ok: false, problem }`, or, after an abort of the signal, with `{ ok: false, stopped: true }`.
+An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`. The request holds `wish`, `text`, `place`, `selection`, `turns`, `tools` (`url` and `token`), and `systemPromptFile`. The adapter calls the tools of the tool server itself through MCP. It reports these events with `onEvent`:
+
+- `{ type: 'tool', name }` for each tool call. Only this event counts as a tool of the wish.
+- `{ type: 'turn', id, outputTokens? }` for each assistant line of the model that has a message ID. Lines with the same `id` are parts of one turn. `outputTokens` is present when the line gives a whole number of 0 or more.
+- `{ type: 'usage', apiMs?, turns?, outputTokens? }` one time, for the result line of the run (`duration_api_ms`, `num_turns`, `usage.output_tokens`). A value that is not a whole number of 0 or more is left out.
+
+The adapter resolves with `{ ok: true, reply }`, with `{ ok: false, problem }`, or, after an abort of the signal, with `{ ok: false, stopped: true }`.
 
 `wishPrompt(request)` makes the text for the standard input of an adapter. It has the lines `The place of the wish:`, `The selection:`, `The last turns:` (with `- Wish: ...` and `  Reply: ...` for each turn), and `The wish:` followed by the text. A line with no value is not written.
 

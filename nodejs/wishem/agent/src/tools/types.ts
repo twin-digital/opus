@@ -232,6 +232,23 @@ export interface ImageCall {
   hash: string
 }
 
+/**
+ * The time of one tool call. `start` is `performance.now()` at the start of the call.
+ */
+export interface CallRow {
+  tool: string
+  start: number
+  /**
+   * The duration of the call in ms.
+   */
+  ms: number
+  /**
+   * The sum of the durations of the code checks of the call in ms.
+   */
+  checkMs: number
+  ok: boolean
+}
+
 export interface ToolContext {
   readonly port: Port
   /**
@@ -300,6 +317,10 @@ export interface ToolContext {
    * The reader of `play`. Not set when the workbench cannot read the game.
    */
   readonly game?: GameReader
+  /**
+   * Gets the row of each tool call, also a call that throws.
+   */
+  readonly onCall?: (row: CallRow) => void
 }
 
 export type Tool<A> = (context: ToolContext, args: A) => Promise<ToolResult>
