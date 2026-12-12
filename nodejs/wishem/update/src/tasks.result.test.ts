@@ -196,6 +196,66 @@ describe('a task result', () => {
   })
 })
 
+describe('a task result that clears a field', () => {
+  it('clears an own prop of null, with one clear-field and an idle entry', async () => {
+    const o = open()
+    const seq = await o.begin()
+    expect((await o.result(seq, { result: { image: null } })).ok).toBe(true)
+    expect(o.own(IMAGE)).toBeUndefined()
+    expect(o.part().writes).toEqual([
+      { type: 'clear-field', payload: { component: C1, field: IMAGE }, script: 'Generator' },
+    ])
+    expect(o.tasks()[C1]).toMatchObject({ status: 'idle', error: null })
+  })
+
+  it('clears a field of a target through a reference, and keeps the other field', async () => {
+    const o = open()
+    const seq = await o.begin()
+    const set = await o.result(seq, { result: { through: { target: { image: H2 } } } })
+    expect(set.ok).toBe(true)
+    expect(o.sprite()).toBe(H2)
+    const again = await o.begin()
+    expect((await o.result(again, { result: { through: { target: { image: null } } } })).ok).toBe(true)
+    expect(o.sprite()).toBeUndefined()
+    expect(o.part().writes).toEqual([
+      {
+        type: 'clear-field',
+        payload: { component: C_SPRITE, field: SPRITE_IMAGE },
+        script: 'Generator',
+        store: 'product',
+      },
+    ])
+  })
+
+  it('writes nothing for a clear of a field with no value', async () => {
+    const o = open()
+    const seq = await o.begin()
+    expect((await o.result(seq, { result: { image: null } })).ok).toBe(true)
+    const again = await o.begin()
+    expect((await o.result(again, { result: { image: null } })).ok).toBe(true)
+    expect(o.part().writes).toEqual([])
+    expect(o.tasks()[C1]).toMatchObject({ status: 'idle', error: null })
+  })
+
+  it('keeps the cleared prop out of made, as for a prop that the result sets', async () => {
+    const o = open()
+    const seq = await o.begin()
+    await o.result(seq, { result: { image: null } })
+    expect(o.part().taskResult).toMatchObject({ made: expect.objectContaining({ fields: [PROMPT, TARGET] }) })
+  })
+
+  it('still refuses null of a pure handler as a value that is not a prop value', async () => {
+    const o = open({
+      generator: { generate: asTask(() => Promise.resolve(undefined)), changed: (() => ({ image: null })) as never },
+    })
+    await o.input.submit({ type: UPDATE_START })
+    await o.input.submit(storeInputs().setField({ component: C1, field: PROMPT, value: 'dog' }))
+    expect(o.own(IMAGE)).toBe(H1)
+    expect(o.part().writes.filter((write) => write.type === 'clear-field')).toEqual([])
+    expect(JSON.stringify(o.part().fault)).toContain('The value of the prop \\"image\\" is not a prop value.')
+  })
+})
+
 describe('a write problem of a task result', () => {
   it('fails the task for a hash that the byte index does not hold, with no fault and no pause', async () => {
     const o = open()

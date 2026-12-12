@@ -847,6 +847,16 @@ describe('tasks: a chain of tasks', () => {
     )
   })
 
+  it('gives the clear of a field with undefined and the two errors of null', () => {
+    const body = text('tasks')
+    expect(body).toContain(
+      'A value `undefined` of an own prop, or of a name of `through`, in a task result clears the field, as in the result of a pure handler. This holds also through a reference.',
+    )
+    expect(body).toContain('A `null` at these places fails the task with')
+    expect(body).toContain('`The value of the prop "<name>" is not a prop value.`')
+    expect(body).toContain('`The value of "through.<prop>.<name>" is not a prop value.`')
+  })
+
   it('gives the differences of the writes of a task as one list', () => {
     const writes = sectionOf(text('tasks'), 'The writes of a task')
     const items = writes.split('\n').filter((line) => line.startsWith('- '))
