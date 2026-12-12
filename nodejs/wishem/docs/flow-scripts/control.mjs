@@ -13,19 +13,27 @@
 //   commit --by <who> <what>           record a change that was made by hand: the log line and the #521 note
 //   note <text>                        post one note on #521 (it waits in pending-notes/ when GitHub does not answer)
 //   notes-flush                        post the notes that wait
+//   drain start --by <who> [--hours <1-24>] [--session <id>]   start the drain of a lead session (default 4 hours)
+//   drain cancel --by <who>            remove the drain file
+import { existsSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { list } from './frontmatter.mjs'
 import * as lib from './control-lib.mjs'
 import { gateLines } from './gates.mjs'
 import { flowDifferences, loadLimits, readFlowFile } from './limits.mjs'
 import { dispatchRole } from './role.mjs'
+import { currentSession } from './capacity.mjs'
+import { processMatches, readDrain, readLeadPids, transcriptFile, writeDrain } from './drain-lib.mjs'
 
 const { values: flag, positionals } = parseArgs({
   allowPositionals: true,
   options: Object.fromEntries(
-    ['role', 'title', 'to', 'roles', 'until', 'source', 'by']
+    ['role', 'title', 'to', 'roles', 'until', 'source', 'by', 'hours', 'session']
       .map((name) => [name, { type: 'string' }])
-      .concat([['lead', { type: 'boolean' }]]),
+      .concat([
+        ['lead', { type: 'boolean' }],
+        ['now', { type: 'boolean' }],
+      ]),
   ),
 })
 const [command, ...rest] = positionals
@@ -35,7 +43,49 @@ const fail = (text) => {
 }
 const by = () => flag.by ?? fail('give --by <owner|concierge|lead>')
 
+const drainCommands = {
+  start: () => {
+    const who = by()
+    const existing = readDrain()
+    if (existing) fail(`a drain exists for the session ${existing.session}: run drain status`)
+    const hours = Number(flag.hours ?? 4)
+    if (!Number.isInteger(hours) || hours < 1 || hours > 24) fail('--hours is an integer from 1 to 24')
+    const session = flag.session ?? currentSession() ?? fail('no session is known: give --session <id>')
+    if (!existsSync(transcriptFile(session))) fail(`no transcript ${transcriptFile(session)}`)
+    if (!processMatches(process.env.WISHEM_PROC_DIR ?? '/proc', readLeadPids()[session]))
+      fail(`session ${session} has no live process record: make one dispatch after the flow-main refresh`)
+    const since = Date.now()
+    const drain = {
+      session,
+      since: new Date(since).toISOString().replace(/\.\d+Z$/, 'Z'),
+      until: new Date(since + hours * 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'),
+      by: who,
+    }
+    writeDrain(drain)
+    console.log(`drain started: session ${session} until ${drain.until}`)
+    console.log(`note ${lib.commit(who, `drain started: session ${session} until ${drain.until}`)}`)
+  },
+  cancel: () => {
+    const who = by()
+    let drain = null
+    try {
+      drain = readDrain()
+    } catch {
+      drain = {}
+    }
+    if (drain === null) fail('no drain exists')
+    const text =
+      typeof drain === 'object' && typeof drain.session === 'string' ?
+        `drain cancelled: session ${drain.session}`
+      : 'drain cancelled: the drain file was unreadable'
+    writeDrain(null)
+    console.log(text)
+    console.log(`note ${lib.commit(who, text)}`)
+  },
+}
+
 const commands = {
+  drain: () => (drainCommands[rest[0]] ?? fail('usage: drain <start|cancel> --by <who>'))(),
   rules: () => {
     if (flag.role) {
       const role = dispatchRole({ agent: flag.role, brief: `Role: ${flag.role}` })
@@ -119,7 +169,7 @@ const commands = {
 }
 if (!(command in commands))
   fail(
-    'usage: node control.mjs <rules|rule|rule-add|rule-expire|limits|limit|switch|gates|check|commit|note|notes-flush>',
+    'usage: node control.mjs <rules|rule|rule-add|rule-expire|limits|limit|switch|gates|check|commit|note|notes-flush|drain>',
   )
 try {
   commands[command]()
