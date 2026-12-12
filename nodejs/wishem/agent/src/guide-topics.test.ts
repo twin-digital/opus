@@ -681,7 +681,7 @@ describe('tasks', () => {
       'The put holds the value of the secret "<name>". The put is refused.',
       'The get holds the value of the secret "<name>". The get is refused.',
       '`[secret <name>]`',
-      'the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form.',
+      'The guard finds the exact text of a key, its URL-encoded text, its JSON-escaped text, and its inspect text (the text that `console.log` of an object shows). It finds no other form.',
       'can send a value away',
       'On Node.js 24 the permission model does not limit the network.',
       '`--allow-net`',

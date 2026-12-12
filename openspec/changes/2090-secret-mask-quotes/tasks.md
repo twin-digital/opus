@@ -18,7 +18,7 @@ Read: design.md D2, "Package Impact"; spec `wishem/agent/guide` requirement "The
 
 Files: `agent`: `guide/tasks.md`, `src/guide-topics.test.ts`; `docs`: `concepts.md`, `glossary.md`, `designer-guide.md`; `.changeset/2090-03-agent-guide-inspect-form.md`
 
-- [ ] 2.1 In the test "gives the secret guard and its limits" of `agent/src/guide-topics.test.ts`, replace the expected sentence with the sentence of D2 for `guide/tasks.md`. Show the failing run.
-- [ ] 2.2 Write D2 in `agent/guide/tasks.md`. Verify that `src/guide-topics.test.ts` passes.
-- [ ] 2.3 Write D2 in `nodejs/wishem/docs/concepts.md`, `nodejs/wishem/docs/glossary.md` (entry **Secret guard**), and `nodejs/wishem/docs/designer-guide.md`. Use ASD-STE100 Simplified Technical English. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-docs-check test` (exit 0).
-- [ ] 2.4 Add the changeset `2090-03-agent-guide-inspect-form.md` (patch of `@thrashplay/wishem-agent`: the topic `tasks` of the guide names the inspect text in the forms that the secret guard finds). Run Prettier on the changed files. Run lint and test of `@thrashplay/wishem-agent`, one command in each slot.
+- [x] 2.1 In the test "gives the secret guard and its limits" of `agent/src/guide-topics.test.ts`, replace the expected sentence with the sentence of D2 for `guide/tasks.md`. Show the failing run.
+- [x] 2.2 Write D2 in `agent/guide/tasks.md`. Verify that `src/guide-topics.test.ts` passes.
+- [x] 2.3 Write D2 in `nodejs/wishem/docs/concepts.md`, `nodejs/wishem/docs/glossary.md` (entry **Secret guard**), and `nodejs/wishem/docs/designer-guide.md`. Use ASD-STE100 Simplified Technical English. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-docs-check test` (exit 0).
+- [x] 2.4 Add the changeset `2090-03-agent-guide-inspect-form.md` (patch of `@thrashplay/wishem-agent`: the topic `tasks` of the guide names the inspect text in the forms that the secret guard finds). Run Prettier on the changed files. Run lint and test of `@thrashplay/wishem-agent`, one command in each slot.

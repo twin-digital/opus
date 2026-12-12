@@ -494,7 +494,7 @@ The **secret store** is one file of the user, outside each project. It holds the
 
 A value leaves the parent of a task process only in the message `run`. The workbench uses its own store for the tasks of its scripts and of the product construct. `wishem start` and `run.mjs` of a build use the store of the user who runs them. The **secret guard** of the parent refuses a task result, a put, or a get that holds a value, and a refused result is in the record as the error of `tasks/result`. It masks a value in an error, a progress message, and a line. A replay or a rewind reads no store.
 
-The guard stops a leak by accident. It finds the exact text of a value, its URL-encoded text, and its JSON-escaped text. A task has the network, and a script can ask for each name of the store, so the guard does not stop code that is written to attack ([#1356](https://github.com/twin-digital/opus/issues/1356)).
+The guard stops a leak by accident. It finds the exact text of a value, its URL-encoded text, its JSON-escaped text, and its inspect text (the text that `console.log` of an object shows). A task has the network, and a script can ask for each name of the store, so the guard does not stop code that is written to attack ([#1356](https://github.com/twin-digital/opus/issues/1356)).
 
 ## Processes and links
 
