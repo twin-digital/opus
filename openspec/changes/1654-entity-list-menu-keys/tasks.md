@@ -18,10 +18,10 @@ Read: design.md D2, "Interfaces", "Examples", "Failure Modes", "Package Impact",
 Files: `agent`: `src/tools/schemas.ts`, `src/tools/entities.ts`, `src/tools/entities.test.ts`, `src/mcp.ts`, `src/tool-server.test.ts`, `src/system-prompt.test.ts`, `src/runner/undo.test.ts`, `prompt/system.md`, `README.md`; `.changeset/1654-03-agent-duplicate-tool.md`, `.changeset/1654-04-agent-dependents.md`
 Interfaces: consumes `duplicateEntity` of Task 1; produces the MCP tool `duplicateEntity`
 
-- [ ] 2.1 Write the tests first, each with `duplicateEntity` in its name: the copy with a link inside the entity (one `add-entity` input, the index, the result IDs) and the refusal of an asset ID in `entities.test.ts`; the tool list in `tool-server.test.ts` (rename the test to the new count of tools); the prompt line and the rule in `system-prompt.test.ts`; one undo of a wish with `duplicateEntity` in `runner/undo.test.ts`. Show the failing run
-- [ ] 2.2 Add `duplicateEntitySchema`, the tool, and its registration after `removeEntity` (D2); verify with test guide step 2
-- [ ] 2.3 Add the prompt line and the rule to `prompt/system.md`, and the row of the tool to the table of the change tools of `README.md`; verify with `system-prompt.test.ts` and `heavy.mjs pnpm turbo run typecheck lint --filter @thrashplay/wishem-agent`
-- [ ] 2.4 Add the two changesets of "Package Impact" (agent minor; workbench-app, workbench-archive, and docs-check patch)
+- [x] 2.1 Write the tests first, each with `duplicateEntity` in its name: the copy with a link inside the entity (one `add-entity` input, the index, the result IDs) and the refusal of an asset ID in `entities.test.ts`; the tool list in `tool-server.test.ts` (rename the test to the new count of tools); the prompt line and the rule in `system-prompt.test.ts`; one undo of a wish with `duplicateEntity` in `runner/undo.test.ts`. Show the failing run
+- [x] 2.2 Add `duplicateEntitySchema`, the tool, and its registration after `removeEntity` (D2); verify with test guide step 2
+- [x] 2.3 Add the prompt line and the rule to `prompt/system.md`, and the row of the tool to the table of the change tools of `README.md`; verify with `system-prompt.test.ts` and `heavy.mjs pnpm turbo run typecheck lint --filter @thrashplay/wishem-agent`
+- [x] 2.4 Add the two changesets of "Package Impact" (agent minor; workbench-app, workbench-archive, and docs-check patch)
 
 ## Task 3: The actions of the entity list in the product panel
 

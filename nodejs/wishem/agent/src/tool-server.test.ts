@@ -71,6 +71,7 @@ describe('tools/list', () => {
         'removeField',
         'addEntity',
         'removeEntity',
+        'duplicateEntity',
         'addComponent',
         'removeComponent',
         'setField',

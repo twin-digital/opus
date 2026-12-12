@@ -25,6 +25,10 @@ import { LOST_START, laterChanges, planUndo, refusalText } from './undo.js'
 import type { UndoEntry } from '../wishes/wish-list.js'
 
 const TEST_TIMEOUT = 120_000
+const DUPLICATE_ENTITY = {
+  tool: 'duplicateEntity',
+  arguments: { target: 'product', entity: 'e_99969ed3-f499-4dbb-bf6d-958db4542884' },
+}
 const COPY = ' A copy of each code file stays in .wishem/replaced/.'
 const NO_COPY = ' The model changes get no copy.'
 
@@ -220,6 +224,25 @@ describe('an undo of a wish', () => {
       expect(result.problem).toBeUndefined()
       expect(result.later).toBeUndefined()
       expect(result.laterSeqs).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('an undo of a wish with duplicateEntity', () => {
+  it(
+    'duplicateEntity: one undo removes the copy and keeps the original',
+    async () => {
+      const f = await start([{ calls: [DUPLICATE_ENTITY], reply: 'Copied.' }])
+      const entities = () => (f.hub.read().product as Model).entities
+      const before = entities()
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect(entities()).toHaveLength(before.length + 1)
+      expect(entities()[1]?.id).not.toBe(before[0]?.id)
+      const result = await undo(f)
+      expect(result).toMatchObject({ status: 'done', wish })
+      expect(entities()).toEqual(before)
     },
     TEST_TIMEOUT,
   )
