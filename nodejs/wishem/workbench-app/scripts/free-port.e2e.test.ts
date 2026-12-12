@@ -26,14 +26,14 @@ describe('freePorts', () => {
     let openAtFirstClose: number | undefined
     const listen = Server.prototype.listen
     const close = Server.prototype.close
-    vi.spyOn(Server.prototype, 'listen').mockImplementation(function (this: Server, ...args: never[]) {
+    vi.spyOn(Server.prototype, 'listen').mockImplementation(function (this: Server, ...args: unknown[]) {
       servers.push(this)
-      return (listen as (...a: never[]) => Server).apply(this, args)
-    })
-    vi.spyOn(Server.prototype, 'close').mockImplementation(function (this: Server, ...args: never[]) {
+      return Reflect.apply(listen, this, args) as Server
+    } as Server['listen'])
+    vi.spyOn(Server.prototype, 'close').mockImplementation(function (this: Server, ...args: unknown[]) {
       openAtFirstClose ??= servers.filter((server) => server.listening).length
-      return (close as (...a: never[]) => Server).apply(this, args)
-    })
+      return Reflect.apply(close, this, args) as Server
+    } as Server['close'])
     await freePorts(5)
     expect(openAtFirstClose).toBe(5)
   })
