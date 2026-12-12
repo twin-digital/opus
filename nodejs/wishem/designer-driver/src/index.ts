@@ -17,7 +17,7 @@ export interface SessionFile {
 }
 
 export interface CallResult {
-  exitCode: 0 | 1 | 2
+  exitCode: 0 | 1 | 2 | 3
   out: string
   err?: string
 }
