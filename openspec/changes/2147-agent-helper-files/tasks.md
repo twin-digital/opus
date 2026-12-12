@@ -74,9 +74,9 @@ Read: design.md "Context", D7, D8, "Rules of the tests", "The test guide"; spec 
 Files: `nodejs/wishem/workbench-app/src/start.helper-tools.test.ts` (new), `nodejs/wishem/workbench-app/src/start.project-views.test.ts`, a shared support file for the HMR socket helpers (new, in `workbench-app/src/`)
 Interfaces: consumes `writeHelper` (Task 3), the load error of Task 5, and the row of Task 6
 
-- [ ] 7.1 Write `start.helper-tools.test.ts` with the pattern of `start.write-tools.test.ts`: `play` runs a `Count.ts` that adds `STEP` of `./rules.ts`; `writeHelper` writes `STEP` 10; each next tick adds 10 and the count does not go back
-- [ ] 7.2 In the same file: a hand edit of `rules.ts` with a syntax error at line 4 gives `reloadError` that names `rules.ts:4`, and a correct save clears it
-- [ ] 7.3 In the same file: use the HMR socket harness of `start.project-views.test.ts` (`openSocket`, `waitFor`, `updated`, `reloaded`, `loadNote`); move each helper that both files need to the shared support file, do not copy it. Request `Count.tsx` from the page server before the write. `picture.tsx` exports the string `LABEL` (not a component), so the update goes to the boundary `Count.tsx`. `writeHelper` of `views/picture.tsx` gives an `update` message for `Count.tsx` and no full reload; verify step 6 of the test guide passes, 5 runs (3 plain, 2 under load)
+- [x] 7.1 Write `start.helper-tools.test.ts` with the pattern of `start.write-tools.test.ts`: `play` runs a `Count.ts` that adds `STEP` of `./rules.ts`; `writeHelper` writes `STEP` 10; each next tick adds 10 and the count does not go back
+- [x] 7.2 In the same file: a hand edit of `rules.ts` with a syntax error at line 4 gives `reloadError` that names `rules.ts:4`, and a correct save clears it
+- [x] 7.3 In the same file: use the HMR socket harness of `start.project-views.test.ts` (`openSocket`, `waitFor`, `updated`, `reloaded`, `loadNote`); move each helper that both files need to the shared support file, do not copy it. Request `Count.tsx` from the page server before the write. `picture.tsx` exports the string `LABEL` (not a component), so the update goes to the boundary `Count.tsx`. `writeHelper` of `views/picture.tsx` gives an `update` message for `Count.tsx` and no full reload; verify step 6 of the test guide passes, 5 runs (3 plain, 2 under load)
 
 ## Task 8: The guide, the prompt, and a scripted wish with a helper file
 

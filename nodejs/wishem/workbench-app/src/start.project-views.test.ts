@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startWorkbench, type Workbench, type WorkbenchOptions } from '../scripts/start.js'
+import { pageClient, reloaded, updated, within } from './hmr-test-support.js'
 
 const here = import.meta.dirname
 const baseModel = join(here, '..', '..', 'workbench', 'model')
@@ -12,12 +13,8 @@ const sampleViews = join(here, '..', '..', 'sample-product', 'views', 'react')
 const builtInViews = resolve(here, 'views')
 
 const START_MS = 30_000
-const REQUEST_MS = 5_000
-const MESSAGE_MS = 10_000
 const CLOSE_MS = 15_000
 const TEST_MS = 90_000
-const SAVE_WAIT_MS = 6_000
-const SAVE_ATTEMPTS = 3
 const REMOVE_MS = 20_000
 const REMOVE_STABLE_MS = 1_500
 const REMOVE_POLL_MS = 200
@@ -25,12 +22,6 @@ const REMOVE_POLL_MS = 200
 const NOTE_VIEW = '{ "kind": "react", "componentType": "ct_note" }\n'
 const note = (text: string) => `export default function Note() {\n  return <p>${text}</p>\n}\n`
 const BROKEN = 'export default function Note() {\n  return <p>\n'
-
-interface ListEntry {
-  sidecar: string
-  view: string | null
-  problem?: string
-}
 
 /**
  * Removes a folder until it stays gone; the dependency optimizer of the server can write after the close.
@@ -53,26 +44,13 @@ const removeFolder = async (folder: string) => {
   rmSync(folder, { recursive: true, force: true })
 }
 
-/**
- * A promise that rejects when the wait is longer than `ms`.
- */
-const within = <T>(what: string, promise: Promise<T>, ms: number) =>
-  new Promise<T>((resolvePromise, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`no ${what} in ${String(ms)} ms`))
-    }, ms)
-    promise.then(resolvePromise, reject).finally(() => {
-      clearTimeout(timer)
-    })
-  })
-
 describe('the workbench views of a project on the page server', { timeout: TEST_MS }, () => {
   let folder = ''
   let model = ''
   let project = ''
   let lines: string[] = []
   let workbench: Workbench | undefined
-  let sockets: WebSocket[] = []
+  const page = pageClient(() => workbench?.pageUrl)
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'wishem-project-views-'))
@@ -85,10 +63,7 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
 
   afterEach(
     async () => {
-      for (const socket of sockets) {
-        socket.close()
-      }
-      sockets = []
+      page.closeSockets()
       if (workbench !== undefined) {
         await within('close', workbench.close(), CLOSE_MS)
         workbench = undefined
@@ -117,67 +92,7 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
     return workbench
   }
 
-  const get = (path: string) => fetch(new URL(path, workbench?.pageUrl), { signal: AbortSignal.timeout(REQUEST_MS) })
-
-  const list = async (path = '/@wishem/workbench-views.json') => {
-    const response = await get(path)
-    expect(response.status).toBe(200)
-    return ((await response.json()) as { views: ListEntry[] }).views
-  }
-
-  /**
-   * Opens the HMR socket and collects the messages that come after the connected message.
-   */
-  const openSocket = async () => {
-    const socket = new WebSocket((workbench?.pageUrl ?? '').replace('http:', 'ws:'), 'vite-hmr')
-    sockets.push(socket)
-    const messages: string[] = []
-    const waiters: (() => void)[] = []
-    socket.addEventListener('message', (event) => {
-      messages.push(String(event.data))
-      for (const waiter of [...waiters]) {
-        waiter()
-      }
-    })
-    const waitFor = (what: string, found: (messages: string[]) => boolean, ms = MESSAGE_MS) =>
-      within(
-        `${what} (messages: ${messages.join(' | ').slice(0, 600)})`,
-        new Promise<void>((resolvePromise) => {
-          const check = () => {
-            if (found(messages)) {
-              waiters.splice(waiters.indexOf(check), 1)
-              resolvePromise()
-            }
-          }
-          waiters.push(check)
-          check()
-        }),
-        ms,
-      )
-    /**
-     * Saves the file again with new text until the message comes, because the watcher drops a change that follows a change within 50 ms.
-     */
-    const save = async (what: string, file: string, text: (attempt: number) => string) => {
-      for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
-        writeFileSync(file, text(attempt))
-        try {
-          await waitFor(what, reloaded, SAVE_WAIT_MS)
-          return
-        } catch (error) {
-          if (attempt === SAVE_ATTEMPTS) {
-            throw error
-          }
-        }
-      }
-    }
-    await waitFor('connected message', (all) => all.some((text) => text.includes('"connected"')))
-    messages.length = 0
-    return { messages, waitFor, save }
-  }
-
-  const reloaded = (messages: string[]) => messages.some((text) => text.includes('full-reload'))
-  const updated = (file: string) => (messages: string[]) =>
-    messages.some((text) => text.includes('"update"') && text.includes(file))
+  const { get, list, loadNote, openSocket } = page
 
   const writeNote = (view: string, sidecar = NOTE_VIEW) => {
     writeFileSync(join(project, 'Note.view.json'), sidecar)
@@ -265,11 +180,6 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
   })
 
   describe('a change of a project view', () => {
-    const loadNote = async () => {
-      const [entry] = await list()
-      expect((await get(entry.view ?? '')).status).toBe(200)
-    }
-
     it('sends the update of a loaded view and no full reload before it', async () => {
       writeNote(note('one'))
       await start({ views: project })
