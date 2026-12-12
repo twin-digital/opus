@@ -121,7 +121,7 @@ wishem-driver shot <file> [--project <folder>]
 wishem-driver state [--project <folder>]
 ```
 
-`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The format is the format of `page-driver.mjs`.
+`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The last line is `agent: busy` when the dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise. The format is the format of `page-driver.mjs`.
 
 ## Use by an agent
 
