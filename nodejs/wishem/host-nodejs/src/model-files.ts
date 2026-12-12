@@ -8,8 +8,8 @@ import { contentHash } from './content-hash.js'
 const MAP_FILE = 'asset-files.json'
 
 /**
- * The asset files of each hash of an asset value of the model, in the order of `asset-files.json`. Gives an empty
- * map when the map file does not exist or is not correct.
+ * The asset files of each hash of an asset value of the model, in the order of `asset-files.json`. Leaves out an
+ * entry with a refused path. Gives an empty map when the map file does not exist or is not correct.
  */
 export const assetFilesByHash = async (
   folder: string,

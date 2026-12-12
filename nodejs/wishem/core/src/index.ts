@@ -47,6 +47,7 @@ export {
   assetFilesInputs,
   assetFilesProblems,
   createAssetFilesPart,
+  isAssetFilePath,
   readAssetFilesPart,
   setAssetFilesType,
 } from './asset-files-part.js'

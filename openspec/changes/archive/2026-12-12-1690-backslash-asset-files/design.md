@@ -107,7 +107,7 @@ The other dependents of core get no bump: a new export changes no behavior of th
 
 The expected results are the results after the change, except where a step says "on `main`". Each step uses the repository root as the working folder and Node.js 26, and runs in a slot (`node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`).
 
-1. On `main`, add only the test of scenario "An entry with a path that is not valid" and run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "path that is not valid"`. Expected on `main` (from code reading; the run of Task 1.5 records the real result): the test fails, and `lines` holds `the map of the asset files is not valid, so it is ignored`.
+1. On `main`, add only the test of scenario "An entry with a path that is not valid" and run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "path that is not valid"`. Expected on `main` (the old code of `asset-files.ts`, `model-bytes.ts`, and `model-files.ts`): the test fails with `AssertionError: expected [] to deeply equal [ Array(1) ]`, because the map is ignored as a whole and the line of the refused path does not come.
 2. After Task 1, run the same command. Result: the test passes. The terminal lines of the test hold the warning of `assets/a\b.png` one time and the line of `assets/ring-two.png`.
 3. After Task 2, run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "same bytes"`. Result: the test passes, `assets/` holds only `ring.png`, and the first write job removed `assets/ring-copy.png`.
 
