@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { run, useWorlds } from './test-world.js'
+import type { RuleSpec } from './types.js'
 
 useWorlds()
 
@@ -51,6 +52,52 @@ describe('clear-area', () => {
   it('fails as damage when the whole picture is erased', () => {
     const result = goClear(['.......', '.......', '.......', '.......', '.......'])
     expect(result.damage).toBe(true)
+  })
+})
+
+describe('clear-area with a list of ink colors', () => {
+  const block = ['........', '.oooooo.', '.otttto.', '.otttto.', '.otttto.', '.oooooo.', '........', '........']
+  const ring = (letter: string) => [
+    '........',
+    `.${letter.repeat(6)}.`,
+    `.${letter}....${letter}.`,
+    `.${letter}....${letter}.`,
+    `.${letter}....${letter}.`,
+    `.${letter.repeat(6)}.`,
+    '........',
+    '........',
+  ]
+  const listed: RuleSpec = { ...clear, areas: [{ x: 2, y: 2, w: 4, h: 3 }], ink: ['#222222', '#f0a000'] }
+  const goList = (after: string[], rule: RuleSpec = listed) =>
+    run({ start: { block }, before: {}, after: { block: after } }, [{ ...rule, piece: 'block' }])
+
+  it('passes with the first listed color on the edge', () => {
+    expect(goList(ring('o'))).toEqual({ pass: true, damage: false, failures: [] })
+  })
+
+  it('passes with the second listed color on the edge', () => {
+    expect(goList(ring('a'))).toEqual({ pass: true, damage: false, failures: [] })
+  })
+
+  it('fails when the edge has a color that is not listed', () => {
+    const result = goList(ring('r'))
+    expect(result.failures.map((f) => f.key)).toEqual(['clear-area-outline'])
+  })
+
+  it('fails when a stump is left in the area', () => {
+    const stump = ring('a')
+    stump[3] = '.a.tt.a.'
+    expect(goList(stump).failures.map((f) => f.key)).toContain('clear-area-gone')
+  })
+
+  it('still accepts one color as a string', () => {
+    const one = { ...listed, ink: '#f0a000' }
+    expect(goList(ring('a'), one).pass).toBe(true)
+    expect(goList(ring('o'), one).pass).toBe(false)
+  })
+
+  it('refuses an empty list', () => {
+    expect(goList(ring('o'), { ...listed, ink: [] }).failures[0]?.message).toContain('ink')
   })
 })
 
