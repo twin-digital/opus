@@ -21,7 +21,7 @@ const BASE = e2eUrl('stage-fit')
 const TOLERANCE = 1
 const CLICK_TOLERANCE = 2
 const COIN_SIZE = 40
-const FAR = 1500
+const FAR = 900
 
 const POSITION_TYPE = 'ct_5994c154-8574-4b2e-a8ce-732c5d4c3159'
 const X_FIELD = 'fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88'
