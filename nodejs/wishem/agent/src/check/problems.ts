@@ -57,8 +57,14 @@ export type FileAnswer = string | true | null | { readonly link: string }
 
 export interface CodeRequest {
   kind: CodeKind
+  /**
+   * The name of a script or a view. With `helper: true`, the file name of a helper file, for example `rules.ts`.
+   */
   name: string
   code: string
+  /**
+   * The text of the sidecar. Empty for a helper file.
+   */
   sidecar: string
   definitions: readonly ComponentTypeDefinition[]
   folder: string
@@ -72,6 +78,10 @@ export interface CodeRequest {
    * Package name → real package folder that a view imports. No value: a view imports no such package.
    */
   viewPackages?: Readonly<Record<string, string>>
+  /**
+   * True: the check is for a helper file. It has no sidecar, no generated types, and no default export.
+   */
+  helper?: boolean
 }
 
 /**

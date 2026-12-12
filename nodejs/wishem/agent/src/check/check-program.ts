@@ -136,6 +136,18 @@ const moduleProblems = (folder: string, from: string, text: string, packages?: S
   })
 }
 
+/**
+ * What a helper file has in place of the types of a sidecar.
+ */
+const NO_TYPES = {
+  errors: [] as string[],
+  warnings: [] as string[],
+  hasDefinition: false,
+  text: '',
+  props: undefined,
+  componentType: undefined,
+}
+
 const positionOf = ({ file, line, column }: CodeProblem): string => `${file}:${String(line)}:${String(column)}`
 
 const normalize = (path: string): string => posix.normalize(path.replaceAll('\\', '/')).replace(/^\.\//, '')
@@ -173,6 +185,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
 
   const startCheck = (request: CodeRequest): RunningCheck => {
     const { kind, name, code, sidecar, definitions, folder, root, others } = request
+    const isHelper = request.helper === true
     const viewPackages = kind === 'view' ? request.viewPackages : undefined
     const packages = kind === 'script' ? scriptPackages(folder) : undefined
     const session = sessionFor(packages)
@@ -180,23 +193,29 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
     const extension = isView ? 'tsx' : 'ts'
     const folderRel = relative(root, folder).split(sep).join('/')
     const rel = (file: string) => posix.join(folderRel, file)
-    const codeRel = rel(`${name}.${extension}`)
-    const codeFile = `${name}.${extension}`
-    const sidecarFile = isView ? `${name}.view.json` : `${name}.script.json`
-    const viewTypes = isView ? viewSidecarTypes(sidecarFile, sidecar, definitions, 'checkView') : undefined
-    const types = viewTypes ?? scriptSidecarTypes(sidecarFile, sidecar, definitions, 'checkScript')
+    const codeFile = isHelper ? name : `${name}.${extension}`
+    const codeRel = rel(codeFile)
+    const sidecarFile =
+      isHelper ? name
+      : isView ? `${name}.view.json`
+      : `${name}.script.json`
+    const viewTypes = isView && !isHelper ? viewSidecarTypes(sidecarFile, sidecar, definitions, 'checkView') : undefined
+    const types =
+      isHelper ? NO_TYPES : (viewTypes ?? scriptSidecarTypes(sidecarFile, sidecar, definitions, 'checkScript'))
     const isReact = !isView || viewTypes?.kind === 'react'
     const text = types.hasDefinition ? types.text : undefined
 
-    const codePath = join(folder, `${name}.${extension}`)
+    const codePath = join(folder, codeFile)
     const genPath = join(folder, isView ? `${name}.view.gen.ts` : `${name}.script.gen.ts`)
     const probePath = join(folder, '__wishem_probe__.ts')
     const ambientPath = join(folder, '__wishem_ambient__.d.ts')
     const memory = new Map<string, string>([
       [codePath, code],
-      [join(folder, sidecarFile), sidecar],
       [ambientPath, isView ? AMBIENT_VIEW : AMBIENT_SCRIPT],
     ])
+    if (!isHelper) {
+      memory.set(join(folder, sidecarFile), sidecar)
+    }
     if (text !== undefined) {
       memory.set(genPath, text)
     }
@@ -210,7 +229,9 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
     }
 
     const sidecarProblems: CodeProblem[] = types.errors.map((message) => ({ file: sidecarFile, message }))
-    if (isView && !isReact && sidecarProblems.length === 0) {
+    if (isHelper) {
+      // A helper file has no sidecar.
+    } else if (isView && !isReact && sidecarProblems.length === 0) {
       sidecarProblems.push({
         file: sidecarFile,
         message: `${sidecarFile}: the kind "${String(viewTypes?.kind)}" is not "react". The check takes React views only.`,
@@ -249,13 +270,13 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           text: code,
           lookup,
           sidecarFile,
-          componentType: isReact ? types.componentType : undefined,
-          others,
+          componentType: isReact && !isHelper ? types.componentType : undefined,
+          others: isHelper ? [] : others,
           packages,
           viewPackages: Object.keys(viewPackages ?? {}),
         })
         const hasTypes = sidecarProblems.length === 0
-        if (hasTypes) {
+        if (hasTypes && !isHelper) {
           memory.set(probePath, isView ? viewProbe(name) : scriptProbe(name))
         }
         const host = createCheckHost({ kind, root, folder, memory, answers, session, packages, viewPackages })
@@ -265,14 +286,14 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
         const loaded = loads.files.filter((path) => typeof lookup(path) === 'string')
         const loadedSources = loaded.filter((path) => /\.[cm]?[jt]s$/.test(path)).map((path) => join(root, path))
         const program = ts.createProgram({
-          rootNames: [ambientPath, codePath, ...(hasTypes ? [genPath, probePath] : []), ...loadedSources],
+          rootNames: [ambientPath, codePath, ...(hasTypes && !isHelper ? [genPath, probePath] : []), ...loadedSources],
           options: compilerOptions(kind),
           host,
           ...(oldProgram ? { oldProgram } : {}),
         })
         oldPrograms.set(kind, program)
 
-        const hidden = new Set([genPath, probePath, ambientPath, join(folder, sidecarFile)])
+        const hidden = new Set([genPath, probePath, ambientPath, ...(isHelper ? [] : [join(folder, sidecarFile)])])
         const checked = program
           .getSourceFiles()
           .filter(
@@ -354,7 +375,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
         const imported = [
           ...globalProblems(),
           ...checked
-            .filter((file) => file.fileName !== codePath)
+            .filter((file) => isHelper || file.fileName !== codePath)
             .flatMap((file) => {
               const path = relative(root, file.fileName).split(sep).join('/')
               return rulesOfFile(path, file.text, !isView && /\.[cm]?js$/.test(path))
@@ -385,7 +406,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
               .map(problemOf),
           )
           problems.push(...semantic)
-          if (!problems.some((problem) => problem.file === codeFile)) {
+          if (!isHelper && !problems.some((problem) => problem.file === codeFile)) {
             problems.push(
               ...(isView ?
                 checkViewDefaultExport({ program, name, codePath, probePath })
@@ -423,7 +444,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           warnings: types.warnings,
           ...(types.props ? { props: types.props } : {}),
           ...(text !== undefined ? { types: text } : {}),
-          ...(isView ? {} : { handlers: scriptHandlerNames(program, codePath) }),
+          ...(isView || isHelper ? {} : { handlers: scriptHandlerNames(program, codePath) }),
         }
       },
     }

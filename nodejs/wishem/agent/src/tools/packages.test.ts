@@ -172,6 +172,7 @@ const start = async (options: Options = {}): Promise<Harness> => {
   )
   const checker: CodeChecker = {
     checkCode: () => Promise.reject(new Error('unused')),
+    checkHelper: () => Promise.reject(new Error('unused')),
     resolvePackage,
     close: () => Promise.resolve(),
   }
