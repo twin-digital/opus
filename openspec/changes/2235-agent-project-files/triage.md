@@ -5,3 +5,4 @@ T1-M3 | M | fixer report has counts, not failing lines | deferred | follow-up: l
 T2-M1 | M | no test for folder that is a file, 1000 entries, nested truncation | deferred | follow-up: logged by the reviewer
 T2-M2 | M | no failing run shown for the new schema assertions | deferred | follow-up: logged by the reviewer
 T2-M3 | M | size check after the read is redundant | deferred | follow-up: logged by the reviewer
+T4-M1 | M | architecture sentence puts the tools before 'It reads the guide folder' | deferred | follow-up: logged by the reviewer

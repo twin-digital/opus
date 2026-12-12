@@ -5,4 +5,4 @@ Worktree: /workspace/opus/.claude/worktrees/2235-apply (branch 2235-apply, from 
 - Task 1: done. Commits: implementer 0d3493453, fix of T1-I1 (HEAD at the time). Review T1-I1 fixed, re-review clean. Minors M1-M3 deferred (logged).
 - Task 2: done (commit HEAD). Review clean (3 Minor deferred). Two tests of tool-server.test.ts (writeScript wish ID source, readScript changedBy) fail with no change of this task: out of scope, reported.
 - Task 3: done. Review clean (0 findings). 10 runWorkbench tests of start.packages.test.ts fail with no change of this task: out of scope, reported.
-- Next: Task 4.
+- Task 4: done. Review clean (1 Minor deferred). All tasks done; the lead runs the gate, break-test, final review, archive.
