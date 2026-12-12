@@ -1,6 +1,14 @@
 // Purpose: data of the Metrics tab about the periodic UI runs of main (runs, failure rate).
 // Usage: node ui-run-metrics.mjs [--days <n>]
-// The functions are pure: they take `now` and never read the clock.
+// The series functions are pure: they take `now` and never read the clock. `createCollector` reads the sources.
+import { execFile } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { isMain } from './main-guard.mjs'
+import { STATE_DIR } from './state-dir.mjs'
+import { parseRows, testsOfPart } from './ui-sweep.mjs'
+
 const DAY_MS = 86_400_000
 
 /** Returns the runs of the last `days` days, oldest first. `now` is in ms (`Date.now()`). `rows` come from `parseRows` of `ui-sweep.mjs`. */
@@ -45,6 +53,7 @@ export const dailyRates = (runs) => {
 }
 
 const HOUR_MS = 3_600_000
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const oneDecimal = (value) => Math.round(value * 10) / 10
 
 /** Returns the distinct bug numbers of the `fail` rows with a digits-only bug cell, in row order. */
@@ -57,7 +66,7 @@ export const fixOf = (issue, timeline) => {
   const created = Date.parse(issue.created_at)
   let fix = null
   for (const event of timeline) {
-    if (event.event !== 'cross-referenced') continue
+    if (!isObject(event) || event.event !== 'cross-referenced') continue
     const source = event.source?.issue
     const mergedAt = source?.pull_request?.merged_at
     if (!mergedAt || Date.parse(mergedAt) < created) continue
@@ -83,8 +92,13 @@ export const fixCosts = (bugs, changeUnits, now) =>
       bug.state === 'open' && bug.mergedAt === null && !Number.isNaN(created) ?
         oneDecimal((now - created) / HOUR_MS)
       : null
-    const row = changeUnits.find((unit) => unit.key === String(bug.bug))
-    return { ...bug, hours, openHours, units: row ? Math.round(row.weighted * 100) / 100 : 0 }
+    const row = changeUnits.find((unit) => isObject(unit) && unit.key === String(bug.bug))
+    return {
+      ...bug,
+      hours,
+      openHours,
+      units: row && Number.isFinite(row.weighted) ? Math.round(row.weighted * 100) / 100 : 0,
+    }
   })
 
 const MIN_MS = 60_000
@@ -109,11 +123,19 @@ export const redWindows = (rows, bugs, now) => {
   return windows
 }
 
+const safeSpecs = (specsOfPart, part) => {
+  try {
+    return specsOfPart(part)
+  } catch {
+    return []
+  }
+}
+
 /** Returns the failed UI parts of the receipts that have a change number. `specsOfPart(part)` gives the spec files. */
 export const partsOf = (receipts, specsOfPart) =>
-  receipts.flatMap((receipt) =>
-    (receipt.parts ?? []).flatMap((part) => {
-      if (part.kind !== 'ui' || part.result !== 'failed') return []
+  receipts.filter(isObject).flatMap((receipt) =>
+    (Array.isArray(receipt.parts) ? receipt.parts : []).flatMap((part) => {
+      if (!isObject(part) || part.kind !== 'ui' || part.result !== 'failed') return []
       const match = /^(\d+)-/.exec(
         String(part.worktree ?? '')
           .split('/')
@@ -125,7 +147,7 @@ export const partsOf = (receipts, specsOfPart) =>
           change: Number(match[1]),
           start: part.start,
           minutes: oneDecimal((part.durationMs ?? 0) / MIN_MS),
-          specs: [...new Set(specsOfPart(part))],
+          specs: [...new Set(safeSpecs(specsOfPart, part))],
         },
       ]
     }),
@@ -136,6 +158,7 @@ export const agentsOf = (rows, events) => {
   const dispatched = new Map()
   for (const event of events) {
     if (
+      isObject(event) &&
       event.ev === 'dispatched' &&
       (event.role === 'gate-runner' || event.role === 'fixer') &&
       event.agent !== undefined
@@ -143,6 +166,7 @@ export const agentsOf = (rows, events) => {
       dispatched.set(event.agent, event)
   }
   return rows.flatMap((row) => {
+    if (!isObject(row) || typeof row.key !== 'string') return []
     const event = dispatched.get(row.key.split(' ')[1])
     if (!event) return []
     return [
@@ -233,4 +257,179 @@ export const mainTile = (rows, bugs) => {
     bug: bug === '' ? null : bug,
     sha: newest.sha,
   }
+}
+
+const GH_LIMIT_MS = 30_000
+const TOKEN_LOG_LIMIT_MS = 120_000
+const CACHE_MS = 600_000
+const REPO = 'twin-digital/opus'
+const run = promisify(execFile)
+const firstLine = (error) => String(error?.message ?? error).split('\n')[0]
+
+/** Returns the default io: it reads the state folder, runs `token-log.mjs`, and runs `gh api`. */
+const defaultIo = () => {
+  const jsonFiles = (dir, prefix) =>
+    existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith(prefix) && name.endsWith('.json')) : []
+  return {
+    readSweep: async () => {
+      const file = join(STATE_DIR, 'ui-sweep.csv')
+      return existsSync(file) ? readFileSync(file, 'utf8') : ''
+    },
+    readReceipts: async () =>
+      jsonFiles(join(STATE_DIR, 'receipts'), '').map((name) => {
+        try {
+          return JSON.parse(readFileSync(join(STATE_DIR, 'receipts', name), 'utf8'))
+        } catch (error) {
+          return Object.assign(error, { file: name })
+        }
+      }),
+    readEvents: async () => {
+      const dir = join(STATE_DIR, 'work')
+      const names = existsSync(dir) ? readdirSync(dir).filter((n) => /^events-.*\.jsonl$/.test(n)) : []
+      return names.flatMap((name) =>
+        readFileSync(join(dir, name), 'utf8')
+          .split('\n')
+          .flatMap((line) => {
+            try {
+              return [JSON.parse(line)]
+            } catch {
+              return []
+            }
+          }),
+      )
+    },
+    tokenLog: async (args) => {
+      const script = process.env.WISHEM_TOKEN_LOG ?? join(import.meta.dirname, 'token-log.mjs')
+      const { stdout } = await run(process.execPath, [script, ...args], {
+        timeout: TOKEN_LOG_LIMIT_MS,
+        killSignal: 'SIGKILL',
+        maxBuffer: 64 * 1024 * 1024,
+      })
+      return JSON.parse(stdout)
+    },
+    gh: async (path) => {
+      if (process.env.WISHEM_NO_GITHUB) throw new Error('WISHEM_NO_GITHUB is set')
+      const { stdout } = await run('gh', ['api', path], {
+        env: { ...process.env, GH_ORG: 'twin-digital' },
+        timeout: GH_LIMIT_MS,
+        killSignal: 'SIGKILL',
+        maxBuffer: 16 * 1024 * 1024,
+      })
+      return JSON.parse(stdout)
+    },
+  }
+}
+
+/** Returns `{ collect(now, days) }`. `collect` reads the sources and gives the `Output`. `io` members replace the default io. */
+export const createCollector = (io = {}) => {
+  const source = { ...defaultIo(), ...io }
+  const cache = new Map()
+
+  const readBug = async (number, now, errors) => {
+    const cached = cache.get(number)
+    if (cached && (cached.bug.state === 'closed' || now - cached.at < CACHE_MS)) return cached.bug
+    try {
+      const base = `repos/${REPO}/issues/${number}`
+      const issue = await source.gh(base)
+      const timeline = await source.gh(`${base}/timeline?per_page=100`)
+      const bug = fixOf(issue, timeline)
+      cache.set(number, { bug, at: now })
+      return bug
+    } catch (error) {
+      errors.push(`github #${number}: ${firstLine(error)}`)
+      return { bug: number, createdAt: null, state: 'unknown', closedAt: null, pr: null, mergedAt: null }
+    }
+  }
+
+  const collect = async (now = Date.now(), days = 14) => {
+    const errors = []
+    let sweep = ''
+    try {
+      const text = await source.readSweep()
+      if (typeof text === 'string') sweep = text
+      else errors.push('sweep: not a string')
+    } catch (error) {
+      errors.push(`sweep: ${firstLine(error)}`)
+    }
+    const rows = parseRows(sweep).filter((row) => isObject(row) && Number.isFinite(Date.parse(row.time)))
+    const runs = runSeries(rows, now, days)
+    const inRange = rows.filter((row) => Date.parse(row.time) >= now - days * DAY_MS)
+    const numbers = new Set(bugNumbers(inRange))
+    const newest = rows.filter((row) => row.result === 'pass' || row.result === 'fail').at(-1)
+    if (newest?.result === 'fail' && /^\d+$/.test(newest.bug ?? '')) numbers.add(Number(newest.bug))
+    const bugs = []
+    for (const number of numbers) bugs.push(await readBug(number, now, errors))
+    const windows = redWindows(inRange, bugs, now)
+
+    let changeUnits = []
+    let agentRows = []
+    let parts = []
+    let events = []
+    if (windows.length > 0) {
+      const since = windows.map((window) => window.start).sort()[0]
+      try {
+        const [byChange, byAgent] = await Promise.all([
+          source.tokenLog(['--json', '--since', since, '--by', 'change']),
+          source.tokenLog(['--json', '--since', since, '--by', 'agent']),
+        ])
+        if (Array.isArray(byChange?.rows) && Array.isArray(byAgent?.rows)) {
+          changeUnits = byChange.rows
+          agentRows = byAgent.rows
+        } else errors.push('token-log: no rows array')
+      } catch (error) {
+        errors.push(`token-log: ${firstLine(error)}`)
+      }
+      const receipts = []
+      try {
+        for (const receipt of await source.readReceipts()) {
+          if (receipt instanceof Error) errors.push(`receipt ${receipt.file}: ${firstLine(receipt)}`)
+          else if (receipt === null || typeof receipt !== 'object' || Array.isArray(receipt))
+            errors.push('receipt: not a JSON object')
+          else receipts.push(receipt)
+        }
+        parts = partsOf(receipts, (part) => testsOfPart(part).map((test) => test.file))
+      } catch (error) {
+        errors.push(`receipts: ${firstLine(error)}`)
+      }
+      try {
+        const read = await source.readEvents()
+        if (Array.isArray(read)) events = read
+        else errors.push('events: not an array')
+      } catch (error) {
+        errors.push(`events: ${firstLine(error)}`)
+      }
+    }
+    const inRangeNumbers = new Set(bugNumbers(inRange))
+    const rework = reworkOf(windows, parts, agentsOf(agentRows, events))
+    return {
+      generatedAt: new Date(now).toISOString(),
+      days,
+      runs,
+      daily: dailyRates(runs),
+      fixes: fixCosts(
+        bugs.filter((bug) => inRangeNumbers.has(bug.bug)),
+        changeUnits,
+        now,
+      ),
+      windows,
+      rework,
+      reworkDaily: reworkDaily(rework),
+      tile: mainTile(rows, bugs),
+      errors,
+    }
+  }
+  return { collect }
+}
+
+const USAGE = 'usage: node ui-run-metrics.mjs [--days <n>]'
+
+if (isMain(import.meta.url)) {
+  const args = process.argv.slice(2)
+  const valid = args.length === 0 || (args.length === 2 && args[0] === '--days' && /^[1-9]\d*$/.test(args[1]))
+  if (!valid) {
+    console.error(USAGE)
+    process.exit(2)
+  }
+  const data = await createCollector().collect(Date.now(), args.length === 2 ? Number(args[1]) : 14)
+  console.log(JSON.stringify(data, null, 2))
 }

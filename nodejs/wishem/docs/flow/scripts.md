@@ -144,6 +144,31 @@ node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs status
 - **The mail.** `run` sends the mail with the sender `sweep` to `lead`. A `fail` run sends `request` with the priority `now`: `UI sweep fail at <short sha>: bug #<n>, <k> specs (<first spec>). Put the bug first and start a fixer now.` When the bug is not filed, the mail tells the lead agent to run `ui-sweep.mjs bug`. An `error` run sends `notice` with the priority `next`. A `pass` run sends no mail. When the mail fails, the run log gets one line.
 - Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-sweep.test.mjs`.
 
+## ui-run-metrics.mjs
+
+`ui-run-metrics.mjs` reads the UI sweep rows, GitHub, the token log, the receipts, and the events. It prints the data of the Metrics tab as one JSON object. It writes nothing. The wiring of the page is #2114.
+
+```bash
+node nodejs/wishem/docs/flow-scripts/ui-run-metrics.mjs [--days <n>]
+```
+
+- **Sources.** `<state>/ui-sweep.csv` (the runs), `gh api repos/twin-digital/opus/issues/<n>` and `.../timeline?per_page=100` (REST, one bug at a time), `token-log.mjs --json --since <t> --by change` and `--by agent` (`<t>` is the earliest start of a red window; with no window, no call), `<state>/receipts/*.json` (the failed UI parts), and `<state>/work/events-*.jsonl` (the `dispatched` events). A `gh` call has a time limit of 30 seconds. A `token-log` call has a time limit of 120 seconds.
+- **Output.** `generatedAt` (ISO time), `days` (default 14), and these fields:
+  - `runs`: one entry for each sweep run of the last `days` days, oldest first: `time`, `sha`, `result`, `bug`, `specs` (the count of failing spec files).
+  - `daily`: one entry for each UTC day with a run: `day`, `runs`, `failed`, `errors`, `rate` (failed / (pass + failed), 3 decimals, or `null`).
+  - `fixes`: one entry for each bug of a `fail` row: `bug`, `createdAt`, `state` (`open`, `closed`, or `unknown`), `closedAt`, `pr`, `mergedAt` (the earliest merged pull request that names the bug), `hours` (from `createdAt` to `mergedAt`), `openHours` (an open bug with no merge), and `units` (the token units of the change of the bug, including the work after the merge).
+  - `windows`: the red window of each bug: `bug`, `start` (the first `fail` row), `end` (the merge, the close, or now), `open`, `specs`.
+  - `rework`: the work of other changes in a window: `bug`, `change`, `start`, `uiParts`, `uiMinutes`, `agents` (gate-runner and fixer agents with `minutes` in the window), `minutes`, `units`.
+  - `reworkDaily`: `day`, `minutes`, and `units` of `rework`, for each UTC day of the first part.
+  - `tile`: `state` (`green`, `red`, `fix-merged`, or `unknown`), `since`, `bug`, `sha`.
+  - `errors`: one line for each source that failed.
+- **The cache.** One process reads an open bug at most one time in 10 minutes. A closed bug is read one time. A failed read is not cached.
+- **The `errors` lines.** `github #<n>: <first line>`, `token-log: <first line>`, and `receipt <file>: <first line>`. The other series are still made: a bug with no GitHub data has no fix, and the units are 0.
+- **Variables.** `WISHEM_STATE_DIR` sets the state folder. With `WISHEM_NO_GITHUB=1`, no `gh` process starts, and each bug gets an `errors` line. `WISHEM_TOKEN_LOG` replaces the path of `token-log.mjs` (the tests use a stub).
+- **Exit codes.** 0 with the JSON, also when a source fails. 2 for a usage error: the usage line goes to stderr.
+- **The fixture.** `node nodejs/wishem/docs/flow-scripts/ui-run-metrics-fixture.mjs <dir>` writes a fixture state folder with a stub of `token-log.mjs`.
+- Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-run-metrics.test.mjs`.
+
 ## The scripts
 
 - **Event scripts of the lead agent.** Each prints at most 10 lines. Each has a test (`*.test.mjs`) that touches no real state, GitHub, or worktree.

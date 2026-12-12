@@ -1,10 +1,14 @@
 // Usage: node --test ui-run-metrics.test.mjs
 // No test reads the real state folder, the transcripts, or GitHub.
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import {
   agentsOf,
   bugNumbers,
+  createCollector,
   dailyRates,
   fixCosts,
   fixOf,
@@ -15,6 +19,7 @@ import {
   reworkOf,
   runSeries,
 } from './ui-run-metrics.mjs'
+import { makeState } from './ui-run-metrics-fixture.mjs'
 import { HEADER, parseRows } from './ui-sweep.mjs'
 
 const NOW = Date.parse('2026-12-12T12:00:00Z')
@@ -536,3 +541,313 @@ test('mainTile is green when a pass row follows a fail row', () => {
     sha: SHA,
   })
 })
+
+// --- The collector and the command line ---
+
+const FIXED_NOW = Date.parse('2026-12-12T09:00:00Z')
+const GH_ROW = [['2026-12-12T03:00:00Z', 'fail', '2140', 'a.spec.ts']]
+
+/** Makes an io with the sweep rows `rows` and counters of the calls. `over` replaces members. */
+const fakeIo = (rows, over = {}) => {
+  const calls = { gh: [], tokenLog: [] }
+  const io = {
+    readSweep: async () =>
+      [
+        HEADER,
+        ...rows.map(([time, result, bug = '', specs = '']) => `${time},${SHA},${result},${bug},${specs},,5,`),
+      ].join('\n'),
+    readReceipts: async () => [],
+    readEvents: async () => [],
+    tokenLog: async (args) => {
+      calls.tokenLog.push(args)
+      return { rows: [] }
+    },
+    gh: async (path) => {
+      calls.gh.push(path)
+      if (path.endsWith('/timeline?per_page=100')) return []
+      return { number: 2140, state: 'open', created_at: '2026-12-12T03:00:00Z', closed_at: null }
+    },
+    ...over,
+  }
+  return { io, calls }
+}
+const issuesOf = (calls) => calls.gh.filter((path) => !path.includes('/timeline'))
+
+test('collector: an open bug is read one time in 10 minutes and again after 11 minutes', async () => {
+  const { io, calls } = fakeIo(GH_ROW)
+  const collector = createCollector(io)
+  await collector.collect(FIXED_NOW)
+  await collector.collect(FIXED_NOW + 9 * 60_000)
+  assert.equal(issuesOf(calls).length, 1)
+  await collector.collect(FIXED_NOW + 11 * 60_000)
+  assert.equal(issuesOf(calls).length, 2)
+})
+
+test('collector: a closed bug is read one time', async () => {
+  const { io, calls } = fakeIo(GH_ROW, {
+    gh: async (path) => {
+      calls.gh.push(path)
+      if (path.includes('/timeline')) return []
+      return { number: 2140, state: 'closed', created_at: '2026-12-12T03:00:00Z', closed_at: '2026-12-12T04:00:00Z' }
+    },
+  })
+  const collector = createCollector(io)
+  await collector.collect(FIXED_NOW)
+  await collector.collect(FIXED_NOW + 3_600_000)
+  assert.equal(issuesOf(calls).length, 1)
+})
+
+test('collector: a gh that throws gives one errors line, no cache entry, and the other series', async () => {
+  let fail = true
+  const { io, calls } = fakeIo(GH_ROW, {
+    gh: async (path) => {
+      calls.gh.push(path)
+      if (fail) throw new Error('Command failed: gh api\nsecond line')
+      return path.includes('/timeline') ? [] : { number: 2140, state: 'open', created_at: '2026-12-12T03:00:00Z' }
+    },
+  })
+  const collector = createCollector(io)
+  const first = await collector.collect(FIXED_NOW)
+  assert.deepEqual(first.errors, ['github #2140: Command failed: gh api'])
+  assert.equal(first.runs.length, 1)
+  assert.equal(first.fixes[0].state, 'unknown')
+  assert.equal(first.fixes[0].units, 0)
+  fail = false
+  const second = await collector.collect(FIXED_NOW + 1000)
+  assert.deepEqual(second.errors, [])
+  assert.equal(second.fixes[0].state, 'open')
+})
+
+test('collector: a gh with a timeout error gives one errors line and the next collect reads again', async () => {
+  let fail = true
+  const { io, calls } = fakeIo(GH_ROW, {
+    gh: async (path) => {
+      calls.gh.push(path)
+      if (fail) throw Object.assign(new Error('spawn gh ETIMEDOUT'), { killed: true, signal: 'SIGKILL' })
+      return path.includes('/timeline') ? [] : { number: 2140, state: 'open', created_at: '2026-12-12T03:00:00Z' }
+    },
+  })
+  const collector = createCollector(io)
+  assert.deepEqual((await collector.collect(FIXED_NOW)).errors, ['github #2140: spawn gh ETIMEDOUT'])
+  fail = false
+  assert.deepEqual((await collector.collect(FIXED_NOW + 1000)).errors, [])
+  assert.equal(issuesOf(calls).length, 2)
+})
+
+test('collector: a token-log that throws gives one errors line and 0 units', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    tokenLog: async () => {
+      throw new Error('boom\nmore')
+    },
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['token-log: boom'])
+  assert.equal(out.fixes[0].units, 0)
+  assert.deepEqual(out.rework, [])
+})
+
+test('collector: a receipt that is not JSON gives one errors line and is left out', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readReceipts: async () => [Object.assign(new Error('Unexpected token'), { file: 'bad.json' })],
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['receipt bad.json: Unexpected token'])
+  assert.equal(out.runs.length, 1)
+})
+
+test('collector: a receipt that is valid JSON but not an object gives one errors line and is left out', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readReceipts: async () => [null, 5, 'text', [], { parts: null }, { parts: [null, 3] }],
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, Array(4).fill('receipt: not a JSON object'))
+  assert.equal(out.runs.length, 1)
+})
+
+test('collector: a readReceipts that throws gives one errors line and the other series', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readReceipts: async () => {
+      throw new Error('EACCES\nmore')
+    },
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['receipts: EACCES'])
+  assert.equal(out.runs.length, 1)
+  assert.equal(out.windows.length, 1)
+})
+
+test('collector: a readEvents that throws gives one errors line and the other series', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readEvents: async () => {
+      throw new Error('EIO')
+    },
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['events: EIO'])
+  assert.equal(out.windows.length, 1)
+})
+
+test('collector: events that are not objects are skipped and never throw', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readEvents: async () => [null, 5, 'text', [], { ev: 'dispatched', role: 'fixer', agent: 'a1', issue: 1 }],
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, [])
+  assert.equal(out.windows.length, 1)
+})
+
+test('collector: readEvents that gives no array gives one errors line', async () => {
+  const { io } = fakeIo(GH_ROW, { readEvents: async () => ({}) })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['events: not an array'])
+  assert.equal(out.windows.length, 1)
+})
+
+test('collector: token-log rows that are not an array give one errors line and 0 units', async () => {
+  for (const bad of [{}, null, { rows: 5 }]) {
+    const { io } = fakeIo(GH_ROW, { tokenLog: async () => bad })
+    const out = await createCollector(io).collect(FIXED_NOW)
+    assert.deepEqual(out.errors, ['token-log: no rows array'])
+    assert.equal(out.fixes[0].units, 0)
+  }
+})
+
+test('collector: a null or malformed token-log row is skipped and never throws', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    tokenLog: async () => ({ rows: [null, 5, {}, { key: 7 }, { key: '2140', weighted: 1.5 }] }),
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, [])
+  assert.equal(out.fixes[0].units, 1.5)
+})
+
+test('collector: a receipt part that is malformed never throws', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readReceipts: async () => [{ parts: [{ kind: 'ui', result: 'failed', worktree: '/w/1-x', log: 5, id: null }] }],
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.equal(out.windows.length, 1)
+})
+
+test('collector: a readSweep that gives no string gives one errors line', async () => {
+  const { io } = fakeIo(GH_ROW, { readSweep: async () => null })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['sweep: not a string'])
+  assert.deepEqual(out.runs, [])
+})
+
+test('collector: a gh timeline with null entries never throws', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    gh: async (path) =>
+      path.includes('/timeline') ?
+        [null, 3, { event: 'cross-referenced' }]
+      : { number: 2140, state: 'open', created_at: '2026-12-12T03:00:00Z', closed_at: null },
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, [])
+})
+
+test('collector: a readSweep that throws gives one errors line and the empty series', async () => {
+  const { io } = fakeIo(GH_ROW, {
+    readSweep: async () => {
+      throw new Error('EISDIR')
+    },
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['sweep: EISDIR'])
+  assert.deepEqual(out.runs, [])
+  assert.equal(out.tile.state, 'unknown')
+})
+
+test('collector: no window gives no token-log call', async () => {
+  const { io, calls } = fakeIo([['2026-12-12T03:00:00Z', 'pass']])
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.equal(calls.tokenLog.length, 0)
+  assert.equal(out.tile.state, 'green')
+  assert.deepEqual(out.errors, [])
+})
+
+test('collector: a window gives the token-log calls --by change and --by agent from the earliest start', async () => {
+  const { io, calls } = fakeIo(GH_ROW)
+  await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(
+    calls.tokenLog.map((args) => args.join(' ')).sort(),
+    ['--json --since 2026-12-12T03:00:00Z --by agent', '--json --since 2026-12-12T03:00:00Z --by change'].sort(),
+  )
+})
+
+test('collector: no sweep file gives empty lists, the unknown tile, and no error', async () => {
+  const { io } = fakeIo([], { readSweep: async () => '' })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.equal(out.generatedAt, '2026-12-12T09:00:00.000Z')
+  assert.equal(out.days, 14)
+  assert.deepEqual(out.runs, [])
+  assert.deepEqual(out.tile, { state: 'unknown', since: null, bug: null, sha: null })
+  assert.deepEqual(out.errors, [])
+})
+
+// The command line runs real processes (about 1 s each). Each limit is 30 s; the test limit is 90 s.
+const here = import.meta.dirname
+const runCli = (args, env) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(here, 'ui-run-metrics.mjs'), ...args], {
+      env: { ...process.env, ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    let err = ''
+    child.stdout.on('data', (chunk) => (out += chunk))
+    child.stderr.on('data', (chunk) => (err += chunk))
+    const timer = setTimeout(() => child.kill('SIGKILL'), 30_000)
+    child.on('error', reject)
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolve({ code, out, err, child })
+    })
+    runCli.children.push(child)
+  })
+runCli.children = []
+
+test(
+  'command line: the fixture state gives the data of the test guide, and a usage error gives exit code 2',
+  { timeout: 90_000 },
+  async (t) => {
+    t.after(() => {
+      for (const child of runCli.children) child.kill('SIGKILL')
+    })
+    mkdirSync('.superpowers', { recursive: true })
+    const dir = mkdtempSync(join('.superpowers', 'ui-run-metrics-test-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    makeState(dir, Date.now())
+    const env = {
+      WISHEM_STATE_DIR: resolve(dir),
+      WISHEM_NO_GITHUB: '1',
+      WISHEM_TOKEN_LOG: resolve(dir, 'token-log-stub.mjs'),
+    }
+    const ok = await runCli([], env)
+    assert.equal(ok.code, 0, ok.err)
+    const data = JSON.parse(ok.out)
+    assert.equal(data.runs.length, 4)
+    assert.equal(data.daily.length, 2)
+    assert.equal(data.tile.state, 'red')
+    assert.equal(data.tile.bug, '2201')
+    assert.equal(data.tile.since, data.runs[1].time)
+    assert.equal(data.rework.length, 1)
+    assert.deepEqual(
+      {
+        change: data.rework[0].change,
+        bug: data.rework[0].bug,
+        parts: data.rework[0].uiParts,
+        ui: data.rework[0].uiMinutes,
+        minutes: data.rework[0].minutes,
+        units: data.rework[0].units,
+        agents: data.rework[0].agents.length,
+      },
+      { change: 2150, bug: 2200, parts: 1, ui: 6, minutes: 30, units: 5, agents: 2 },
+    )
+    assert.deepEqual(data.errors, ['github #2200: WISHEM_NO_GITHUB is set', 'github #2201: WISHEM_NO_GITHUB is set'])
+    const bad = await runCli(['--days', 'x'], env)
+    assert.equal(bad.code, 2)
+    assert.match(bad.err, /^usage: node ui-run-metrics\.mjs \[--days <n>\]/)
+  },
+)
