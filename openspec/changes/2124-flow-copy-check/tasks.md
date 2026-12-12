@@ -41,8 +41,8 @@ Read: design.md D4, "Failure Modes", "Tests and fixtures"; spec `wishem/flow/flo
 Files: `lead-resume-extra.mjs`, `lead-resume-extra.test.mjs`
 Interfaces: consumes `flowScriptsLine` (Task 3).
 
-- [ ] 4.1 Write the cases of "Tests and fixtures" in `lead-resume-extra.test.mjs` (the line, no `flow-main`, and a `flow-main` with no `flow-copies.mjs`). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-resume-extra.test.mjs`.
-- [ ] 4.2 Add the line of D4 to `leadExtra()` (it stays synchronous; the line comes from a child process with a time limit of 15 s), after the mail line, with the caught fault line. Add no import of a new module. Change the comment at the top. Verify with the command of 4.1, 5 runs (3 plain, 2 under load).
+- [x] 4.1 Write the cases of "Tests and fixtures" in `lead-resume-extra.test.mjs` (the line, no `flow-main`, and a `flow-main` with no `flow-copies.mjs`). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-resume-extra.test.mjs`.
+- [x] 4.2 Add the line of D4 to `leadExtra()` (it stays synchronous; the line comes from a child process with a time limit of 15 s), after the mail line, with the caught fault line. Add no import of a new module. Change the comment at the top. Verify with the command of 4.1, 5 runs (3 plain, 2 under load).
 
 ## Task 5: The refresh script
 
