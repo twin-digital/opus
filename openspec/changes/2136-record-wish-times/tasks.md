@@ -47,11 +47,11 @@ Read: design.md "Context", D5, D8, "Examples", "Failure Modes", "Migration Plan"
 Files: `workbench-app/scripts/wish-times.ts` (new), `workbench-app/src/wish-times.test.ts` (new), `workbench-app/scripts/start.ts`, `workbench-app/src/start.wish-times.test.ts` (new), `workbench-app/README.md` (new section "The time record of a wish" under "The agent subsystem"), `docs/architecture/render.mjs`, `docs/architecture/README.md`, `docs/architecture/entities-wish-times-light.svg` and `-dark.svg` (new), `docs/architecture/components-workbench-process-light.svg` and `-dark.svg`
 Interfaces: consumes `WishTimes` and `AgentOptions.onTimes` of Task 3; produces `wishTimesWriter`, `MAX_WISH_TIME_FILES`, and the files `.wishem/wish-times/<wish>.json`.
 
-- [ ] 4.1 Write `wish-times.test.ts` and `start.wish-times.test.ts` with the cases of design.md "Tests and fixtures" (step 3 of "The test guide"). Show the failing run.
-- [ ] 4.2 Add `wishTimesWriter` (D5) and give it to `attachAgent` in `startWorkbench` with the model folder and the log of the start.
-- [ ] 4.3 Add the section of the README of `workbench-app`. Change `render.mjs` and the architecture README (D8), run `node nodejs/wishem/docs/architecture/render.mjs`, and look at the rendered image of the two changed diagrams in each theme (the `diagrams` skill). Verify with `node nodejs/wishem/docs/architecture/render.mjs --check`.
-- [ ] 4.4 Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/wish-times.test.ts src/start.wish-times.test.ts`, and with the typecheck and the lint of `@thrashplay/wishem-workbench-app`.
-- [ ] 4.5 Run `src/start.wish-times.test.ts` 5 times by the rules of design.md "Rules of the tests with real processes" (measure the time, a limit for each wait, the workbench closed on a failure), and write the result lines in the report.
+- [x] 4.1 Write `wish-times.test.ts` and `start.wish-times.test.ts` with the cases of design.md "Tests and fixtures" (step 3 of "The test guide"). Show the failing run.
+- [x] 4.2 Add `wishTimesWriter` (D5) and give it to `attachAgent` in `startWorkbench` with the model folder and the log of the start.
+- [x] 4.3 Add the section of the README of `workbench-app`. Change `render.mjs` and the architecture README (D8), run `node nodejs/wishem/docs/architecture/render.mjs`, and look at the rendered image of the two changed diagrams in each theme (the `diagrams` skill). Verify with `node nodejs/wishem/docs/architecture/render.mjs --check`.
+- [x] 4.4 Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/wish-times.test.ts src/start.wish-times.test.ts`, and with the typecheck and the lint of `@thrashplay/wishem-workbench-app`.
+- [x] 4.5 Run `src/start.wish-times.test.ts` 5 times by the rules of design.md "Rules of the tests with real processes" (measure the time, a limit for each wait, the workbench closed on a failure), and write the result lines in the report.
 
 ## Task 5: The bench case and the measurement note
 

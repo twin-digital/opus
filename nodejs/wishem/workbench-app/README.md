@@ -329,6 +329,12 @@ When the start has a session log (the option `sessions`), the page server also a
 
 The workbench construct has the model subsystem `agent` (the wish list), also with no product. After the tool server starts, the script attaches the agent subsystem (`attachAgent`) with the tool server and the Claude adapter, or with the adapter of the option `agent`. A link client sends `agent/wish` to start a wish. The terminal shows the lines `wishem: agent: wish <id> started`, and `done`, `stopped`, or `failed` at the end. When no command `claude` is in the path, the entry of the wish is `failed` with the problem `not-installed`, and the workbench runs on. The stop of the script closes the agent subsystem, then the tool server. A failure of the start after the agent subsystem attached closes it. No process of the agent is left.
 
+#### The time record of a wish
+
+The script gives `attachAgent` the option `onTimes`. At the end of each wish, the script writes the time record of the wish to `.wishem/wish-times/<wish>.json` of the model folder, as JSON with `version` 1: the totals, one row for each turn of the model, and one row for each tool call with its check time. The script writes a temporary file and renames it. After each write, it removes the oldest files by modification time until the folder holds 200 files. The record holds no code and no argument of a tool. The folder is under `.wishem/`, which is in the `.gitignore` of a project.
+
+When a write fails, the terminal shows `wishem: .wishem/wish-times/<wish>.json cannot be written: <message>`. The wish keeps its status, and the next wish writes again.
+
 ### Send tool calls from a file
 
 The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It also sends the inputs of the file to the workbench construct. It needs no agent. It is not a part of the workbench archive.
