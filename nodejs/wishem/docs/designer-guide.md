@@ -228,6 +228,17 @@ The tab `Problems` shows the number of errors and the number of warnings after i
 
 When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. A failed task of a workbench step also shows in the tab `Problems`, as one error row with the message `The task of the workbench script <script> failed: <error>`. The row goes away when the task has a new result. The problems of the workbench model files show in the terminal only.
 
+A problem in a view of the product shows in the tab `Problems` too, with no error overlay on the page. The file of a row is the name in the views folder, for example `Count.tsx`. These rows show:
+
+- A file in the views folder that Wishem refuses, for example a symbolic link (`Warning`). The terminal line does not change.
+- A view file or a sidecar with a syntax error (`Error`, with the line and the column). The stage shows `The view <file> cannot be drawn.` in the place of the view, and the other views draw.
+- A sidecar whose `props` is not a map (`Error`). The stage shows `The views of the product are not correct.`
+- A sidecar that names a component type that the product does not have (`Error`): `the sidecar <file> names the component type <ID>, which does not exist.` The other views draw.
+- A view file that throws when it loads (`Error`): `The view file cannot be loaded: <error>`. The row shows after the next load of the page.
+- A view that throws when it draws (`Error`, with the thing `View <name> · <component type>`). The row stays while the error box shows.
+
+Save a correct file, and the row goes away. A view that threw draws again with no action. After a view file that threw when it loaded, the page loads again by itself.
+
 ## The component type panel
 
 The component type panel shows one component type of your product. To open it, select an entity in the product panel. Then press the name of a component type in the inspector. The panel shows in the place of the product panel. Press `Back to the product panel` to close it. The product panel keeps its selection.

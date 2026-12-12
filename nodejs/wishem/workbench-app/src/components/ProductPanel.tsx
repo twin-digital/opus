@@ -5,6 +5,7 @@ import type {
   ByteEntry,
   ClearFieldPayload,
   Entity,
+  FieldValue,
   Id,
   Model,
   ReferencePayload,
@@ -26,7 +27,7 @@ import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
-import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
+import { Callout, Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import { RemoveCheck } from './RemoveCheck.js'
 import { componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
@@ -114,6 +115,15 @@ export interface ProductPanelProps {
    */
   onOpenType?: (component: Id, type: Id) => void
   /**
+   * The live values of the components of the selected entity, by component ID.
+   */
+  live?: Readonly<Record<Id, Readonly<Record<Id, FieldValue>>>>
+  /**
+   * The run mode. With a value and the source `product`, the panel shows the run mark and the live values.
+   */
+  run?: 'running' | 'paused'
+  onKeepLive?: (change: { component: Id; field: Id; value: FieldValue | undefined }) => Promise<ChangeOutcome>
+  /**
    * The models that a removal looks at for the fields that it breaks or that block it, each with its store.
    * Default: `scope`.
    */
@@ -149,10 +159,14 @@ export const ProductPanel = ({
   fault,
   waiting = [],
   onOpenType,
+  live,
+  run,
+  onKeepLive,
   holders = scope,
   makeId = newId,
   onCreated,
 }: ProductPanelProps) => {
+  const runMode = source === 'product' ? run : undefined
   const root = useRef<HTMLDivElement>(null)
   const mounted = useRef(true)
   const busy = useRef(false)
@@ -355,6 +369,14 @@ export const ProductPanel = ({
           <WorkbenchModelCallout />
         </div>
       )}
+      {runMode && (
+        <div className='border-b border-line px-4 py-3 md:col-span-2'>
+          <Callout variant='info' title={runMode === 'running' ? 'Running' : 'Paused'}>
+            <p>{runMode === 'running' ? 'Running' : 'Paused'}: the inspector shows live values.</p>
+            <p>An edit changes the saved model and the running game.</p>
+          </Callout>
+        </div>
+      )}
       <div className='min-w-0 border-b border-line md:border-e md:border-b-0'>
         <div className='border-b border-line px-4 py-3'>
           <Field label='Model'>
@@ -446,6 +468,9 @@ export const ProductPanel = ({
           : undefined
         }
         onOpenType={onOpenType}
+        live={runMode && entity ? (live ?? {}) : undefined}
+        run={runMode}
+        onKeepLive={onKeepLive && ((component, field, value) => onKeepLive({ component, field, value }))}
         bytesUrl={bytesUrl}
         onChange={
           onChange &&
