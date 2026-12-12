@@ -141,6 +141,8 @@ Each call gives a promise that never rejects. The promise has an outcome:
 - `reason: 'unknown'`: the link ended before the result. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
+A choice that must stay after a reload goes in a field of the component. Examples are a selected item, a tab, and a toggle. The view reads it from its prop and changes it with `wishem.setField`. Use view state only for a short display state. An example is the load state of an image. Wishem reloads the page when a view file or a sidecar changes, and the reload clears view state.
+
 A view of the workbench can use `setField` like this. A view of the product uses `wishem.send` for a click or a pointer input (see "A player input").
 
 This view changes its title when the person presses the button:
