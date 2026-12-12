@@ -237,7 +237,12 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts', 'position.guide.spec.ts'],
+      testMatch: [
+        'stage-fit.guide.spec.ts',
+        'layout.guide.spec.ts',
+        'position.guide.spec.ts',
+        'dock-views.guide.spec.ts',
+      ],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),

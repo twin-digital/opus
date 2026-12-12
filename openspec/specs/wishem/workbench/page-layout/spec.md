@@ -133,3 +133,12 @@ The page SHALL give the editor parts and the stage their room at 1024 by 700, 14
 
 - **WHEN** the page tests run in the pinned browser image
 - **THEN** the page at each of the three sizes, with the dock open and folded, in light mode and in dark mode, matches its baseline, and the axe check finds no violation
+
+### Requirement: The area of the workbench views is bounded
+
+The page SHALL draw the workbench views in one area with the name `Workbench views`, above the main area. The area SHALL be as wide as the page and at most 30 percent of the window height. It SHALL scroll in both directions, and it SHALL take the focus with Tab. An area with no view SHALL take no room. The main area SHALL be at least 12rem high. With a view of any number of panels or of any height or width, the stage and the controls of the run area SHALL stay in the viewport and SHALL receive a click, with the dock open at its highest height and with the dock folded.
+
+#### Scenario: A view that is taller and wider than the page
+
+- **WHEN** a view of the workbench is 2000 by 2400 pixels, the window is 1280 by 720 or 1024 by 700 pixels, and the person presses `Run`
+- **THEN** the area `Workbench views` is at most 30 percent of the window height and scrolls up, down, left, and right, the main area is at least 150 pixels high, the click reaches `Run`, and the stage is at least 100 pixels high
