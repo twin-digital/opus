@@ -26,3 +26,4 @@ Plan of #1639. Base: `main` `bf7c221ef`, with #1636 and #1638 merged.
 ## Task log
 
 - T1 done: commit f4f094b5a, review 0 C, 0 I, 2 M (deferred).
+- T2 done: commits 01487fd91, 46c181cbd; review 0 C, 1 I (fixed), 1 M (deferred). Full workbench-app test needs wishem-agent dist built (environment).
