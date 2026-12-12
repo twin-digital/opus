@@ -123,6 +123,7 @@ describe('createUpdate: the store', () => {
       'product/remove-asset',
       'product/set-asset-enabled',
       'product/set-asset-name',
+      'product/set-entity-name',
       'product/add-component-type',
       'product/remove-component-type',
       'product/add-field',

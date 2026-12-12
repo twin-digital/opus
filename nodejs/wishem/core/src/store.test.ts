@@ -159,6 +159,7 @@ describe('createStore', () => {
       'store/remove-asset',
       'store/set-asset-enabled',
       'store/set-asset-name',
+      'store/set-entity-name',
       'store/add-component-type',
       'store/remove-component-type',
       'store/add-field',
@@ -4266,6 +4267,170 @@ describe('set-asset-name', () => {
     const model = build([comp(CI, IMG)], { definitions: [imageDef] })
     expect(refusedBy(model, { asset: RING, name: 'x', ids: { componentType: IMG, field: NEW_F } })).toEqual([
       { message: 'The payload has no string "component" key in "ids"', path: ['payload', 'ids', 'component'] },
+    ])
+  })
+})
+
+describe('set-entity-name', () => {
+  const IMG = 'ct_31000000-0000-4000-8000-0000000000a1'
+  const LABEL = 'ct_31000000-0000-4000-8000-0000000000a2'
+  const NUM_T = 'ct_31000000-0000-4000-8000-0000000000a4'
+  const F_BYTES = 'fld_31000000-0000-4000-8000-0000000000b1'
+  const F_NAME = 'fld_31000000-0000-4000-8000-0000000000b2'
+  const F_NUM = 'fld_31000000-0000-4000-8000-0000000000b4'
+  const T = 'ct_31000000-0000-4000-8000-0000000000e1'
+  const F = 'fld_31000000-0000-4000-8000-0000000000e2'
+  const C = 'c_31000000-0000-4000-8000-0000000000e3'
+  const COIN = 'e_31000000-0000-4000-8000-0000000000c1'
+  const DOOR = 'e_31000000-0000-4000-8000-0000000000c2'
+  const RING = 'a_31000000-0000-4000-8000-0000000000c3'
+  const CC = 'c_31000000-0000-4000-8000-0000000000d1'
+  const CL = 'c_31000000-0000-4000-8000-0000000000d2'
+  const CD = 'c_31000000-0000-4000-8000-0000000000d3'
+  const CR = 'c_31000000-0000-4000-8000-0000000000d4'
+  const MISSING = 'e_00000000-0000-4000-8000-000000000000'
+  const ALL_IDS = { componentType: T, field: F, component: C }
+
+  const coinDef = { id: IMG, label: 'Coin', fields: [{ id: F_BYTES, label: 'bytes', type: 'string' as const }] }
+  const labelDef = { id: LABEL, label: 'Label', fields: [{ id: F_NAME, label: 'Name', type: 'string' as const }] }
+  const comp = (id: string, type: string, fields: Record<string, string> = {}) => ({
+    id,
+    type,
+    enabled: true,
+    fields,
+  })
+  const build = (
+    coin: ReturnType<typeof comp>[],
+    options: { definitions?: Model['definitions']; enabled?: boolean } = {},
+  ): Model => ({
+    definitions: options.definitions ?? [coinDef, labelDef],
+    entities: [
+      { id: COIN, enabled: options.enabled ?? true, components: coin },
+      { id: DOOR, enabled: true, components: [comp(CD, IMG, { [F_BYTES]: 'd' })] },
+    ],
+    assets: [{ id: RING, enabled: true, components: [comp(CR, IMG, { [F_BYTES]: 'r' })] }],
+  })
+  const labeled = (name: string) => build([comp(CC, IMG), comp(CL, LABEL, { [F_NAME]: name })])
+  const rename = (model: Model, payload: unknown): Model => {
+    const store = createStore({ model })
+    return send(store, store.initial, 'store/set-entity-name', payload)
+  }
+  const refusedBy = (model: Model, payload: unknown) => {
+    const store = createStore({ model })
+    const refused = refusal(() => send(store, store.initial, 'store/set-entity-name', payload))
+    expect(store.initial).toEqual(model)
+    return refused.problems
+  }
+  const coinOf = (part: Model) => part.entities[0]
+
+  it('makes the input with the ID of the store', () => {
+    const payload = { entity: COIN, name: 'Gold coin', ids: ALL_IDS }
+    expect(storeInputs().setEntityName(payload)).toEqual({ type: 'store/set-entity-name', payload })
+    expect(storeInputs('product').setEntityName({ entity: COIN, name: 'x' }).type).toBe('product/set-entity-name')
+  })
+
+  it('renames and keeps the components, the definitions, and the other owners', () => {
+    const store = createStore({ model: labeled('Coin') })
+    const next = send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: 'Gold coin' })
+    expect(coinOf(next).components.map((component) => component.id)).toEqual([CC, CL])
+    expect(coinOf(next).components[1]?.fields).toEqual({ [F_NAME]: 'Gold coin' })
+    expect(next.definitions).toBe(store.initial.definitions)
+    expect(next.assets).toBe(store.initial.assets)
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(coinOf(next).components[0]).toBe(store.initial.entities[0]?.components[0])
+  })
+
+  it('trims the spaces at the ends of the name', () => {
+    expect(coinOf(rename(labeled('Coin'), { entity: COIN, name: '  Gold coin  ' })).components[1]?.fields).toEqual({
+      [F_NAME]: 'Gold coin',
+    })
+  })
+
+  it('gives the same part for the same name', () => {
+    const store = createStore({ model: labeled('Gold coin') })
+    expect(send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: 'Gold coin' })).toBe(store.initial)
+    expect(send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: ' Gold coin ' })).toBe(
+      store.initial,
+    )
+  })
+
+  it('renames a disabled entity and keeps the flag', () => {
+    const model = build([comp(CC, IMG), comp(CL, LABEL, { [F_NAME]: 'Coin' })], { enabled: false })
+    const next = rename(model, { entity: COIN, name: 'Gold coin' })
+    expect(coinOf(next).enabled).toBe(false)
+    expect(coinOf(next).components[1]?.fields).toEqual({ [F_NAME]: 'Gold coin' })
+  })
+
+  it('adds the type Name and a component when the model has no such type', () => {
+    const store = createStore({ model: build([comp(CC, IMG)], { definitions: [coinDef] }) })
+    const next = send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: 'Gold coin', ids: ALL_IDS })
+    expect(next.definitions).toEqual([
+      coinDef,
+      { id: T, label: 'Name', fields: [{ id: F, label: 'Name', type: 'string' }] },
+    ])
+    expect(coinOf(next).components).toEqual([
+      comp(CC, IMG),
+      { id: C, type: T, enabled: true, fields: { [F]: 'Gold coin' } },
+    ])
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(next.assets).toBe(store.initial.assets)
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('uses a type Name that an asset made and adds only a component', () => {
+    const store = createStore({ model: build([comp(CC, IMG)], { definitions: [coinDef, labelDef] }) })
+    const named = { ...labelDef, label: 'Name' }
+    const withType = createStore({ model: { ...store.initial, definitions: [coinDef, named] } })
+    const next = send(withType, withType.initial, 'store/set-entity-name', {
+      entity: COIN,
+      name: 'Gold coin',
+      ids: { component: C },
+    })
+    expect(next.definitions).toBe(withType.initial.definitions)
+    expect(coinOf(next).components[1]).toEqual({
+      id: C,
+      type: LABEL,
+      enabled: true,
+      fields: { [F_NAME]: 'Gold coin' },
+    })
+  })
+
+  it('clears the value and keeps the component', () => {
+    const next = rename(labeled('Gold coin'), { entity: COIN, name: '  ' })
+    expect(coinOf(next).components.map((component) => component.id)).toEqual([CC, CL])
+    expect(coinOf(next).components[1]?.fields).toEqual({})
+    expect(next.definitions).toHaveLength(2)
+  })
+
+  it('gives the same part when there is no name to clear', () => {
+    const store = createStore({ model: build([comp(CC, IMG)]) })
+    expect(send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: '' })).toBe(store.initial)
+  })
+
+  it('refuses an entity that does not exist', () => {
+    expect(refusedBy(build([]), { entity: MISSING, name: 'x' })).toEqual([
+      { message: `No entity has the ID "${MISSING}"`, path: ['payload', 'entity'] },
+    ])
+  })
+
+  it('refuses the ID of an asset', () => {
+    expect(refusedBy(build([]), { entity: RING, name: 'x' })).toEqual([
+      { message: `No entity has the ID "${RING}"`, path: ['payload', 'entity'] },
+    ])
+  })
+
+  it('refuses a missing ID for the component type', () => {
+    const model = build([comp(CC, IMG)], { definitions: [coinDef] })
+    expect(refusedBy(model, { entity: COIN, name: 'Gold coin', ids: { component: C } })).toEqual([
+      { message: 'The payload has no string "componentType" key in "ids"', path: ['payload', 'ids', 'componentType'] },
+    ])
+  })
+
+  it('refuses a type Name that has no string Name field', () => {
+    const numeric = { id: NUM_T, label: 'Name', fields: [{ id: F_NUM, label: 'count', type: 'number' as const }] }
+    const model = build([comp(CC, IMG)], { definitions: [coinDef, numeric] })
+    expect(refusedBy(model, { entity: COIN, name: 'x', ids: ALL_IDS })).toEqual([
+      { message: 'The component type "Name" has no string field "Name"', path: ['payload', 'entity'] },
     ])
   })
 })

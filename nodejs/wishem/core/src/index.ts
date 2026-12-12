@@ -81,6 +81,7 @@ export type {
   ReplaceModelPayload,
   SetAssetEnabledPayload,
   SetAssetNamePayload,
+  SetEntityNamePayload,
   SetComponentEnabledPayload,
   SetComponentTypeLabelPayload,
   SetEntityEnabledPayload,
