@@ -401,7 +401,7 @@ Example of a write:
 
 ## The input map tools
 
-An input map says which keys of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`.
+An input map says which keys and gamepad sources of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`. The check knows the gamepad sources.
 
 | Tool            | Arguments                    | Result                           |
 | --------------- | ---------------------------- | -------------------------------- |

@@ -234,6 +234,18 @@ describe('checkInputMap', () => {
     ],
     ['17 values', withActions(SEVENTEEN), 'The input map gives 17 values. The limit is 16.', ['actions']],
     [
+      'a button name that is not known',
+      withActions({ sword: { button: ['Space'], gamepad: { buttons: ['A'] } } }),
+      'The button "A" is not a valid button name.',
+      ['actions', 'sword', 'gamepad', 'buttons', 0],
+    ],
+    [
+      'a stick that is not valid',
+      withActions({ turn: { axis: { negative: ['KeyA'], positive: ['KeyD'] }, gamepad: { stick: 'Left' } } }),
+      'The stick "Left" is not valid. Use one of: LeftX, LeftY, RightX, RightY.',
+      ['actions', 'turn', 'gamepad', 'stick'],
+    ],
+    [
       'an event name that is not a custom name',
       { ...fixtureMap, event: 'time/advance' },
       'The event name "time/advance" is not a custom name.',
@@ -402,6 +414,23 @@ describe('writeInputMap', () => {
         '- actions.move-left.button.0: The key "Tab" is not a valid key name.',
       ].join('\n'),
     )
+    expect(result.value).toMatchObject({ ok: false, passes: false })
+    expect(hub.record()).toEqual([])
+    expect(productCode()[MAP_PATH]).toBe(fixtureText)
+  })
+
+  it('refuses a dead zone that is not valid, and writes nothing', async () => {
+    const { hub, context, productCode } = await rig()
+    const result = await write(
+      context,
+      withActions({
+        move: {
+          direction: { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'] },
+          gamepad: { stick: 'Left', deadZone: 1.5 },
+        },
+      }),
+    )
+    expect(errorText(result)).toContain('The dead zone 1.5 is not from 0 to less than 1.')
     expect(result.value).toMatchObject({ ok: false, passes: false })
     expect(hub.record()).toEqual([])
     expect(productCode()[MAP_PATH]).toBe(fixtureText)
