@@ -40,5 +40,5 @@ None.
 
 - `@thrashplay/wishem-agent`: checker (`src/check/`), tools (`src/tools/`), `src/mcp.ts`, `guide/`, `prompt/system.md`.
 - `@thrashplay/wishem-scripts`: `src/read-sources.ts`.
-- `@thrashplay/wishem-workbench-app`: `src/tools/problem-sources.ts` and the Problems panel source list. The panel uses its existing row; no new component or token.
+- `@thrashplay/wishem-workbench-app`: `src/tools/reload-problems.ts` (new) and `src/Page.tsx`. The panel uses its existing row; no new component or token.
 - No new package and no new dependency between packages.

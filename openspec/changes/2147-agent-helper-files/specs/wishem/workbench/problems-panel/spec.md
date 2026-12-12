@@ -1,5 +1,26 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: The panel follows the part
+
+The panel SHALL change with the part `problems` and the part `tasks` of the workbench, and with the part `update` of the stage link and of the page port, with no reload. After a reload, the panel SHALL show the same rows. The row of a failed reload SHALL stay after a reload while `reloadError` holds a message.
+
+#### Scenario: A repair
+
+- **WHEN** the panel shows the rows of a `state.json` that is not correct, and the person saves a correct `state.json`
+- **THEN** in 5 seconds, with no reload, the rows of `state.json` and the row of the severity `message` leave the panel, and the count of the errors goes down
+
+#### Scenario: A reload
+
+- **WHEN** the panel shows two rows, and the person reloads the page
+- **THEN** the panel shows the same two rows
+
+#### Scenario: A reload with a failed reload of the scripts
+
+- **WHEN** the panel shows the row of a failed reload of the scripts, and the person reloads the page
+- **THEN** the panel shows the same row
+
 ## ADDED Requirements
 
 ### Requirement: The panel shows a failed reload of the scripts

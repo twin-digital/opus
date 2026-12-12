@@ -102,7 +102,7 @@ The change list of a wish SHALL name each helper file that the wish wrote or rem
 
 ### Requirement: A running game loads a written helper file with no restart
 
-After an input changes a helper file of the product scripts folder, each running product construct SHALL load the scripts again and keep its live state, as for a changed script. After an input changes a helper file of the product views folder, the open page SHALL draw each view that imports it with the new code, with no action of a person.
+After an input changes a helper file of the product scripts folder, each running product construct SHALL load the scripts again and keep its live state, as for a changed script. After an input changes a helper file of the product views folder, the page server SHALL send an `update` message for each loaded view that imports it, and no full reload.
 
 #### Scenario: A helper file of the scripts folder
 
@@ -111,5 +111,5 @@ After an input changes a helper file of the product scripts folder, each running
 
 #### Scenario: A helper file of the views folder
 
-- **WHEN** the page shows the view `Count`, which shows the text `LABEL` of `./picture.tsx`, and a wish writes `picture.tsx` with a new `LABEL`
-- **THEN** the page shows the new text with no action of a person
+- **WHEN** the page server loaded the view `Count.tsx`, which shows the string `LABEL` that `./picture.tsx` exports, and a wish writes `picture.tsx` with a new `LABEL`
+- **THEN** the page server sends an `update` message for `Count.tsx` and no full reload

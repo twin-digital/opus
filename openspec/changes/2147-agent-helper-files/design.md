@@ -10,7 +10,7 @@ See proposal.md (Why). The state on `main`:
 - Undo and the change list work by path (`agent/src/runner/undo.ts`, `itemsOf`), so a `set-files` input of `scripts/rules.ts` shows as `product: scripts/rules.ts` with no change.
 - The digests and the watch of the product scripts include helper files, so a changed helper file reloads `play` with no restart. The page server reloads a changed view module and its importers.
 - A failed reload sets `reloadError` of the part `update`. The run controls show it (`workbench/run-controls`, "The controls show a failed reload"). The Problems panel does not show it. The loader names only the code file (`scripts/src/read-sources.ts`), not the helper file at fault.
-- The change `2148-edit-part-of-code` (in work) adds `editScript` and `editView` to `write-code.ts` and to the tool list. This change adds its own module and touches `write-code.ts` only to move shared functions.
+- The change `2148-edit-part-of-code` (PR 2168) adds `editScript` and `editView` to `write-code.ts`, the tool list, the guide, the prompt, and `src/tools/write-code-test-support.ts`. PR 2168 merges first. Apply this change after PR 2168 merges: rebase the plan on `main` and run `read-pack.mjs` for each task again before the apply. This change adds its own modules and touches `write-code.ts` only to move shared functions.
 
 ## Goals / Non-Goals
 
@@ -77,7 +77,7 @@ The checks run one after another in the queue of the checker. A check that a lim
 
 ### D7: The load error names the helper file at fault
 
-In `readScriptSources` (`scripts/src/read-sources.ts`), when the import of a code file fails, a new function `faultPlace(folder, error)` reads `error.stack`. It takes the first place that is an absolute path or a `file://` URL in the folder, with a line, not in `node_modules`, and not the code file. For a syntax error, Node.js puts `<path>:<line>` in the first line of the stack. For a thrown error, the place is `at file://<path>:<line>:<column>`. With a place, the text is `<code file>: the code file cannot be loaded: <relative file>:<line>: <text>`. The relative file uses `/`. With no place, the text does not change.
+In `readScriptSources` (`scripts/src/read-sources.ts`), when the import of a code file fails, a new function `faultPlace(folder, codeFile, error)` reads `error.stack`. It takes the first place that is an absolute path or a `file://` URL in the folder, with a line, not in `node_modules`, and not the code file. For a syntax error, Node.js puts `<path>:<line>` in the first line of the stack. For a thrown error, the place is `at file://<path>:<line>:<column>`. With a place, the text is `<code file>: the code file cannot be loaded: <relative file>:<line>: <text>`. The relative file uses `/`. With no place, the text does not change.
 
 A helper file that is missing gives the Node.js error `ERR_MODULE_NOT_FOUND`, whose message names the missing path. No place is added, and the row names the code file (D8).
 
@@ -202,6 +202,8 @@ Error | <message above> | rules.ts | 4
 | `@thrashplay/wishem-workbench-app`     | private              | minor | D8: the Problems row of a failed reload; its tool server serves the new tools.                                                         |
 | `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the agent and the page, so it serves the new tools and the row.                                                               |
 
+The READMEs and the architecture text change in the task of each part: `agent/README.md` (a section "The helper tools", and the code checker), `docs/architecture/README.md` (the tools that read and write code name `readHelper`, `writeHelper`, `removeHelper`, and the helper list of `query`), `scripts/README.md` (the load error form with `<helper file>:<line>:`), and `workbench-app/README.md` (the failed-reload row and `reload-problems.ts` in the Problems sources).
+
 Changesets: `2147-01-agent-helper-tools.md` (agent minor, workbench-app patch, workbench-archive patch), `2147-02-load-error-helper.md` (scripts patch), `2147-03-reload-problem-row.md` (workbench-app minor, workbench-archive patch).
 
 ## UI
@@ -212,11 +214,11 @@ The Problems panel gets a new row source, not a new component. The row uses the 
 
 - Write each test first and show its failing run in the report, before the code.
 - A check test of a helper file is in the new file `src/check/helper-cases.test.ts`. It copies the setup of `src/check/script-cases.test.ts` and `view-cases.test.ts` (one checker for the file, `afterAll` close).
-- A tool test is in the new file `src/tools/helper-tools.test.ts`. It uses `rig` and `Setup` (with `holdBeforeSubmit`) of `src/tools/write-code.test.ts`. Move each of them that both files need to `src/tools/write-code-test-support.ts` (create it, or use it when #2148 merged it first). Do not copy a helper. A test reads the result and the files of the part, not internal calls.
+- A tool test is in the new file `src/tools/helper-tools.test.ts`. It uses `rig` and `Setup` (with `holdBeforeSubmit`) of `src/tools/write-code.test.ts`. Move each of them that both files need to `src/tools/write-code-test-support.ts` (the file exists after #2148). Do not copy a helper. A test reads the result and the files of the part, not internal calls.
 - A test of `importersOf` and `reachingCodeFiles` needs no checker.
 - The test of the tool list is the test `names the … tools, with their annotations` of `src/tool-server.test.ts`.
 - The end-to-end tests copy the pattern of `workbench-app/src/start.write-tools.test.ts` (the start script, an MCP client, each wait with its own limit through `within`).
-- No test uses Playwright. The view reload of a helper file is tested at the page server, with no browser (Task 7).
+- No vitest test uses Playwright. The view reload of a helper file is tested at the page server, with no browser, through the HMR socket harness of `start.project-views.test.ts` (Task 7). The style guide accessibility tests of Task 6.3 are a UI test run (`test:ui`): the implementer runs them only when its brief gives a UI test run, else CI gives the result.
 
 ## The test guide
 
@@ -227,8 +229,9 @@ The expected results are the results after the change. Each step uses the reposi
 3. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tool-server.test.ts -t "names the"`. Result: the list has `readHelper`, `writeHelper`, and `removeHelper`.
 4. Run `pnpm --filter @thrashplay/wishem-scripts exec vitest run src/node.test.ts -t "helper"`. Result: the load errors name `rules.ts:1` and `rules.ts:2`.
 5. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/tools/reload-problems.test.ts`. Result: each test passes.
-6. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.helper-tools.test.ts`. Result: `play` adds 10 at each tick after the write of `rules.ts`, and a hand edit of `rules.ts` gives the Problems row.
-7. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/runner/undo.test.ts -t "helper" src/system-prompt.test.ts src/guide-check.test.ts src/guide-examples.test.ts`. Result: each test passes.
+6. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.helper-tools.test.ts`. Result: `play` adds 10 at each tick after the write of `rules.ts`, a hand edit of `rules.ts` gives the Problems row, and the page server sends an `update` message for `Count.tsx` after the write of `views/picture.tsx`.
+7. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/runner/undo.test.ts -t "helper"`. Result: the scripted wish test passes.
+8. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/guide-topics.test.ts src/guide-examples.test.ts src/system-prompt.test.ts`. Result: each test passes, with the tests of the section "Helper files" and of the three prompt lines.
 
 Tests that start a checker or a workbench follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure. Expected time: about 2 s for one check, and about 1 s for the start of the workbench. A `writeHelper` test with two importers runs three checks. Run each new test file 5 times: 3 plain, 2 under load.
 
@@ -236,7 +239,7 @@ Tests that start a checker or a workbench follow the margin rule: each limit is 
 
 - [Many scripts import one helper file] → `writeHelper` runs one check for each. The checks reuse the old program of the session, so each later check is faster. The guide asks for small helper files.
 - [The stack form of Node.js changes] → `faultPlace` gives no place, and the error names the code file as now. The test of step 4 finds the change on an upgrade.
-- [#2148 and this change both edit `write-code.ts`, `mcp.ts`, the tool-list test, and the prompt] → The second change to merge rebases. Shared test helpers go in one file (`write-code-test-support.ts`).
+- [#2148 and this change both edit `write-code.ts`, `mcp.ts`, the tool-list test, and the prompt] → PR 2168 merges first; this change rebases on it before the apply. `editScript` and `editView` also use `code-refusals.ts`, with no change of text. Shared test helpers go in one file (`write-code-test-support.ts`).
 - [The row and the run-controls line show the same reload error] → Two places for one fault. The panel row gives the file and the line; the controls line tells that the construct runs the earlier code. Both go together.
 
 ## Migration Plan
