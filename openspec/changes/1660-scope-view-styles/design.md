@@ -17,7 +17,7 @@ See proposal.md "Why". The page of the workbench is one document. `StageFrame` (
 - The workbench scope is `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`. The limit is each child of the picture, so the picture element keeps its classes and the content of the views is out of scope.
 - In a `@scope` rule, a plain selector matches only the descendants of the scope root. It does not match the scope root itself. Only `:scope` matches the scope root. The probe of Task 1 checks this in the browser.
 - The root rules of the workbench CSS (the theme variables on `:root`, the `html` rule of the base layer) use `:scope` for the root. In the workbench text path, each selector of a list that is exactly `:root` becomes `:root:scope`, and each selector that is exactly `html` becomes `html:scope`. These match only the document root, not an island root. The other selectors do not change.
-- A workbench island is an element in the picture with the attribute `data-stage-workbench`. The island is a scope root, and the limit is its ancestor, so the descendants of the island are in the workbench scope. The island root itself matches no class of the workbench. `ViewError` has an outer `div` with `data-stage-workbench` and no class, and an inner `div` with its classes (`mx-4 my-2`). Thus the error state of a view keeps the look of the workbench.
+- A workbench island is an element in the picture with the attribute `data-stage-workbench`. The island is a scope root, and the limit is its ancestor, so the root scope does not reach the island, so the descendants of the island are in the workbench scope. The island root itself matches no class of the workbench. `ViewError` has an outer `div` with `data-stage-workbench` and no class, and an inner `div` with its classes (`mx-4 my-2`). Thus the error state of a view keeps the look of the workbench.
 - The view scope is `@scope ([data-stage-picture] > *)`. Each child of the picture is a scope root. The child of the picture is the wrapper `<div style="display: contents">` of `renderer-react` (`Renderer.tsx`), one for each view. A plain selector of a view, for example `div { … }`, matches the elements in the wrapper, but not the wrapper and not the picture element. `:scope` of a view matches its wrapper. `body`, `html`, and `:root` of a view match nothing.
 - The scope adds no specificity, and each rule of one side has the same scope root, so the order of the rules in each side does not change.
 
@@ -175,13 +175,9 @@ The changeset of each task names `@thrashplay/wishem-workbench-app` (patch).
 
 ## The test guide
 
-### Step 1: the text path
+1. **The text path.** `pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`.
 
-`pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`.
-
-### Step 2: the views of the issue in the browser
-
-In the guide of the milestone, after "The limits of the closed area": a section "The styles of a view". It uses the folder and the start command of "The stage is a closed area" and writes these views over `Count`. After each one, the step gives the result after the change:
+2. **The views of the issue in the browser.** In the guide of the milestone, after "The limits of the closed area": a section "The styles of a view". It uses the folder and the start command of "The stage is a closed area" and writes these views over `Count`. After each one, the step gives the result after the change:
 
 - The `button { background: red; font-size: 40px }` rule with a button. Result after the change: the button of the view is red with a 40 px font. The buttons of the run controls do not change.
 - The `body { overflow: hidden }` rule. Result after the change: the page keeps its scroll bar and scrolls.
@@ -191,9 +187,7 @@ In the guide of the milestone, after "The limits of the closed area": a section 
 - A `background-image` rule and an `img` element with an image of the sample product. Result after the change: the picture shows both images.
 - A CSS file `look.css` with `button { background: red }`. Result after the change: only the buttons of the views are red.
 
-### Step 3: the same steps as a program
-
-`pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit` passes.
+3. **The same steps as a program.** `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit` passes.
 
 ## Risks / Trade-offs
 

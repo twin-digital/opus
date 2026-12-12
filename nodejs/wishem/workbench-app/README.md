@@ -44,6 +44,10 @@ A project view imports the components from `@thrashplay/wishem-ui`. The page ser
 
 The CSS of the page holds each class that a project view uses. With a project folder, `projectStylesPlugin` adds `@source "<real path of the folder>"` to `theme.css`, also for a git-ignored folder or a folder outside the workspace. A saved view updates the CSS with no reload. A view file that is added or removed drops the module of `theme.css` and reloads the page.
 
+The plugin `wishem-view-scope` puts each CSS file of the product views folder in the view scope, so that its rules apply only to the picture.
+
+The plugin `wishem-stage-scope` (`vite.config.d/55-stage-scope.js`) puts the CSS of `theme.css` in the workbench scope, so that it does not apply to the content of the picture. The picture element has the attribute `data-stage-picture`. A workbench island in the picture, such as the error state of a view, has the attribute `data-stage-workbench`.
+
 For example: `pnpm --filter @thrashplay/wishem-workbench-app start --model ./my-model --port 0`. A relative `--model` or `--product` path starts from the folder where you run the command, not from the package folder.
 
 With `--product`, the script mounts the model of that folder as the store `product` of the construct. It prints `wishem: product <absolute path>` after the model line. The page shows the part `product` in the product panel (see "The product panel"). To start the workbench with the sample product, from the root of the repository:

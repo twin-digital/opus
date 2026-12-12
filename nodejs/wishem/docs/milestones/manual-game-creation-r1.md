@@ -84,15 +84,148 @@ Stop the workbench with Ctrl+C.
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
    ```
 
-   Result: not run: UI run. The project `stage-fit` also runs `tests/layout.guide.spec.ts`, so the number of tests is larger than 8.
+   Result: `33 passed`. The 3 screenshot tests do not run. A run with the variable `CI` runs the 3 screenshot tests too and gives `36 passed`.
+
+   Run on the branch: `33 passed` (5 runs of the project: 3 plain, 2 under load).
 
 ## The limits of the closed area
 
 - An element that a view puts outside its own tree is not in the stage, for example with `createPortal` to `document.body`.
 - A modal `dialog`, a `popover`, and a full screen element show above the page.
-- The global CSS of a view, for example a `style` element, can change the workbench.
+- The styles that the stage does not scope (see "The styles of a view"): a `link` style sheet, the style rules of a sheet that `@import` loads, a `style` element that React puts in the `head` (`precedence` and `href`), a `style` element outside the picture (for example through `createPortal`), and a global at-rule in an `@media` or `@supports` block. An inline `style` attribute applies only to its element.
+- The global at-rules of a view keep their names for the whole page. A `@keyframes` rule with a name that the workbench uses, for example `spin`, changes that animation of the workbench.
 - An element left of or above the origin is clipped, and the stage does not scroll to it.
 - The units `vw` and `vh` give the size of the window, not of the stage.
+
+## The styles of a view
+
+The rules of a `style` element of a view, and of a CSS file in the folder of the product views, apply only to the picture. The rules of the workbench do not apply to the picture. Use the folders `$D` and the start command of "The stage is a closed area" (steps 1 and 2). Write each view in `$D/views/Count.tsx`. The workbench shows the new view when you save it. Press **Run** before each step.
+
+1. Write a view with a rule for each button:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'button { background: red; font-size: 40px }'}</style>
+       <button>View button</button>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the button of the view is red with a 40 px font. The buttons of the run controls do not change.
+
+   Run on the branch: the test `a rule for each button applies to the buttons of the view only` of `tests/stage-styles.guide.spec.ts` passed.
+
+2. Write a view with a rule for the body:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'body { overflow: hidden }'}</style>
+       Body rule
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the page keeps its scroll bar and scrolls. No control of the workbench changes its look.
+
+   Run on the branch: the test `a rule for the body keeps the scroll of the page` of `tests/stage-styles.guide.spec.ts` passed.
+
+3. Write a view with a rule for a class name of the workbench:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'.text-fg { color: red }'}</style>
+       <span className='text-fg'>Red text</span>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the element of the view is red. The text of the workbench keeps its color.
+
+   Run on the branch: the test `a class name of a view does not change the workbench` of `tests/stage-styles.guide.spec.ts` passed.
+
+4. Write a view with an element of the class `bg-accent` and no rule of its own:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => <span className='bg-accent'>No background</span>
+   export default Count
+   EOF
+   ```
+
+   Result: the element has no background color.
+
+   Run on the branch: the test `a class name of the workbench in a view gives no background color` of `tests/stage-styles.guide.spec.ts` passed.
+
+5. Copy a font file, and write a view with a `@font-face` rule and a rule that uses it:
+
+   ```bash
+   cp nodejs/wishem/ui/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2 "$D/views/mono.woff2"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import mono from './mono.woff2'
+   const css = `@font-face { font-family: 'ViewMono'; src: url(${mono}) } .vm { font-family: 'ViewMono' }`
+   const Count = () => (
+     <div>
+       <style>{css}</style>
+       <span className='vm'>The font of the view</span>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the text of the view shows in that font.
+
+   Run on the branch: the test `a font of a view stays global` of `tests/stage-styles.guide.spec.ts` passed.
+
+6. Copy an image, and write a view with a `background-image` rule and an `img` element:
+
+   ```bash
+   cp nodejs/wishem/workbench-app/tests/fixtures/bytes/product/assets/ring.png "$D/views/ring.png"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import ring from './ring.png'
+   const Count = () => (
+     <div>
+       <style>{`.pic { display: block; width: 64px; height: 64px; background-image: url(${ring}) }`}</style>
+       <span className='pic' />
+       <img src={ring} alt='Ring' />
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the picture shows both images.
+
+   Run on the branch: the test `the images of a view show` of `tests/stage-styles.guide.spec.ts` passed.
+
+7. Write a CSS file and a view that imports it:
+
+   ```bash
+   echo 'button { background: red }' > "$D/views/look.css"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import './look.css'
+   const Count = () => <button>View button</button>
+   export default Count
+   EOF
+   ```
+
+   Result: only the buttons of the views are red. The buttons of the run controls do not change.
+
+   Run on the branch: the test `a CSS file of a view applies to the buttons of the views only` of `tests/stage-styles.guide.spec.ts` passed.
+
+Stop the workbench with Ctrl+C. The step "The same steps as a program" (step 6 of "The stage is a closed area") runs these views as a program.
 
 ## The problems panel
 
@@ -364,7 +497,7 @@ The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/image-types/`.
 
 ## The layout of the page
 
-The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below is not run: UI run. A later run of the project `stage-fit` gives the real results.
+The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below names the test of the project `stage-fit` that does the same step. All of them passed in the run on the branch (`33 passed`).
 
 Start the e2e server on a free port, and open it in a window of 1440 by 900 pixels.
 
@@ -372,24 +505,24 @@ Start the e2e server on a free port, and open it in a window of 1440 by 900 pixe
 pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-fit --port 4798
 ```
 
-8. Type `abc` in the prompt box. Press `Fold dock`. Result: not run: UI run. Expected: the dock is one line with `Wishes` and `Problems`, the button is `Open dock`, no panel of the dock shows, and the main area is higher.
-9. Click the tab `Wishes`. Result: not run: UI run. Expected: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
-10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then drag it down by 2000 pixels. Then double click it. Result: not run: UI run. Expected: the dock is 100 pixels higher, then 630 pixels high, then 256 pixels high with the full prompt box in view, then back to its first height.
-11. Focus `Dock height` with Tab, and press ArrowUp. Result: not run: UI run. Expected: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
-12. Set `Dock height` to 300 (drag), set `Panel width` to 500 (drag), fold `Packages`, fold `Settings`, press `Larger stage`, and fold the dock. Reload the page. Result: not run: UI run. Expected: the dock is folded, `Larger stage` is pressed, the dock is 300 pixels high after `Open dock`, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded.
-13. Open the page in a window of 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: not run: UI run. Expected: the run area is 400 pixels wider, and the stage factor grows.
-14. Press End on `Panel width`, then Home. Result: not run: UI run. Expected: the left column is the width of `main` less 360 pixels, then 320 pixels.
-15. From the last control of the left column, press Tab. Press ArrowRight. Press Tab. Result: not run: UI run. Expected: the focus is on `Panel width`, `aria-valuenow` grows by 16, and the focus goes to `Larger stage`.
-16. Select an entity. Press `Larger stage`. Fold the dock. Result: not run: UI run. Expected: the left column is hidden, `aria-pressed` is true, the run area is as wide as `main`, and the stage shows the view at the factor 1 and does not scroll.
-17. Press `Larger stage` again. Result: not run: UI run. Expected: the left column shows with the same entity selected.
-18. Set the window to 1024 by 700 pixels. Result: not run: UI run. Expected: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
-19. At 1024 by 700 pixels with the dock folded and an entity selected, scroll the main area to the entity list. Result: not run: UI run. Expected: the entity list and the inspector take at least 400 pixels of the viewport together.
+8. Type `abc` in the prompt box. Press `Fold dock`. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: the dock is one line with `Wishes` and `Problems`, the button is `Open dock`, no panel of the dock shows, and the main area is higher.
+9. Click the tab `Wishes`. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
+10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then drag it down by 2000 pixels. Then double click it. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: the dock is 100 pixels higher, then 630 pixels high, then 256 pixels high with the full prompt box in view, then back to its first height.
+11. Focus `Dock height` with Tab, and press ArrowUp. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
+12. Set `Dock height` to 300 (drag), set `Panel width` to 500 (drag), fold `Packages`, fold `Settings`, press `Larger stage`, and fold the dock. Reload the page. Result: the test `step 2: the layout survives a reload` of `tests/layout.guide.spec.ts` passed. Expected: the dock is folded, `Larger stage` is pressed, the dock is 300 pixels high after `Open dock`, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded.
+13. Open the page in a window of 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the run area is 400 pixels wider, and the stage factor grows.
+14. Press End on `Panel width`, then Home. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the left column is the width of `main` less 360 pixels, then 320 pixels.
+15. From the last control of the left column, press Tab. Press ArrowRight. Press Tab. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the focus is on `Panel width`, `aria-valuenow` grows by 16, and the focus goes to `Larger stage`.
+16. Select an entity. Press `Larger stage`. Fold the dock. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the left column is hidden, `aria-pressed` is true, the run area is as wide as `main`, and the stage shows the view at the factor 1 and does not scroll.
+17. Press `Larger stage` again. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the left column shows with the same entity selected.
+18. Set the window to 1024 by 700 pixels. Result: the test `step 4: the entity list and the inspector have room at 1024 by 700 with the dock folded` of `tests/layout.guide.spec.ts` passed. Expected: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
+19. At 1024 by 700 pixels with the dock folded and an entity selected, scroll the main area to the entity list. Result: the test `step 4: the entity list and the inspector have room at 1024 by 700 with the dock folded` of `tests/layout.guide.spec.ts` passed. Expected: the entity list and the inspector take at least 400 pixels of the viewport together.
 
 Stop the server with Ctrl+C.
 
 ### The page at the sizes of the review
 
-20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: not run: UI run. The 12 baselines are in `tests/__screenshots__`.
+20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: the 12 tests `step 4: the page at <width> by <height> with the dock <open|folded> in <light|dark> mode` of `tests/layout.guide.spec.ts` passed. A local run compares no screenshot; the run of CI compares the 12 baselines in `tests/__screenshots__`.
 
 ### The layout as a program
 
@@ -399,7 +532,7 @@ Stop the server with Ctrl+C.
     pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
     ```
 
-    Result: not run: UI run.
+    Result: `33 passed` in 5 runs (3 plain, 2 under load).
 
 ## The stage takes the keys with no input map
 
