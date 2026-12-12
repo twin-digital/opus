@@ -86,3 +86,37 @@ export const outgoingCounts = (status, limits) => {
   const held = capacity(limits, status.claims)
   return { implementation: held.implementation.held, fable: held.fable.held, total: held.total.held }
 }
+
+export const DRAIN_CARD_FILE = join(import.meta.dirname, 'drain-card.md')
+
+const MAIL_FORM = [
+  'Handover mail: one line each, in the body of `mail.mjs send --from outgoing --to lead --kind handover`:',
+  'Agent: <role> <id> #<issue>',
+  'Result: <what the agent did>',
+  'Report: <path of the report>',
+  'Change: <branch, pull request>',
+  'Next: <the next step>',
+].join('\n')
+
+/** Returns the text of the drain card, with the path of this folder in place of `<flow-scripts>`. */
+export const drainCard = () => readFileSync(DRAIN_CARD_FILE, 'utf8').replaceAll('<flow-scripts>', import.meta.dirname)
+
+/**
+ * Returns `{ mode, text }` for the SessionStart of `input` (`session_id`, `source`): `outgoing` (the card), `dead` (a resume of the
+ * drain session), `new` (a line with the owned issues for another session), or `none` (empty text). `deps` goes to `drainStatus`.
+ */
+export const drainResume = (input, deps = {}) => {
+  const status = drainStatus(deps)
+  if (!status) return { mode: 'none', text: '' }
+  if (input?.session_id === status.drain.session) {
+    if (input.source === 'resume')
+      return { mode: 'dead', text: `Your agents are dead. Send one handover mail. Stop.\n${MAIL_FORM}` }
+    return applies(status) ? { mode: 'outgoing', text: drainCard() } : { mode: 'none', text: '' }
+  }
+  if (!applies(status)) return { mode: 'none', text: '' }
+  const issues = ownedIssues(status).map((issue) => `#${issue}`)
+  return {
+    mode: 'new',
+    text: `DRAIN: the outgoing lead owns ${issues.join(', ')}. Do not dispatch for them and do not remove their worktrees.`,
+  }
+}

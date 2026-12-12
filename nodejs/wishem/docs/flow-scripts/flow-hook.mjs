@@ -52,7 +52,6 @@ const TOOLS = ['Agent', 'Task']
 const WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']
 const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2' }
 const PROC = process.env.WISHEM_PROC_DIR ?? '/proc'
-const DRAIN_CARD = join(import.meta.dirname, 'drain-card.md')
 
 const answer = (fields) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...fields } })
 const deny = (reason, what = 'dispatch') =>
@@ -284,7 +283,7 @@ const gateOf = (input) => {
  */
 const drainRule = async (input, call) => {
   try {
-    const { applies, drainStatus } = await import('./drain-status.mjs')
+    const { applies, DRAIN_CARD_FILE, drainStatus } = await import('./drain-status.mjs')
     const status = drainStatus({ proc: PROC })
     if (!applies(status)) return null
     const session = typeof input.session_id === 'string' ? input.session_id : undefined
@@ -292,7 +291,7 @@ const drainRule = async (input, call) => {
       if (input.agent_id !== undefined) return null
       return refuse(
         'correct',
-        `drain: this session (${session}) is the outgoing lead. It starts no agent. Follow the drain card: ${DRAIN_CARD}.`,
+        `drain: this session (${session}) is the outgoing lead. It starts no agent. Follow the drain card: ${DRAIN_CARD_FILE}.`,
       )
     }
     const issue =

@@ -15,3 +15,9 @@ T4-M1 | M | report gives a summary of the five runs only | deferred | follow-up,
 T4-M2 | M | drainRule reads claims itself, not through ownedIssues | deferred | follow-up, logged by the reviewer
 T5-M1 | M | no test of the past-limit state for the counts | deferred | follow-up, logged by the reviewer
 T5-M2 | M | the drain line says added when no count option is given | deferred | follow-up, logged by the reviewer
+T6-M1 | M | flow-hook points the drain session at the raw card with the placeholder | deferred | follow-up, logged by the reviewer
+T6-M2 | M | lead-slot-hook test leaves a folder under a cwd-relative path | deferred | follow-up, logged by the reviewer
+T7-I1 | I | mail rule misses forms that read mail as lead | fixed | fixer widened the rule; re-review clean
+T7-M1 | M | cat lead.md 2>&1 is refused as a write | deferred | follow-up, logged by the reviewer
+T7-M2 | M | no test of past-limit and done states | deferred | follow-up, logged by the reviewer
+T7-M3 | M | mail rule refuses a send that quotes the read command | deferred | follow-up, logged by the re-reviewer

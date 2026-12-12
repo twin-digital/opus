@@ -1,6 +1,6 @@
 // Usage: node --test drain-status.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
@@ -176,6 +176,76 @@ test('a bad drain file throws', () => {
   writeFileSync(lib.DRAIN_FILE, '{nope')
   assert.throws(() => get(procDir()))
   lib.writeDrain(null)
+})
+
+// --- drainResume (D7) ---
+const resume = (proc, input) => status.drainResume(input, { now: NOW, proc, claims: [], facts: () => ({}) })
+
+test('drainResume: the drain session, not a resume, with an applying drain, gets the card', () => {
+  const proc = setup()
+  for (const source of ['compact', 'startup', 'clear']) {
+    const out = resume(proc, { session_id: 'S1', source })
+    assert.equal(out.mode, 'outgoing')
+    assert.equal(out.text, status.drainCard())
+  }
+  assert.match(status.drainCard(), /control\.mjs/)
+  assert.doesNotMatch(status.drainCard(), /<flow-scripts>/)
+})
+
+test('drainResume: the drain session after a resume gets the dead text and the mail form', () => {
+  const proc = setup()
+  const out = resume(proc, { session_id: 'S1', source: 'resume' })
+  assert.equal(out.mode, 'dead')
+  assert.ok(out.text.startsWith('Your agents are dead. Send one handover mail. Stop.'))
+  for (const line of ['Agent:', 'Result:', 'Report:', 'Change:', 'Next:']) assert.ok(out.text.includes(line))
+})
+
+test('drainResume: a different session gets one line with the owned issues', () => {
+  const proc = setup()
+  const out = status.drainResume(
+    { session_id: 'S2', source: 'startup' },
+    { now: NOW, proc, claims: [claim({ issue: 7 }), claim({ id: 'a2', issue: 9 })], facts: () => ({}) },
+  )
+  assert.deepEqual(out, {
+    mode: 'new',
+    text: 'DRAIN: the outgoing lead owns #7, #9. Do not dispatch for them and do not remove their worktrees.',
+  })
+})
+
+test('drainResume: none with no drain, or when the drain does not apply', () => {
+  lib.writeDrain(null)
+  assert.deepEqual(resume(procDir(), { session_id: 'S1', source: 'compact' }), { mode: 'none', text: '' })
+  const dead = setup({ alive: false })
+  assert.equal(resume(dead, { session_id: 'S1', source: 'compact' }).mode, 'none')
+  assert.equal(resume(dead, { session_id: 'S2', source: 'startup' }).mode, 'none')
+  const done = setup({ idleMin: 25 })
+  assert.equal(resume(done, { session_id: 'S2', source: 'startup' }).mode, 'none')
+})
+
+test('drain-card.md is at most 2 KB and names each item of D7', () => {
+  const card = readFileSync(status.DRAIN_CARD_FILE, 'utf8')
+  assert.ok(Buffer.byteLength(card) <= 2048)
+  const items = [
+    /start no agent/i,
+    /do not read or ack mail to `lead`/i,
+    /no due item/i,
+    /do not write the lead sheet/i,
+    /no `land\.mjs`/,
+    /no `dispatch-check\.mjs`/,
+    /delete the heartbeat cron/i,
+    /30 minutes/,
+    /<flow-scripts>\/control\.mjs drain status/,
+    /one `handover` mail/,
+    /take no next step/i,
+    /Result: drain done/,
+    /notice to the concierge/i,
+    /`past-limit`/,
+    /stop no agent/i,
+    /STOP NOW/,
+    /Result: stopped/,
+    /Agent:.*\n.*Result:.*\n.*Report:.*\n.*Change:.*\n.*Next:/,
+  ]
+  for (const item of items) assert.match(card, item)
 })
 
 test('cleanup', () => rmSync(state, { recursive: true, force: true }))
