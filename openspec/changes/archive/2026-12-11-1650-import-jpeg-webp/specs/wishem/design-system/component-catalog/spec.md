@@ -26,7 +26,7 @@ The button `Import images` SHALL be the maker variant, as an action of the desig
 
 ### Requirement: The long asset list with a keyboard and a screen reader
 
-The button of the long asset list SHALL be a native button with `aria-expanded` (`false` for the last 8, `true` for all) and `aria-controls` that names the list. Its accessible name SHALL be its text and the word `assets`, for example `Show all 20 assets`. The list SHALL have the count text as its description. After an activation, the focus SHALL stay on the button. An item SHALL get no focus.
+The button of the long asset list SHALL be a native button with `aria-expanded` (`false` for the last 8, `true` for all) and `aria-controls` that names the list. Its accessible name SHALL be its text and the word `assets`, for example `Show all 20 assets`. The list SHALL have the count text as its description. After an activation, the focus SHALL stay on the button. The list SHALL be one stop of the Tab order (see "The asset list with a keyboard").
 
 #### Scenario: Activation with the keyboard
 
@@ -35,5 +35,5 @@ The button of the long asset list SHALL be a native button with `aria-expanded` 
 
 #### Scenario: The Tab order of the section
 
-- **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets and no import result
-- **THEN** the focus goes to `Import images`, then to the button of the long list, and to no item
+- **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets, no selected asset, and no import result
+- **THEN** the focus goes to `Import images`, then to the button of the long list, then to the first shown option, and then out of the section

@@ -145,7 +145,7 @@ test('steps 1 to 8: the product panel shows the names of entities and of assets'
 
     // Step 3: an imported picture has the stem of its file as its label, with no reload.
     const chooser = page.waitForEvent('filechooser', { timeout: WAIT })
-    await page.getByRole('button', { name: 'Import PNG' }).click({ timeout: WAIT })
+    await page.getByRole('button', { name: 'Import images' }).click({ timeout: WAIT })
     await (await chooser).setFiles(drop, { timeout: WAIT })
     const result = assets(page).locator('[role="status"] li')
     await expect(result).toContainText('Gold Ring.png')
