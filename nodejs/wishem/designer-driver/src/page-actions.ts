@@ -31,6 +31,10 @@ export interface ReplyInput {
    * The text of the last wish of the session, or `undefined`.
    */
   text: string | undefined
+  /**
+   * The time (ISO) at which the session sent that wish, or `undefined`.
+   */
+  sentAt?: string | undefined
   reply: string
   /**
    * The seconds of work: the wait without the time that a question waited for the person.
@@ -56,6 +60,7 @@ export const replyResult = (input: ReplyInput): { result: CallResult; line: Wish
   line: {
     at: input.now.toISOString(),
     text: input.text ?? '',
+    ...(input.sentAt === undefined ? {} : { wishAt: input.sentAt }),
     seconds: input.seconds,
     waitedSeconds: input.waitedSeconds,
     timedOut: input.timedOut,
@@ -152,6 +157,7 @@ const readReply = async (page: Page): Promise<string> => {
  */
 export const createActions = (project: string): PageActions => {
   let lastWish: string | undefined
+  let lastWishAt: string | undefined
 
   const wish = async (page: Page, body: object): Promise<CallResult> => {
     const wishText = text(body, 'text')
@@ -168,6 +174,7 @@ export const createActions = (project: string): PageActions => {
     await box.fill(wishText, { timeout: LOCATOR_MS })
     await box.press('Enter', { timeout: LOCATOR_MS })
     lastWish = wishText
+    lastWishAt = new Date().toISOString()
     const started = page
       .waitForFunction(
         ({ dockSelector, turnsBefore }) => {
@@ -228,6 +235,7 @@ export const createActions = (project: string): PageActions => {
     const seconds = Math.max(0, Math.round((Date.now() - begin) / 1000) - waitedSeconds)
     const { result, line } = replyResult({
       text: lastWish,
+      sentAt: lastWishAt,
       reply,
       seconds,
       waitedSeconds,
