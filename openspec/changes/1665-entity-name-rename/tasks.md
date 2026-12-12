@@ -57,9 +57,9 @@ Read: design.md D3, D7; spec `wishem/workbench/product-panel` requirement "The n
 Files: `workbench-app`: `src/components/entity-name.ts` (remove `entityName`), `src/components/entity-name.test.ts`, `src/components/ProductPanel.tsx`, `src/components/ProductPanel.test.tsx`, `src/components/component-field.ts`, `src/components/removal.ts`, and their tests, `README.md` (the line on the names); `.changeset/1665-08-workbench-app-entity-texts.md`
 Interfaces: consumes `entityNames` of `core` (Task 1).
 
-- [ ] 5.1 Write the tests first: in `ProductPanel.test.tsx` the scenario "Two coins with no name" (the list, the inspector heading, the options of a `reference` field, the items of a `reference-list` field); in the tests of `component-field.ts` the owner text `Coin 2 · <short ID>`; in the tests of `removal.ts` the holder text with the number. Show the failing run.
-- [ ] 5.2 Write D7: one `entityNames` map for each render of `ProductPanel`, and the map in `component-field.ts` and `removal.ts`. Remove `entityName`. Verify that `grep -rn "entityName(" nodejs/wishem/workbench-app/src` finds no caller.
-- [ ] 5.3 Update the README. Add the changeset (minor of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app`, each in a slot.
+- [x] 5.1 Write the tests first: in `ProductPanel.test.tsx` the scenario "Two coins with no name" (the list, the inspector heading, the options of a `reference` field, the items of a `reference-list` field); in the tests of `component-field.ts` the owner text `Coin 2 · <short ID>`; in the tests of `removal.ts` the holder text with the number. Show the failing run.
+- [x] 5.2 Write D7: one `entityNames` map for each render of `ProductPanel`, and the map in `component-field.ts` and `removal.ts`. Remove `entityName`. Verify that `grep -rn "entityName(" nodejs/wishem/workbench-app/src` finds no caller.
+- [x] 5.3 Update the README. Add the changeset (minor of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app`, each in a slot.
 
 ## Task 6: The rename of an entity row
 

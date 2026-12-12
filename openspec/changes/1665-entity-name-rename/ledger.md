@@ -5,3 +5,4 @@
 - T3 done: agent query name and setEntityName tool; T3-M1 deferred.
 - T4 done: cli.entity-name.guide.test.ts and test guide section; T4-I1 escalated (design.md step 6 says Counter/Counter 2 after clearing; spec gives "Counter, Name"/"Counter"); Task 6 fixes design.md, guide step, structure.guide.spec.ts.
 - Tasks 5 to 7 wait for #1654 and PR #2001 (both open). Merge main before task 5.
+- T5 done: entityNames in ProductPanel, component-field, removal; T5-M1 deferred. #2001 merged. Task 6 blocked: PR 2260 (#1654, EntityList keys) still open; EntityList.tsx on main lacks the keys of #1654. Merge main and report before Task 6.
