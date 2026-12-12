@@ -194,7 +194,7 @@ describe('readModelFolder', () => {
   it('names a line number of two digits', async () => {
     await write('state.json', `{${'\n'.repeat(11)}x}`)
     const result = await readModelFolder(folder)
-    expect(result.problems[0]?.message).toBe('the text is not valid JSON (line 12)')
+    expect(result.problems[0]).toMatchObject({ message: 'the text is not valid JSON', line: 12, column: 1 })
   })
 
   it('names no line for an empty file', async () => {
@@ -206,7 +206,7 @@ describe('readModelFolder', () => {
   it('names the line of the error in text that is not valid JSON', async () => {
     await write('state.json', '{\n"entities": [],\n  x}')
     const result = await readModelFolder(folder)
-    expect(result.problems[0]?.message).toBe('the text is not valid JSON (line 3)')
+    expect(result.problems[0]).toMatchObject({ message: 'the text is not valid JSON', line: 3, column: 3 })
   })
 
   it('names the second definition file for a problem in the second definition', async () => {

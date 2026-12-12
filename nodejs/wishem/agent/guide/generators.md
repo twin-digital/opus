@@ -25,7 +25,7 @@ Push:
 - The field `target` is a `component` field. It points at the component of the next step.
 - The generator pushes a list of items into `images` of `target` with `through`. An item holds the hash, the candidate, and the notes.
 - A select step takes one image of the list and pushes it into an asset of the product. It adds that asset with `product: true` when it has none.
-- The rule of the push of one image: The push writes the bytes and each other field of the image component of the result that the target component also has, with the same name and type.
+- The rule of the push of one image: The push writes the bytes and each other field of the image component of the result that the target component also has, with the same name and type. A shared field that the image component does not give is cleared.
 - An item of a list holds only the hash, so the push of a list writes only the items. A select step reads the image component of the candidate of its item, and pushes the other fields.
 - The product does not refer to the generator.
 
@@ -429,7 +429,7 @@ The script of `Latest` is a task on `changed`. It runs when `images` or `target`
 - With a `target`, it only writes through it.
 - It writes the image of the item. It also writes each shared field of the image component of the candidate of the item.
 
-The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds each of these names other than `bytes`. Put a name in `PUSHED` only when the target accepts each value of the candidate field: the type is `string`, `number`, `boolean`, or `bytes`, and for `bytes` the `accept` of the field of the product covers each media type in the `accept` of the field of the candidate. Do not push a field of a different type. The store refuses the whole task result for one value that the target does not accept. The step always pushes `bytes`, with the image of the item. Add each name of `PUSHED` to `Refs`, with the type of its field. Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`. An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes`. The target keeps its other fields, because a task cannot clear a field.
+The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds each of these names other than `bytes`. Put a name in `PUSHED` only when the target accepts each value of the candidate field: the type is `string`, `number`, `boolean`, or `bytes`, and for `bytes` the `accept` of the field of the product covers each media type in the `accept` of the field of the candidate. Do not push a field of a different type. The store refuses the whole task result for one value that the target does not accept. The step always pushes `bytes`, with the image of the item. Add each name of `PUSHED` to `Refs`, with the type of its field. Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`. An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes `bytes` and `undefined` for each name of `PUSHED`, so the target holds no value in these fields. A name of `PUSHED` with no value in the image component of the candidate also gets `undefined`. Each other name of `PUSHED` gets `undefined`, which clears the field of the target, so the target holds no stale value.
 
 With no item that has no note `dropped`, also for an empty list or no value, the task fails with `No image to select: the list has no image that is not dropped.` The product asset keeps its image.
 
@@ -469,10 +469,8 @@ export default {
     }
     const image = item.candidate === undefined ? undefined : assetComponent(item.candidate, IMAGE)
     const fields = image?.fields.bytes === item.image ? image.fields : {}
-    // Each name of `PUSHED` has the same type in the two image types.
-    const shared = Object.fromEntries(
-      PUSHED.filter((name) => fields[name] !== undefined).map((name) => [name, fields[name]]),
-    ) as Partial<Refs['target']>
+    // Each name of `PUSHED` has the same type in the two image types. `undefined` clears the field.
+    const shared = Object.fromEntries(PUSHED.map((name) => [name, fields[name]])) as Partial<Refs['target']>
     const push = { ...shared, bytes: item.image }
     const through = { target: push }
     if (target !== undefined) {

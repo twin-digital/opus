@@ -99,3 +99,11 @@ The calls below show the three tools. A call cannot hold the result of an earlie
   }
 ]
 ```
+
+## Remove an asset
+
+`removeAsset` refuses an asset while a use names it. A use is an `asset` value, an `asset-list` item, or the `candidate` of an `image-list` item, in an entity or in a different asset.
+
+With `clear: true`, `removeAsset` clears each use and removes the asset in one change. An `image-list` item keeps its image and its notes. It loses only its `candidate`.
+
+Use `clear: true` only when the wish removes the asset and each use. Otherwise, change or remove each use first.
