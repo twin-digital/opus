@@ -21,8 +21,8 @@ Read: design.md "Context", D2, "Interfaces", "Examples", "Failure Modes", "Tests
 Files: `land.mjs`, `land.test.mjs`, `after-merge.mjs`, `after-merge.test.mjs`
 Interfaces: consumes `checkCopy` and `reasonOf` (Task 1); produces the dependency `copyCheck` of `land` and `afterMerge`.
 
-- [ ] 2.1 Add `copyCheck` (state `current`) to the `make` helper of both test files, and write the cases of "Tests and fixtures" (the refusal cases `old` and `unknown` for `land`, `old` for `afterMerge`; the pass case that checks the `overrides.copyCheck` that `land` gives to `after`; the two spawn tests of the default `copyCheck`). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/land.test.mjs nodejs/wishem/docs/flow-scripts/after-merge.test.mjs`.
-- [ ] 2.2 Add the dependency `copyCheck` and the refusal of D2 to `land.mjs` and `after-merge.mjs` (`land.mjs` passes its result to `deps.after`), and one line about it to the usage comment of each. Verify with the command of 2.1, 5 runs (3 plain, 2 under load). Break the default `copyCheck` of `defaults()` and show that the two spawn tests fail; then restore it.
+- [x] 2.1 Add `copyCheck` (state `current`) to the `make` helper of both test files, and write the cases of "Tests and fixtures" (the refusal cases `old` and `unknown` for `land`, `old` for `afterMerge`; the pass case that checks the `overrides.copyCheck` that `land` gives to `after`; the two spawn tests of the default `copyCheck`). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/land.test.mjs nodejs/wishem/docs/flow-scripts/after-merge.test.mjs`.
+- [x] 2.2 Add the dependency `copyCheck` and the refusal of D2 to `land.mjs` and `after-merge.mjs` (`land.mjs` passes its result to `deps.after`), and one line about it to the usage comment of each. Verify with the command of 2.1, 5 runs (3 plain, 2 under load). Break the default `copyCheck` of `defaults()` and show that the two spawn tests fail; then restore it.
 
 ## Task 3: The list of the copies
 
