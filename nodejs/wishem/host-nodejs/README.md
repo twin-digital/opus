@@ -171,7 +171,7 @@ The product folder has the same form as the model folder. The construct mounts i
 
 ## The session log
 
-The session log is one file of lines of JSON for each run of the workbench. The subpath `@thrashplay/wishem-host-nodejs/session-log` exports `createSessionLog`, `sessionId`, `parseSessionLine`, `listSessions`, `summarizeSession`, `formatSummary`, `ACTION_KINDS`, and the types `Action`, `ActionKind`, `ActionLine`, `SessionLine`, `SessionStartLine`, `SessionLog`, `SessionLogOptions`, and `SessionSummary`.
+The session log is one file of lines of JSON for each run of the workbench. The subpath `@thrashplay/wishem-host-nodejs/session-log` exports `createSessionLog`, `sessionId`, `parseSessionLine`, `listSessions`, `summarizeSession`, `formatSummary`, `ACTION_KINDS`, `CHANGE_SOURCES`, and the types `Action`, `ActionKind`, `ChangeSource`, `ActionLine`, `SessionLine`, `SessionStartLine`, `SessionLog`, `SessionLogOptions`, and `SessionSummary`.
 
 ```ts
 import { createSessionLog, formatSummary, summarizeSession } from '@thrashplay/wishem-host-nodejs/session-log'
@@ -179,6 +179,8 @@ import { createSessionLog, formatSummary, summarizeSession } from '@thrashplay/w
 const log = createSessionLog({ folder: '.wishem/sessions' }) // writes <id>.jsonl with the session-start line
 log.append({ kind: 'undo', seq: 12 }) // one line with the time of now
 ```
+
+The actions `picture` and `image-call` show who made each image. `ChangeSource` is `agent`, `script`, `task`, `page`, `storage`, or `unknown`. The summary counts the pictures for each source (`pictures`) and lists the image calls of each wish (`wishes`).
 
 A failed write prints one line and stops the log. The workbench goes on. `summarizeSession` skips a line that is not correct and counts it in `skipped`.
 

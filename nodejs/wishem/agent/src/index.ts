@@ -21,6 +21,7 @@ export type {
   ReadGameFault,
   ReadGameResult,
   ReadGameWaiting,
+  ImageCall,
   PutBytesOptions,
   PackageView,
   PlayTestConstruct,
