@@ -94,6 +94,16 @@ describe('Page', () => {
     expect(header?.compareDocumentPosition(main as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
+  it('draws the views in a focusable group that scrolls both ways and keeps the banner role', () => {
+    draw({ port: basePort(), input: undefined, views })
+    const group = container.querySelector<HTMLElement>('[role=group][aria-label="Workbench views"]')
+    expect(group?.querySelector('header')).not.toBeNull()
+    expect(group?.tabIndex).toBe(0)
+    expect(group?.className).toContain('overflow-auto')
+    expect(group?.className).toContain('max-h-[30vh]')
+    expect(container.querySelector('main')?.className).toContain('min-h-48')
+  })
+
   it('gives the input port to the views, and the input has the source of that port', async () => {
     const hub = baseHub()
     const output = hub.attach({ id: 'screen', kind: 'output' })

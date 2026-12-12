@@ -174,7 +174,7 @@ const Content = ({
   )
   if (!hasRun) {
     return (
-      <main className='min-h-0 flex-1 overflow-y-auto'>
+      <main className='min-h-48 flex-1 overflow-y-auto'>
         <Below
           port={port}
           input={input}
@@ -250,7 +250,7 @@ const Content = ({
   return (
     <main
       ref={main}
-      className='flex min-h-0 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'
+      className='flex min-h-48 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'
     >
       {wide ? [panel, handle, run] : [run, panel]}
     </main>
@@ -396,7 +396,8 @@ const BottomDock = ({
 }
 
 /**
- * One column: the pictures of the views, the main area, then the dock.
+ * One column: the area of the workbench views (at most 30 percent of the window height, scrolls both ways), the main
+ * area (at least 12rem), then the dock.
  */
 export const Page = ({ port, input, views, productViews, viewFailures }: PageProps) => {
   const [layout, setLayout] = usePageLayout()
@@ -429,7 +430,16 @@ export const Page = ({ port, input, views, productViews, viewFailures }: PagePro
   }
   return (
     <div ref={root} className='flex h-screen flex-col'>
-      {port && <Renderer port={port} input={input} views={views} />}
+      {port && (
+        <div
+          role='group'
+          aria-label='Workbench views'
+          tabIndex={0}
+          className='max-h-[30vh] min-h-0 shrink overflow-auto empty:hidden'
+        >
+          <Renderer port={port} input={input} views={views} />
+        </div>
+      )}
       {port && <ScriptFault port={port} input={input} />}
       {port && <ChangeUndoTool port={port} input={input} />}
       {port ?
@@ -444,7 +454,7 @@ export const Page = ({ port, input, views, productViews, viewFailures }: PagePro
           layout={layout}
           onLayout={setLayout}
         />
-      : <main className='min-h-0 flex-1 overflow-y-auto'>
+      : <main className='min-h-48 flex-1 overflow-y-auto'>
           <ZeroState label='Workbench' message='Nothing to show yet.' />
         </main>
       }
