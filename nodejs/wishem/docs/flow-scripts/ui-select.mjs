@@ -223,6 +223,7 @@ export const UI_MAP = [
   { package: APP, name: 'code', sources: [REACT], specs: ['tests/code.guide.spec.ts'] },
   { package: APP, name: 'order', sources: [SAMPLE], specs: ['tests/order-enabled.guide.spec.ts'] },
   { package: APP, name: 'structure', sources: [SAMPLE], specs: ['tests/structure.guide.spec.ts'] },
+  { package: APP, name: 'duplicate', sources: [SAMPLE], specs: ['tests/duplicate.guide.spec.ts'] },
   { package: APP, name: 'asset-select', sources: [], specs: ['tests/asset-select.guide.spec.ts'] },
   {
     package: PIXI,
