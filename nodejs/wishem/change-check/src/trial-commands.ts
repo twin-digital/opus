@@ -35,6 +35,7 @@ export interface StartOptions {
   project: string
   requests: string
   wishem?: string
+  driver?: string
   testLimit?: number
 }
 
@@ -120,6 +121,7 @@ export const start = (run: string, options: StartOptions, clock: TrialClock): Re
     requests,
     requestsSha: file.sha,
     wishem: options.wishem ?? 'wishem',
+    driver: options.driver ?? 'wishem-driver',
     testLimit: options.testLimit ?? DEFAULT_TEST_LIMIT,
     startedAt: clock.now(),
     index: 0,
@@ -129,28 +131,70 @@ export const start = (run: string, options: StartOptions, clock: TrialClock): Re
   return { exitCode: 0, out: `${show(state, file.requests[0], runPath)}\n` }
 }
 
+export type Quiet = { quiet: true } | { quiet: false; reason: string }
+
+type Agent = { ok: true; busy: boolean } | { ok: false; reason: string }
+
+const DRIVER_LIMIT_MS = 30_000
+
 /**
- * Waits until the files of the pictures keep their size and time for `quietMs`. Gives false at the limit.
+ * Reads `<driver> state`. The agent is busy, or a row is saving, when the state says so.
  */
-export const waitQuiet = async (project: string, options: DoneOptions, clock: TrialClock): Promise<boolean> => {
+const readAgent = (driver: string, project: string): Agent => {
+  const result = spawnSync(driver, ['state', '--project', project], {
+    encoding: 'utf8',
+    timeout: DRIVER_LIMIT_MS,
+    killSignal: 'SIGKILL',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  if (result.error !== undefined || result.status !== 0) {
+    const why = result.error?.message ?? result.stderr.trim().split('\n')[0]
+    return { ok: false, reason: `the state of the driver cannot be read (${why})` }
+  }
+  const lines = result.stdout.split('\n')
+  if (!lines.some((line) => line === 'agent: busy' || line === 'agent: idle')) {
+    return { ok: false, reason: 'the state of the driver has no line "agent:"' }
+  }
+  return { ok: true, busy: lines.includes('agent: busy') || lines.some((line) => line.endsWith(' [saving]')) }
+}
+
+/**
+ * Waits until the files of the pictures keep their size and time for `quietMs`, the agent is not busy,
+ * and no row is saving. Gives the reason at the limit, or when the state of the driver cannot be read.
+ */
+export const waitQuiet = async (
+  project: string,
+  driver: string,
+  options: DoneOptions,
+  clock: TrialClock,
+): Promise<Quiet> => {
   const quiet = options.quietMs ?? DEFAULT_QUIET_MS
   const limit = options.quietLimitMs ?? DEFAULT_QUIET_LIMIT_MS
   const poll = options.pollMs ?? DEFAULT_POLL_MS
   const began = clock.now()
-  let seen = fingerprint(project)
+  let seen = ''
   let since = clock.now()
-  while (clock.now() - since < quiet) {
-    if (clock.now() - began >= limit) {
-      return false
+  const look = (): string | undefined => {
+    const agent = readAgent(driver, project)
+    if (!agent.ok) {
+      return agent.reason
     }
-    await clock.sleep(poll)
     const next = fingerprint(project)
-    if (next !== seen) {
+    if (next !== seen || agent.busy) {
       seen = next
       since = clock.now()
     }
+    return undefined
   }
-  return true
+  let problem = look()
+  while (problem === undefined && clock.now() - since < quiet) {
+    if (clock.now() - began >= limit) {
+      return { quiet: false, reason: 'the workbench still writes a picture or the agent is busy' }
+    }
+    await clock.sleep(poll)
+    problem = look()
+  }
+  return problem === undefined ? { quiet: true } : { quiet: false, reason: problem }
 }
 
 const runPlayTests = (state: RunState): boolean => {
@@ -187,10 +231,11 @@ export const done = async (run: string, options: DoneOptions, clock: TrialClock)
   if (request === undefined) {
     throw new TrialError('no request is left')
   }
-  if (!(await waitQuiet(state.project, options, clock))) {
+  const settled = await waitQuiet(state.project, state.driver, options, clock)
+  if (!settled.quiet) {
     return {
       exitCode: 2,
-      out: 'The workbench still writes a picture. No try is counted. Wait, then run done again.\n',
+      out: `Done is not counted: ${settled.reason}. No try is counted. Wait, then run done again.\n`,
     }
   }
   const testsPass = runPlayTests(state)
@@ -233,7 +278,7 @@ export const done = async (run: string, options: DoneOptions, clock: TrialClock)
     return { exitCode: 0, out: `${sentence}\n${head}, try ${String(tryNumber + 1)} of ${String(MAX_TRIES)}.\n` }
   }
   const replaced = saveOver(request.references, assetsOf(state.project))
-  appendTry(run, { ...line, replaced, pieces: hashPieces(assetsOf(state.project)) })
+  appendTry(run, { ...line, replaced, afterReplacement: hashPieces(assetsOf(state.project)) })
   const next = advance(run, state)
   return {
     exitCode: 0,

@@ -21,6 +21,36 @@ import { join } from 'node:path'
 process.exit(existsSync(join(process.argv[3], 'fail-tests')) ? 1 : 0)
 `
 
+const FAKE_DRIVER = `#!/usr/bin/env node
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+const project = process.argv[4]
+const control = (name) => join(project, name)
+if (existsSync(control('driver-fail'))) {
+  console.error('state: no open session')
+  process.exit(1)
+}
+let busy = existsSync(control('driver-always-busy'))
+let saving = false
+if (existsSync(control('driver-busy'))) {
+  const left = Number(readFileSync(control('driver-busy'), 'utf8'))
+  if (left > 0) {
+    busy = true
+    writeFileSync(control('driver-busy'), String(left - 1))
+  }
+}
+if (existsSync(control('driver-saving'))) {
+  const left = Number(readFileSync(control('driver-saving'), 'utf8'))
+  if (left > 0) {
+    saving = true
+    writeFileSync(control('driver-saving'), String(left - 1))
+  }
+}
+console.log('entities: Game 1a2b')
+console.log(saving ? 'Count.step = 5 [saving]' : 'Count.step = 5')
+console.log(busy ? 'agent: busy' : 'agent: idle')
+`
+
 export const START_P = ['ot', 'or']
 export const START_Q = ['rr', 'rr']
 export const OTHER = ['tt', 'tt']
@@ -31,6 +61,7 @@ export interface TrialWorld {
   run: string
   requests: string
   wishem: string
+  driver: string
   assets: string
   save: (piece: string, rows: readonly string[]) => void
 }
@@ -82,8 +113,12 @@ export const makeWorld = (): TrialWorld => {
   const wishem = join(outside, 'fake-wishem.mjs')
   writeFileSync(wishem, FAKE_WISHEM)
   chmodSync(wishem, 0o755)
+  const driver = join(outside, 'fake-driver.mjs')
+  writeFileSync(driver, FAKE_DRIVER)
+  chmodSync(driver, 0o755)
   return {
     root,
+    driver,
     project,
     run: join(root, 'run'),
     requests,
@@ -122,4 +157,18 @@ export const cli = async (argv: string[], options: CliOptions = {}): Promise<Ran
 }
 
 export const startRun = (world: TrialWorld, options: CliOptions = {}): Promise<Ran> =>
-  cli(['start', world.run, '--project', world.project, '--requests', world.requests, '--wishem', world.wishem], options)
+  cli(
+    [
+      'start',
+      world.run,
+      '--project',
+      world.project,
+      '--requests',
+      world.requests,
+      '--wishem',
+      world.wishem,
+      '--driver',
+      world.driver,
+    ],
+    options,
+  )

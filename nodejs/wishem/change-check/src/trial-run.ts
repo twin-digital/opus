@@ -20,6 +20,7 @@ export interface RunState {
   requests: string
   requestsSha: string
   wishem: string
+  driver: string
   testLimit: number
   startedAt: number
   index: number
@@ -116,6 +117,7 @@ export interface TryLine {
   failures: { rule: string; message: string }[]
   pieces: Record<string, string>
   replaced?: string[]
+  afterReplacement?: Record<string, string>
 }
 
 export const appendTry = (run: string, line: TryLine): void => {

@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { png } from './test-world.js'
+import { describe, expect, it, vi } from 'vitest'
+import { PALETTE, png } from './test-world.js'
 import { cli, makeWorld, OTHER, startRun, START_P, useTrialWorlds } from './trial-world.js'
 
 useTrialWorlds()
@@ -164,6 +165,8 @@ describe('done', () => {
       world.requests,
       '--wishem',
       '/nonexistent/wishem',
+      '--driver',
+      world.driver,
     ])
     const result = await cli(['done', world.run])
     expect(result.code).toBe(1)
@@ -215,12 +218,21 @@ const startWriter = (file: string, writes: number) => {
   return { child, ended }
 }
 
+const waitForFile = (file: string) =>
+  vi.waitFor(
+    () => {
+      expect(existsSync(file)).toBe(true)
+    },
+    { timeout: 5000, interval: 20 },
+  )
+
 describe('done while the workbench writes', () => {
   it('counts no try while a file of the pictures still changes', async () => {
     const world = makeWorld()
     await startRun(world)
     const writer = startWriter(join(world.assets, 'w.txt'), 100_000)
     try {
+      await waitForFile(join(world.assets, 'w.txt'))
       const result = await cli(['done', world.run], { quietMs: 400, quietLimitMs: 1500 })
       expect(result.code).toBe(2)
       expect(result.out).toContain('No try is counted')
@@ -237,6 +249,7 @@ describe('done while the workbench writes', () => {
     await startRun(world)
     const writer = startWriter(join(world.assets, 'w.txt'), 25)
     try {
+      await waitForFile(join(world.assets, 'w.txt'))
       const result = await cli(['done', world.run], { quietMs: 300, quietLimitMs: 15_000 })
       expect(result.code).toBe(0)
       expect(result.out).toContain('Request 1 passed at try 1.')
@@ -273,5 +286,115 @@ describe('usage', () => {
     const result = await cli(['jump', '/x'])
     expect(result.code).toBe(1)
     expect(result.err).toContain('usage:')
+  })
+})
+
+const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+
+const NEWP = ['tt', 'oo']
+
+const useRequests = (world: ReturnType<typeof makeWorld>, requests: object[]) => {
+  writeFileSync(join(world.root, 'outside', 'ref-1', 'p.png'), png(NEWP))
+  writeFileSync(world.requests, JSON.stringify({ requests }))
+}
+
+const general = (named: string) => ({ rule: 'general', palette: PALETTE, named: [named] })
+
+describe('the pieces before each request', () => {
+  const two = [
+    { text: 'A', references: 'ref-1', rules: [general('p')] },
+    { text: 'B', references: 'ref-2', rules: [general('q')] },
+  ]
+
+  it('holds the pieces after a passed request as the before pieces of the next one', async () => {
+    const world = makeWorld()
+    useRequests(world, two)
+    await startRun(world)
+    world.save('p', NEWP)
+    expect((await cli(['done', world.run])).out).toContain('Request 1 passed')
+    expect((await cli(['done', world.run])).out).toContain('Request 2 passed')
+  })
+
+  it('fails the next request when a piece that it does not name changed after the pass', async () => {
+    const world = makeWorld()
+    useRequests(world, two)
+    await startRun(world)
+    world.save('p', NEWP)
+    await cli(['done', world.run])
+    world.save('p', OTHER)
+    const result = await cli(['done', world.run])
+    expect(result.out).toContain('Request 2, try 2 of 3.')
+    expect(tries(world.run).at(-1)?.damage).toBe(true)
+  })
+
+  it('holds the reference pieces as the before pieces after a replacement', async () => {
+    const world = makeWorld()
+    useRequests(world, [
+      { text: 'A', references: 'ref-1', rules: [{ rule: 'equals', piece: 'p', state: 'start' }] },
+      two[1],
+    ])
+    await startRun(world)
+    world.save('p', OTHER)
+    for (let index = 0; index < 3; index++) {
+      await cli(['done', world.run])
+    }
+    expect((await cli(['done', world.run])).out).toContain('Request 2 passed')
+  })
+})
+
+describe('the log line of a replacement', () => {
+  it('holds the hashes of the try, and the hashes after the replacement in another field', async () => {
+    const world = makeWorld()
+    useRequests(world, [{ text: 'A', references: 'ref-1', rules: [{ rule: 'equals', piece: 'p', state: 'start' }] }])
+    await startRun(world)
+    world.save('p', OTHER)
+    for (let index = 0; index < 3; index++) {
+      await cli(['done', world.run])
+    }
+    const last = tries(world.run).at(-1) as unknown as { pieces: { p: string }; afterReplacement: { p: string } }
+    expect(last.pieces.p).toBe(sha(png(OTHER)))
+    expect(last.afterReplacement.p).toBe(sha(png(NEWP)))
+  })
+})
+
+describe('done and the state of the driver', () => {
+  it('waits while the agent is busy, then counts the try', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    writeFileSync(join(world.project, 'driver-busy'), '6')
+    const result = await cli(['done', world.run], { quietMs: 40, quietLimitMs: 6000, pollMs: 20 })
+    expect(result.out).toContain('Request 1 passed at try 1.')
+    expect(readFileSync(join(world.project, 'driver-busy'), 'utf8')).toBe('0')
+  })
+
+  it('waits while a row is saving, then counts the try', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    writeFileSync(join(world.project, 'driver-saving'), '6')
+    const result = await cli(['done', world.run], { quietMs: 40, quietLimitMs: 6000, pollMs: 20 })
+    expect(result.out).toContain('Request 1 passed at try 1.')
+    expect(readFileSync(join(world.project, 'driver-saving'), 'utf8')).toBe('0')
+  })
+
+  it('ends with exit code 2 and counts no try when the agent stays busy past the limit', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    writeFileSync(join(world.project, 'driver-always-busy'), '')
+    const result = await cli(['done', world.run], { quietMs: 40, quietLimitMs: 800, pollMs: 20 })
+    expect(result.code).toBe(2)
+    expect(result.out).toContain('the agent is busy')
+    expect(existsSync(join(world.run, 'tries.jsonl'))).toBe(false)
+    expect((await cli(['status', world.run])).out).toContain('try 1 of 3')
+  })
+
+  it('ends with exit code 2 and counts no try when the state fails', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    writeFileSync(join(world.project, 'driver-fail'), '')
+    const result = await cli(['done', world.run])
+    expect(result.code).toBe(2)
+    expect(result.out).toContain('cannot be read (state: no open session)')
+    expect(existsSync(join(world.run, 'tries.jsonl'))).toBe(false)
+    expect((await cli(['status', world.run])).out).toContain('try 1 of 3')
   })
 })
