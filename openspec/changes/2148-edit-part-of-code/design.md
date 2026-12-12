@@ -14,7 +14,7 @@ See proposal.md, "Why". The tool server of `@thrashplay/wishem-agent` registers 
 ## Deviations from the outline of #1432 (part B)
 
 - The outline keeps the stored wish rules with `writeScript`. Here `editScript` has the same stored wish rules and takes `sidecar` and `wish`, so an edit and a write of a script give the same result.
-- The outline plans a scripted-adapter test that a small change uses an edit. Here an end-to-end test calls `editView` through the MCP client of the start script (task 2.3), because a scripted adapter does not show the tool server.
+- The outline plans a scripted-adapter test that a small change uses an edit. The plan keeps it (task 3.1: the scripted adapter calls `editScript`, and the test reads the wish list and the undo). It adds an end-to-end test that calls `editView` through the MCP client of the start script (task 2.3), which shows the tool server of the start script.
 
 ## Goals / Non-Goals
 
@@ -195,8 +195,9 @@ The expected results are the results after the change. Each step uses the reposi
 2. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tool-server.test.ts -t "names the"`. Result: the list has `editScript` and `editView` after `writeView`.
 3. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/system-prompt.test.ts src/guide-check.test.ts`. Result: each test passes.
 4. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.edit-tools.test.ts`. Result: the test "editView changes one part of a view, and keeps a hand edit" passes.
+5. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/runner/attach.test.ts src/runner/undo.test.ts -t "editScript"`. Result: the test of the wish list entry (`tools: ['editScript']`, `changes: 1`) and the test of the undo pass.
 
-The test of step 1 uses the `Count.ts` of `sample-product/scripts` and the `<p>{title}</p>` view code of `start.write-tools.test.ts`. The test of step 4 first writes that view code, with the line `// hand edit`, into `views/AppBar.tsx`, because the `AppBar.tsx` of the workbench has no `<p>`. The tests of steps 1 and 4 start a checker or a workbench. Their limits follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure. Expected time: about 2 s for a check, and about 1 s for the start of the workbench (limits as in `write-code.test.ts` and `start.write-tools.test.ts`). Run each new test file 5 times: 3 plain, 2 under load.
+The test of step 1 uses the `Count.ts` of `sample-product/scripts` and the `<p>{title}</p>` view code of `start.write-tools.test.ts`. The test of step 4 first writes that view code, with the line `// hand edit`, into `views/AppBar.tsx`, because the `AppBar.tsx` of the workbench has no `<p>`. The tests of steps 1, 4, and 5 start a checker or a workbench. Their limits follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure. Expected time: about 2 s for a check, and about 1 s for the start of the workbench (limits as in `write-code.test.ts` and `start.write-tools.test.ts`). Run each new test file 5 times: 3 plain, 2 under load.
 
 ## Risks / Trade-offs
 
