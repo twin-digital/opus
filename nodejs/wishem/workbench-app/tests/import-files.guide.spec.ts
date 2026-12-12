@@ -19,7 +19,7 @@ import { STAMP, WAIT_MS, assetCount, assetFiles, dragEventOf, dropFiles, ownPng 
  * The test of steps 6a and 6b has one wait of 30 seconds.
  */
 const WAIT = { timeout: WAIT_MS }
-const status = (page: Page) => page.locator('[data-assets] [role="status"]')
+const status = (page: Page) => page.locator('[data-assets] [role="status"]:not(.sr-only)')
 const lines = (page: Page) => status(page).locator('li')
 const importButton = (page: Page) => page.getByRole('button', { name: 'Import images' })
 

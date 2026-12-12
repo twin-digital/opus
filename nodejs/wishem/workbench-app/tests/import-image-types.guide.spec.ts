@@ -104,7 +104,7 @@ const newProjectIn = async (folder: string): Promise<string[]> => {
 
 const names = async (folder: string) => readdir(folder).catch(() => [] as string[])
 
-const lines = (page: Page) => page.locator('[data-assets] [role="status"] li')
+const lines = (page: Page) => page.locator('[data-assets] [role="status"]:not(.sr-only) li')
 
 /**
  * The natural size and the first pixel of each `img` that `selector` finds.
