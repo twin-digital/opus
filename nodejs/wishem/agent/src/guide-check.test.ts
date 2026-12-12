@@ -120,6 +120,20 @@ const FILTERS: readonly (readonly [name: string, fixture: Fixture])[] = [
       'image/*',
     ),
   ],
+  [
+    'Fit',
+    withRequirement(
+      fixtureOf('f', [
+        ['images', 'image-list'],
+        ['width', 'number'],
+        ['height', 'number'],
+        ['outline', 'string'],
+        ['target', 'component'],
+      ]),
+      'images',
+      'image-list',
+    ),
+  ],
 ]
 
 /**
