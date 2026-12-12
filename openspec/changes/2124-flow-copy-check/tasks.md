@@ -41,8 +41,7 @@ Read: design.md D4, "Failure Modes", "Tests and fixtures"; spec `wishem/flow/flo
 Files: `lead-resume-extra.mjs`, `lead-resume-extra.test.mjs`
 Interfaces: consumes `flowScriptsLine` (Task 3).
 
-- [ ] 4.1 Write the cases of "Tests and fixtures" in `lead-resume-extra.test.mjs` (the line, no `flow-main`, and a `flow-main` with no `flow-copies.mjs`). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-resume-extra.test.mjs` (5 runs: 3 plain, 2 under load).
-- [ ] 6.3 The final report of the change names for the lead the steps of the Migration Plan of design.md (the first refresh, the copies of the card and of `lead-resume-extra.mjs`, the mail to the concierge).
+- [ ] 4.1 Write the cases of "Tests and fixtures" in `lead-resume-extra.test.mjs` (the line, no `flow-main`, and a `flow-main` with no `flow-copies.mjs`). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-resume-extra.test.mjs`.
 - [ ] 4.2 Add the line of D4 to `leadExtra()` (it stays synchronous; the line comes from a child process with a time limit of 15 s), after the mail line, with the caught fault line. Add no import of a new module. Change the comment at the top. Verify with the command of 4.1, 5 runs (3 plain, 2 under load).
 
 ## Task 5: The refresh script
@@ -62,4 +61,5 @@ Read: design.md "Context", D2, D3, D4, D5, D6, "Examples"; spec `wishem/flow/flo
 Files: `lead-card.test.mjs`, `nodejs/wishem/docs/flow/lead-card.md`, `nodejs/wishem/docs/flow/scripts.md`, `nodejs/wishem/docs/flow/starting-the-lead.md`
 
 - [ ] 6.1 Write the guard test of D5 in `lead-card.test.mjs`. Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`.
-- [ ] 6.2 Change the three documents as D5 says. Keep the lead card short: add at most 3 lines. Verify with the command of 6.1, and with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/refresh-flow-main.test.mjs nodejs/wishem/docs/flow-scripts/copy-check.test.mjs nodejs/wishem/docs/flow-scripts/flow-copies.test.mjs nodejs/wishem/docs/flow-scripts/land.test.mjs nodejs/wishem/docs/flow-scripts/after-merge.test.mjs nodejs/wishem/docs/flow-scripts/lead-resume-extra.test.mjs`.
+- [ ] 6.2 Change the three documents as D5 says. Keep the lead card short: add at most 3 lines. Verify with the command of 6.1, and with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/refresh-flow-main.test.mjs nodejs/wishem/docs/flow-scripts/copy-check.test.mjs nodejs/wishem/docs/flow-scripts/flow-copies.test.mjs nodejs/wishem/docs/flow-scripts/land.test.mjs nodejs/wishem/docs/flow-scripts/after-merge.test.mjs nodejs/wishem/docs/flow-scripts/lead-resume-extra.test.mjs` (5 runs: 3 plain, 2 under load).
+- [ ] 6.3 The final report of the change names for the lead the steps of the Migration Plan of design.md (the first refresh, the copies of the card and of `lead-resume-extra.mjs`, the mail to the concierge).
