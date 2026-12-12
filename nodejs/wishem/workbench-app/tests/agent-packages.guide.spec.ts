@@ -94,6 +94,17 @@ test('steps 1 to 4 and 7: the package request through the page', async ({ page }
   await expect(request.locator('dd').nth(4)).toContainText('None')
   await expect(allow(page)).toBeEnabled()
   await expect(allow(page)).not.toBeFocused()
+  await expect(dock(page)).toContainText('Wishem waits for your answer')
+  await expect(dock(page)).not.toContainText('Wishem is working')
+
+  // The signal shows with the dock folded: the tab Wishes has the badge, and the title of the browser tab says so.
+  await page.getByRole('button', { name: 'Fold dock' }).click()
+  await expect(page.getByRole('button', { name: 'Open dock' })).toBeVisible()
+  await expect(dock(page)).toBeHidden()
+  await expect(page.getByRole('tab', { name: /^Wishes/ })).toContainText('Question waits')
+  await expect(page).toHaveTitle(/^Question waits - /)
+  await page.getByRole('button', { name: 'Open dock' }).click()
+  await expect(dock(page)).toBeVisible()
   expect(productDependencies(folders.project)).toEqual([])
   expect((await info()).installs).toHaveLength(0)
 
@@ -107,6 +118,8 @@ test('steps 1 to 4 and 7: the package request through the page', async ({ page }
   await tabTo(page, allow(page))
   await page.keyboard.press('Enter')
   await expect(lastTurn(page)).toContainText('Allowed: typed 1.0.0 (product).')
+  await expect(page.getByRole('tab', { name: /^Wishes/ })).not.toContainText('Question waits')
+  await expect(page).not.toHaveTitle(/Question waits/)
   await expect(lastTurn(page)).toContainText('The count goes up by 2.')
   await expect(lastTurn(page).locator('[data-package-request]')).toHaveCount(0)
   await expect(box(page)).toBeFocused()

@@ -5,7 +5,11 @@ import type { AdapterResult } from './types.js'
  * A step that one line of the standard output of the Claude command gives. A `stop` step ends the run with its
  * problem.
  */
-export type StreamStep = { type: 'tool'; name: string } | { type: 'stop'; problem: AgentProblem }
+export type StreamStep =
+  | { type: 'tool'; name: string }
+  | { type: 'turn'; id: string; outputTokens?: number }
+  | { type: 'usage'; apiMs?: number; turns?: number; outputTokens?: number }
+  | { type: 'stop'; problem: AgentProblem }
 
 /**
  * The reader of the stream of `claude -p --output-format stream-json`. It reads one line at a time, gives the steps of
@@ -34,6 +38,9 @@ type Json = Record<string, unknown>
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const asText = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+const asCount = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined
 
 const notLoggedIn = (): AgentProblem => ({ code: 'not-logged-in', message: NOT_LOGGED_IN })
 
@@ -135,6 +142,11 @@ export const createClaudeStream = (): ClaudeStream => {
     forcedFailed ||= error.forced === true
     const body = message.message
     const content = isObject(body) && Array.isArray(body.content) ? (body.content as unknown[]) : []
+    const id = isObject(body) ? asText(body.id) : undefined
+    if (id !== undefined) {
+      const outputTokens = asCount(isObject(body) && isObject(body.usage) ? body.usage.output_tokens : undefined)
+      steps.push({ type: 'turn', id, ...(outputTokens === undefined ? {} : { outputTokens }) })
+    }
     for (const block of content) {
       if (!isObject(block) || block.type !== 'tool_use') {
         continue
@@ -146,6 +158,18 @@ export const createClaudeStream = (): ClaudeStream => {
       steps.push({ type: 'tool', name: name.slice(TOOL_PREFIX.length) })
     }
     return steps
+  }
+
+  const usageStep = (message: Json): StreamStep => {
+    const apiMs = asCount(message.duration_api_ms)
+    const turns = asCount(message.num_turns)
+    const outputTokens = asCount(isObject(message.usage) ? message.usage.output_tokens : undefined)
+    return {
+      type: 'usage',
+      ...(apiMs === undefined ? {} : { apiMs }),
+      ...(turns === undefined ? {} : { turns }),
+      ...(outputTokens === undefined ? {} : { outputTokens }),
+    }
   }
 
   const onRateLimit = (message: Json): void => {
@@ -196,7 +220,7 @@ export const createClaudeStream = (): ClaudeStream => {
         return []
       case 'result':
         resultLine = parsed
-        return []
+        return [usageStep(parsed)]
       default:
         return []
     }

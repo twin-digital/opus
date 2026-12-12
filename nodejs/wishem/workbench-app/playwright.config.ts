@@ -237,7 +237,12 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts', 'position.guide.spec.ts'],
+      testMatch: [
+        'stage-fit.guide.spec.ts',
+        'layout.guide.spec.ts',
+        'position.guide.spec.ts',
+        'dock-views.guide.spec.ts',
+      ],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
@@ -256,6 +261,17 @@ const config = defineConfig({
     {
       name: 'input-map',
       testMatch: 'input-map.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      // Runs on the server of `input-map` after its project, with the input map that the project left.
+      name: 'input-map-gamepad',
+      testMatch: 'gamepad.guide.spec.ts',
+      dependencies: ['input-map'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),

@@ -58,6 +58,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-art-judge](./nodejs/wishem/art-judge): Scores a set of PNG art files against a design brief for the asset designer trial.
 - [@thrashplay/wishem-bench](./nodejs/wishem/bench): The model of the full size of Wishem and the measurements that use it.
 - [@thrashplay/wishem-browser-server](./nodejs/wishem/browser-server): The browser server and the page server that the Wishem packages with a browser test share.
+- [@thrashplay/wishem-change-check](./nodejs/wishem/change-check): Checks that a change of PNG art landed and that no other pixel changed.
 - [@thrashplay/wishem-clock](./nodejs/wishem/clock): The time subsystem and the clock of a Wishem construct. Runs with no Node.js API.
 - [@thrashplay/wishem-command](./nodejs/wishem/command): The wishem command of Wishem. Runs a construct for a model folder, and runs the product constructs of a mounted product.
 - [@thrashplay/wishem-construct-manager](./nodejs/wishem/construct-manager): The construct manager of the Wishem workbench: the construct list, which holds each product construct that must run, and the changes of a product model. The root entry runs with no Node.js API.

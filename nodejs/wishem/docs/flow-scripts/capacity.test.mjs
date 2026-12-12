@@ -192,3 +192,58 @@ test('liveClaims keeps a claim of a session in the list current', () => {
   assert.equal(liveClaims(claims, { now: NOW, facts: factsOf(table), current: 'S2' }).length, 0)
   assert.equal(liveClaims(claims, { now: NOW, facts: factsOf(table), current: ['S2', 'S1'] }).length, 1)
 })
+
+// The command: `node capacity.mjs` prints the resource verdicts.
+const { spawnSync } = await import('node:child_process')
+const runCli = ({ csv, containers, limits }) => {
+  const state = resolve(mkdtempSync(join('.superpowers', 'capacity-cli-')))
+  const bin = join(state, 'bin')
+  mkdirSync(join(state, 'control'), { recursive: true })
+  mkdirSync(bin)
+  if (csv !== undefined) writeFileSync(join(state, 'resources.csv'), csv)
+  if (limits !== undefined) writeFileSync(join(state, 'control', 'limits.json'), JSON.stringify(limits))
+  const names = Array.from({ length: containers }, (_, i) => `wishem-playwright-${i}`).join('\\n')
+  writeFileSync(join(bin, 'docker'), `#!/bin/sh\nprintf '${names}${containers > 0 ? '\\n' : ''}'\n`, { mode: 0o755 })
+  try {
+    return spawnSync(process.execPath, [join(import.meta.dirname, 'capacity.mjs')], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: { ...process.env, WISHEM_STATE_DIR: state, PATH: `${bin}:${process.env.PATH}` },
+    })
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+}
+const cliCsv = (anon, cpu) =>
+  `time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,cpu_pct,mem_psi_some60\n${new Date().toISOString()},0,26000,99,${anon},20000,${cpu},0\n`
+
+test('the command prints yes for each start with a high file cache and a low anon memory', () => {
+  const result = runCli({ csv: cliCsv(1000, 20), containers: 1 })
+  assert.equal(result.status, 0, result.stderr)
+  const lines = result.stdout.trimEnd().split('\n')
+  assert.ok(lines.length <= 8)
+  assert.match(lines[2], /^UI containers 1 of uiRuns 3: ok$/)
+  for (const name of ['UI START yes', 'GATE START yes', 'AGENT START yes'])
+    assert.ok(
+      lines.some((line) => line.startsWith(name)),
+      name,
+    )
+})
+
+test('the command reads the stops and uiRuns of limits.json', () => {
+  const result = runCli({
+    csv: cliCsv(1000, 20),
+    containers: 2,
+    limits: { caps: { uiRuns: 2 }, stops: { anonPct: 3 } },
+  })
+  const text = result.stdout
+  assert.match(text, /UI containers 2 of uiRuns 2: stop/)
+  assert.match(text, /stop at 3 %: stop/)
+  assert.match(text, /AGENT START no/)
+})
+
+test('the command exits 0 and prints no when the log is missing', () => {
+  const result = runCli({ containers: 0 })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /AGENT START no/)
+})
