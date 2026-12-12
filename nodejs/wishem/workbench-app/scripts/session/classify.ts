@@ -195,18 +195,21 @@ export const classifyInput = (
   }
 
   const store = modelOf(after, 'store')
-  if (type === 'tasks/result' && payload.error === undefined && store !== undefined) {
+  if (payload.error === undefined && store !== undefined) {
     const types = generationTypes(store)
     const images = added(assetsOf(modelOf(before, 'store')), store.assets).filter((asset) =>
       isGeneration(asset, types),
     ).length
     if (images > 0) {
-      const generator = typeof payload.component === 'string' ? payload.component : ''
+      const generator = typeof payload.component === 'string' ? payload.component : type
       const again = earlier.some(
         (action) => (action.kind === 'generation' || action.kind === 'regeneration') && action.generator === generator,
       )
       return [
         { kind: again ? 'regeneration' : 'generation', seq, generator, images },
+        ...changedAssets(assetsOf(modelOf(before, 'product')), assetsOf(modelOf(after, 'product'))).map(
+          (asset): Action => ({ kind: 'asset-change', seq, asset, input: type, by }),
+        ),
         ...pictures(input, before, after, by),
       ]
     }

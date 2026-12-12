@@ -287,6 +287,47 @@ describe('classifyInput', () => {
     ])
   })
 
+  it('gives an asset-change for a generation that also changes a product asset', () => {
+    const withBytes = (n: number, hash: string): NewAsset => ({
+      ...candidate(n),
+      components: [...candidate(n).components, ...picture(n + 10, hash).components],
+    })
+    const productInput = product.setField({ component: pictureComponent(1), field: F_BYTES, value: HASH_B })
+    const before = state(model(), model([picture(1, HASH_A)]))
+    const after = state(
+      applied('store', model(), [workbench.addAsset(withBytes(1, HASH_B))]),
+      applied('product', model([picture(1, HASH_A)]), [productInput]),
+    )
+    const input = recorded(TASKS, 'tasks/result', { component: generatorComponent(1), seq: 3 })
+    expect(classify(input, before, after).map((action) => action.kind)).toEqual([
+      'generation',
+      'asset-change',
+      'picture',
+      'picture',
+    ])
+  })
+
+  it('gives one generation and the pictures, and no select, for a script that makes a generation', () => {
+    const withBytes = (n: number, hash: string): NewAsset => ({
+      ...candidate(n),
+      components: [...candidate(n).components, ...picture(n + 10, hash).components],
+    })
+    const { before, after } = workbenchStep(model([candidate(0), generator(1, candidateId(0))]), [
+      workbench.addAsset(withBytes(1, HASH_A)),
+      workbench.addAsset(withBytes(2, HASH_B)),
+      workbench.setField({ component: generatorComponent(1), field: F_PICKED, value: candidateId(2) }),
+    ])
+    const input = recorded(SCRIPT, 'update/send', {})
+    const actions = classify(input, before, after)
+    expect(actions.filter((action) => action.kind === 'select')).toEqual([])
+    expect(actions.map((action) => [action.kind, 'by' in action ? action.by : undefined])).toEqual([
+      ['generation', undefined],
+      ['picture', 'script'],
+      ['picture', 'script'],
+    ])
+    expect(actions[0]).toEqual({ kind: 'generation', seq: 7, generator: 'update/send', images: 2 })
+  })
+
   it('gives a picture with the source page for an import of an image', () => {
     const input = product.addAsset(picture(1, HASH_A))
     const { before, after } = productStep(model(), [input])

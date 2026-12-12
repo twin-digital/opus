@@ -43,6 +43,30 @@ A `product/add-asset` input from the page SHALL give one `import` action with th
 - **WHEN** a script sets a field of a product asset
 - **THEN** the log gets one `asset-change` line with `by` `script`
 
+### Requirement: A generation has the count of its images
+
+An input that is not from the agent, that has no error, and that adds one or more workbench assets with a component of the type `Generation` SHALL give one action with the count of those assets in `images`, and in `generator` the component of the input, or the input type when the input names no component. The kind SHALL be `regeneration` when the same session log already has a generation of that generator, and `generation` otherwise.
+
+#### Scenario: The first generation
+
+- **WHEN** the designer selects Generate in a generator with a batch of 2, and the task adds 2 candidates
+- **THEN** the log gets one `generation` line with `images` 2
+
+#### Scenario: Generate again
+
+- **WHEN** the designer selects Generate in the same generator again, and the task adds 1 candidate
+- **THEN** the log gets one `regeneration` line with `images` 1
+
+#### Scenario: A failed generation
+
+- **WHEN** the task of a generator ends with an error
+- **THEN** the log gets no `generation` line and no `regeneration` line
+
+#### Scenario: A script makes a generation
+
+- **WHEN** a script adds 2 candidates and sets `picked` to one of them in the same input
+- **THEN** the log gets one `generation` line with `images` 2 and no `select` line
+
 ### Requirement: A command prints the summary of a session
 
 `wishem actions [<folder>] [--session <id>] [--json]` SHALL print the summary of the newest session log of the project, or of the session `<id>`: the session ID and file, the count of each kind (also 0), the images of the generations and of the regenerations, the pictures for each source, the image calls of each wish, the time from the first action to the last action, and each error with its time. `--json` SHALL print the same summary as one JSON object.
