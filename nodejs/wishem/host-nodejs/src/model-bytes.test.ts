@@ -269,6 +269,34 @@ describe('readModelBytes', () => {
     expect(result.problems).toEqual([])
   })
 
+  it('leaves out a map entry with a refused path, keeps the good entry, and gives one warning', async () => {
+    await put('assets/ring.png', RING)
+    await put('assets/ring2.png', RING2)
+    await writeMap([mapEntry(A1, 'assets/a\\b.png'), mapEntry(A2, 'assets/ring2.png')])
+
+    const result = await readModelBytes(
+      folder,
+      modelOf([
+        [A1, RING_HASH],
+        [A2, RING2_HASH],
+      ]),
+    )
+
+    expect(result.warnings).toEqual([
+      {
+        severity: 'warning',
+        message: 'the path "assets/a\\b.png" is not a path "assets/<name>", so its entry is ignored',
+        path: [],
+        source: 'asset-files.json',
+      },
+    ])
+    expect(result.map).toEqual([mapEntry(A2, 'assets/ring2.png')])
+    expect([...result.files].sort()).toEqual([
+      ['assets/ring.png', RING_HASH],
+      ['assets/ring2.png', RING2_HASH],
+    ])
+  })
+
   it('ignores a map that is not JSON', async () => {
     await put('assets/ring.png', RING)
     await put('asset-files.json', 'not json')
