@@ -22,3 +22,7 @@ Plan of #1639. Base: `main` `bf7c221ef`, with #1636 and #1638 merged.
 - Ruling: R5 (M3): Accept the correction.
 - Ruling: R6 (M4): Accept for D1, "Interfaces", and the README. The spec of update stays.
 - Ruling: R7 (M5): Accept. withRunFailure compares the texts after each path becomes its last name.
+
+## Task log
+
+- T1 done: commit f4f094b5a, review 0 C, 0 I, 2 M (deferred).
