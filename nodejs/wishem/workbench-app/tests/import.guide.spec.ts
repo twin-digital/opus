@@ -33,9 +33,9 @@ import {
  *
  * Test 1 (steps 3 to 3d): 36 waits, 360 seconds. Test 2 (steps 4 and 4a): 31 waits of 10 seconds and 3 groups with
  * one deadline each (20, 30, and 20 seconds): 380 seconds. Test 3 (same bytes): 21 waits, 210 seconds. Test 4
- * (model Workbench): 19 waits, 190 seconds. Test 5 (a long label at 240 pixels): 15 waits and the drag group of one
- * deadline (60 seconds): 210 seconds. Test 6 (a hand edit of `state.json`): 17 waits, 170 seconds. The limit of a
- * test is the sum of its waits plus 20 percent: 432, 456, 252, 228, 252, and 204 seconds.
+ * (model Workbench): 19 waits, 190 seconds. Test 5 (a long label at 240 pixels and the open list): 18 waits and the drag group of one
+ * deadline (60 seconds): 240 seconds. Test 6 (a hand edit of `state.json`): 17 waits, 170 seconds. The limit of a
+ * test is the sum of its waits plus 20 percent: 432, 456, 252, 228, 288, and 204 seconds.
  */
 const WAIT = { timeout: WAIT_MS }
 
@@ -304,7 +304,7 @@ test.describe('the import of a file, with two pages', () => {
   })
 
   test('a long label at 240 pixels cuts the label and keeps the short ID', async ({ context }) => {
-    test.setTimeout(252_000)
+    test.setTimeout(288_000)
     const { link, port } = await openImportWorkbench()
     const seq = await importSeq()
     const startIds = assetIds(port)
@@ -352,6 +352,16 @@ test.describe('the import of a file, with two pages', () => {
       const shortBox = await shortOf(layer).boundingBox(WAIT)
       expect(shortBox?.x ?? 0).toBeGreaterThanOrEqual(box?.x ?? 0)
       expect((shortBox?.x ?? 0) + (shortBox?.width ?? 0)).toBeLessThanOrEqual((box?.x ?? 0) + (box?.width ?? 0))
+
+      // Each option keeps its full text, and Escape keeps the focus on the select.
+      const texts = await select.locator('option').evaluateAll((options) => options.map((option) => option.textContent))
+      expect(texts.length).toBeGreaterThan(0)
+      for (const text of texts) {
+        expect(text).toMatch(/^\S.* · a_[0-9a-f]{8}$/i)
+      }
+      await select.focus(WAIT)
+      await page.keyboard.press('Escape')
+      await expect(select).toBeFocused(WAIT)
     } finally {
       try {
         await rewindTo(port, seq, startIds)
