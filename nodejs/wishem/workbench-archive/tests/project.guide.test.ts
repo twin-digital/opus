@@ -506,6 +506,7 @@ await test('the project of the installed workbench', async (t) => {
       assert.deepEqual(Object.keys(reader.read()).sort(), [
         'agent',
         'asset-files',
+        'build',
         'bytes',
         'changes',
         'code',

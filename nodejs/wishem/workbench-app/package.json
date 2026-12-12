@@ -27,6 +27,7 @@
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-product-build": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",

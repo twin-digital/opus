@@ -1,6 +1,6 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
-//   [--product-views <folder>] [--product-tests <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
+//   [--product-views <folder>] [--product-tests <folder>] [--project <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
 //   [--sessions <folder>]
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
@@ -25,6 +25,8 @@ import {
   type PackageView,
   type ToolServer,
 } from '@thrashplay/wishem-agent'
+import { createBuildState } from '@thrashplay/wishem-product-build/part'
+import { attachBuildRunner, type BuildRunner, type BuildRunnerOptions } from './build-runner.ts'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -190,6 +192,16 @@ export interface WorkbenchOptions {
    * The folder of the kept play-tests of the product. Needs `product`. Default: no tests folder.
    */
   productTests?: string
+  /**
+   * The project root. Needs `product`. The workbench keeps the part `build` and runs the build of the product.
+   * Default: no part `build`.
+   */
+  project?: { root: string }
+  /**
+   * The build of the product, for the build runner. Needs `project`. Only a test sets it.
+   * Default: `buildProduct` of `@thrashplay/wishem-product-build`.
+   */
+  build?: BuildRunnerOptions['build']
   /**
    * Default 5173. Use 0 to let the system select a port.
    */
@@ -923,6 +935,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     productScripts,
     productViews,
     productTests,
+    project,
     noScripts = false,
     port = DEFAULT_PAGE_PORT,
     hubPort = DEFAULT_HUB_PORT,
@@ -971,6 +984,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   if (productTests !== undefined && product === undefined) {
     log('wishem: --product-tests needs --product')
     throw new StartError('--product-tests needs --product')
+  }
+
+  if (project !== undefined && product === undefined) {
+    log('wishem: --project needs --product')
+    throw new StartError('--project needs --product')
   }
 
   const scripts = noScripts ? undefined : (options.scripts ?? (options.model === undefined ? scriptsFolder : undefined))
@@ -1172,6 +1190,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       subsystems: [
         ...(product === undefined ? [] : [createConstructList()]),
         createWishList(),
+        ...(project === undefined ? [] : [createBuildState({ project: basename(project.root) })]),
         createChangeList(),
         ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
       ],
@@ -1275,6 +1294,36 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  let runner: BuildRunner | undefined
+  try {
+    runner =
+      project === undefined || product === undefined ?
+        undefined
+      : attachBuildRunner({
+          hub: construct.hub,
+          root: project.root,
+          project: basename(project.root),
+          product,
+          productScripts,
+          productViews,
+          ...(options.build === undefined ? {} : { build: options.build }),
+        })
+  } catch (error) {
+    await manager?.close().catch(() => undefined)
+    await closeConstruct()
+    await closeScripts().catch(() => undefined)
+    throw error
+  }
+
+  // The runner waits for a build that runs. It touches no construct.
+  const closeManager = async () => {
+    try {
+      await runner?.close()
+    } finally {
+      await manager?.close()
+    }
+  }
+
   const constructs = manager
   const callLimitMs = agentCallLimit()
   const approvalLimitMs = agentApprovalLimit()
@@ -1323,7 +1372,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       },
     })
   } catch (error) {
-    await manager?.close().catch(() => undefined)
+    await closeManager().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     log(
@@ -1345,7 +1394,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     })
   } catch (error) {
     await tools.close().catch(() => undefined)
-    await manager?.close().catch(() => undefined)
+    await closeManager().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     throw error
@@ -1442,7 +1491,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await server?.close().catch(() => undefined)
     await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
-    await manager?.close().catch(() => undefined)
+    await closeManager().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     if (sessionState.log !== undefined) {
@@ -1499,7 +1548,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             try {
               await tools.close()
             } finally {
-              await manager?.close()
+              await closeManager()
             }
           }
         }
@@ -1605,6 +1654,7 @@ export const OPTION_SPEC = {
   'product-scripts': { type: 'string' },
   'product-views': { type: 'string' },
   'product-tests': { type: 'string' },
+  project: { type: 'string' },
   port: { type: 'string' },
   'hub-port': { type: 'string' },
   views: { type: 'string' },
@@ -1622,12 +1672,28 @@ type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
 export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   const text = (
     name:
-      'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'views' | 'scripts' | 'sessions',
+      | 'model'
+      | 'product'
+      | 'product-scripts'
+      | 'product-views'
+      | 'product-tests'
+      | 'project'
+      | 'views'
+      | 'scripts'
+      | 'sessions',
   ) => {
     const value = values[name]
     return typeof value === 'string' ? value : undefined
   }
-  for (const name of ['product', 'product-views', 'product-scripts', 'product-tests', 'scripts', 'sessions'] as const) {
+  for (const name of [
+    'product',
+    'product-views',
+    'product-scripts',
+    'product-tests',
+    'project',
+    'scripts',
+    'sessions',
+  ] as const) {
     if (text(name) === '') {
       throw new Error(`--${name} must be a folder`)
     }
@@ -1635,7 +1701,15 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   const base = process.env.INIT_CWD ?? process.cwd()
   const path = (
     name:
-      'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'views' | 'scripts' | 'sessions',
+      | 'model'
+      | 'product'
+      | 'product-scripts'
+      | 'product-views'
+      | 'product-tests'
+      | 'project'
+      | 'views'
+      | 'scripts'
+      | 'sessions',
   ) => {
     const value = text(name)
     // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
@@ -1645,12 +1719,14 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
     const value = values[name]
     return typeof value === 'string' ? value : undefined
   }
+  const projectRoot = path('project')
   return {
     model: path('model'),
     product: path('product'),
     productScripts: path('product-scripts'),
     productViews: path('product-views'),
     productTests: path('product-tests'),
+    ...(projectRoot === undefined ? {} : { project: { root: projectRoot } }),
     port: parsePort('--port', portText('port'), DEFAULT_PAGE_PORT),
     hubPort: parsePort('--hub-port', portText('hub-port'), DEFAULT_HUB_PORT),
     views: path('views'),

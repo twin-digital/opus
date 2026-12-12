@@ -58,4 +58,14 @@ describe('shows', () => {
     expect(shows(parseOnly('?only=components-form'), 'components-forms', 'light')).toBe(false)
     expect(shows(parseOnly('?only=component'), 'components', 'light')).toBe(false)
   })
+
+  it('does not draw a group whose ID starts with the ID of the group of the entry', () => {
+    const menu = parseOnly('?only=components-menu')
+    expect(shows(menu, 'components-menu', 'light')).toBe(true)
+    expect(shows(menu, 'components-menu-button', 'light')).toBe(false)
+    const button = parseOnly('?only=components-menu-button-dark')
+    expect(shows(button, 'components-menu-button', 'dark')).toBe(true)
+    expect(shows(button, 'components-menu', 'dark')).toBe(false)
+    expect(shows(button, 'components', 'dark')).toBe(true)
+  })
 })

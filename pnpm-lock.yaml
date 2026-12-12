@@ -5207,6 +5207,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-product-build':
+        specifier: workspace:*
+        version: link:../product-build
       '@thrashplay/wishem-renderer-react':
         specifier: workspace:*
         version: link:../renderer-react

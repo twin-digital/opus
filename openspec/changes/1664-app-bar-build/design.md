@@ -29,8 +29,8 @@ The model subsystem `build` is in the new browser-safe file `product-build/src/p
 
 `attachBuildRunner(options)` in `workbench-app/scripts/build-runner.ts` attaches the input subsystem `build-runner` and the output subsystem `build-runner-reader` to the hub (as `attachConstructManager`). When the reader sees the status `running` with a `startSeq` that it has not run, it runs one build:
 
-1. `const { buildProduct, BuildError } = await import('@thrashplay/wishem-product-build')` (a dynamic import, as the command, so the start of the workbench does not load Vite build and tar).
-2. `buildProduct({ product, productScripts, productViews, name: project, stepMs: 50, out: join(root, 'build', project), replace: true })`. `product`, `productScripts`, and `productViews` are the options of the workbench. `stepMs` 50 is the default of `wishem build`. No `log`.
+1. `const { buildProductInChild, BuildError } = await import('@thrashplay/wishem-product-build')` (a dynamic import, as the command, so the start of the workbench does not load Vite build and tar).
+2. `buildProductInChild({ product, productScripts, productViews, name: project, stepMs: 50, out: join(root, 'build', project), replace: true })`. `product`, `productScripts`, and `productViews` are the options of the workbench. `stepMs` 50 is the default of `wishem build`. No `log`. `buildProductInChild` runs `buildProduct` in a child Node.js process with `NODE_ENV=production` (`build-child.ts`, IPC). The Vite development server sets `NODE_ENV=development` in the workbench process, and a build in that process would write a development build. The child gives the same files as `wishem build`. A `BuildError` of the child rejects as a `BuildError` with the same `lines`.
 3. On success: report `done` with `folder` = `build/<project>` (with `/`, relative to the root).
 4. On a `BuildError`: report `failed` with `relativeLines(error.lines, root)`. On a different error: `failed` with `[`wishem: ${message}`]`, the same line as the command.
 
@@ -52,7 +52,7 @@ At the attach, a part with the status `running` at the attach (a `build/start` b
 
 - `project`: `part.project`;
 - `build`: `{ state: part.state.status, folder, lines }`;
-- `onBuild`: `() => void wishem.submit(buildInputs.start())`. A refused submit changes nothing (AC5).
+- `onBuild`: `() => void wishem.submit(startBuild())`. `startBuild` is `buildInputs.start` and `tools/page-parts.ts` exports it, because `checkView` refuses a product import in a view. A refused submit changes nothing (AC5).
 
 With no part, it passes none of them, and the bar is the same as now.
 
@@ -168,7 +168,11 @@ project?: string
 build?: { state: 'idle' | 'running' | 'done' | 'failed'; folder?: string; lines?: readonly string[] }
 onBuild?: () => void
 guideHref?: string
+/** Holds the menu open with no interaction, for the style guide. */
+menuOpen?: boolean
 ```
+
+`workbench-app/src/tools/page-parts.ts` exports `startBuild: () => Input` (the value of `buildInputs.start`) for the `AppBar` view.
 
 ## Data Model
 
@@ -295,6 +299,8 @@ The results below are the results after the change.
 
 ### Step 2: the build from the page, by hand
 
+The program of Step 3 does the sub-steps 2 to 6 in a real browser. A person does them by hand only to see the page.
+
 1. `wishem new my-game` in a temporary folder, add a React view (designer guide, "Make a view"), and run `cd my-game && wishem workbench --port 5199 --hub-port 5198`. Open the page.
 2. The app bar shows `wishem. / my-game`.
 3. Press Tab until `Project` has the focus. Press Enter. The menu opens with `Build` highlighted. Press Down Arrow, Up Arrow. Press Escape: the menu closes and `Project` has the focus.
@@ -304,11 +310,11 @@ The results below are the results after the change.
 
 ### Step 3: the same steps as a program
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-build` passes, and `--project=style-guide --grep "menu-button|app-bar"` passes.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-build -- tests/project-build.guide.spec.ts` passes, and `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "menu-button|app-bar" -- tests/style-guide.spec.ts` passes. Build the packages `@thrashplay/wishem-product-build`, `@thrashplay/wishem-command`, and `@thrashplay/wishem-agent` first.
 
 ## Risks / Trade-offs
 
 - [The build writes in the project folder while the workbench watches it] → The guide test checks that the play construct keeps its `startSeq` and that the page does not reload during the build.
-- [A Vite build in the process of the Vite dev server] → Task 2 runs a real `buildProduct` in `start.project.test.ts` with the page server started; a conflict is a stop with a report.
+- [A Vite build in the process of the Vite dev server] → The build runs in a child process with `NODE_ENV=production` (D2). `build-in-child.test.ts` compares its files with a production build when the parent has `NODE_ENV=development`. `tests/project-build.guide.spec.ts` compares the build of the page with `wishem build`.
 - [The bundle output is not the same in two runs] → The guide test compares file lists and bytes. A file that differs stops the task with a report. The test has no size-only comparison without a ruling.
 - [The fixture script that throws at load also breaks the play construct] → The failure step runs after the checks of AC6.

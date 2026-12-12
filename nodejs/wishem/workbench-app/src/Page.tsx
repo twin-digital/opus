@@ -9,6 +9,7 @@ import { ProblemCounts } from './components/ProblemCounts.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
 import { Splitter, ZeroState } from '@thrashplay/wishem-ui'
+import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { PackagesTool } from './tools/PackagesTool.js'
@@ -398,7 +399,11 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
   }
   return (
     <div ref={root} className='flex h-screen flex-col'>
-      {port && <Renderer port={port} input={input} views={views} />}
+      {port && (
+        <PagePartsContext value={port}>
+          <Renderer port={port} input={input} views={views} />
+        </PagePartsContext>
+      )}
       {port && <ScriptFault port={port} input={input} />}
       {port && <ChangeUndoTool port={port} input={input} />}
       {port ?

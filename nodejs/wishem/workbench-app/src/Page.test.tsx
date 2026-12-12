@@ -7,11 +7,12 @@ import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thr
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { PortReader, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { act } from 'react'
+import { act, use } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LAYOUT_KEY } from './layout-store.js'
 import { Page, type PageProps } from './Page.js'
+import { PagePartsContext } from './tools/page-parts.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
@@ -1314,5 +1315,30 @@ describe('Page', () => {
       })
       expect(event.defaultPrevented).toBe(false)
     })
+  })
+})
+
+describe('Page and the parts context', () => {
+  it('gives the port to PagePartsContext', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const port = Object.assign(basePort(), { bytesUrl: (hash: string) => `/bytes/${hash}` })
+    const seen: unknown[] = []
+    const Probe = (): null => {
+      seen.push(use(PagePartsContext))
+      return null
+    }
+    const table: ViewTable = new Map([[typeId, { ...(appBar as NonNullable<typeof appBar>), view: Probe }]])
+    act(() => {
+      root.render(<Page port={port} input={undefined} views={table} productViews={{ views: new Map() }} />)
+    })
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.every((value) => value === port)).toBe(true)
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
   })
 })

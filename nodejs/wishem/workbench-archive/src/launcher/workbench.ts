@@ -53,6 +53,10 @@ export interface ProjectWorkbenchOptions {
    * The folder of the scripts of the workbench construct. Absent: no script runs.
    */
   scripts?: string
+  /**
+   * The project root. The workbench keeps the build control of the project.
+   */
+  project: { root: string }
   port: number
   hubPort: number
   viewTypes: false
@@ -127,6 +131,7 @@ export const workbenchOptions = (
   productViews: project.productViews,
   productTests: project.productTests,
   ...(project.workbenchScripts === undefined ? {} : { scripts: project.workbenchScripts }),
+  project: { root: project.root },
   port: ports.port,
   hubPort: ports.hubPort,
   viewTypes: false,

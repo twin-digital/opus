@@ -389,6 +389,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'project-build',
+      testMatch: 'project-build.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('project-build'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'stage-restart',
       testMatch: 'stage-restart.guide.spec.ts',
       use: {

@@ -30,6 +30,7 @@ export const E2E_SERVERS = [
   'tasks',
   'task-wish',
   'names',
+  'project-build',
   'problems',
   'stage-restart',
   'asset-select',
