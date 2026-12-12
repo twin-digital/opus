@@ -11,7 +11,7 @@ import {
   SWORD_FIELD,
   X_FIELD,
 } from '@thrashplay/wishem-sample-product'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { within } from './bytes-support.js'
@@ -303,11 +303,10 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
   const errors = errorsOf(page)
   await page.addInitScript({ path: FAKE })
   const session = await openSession()
-  let file = ''
   try {
-    file = join(await viewsFolder(), 'Runner.input.json')
-    await page.goto('/')
+    const file = join(await viewsFolder(), 'Runner.input.json')
     const area = stage(page)
+    await page.goto('/')
     const shown = area.locator('p', { hasText: /^x / })
 
     // Step 2: a run with the time paused.
@@ -483,8 +482,5 @@ test('steps 2 to 11: the stage reads the gamepad of the input map, and the same 
     expect(errors).toEqual([])
   } finally {
     await session.end()
-    if (file !== '') {
-      await rm(file, { force: true })
-    }
   }
 })

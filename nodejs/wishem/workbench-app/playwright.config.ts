@@ -245,7 +245,18 @@ const config = defineConfig({
     },
     {
       name: 'input-map',
-      testMatch: ['gamepad.guide.spec.ts', 'input-map.guide.spec.ts'],
+      testMatch: 'input-map.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      // Runs on the server of `input-map` after its project, with the input map that the project left.
+      name: 'input-map-gamepad',
+      testMatch: 'gamepad.guide.spec.ts',
+      dependencies: ['input-map'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),
