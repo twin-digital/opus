@@ -17,7 +17,7 @@ The input `set-component-type-label` SHALL hold `componentType`, the ID of a com
 #### Scenario: A label that another type has
 
 - **WHEN** the store holds the types `Color` and `Sprite`, and gets `set-component-type-label` for `Color` with the label `Sprite`
-- **THEN** the store refuses the input with the problem of the validation that names the label `Sprite`, and the part is the same object as before
+- **THEN** the store applies the input, and `validateModel` of the new part gives the warning `Component types with the same label` for `Color`
 
 #### Scenario: An empty label
 

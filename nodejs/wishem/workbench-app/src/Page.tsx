@@ -54,7 +54,11 @@ export interface PageProps {
 interface OpenType {
   target: PanelModel
   type: Id
-  component: Id
+  /**
+   * The component of the inspector that opened the type. Only the origin `component` has one.
+   */
+  component?: Id
+  origin: 'component' | 'new'
 }
 
 interface BelowProps {
@@ -400,23 +404,26 @@ export const Page = ({ port, input, views, productViews, viewFailures }: PagePro
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
   const root = useRef<HTMLDivElement>(null)
-  const closed = useRef<Id | undefined>(undefined)
+  const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
 
-  // After a close, the focus goes to the button of the type, else to the entity list.
+  // After a close, the focus goes to the button of the origin, else to the entity list.
   useLayoutEffect(() => {
     if (open === undefined && closed.current !== undefined) {
-      const component = closed.current
+      const { component, origin } = closed.current
       closed.current = undefined
-      const button = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
-        (element) => element.dataset.typeButton === component,
-      )
+      const button =
+        origin === 'new' ?
+          root.current?.querySelector<HTMLElement>('[data-new-type]')
+        : Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
+            (element) => element.dataset.typeButton === component,
+          )
       ;(button ?? root.current?.querySelector<HTMLElement>('nav'))?.focus()
     }
   }, [open])
 
   const onOpen = (next: OpenType | undefined) => {
     if (next === undefined) {
-      closed.current = open?.component
+      closed.current = open && { component: open.component, origin: open.origin }
     }
     setOpen(next)
   }
