@@ -580,7 +580,7 @@ await tasks.close()
 - The parent sends the values only in the message `run`, as `secrets`. The message holds only the declared names.
 - A task fails with no `run` in these cases:
   - A name has no value: `The secret "<name>" is not in the secret store.`
-  - A value is not usable: `The secret "<name>" has no usable value.` A usable value is a well-formed string of 8 or more characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029.
+  - A value is not usable: `The secret "<name>" has no usable value.` A usable value follows `secretValueProblem` of `@thrashplay/wishem-host-nodejs/secret-store`: a well-formed string of 8 to 4096 characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029.
   - The reader rejects: the text of the error. A `SecretStoreError` holds the path of the store file and no value.
 - The parent makes one guard for each process that it starts. The guard holds each value that the process got, also a value of an earlier task and an old value. For each value it checks the exact text, the URL-encoded text, and the JSON-escaped text. When two names have one value, a hit names the first name in the sorted order.
 - The guard checks each message of the process before anything else:

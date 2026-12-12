@@ -561,6 +561,16 @@ describe('the secret guard of a task process', () => {
     )
 
     it(
+      'fails a task with a value of 4097 characters, and sends no run',
+      async () => {
+        const { run, folder } = setup(() => Promise.resolve({ 'fake-image': 'a'.repeat(4097) }))
+        expect(await run('echo')).toEqual({ error: 'The secret "fake-image" has no usable value.' })
+        expect(processesOf(folder)).toEqual([])
+      },
+      TEST_MS,
+    )
+
+    it(
       'fails a task with a value of 7 characters or a value that is not a string, and takes 8 characters',
       async () => {
         for (const value of [KEY.slice(0, 7), 12345678]) {
