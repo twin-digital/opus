@@ -196,6 +196,26 @@ export interface AddFieldPayload {
   index?: number
 }
 
+export interface SetComponentTypeLabelPayload {
+  /**
+   * The ID of the component type.
+   */
+  componentType: Id
+  label: string
+}
+
+export interface SetFieldLabelPayload {
+  /**
+   * The ID of the component type.
+   */
+  componentType: Id
+  /**
+   * The ID of the field.
+   */
+  field: Id
+  label: string
+}
+
 export interface RemoveFieldPayload {
   /**
    * The ID of the component type.
@@ -263,6 +283,8 @@ export interface StoreInputs {
   removeComponentType(payload: RemoveComponentTypePayload): Input
   addField(payload: AddFieldPayload): Input
   removeField(payload: RemoveFieldPayload): Input
+  setComponentTypeLabel(payload: SetComponentTypeLabelPayload): Input
+  setFieldLabel(payload: SetFieldLabelPayload): Input
   addComponent(payload: AddComponentPayload): Input
   removeComponent(payload: RemoveComponentPayload): Input
   replaceDefinitions(payload: ReplaceDefinitionsPayload): Input
@@ -1044,6 +1066,61 @@ const removeField = (part: Model, payload: unknown): Model => {
   return deepFreeze({ definitions, entities, assets })
 }
 
+const setComponentTypeLabel = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const typeIndex = requireType(part, fields, 'componentType')
+  const label = requireString(fields, 'label')
+  const type = part.definitions[typeIndex]
+  if (type.label === label) {
+    return part
+  }
+  const checked = withDefinitions(
+    part,
+    part.definitions.map((definition, index) => (index === typeIndex ? { ...definition, label } : definition)),
+  )
+  return deepFreeze({
+    definitions: part.definitions.map((definition, index) =>
+      index === typeIndex ? checked.definitions[typeIndex] : definition,
+    ),
+    entities: part.entities,
+    assets: part.assets,
+  })
+}
+
+const setFieldLabel = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const typeIndex = requireType(part, fields, 'componentType')
+  const type = part.definitions[typeIndex]
+  const id = requireString(fields, 'field')
+  const label = requireString(fields, 'label')
+  const field = type.fields.find((candidate) => candidate.id === id)
+  if (field === undefined) {
+    return refuse(`The component type "${type.label}" has no field with the ID "${id}"`, ['payload', 'field'])
+  }
+  if (field.label === label) {
+    return part
+  }
+  const changed = (replace: (candidate: FieldDefinition) => unknown) =>
+    part.definitions.map((definition, index) =>
+      index === typeIndex ?
+        {
+          ...definition,
+          fields: definition.fields.map((candidate) => (candidate.id === id ? replace(candidate) : candidate)),
+        }
+      : definition,
+    )
+  const checked = withDefinitions(
+    part,
+    changed((candidate) => ({ ...candidate, label })),
+  )
+  const checkedField = checked.definitions[typeIndex]?.fields.find((candidate) => candidate.id === id)
+  return deepFreeze({
+    definitions: changed(() => checkedField) as Model['definitions'],
+    entities: part.entities,
+    assets: part.assets,
+  })
+}
+
 const addComponent = (part: Model, payload: unknown): Model => {
   const fields = requirePayload(payload)
   if ('entity' in fields && 'asset' in fields) {
@@ -1166,6 +1243,8 @@ const OPERATIONS = [
   'remove-component-type',
   'add-field',
   'remove-field',
+  'set-component-type-label',
+  'set-field-label',
   'add-component',
   'remove-component',
   'replace-definitions',
@@ -1193,6 +1272,8 @@ const handlers: Record<(typeof OPERATIONS)[number], Handler> = {
   'remove-component-type': removeComponentType,
   'add-field': addField,
   'remove-field': removeField,
+  'set-component-type-label': setComponentTypeLabel,
+  'set-field-label': setFieldLabel,
   'add-component': addComponent,
   'remove-component': removeComponent,
   'replace-definitions': replaceDefinitions,
@@ -1280,6 +1361,8 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
   removeComponentType: (payload) => ({ type: `${id}/remove-component-type`, payload }),
   addField: (payload) => ({ type: `${id}/add-field`, payload }),
   removeField: (payload) => ({ type: `${id}/remove-field`, payload }),
+  setComponentTypeLabel: (payload) => ({ type: `${id}/set-component-type-label`, payload }),
+  setFieldLabel: (payload) => ({ type: `${id}/set-field-label`, payload }),
   addComponent: (payload) => ({ type: `${id}/add-component`, payload }),
   removeComponent: (payload) => ({ type: `${id}/remove-component`, payload }),
   replaceDefinitions: (payload) => ({ type: `${id}/replace-definitions`, payload }),

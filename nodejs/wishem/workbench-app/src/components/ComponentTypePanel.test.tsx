@@ -22,7 +22,8 @@ const color: ScriptInfo = {
 const base: ComponentTypePanelProps = {
   label: 'Color',
   target: 'product',
-  fields: [{ label: 'color', type: 'string' }],
+  fields: [{ id: 'fld_color', label: 'color', type: 'string' }],
+  assetTypes: [],
   info: color,
   entityCount: 1,
   tab: 'wish',
@@ -76,7 +77,7 @@ describe('ComponentTypePanel', () => {
     expect(view.container.querySelector('h2')?.textContent).toBe('Color')
     expect(text()).toContain('Component type')
     expect(rows()).toEqual({
-      Fields: 'color · string',
+      Fields: 'color · stringRenameRemoveAdd field',
       Script: 'scripts/Color.tsFrom wish',
       Secrets: 'None',
       Views: 'ClearColor · react',
@@ -92,7 +93,7 @@ describe('ComponentTypePanel', () => {
       entityCount: 0,
     })
     expect(rows()).toEqual({
-      Fields: 'No fields',
+      Fields: 'No fieldsAdd field',
       Script: 'No script',
       Secrets: 'None',
       Views: 'No views',
@@ -108,8 +109,8 @@ describe('ComponentTypePanel', () => {
   it('shows each field and each view on its own line', () => {
     draw({
       fields: [
-        { label: 'a', type: 'string' },
-        { label: 'b', type: 'number' },
+        { id: 'fld_a', label: 'a', type: 'string' },
+        { id: 'fld_b', label: 'b', type: 'number' },
       ],
       info: {
         ...color,
@@ -120,8 +121,8 @@ describe('ComponentTypePanel', () => {
       },
     })
     expect(Array.from(view.container.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
-      'a · string',
-      'b · number',
+      'a · stringRenameRemove',
+      'b · numberRenameRemove',
       'One · react',
       'Two · text',
     ])
@@ -283,7 +284,7 @@ describe('ComponentTypePanel', () => {
       '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>'
     const hostile: Partial<ComponentTypePanelProps> = {
       label: html,
-      fields: [{ label: html, type: 'string' }],
+      fields: [{ id: 'fld_html', label: html, type: 'string' }],
       info: {
         status: 'error',
         codePath: html,
@@ -306,7 +307,7 @@ describe('ComponentTypePanel', () => {
       noMarkup()
       expect(view.container.querySelector('textarea')?.value).toBe(html)
       expect(view.container.querySelector('h2')?.textContent).toBe(html)
-      expect(rows().Fields).toBe(`${html} · string`)
+      expect(rows().Fields).toBe(`${html} · stringRenameRemoveAdd field`)
       expect(text()).toContain(html)
     })
 
@@ -382,8 +383,16 @@ describe('ComponentTypePanel secrets', () => {
       (element) => element.getAttribute('aria-label') ?? element.textContent,
     )
     expect(order[0]).toContain('Back to the product panel')
-    expect(order.slice(1, 3)).toEqual(['', 'Save key of fake-image'])
-    expect(order.indexOf('Wish')).toBeGreaterThan(2)
+    expect(order.slice(1, 8)).toEqual([
+      'Rename',
+      'Remove component type',
+      'Rename field color',
+      'Remove field color',
+      'Add field',
+      '',
+      'Save key of fake-image',
+    ])
+    expect(order.indexOf('Wish')).toBeGreaterThan(7)
   })
 
   it('shows Reading the secret store, no form, no badge, and no header badge while it loads', () => {
@@ -480,6 +489,8 @@ describe('the source of the component type panel', () => {
     'components/script-status.ts',
     'components/ScriptStatusBadge.tsx',
     'components/ComponentTypePanel.tsx',
+    'components/FieldEditor.tsx',
+    'style-guide/Drive.tsx',
     'style-guide/sections/components/ComponentTypePanelSpecimens.tsx',
     'tools/ComponentTypeTool.tsx',
   ]

@@ -156,6 +156,7 @@ describe('ProductTool', () => {
         target: 'product',
         type: COLOR_TYPE,
         component: cid(SAMPLE_ENTITY, COLOR_TYPE),
+        origin: 'component',
       })
     })
   })
@@ -1039,6 +1040,7 @@ describe('ProductTool', () => {
         target: 'workbench',
         type: GENERATOR_TYPE,
         component: GENERATOR_COMPONENT,
+        origin: 'component',
       })
     })
 

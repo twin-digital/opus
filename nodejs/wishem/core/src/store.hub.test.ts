@@ -689,6 +689,47 @@ describe('the inputs of the component types, fields, and components in a hub', (
     expect(partOf(replay)).toEqual(partOf(hub))
   })
 
+  it('a rewind restores the label of a field', async () => {
+    const { hub, form } = startSample()
+    expect(
+      await form.submit(storeInputs().setFieldLabel({ componentType: COLOR, field: F_COLOR, label: 'tint' })),
+    ).toEqual({ ok: true, seq: 1 })
+    expect(partOf(hub).definitions[0]?.fields[0]?.label).toBe('tint')
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions[0]?.fields[0]?.label).toBe('color')
+  })
+
+  it('a rewind restores the label of a component type', async () => {
+    const { hub, form } = startSample()
+    await form.submit(storeInputs().setComponentTypeLabel({ componentType: COLOR, label: 'Tint' }))
+    await form.submit(storeInputs().setComponentTypeLabel({ componentType: COLOR, label: 'Hue' }))
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions[0]?.label).toBe('Tint')
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions[0]?.label).toBe('Color')
+  })
+
+  it('a replay gives the same part for each label input', async () => {
+    const { hub, form } = startSample()
+    const inputs = storeInputs()
+    const submitted = [
+      inputs.setComponentTypeLabel({ componentType: COLOR, label: 'Tint' }),
+      inputs.setFieldLabel({ componentType: COLOR, field: F_COLOR, label: 'tint' }),
+    ]
+    for (const input of submitted) {
+      expect(await form.submit(input)).toMatchObject({ ok: true })
+    }
+    const record = hub.record()
+    expect(record.map((entry) => entry.type)).toEqual(submitted.map((input) => input.type))
+    expect(record.every((entry) => entry.source === 'form')).toBe(true)
+    const replay = createHub({
+      subsystems: [createStore({ model: sample })],
+      record: { start: { seq: 0, state: { store: sample } }, inputs: record },
+    })
+    expect(partOf(replay)).toEqual(partOf(hub))
+    expect(partOf(replay).definitions[0]).toMatchObject({ label: 'Tint', fields: [{ label: 'tint' }] })
+  })
+
   describe('with an asset', () => {
     const IMAGE = 'ct_10000000-0000-4000-8000-000000000004'
     const F_BYTES = 'fld_10000000-0000-4000-8000-000000000006'

@@ -1164,6 +1164,44 @@ describe('ProductPanel', () => {
       expect(container.textContent).not.toContain('Script waits')
     })
   })
+  describe('the section Component types', () => {
+    const section = () => container.querySelector('section[aria-label="Component types"]')
+
+    it('is between the entity list and the section Assets, with the button New component type', () => {
+      draw()
+      const list = container.querySelector('nav') as Element
+      const assets = container.querySelector('section[aria-label="Assets"]') as Element
+      expect(section()).not.toBeNull()
+      expect(list.compareDocumentPosition(section() as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect((section() as Element).compareDocumentPosition(assets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(section()?.textContent).toContain('Component types')
+      expect(section()?.querySelector('[data-new-type]')?.textContent).toBe('New component type')
+    })
+
+    it('disables the button with no newType', () => {
+      draw()
+      expect(section()?.querySelector<HTMLButtonElement>('[data-new-type]')?.disabled).toBe(true)
+    })
+
+    it('sends the new label through newType and shows its form', async () => {
+      const create = vi.fn(() => Promise.resolve({ ok: true as const }))
+      draw({ newType: { create, labelError: () => undefined } })
+      pressElement(section()?.querySelector('[data-new-type]') as Element)
+      const input = section()?.querySelector('input') as HTMLInputElement
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'Player')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      pressElement(
+        Array.from(section()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Create') as Element,
+      )
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 0))
+      })
+      expect(create).toHaveBeenCalledExactlyOnceWith('Player')
+    })
+  })
+
   describe('the run mark and the live values', () => {
     const counterId = cid(SAMPLE_ENTITY, COUNTER_TYPE)
     const live = { [counterId]: { [COUNT_FIELD]: 7 } }

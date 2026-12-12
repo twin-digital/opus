@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { Id, FieldType } from '@thrashplay/wishem-core'
 import { Button, Badge, Callout, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
+import { FieldEditor, type RunSend } from './FieldEditor.js'
+import { TypeHeader } from './TypeHeader.js'
 import { PromptBox } from './PromptBox.js'
 import { SecretKeyForm } from './SecretKeyForm.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
 import type { ScriptInfo } from './script-status.js'
+import type { FieldDraft, OwnerCount } from './type-edit.js'
 
 /**
  * The state of the secret store, as the page reads it. It holds names, never a value.
@@ -19,10 +23,45 @@ export interface StoredSecrets {
 
 export type SaveKeyOutcome = { ok: true } | { ok: false; error: string }
 
-export interface ComponentTypePanelProps {
+export type EditOutcome = { ok: true } | { ok: false; reason: string }
+
+export interface TypeEditProps {
+  fields: readonly { id: Id; label: string; type: FieldType }[]
+  /**
+   * The component types of the model, for the select `Asset type`.
+   */
+  assetTypes: readonly { id: Id; label: string }[]
+  /**
+   * With no value, each edit control is disabled.
+   */
+  edit?: {
+    rename: (label: string) => Promise<EditOutcome>
+    remove: () => Promise<EditOutcome>
+    /**
+     * The check of a type label against the other types of the model.
+     */
+    labelError: (label: string) => string | undefined
+    /**
+     * The entities and assets with a component of the type, from the model of the target.
+     */
+    uses: OwnerCount
+    addField: (draft: FieldDraft) => Promise<EditOutcome>
+    renameField: (field: Id, label: string) => Promise<EditOutcome>
+    removeField: (field: Id) => Promise<EditOutcome>
+    /**
+     * The check of a field label against the fields of the type. `self` is the field that gets the label.
+     */
+    fieldLabelError: (label: string, self?: Id) => string | undefined
+    /**
+     * The entities and assets with a value for the field, from the model of the target.
+     */
+    values: (field: Id) => OwnerCount
+  }
+}
+
+export interface ComponentTypePanelProps extends TypeEditProps {
   label: string
   target: 'product' | 'workbench'
-  fields: readonly { label: string; type: string }[]
   info: ScriptInfo
   /**
    * The text of the fault. The panel shows it when the status is `error`.
@@ -215,6 +254,8 @@ export const ComponentTypePanel = ({
   label,
   target,
   fields,
+  assetTypes,
+  edit,
   info,
   faultText,
   entityCount,
@@ -235,6 +276,8 @@ export const ComponentTypePanel = ({
   const boxRef = useRef<HTMLDivElement>(null)
   const boxHadFocus = useRef(false)
   const previousKey = useRef(box.key)
+  const [sending, setSending] = useState<string>()
+  const sendLock = useRef(false)
   const needsKey = storedSecrets.status === 'ready' && secrets.some((name) => !storedSecrets.names.includes(name))
 
   // The text keeps the focus through a remount of the box.
@@ -248,6 +291,21 @@ export const ComponentTypePanel = ({
     }
   }, [box.key])
 
+  // One send runs at a time. `done` and the end of the send share one render.
+  const run: RunSend = (key, send, done) => {
+    if (sendLock.current) {
+      return false
+    }
+    sendLock.current = true
+    setSending(key)
+    void send().then((outcome) => {
+      sendLock.current = false
+      done(outcome)
+      setSending(undefined)
+    })
+    return true
+  }
+
   if (gone) {
     return (
       <section aria-label={`Component type ${label}`} className={sectionClass}>
@@ -260,18 +318,22 @@ export const ComponentTypePanel = ({
   return (
     <section aria-label={`Component type ${label}`} className={sectionClass}>
       <BackButton onBack={onBack} />
-      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
-        <h2 tabIndex={-1} className='min-w-0 text-ui font-semibold break-words text-fg'>
-          {label}
-        </h2>
-        <span className='flex flex-wrap items-center gap-1.5'>
-          <Badge>Component type</Badge>
-          {needsKey && <Badge variant='warning'>Needs a key</Badge>}
-        </span>
-      </div>
+      <TypeHeader
+        label={label}
+        codePath={info.codePath}
+        edit={edit}
+        sending={sending}
+        run={run}
+        badges={
+          <>
+            <Badge>Component type</Badge>
+            {needsKey && <Badge variant='warning'>Needs a key</Badge>}
+          </>
+        }
+      />
       <dl className='@container grid gap-2'>
         <Row name='Fields'>
-          {fields.length === 0 ? 'No fields' : <List items={fields.map((field) => `${field.label} · ${field.type}`)} />}
+          <FieldEditor fields={fields} assetTypes={assetTypes} edit={edit} sending={sending} run={run} />
         </Row>
         <Row name='Script'>
           <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
