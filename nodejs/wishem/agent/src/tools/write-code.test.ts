@@ -32,6 +32,7 @@ import {
   PULSE_IMAGE,
   COUNT_VIEW_WRONG,
   checkers,
+  shared,
   load,
   tempDir,
   rig,
@@ -1300,6 +1301,23 @@ describe('writeScript with sidecar.secrets', () => {
       expect(errorText(result)).toContain(text)
       expect(r.hub.record()).toEqual([])
       expect(r.productCode()).not.toHaveProperty('scripts/Fetcher.script.json')
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the check process of the file', () => {
+  it(
+    'is one process for the checks of two tests',
+    async () => {
+      const first = await rig()
+      const second = await rig()
+      expect(second.context.checker).toBe(first.context.checker)
+      for (const r of [first, second]) {
+        const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+        expect(result).toMatchObject({ ok: true })
+      }
+      expect(new Set(shared.started).size).toBe(1)
     },
     TEST_TIMEOUT,
   )
