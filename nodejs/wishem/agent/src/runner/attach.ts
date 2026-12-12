@@ -380,8 +380,16 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
             if (event.type === 'turn') {
               if (turnIds.has(event.id)) {
                 const row = turns.find((turn) => turn.id === event.id)
-                if (row !== undefined && event.outputTokens !== undefined) {
-                  row.outputTokens = event.outputTokens
+                if (row !== undefined) {
+                  if (event.outputTokens !== undefined) {
+                    row.outputTokens = event.outputTokens
+                  }
+                  if (event.inputTokens !== undefined) {
+                    row.inputTokens = event.inputTokens
+                  }
+                  if (event.tools !== undefined) {
+                    row.tools = [...(row.tools ?? []), ...event.tools]
+                  }
                 }
               } else if (turns.length < MAX_TURN_ROWS) {
                 turnIds.add(event.id)
@@ -389,6 +397,8 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
                   id: event.id,
                   atMs: performance.now() - t0,
                   ...(event.outputTokens === undefined ? {} : { outputTokens: event.outputTokens }),
+                  ...(event.inputTokens === undefined ? {} : { inputTokens: event.inputTokens }),
+                  ...(event.tools === undefined ? {} : { tools: [...event.tools] }),
                 })
               }
               return

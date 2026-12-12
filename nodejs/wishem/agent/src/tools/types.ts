@@ -238,6 +238,10 @@ export interface CallRow {
    */
   checkMs: number
   ok: boolean
+  /**
+   * The UTF-8 byte length of the code that the call gave. Only a successful call with a string `code` has it.
+   */
+  codeBytes?: number
 }
 
 export interface ToolContext {

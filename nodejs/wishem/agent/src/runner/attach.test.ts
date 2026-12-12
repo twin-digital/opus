@@ -511,6 +511,30 @@ describe('the time record', () => {
   )
 
   it(
+    'keeps one row for two events of one ID, with the last input tokens and the tools of both',
+    async () => {
+      const records: WishTimes[] = []
+      const adapter: AgentAdapter = {
+        name: 'two-events',
+        run: (_request, { onEvent }) => {
+          onEvent({ type: 'turn', id: 'msg_1', inputTokens: 100, tools: ['readScript'] })
+          onEvent({ type: 'turn', id: 'msg_1', inputTokens: 300, tools: ['readView'] })
+          onEvent({ type: 'turn', id: 'msg_2' })
+          return Promise.resolve({ ok: true, reply: 'ok' })
+        },
+      }
+      const f = await startTimes(adapter, (times) => {
+        records.push(times)
+      })
+      await f.ended(await f.wish())
+      expect(records[0].turns).toHaveLength(2)
+      expect(records[0].turns[0]).toMatchObject({ id: 'msg_1', inputTokens: 300, tools: ['readScript', 'readView'] })
+      expect(records[0].turns[1]).toEqual({ id: 'msg_2', atMs: expect.any(Number) })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'caps the turn rows at 2000',
     async () => {
       const records: WishTimes[] = []

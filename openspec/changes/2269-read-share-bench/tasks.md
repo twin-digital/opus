@@ -9,9 +9,9 @@ Read: design.md "Context", D2, D3, "Interfaces", "Tests and fixtures"; spec `wis
 Files: `agent/src/adapters/types.ts`, `agent/src/adapters/claude-stream.ts`, `agent/src/adapters/claude-stream.test.ts`, `agent/tests/claude-stream/turn-tokens.ndjson` (new), `agent/src/runner/attach.ts`, `agent/src/runner/attach.test.ts`, `agent/src/runner/times.ts`, `agent/src/runner/times.test.ts`, `agent/src/tools/types.ts`, `agent/src/mcp.ts`, `agent/src/tool-server.times.test.ts`, `agent/README.md` (the section of the time record)
 Interfaces: produces `TurnTime.inputTokens`, `TurnTime.tools`, `CallTime.codeBytes`, `CallRow.codeBytes`, and the `turn` event fields of design "Interfaces"
 
-- [ ] 1.1 Write the failing tests of the stream (`turn-tokens.ndjson`: input tokens 19204, tools without prefix, no `usage` gives no field), of `attach.ts` (two events of one ID), of `times.ts` (copy of the fields), and of the tool server (`codeBytes` 16 for `const a = 'é'\n`, none for a refused read and a write). Verify that each fails with `heavy.mjs pnpm --filter @thrashplay/wishem-agent exec vitest run <files>`.
-- [ ] 1.2 Implement D2 and D3 and verify that the tests of 1.1 and the existing tests of `claude-stream.test.ts`, `claude.test.ts`, `attach.test.ts`, `times.test.ts`, `tool-server.times.test.ts`, and `sessions.test.ts` pass.
-- [ ] 1.3 Add the new fields to the time record section of `agent/README.md`, and verify `heavy.mjs pnpm --filter @thrashplay/wishem-agent typecheck` and `lint` pass.
+- [x] 1.1 Write the failing tests of the stream (`turn-tokens.ndjson`: input tokens 19204, tools without prefix, no `usage` gives no field), of `attach.ts` (two events of one ID), of `times.ts` (copy of the fields), and of the tool server (`codeBytes` 15 for `const a = 'é'\n`, none for a refused read and a write). Verify that each fails with `heavy.mjs pnpm --filter @thrashplay/wishem-agent exec vitest run <files>`.
+- [x] 1.2 Implement D2 and D3 and verify that the tests of 1.1 and the existing tests of `claude-stream.test.ts`, `claude.test.ts`, `attach.test.ts`, `times.test.ts`, `tool-server.times.test.ts`, and `sessions.test.ts` pass.
+- [x] 1.3 Add the new fields to the time record section of `agent/README.md`, and verify `heavy.mjs pnpm --filter @thrashplay/wishem-agent typecheck` and `lint` pass.
 
 ## Task 2: The large fixture game
 

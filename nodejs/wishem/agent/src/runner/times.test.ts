@@ -32,6 +32,23 @@ describe('wishTimes', () => {
     })
   })
 
+  it('copies the input tokens and the tools of a turn, and the code bytes of a call', () => {
+    const times = wishTimes({
+      ...base,
+      turns: [
+        { id: 'a', atMs: 1, inputTokens: 300, tools: ['readView'] },
+        { id: 'b', atMs: 2 },
+      ],
+      calls: { rows: [{ ...row('readView', 1100, 5), codeBytes: 5120 }, row('writeView', 1200, 5)], dropped: 0 },
+    })
+    expect(times.turns).toEqual([
+      { id: 'a', atMs: 1, inputTokens: 300, tools: ['readView'] },
+      { id: 'b', atMs: 2 },
+    ])
+    expect(times.calls[0]).toMatchObject({ tool: 'readView', codeBytes: 5120 })
+    expect(times.calls[1]).not.toHaveProperty('codeBytes')
+  })
+
   it('rounds each ms value and the start of a call, and the start is not less than 0', () => {
     const times = wishTimes({
       ...base,

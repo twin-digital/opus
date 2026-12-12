@@ -399,7 +399,15 @@ const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<
         result = await tool.run(timed, args)
         return toCallToolResult(result)
       } finally {
-        context.onCall?.({ tool: tool.name, start, ms: performance.now() - start, checkMs, ok: result?.ok === true })
+        const code = result?.ok === true ? result.value.code : undefined
+        context.onCall?.({
+          tool: tool.name,
+          start,
+          ms: performance.now() - start,
+          checkMs,
+          ok: result?.ok === true,
+          ...(typeof code === 'string' ? { codeBytes: Buffer.byteLength(code, 'utf8') } : {}),
+        })
       }
     },
   )

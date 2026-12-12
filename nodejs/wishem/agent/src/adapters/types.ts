@@ -18,7 +18,7 @@ export interface WishRequest {
  */
 export type AdapterEvent =
   | { type: 'tool'; name: string }
-  | { type: 'turn'; id: string; outputTokens?: number }
+  | { type: 'turn'; id: string; outputTokens?: number; inputTokens?: number; tools?: readonly string[] }
   | { type: 'usage'; apiMs?: number; turns?: number; outputTokens?: number }
 
 /**

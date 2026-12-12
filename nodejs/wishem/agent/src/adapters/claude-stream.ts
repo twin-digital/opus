@@ -7,7 +7,7 @@ import type { AdapterResult } from './types.js'
  */
 export type StreamStep =
   | { type: 'tool'; name: string }
-  | { type: 'turn'; id: string; outputTokens?: number }
+  | { type: 'turn'; id: string; outputTokens?: number; inputTokens?: number; tools?: readonly string[] }
   | { type: 'usage'; apiMs?: number; turns?: number; outputTokens?: number }
   | { type: 'stop'; problem: AgentProblem }
 
@@ -23,6 +23,7 @@ export interface ClaudeStream {
 const TOOL_PREFIX = 'mcp__wishem__'
 const SERVER = 'wishem'
 const MAX_TEXT = 300
+const INPUT_PARTS = ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'] as const
 
 const NOT_LOGGED_IN =
   'The Claude command is not logged in. Run "claude auth login" in a terminal, and send the wish again.'
@@ -143,10 +144,18 @@ export const createClaudeStream = (): ClaudeStream => {
     const body = message.message
     const content = isObject(body) && Array.isArray(body.content) ? (body.content as unknown[]) : []
     const id = isObject(body) ? asText(body.id) : undefined
+    const usage = isObject(body) && isObject(body.usage) ? body.usage : undefined
+    const outputTokens = asCount(usage?.output_tokens)
+    const parts = INPUT_PARTS.map((key) => asCount(usage?.[key]))
+    const inputTokens =
+      parts.every((part) => part === undefined) ? undefined : (
+        parts.reduce<number>((total, part) => total + (part ?? 0), 0)
+      )
+    const turnIndex = steps.length
     if (id !== undefined) {
-      const outputTokens = asCount(isObject(body) && isObject(body.usage) ? body.usage.output_tokens : undefined)
       steps.push({ type: 'turn', id, ...(outputTokens === undefined ? {} : { outputTokens }) })
     }
+    const tools: string[] = []
     for (const block of content) {
       if (!isObject(block) || block.type !== 'tool_use') {
         continue
@@ -155,7 +164,16 @@ export const createClaudeStream = (): ClaudeStream => {
       if (!name.startsWith(TOOL_PREFIX)) {
         return [...steps, ...stop(notAllowed([name]))]
       }
+      tools.push(name.slice(TOOL_PREFIX.length))
       steps.push({ type: 'tool', name: name.slice(TOOL_PREFIX.length) })
+    }
+    const turn = steps[turnIndex]
+    if (id !== undefined && turn.type === 'turn') {
+      steps[turnIndex] = {
+        ...turn,
+        ...(inputTokens === undefined ? {} : { inputTokens }),
+        ...(tools.length === 0 ? {} : { tools }),
+      }
     }
     return steps
   }

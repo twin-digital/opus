@@ -8,8 +8,8 @@ The row of a successful tool call whose result value has a string `code` SHALL h
 
 #### Scenario: The bytes of code of a read
 
-- **WHEN** the agent calls `readScript` on a script whose code is `const a = 'é'\n` (16 bytes in UTF-8)
-- **THEN** the row of the call holds 16 code bytes
+- **WHEN** the agent calls `readScript` on a script whose code is `const a = 'é'\n` (15 bytes in UTF-8)
+- **THEN** the row of the call holds 15 code bytes
 
 #### Scenario: A refused read
 
