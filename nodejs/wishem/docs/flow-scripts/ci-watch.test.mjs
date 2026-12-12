@@ -16,6 +16,13 @@ const check = (name, conclusion, id = 1, runId = 900) => ({
 const green = REQUIRED_CHECKS.map((name, index) => check(name, 'success', index + 10))
 const pending = green.map((run, index) => (index === 0 ? check(run.name, null, 10) : run))
 const withFailed = (name, id = 55) => green.map((run) => (run.name === name ? check(name, 'failure', id) : run))
+// The CI names: a failed `ui-part (...)` job holds the Playwright log, and the aggregate `ui-tests` job fails with it.
+const PART = 'ui-part (workbench)'
+const uiFailed = (partId = 55, aggregateId = 60) => [
+  check(PART, 'failure', partId),
+  ...green.map((run) => (run.name === 'ui-tests' ? check('ui-tests', 'failure', aggregateId) : run)),
+]
+const AGGREGATE_LOG = '2026-12-12T18:05:30.0000000Z ##[error]Process completed with exit code 1.'
 
 const FLAKES = [
   '# Known flakes',
@@ -33,7 +40,7 @@ const logOf = (...spots) =>
 const fake = (over = {}) => {
   const state = {
     checks: [green],
-    logs: { 55: logOf('structure.guide.spec.ts:143:5') },
+    logs: { 55: logOf('structure.guide.spec.ts:143:5'), 60: AGGREGATE_LOG, 61: AGGREGATE_LOG },
     calls: [],
     out: [],
     recorded: [],
@@ -66,6 +73,17 @@ const fake = (over = {}) => {
   }
   return { state, deps }
 }
+const REAL_LOG = [
+  '2026-12-12T18:05:12.4429519Z [run] wishem: construct play stopped',
+  '2026-12-12T18:05:12.4430283Z   ✓  225 [order] › tests/order-enabled.guide.spec.ts:294:1 › a rewind restores the flag (1.3s)',
+  '2026-12-12T18:05:12.4433289Z   ✘  226 [structure] › tests/structure.guide.spec.ts:143:1 › steps 1 to 8 (7.1s)',
+  '2026-12-12T18:05:12.4434058Z   ✓  227 [asset-select] › tests/asset-select.guide.spec.ts:128:1 › the selection of an asset (4.3s)',
+  '2026-12-12T18:05:12.4451428Z   1) [structure] › tests/structure.guide.spec.ts:143:1 › steps 1 to 8 ',
+  '2026-12-12T18:05:12.4451912Z     Error: expect(locator).toBeFocused() failed',
+  '2026-12-12T18:05:12.4466934Z   1 failed',
+  '2026-12-12T18:05:12.4467564Z     [structure] › tests/structure.guide.spec.ts:143:1 › steps 1 to 8 ',
+  '2026-12-12T18:05:12.4468273Z   227 passed (7.6m)',
+].join('\n')
 const reruns = (state) => state.calls.filter((call) => call.includes('rerun-failed-jobs')).length
 
 test('parseFlakes reads the spec file and line of each list item', () => {
@@ -87,6 +105,10 @@ test('failureSpots reads the spec file and line of each failed test of a log', (
   assert.deepEqual(failureSpots('no test here'), [])
 })
 
+test('failureSpots reads only the numbered failure lines of a real list reporter log', () => {
+  assert.deepEqual(failureSpots(REAL_LOG), [{ file: 'structure.guide.spec.ts', line: 143 }])
+})
+
 test('green: waits while pending, prints one line, and reruns nothing', async () => {
   const { state, deps } = fake({ checks: [pending, pending, green] })
   assert.equal(await ciWatch('7', deps), 0)
@@ -96,30 +118,35 @@ test('green: waits while pending, prints one line, and reruns nothing', async ()
 })
 
 test('a known flake gets one rerun of its run, then green', async () => {
-  const { state, deps } = fake({ checks: [withFailed('ui-tests'), pending, green] })
+  const { state, deps } = fake({ checks: [uiFailed(), pending, green] })
   assert.equal(await ciWatch('7', deps), 0)
   assert.equal(reruns(state), 1)
   assert.ok(state.calls.includes('POST repos/twin-digital/opus/actions/runs/900/rerun-failed-jobs'))
   assert.equal(state.out.length, 1)
-  assert.match(state.out[0], /^CI 7 green; head abcdef1; rerun 1: ui-tests \(structure\.guide\.spec\.ts:143\)$/)
-  assert.deepEqual(state.recorded, [{ pr: '7', run: '900', checks: 'ui-tests', result: 'green' }])
+  assert.match(
+    state.out[0],
+    /^CI 7 green; head abcdef1; rerun 1: ui-part \(workbench\), ui-tests \(structure\.guide\.spec\.ts:143\)$/,
+  )
+  assert.deepEqual(state.recorded, [{ pr: '7', run: '900', checks: 'ui-part (workbench), ui-tests', result: 'green' }])
 })
 
 test('a stale failed read after the rerun is not a second failure', async () => {
-  const { state, deps } = fake({ checks: [withFailed('ui-tests'), withFailed('ui-tests'), green] })
+  const { state, deps } = fake({ checks: [uiFailed(), uiFailed(), green] })
   assert.equal(await ciWatch('7', deps), 0)
   assert.equal(reruns(state), 1)
 })
 
 test('a known flake that fails again after the rerun prints the failed jobs and exits 1', async () => {
   const { state, deps } = fake({
-    checks: [withFailed('ui-tests'), pending, withFailed('ui-tests', 56)],
+    checks: [uiFailed(), pending, uiFailed(56, 61)],
     logs: { 55: logOf('structure.guide.spec.ts:143:5'), 56: logOf('structure.guide.spec.ts:143:5') },
   })
   assert.equal(await ciWatch('7', deps), 1)
   assert.equal(reruns(state), 1)
-  assert.match(state.out.at(-1), /^CI 7 FAILED: ui-tests; rerun 1 spent$/)
-  assert.deepEqual(state.recorded, [{ pr: '7', run: '900', checks: 'ui-tests', result: 'failed again' }])
+  assert.match(state.out.at(-1), /^CI 7 FAILED: ui-part \(workbench\), ui-tests; rerun 1 spent$/)
+  assert.deepEqual(state.recorded, [
+    { pr: '7', run: '900', checks: 'ui-part (workbench), ui-tests', result: 'failed again' },
+  ])
 })
 
 test('a real failure gets no rerun: it prints the failed job names', async () => {
@@ -132,7 +159,7 @@ test('a real failure gets no rerun: it prints the failed job names', async () =>
 
 test('one unknown failed test among known ones is a real failure', async () => {
   const { state, deps } = fake({
-    checks: [withFailed('ui-tests')],
+    checks: [uiFailed()],
     logs: { 55: logOf('structure.guide.spec.ts:143:5', 'structure.guide.spec.ts:200:5') },
   })
   assert.equal(await ciWatch('7', deps), 1)
@@ -140,7 +167,7 @@ test('one unknown failed test among known ones is a real failure', async () => {
 })
 
 test('a failed job with no test location in its log is a real failure', async () => {
-  const { state, deps } = fake({ checks: [withFailed('ui-tests')], logs: { 55: 'Error: out of memory' } })
+  const { state, deps } = fake({ checks: [uiFailed()], logs: { 55: 'Error: out of memory', 60: AGGREGATE_LOG } })
   assert.equal(await ciWatch('7', deps), 1)
   assert.equal(reruns(state), 0)
 })
@@ -158,9 +185,39 @@ test('checks that stay pending end the watch after the polls', async () => {
 })
 
 test('a failed read that stays the same after the rerun ends the watch after the stale limit', async () => {
-  const { state, deps } = fake({ checks: [withFailed('ui-tests')], maxPolls: 50 })
+  const { state, deps } = fake({ checks: [uiFailed()], maxPolls: 50 })
   assert.equal(await ciWatch('7', { ...deps, maxPolls: 50 }), 1)
   assert.equal(reruns(state), 1)
   assert.equal(state.calls.filter((call) => call.endsWith('/check-runs?per_page=100')).length, 4)
-  assert.match(state.out.at(-1), /^CI 7 FAILED: ui-tests; rerun 1 spent$/)
+  assert.match(state.out.at(-1), /^CI 7 FAILED: ui-part \(workbench\), ui-tests; rerun 1 spent$/)
+})
+
+test('a failed ui-tests with no failed ui-part job is a real failure', async () => {
+  const { state, deps } = fake({ checks: [withFailed('ui-tests', 60)] })
+  assert.equal(await ciWatch('7', deps), 1)
+  assert.equal(reruns(state), 0)
+  assert.match(state.out[0], /^CI 7 FAILED: ui-tests$/)
+})
+
+test('a known flake in the real log of a ui-part job gets one rerun', async () => {
+  const { state, deps } = fake({ checks: [uiFailed(), pending, green], logs: { 55: REAL_LOG, 60: AGGREGATE_LOG } })
+  assert.equal(await ciWatch('7', deps), 0)
+  assert.equal(reruns(state), 1)
+})
+
+test('refused calls print at most one wait line for each watch', async () => {
+  let refused = 3
+  const { state, deps } = fake({ checks: [green] })
+  const inner = deps.gh
+  deps.gh = (args) => {
+    if (args.includes('rate_limit') || args.some((arg) => arg.includes('rateLimit'))) return { ok: false, out: 'x' }
+    if (refused > 0 && args.some((arg) => arg.includes('/pulls/'))) {
+      refused -= 1
+      return { ok: false, out: 'API rate limit exceeded (HTTP 403)' }
+    }
+    return inner(args)
+  }
+  assert.equal(await ciWatch('7', { ...deps, now: () => 0 }), 0)
+  assert.equal(state.out.filter((line) => line.startsWith('waits ')).length, 1)
+  assert.match(state.out.at(-1), /^CI 7 green/)
 })
