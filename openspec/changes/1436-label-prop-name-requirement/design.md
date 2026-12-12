@@ -49,8 +49,6 @@ With D1, the name `image` matches the label `Image`. The main spec has the scena
 - New: "A component meets the requirement when, for each item, its component type has a field whose label is the `name`, or else whose prop name is the `name`, and whose type is the `type`. The prop name of a label is the name that a sidecar gets for it: `Tile size` gives `tileSize`. (**Agreed**)"
 - Old: "A label in a different case does not meet the name."
 - New: "The name `Image` does not meet the label `image`, because the prop name of `image` is `image`."
-- Old: "An item matches the first field whose label is the name exactly." (the `meetsRequirement` line of the same section)
-- New: "An item matches the first field whose label is the name, and else the first field whose prop name is the name."
 
 Two other documents state the old rule. Task 1 changes them:
 
