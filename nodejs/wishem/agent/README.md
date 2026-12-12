@@ -34,6 +34,14 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `WishSession.close()` removes the token and closes the port. The server refuses the token of a closed session with `401`. `ToolServer.close()` closes each session, ends the open connections, stops to listen, and releases the port.
 
+### The rows of the calls
+
+The tool server times each tool call of an open wish session. `register` of `mcp.ts` gives a `CallRow` to `ToolContext.onCall` when the call ends, also when the tool throws (`ok: false`). A row has `tool`, `start` (`performance.now()` at the start), `ms` (the duration), `checkMs`, and `ok` (the result is not an error).
+
+`checkMs` is the sum of the durations of the code checks of the call, from the request to the checker to its result or its error, with the wait in the queue of the checker. `timedChecker(checker, add)` wraps a `CodeChecker` for each call, so two calls at one time have separate check times. A call that starts no check has `checkMs` 0. A call that the MCP layer refuses because its arguments do not fit the schema gets no row.
+
+`WishSession.calls()` gives `{ rows, dropped }`. The session keeps at most `MAX_CALL_ROWS` (2000) rows, the first ones, and `dropped` counts the other rows. A row after the close of the session is dropped with no count. `calls()` also works after the close.
+
 ## The wish list
 
 `createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.

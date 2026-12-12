@@ -1,3 +1,5 @@
+export { MAX_CALL_ROWS } from './sessions.js'
+export { timedChecker } from './check/timed.js'
 export { startToolServer, WishSessionError } from './tool-server.js'
 export type { ToolServer, ToolServerOptions, WishSession } from './tool-server.js'
 export { newWishId } from './wish-id.js'
@@ -25,6 +27,7 @@ export type {
   PlayTestResult,
   PlayTestValue,
   PutBytesResult,
+  CallRow,
   Target,
   TargetFolders,
   ToolContext,

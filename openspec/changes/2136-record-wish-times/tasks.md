@@ -21,11 +21,11 @@ Read: design.md "Context", D2, "Interfaces", "Failure Modes", "Tests and fixture
 Files: `agent/src/mcp.ts`, `agent/src/check/timed.ts` (new), `agent/src/check/timed.test.ts` (new), `agent/src/tools/types.ts`, `agent/src/sessions.ts`, `agent/src/tool-server.ts`, `agent/src/tool-server.times.test.ts` (new), `agent/src/sessions.test.ts`, `agent/src/index.ts`, `agent/README.md`
 Interfaces: produces `CallRow`, `ToolContext.onCall`, `timedChecker`, `MAX_CALL_ROWS`, and `WishSession.calls()`.
 
-- [ ] 2.1 Write `timed.test.ts` and `tool-server.times.test.ts` with the cases of design.md "Tests and fixtures" and each scenario of the two requirements. Show the failing run.
-- [ ] 2.2 Add `timedChecker`, the timer of `register`, `onCall` in the context of `tool-server.ts`, and the rows of the open session with the cap and the count in `sessions.ts` (D2). Export the new names from `src/index.ts`.
-- [ ] 2.3 Describe the call rows and `WishSession.calls()` in `agent/README.md`.
-- [ ] 2.4 Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-agent exec vitest run src/check/timed.test.ts src/tool-server.times.test.ts src/sessions.test.ts src/tool-server.test.ts`, and with the typecheck and the lint of `@thrashplay/wishem-agent`.
-- [ ] 2.5 Run `src/tool-server.times.test.ts` 5 times by the rules of design.md "Rules of the tests with real processes", and write the result lines in the report.
+- [x] 2.1 Write `timed.test.ts` and `tool-server.times.test.ts` with the cases of design.md "Tests and fixtures" and each scenario of the two requirements. Show the failing run.
+- [x] 2.2 Add `timedChecker`, the timer of `register`, `onCall` in the context of `tool-server.ts`, and the rows of the open session with the cap and the count in `sessions.ts` (D2). Export the new names from `src/index.ts`.
+- [x] 2.3 Describe the call rows and `WishSession.calls()` in `agent/README.md`.
+- [x] 2.4 Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-agent exec vitest run src/check/timed.test.ts src/tool-server.times.test.ts src/sessions.test.ts src/tool-server.test.ts`, and with the typecheck and the lint of `@thrashplay/wishem-agent`.
+- [x] 2.5 Run `src/tool-server.times.test.ts` 5 times by the rules of design.md "Rules of the tests with real processes", and write the result lines in the report.
 
 ## Task 3: The time record of a wish and the totals on the entry
 
