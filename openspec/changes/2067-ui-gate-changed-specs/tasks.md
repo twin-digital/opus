@@ -32,10 +32,10 @@ Read: design.md "Context", D5, D6, D7, "Interfaces", "Examples", "Failure Modes"
 Files: `ui-sweep.mjs`, `ui-sweep.test.mjs`, `mail-lib.mjs`, `mail.test.mjs`, `mail.mjs` (usage line), `nodejs/wishem/docs/flow/scripts.md` (new section "ui-sweep.mjs")
 Interfaces: consumes `--ui-all`, `--ui-only`, the receipt of Task 2, `failedTests` of `main-health.mjs`, `execGh` of `rate-limit.mjs`, `send` of `mail-lib.mjs`; produces `ui-sweep.mjs` (`start`, `run`, `bug`, `status`), `<state>/ui-sweep.csv`.
 
-- [ ] 3.1 Add the sender `sweep` to `SENDERS` of `mail-lib.mjs` with a test in `mail.test.mjs`. Show the failing run first. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/mail.test.mjs`.
-- [ ] 3.2 Write `ui-sweep.test.mjs` with the cases of design.md "Tests and fixtures" (an injected `io`, no real process, no GitHub), and show the failing run.
-- [ ] 3.3 Add `ui-sweep.mjs` (D5, D6, D7). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-sweep.test.mjs`.
-- [ ] 3.4 In `scripts.md`, add the section "ui-sweep.mjs": the commands, the worktree, the lock, the run log folder, the variables `WISHEM_REPO`, `WISHEM_SWEEP_WORKTREE`, and `WISHEM_SWEEP_NO_GITHUB`, the columns of `ui-sweep.csv`, the three results, the bug, and the mail.
+- [x] 3.1 Add the sender `sweep` to `SENDERS` of `mail-lib.mjs` with a test in `mail.test.mjs`. Show the failing run first. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/mail.test.mjs`.
+- [x] 3.2 Write `ui-sweep.test.mjs` with the cases of design.md "Tests and fixtures" (an injected `io`, no real process, no GitHub), and show the failing run.
+- [x] 3.3 Add `ui-sweep.mjs` (D5, D6, D7). Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-sweep.test.mjs`.
+- [x] 3.4 In `scripts.md`, add the section "ui-sweep.mjs": the commands, the worktree, the lock, the run log folder, the variables `WISHEM_REPO`, `WISHEM_SWEEP_WORKTREE`, and `WISHEM_SWEEP_NO_GITHUB`, the columns of `ui-sweep.csv`, the three results, the bug, and the mail.
 
 ## Task 4: The flow documents
 

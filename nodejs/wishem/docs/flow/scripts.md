@@ -118,6 +118,31 @@ node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit
   - The needed parts default to `build,typecheck,lint,test`.
 - **Limit.** A receipt is evidence of an honest run. It gives no protection against an agent that writes a false file.
 
+## ui-sweep.mjs
+
+`ui-sweep.mjs` runs the full UI suite of `origin/main` and records the result. The due item `ui-sweep` of the lead agent starts it every 2 hours. Run it from `flow-main`, with no pipe.
+
+```bash
+node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs start [--packages a,b]
+node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs run [--packages a,b]
+node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs bug
+node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs status
+```
+
+- **`start`.** `start` starts `run` as a detached process and returns in less than 10 seconds. It prints `UI-SWEEP started <short sha> log <path>`. When a run is active, it starts no second run and prints `UI-SWEEP running since <time> (<short sha>)`.
+- **`run`.** `run` fetches `origin/main` and sets its own worktree to that commit (detached HEAD). It runs `pnpm install --frozen-lockfile`. Then it runs `check-change.mjs run --ui-only --ui-all --packages <names>` from that worktree. After exit code 3, it runs the command again, until the run is 3 hours old. `--packages` gives fewer packages. The default is each package with `test:ui`. Each part goes through `heavy.mjs`. `run` appends one row to `ui-sweep.csv`, files the bug, sends the mail, and removes the lock.
+- **`bug`.** `bug` files the bug of the newest row with `not-filed` and writes its number in that row. The body of that bug names the failing spec files and no test titles. `bug` exits with code 1 when no row has `not-filed`, or when the issue is not filed.
+- **`status`.** `status` prints `UI-SWEEP idle` or the active run, and then the last 5 rows, the newest first.
+- **The worktree.** The worktree is `WISHEM_SWEEP_WORKTREE`. The default is `<repo>/.claude/worktrees/ui-sweep`. `run` makes it with `git worktree add --detach` one time. Each later run sets it with `checkout --detach --force`, `reset --hard`, and `clean -fd`. Do not work in it.
+- **The lock.** `<state>/ui-sweep/run.lock` holds the process ID, the start time, and the SHA of the run. `start` removes a lock whose process ended. A `run` that cannot take the lock prints one line and ends. `ui-sweep.mjs status` shows the active run.
+- **The run log folder.** The output of each run is `<state>/ui-sweep/<time>.log`. The time has `-` in place of `:`.
+- **Variables.** `WISHEM_REPO` is the repository (default `/workspace/opus`). `WISHEM_SWEEP_WORKTREE` is the worktree. With `WISHEM_SWEEP_NO_GITHUB=1`, `run` makes no `gh` call, and the `bug` cell of a `fail` row is `not-filed`. `WISHEM_STATE_DIR` sets the state folder. A `gh` call uses `GH_ORG=twin-digital`.
+- **`ui-sweep.csv`.** The file is `<state>/ui-sweep.csv`. A new or empty file gets the header `time,sha,result,bug,failing_specs,last_green,run_min,reason` first. A cell with a comma, a `"`, or a `;` is in double quotes. `time` is the start time (ISO 8601, UTC). `sha` is the full SHA of `origin/main`. `result` is `pass`, `fail`, or `error`. `bug` is the issue number, `not-filed`, or empty. `failing_specs` is the failing spec files, joined with `;`. `last_green` is the SHA of the newest earlier `pass` row, or empty. `run_min` is the run time in minutes with one decimal. `reason` is the cause of an `error` row.
+- **The three results.** `pass`: `check-change.mjs` ends with exit code 0. `fail`: at least one part has the result `failed`. The failing spec files come from the logs of the failed parts (`failedTests` of `main-health.mjs`, or the `not ok` lines of a `node --test` part). A failed part with no test name gives its part id in place of a spec file. `error`: each other end. This includes a failed fetch or install, exit code 2, a part that is cut, has no slot, or runs on the wrong Node.js, and the end of the 3 hours.
+- **The bug.** A `fail` run creates one `Bug` issue in `twin-digital/opus` with the label `app:wishem` and no milestone, and adds it to the project 6. The title is `UI sweep fails on main at <short sha>`. When an open issue has that title, `run` uses it. The body has the sections "Failing specs" (at most 30 lines), "Commit range" (`<last_green>..<sha>` with a compare link), and "Pull requests in the range" (the `(#<n>)` of the first-parent subjects). With no earlier green run, the body says so and lists no pull request. When the creation fails, the `bug` cell is `not-filed`.
+- **The mail.** `run` sends the mail with the sender `sweep` to `lead`. A `fail` run sends `request` with the priority `now`: `UI sweep fail at <short sha>: bug #<n>, <k> specs (<first spec>). Put the bug first and start a fixer now.` When the bug is not filed, the mail tells the lead agent to run `ui-sweep.mjs bug`. An `error` run sends `notice` with the priority `next`. A `pass` run sends no mail. When the mail fails, the run log gets one line.
+- Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-sweep.test.mjs`.
+
 ## The scripts
 
 - **Event scripts of the lead agent.** Each prints at most 10 lines. Each has a test (`*.test.mjs`) that touches no real state, GitHub, or worktree.

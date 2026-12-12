@@ -1,4 +1,4 @@
-// The file mailbox between the lead, the concierge, and the owner.
+// The file mailbox between the lead, the concierge, the owner, and the UI sweep.
 import { spawn } from 'node:child_process'
 import {
   appendFileSync,
@@ -19,7 +19,7 @@ import { now, readLimits, STATE_DIR, writeAtomic } from './control-lib.mjs'
 
 export const MAIL = join(STATE_DIR, 'mail')
 export const READERS = ['lead', 'concierge']
-export const SENDERS = ['lead', 'concierge', 'owner']
+export const SENDERS = ['lead', 'concierge', 'owner', 'sweep']
 export const KINDS = ['rule', 'limit', 'request', 'question', 'answer', 'notice', 'hold', 'release']
 export const PRIORITIES = ['now', 'next', 'info']
 const MAX_LINES = 15
