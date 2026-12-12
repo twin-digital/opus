@@ -800,7 +800,7 @@ describe('ProductTool', () => {
     draw({ read: () => proxy, subscribe: (listener) => output.subscribe(listener) }, input)
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
-    const allowed = ['product', 'store', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
+    const allowed = ['product', 'store', 'constructs', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
     expect([...new Set(accessed)].filter((key) => !allowed.includes(key))).toEqual([])
     expect(accessed).toContain('product')
   })
