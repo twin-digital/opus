@@ -349,12 +349,12 @@ The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/image-types/`.
 2. Open the page. Drop `gold.jpg` and `gold.webp` on the page.
 3. Result: two results `Imported`. The assets section shows two assets with a gold thumbnail. `product/model/assets/` holds `gold.jpg` and `gold.webp`.
 4. Copy `gold-2.jpg` (bytes that no earlier step imported) to `/tmp/x.png` and drop `/tmp/x.png`. Result: `Imported`, and the folder holds `assets/x.jpg`.
-5. Drop a GIF file (`printf 'GIF89a\001\000\001\000\000\000\000;' > /tmp/ring.gif`). Result: `The product imports only image/png, image/jpeg, and image/webp files.`
+5. Drop a GIF file (`printf 'GIF89a\001\000\001\000\000\000\000;' > /tmp/ring.gif`). Result: `The product imports only image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav files.`
 
 ### Step 2: a product that accepts only PNG
 
 1. Run `wishem new` in a second empty folder. Before you import a file, change `"accept": ["image/*"]` of the type `Image` to `["image/png"]` and save. Start `wishem workbench` in the folder and open the page.
-2. Drop `gold.jpg`. Result: `The product imports only image/png files.`, and `product/model/assets/` and `.wishem/blobs/` have no new file.
+2. Drop `gold.jpg`. Result: `The product imports only image/png, audio/ogg, audio/mpeg, and audio/wav files.`, and `product/model/assets/` and `.wishem/blobs/` have no new file.
 
 ### Step 3: the stage and a build
 

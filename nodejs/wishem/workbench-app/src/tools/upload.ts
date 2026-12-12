@@ -24,7 +24,7 @@ export interface UploadOptions {
 }
 
 const TEXTS: Readonly<Record<number, string>> = {
-  415: 'The file is not a PNG, JPEG, or WebP image, or the image is too large.',
+  415: 'The file is not a PNG, JPEG, WebP, OGG, MP3, or WAV file of its type, or the image is too large.',
   413: 'The file has more than 32 MiB.',
   400: 'The file name cannot be used.',
   408: 'The upload took too long. Try again.',
@@ -43,11 +43,11 @@ export const fileProblem = (file: File): string | undefined =>
   : undefined
 
 /**
- * Posts an image file with its media type to `POST /import`. Never rejects.
+ * Posts a file with its media type to `POST /import`. Never rejects.
  *
  * The answer is correct when its status is 200 and its body holds a content hash.
  */
-export const uploadImage = async (
+export const uploadFile = async (
   file: File,
   mediaType: ImportType,
   options: UploadOptions = {},

@@ -122,7 +122,7 @@ wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product tests /home/ana/games/my-game/product/tests
 wishem: workbench scripts run in the process 4242
-wishem: product: 1 component type, 0 entities
+wishem: product: 2 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
@@ -266,18 +266,20 @@ A change of the text sends nothing. While a wish of the panel runs, the box show
 
 ## Add images to your product
 
-You add PNG, JPEG, and WebP files to your product with an import. Use one of these two ways:
+You add PNG, JPEG, WebP, OGG, MP3, and WAV files to your product with an import. Use one of these two ways:
 
 - Drag the files from your file manager and drop them on the page of the workbench.
-- Press `Import images` in the assets section and select the files.
+- Press `Import files` in the assets section and select the files.
 
-An import needs a component type for images. A new project has the type `Image`. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
+An import needs a component type for the kind of the file. A new project has the type `Image` for images and the type `Sound` for sounds. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. An audio file becomes an asset of the type `Sound`. The assets section shows it with its name and the text `no image`. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
 
 ```
-The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.
+The product has no component type for images or sounds. Make the wish "Add an image type for PNG, JPEG, and WebP files" or the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.
 ```
 
-When the `bytes` fields of your product do not accept the media type of a file, the file shows `The product imports only <list> files.` The list holds the media types that your product accepts, for example `image/png` or `image/png and image/webp`. A file of a different type, such as a GIF file, shows this result with the list of the types that your product accepts. A file that is not a PNG, JPEG, or WebP image, or that is too large, shows `The file is not a PNG, JPEG, or WebP image, or the image is too large.`
+A product with only an image type shows `The product has no component type for sounds. Make the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.` for a sound file. A product with only a sound type shows the same kind of text for an image file, with the wish "Add an image type for PNG, JPEG, and WebP files".
+
+When the `bytes` fields of your product do not accept the media type of a file, the file shows `The product imports only <list> files.` The list holds the media types that your product accepts, for example `image/png` or `image/png and image/webp`. A file of a different type, such as a GIF file, shows this result with the list of the types that your product accepts. A file that is not a PNG, JPEG, WebP, OGG, MP3, or WAV file of its type, or that is too large, shows `The file is not a PNG, JPEG, WebP, OGG, MP3, or WAV file of its type, or the image is too large.`
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
@@ -295,7 +297,7 @@ To undo an import, rewind (see "Undo"). The asset goes away. To change the image
 
 Limits:
 
-- Wishem imports only PNG, JPEG, and WebP files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
+- Wishem imports only PNG, JPEG, WebP, OGG, MP3, and WAV files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
 - The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.

@@ -19,8 +19,13 @@ import { ProductTool } from './ProductTool.js'
 
 const H1 = `sha256-${'1'.repeat(64)}`
 const NO_TYPE =
-  'The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.'
+  'The product has no component type for images or sounds. Make the wish "Add an image type for PNG, JPEG, and WebP files" or the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.'
+const NO_SOUND =
+  'The product has no component type for sounds. Make the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.'
 const ONLY_IMAGES = 'The product imports only image/png, image/jpeg, and image/webp files.'
+const ALL_TYPES = 'image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav'
+const SOUND_TYPE = 'ct_00000000-0000-4000-8000-0000000000c1'
+const SOUND_FIELD = 'fld_00000000-0000-4000-8000-0000000000c2'
 const NOT_RUNNING = 'The workbench does not run. Start it, and try again.'
 
 const definitions: Model['definitions'] = [
@@ -41,6 +46,12 @@ const productModel = (withType: boolean | Model['definitions'] = true): Model =>
     { id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, COLOR_TYPE, { [COLOR_FIELD]: '#1d4ed8' })] },
   ],
 })
+
+const soundDefinition: Model['definitions'][number] = {
+  id: SOUND_TYPE,
+  label: 'Sound',
+  fields: [{ id: SOUND_FIELD, label: 'bytes', type: 'bytes', accept: ['audio/*'] }],
+}
 
 const withAccept = (accept: string[]): Model['definitions'] => [
   definitions[0],
@@ -66,6 +77,8 @@ const JPEG_HEAD = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]
 const WEBP_HEAD = [0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]
 const GIF_HEAD = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2]
 const file = (bytes: number[], name: string, type: string) => new File([new Uint8Array(bytes)], name, { type })
+const OGG_HEAD = [0x4f, 0x67, 0x67, 0x53, 0, 2, 0, 0, 0, 0, 0, 0]
+const ogg = (name = 'theme.ogg') => file(OGG_HEAD, name, 'audio/ogg')
 const png = (name = 'ring.png') => file(PNG_HEAD, name, 'image/png')
 const jpeg = (name = 'gold.jpg') => file(JPEG_HEAD, name, 'image/jpeg')
 
@@ -151,7 +164,7 @@ describe('ProductTool, the import', () => {
   const lines = () => Array.from(view.container.querySelectorAll('[role="status"] li')).map((item) => item.textContent)
   const importButton = () =>
     Array.from(view.container.querySelectorAll('button')).find(
-      (b) => b.textContent === 'Import images',
+      (b) => b.textContent === 'Import files',
     ) as HTMLButtonElement
   const assetItems = () => view.container.querySelectorAll('[data-assets] [data-asset-uses]').length
   const assetsOf = (output: Port) => (output.read().product as Model).assets
@@ -303,6 +316,52 @@ describe('ProductTool, the import', () => {
     await flush()
     expect(fetches).toHaveLength(0)
     expect(lines()).toEqual(['gold.jpgThe product imports only image/png files.'])
+  })
+
+  it('posts an OGG file with audio/ogg, to the type Sound, and shows Imported', async () => {
+    const { hub, output, input } = setup(productModel([...definitions, soundDefinition]))
+    const { port, submitted } = watched(input)
+    draw(output, port)
+    drop([ogg()])
+    await flush()
+    expect(fetches).toHaveLength(1)
+    expect(fetches[0]?.url).toBe('/import?name=theme.ogg')
+    expect(fetches[0]?.contentType).toBe('audio/ogg')
+    reply()
+    await act(async () => {
+      await submitted
+    })
+    const asset = (hub.record()[0]?.payload as { asset: Model['assets'][number] }).asset
+    expect(asset.components[0]).toMatchObject({ type: SOUND_TYPE, fields: { [SOUND_FIELD]: H1 } })
+    expect(lines()).toEqual(['theme.oggImported'])
+  })
+
+  it('refuses a dropped audio file of more than 32 MiB and sends no request', async () => {
+    const { output, input } = setup(productModel([...definitions, soundDefinition]))
+    draw(output, input)
+    const big = new File([new Uint8Array(OGG_HEAD), new Uint8Array(33_554_432)], 'big.ogg', { type: 'audio/ogg' })
+    drop([big])
+    await flush()
+    expect(fetches).toHaveLength(0)
+    expect(lines()).toEqual(['big.oggThe file has more than 32 MiB.'])
+  })
+
+  it('refuses an OGG file with the text of no sound type in a product with only an image type', async () => {
+    const { output, input } = setup()
+    draw(output, input)
+    drop([ogg()])
+    await flush()
+    expect(fetches).toHaveLength(0)
+    expect(lines()).toEqual([`theme.ogg${NO_SOUND}`])
+  })
+
+  it('refuses a GIF file with the list of the six types in a new project', async () => {
+    const { output, input } = setup(productModel([...definitions, soundDefinition]))
+    draw(output, input)
+    drop([file(GIF_HEAD, 'ring.gif', 'image/gif')])
+    await flush()
+    expect(fetches).toHaveLength(0)
+    expect(lines()).toEqual([`ring.gifThe product imports only ${ALL_TYPES} files.`])
   })
 
   it('sends no request when no type accepts image/png', async () => {

@@ -410,6 +410,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'import-audio',
+      testMatch: 'import-audio.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own servers, one at a time, on this port.
+        baseURL: e2eUrl('import-audio'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'stage-restart',
       testMatch: 'stage-restart.guide.spec.ts',
       use: {

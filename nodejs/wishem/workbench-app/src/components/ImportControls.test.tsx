@@ -31,16 +31,16 @@ describe('ImportControls', () => {
 
   it('shows the button, and an empty status element that is not atomic', () => {
     draw()
-    expect(button('Import images')).toBeDefined()
+    expect(button('Import files')).toBeDefined()
     expect(status().getAttribute('aria-atomic')).toBe('false')
     expect(status().textContent).toBe('')
     expect(button('Clear results')).toBeUndefined()
   })
 
-  it('has a file input that is hidden, not in the tab order, and takes more than one PNG file', () => {
+  it('has a file input that is hidden, not in the tab order, and takes more than one file', () => {
     draw()
     expect(input().multiple).toBe(true)
-    expect(input().accept).toBe('image/png,image/jpeg,image/webp')
+    expect(input().accept).toBe('image/png,image/jpeg,image/webp,audio/ogg,audio/mpeg,audio/wav')
     expect(input().tabIndex).toBe(-1)
     expect(input().getAttribute('aria-hidden')).toBe('true')
   })
@@ -48,7 +48,7 @@ describe('ImportControls', () => {
   it('opens the file dialog with the button', () => {
     draw()
     const click = vi.spyOn(input(), 'click')
-    pressElement(button('Import images') as Element)
+    pressElement(button('Import files') as Element)
     expect(click).toHaveBeenCalledTimes(1)
   })
 
@@ -88,7 +88,7 @@ describe('ImportControls', () => {
 
   it('disables the button with no onFiles', () => {
     draw({ onFiles: undefined })
-    expect((button('Import images') as HTMLButtonElement).disabled).toBe(true)
+    expect((button('Import files') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('gives the files of a selection, as a copy made before the value is cleared', () => {
@@ -135,12 +135,12 @@ describe('ImportControls', () => {
     expect(onFiles).not.toHaveBeenCalled()
   })
 
-  it('calls onClear and moves the focus to the button Import images', () => {
+  it('calls onClear and moves the focus to the button Import files', () => {
     const onClear = vi.fn()
     draw({ results, onClear })
     pressElement(button('Clear results') as Element)
     expect(onClear).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(button('Import images'))
+    expect(document.activeElement).toBe(button('Import files'))
   })
 
   it('shows Clear results for a skipped count with no result', () => {

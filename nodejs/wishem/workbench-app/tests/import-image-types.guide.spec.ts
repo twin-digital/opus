@@ -27,7 +27,7 @@ const WAIT = 10_000
 const expect = baseExpect.configure({ timeout: WAIT })
 
 const GOLD = [0xc8, 0xa0, 0x30]
-const TYPES = 'The product imports only image/png, image/jpeg, and image/webp files.'
+const TYPES = 'The product imports only image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav files.'
 const IMAGE_TYPE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
 const GIF = Buffer.from('GIF89a\u0001\u0000\u0001\u0000\u0000\u0000\u0000;', 'latin1')
 
@@ -136,7 +136,7 @@ test('step 1: a JPEG and a WebP file in a new project', async ({ page }) => {
     const model = args[args.indexOf('--product') + 1] ?? ''
     await startServer(args, started)
     await page.goto('/', { timeout: WAIT })
-    await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Import files' })).toBeEnabled()
 
     await dropFiles(page, [
       { name: 'gold.jpg', type: 'image/jpeg', bytes: await fixture('gold.jpg') },
@@ -164,7 +164,7 @@ test('step 1: a JPEG and a WebP file in a new project', async ({ page }) => {
     const map = JSON.parse(await readFile(join(model, 'asset-files.json'), 'utf8')) as { files: { path: string }[] }
     expect(map.files.map((file) => file.path)).toContain('assets/x.jpg')
 
-    // A GIF file gets the text with the list of the three types, and no file.
+    // A GIF file gets the text with the list of the six types, and no file.
     const before = await names(join(model, 'assets'))
     await dropFiles(page, [{ name: 'ring.gif', type: 'image/gif', bytes: GIF }])
     await expect(lines(page).last()).toHaveText(`ring.gif${TYPES}`)
@@ -188,12 +188,14 @@ test('step 2: a product that accepts only PNG refuses a JPEG file', async ({ pag
     await writeFile(file, text.replace('"image/*"', '"image/png"'))
     await startServer(args, started)
     await page.goto('/', { timeout: WAIT })
-    await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Import files' })).toBeEnabled()
 
     const assets = await names(join(model, 'assets'))
     const blobs = await names(join(model, '.wishem', 'blobs'))
     await dropFiles(page, [{ name: 'gold.jpg', type: 'image/jpeg', bytes: await fixture('gold.jpg') }])
-    await expect(lines(page)).toHaveText(['gold.jpgThe product imports only image/png files.'])
+    await expect(lines(page)).toHaveText([
+      'gold.jpgThe product imports only image/png, audio/ogg, audio/mpeg, and audio/wav files.',
+    ])
     expect(await names(join(model, 'assets'))).toEqual(assets)
     expect(await names(join(model, '.wishem', 'blobs'))).toEqual(blobs)
   } finally {
@@ -225,7 +227,7 @@ test('step 3.2: the stage draws an imported JPEG image', async ({ page }) => {
       })
       await startServer(['--product', product, '--product-scripts', scripts, '--product-views', views], started)
       await page.goto('/', { timeout: WAIT })
-      await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Import files' })).toBeEnabled()
 
       await dropFiles(page, [{ name: 'gold.jpg', type: 'image/jpeg', bytes: await fixture('gold.jpg') }])
       await expect(lines(page).last()).toHaveText('gold.jpgImported')

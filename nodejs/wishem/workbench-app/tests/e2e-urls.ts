@@ -34,6 +34,7 @@ export const E2E_SERVERS = [
   'problems',
   'stage-restart',
   'import-types',
+  'import-audio',
   'asset-select',
 ] as const
 

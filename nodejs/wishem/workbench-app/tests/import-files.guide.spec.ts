@@ -21,7 +21,7 @@ import { STAMP, WAIT_MS, assetCount, assetFiles, dragEventOf, dropFiles, ownPng 
 const WAIT = { timeout: WAIT_MS }
 const status = (page: Page) => page.locator('[data-assets] [role="status"]')
 const lines = (page: Page) => status(page).locator('li')
-const importButton = (page: Page) => page.getByRole('button', { name: 'Import images' })
+const importButton = (page: Page) => page.getByRole('button', { name: 'Import files' })
 
 /**
  * Opens the page and gives the number of assets that the server has now.
@@ -70,7 +70,7 @@ test('step 6: a drop of notes.txt and Gold Ring.png gives one refusal and one im
   await expect.poll(() => assetCount(page), WAIT).toBe(before + 1)
 })
 
-test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the focus to Import images', async ({
+test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the focus to Import files', async ({
   page,
 }) => {
   test.setTimeout(150_000)

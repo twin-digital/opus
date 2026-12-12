@@ -200,6 +200,12 @@ export const UI_MAP = [
     sources: [`${APP_FIXTURES}/image-types/`, `${APP_FIXTURES}/type-panel/`],
     specs: ['tests/import-image-types.guide.spec.ts'],
   },
+  {
+    package: APP,
+    name: 'import-audio',
+    sources: [`${W}/workbench-app/src/test/audio-files.ts`, `${W}/workbench-archive/src/launcher/`],
+    specs: ['tests/import-audio.guide.spec.ts'],
+  },
   { package: APP, name: 'stage-restart', sources: [SAMPLE], specs: ['tests/stage-restart.guide.spec.ts'] },
   { package: APP, name: 'run', sources: [SAMPLE], specs: ['tests/run.guide.spec.ts'] },
   { package: APP, name: 'live-values', sources: [SAMPLE], specs: ['tests/live-values.guide.spec.ts'] },

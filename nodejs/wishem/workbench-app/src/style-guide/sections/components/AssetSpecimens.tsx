@@ -66,7 +66,7 @@ const results: ImportResult[] = [
     id: 2,
     name: 'notes.txt',
     state: 'failed',
-    text: 'The product imports only image/png, image/jpeg, and image/webp files.',
+    text: 'The product imports only image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav files.',
   },
   { id: 3, name: 'gold-ring.png', state: 'importing' },
   { id: 4, name: 'next.png', state: 'waiting' },
