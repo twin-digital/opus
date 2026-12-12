@@ -13,7 +13,7 @@ When one entry of `asset-files.json` has a path with `\` (for example `assets/a\
 
 - `@thrashplay/wishem-core` exports the path rule of an asset file: `isAssetFilePath(path)`. The part of the asset files uses it.
 - `@thrashplay/wishem-host-nodejs` uses `isAssetFilePath` when it reads `asset-files.json` and when it makes the part of the asset files. It has no copy of the rule.
-- At the start, the storage subsystem leaves out each map entry whose path is not `assets/<name>`, and keeps each other entry. The terminal shows one warning for each entry that it leaves out. A map that is not JSON of the form of the map stays not valid as a whole.
+- At the start, the storage subsystem leaves out each map entry whose path is not `assets/<name>`, and keeps each other entry. The terminal shows one warning for each entry that it leaves out. The read of the asset files for the tools (`assetFilesByHash`, `createModelBytesReader`) gives the good entries of such a map, with no warning. A product build and a product run use this read. A map that is not JSON of the form of the map stays not valid as a whole.
 - The spec states that a start keeps one of two asset files with the same bytes, and removes the other. A test confirms the current behavior. The code of this behavior does not change.
 
 ## Capabilities
@@ -29,5 +29,5 @@ None.
 ## Impact
 
 - `nodejs/wishem/core`: `src/asset-files-part.ts`, `src/index.ts`, `README.md`, and their tests.
-- `nodejs/wishem/host-nodejs`: `src/asset-files.ts`, `src/model-bytes.ts`, `README.md`, and the tests `src/asset-files.test.ts`, `src/model-bytes.test.ts`, `src/start-construct.bytes.test.ts`.
+- `nodejs/wishem/host-nodejs`: `src/asset-files.ts`, `src/model-bytes.ts`, `src/model-files.ts`, `README.md`, and the tests `src/asset-files.test.ts`, `src/model-bytes.test.ts`, `src/model-files.test.ts`, `src/start-construct.bytes.test.ts`.
 - The format of `asset-files.json` does not change. No package and no dependency is added or removed.

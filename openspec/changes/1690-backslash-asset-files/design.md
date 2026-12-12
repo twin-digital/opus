@@ -3,7 +3,7 @@
 ## Context
 
 - `parseAssetFileMap(text, values)` in `host-nodejs/src/asset-files.ts` gives `undefined` for the full map when one entry has a path that `SAFE_PATH` refuses. `readModelBytes` (`host-nodejs/src/model-bytes.ts`) then prints `the map of the asset files is not valid, so it is ignored` and finds each file by its hash only. A map entry of a missing file, or of a file that changed while no construct ran, is then lost.
-- `parseAssetFileMap` also reads the map in `assetFilesByHash` (`host-nodejs/src/model-files.ts`). It uses `?? []` and prints no warning.
+- `parseAssetFileMap` also reads the map in `assetFilesByHash` (`host-nodejs/src/model-files.ts`). It uses `?? []` and prints no warning. Today a map with one refused entry gives no asset file path. After D2, `assetFilesByHash` gives the good entries of that map, with no warning. `createModelBytesReader` (subpath `@thrashplay/wishem-host-nodejs/model-files`) uses it. Its callers are `product-build/src/build/build-product.ts`, `product-build/src/run/product-process.ts`, `three-renderers/src/sample-construct.ts`, and `pixi-page/tests/sample-construct.ts`. A product build then reads the asset files of the good entries.
 - `SAFE_PATH` (host-nodejs) and `ASSET_PATH` (`core/src/asset-files-part.ts`) are the same rule `/^assets\/[^./\\][^/\\]*$/` in two copies. `groupPaths` checks each path with `assetFilesProblems({ [asset]: [path] })`.
 - Two map entries of the same hash with two files: the start puts both paths in the file table. `createFileTable(...).plan` gives one path for each hash (the first path of the file table with that hash, in the order of the map). `removes` holds each path of the file table that no value uses, so the first write job removes the other file. The spec requirement "Each bytes value of an asset has an asset file" says "Values with the same hash SHALL share one file", so this behavior is correct and stays.
 
@@ -18,7 +18,7 @@
 **Non-Goals:**
 
 - No change of the map format, of the names of new asset files, or of `plan`.
-- No warning in `assetFilesByHash`: it is a read for the tools and keeps its silent behavior.
+- No warning in `assetFilesByHash`: it is a read for the tools and gives no warning. Its result changes as stated in "Context".
 - A file in `assets/` with a refused name stays a file that no asset has (requirement "A file in assets that no asset has is ignored").
 
 ## Decisions
@@ -39,7 +39,7 @@ Alternative: export the regular expression. Rejected: a `RegExp` with flags can 
 { severity: 'warning', message: `the path "${path}" is not a path "assets/<name>", so its entry is ignored`, path: [], source: MAP_FILE }
 ```
 
-`rawList` (the raw list for the index of a missing entry) stays the full list of the file, so the index of a missing entry is its place in the file. `assetFilesByHash` passes no callback. `SAFE_PATH` is removed.
+`rawList` (the raw list for the index of a missing entry) stays the full list of the file, so the index of a missing entry is its place in the file. `assetFilesByHash` passes no callback, so it leaves out a refused entry with no warning. Its doc comment states this. `SAFE_PATH` is removed.
 
 Alternative: return `{ entries, refused }`. Rejected: each caller changes, and `assetFilesByHash` does not use `refused`.
 
@@ -89,11 +89,11 @@ wishem: warning in /home/me/game/model/asset-files.json: the map of the asset fi
 
 ## Package Impact
 
-| Package                                       | Published | Bump  | Why                                                                        |
-| --------------------------------------------- | --------- | ----- | -------------------------------------------------------------------------- |
-| `@thrashplay/wishem-core`                     | private   | minor | New export `isAssetFilePath`.                                              |
-| `@thrashplay/wishem-host-nodejs`              | private   | patch | The start leaves out only a map entry with a refused path, with a warning. |
-| Each package that depends on host-nodejs (13) | private   | patch | Their start of a construct gets the fix: see the list in Task 1.           |
+| Package                                       | Published | Bump  | Why                                                                                                                               |
+| --------------------------------------------- | --------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-core`                     | private   | minor | New export `isAssetFilePath`.                                                                                                     |
+| `@thrashplay/wishem-host-nodejs`              | private   | patch | A start leaves out only a map entry with a refused path, with a warning. `assetFilesByHash` gives the good entries of such a map. |
+| Each package that depends on host-nodejs (13) | private   | patch | Their start of a construct and their read of the asset files get the fix: see the list in Task 1.                                 |
 
 The other dependents of core get no bump: a new export changes no behavior of theirs. Task 2 changes no code and adds an empty changeset.
 
@@ -107,7 +107,7 @@ The other dependents of core get no bump: a new export changes no behavior of th
 
 The expected results are the results after the change, except where a step says "on `main`". Each step uses the repository root as the working folder and Node.js 26, and runs in a slot (`node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`).
 
-1. On `main`, add only the test of scenario "An entry with a path that is not valid" and run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "path that is not valid"`. Result on `main`: the test fails, and `lines` holds `the map of the asset files is not valid, so it is ignored`.
+1. On `main`, add only the test of scenario "An entry with a path that is not valid" and run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "path that is not valid"`. Expected on `main` (from code reading; the run of Task 1.5 records the real result): the test fails, and `lines` holds `the map of the asset files is not valid, so it is ignored`.
 2. After Task 1, run the same command. Result: the test passes. The terminal lines of the test hold the warning of `assets/a\b.png` one time and the line of `assets/ring-two.png`.
 3. After Task 2, run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "same bytes"`. Result: the test passes, `assets/` holds only `ring.png`, and the first write job removed `assets/ring-copy.png`.
 
