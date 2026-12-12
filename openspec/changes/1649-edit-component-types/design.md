@@ -307,7 +307,7 @@ The expected results are the results after the change.
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-core exec vitest run src/store.hub.test.ts -t "label"`
 
-Result: the tests "a rewind restores the label" and "a replay gives the same part" pass. Automated in `core/src/store.hub.test.ts`.
+Result: the tests "a rewind restores the label of a component type", "a rewind restores the label of a field", and "a replay gives the same part for each label input" pass. Automated in `core/src/store.hub.test.ts`.
 
 ### Step 2: the controls in the browser
 
@@ -318,7 +318,7 @@ D=$(mktemp -d) && cp -r nodejs/wishem/sample-product/{model,scripts,views} "$D"/
 pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views"
 ```
 
-Open the page address that the command prints. The automated test is `workbench-app/tests/type-edit.guide.spec.ts` (the project `type-edit`, the server mode `--type-edit`), with a part for each action.
+Open the page address that the command prints. The automated test is `workbench-app/tests/type-edit.guide.spec.ts` (the project `type-edit`, the server mode `--type-edit`), with a part for each action. The command for the automated test is `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-edit -- tests/type-edit.guide.spec.ts`. Result: `10 passed`.
 
 1. Press `New component type`, type `Player`, press `Create`. Result: the panel of `Player` shows `No fields` and `No entity`. `ls "$D/model/definitions"` shows a fifth file, and it holds `"label": "Player"`.
 2. Press `Add field`, type `x`, select `number`, press `Add`. Add `title` of the type `string`. Result: the rows `x · number` and `title · string`; the definition file holds both fields.
@@ -340,7 +340,7 @@ Open the page address that the command prints. The automated test is `workbench-
 
 ### Step 3: the style guide
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "type-panel|product"`
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide -- --grep "type-panel|product"`
 
 Result: the screenshots of the groups `type-panel` and `product` in light and dark match the baselines, and the axe checks pass. A person runs `pnpm --filter @thrashplay/wishem-workbench-app style-guide` and sees the specimens of the catalog spec.
 
