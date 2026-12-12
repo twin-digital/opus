@@ -91,10 +91,14 @@ test('each part builds first with its filters, only the part lint lints, and eac
   assert.match(text.slice(test_), /TURBO_CONCURRENCY: 2/)
 })
 
-test('the part lint saves the key that the publish workflow restores', () => {
+test('the part lint runs this test, so a project of workbench-app in no UI part fails CI', () => {
   const text = job('check-part')
-  assert.equal(matrix(text).get('lint').cache, 'turbo')
-  assert.match(text, /key: \$\{\{ matrix\.cache \}\}-\$\{\{ runner\.os \}\}-\$\{\{ github\.sha \}\}/)
+  const step = text.slice(
+    text.lastIndexOf('- name', text.indexOf('ci-workflow.test.mjs')),
+    text.indexOf('ci-workflow.test.mjs'),
+  )
+  assert.match(step, /if: \$\{\{ matrix\.part == 'lint' \}\}/)
+  assert.match(text, /node --test [^\n]*nodejs\/wishem\/docs\/flow-scripts\/ci-workflow\.test\.mjs/)
 })
 
 test('ui-tests collects the result of the parts of ui-part', () => {
@@ -130,30 +134,31 @@ test('the two parts of the workbench have a similar number of projects', () => {
   assert.ok(Math.abs(a - b) <= 10, `${String(a)} and ${String(b)} projects`)
 })
 
-test('each turbo cache of the check parts and the UI parts saves also after a failure or a cancel', () => {
+test('only the part lint saves the turbo cache, with the key that publish and deploy restore', () => {
   for (const id of ['check-part', 'ui-part']) {
     const text = job(id)
     assert.doesNotMatch(text, /actions\/cache@/, `${id} has no combined cache step`)
     assert.match(text, /id: turbo-cache\n\s+uses: actions\/cache\/restore@/)
-    const save = text.slice(text.indexOf('actions/cache/save@'))
-    assert.ok(save.startsWith('actions/cache/save@'), `${id} saves the cache`)
-    const condition = text.slice(
-      text.lastIndexOf('- name', text.indexOf('actions/cache/save@')),
-      text.indexOf('actions/cache/save@'),
-    )
     assert.match(
-      condition,
-      /if: \$\{\{ always\(\) && steps\.turbo-cache\.outcome == 'success' && steps\.turbo-cache\.outputs\.cache-hit != 'true' \}\}/,
+      text,
+      /key: turbo-\$\{\{ runner\.os \}\}-\$\{\{ github\.sha \}\}\n\s+restore-keys: turbo-\$\{\{ runner\.os \}\}-/,
     )
+  }
+  assert.equal((job('ui-part').match(/actions\/cache\/save@/g) ?? []).length, 0, 'ui-part saves no cache')
+  const text = job('check-part')
+  assert.equal(text.match(/actions\/cache\/save@/g).length, 1)
+  const save = text.slice(text.lastIndexOf('- name', text.indexOf('actions/cache/save@')))
+  assert.match(
+    save,
+    /if: \$\{\{ matrix\.part == 'lint' && always\(\) && steps\.turbo-cache\.outcome == 'success' && steps\.turbo-cache\.outputs\.cache-hit != 'true' \}\}/,
+  )
+  assert.match(save, /key: turbo-\$\{\{ runner\.os \}\}-\$\{\{ github\.sha \}\}/)
+  for (const workflow of ['publish', 'deploy']) {
+    assert.match(read(`.github/workflows/${workflow}.yaml`), /turbo-\$\{\{ runner\.os \}\}-\$\{\{ github\.sha \}\}/)
   }
 })
 
-test('the save of the cache is the last step of check-part and of ui-part, after the tests', () => {
-  for (const [id, last] of [
-    ['check-part', 'turbo run test --affected'],
-    ['ui-part', 'turbo run test:ui'],
-  ]) {
-    const text = job(id)
-    assert.ok(text.indexOf('actions/cache/save@') > text.indexOf(last), `${id} saves after its tasks`)
-  }
+test('the save of the cache is after the tasks of check-part', () => {
+  const text = job('check-part')
+  assert.ok(text.indexOf('actions/cache/save@') > text.indexOf('turbo run test --affected'))
 })

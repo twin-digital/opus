@@ -60,15 +60,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The part lint saves the cache that the workflow `publish` restores.
           - part: lint
-            cache: turbo
           # Each package has files that run for more than 100 seconds.
           - part: test-slow
-            cache: turbo-test-slow
             args: --filter=@thrashplay/wishem-workbench-app --filter=@thrashplay/wishem-art-judge --filter=@thrashplay/wishem-command --filter=@thrashplay/wishem
           - part: test-other
-            cache: turbo-test-other
             args: --filter=!@thrashplay/wishem-workbench-app --filter=!@thrashplay/wishem-art-judge --filter=!@thrashplay/wishem-command --filter=!@thrashplay/wishem
     steps:
       # Full history so the pinned TURBO_SCM_BASE commit and its merge-base with HEAD are present.
@@ -89,26 +85,24 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FALLBACK_BASE: ${{ github.event.before }}
 
-      # Persist turbo's local cache (.turbo/cache) across runs. Each part has its own entry; restore-keys falls back
-      # to the newest entry of the part, then to the newest entry of the part lint (it holds the builds).
+      # Restore turbo's local cache (.turbo/cache). Only the part lint saves it: one entry for each run, and the
+      # workflows `publish` and `deploy` restore it.
       - name: Restore the turbo cache
         id: turbo-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: ${{ matrix.cache }}-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            ${{ matrix.cache }}-${{ runner.os }}-
-            turbo-${{ runner.os }}-
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
 
       # lint also runs the sherif dependency check via turbo's //#lint:deps task.
       # `--affected` limits each task to packages changed since TURBO_SCM_BASE (plus dependents),
       # replaying the rest from cache; turbo runs everything if it can't resolve the range.
       # turbo is invoked directly (not via `pnpm run <task> -- --affected`) because pnpm forwards
       # past a `--`, so turbo would hand `--affected` to each package script instead of consuming it.
-      - name: Test the affected base script
+      - name: Test the affected base script and the shape of this workflow
         if: ${{ matrix.part == 'lint' }}
-        run: node --test .github/scripts/affected-base.test.mjs
+        run: node --test .github/scripts/affected-base.test.mjs nodejs/wishem/docs/flow-scripts/ci-workflow.test.mjs
       # Some tests start the built packages, so each part builds first. The build replays from the cache.
       # The shell splits PART_ARGS into words.
       - name: Build
@@ -128,13 +122,13 @@ jobs:
           TURBO_CONCURRENCY: 2
           PART_ARGS: ${{ matrix.args }}
 
-      # turbo keeps only the tasks that passed, so a failed or cancelled part also saves them.
+      # turbo keeps only the tasks that passed, so a failed or cancelled part lint also saves them.
       - name: Save the turbo cache
-        if: ${{ always() && steps.turbo-cache.outcome == 'success' && steps.turbo-cache.outputs.cache-hit != 'true' }}
+        if: ${{ matrix.part == 'lint' && always() && steps.turbo-cache.outcome == 'success' && steps.turbo-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: ${{ matrix.cache }}-${{ runner.os }}-${{ github.sha }}
+          key: turbo-${{ runner.os }}-${{ github.sha }}
 
   # The check that the ruleset of `main` requires, and that `publish` and `deploy` need. It passes only when each part
   # passed. `always()` is necessary: a job that is skipped counts as a check that passed.
@@ -203,17 +197,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FALLBACK_BASE: ${{ github.event.before }}
 
-      # Each part has its own turbo cache. With no cache of the part, it starts from the cache of the part lint.
-      # turbo keeps only a task that passed. The arguments of a part are in the hash of its tasks.
+      # Each part restores the cache that the part lint of check-part saves. A UI part saves no cache.
       - name: Restore the turbo cache
         id: turbo-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-ui-${{ matrix.part }}-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-ui-${{ matrix.part }}-${{ runner.os }}-
-            turbo-${{ runner.os }}-
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
 
       # A pull during the tests can stall their file writes.
       - name: Pull the Playwright image
@@ -223,14 +214,6 @@ jobs:
       - run: pnpm exec turbo run test:ui --affected --continue $PART_ARGS
         env:
           PART_ARGS: ${{ matrix.args }}
-
-      # A failed or cancelled part also saves the tasks that passed.
-      - name: Save the turbo cache
-        if: ${{ always() && steps.turbo-cache.outcome == 'success' && steps.turbo-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-ui-${{ matrix.part }}-${{ runner.os }}-${{ github.sha }}
 
       # A cancelled part also keeps its report.
       - name: Upload the Playwright report
