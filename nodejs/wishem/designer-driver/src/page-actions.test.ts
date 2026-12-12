@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Page } from '@playwright/test'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   clickProblem,
   countShownErrors,
+  createActions,
   createWaitClock,
   replyResult,
   scopeProblem,
@@ -124,5 +129,66 @@ describe('replyResult with a wait', () => {
     expect(line.seconds).toBe(20)
     expect(line.waitedSeconds).toBe(40)
     expect(result.out).toBe('Done.\nwait-reply: 20 s\n')
+  })
+})
+
+const WAITING_TEXT = 'Wishem waits for your answer'
+
+const fakePage = (waitingPolls: number): Page => {
+  let polls = 0
+  let seen = false
+  const waiting = () => polls <= waitingPolls
+  const locator = {
+    getByText: (text: string) => ({
+      count: () => {
+        if (text !== WAITING_TEXT) {
+          return Promise.resolve(0)
+        }
+        seen = waiting()
+        polls++
+        return Promise.resolve(seen ? 1 : 0)
+      },
+    }),
+    getByRole: () => ({ count: () => Promise.resolve(seen ? 1 : 0) }),
+  }
+  return {
+    locator: (selector: string) =>
+      selector.includes('Conversation') ?
+        { count: () => Promise.resolve(1), nth: () => ({ innerText: () => Promise.resolve('Done.') }) }
+      : locator,
+  } as unknown as Page
+}
+
+describe('wait-reply with a question that waits', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('records the wait in waitedSeconds and takes it out of seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
+    const project = mkdtempSync(join(tmpdir(), 'driver-wait-'))
+    try {
+      const waitReply = createActions(project)['wait-reply']
+      if (waitReply === undefined) {
+        throw new Error('no wait-reply action')
+      }
+      const done = waitReply(fakePage(3), {})
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect((await done).exitCode).toBe(0)
+      const line = JSON.parse(readFileSync(join(project, '.wishem', 'driver', 'wishes.jsonl'), 'utf8').trim()) as {
+        seconds: number
+        waitedSeconds: number
+      }
+      expect(line.waitedSeconds).toBe(3)
+      expect(line.seconds).toBe(4)
+    } finally {
+      rmSync(project, { recursive: true, force: true })
+    }
+  })
+
+  it('looks for the text that the prompt box of the workbench shows', () => {
+    const box = readFileSync(new URL('../../workbench-app/src/components/PromptBox.tsx', import.meta.url), 'utf8')
+    expect(box).toContain(`'${WAITING_TEXT}'`)
+    expect(readFileSync(new URL('./page-actions.ts', import.meta.url), 'utf8')).toContain(`'${WAITING_TEXT}'`)
   })
 })
