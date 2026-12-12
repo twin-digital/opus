@@ -300,6 +300,45 @@ Stop the server with Ctrl+C.
 
    Result: `7 passed` and `3 passed`.
 
+## The filters of the entity list and the asset list
+
+The product panel has a box `Filter entities` above the entity list and a box `Filter assets` above the asset list. A row shows when its name, its ID, a label of its component types, or (for an asset) the file name of one of its paths holds the text. Upper case and lower case are equal.
+
+1. Make copies of the fixture and of the workbench model, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/list-filter/model
+   cp -r "$F" "$D/product"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/product" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Open `http://127.0.0.1:4797/`. Type `coin` in `Filter entities`. Result: the list shows 3 rows (`Coin pouch`, `Gold coin`, and `Treasure`, which has a component of the type `Coin`), and the count shows `3 of 30`.
+
+2. Press `Clear filter`. Result: the list shows 30 rows, the count shows `30`, the button goes, and the focus is in the box.
+
+3. Type `iron-gate.png` in `Filter assets`. Result: the list shows the asset `iron-gate`, and the count shows `1 of 3`.
+
+4. Type `zzz` in `Filter assets`. Result: the list shows `No asset matches the filter.`, and no row.
+
+5. Clear both boxes. Select the entity `Oak 1`. Type `coin` in `Filter entities`. Result: the row `Oak 1` goes, and the inspector still shows `Oak 1`.
+
+6. Put the focus on the field `Name` of the inspector, and press Ctrl+F. Result: the focus is in `Filter entities`, and the page does not open the find bar of the browser.
+
+Stop the workbench with Ctrl+C.
+
+### The filters as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter
+   ```
+
+   Result: `1 passed`.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).

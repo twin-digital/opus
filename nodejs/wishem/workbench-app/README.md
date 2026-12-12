@@ -572,6 +572,8 @@ The browser test of the names is in the Playwright project `names` (`tests/names
 
 The browser test of the selection of an asset is in the Playwright project `asset-select` (`tests/asset-select.guide.spec.ts`).
 
+The browser test of the filters of the entity list and the asset list is in the Playwright project `list-filter` (`tests/list-filter.guide.spec.ts`). The spec starts `scripts/start.ts` on copies of the fixture `tests/fixtures/list-filter/model` and of the workbench model, in its own process group, and stops it. Run it with `WISHEM_E2E_SERVERS=none` and `--project=list-filter`.
+
 ## The wish box
 
 When the port reads the part `agent`, the page shows the region `Wishes` as the tab `Wishes` of the dock below the main area, across the full width (`WishTool` in `src/tools/WishTool.tsx` gives its props to `WishDock`). The region shows with no product too. `Page` keeps the selection of the product panel (`onSelection` of `ProductTool`: `[]` or `["<source>:<id>"]`, with `source` `product` or `workbench`, and `[]` when the panel goes away) and gives it to the wish tool.
