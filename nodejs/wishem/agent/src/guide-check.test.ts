@@ -167,6 +167,7 @@ const generatorFixture = (): Fixture => {
     ['batch', 'number'],
     ['list', 'string'],
     ['images', 'image-list'],
+    ['price', 'number'],
   ])
   const requires: Record<string, unknown> = {
     target: [{ name: 'images', type: 'image-list' }],
@@ -182,6 +183,7 @@ const latestFixture = (shared: readonly (readonly [name: string, type: FieldType
   const base = fixtureOf('f', [
     ['images', 'image-list'],
     ['target', 'component'],
+    ['selected', 'string'],
   ])
   const requires = [
     { name: 'bytes', type: 'bytes', accept: 'image/*' },
@@ -233,8 +235,18 @@ const GUIDES: readonly GuideCase[] = [
     kind: 'view',
     language: 'tsx',
     name: 'Generator',
+    section: 'The view',
     toolkit: true,
     fixtures: [generatorFixture()],
+  },
+  {
+    file: 'generators.md',
+    kind: 'view',
+    language: 'tsx',
+    name: 'Latest',
+    section: 'The view of the select step',
+    toolkit: true,
+    fixtures: [latestFixture()],
   },
   {
     file: 'script-api.md',
