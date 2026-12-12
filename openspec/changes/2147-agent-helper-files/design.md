@@ -200,11 +200,11 @@ Error | <message above> | rules.ts | 4
 | `@thrashplay/wishem-agent`             | private              | minor | D1 to D6: `checkHelper`, the tools `readHelper`, `writeHelper`, `removeHelper`, the helper list of `query`, the guide, and the prompt. |
 | `@thrashplay/wishem-scripts`           | private              | patch | D7: the load error names the helper file at fault.                                                                                     |
 | `@thrashplay/wishem-workbench-app`     | private              | minor | D8: the Problems row of a failed reload; its tool server serves the new tools.                                                         |
-| `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the agent and the page, so it serves the new tools and the row.                                                               |
+| `@thrashplay/wishem` | private              | patch | It ships the agent and the page, so it serves the new tools and the row.                                                               |
 
 The READMEs and the architecture text change in the task of each part: `agent/README.md` (a section "The helper tools", and the code checker), `docs/architecture/README.md` (the tools that read and write code name `readHelper`, `writeHelper`, `removeHelper`, and the helper list of `query`), `scripts/README.md` (the load error form with `<helper file>:<line>:`), and `workbench-app/README.md` (the failed-reload row and `reload-problems.ts` in the Problems sources).
 
-Changesets: `2147-01-agent-helper-tools.md` (agent minor, workbench-app patch, workbench-archive patch), `2147-02-load-error-helper.md` (scripts patch), `2147-03-reload-problem-row.md` (workbench-app minor, workbench-archive patch).
+Changesets: `2147-01-agent-helper-tools.md` (agent minor, workbench-app patch, `@thrashplay/wishem` patch), `2147-02-load-error-helper.md` (scripts patch), `2147-03-reload-problem-row.md` (workbench-app minor, `@thrashplay/wishem` patch).
 
 ## UI
 
@@ -231,7 +231,7 @@ The expected results are the results after the change. Each step uses the reposi
 5. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/tools/reload-problems.test.ts`. Result: each test passes.
 6. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.helper-tools.test.ts`. Result: `play` adds 10 at each tick after the write of `rules.ts`, a hand edit of `rules.ts` gives the Problems row, and the page server sends an `update` message for `Count.tsx` after the write of `views/picture.tsx`.
 7. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/runner/undo.test.ts -t "helper"`. Result: the scripted wish test passes.
-8. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/guide-topics.test.ts src/guide-examples.test.ts src/system-prompt.test.ts`. Result: each test passes, with the tests of the section "Helper files" and of the three prompt lines.
+8. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/guide-topics.test.ts src/guide-examples.test.ts src/guide-check.test.ts src/system-prompt.test.ts`. Result: each test passes, with the tests of the section "Helper files" and of the three prompt lines.
 
 Tests that start a checker or a workbench follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure. Expected time: about 2 s for one check, and about 1 s for the start of the workbench. A `writeHelper` test with two importers runs three checks. Run each new test file 5 times: 3 plain, 2 under load.
 
