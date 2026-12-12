@@ -69,7 +69,7 @@ Each bug SHALL have one red window. It SHALL start at the time of the first `fai
 
 ### Requirement: The rework of other changes in a red window
 
-The rework SHALL hold each other change that has a failed UI part of a receipt in the window of a bug, on a spec file of that window. For each such change, it SHALL give the count and the minutes of those parts, and its gate runner and fixer agents active in the window with their minutes and units. The change of the bug itself and the sweep SHALL not count.
+The rework SHALL hold each other change that has a failed UI part of a receipt in the window of a bug, on a spec file of that window. For each such change, it SHALL give the count and the minutes of those parts, and its gate runner and fixer agents active in the window with their minutes and units. The change of the bug itself and the sweep SHALL not count. Each part and each agent SHALL count one time, in the window with the earliest start that holds it.
 
 #### Scenario: A gate of another change fails on the same spec
 
@@ -85,6 +85,11 @@ The rework SHALL hold each other change that has a failed UI part of a receipt i
 
 - **WHEN** the failed UI part starts at 14:00, after the window of #2200 ends
 - **THEN** the rework of #2200 does not hold it
+
+#### Scenario: Two open windows hold the same part
+
+- **WHEN** the windows of #2200 (10:00 to now) and #2201 (12:00 to now) both hold a failed UI part of change 2150 at 12:30 on `a.spec.ts`
+- **THEN** the rework of #2200 holds the part, and the rework of #2201 does not
 
 ### Requirement: The rework total for each UTC day
 
@@ -116,7 +121,7 @@ The tile SHALL take the newest `pass` or `fail` row. It SHALL be `green` for a `
 
 ### Requirement: One read gives all the data
 
-The command `node ui-run-metrics.mjs` SHALL print the data as one JSON object and end with exit code 0, also when GitHub or the token log cannot be read. Each source that cannot be read SHALL add one line to the list `errors`, and its values SHALL be empty or `null`. The data SHALL read GitHub only with REST, and SHALL read each open bug at most one time in 10 minutes.
+The command `node ui-run-metrics.mjs` SHALL print the data as one JSON object and end with exit code 0, also when GitHub or the token log cannot be read. Each source that cannot be read SHALL add one line to the list `errors`, and its values SHALL be empty, `null`, or 0 units. The data SHALL read GitHub only with REST, and SHALL read each open bug at most one time in 10 minutes.
 
 #### Scenario: No GitHub
 

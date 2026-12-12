@@ -22,12 +22,12 @@ The owner wants to see if the periodic UI runs of main (#2067) cause problems: h
 ## Out of scope
 
 - The page wiring: `metrics-lib.mjs` adds the output of `collect()` to `/api/metrics`, and `control-ui.html` draws the four graphs and the tile. These files live only in `<state>/tools/`, and the owner side writes them. The follow-up issue is #2114.
-- A change of the sweep log. #2067 already writes the bug number and the failing spec files in each row (`ui-sweep.mjs`, columns `bug` and `failing_specs`).
+- A change of the format of the sweep log. The columns `bug` and `failing_specs` stay. The fix of the spec names that `testsOfPart` reads is in scope (Bug #2117).
 
 ## Done when
 
 - `collect()` returns the four series and the tile. Fixture tests prove each series and each state of the tile. One run of `node ui-run-metrics.mjs` on the real state folder ends with exit code 0 and prints the JSON object. Empty series are a valid result when `ui-sweep.csv` has no row.
-- The log keeps the bug number and the failing spec names: this is true on `main` with `ui-sweep.mjs` (#2067). The change adds no work for it.
+- The log keeps the bug number and the failing spec names. This is not true on `main`: `testsOfPart` of `ui-sweep.mjs` finds no spec file in a real part log (the turbo prefix of each line), so `failing_specs` holds the part id (Bug #2117). This change fixes `testsOfPart` (Task 3) and so meets the criterion.
 - The criterion "the four graphs and the tile show data from the first periodic run" is in #2114.
 
 ## Capabilities
@@ -43,5 +43,6 @@ None.
 ## Impact
 
 - New files: `ui-run-metrics.mjs` and `ui-run-metrics.test.mjs` in `nodejs/wishem/docs/flow-scripts/`.
-- Changed files: `ui-sweep.mjs` exports its reader of failed tests of a part log (no change of behavior); `flow/scripts.md`.
+- Changed files: `ui-sweep.mjs` exports `testsOfPart` and strips the turbo prefix of each log line before it reads the failed tests (Bug #2117); `ui-sweep.test.mjs`; `flow/scripts.md`.
+- The build pull request closes #2068 and #2117.
 - No package changes. `nodejs/wishem/docs/` is in no package. The change has empty changesets.
