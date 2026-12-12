@@ -94,8 +94,8 @@ const UI_SPLITS = {
     env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
   })),
 }
-// Packages whose unit tests are longer than one slot: the least number of test groups (the 140 s cut of heavy.mjs).
-// The 200 files of workbench-app need about 480 s of test time: 6 groups end in less than 100 s on a quiet machine.
+// Packages whose `test` or `repeat` is longer than the 140 s cut of heavy.mjs: the least number of test groups.
+// The group times are an estimate, not measured. Groups are dealt out by file name, so one group can take longer than the average.
 export const TEST_SPLITS = { '@thrashplay/wishem-workbench-app': 6 }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/

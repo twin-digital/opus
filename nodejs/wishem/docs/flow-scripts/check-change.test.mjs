@@ -655,6 +655,21 @@ test('verify rejects one whole test part for workbench-app, and accepts a larger
   cleanup(world)
 })
 
+test('verify rejects a complete group set with fewer than 6 groups for workbench-app', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  await main(['run', '--packages', APP], world.io)
+  const { path, json } = lastReceipt(world)
+  const tests = json.parts.filter((part) => part.kind === 'test').slice(0, 3)
+  const three = tests.map((part, at) => ({ ...part, id: `test:g${at + 1}of3`, group: { index: at + 1, count: 3 } }))
+  json.parts = [...json.parts.filter((part) => part.kind !== 'test'), ...three]
+  writeFileSync(path, JSON.stringify(json))
+  const result = verify(world, path, '--packages', APP)
+  assert.equal(result.code, 1)
+  assert.match(result.text, /missing or not passed/)
+  cleanup(world)
+})
+
 test('a group set that misses a test file now is not valid', async () => {
   const world = makeWorld()
   await main(['run', '--packages', '@t/d', '--test-groups', '2'], world.io)
