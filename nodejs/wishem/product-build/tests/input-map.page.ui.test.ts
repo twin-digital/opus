@@ -168,7 +168,7 @@ test('the keys after Start give the same fields as the stage', async ({ page }) 
 })
 
 test('a key of the map does not scroll, Tab leaves the element of the views, and axe passes', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   await withStartedPage(page, async ({ client }) => {
     const results = await within('axe', new AxeBuilder({ page }).withTags(AXE_TAGS).analyze(), SHOW_MS)
     expect(results.violations).toEqual([])

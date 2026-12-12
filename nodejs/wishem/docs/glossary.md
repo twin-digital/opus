@@ -130,7 +130,7 @@ Terms in each group are in alphabetical order.
 
 **Replay**: To apply a record to a new construct, with or without a changed value.
 
-**Requirement**: The list `requires` of a `component` field: the fields that the target must have, each with a name and a type, and `accept` for a `bytes` field. A field of the target matches an item when its label is the name exactly and its type is the type.
+**Requirement**: The list `requires` of a `component` field: the fields that the target must have, each with a name and a type, and `accept` for a `bytes` field. A field of the target matches an item when its label is the name, or its prop name is the name, and its type is the type.
 
 **Restore**: To load a checkpoint into a construct.
 

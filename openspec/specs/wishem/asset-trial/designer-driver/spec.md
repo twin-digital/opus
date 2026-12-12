@@ -88,7 +88,7 @@ Each command other than `open` SHALL find the session from `--project <folder>`,
 
 ### Requirement: Each wish goes to the wish log
 
-The driver SHALL add one JSON line to `<project>/.wishem/driver/wishes.jsonl` for each reply that `wait-reply` prints, with the time, the text of the wish, the seconds, whether the limit stopped the wait, and the reply.
+The driver SHALL add one JSON line to `<project>/.wishem/driver/wishes.jsonl` for each reply that `wait-reply` prints, with the time, the text of the wish, the seconds of work, the seconds that a question waited for the person (`waitedSeconds`), whether the limit stopped the wait, and the reply. The seconds of work SHALL NOT include the time that a question waited.
 
 #### Scenario: One wish
 
