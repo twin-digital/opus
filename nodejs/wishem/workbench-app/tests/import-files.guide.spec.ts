@@ -64,7 +64,10 @@ test('step 6: a drop of notes.txt and Gold Ring.png gives one refusal and one im
   ])
   expect(prevented).toEqual([true, true, true])
   await expect(lines(page)).toHaveText(
-    ['notes.txtThe product imports only image/png, image/jpeg, and image/webp files.', 'Gold Ring.pngImported'],
+    [
+      'notes.txtThe product imports only image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav files.',
+      'Gold Ring.pngImported',
+    ],
     WAIT,
   )
   await expect.poll(() => assetCount(page), WAIT).toBe(before + 1)

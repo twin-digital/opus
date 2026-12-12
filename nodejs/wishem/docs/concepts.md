@@ -127,7 +127,7 @@ An image comes into a product in three ways. (**Proposed**)
 - **Hand edit.** A person saves a PNG file in `assets/` of the product model folder. The storage subsystem sends the new hash for the asset that the file belongs to.
 - **Tool.** A tool of the page can add an asset with the same input, `product/add-asset`. The agent adds an asset with `addAsset`, after it keeps the bytes with `putImage`.
 
-An import of equal bytes makes a second asset. An import accepts only PNG, JPEG, and WebP files. The media type comes from the bytes of the file, not from its name. The designer cannot select the type of the asset, and cannot rename or remove an asset in the product panel. The select of an `asset` field lists the assets of the product, and the designer selects the new asset there.
+An import of equal bytes makes a second asset. An import accepts only PNG, JPEG, WebP, OGG, MP3, and WAV files. The media type comes from the bytes of the file, not from its name. The designer cannot select the type of the asset, and cannot rename or remove an asset in the product panel. The select of an `asset` field lists the assets of the product, and the designer selects the new asset there.
 
 ### Component references
 
