@@ -1,7 +1,17 @@
 // @vitest-environment node
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { request as httpRequest } from 'node:http'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer, connect, type Server } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -297,7 +307,7 @@ describe('the start script of the workbench', () => {
     const run = start(['--port', '0', '--hub-port', '0'])
 
     expect(await run.exit).toBe(1)
-    expect(run.output()).toContain('wishem: problem in state.json: the text is not valid JSON')
+    expect(run.output()).toContain('wishem: problem in state.json:1:3: the text is not valid JSON')
     expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
     expect(run.output()).not.toContain('workbench at')
   })
@@ -392,6 +402,42 @@ describe('the start script of the workbench', () => {
       expect(counts.runner).toBe(1)
       expect(servers.listened()).toBeGreaterThan(0)
       expect(servers.open()).toEqual([])
+    })
+  })
+
+  describe('a failed start with a session log', () => {
+    const sessionFolder = () => join(mkdtempSync(join(tmpdir(), 'wishem-sessions-')), 'sessions')
+
+    it('leaves no session file when the page port is in use', { timeout: 30000 }, async () => {
+      const actual = await vi.importActual<typeof import('vite')>('vite')
+      vite.createServer.mockImplementation(actual.createServer)
+      const blocker = createServer()
+      blockers.push(blocker)
+      await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+      const pagePort = (blocker.address() as { port: number }).port
+      const sessions = sessionFolder()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: pagePort, hubPort: 0, sessions, log: () => undefined }),
+      ).rejects.toThrow('the port of the page is in use')
+
+      expect(readdirSync(sessions)).toEqual([])
+      rmSync(resolve(sessions, '..'), { recursive: true, force: true })
+    })
+
+    it('leaves no session file when the page server cannot listen', { timeout: 30000 }, async () => {
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.reject(new Error('listen failed')),
+        close: () => Promise.resolve(),
+      })
+      const sessions = sessionFolder()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: 0, hubPort: 0, sessions, log: () => undefined }),
+      ).rejects.toThrow('listen failed')
+
+      expect(readdirSync(sessions)).toEqual([])
+      rmSync(resolve(sessions, '..'), { recursive: true, force: true })
     })
   })
 
@@ -786,6 +832,7 @@ describe('the start script of the workbench', () => {
             'agent',
             'asset-files',
             'bytes',
+            'changes',
             'code',
             'constructs',
             'problems',
@@ -821,7 +868,9 @@ describe('the start script of the workbench', () => {
         const run = start(['--port', '0', '--hub-port', '0', '--product', product])
 
         expect(await run.exit).toBe(1)
-        expect(run.output()).toContain(`wishem: problem in ${join(product, 'state.json')}: the text is not valid JSON`)
+        expect(run.output()).toContain(
+          `wishem: problem in ${join(product, 'state.json')}:1:3: the text is not valid JSON`,
+        )
         expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
         expect(run.output()).not.toContain('workbench at')
       },
@@ -971,6 +1020,7 @@ describe('the start script of the workbench', () => {
             'agent',
             'asset-files',
             'bytes',
+            'changes',
             'code',
             'constructs',
             'problems',
@@ -1123,6 +1173,23 @@ describe('the start script of the workbench', () => {
         expect(() => optionsFromValues({ product: 'p', 'product-tests': '' })).toThrow(
           '--product-tests must be a folder',
         )
+      } finally {
+        if (before === undefined) {
+          delete process.env.INIT_CWD
+        } else {
+          process.env.INIT_CWD = before
+        }
+      }
+    })
+
+    it('names the option --sessions and resolves it against INIT_CWD', () => {
+      expect(OPTION_SPEC.sessions).toEqual({ type: 'string' })
+      const before = process.env.INIT_CWD
+      process.env.INIT_CWD = folder
+      try {
+        expect(optionsFromValues({ sessions: './logs' }).sessions).toBe(resolve(folder, 'logs'))
+        expect(optionsFromValues({}).sessions).toBeUndefined()
+        expect(() => optionsFromValues({ sessions: '' })).toThrow('--sessions must be a folder')
       } finally {
         if (before === undefined) {
           delete process.env.INIT_CWD
@@ -1757,6 +1824,7 @@ describe('the start script of the workbench', () => {
           'agent',
           'asset-files',
           'bytes',
+          'changes',
           'code',
           'constructs',
           'problems',
@@ -1939,10 +2007,239 @@ describe('the start script of the workbench', () => {
     })
     const workbench = await startWorkbench({ model, views, port: 0, hubPort: 0, log: () => undefined })
 
-    expect(attached).toEqual(['agent-runner:input', 'agent-runner-reader:output', 'view-types:output'])
+    expect(attached).toEqual([
+      'change-runner:input',
+      'change-runner-reader:output',
+      'agent-runner:input',
+      'agent-runner-reader:output',
+      'view-types:output',
+    ])
     await workbench.close()
 
-    expect(closed).toEqual(['view-types', 'agent-runner', 'agent-runner-reader'])
+    expect(closed).toEqual([
+      'view-types',
+      'agent-runner',
+      'agent-runner-reader',
+      'change-runner',
+      'change-runner-reader',
+    ])
+  })
+
+  describe('the prop maps of the product views', () => {
+    const SAMPLE_SCRIPTS = join(sampleProduct, '..', 'scripts')
+    const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+    const COUNT = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+    const GHOST = 'ct_00000000-0000-4000-8000-000000000000'
+    let product = ''
+    let productViews = ''
+
+    beforeEach(() => {
+      product = join(folder, 'product')
+      cpSync(sampleProduct, product, { recursive: true })
+      productViews = join(folder, 'product-views')
+      cpSync(sampleViews, productViews, { recursive: true })
+    })
+
+    const productArgs = (extra: string[] = []) => [
+      '--port',
+      '0',
+      '--hub-port',
+      '0',
+      '--product',
+      product,
+      '--product-scripts',
+      SAMPLE_SCRIPTS,
+      '--product-views',
+      productViews,
+      ...extra,
+    ]
+    const startProduct = async (extra: string[] = []) => {
+      const run = start(productArgs(extra))
+      await until(
+        () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
+        () => run.output(),
+      )
+      const page = /wishem: workbench at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(run.output())?.[1]
+      if (page === undefined) {
+        expect.fail(`the script stopped with no address:\n${run.output()}`)
+      }
+      return { run, page }
+    }
+    const waitFor = (check: () => boolean, run: Run) => until(check, () => run.output(), 20000)
+    const sidecar = (name: string) => join(productViews, name)
+    const readJson = (name: string) => JSON.parse(readFileSync(sidecar(name), 'utf8')) as unknown
+    const productLines = (run: Run, name: string) =>
+      run
+        .output()
+        .split('\n')
+        .filter((line) => line.includes(name))
+    const snapshot = (dir: string) =>
+      readdirSync(dir)
+        .sort()
+        .map((name) => [name, readFileSync(join(dir, name), 'utf8')])
+    const stop = async (run: Run) => {
+      run.child.kill('SIGINT')
+      await until(
+        () => run.child.exitCode !== null || run.child.signalCode !== null,
+        () => run.output(),
+        20000,
+      )
+    }
+
+    it('writes the prop map of a new product sidecar, and writes no generated file', { timeout: 60000 }, async () => {
+      const { run } = await startProduct()
+
+      writeFileSync(sidecar('Hero.view.json'), JSON.stringify({ kind: 'react', componentType: COUNTER }))
+
+      await waitFor(() => run.output().includes('wishem: product: changed Hero.view.json: added count\n'), run)
+      expect(readJson('Hero.view.json')).toEqual({ kind: 'react', componentType: COUNTER, props: { count: COUNT } })
+      expect(readFileSync(sidecar('Hero.view.json'), 'utf8')).toContain('\n  "props"')
+      expect(readdirSync(productViews).filter((name) => name.endsWith('.view.gen.ts'))).toEqual([])
+      expect(readdirSync(views).filter((name) => name.endsWith('.view.gen.ts'))).toEqual(['AppBar.view.gen.ts'])
+    })
+
+    it('writes the prop map of a sidecar when its definition arrives later', { timeout: 60000 }, async () => {
+      const { run } = await startProduct()
+      const bare = JSON.stringify({ kind: 'react', componentType: GHOST })
+
+      writeFileSync(sidecar('Ghost.view.json'), bare)
+
+      await waitFor(
+        () =>
+          run
+            .output()
+            .includes(
+              `wishem: product: warning: Ghost.view.json: the component type ${GHOST} has no definition, so the prop map is not written\n`,
+            ),
+        run,
+      )
+      expect(readFileSync(sidecar('Ghost.view.json'), 'utf8')).toBe(bare)
+
+      const counter = JSON.parse(readFileSync(join(product, 'definitions', `${COUNTER}.json`), 'utf8')) as {
+        fields: { id: string }[]
+      }
+      writeFileSync(
+        join(product, 'definitions', `${GHOST}.json`),
+        JSON.stringify({
+          ...counter,
+          id: GHOST,
+          fields: [{ ...counter.fields[0], id: 'fld_00000000-0000-4000-8000-000000000001' }],
+        }),
+      )
+
+      await waitFor(() => run.output().includes('wishem: product: changed Ghost.view.json: added count\n'), run)
+      expect(readJson('Ghost.view.json')).toEqual({
+        kind: 'react',
+        componentType: GHOST,
+        props: { count: 'fld_00000000-0000-4000-8000-000000000001' },
+      })
+    })
+
+    it('changes no file and names no sidecar at the start with the sample sidecars', { timeout: 60000 }, async () => {
+      const before = snapshot(productViews)
+      const { run, page } = await startProduct()
+      // The first run ends with no line to wait for. A quiet window gives a wrong write time to happen.
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+
+      expect((await fetch(page)).status).toBe(200)
+      expect(snapshot(productViews)).toEqual(before)
+      expect(productLines(run, '.view.json')).toEqual([])
+    })
+
+    it('prints no line for a sidecar at a second start over the written maps', { timeout: 90000 }, async () => {
+      const first = await startProduct()
+      writeFileSync(sidecar('Hero.view.json'), JSON.stringify({ kind: 'react', componentType: COUNTER }))
+      await waitFor(() => first.run.output().includes('wishem: product: changed Hero.view.json'), first.run)
+      await stop(first.run)
+      const before = snapshot(productViews)
+
+      const second = await startProduct()
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+
+      expect(productLines(second.run, '.view.json')).toEqual([])
+      expect(snapshot(productViews)).toEqual(before)
+    })
+
+    it(
+      'prints an error line with the prefix and serves the page for an invalid sidecar',
+      { timeout: 60000 },
+      async () => {
+        const { run, page } = await startProduct()
+
+        writeFileSync(sidecar('Broken.view.json'), '{ not json')
+
+        await waitFor(() => run.output().includes('wishem: product: error: '), run)
+        expect(readFileSync(sidecar('Broken.view.json'), 'utf8')).toBe('{ not json')
+        expect((await fetch(page)).status).toBe(200)
+        expect(run.child.exitCode).toBeNull()
+      },
+    )
+
+    it('keeps the product prop maps with --no-view-types', { timeout: 60000 }, async () => {
+      const { run } = await startProduct(['--no-view-types'])
+
+      writeFileSync(sidecar('Hero.view.json'), JSON.stringify({ kind: 'react', componentType: COUNTER }))
+
+      await waitFor(() => run.output().includes('wishem: product: changed Hero.view.json: added count\n'), run)
+      expect(readdirSync(views).filter((name) => name.endsWith('.view.gen.ts'))).toEqual([])
+      expect(readdirSync(productViews).filter((name) => name.endsWith('.view.gen.ts'))).toEqual([])
+    })
+
+    describe('in this process', () => {
+      const startInProcess = async (extra: Record<string, unknown>) => {
+        const actual = await vi.importActual<typeof import('vite')>('vite')
+        vite.createServer.mockImplementation(actual.createServer)
+        const startActual = hostModule.startConstruct.getMockImplementation()
+        let hub: Hub | undefined
+        const ports = new Map<string, { close: ReturnType<typeof vi.fn> }>()
+        hostModule.startConstruct.mockImplementationOnce(async (options: unknown) => {
+          const construct = (await startActual?.(options)) as Awaited<ReturnType<typeof startConstruct>>
+          hub = construct.hub
+          const attach = hub.attach.bind(hub)
+          hub.attach = (subsystem) => {
+            const port = attach(subsystem)
+            const close = vi.fn(port.close)
+            ports.set(subsystem.id, { close })
+            return { ...port, close }
+          }
+          return construct
+        })
+        const workbench = await startWorkbench({
+          model,
+          views,
+          port: 0,
+          hubPort: 0,
+          log: () => undefined,
+          ...extra,
+        })
+        if (hub === undefined) {
+          throw new Error('no hub')
+        }
+        return { workbench, hub, ports }
+      }
+
+      it('attaches the output port product-view-types, and closes it on stop', { timeout: 60000 }, async () => {
+        const { workbench, ports } = await startInProcess({ product, productScripts: SAMPLE_SCRIPTS, productViews })
+        const port = ports.get('product-view-types')
+        expect(port).toBeDefined()
+        expect(port?.close).not.toHaveBeenCalled()
+
+        await workbench.close()
+
+        expect(port?.close).toHaveBeenCalledTimes(1)
+      })
+
+      it('attaches no output port with a product and no product views', { timeout: 60000 }, async () => {
+        const { workbench, ports } = await startInProcess({ product, productScripts: SAMPLE_SCRIPTS })
+        try {
+          expect(ports.has('product-view-types')).toBe(false)
+        } finally {
+          await workbench.close()
+        }
+      })
+    })
   })
 
   describe('the options cacheDir and serveFolders', () => {

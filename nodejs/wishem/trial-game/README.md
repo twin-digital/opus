@@ -1,0 +1,140 @@
+# @thrashplay/wishem-trial-game
+
+The fixture game of the asset designer trial of Wishem. The trial measures how well a designer makes a consistent art set with the generation tools and the asset tools of Wishem. The designer gets a finished game that has placeholder art only, and changes only the art.
+
+The package is private. It runs in Node.js. No installed workbench holds it.
+
+## The project
+
+The folder `project/` is a Wishem project, with the layout that `wishem new` writes. A designer opens a copy of it in the installed workbench.
+
+| Path                            | Content                                                             |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `project/asset-slots.json`      | The manifest of the art slots.                                      |
+| `project/README.txt`            | The commands of the project, and how to change the art.             |
+| `project/product/model/`        | The component types, the entities, the assets, and the asset files. |
+| `project/product/model/assets/` | One PNG file for each art slot.                                     |
+| `project/product/scripts/`      | One script for each component type, and the shared file `rules.ts`. |
+| `project/product/views/react/`  | The React views, the shared file `picture.tsx`, and the input map.  |
+| `project/product/tests/`        | The kept play-tests.                                                |
+| `project/workbench/`            | The model and the scripts of the workbench of a new project.        |
+
+## The game
+
+The game is a fixed shooter on one screen. The stage has 448 by 512 pixels. A view draws each pixel of the art as one screen pixel. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
+
+- The arrow keys move the player 8 pixels at each tick. Space fires. The player has one shot on the stage at a time.
+- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 16 pixels and turns.
+- An enemy fires down at random. At most 3 enemy shots are on the stage at a time.
+- A shot of the player removes one enemy or one shield block. An enemy shot removes one shield block, or one life when it hits the player. An enemy that touches a shield block removes the block.
+- An enemy of the top row gives 30 points, of the middle row 20 points, and of the bottom row 10 points.
+- The player has 3 lives. The stage shows the score, the wave, and one icon for each life.
+- The game ends when the lives end, or when the formation reaches the row of the player. The stage then shows `GAME OVER`, and no piece moves. Press `Stop` and `Run` to start again.
+- When each enemy is removed, the next wave starts. Each enemy and each shield block comes back, and the formation steps faster.
+
+Each piece is one entity with one component. The component type of the piece has one script and one view.
+
+| Component type | Script and view | Entities | Art slot                        |
+| -------------- | --------------- | -------- | ------------------------------- |
+| `Player shot`  | `PlayerShot`    | 1        | `player-shot`                   |
+| `Enemy shot`   | `EnemyShot`     | 3        | `enemy-shot`                    |
+| `Player`       | `Player`        | 1        | `player-ship`                   |
+| `Formation`    | `Formation`     | 1        | none (it has no view)           |
+| `Enemy`        | `Enemy`         | 21       | `enemy-a`, `enemy-b`, `enemy-c` |
+| `Shield block` | `ShieldBlock`   | 18       | `shield-block`                  |
+| `Explosion`    | `Explosion`     | 1        | `explosion`                     |
+| `Game`         | `Game`          | 1        | `background`, `lives-icon`      |
+
+The order of the entities in `state.json` is the order of this table, and the rules need it. A handler reads what the handlers before it wrote in the same tick. The script `Game` is last: it adds the score, removes a life, and ends the game. A script writes only the fields of its own component. A shot writes the ID of the component that it hit to its field `hit`, and the script of that component removes the component.
+
+The view `Game` draws the stage. Its field `sprites` lists each other entity that has a view, and the view draws them in that order. The input map `Player.input.json` sends the event `player-input` with the values `move` (`-1`, `0`, or `1`) and `fire`.
+
+## The art slots
+
+Each piece of art is one image asset of the product model, with one PNG file. Each view draws the image of its asset with the component `Picture` of `picture.tsx`. A view holds no image and no color of a piece. The score, the wave, and `GAME OVER` are text, and they are not art slots.
+
+The placeholder image of a slot is a filled rectangle of one color, at the size of the slot.
+
+| Slot           | Size (pixels) | Use                                                                      |
+| -------------- | ------------- | ------------------------------------------------------------------------ |
+| `player-ship`  | 48 x 48       | The player.                                                              |
+| `enemy-a`      | 48 x 48       | The enemies of the top row.                                              |
+| `enemy-b`      | 48 x 48       | The enemies of the middle row.                                           |
+| `enemy-c`      | 48 x 48       | The enemies of the bottom row.                                           |
+| `player-shot`  | 4 x 16        | The shot of the player.                                                  |
+| `enemy-shot`   | 8 x 16        | The shot of an enemy.                                                    |
+| `explosion`    | 48 x 48       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
+| `shield-block` | 16 x 16       | One block of a shield. Each of the 3 shields has 6 blocks.               |
+| `lives-icon`   | 24 x 24       | One icon for each life.                                                  |
+| `background`   | 448 x 512     | The whole stage.                                                         |
+
+The manifest `asset-slots.json` lists the slots. The art judge reads it. It has this form:
+
+```json
+{
+  "slots": [
+    {
+      "name": "player-ship",
+      "width": 48,
+      "height": 48,
+      "description": "The ship of the player, at the bottom of the stage."
+    }
+  ]
+}
+```
+
+The PNG file of a slot is `product/model/assets/<name>.png`. `slotFile(name)` gives this path. `readAssetSlots(project?)` reads the manifest.
+
+To change the art of a slot, save a new PNG file of the same size over the file of the slot. The workbench reads the new file, also while it runs, and sets the hash of the image of that asset. Only the pieces of that slot change on the stage. Change no script, no view, and no model file.
+
+## Start a trial run
+
+Each trial run starts from a fresh copy of the project, so that each run starts from the same state. Do not open `project/` of the repository in the workbench.
+
+1. Make the copy. Run this command from the root of the repository. It prints the absolute path of the new folder, and nothing else:
+
+   ```sh
+   pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /home/ana/trials/run-1
+   ```
+
+   ```
+   /home/ana/trials/run-1
+   ```
+
+   With no folder, the script makes a new folder `wishem-trial-game-<id>` in the temporary folder of the system. For a folder that exists and is not empty, the script prints `fresh-copy: <folder> exists and is not empty`, changes no file, and ends with exit code 1.
+
+2. Start the installed workbench in the copy: `wishem workbench /home/ana/trials/run-1`. Open the address after `workbench at` in a web browser.
+3. Press `Run` in the region `Run`. Select the stage to give it the keys. Play with the arrow keys and Space.
+4. The designer changes the PNG files in `product/model/assets/` of the copy, with the tools of the workbench or with an image editor.
+5. Give the folder `product/model/assets/` of the copy and the file `asset-slots.json` to the art judge.
+
+The copy holds each file of `project/`. It does not hold the files that a run of the workbench or a build leaves in a project: `.wishem/`, `node_modules/`, `build/`, and `pnpm-lock.yaml`.
+
+`freshCopy(target?, source?)` is the function behind the script.
+
+## The kept play-tests
+
+The folder `project/product/tests/` holds one kept play-test for each rule of the game. Run them in a copy with `wishem test <folder>`.
+
+| Play-test                            | Rule                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| `move`                               | The arrow keys move the player, and the player stops at the edge.                 |
+| `fire`                               | Space fires one shot, and the shot moves up.                                      |
+| `enemy-removed`                      | A shot of the player removes one enemy, adds its points, and shows the explosion. |
+| `shield-block-removed`               | A shot of the player and an enemy shot each remove one shield block.              |
+| `life-lost`                          | An enemy shot that hits the player removes one life.                              |
+| `game-ends-with-no-lives`            | The game ends with the last life, and then no key moves the player.               |
+| `game-ends-when-the-formation-lands` | The game ends when the formation reaches the row of the player.                   |
+| `next-wave`                          | The next wave starts when each enemy is removed.                                  |
+| `formation-steps`                    | The formation steps sideways, and moves down and turns at an edge.                |
+
+## The tests of the package
+
+`pnpm test --filter @thrashplay/wishem-trial-game` runs these tests. They need no build and no browser.
+
+- `src/play-tests.test.ts` runs each kept play-test in a product construct in the test process.
+- `src/asset-slots.test.ts` checks the manifest against the slots, the PNG files, and the assets of the model.
+- `src/art-swap.test.ts` checks that each PNG file agrees with the hash of its asset, and that a new PNG file of one slot is a new version of that asset only.
+- `src/views.test.ts` draws each view with the model of the project, and checks that a new image of one slot changes only the pieces of that slot.
+- `src/input-map.test.ts` checks the input map against the script `Player`.
+- `src/fresh-copy.test.ts` checks `freshCopy` and the script `fresh-copy`.

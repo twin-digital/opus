@@ -50,7 +50,7 @@ After each input that changes the model of the panel, the product panel SHALL sh
 
 ### Requirement: The inspector shows the selected entity
 
-When no entity is selected, the inspector SHALL show the zero state with the text `Select an entity to change it.`. When an entity is selected, the inspector SHALL show its name and its full ID, and one group for each of its components, in the order of the components. Each group SHALL show the label of the component type and one row for each field of the component type, in the order of the fields, also for a field with no value.
+When no entity and no asset is selected, the inspector SHALL show the zero state with the text `Select an entity or an asset to change it.`. When an entity is selected, the inspector SHALL show its name and its full ID, and one group for each of its components, in the order of the components. Each group SHALL show the label of the component type and one row for each field of the component type, in the order of the fields, also for a field with no value.
 
 #### Scenario: The sample entity is selected
 
@@ -61,6 +61,11 @@ When no entity is selected, the inspector SHALL show the zero state with the tex
 
 - **WHEN** the component of the selected entity has no value for a field of its component type
 - **THEN** the row of that field shows an empty control and the text `no value`
+
+#### Scenario: No selection
+
+- **WHEN** the product panel shows a model, and the designer has selected no entity and no asset
+- **THEN** the inspector shows the zero state `Select an entity or an asset to change it.`
 
 ### Requirement: Each field type has its control
 
@@ -593,7 +598,7 @@ The select of an `asset` field SHALL have one option for each asset of the model
 
 ### Requirement: The assets section shows each asset of the model
 
-The product panel SHALL show an assets section below the entity list. The section SHALL show the assets of the model of the panel, in the order of the model, with the label of the asset, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
+The product panel SHALL show an assets section below the entity list. The section SHALL show the assets of the model of the panel, in the order of the model, with the label of the asset, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. An item SHALL select its asset. Only the import SHALL change a value.
 
 #### Scenario: One asset with two uses
 
@@ -634,6 +639,11 @@ The product panel SHALL show an assets section below the entity list. The sectio
 
 - **WHEN** two items of the `images` of one entity name `first` as `candidate`, and an `asset-list` field of a different entity names `first`
 - **THEN** the item of `first` in the assets section shows `3 uses`
+
+#### Scenario: The import of hero.png
+
+- **WHEN** the designer imports the file `hero.png` into a product whose import type has no value of a name field
+- **THEN** the section shows a new item with the label `hero`
 
 ### Requirement: A thumbnail shows the image of an asset
 
@@ -1003,12 +1013,17 @@ The accessible name of each button `Remove` SHALL hold the same name or text as 
 
 ### Requirement: The parts that the product panel reads
 
-The product panel SHALL read the parts `product`, `store`, `product-asset-files`, and `asset-files` only, and SHALL NOT read the parts `constructs`, `bytes`, and `product-bytes`. It SHALL read `store` and `asset-files` only for the model `Workbench (tools)` of the select `Model` and for the options of a `component` field of the workbench. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
+The product panel SHALL read the parts `product`, `store`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` only, and SHALL NOT read the part `constructs`. It SHALL read `store`, `asset-files`, and `bytes` only for the model `Workbench (tools)` and for the options of a `component` field of the workbench. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
 
 #### Scenario: A part of the asset files that is not valid
 
 - **WHEN** the part `product-asset-files` is not valid, and an asset of the product has no name and only an `Image` component
 - **THEN** the assets section shows the asset with the label `Image`
+
+#### Scenario: A late entry of the byte index
+
+- **WHEN** the selected asset of the product has an image hash with no entry in `product-bytes`, and a client of the link sends `product-bytes/add` for that hash with `image/png`, width 2, and height 2
+- **THEN** the header shows `image/png` and `2 × 2 px` with no reload
 
 ### Requirement: A text field with no focus shows the value of the model
 
@@ -1033,3 +1048,305 @@ This requirement applies to the text field of each field type that takes text: `
 
 - **WHEN** the row shows `"abc" is not saved. Type a number.`, and the designer types `7` and presses Enter
 - **THEN** the alert leaves, and the page sends one `set-field` input with the number `7`
+
+### Requirement: A click on an asset selects it
+
+A click on an item of the assets section, or Enter or Space while the item has the focus, SHALL select its asset. The item of the selected asset SHALL be marked as selected. A second selection of the same asset SHALL keep it selected. A selection SHALL send no input.
+
+#### Scenario: A click on the row
+
+- **WHEN** the designer clicks the item `ring` of the assets section
+- **THEN** the item `ring` is marked as selected, the inspector shows the asset `ring`, and the hub records no input
+
+#### Scenario: Enter on the row
+
+- **WHEN** the item `ring` has the focus, and the designer presses Enter
+- **THEN** the item `ring` is marked as selected, and the focus stays on it
+
+### Requirement: One selection in the product panel
+
+The product panel SHALL hold at most one selection: one entity or one asset of the model of the panel. A selection of an asset SHALL clear the selection of the entity, and a selection of an entity SHALL clear the selection of the asset. A change of the select `Model` SHALL clear the selection of an asset. The selection of a wish SHALL hold no item while an asset is selected.
+
+#### Scenario: From an entity to an asset
+
+- **WHEN** the entity `First room` is selected, and the designer selects the asset `ring`
+- **THEN** no item of the entity list has `aria-current`, the item `ring` is marked as selected, and the inspector shows `ring`
+
+#### Scenario: From an asset to an entity
+
+- **WHEN** the asset `ring` is selected, and the designer selects the entity `First room`
+- **THEN** no item of the assets section is marked as selected, and the inspector shows `First room`
+
+#### Scenario: A wish while an asset is selected
+
+- **WHEN** the asset `ring` is selected, and the designer sends a wish from the wish box
+- **THEN** the selection of the wish is empty
+
+#### Scenario: A change of the select Model
+
+- **WHEN** an asset of the product is selected, and the designer selects `Workbench (tools)`
+- **THEN** no asset is selected, and the inspector shows the zero state
+
+### Requirement: The selection of an asset follows the model
+
+The selection SHALL stay on the same asset ID while that asset exists in the model of the panel, also when the asset is not in the shown items of a long list. When the selected asset is removed (by a different client, a hand edit, or a rewind), the panel SHALL clear the selection. When the focus was in the inspector at that time, the focus SHALL go to the asset list.
+
+#### Scenario: A different client removes the selected asset
+
+- **WHEN** the asset `ring` is selected, the focus is on a field row of the inspector, and a different client sends `product/remove-asset` for `ring`
+- **THEN** the inspector shows the zero state, and the focus is in the assets section
+
+#### Scenario: A long list
+
+- **WHEN** the section shows the last 8 of 23 assets, the 23rd asset is selected, and a client of the link sends `store/add-asset` for 8 new assets
+- **THEN** the 23rd asset is not a shown item, and the inspector still shows it
+
+### Requirement: The inspector shows the selected asset
+
+When an asset is selected, the inspector SHALL show the label of the asset as a heading, its full ID, the header of the asset, the check box `Enabled` of the asset, and one group for each component of the asset, with the same legend, check box `Enabled`, and field rows as a group of an entity. It SHALL show no callout `Script error` and no callout `Script waits`.
+
+#### Scenario: The imported hero
+
+- **WHEN** the designer imports `hero.png` into the product, and clicks the item `hero`
+- **THEN** the inspector shows the heading `hero`, the full ID of the asset, the header, and the group of its image component with the row of its `bytes` field and the hash of `hero.png`
+
+#### Scenario: The label of a type
+
+- **WHEN** an asset is selected, and the designer presses the label of the component type of one of its groups
+- **THEN** the component type panel opens for that type, as for a group of an entity
+
+### Requirement: The header of the asset inspector
+
+The header SHALL show the picture of the asset at 128 pixels, and the rows `Media type`, `Size`, and `Uses`. The picture SHALL be the image of the thumbnail of the asset (see "A thumbnail shows the image of an asset"). `Media type` SHALL be the media type of the entry of that hash in the byte index of the store of the panel, and `Size` SHALL be `<width> × <height> px` of that entry. `Uses` SHALL be the number of uses of the asset, as in the assets section.
+
+#### Scenario: An imported PNG
+
+- **WHEN** the selected asset has the image of `hero.png`, 2 by 2 pixels, and no use
+- **THEN** the header shows `image/png`, `2 × 2 px`, and `0 uses`
+
+#### Scenario: An asset of the workbench with one use
+
+- **WHEN** the designer selects `Workbench (tools)` and then the asset `a_1fffffff`, which an `asset-list` item of one entity names
+- **THEN** the header shows `image/png`, `2 × 2 px`, and `1 use`
+
+#### Scenario: An asset with no image
+
+- **WHEN** the selected asset has no `bytes` value in a field that accepts an image
+- **THEN** the picture shows `no image`, and the rows `Media type` and `Size` show `none`
+
+#### Scenario: A hash with no entry
+
+- **WHEN** the byte index of the store has no entry for the hash of the picture, or the entry has no width
+- **THEN** the row `Media type` shows the media type of the entry or `unknown`, and the row `Size` shows `unknown`
+
+#### Scenario: A new picture
+
+- **WHEN** the asset `hero` is selected, and a person saves an image of 3 by 1 pixels in its asset file
+- **THEN** the picture, `Size` (`3 × 1 px`), and the hash in the field row change with no reload
+
+### Requirement: The header reads one entry of the byte index
+
+The panel SHALL read the parts `product-bytes` and `bytes` only for the header of the asset inspector, and only the entry of the hash of its picture. A change of a different entry SHALL NOT change the header.
+
+#### Scenario: A different entry
+
+- **WHEN** the header shows `image/png` and `2 × 2 px`, and a client of the link sends `product-bytes/add` for a different hash
+- **THEN** the header shows the same values
+
+### Requirement: A change in the inspector of an asset
+
+A field row of a group of an asset SHALL send the same input as a row of an entity, to the store of the model of the panel (`product` or `store`). The check box `Enabled` of the asset SHALL have the accessible name `Asset enabled` and SHALL send one `<store>/set-asset-enabled` input with the ID of the asset and the new flag. Its states SHALL be the states of the check box `Enabled` of an entity.
+
+#### Scenario: A change of the flag
+
+- **WHEN** the asset `ring` of the product is selected, and the designer clears the check box `Asset enabled`
+- **THEN** the hub records one `product/set-asset-enabled` input with the ID of `ring` and `enabled` `false`, and the item `ring` shows the badge `Disabled`
+
+#### Scenario: A change of a field of the workbench
+
+- **WHEN** the designer selects `Workbench (tools)`, selects an asset, types a new hash in its `bytes` field, and presses Enter
+- **THEN** the hub records one `store/set-field` input with the ID of the component of that asset
+
+#### Scenario: No input port
+
+- **WHEN** the panel has no input port
+- **THEN** the check box `Asset enabled` and each control of the groups of the asset are disabled
+
+### Requirement: The list creates an entity
+
+The entity list SHALL have the button `Create entity` at the end of its header. With no entity, the list SHALL show the text `No entities yet.` and the button `Create entity` below it. A press SHALL send one `<store>/add-entity` input with a new entity that has no component and an ID `e_<UUID>` that the page makes, and no `index`.
+
+#### Scenario: A new project
+
+- **WHEN** the product has no entity and the designer presses `Create entity`
+- **THEN** the page sends one `product/add-entity` input whose entity has an ID that matches `^e_[0-9a-f-]{36}$` and `components` `[]`, and the list shows one item `No components`
+
+#### Scenario: The keyboard
+
+- **WHEN** the focus is on the select `Model` and the designer presses Tab
+- **THEN** the focus is on `Create entity`, and Enter or Space presses it
+
+### Requirement: The new entity is selected
+
+When the outcome of `add-entity` is `ok` and the model of the panel holds the new entity, the panel SHALL select it and SHALL move the focus to the select `Component type` of the inspector. The outcome and the change of the part can arrive in either order. After a refusal, the selection SHALL NOT change.
+
+#### Scenario: The outcome first
+
+- **WHEN** the outcome `ok` arrives before the part `product` holds the new entity
+- **THEN** the panel selects the new entity when the part holds it, and the focus is on the select `Component type`
+
+#### Scenario: The part first
+
+- **WHEN** the part `product` holds the new entity before the outcome `ok` arrives
+- **THEN** the panel selects the new entity after the outcome, and the selection is not cleared in between
+
+### Requirement: The inspector adds a component
+
+The inspector of an entity SHALL end with the row `Add component`: the select `Component type` with the placeholder `Select a type`, and the button `Add component`. The button SHALL be disabled while the select has no value. A press SHALL send one `<store>/add-component` input with the entity, a new component of the selected type with an ID `c_<UUID>` that the page makes and no field value, and no `index`. The select SHALL keep its value, and the focus SHALL stay on the button.
+
+#### Scenario: Add a Counter
+
+- **WHEN** the designer selects `Counter` in `Component type` and presses `Add component`
+- **THEN** the page sends one `product/add-component` input whose component has an ID that matches `^c_[0-9a-f-]{36}$`, the type of `Counter`, and `fields` `{}`, and the inspector shows the last group `Counter` with `no value` in `count`
+
+#### Scenario: A second component of one type
+
+- **WHEN** the entity has a `Color` component and the designer adds `Color` again
+- **THEN** the store adds a second `Color` component, and the inspector shows two groups `Color`
+
+### Requirement: The options of the select Component type
+
+The select `Component type` SHALL have one option for each component type of the model of the panel, in the order of the definitions, with the label of the type. Two types with the same label SHALL show the label and the short ID of the type. With no component type in the model, the select and the button `Add component` SHALL be disabled, and the row SHALL show `The model has no component types.`.
+
+#### Scenario: No component type
+
+- **WHEN** the model of the panel has no component type
+- **THEN** the select `Component type` and the button `Add component` are disabled, and the row shows `The model has no component types.`
+
+### Requirement: The inspector removes an entity and a component
+
+The inspector SHALL show the button `Remove entity` at the end of the heading line, with the accessible name `Remove entity <name> <short ID>`, and the button `Remove` at the end of the legend line of each group, with the accessible name `Remove the component <type label> <short ID>`. A press SHALL send one `<store>/remove-entity` or `<store>/remove-component` input at once when the removal has no impact, and SHALL show the check first when it has an impact.
+
+#### Scenario: A component with no value
+
+- **WHEN** the designer presses `Remove` of a component that has no field value and that no `component` value names
+- **THEN** the page sends one `product/remove-component` input with that component, and shows no check
+
+#### Scenario: A component with a value
+
+- **WHEN** the designer presses `Remove` of a component that has one field value
+- **THEN** the page shows the check, and sends no input
+
+### Requirement: The impact of a removal
+
+The impact of a removal SHALL be each field value that the removal drops, each `reference` value or `reference-list` item of a different owner of the model that names the removed entity, and each `component` value in the part `product` or the part `store` that names a removed component and that the removal keeps. A value in a component that the removal removes SHALL NOT name the thing as a reference.
+
+#### Scenario: A reference of the entity to itself
+
+- **WHEN** a `reference` field of the entity names the entity itself, and the designer presses `Remove entity`
+- **THEN** the check counts the value in `It loses <n> values.`, and shows no field that names the entity
+
+### Requirement: The check before a removal
+
+The check SHALL show the question `Remove the entity <name> · <short ID>?` or `Remove the component <type label> · <short ID>?`, then `It loses 1 value.` or `It loses <n> values.` when the removal drops values. With no field that blocks the removal, it SHALL show `Cancel` and the danger button `Remove`, and `Remove` SHALL send the input of the removal. One check SHALL show at a time.
+
+#### Scenario: Two values
+
+- **WHEN** the designer presses `Remove entity` of `Counter, Color`, which has two values
+- **THEN** the check shows `Remove the entity Counter, Color · <short ID>?`, `It loses 2 values.`, `Cancel`, and `Remove`
+
+### Requirement: The check lists the fields that a removal breaks
+
+For each `component` value that the removal leaves not valid, the check SHALL show the line `<field label> of <owner text>` below the text `These fields name a component that the removal removes. They show as not valid after it:`. The owner text SHALL be the name of the entity or `asset <short ID>`, then ` · <short ID>`, then ` (Workbench)` or ` (Product)` when the field is in the other model.
+
+#### Scenario: A workbench value names the component
+
+- **WHEN** the model is `Product`, the field `target` of a workbench component names a product component, and the designer presses `Remove` of that product component
+- **THEN** the check shows the line `target of <owner name> · <short ID> (Workbench)`, and `Remove` sends one `product/remove-component` input
+
+### Requirement: The check lists the fields that block a removal
+
+For each `reference` value or `reference-list` item that names the entity, the check SHALL show one line below the text `These fields name the entity. Clear each one first:`, with the text `<field label> of <owner text>`. When the owner is an entity, the line SHALL be a button whose accessible name is its text, and a press SHALL close the check and select the entity. When the owner is an asset, the line SHALL be text. Then the check SHALL show `Cancel` and no `Remove`.
+
+#### Scenario: A field names the entity
+
+- **WHEN** the field `to` of a `Link` component of a different entity names the entity, and the designer presses `Remove entity`
+- **THEN** the check shows `These fields name the entity. Clear each one first:`, the button `to of Link · <short ID>`, and `Cancel`, and no `Remove`
+
+#### Scenario: Select the owner
+
+- **WHEN** the designer presses the button `to of Link · <short ID>`
+- **THEN** the check closes, and the entity `Link` is selected
+
+#### Scenario: An asset names the entity
+
+- **WHEN** a `reference` field of a component of an asset names the entity, and the designer presses `Remove entity`
+- **THEN** the check shows the line `<field label> of <asset text>` with no button, `Cancel`, and no `Remove`
+
+### Requirement: The focus of the check
+
+When the check opens, the focus SHALL go to `Cancel`. `Cancel` and Escape SHALL close the check, send nothing, and put the focus on the remove button that opened it.
+
+#### Scenario: Escape
+
+- **WHEN** the check of a component is open and the designer presses Escape
+- **THEN** the check closes, no input is sent, and the focus is on the button `Remove` of that component
+
+### Requirement: The focus after a removal
+
+After the removal of the selected entity, the focus SHALL go to the list. After the removal of a component, the focus SHALL go to the button `Remove` of the group that is now at the same place, else of the last group, else to the select `Component type`.
+
+#### Scenario: The last component
+
+- **WHEN** the entity has one component and the designer removes it
+- **THEN** the inspector shows no group, and the focus is on the select `Component type`
+
+#### Scenario: The first of two components
+
+- **WHEN** the entity has the components `Counter` and `Color`, and the designer removes `Counter`
+- **THEN** the focus is on the button `Remove` of `Color`
+
+### Requirement: A structure control shows the state of its input
+
+While the input of `Create entity`, `Add component`, a remove button, or `Remove` of the check waits, that button SHALL show its loading state and SHALL stay in the focus order, and a second press SHALL send nothing. After a refusal, an alert line in `danger-text` SHALL show `The entity is not created.`, `The component is not added.`, `The entity is not removed.`, or `The component is not removed.`, and the reason: below the button, or in the check. The next press SHALL clear the line.
+
+#### Scenario: A refused removal
+
+- **WHEN** the designer presses `Remove` of the check of an entity, and the store refuses the `remove-entity` input
+- **THEN** the check stays open and shows the alert `The entity is not removed.` with the problem of the store
+
+### Requirement: The structure controls with no input port
+
+With no input port, `Create entity`, the select `Component type`, `Add component`, `Remove entity`, and each `Remove` SHALL be disabled.
+
+#### Scenario: No input port
+
+- **WHEN** the page has no input port
+- **THEN** `Create entity`, the select `Component type`, `Add component`, `Remove entity`, and each `Remove` are disabled
+
+### Requirement: The structure controls with each model
+
+With the model `Workbench`, each structure control SHALL send `store/<operation>`, and the select `Component type` SHALL offer the component types of the workbench model. With the model `Product`, each structure control SHALL send `product/<operation>`.
+
+#### Scenario: The workbench model
+
+- **WHEN** the model is `Workbench` and the designer presses `Create entity`
+- **THEN** the page sends one `store/add-entity` input, and the part `product` does not change
+
+### Requirement: The structure controls while the product runs
+
+While the product runs, the structure controls SHALL stay enabled and SHALL send the same inputs, and the running construct SHALL get the change.
+
+#### Scenario: Add a component while the product runs
+
+- **WHEN** `play` runs, the designer adds a `Counter` component to a new entity, and sets `count` to `5`
+- **THEN** the stage shows a second line `Count <n>` that starts at `5` or more and grows
+
+### Requirement: A rewind of the workbench is an undo of a structure change
+
+Each add and each removal SHALL be one input, so a rewind of the workbench to the sequence number before it SHALL undo it.
+
+#### Scenario: A rewind
+
+- **WHEN** the designer creates an entity and adds a component, and a client sends `hub/rewind` to the sequence number before the creation
+- **THEN** the list shows the entities of before, and `state.json` holds no new entity

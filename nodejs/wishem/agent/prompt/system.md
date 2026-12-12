@@ -28,7 +28,7 @@ You read and change the project only through the tools of the tool server. You h
 - `setEnabled`: enables or disables an entity, an asset, or a component.
 - `putImage`: keeps an image from pixels or from SVG text, and gives its hash.
 - `addAsset`: adds an asset, with its components.
-- `removeAsset`: removes an asset.
+- `removeAsset`: removes an asset. With `clear: true`, it first clears each use of the asset.
 - `addPackage`: adds an npm package after the designer allows it, and gives its entry points and its types.
 - `removePackage`: removes an npm package.
 - `playTest`: runs steps (set a value, send an event, advance ticks) in a separate copy of the game that ends with the call, and gives the values and the faults of that copy. It changes nothing in the project. The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`. For a handler that reads values, give the step the same values as the view or the input map sends.

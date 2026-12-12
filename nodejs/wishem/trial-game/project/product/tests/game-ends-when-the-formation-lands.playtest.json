@@ -1,0 +1,82 @@
+{
+  "rule": "The game ends when the formation reaches the row of the player.",
+  "steps": [
+    {
+      "set": {
+        "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+        "field": "fld_d5d39c19-10d5-4ccc-8934-7123e1a8bd73",
+        "value": 272
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "set": {
+        "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+        "field": "fld_d5d39c19-10d5-4ccc-8934-7123e1a8bd73",
+        "value": 288
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "send": {
+        "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+        "name": "player-input",
+        "values": {
+          "move": 1,
+          "fire": false
+        }
+      }
+    },
+    {
+      "advance": {
+        "ticks": 3
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_3b3a0f67-0d92-487f-8a61-38986f3a91f9",
+      "value": false
+    },
+    {
+      "step": 2,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_09c876b6-7a45-4f76-8adf-4a8665e5ea8b",
+      "value": "playing"
+    },
+    {
+      "step": 4,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_3b3a0f67-0d92-487f-8a61-38986f3a91f9",
+      "value": true
+    },
+    {
+      "step": 4,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_09c876b6-7a45-4f76-8adf-4a8665e5ea8b",
+      "value": "over"
+    },
+    {
+      "step": 4,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+      "value": 3
+    },
+    {
+      "step": 6,
+      "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+      "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
+      "value": 200
+    }
+  ]
+}

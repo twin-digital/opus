@@ -1,0 +1,97 @@
+{
+  "rule": "The game ends when the last life ends, and then no key moves the player.",
+  "steps": [
+    {
+      "set": {
+        "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+        "field": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+        "value": 1
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_8c064b03-51c7-4825-8da2-aa45ab0d6094",
+        "value": true
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_757585f0-585c-4a1a-82a0-65d8b18ab6bf",
+        "value": 220
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_021de436-bdbf-4554-8ad3-67c0a74c58d2",
+        "value": 432
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "send": {
+        "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+        "name": "player-input",
+        "values": {
+          "move": 1,
+          "fire": true
+        }
+      }
+    },
+    {
+      "advance": {
+        "ticks": 5
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 5,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+      "value": 0
+    },
+    {
+      "step": 5,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_09c876b6-7a45-4f76-8adf-4a8665e5ea8b",
+      "value": "over"
+    },
+    {
+      "step": 7,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_09c876b6-7a45-4f76-8adf-4a8665e5ea8b",
+      "value": "over"
+    },
+    {
+      "step": 7,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+      "value": 0
+    },
+    {
+      "step": 7,
+      "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+      "field": "fld_bfcdf06e-e5c1-4172-8433-6dcbae9832ae",
+      "value": 200
+    },
+    {
+      "step": 7,
+      "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
+      "field": "fld_251a21cd-992b-4ae1-8105-375074f378e7",
+      "value": false
+    },
+    {
+      "step": 7,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_e96e79ea-43e0-41ed-865a-a3ac59bc1975",
+      "value": 1
+    }
+  ]
+}

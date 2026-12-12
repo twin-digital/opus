@@ -1,0 +1,91 @@
+{
+  "rule": "An enemy shot that hits the player removes one life.",
+  "steps": [
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_8c064b03-51c7-4825-8da2-aa45ab0d6094",
+        "value": true
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_757585f0-585c-4a1a-82a0-65d8b18ab6bf",
+        "value": 220
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_021de436-bdbf-4554-8ad3-67c0a74c58d2",
+        "value": 424
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "advance": {
+        "ticks": 3
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 4,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+      "value": 3
+    },
+    {
+      "step": 5,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+      "value": 2
+    },
+    {
+      "step": 5,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_09c876b6-7a45-4f76-8adf-4a8665e5ea8b",
+      "value": "playing"
+    },
+    {
+      "step": 5,
+      "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+      "field": "fld_8c064b03-51c7-4825-8da2-aa45ab0d6094",
+      "value": false
+    },
+    {
+      "step": 5,
+      "component": "c_9f80ebda-1e5f-4203-8ca1-14440c98c901",
+      "field": "fld_54637823-6f9c-4a84-8b0a-5990d2431773",
+      "value": 6
+    },
+    {
+      "step": 5,
+      "component": "c_9f80ebda-1e5f-4203-8ca1-14440c98c901",
+      "field": "fld_07af1d5b-25f2-4854-8513-9d5e05206b69",
+      "value": 200
+    },
+    {
+      "step": 5,
+      "component": "c_9f80ebda-1e5f-4203-8ca1-14440c98c901",
+      "field": "fld_e9f49a82-49fd-4b2d-8312-f5c613122725",
+      "value": 448
+    },
+    {
+      "step": 6,
+      "component": "c_f7b53215-dd54-4a3d-8537-dfe53eadc658",
+      "field": "fld_6ad90a68-60b7-426f-88d3-df5a04a5d100",
+      "value": 2
+    }
+  ]
+}

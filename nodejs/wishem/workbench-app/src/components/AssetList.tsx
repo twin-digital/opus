@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Badge, Thumbnail, ZeroState } from '@thrashplay/wishem-ui'
+import type { Id } from '@thrashplay/wishem-core'
 import type { AssetItem } from './assets.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
 import { LongListLine } from './LongListLine.js'
@@ -15,20 +16,37 @@ export interface AssetListProps {
    * The first state of a long list: all items shown. For the style guide and the tests.
    */
   initialShowAll?: boolean
+  /**
+   * The ID of the selected asset.
+   */
+  selected?: Id
+  /**
+   * Called with the ID of the option that a click, Enter, or Space selects. With no function, these do nothing.
+   */
+  onSelect?: (id: Id) => void
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 
 /**
- * A list with one read-only item for each shown asset: the thumbnail, the labels, the short ID, and the number of uses.
- * An item holds no control. A long list shows the last `LIST_LIMIT` assets until the person asks for all of them.
+ * A listbox with one option for each shown asset: the thumbnail, the labels, the short ID, and the number of uses.
+ * One option is in the Tab order (the selected option, else the option that last had the focus, else the first).
+ * The arrow keys, Home, and End move the focus. A click, Enter, or Space selects. A long list shows the last
+ * `LIST_LIMIT` assets until the person asks for all of them.
  */
-export const AssetList = ({ items, bytesUrl, controls, initialShowAll }: AssetListProps) => {
+export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected, onSelect }: AssetListProps) => {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
   const focusLost = useRef(false)
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
+  const [active, setActive] = useState<Id | undefined>(undefined)
+  const optionFocus = useRef<Id | undefined>(undefined)
   const { shown, long } = shownItems(items, showAll)
+  const isShown = (candidate: Id | undefined) => shown.some((item) => item.id === candidate)
+  const stop =
+    isShown(selected) ? selected
+    : isShown(active) ? active
+    : shown[0]?.id
 
   // A list that falls to the limit or below shows the last items when it grows again.
   if (showAll && items.length <= LIST_LIMIT) {
@@ -41,7 +59,54 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll }: AssetLi
       const target = root.current?.querySelector<HTMLElement>('button:not(:disabled)') ?? root.current
       target?.focus()
     }
+    // The focused option went away: the focus fell to the page.
+    const held = optionFocus.current
+    if (held !== undefined && !isShown(held)) {
+      optionFocus.current = undefined
+      const none = document.activeElement === null || document.activeElement === document.body
+      if (none) {
+        const target = root.current?.querySelector<HTMLElement>('[role="option"][tabindex="0"]') ?? root.current
+        target?.focus()
+      }
+    }
   })
+
+  const optionOf = (target: Id) =>
+    Array.from(root.current?.querySelectorAll<HTMLElement>('[data-asset-option]') ?? []).find(
+      (node) => node.dataset.assetOption === target,
+    )
+
+  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    const from = (event.target as HTMLElement).closest<HTMLElement>('[data-asset-option]')?.dataset.assetOption
+    const at = shown.findIndex((item) => item.id === from)
+    if (at < 0) {
+      return
+    }
+    const move = (index: number) => {
+      optionOf(shown[index].id)?.focus()
+    }
+    switch (event.key) {
+      case 'ArrowDown':
+        move(Math.min(at + 1, shown.length - 1))
+        break
+      case 'ArrowUp':
+        move(Math.max(at - 1, 0))
+        break
+      case 'Home':
+        move(0)
+        break
+      case 'End':
+        move(shown.length - 1)
+        break
+      case 'Enter':
+      case ' ':
+        onSelect?.(from as Id)
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+  }
 
   return (
     <div ref={root} tabIndex={-1} className='min-w-0 outline-none'>
@@ -75,13 +140,43 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll }: AssetLi
               />
             </div>
           )}
-          <ul id={`${id}-items`} aria-describedby={long ? `${id}-shown` : undefined}>
+          <ul
+            id={`${id}-items`}
+            role='listbox'
+            aria-label='Assets'
+            aria-describedby={long ? `${id}-shown` : undefined}
+            onKeyDown={onKeyDown}
+          >
             {shown.map((item) => (
-              <li key={item.id} className='flex min-w-0 gap-3 px-4 py-2'>
+              <li
+                key={item.id}
+                role='option'
+                aria-selected={item.id === selected}
+                data-asset-option={item.id}
+                tabIndex={item.id === stop ? 0 : -1}
+                className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}`}
+                onFocus={() => {
+                  optionFocus.current = item.id
+                  setActive(item.id)
+                }}
+                onBlur={(event) => {
+                  // A removed option gives no real blur.
+                  if (event.relatedTarget !== null || event.currentTarget.isConnected) {
+                    optionFocus.current = undefined
+                  }
+                }}
+                onClick={() => {
+                  onSelect?.(item.id)
+                  optionOf(item.id)?.focus()
+                }}
+              >
                 <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />
                 <div className='grid min-w-0 flex-1 content-start gap-0.5'>
                   <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                    <span data-asset-label className='text-ui break-words text-fg'>
+                    <span
+                      data-asset-label
+                      className={`text-ui break-words ${item.id === selected ? 'text-accent-text' : 'text-fg'}`}
+                    >
                       {item.label}
                     </span>
                     {!item.enabled && <Badge>Disabled</Badge>}

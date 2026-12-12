@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stop hook of the lead session: it blocks the first turn end while an implementation slot under the soft cap is free.
+// Stop hook of the lead session: it blocks the first turn end while an implementation slot under the soft cap is free and caps.total has room.
 // Usage: node lead-slot-hook.mjs < hook-input.json. A second stop in a row (stop_hook_active) always passes.
 // Each stop with a free slot goes to lead-stops.csv: blocked (first stop) or passed (second stop, slot still free).
 // Each block adds one row (class stop) to hook-faults.csv. The reason ends with the brief head.
@@ -16,14 +16,23 @@ import { appendFault } from './hook-faults.mjs'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
-/** The free implementation slots: `{ free, limit, used }`, or null when no cap is known. */
+/**
+ * The free implementation slots: `{ free, limit, used }`, or null when no cap is known.
+ * The total of caps.total (implementer, Fable, and other agents) limits `free`.
+ */
 export const freeSlots = ({ agents, caps, soft, slotView }) => {
   const hard = caps?.implementers ?? null,
     low = soft?.implementers ?? null
   const limit = hard != null && low != null ? Math.min(hard, low) : (low ?? hard)
   if (limit == null) return null
-  const used = slotView(agents).work.length
-  return { free: Math.max(0, limit - used), limit, used }
+  const view = slotView(agents)
+  const used = view.work.length
+  const inTotal = [...view.work, ...(view.fable ?? []), ...(view.other ?? [])].reduce(
+    (n, agent) => n + 1 + (agent.children?.length ?? 0),
+    0,
+  )
+  const room = caps?.total != null ? Math.max(0, caps.total - inTotal) : Infinity
+  return { free: Math.min(Math.max(0, limit - used), room), limit, used }
 }
 
 /** The lead-stops.csv line of one stop, or null when no slot is free. */
@@ -42,8 +51,8 @@ export const decide = (input, slots) => {
   return {
     decision: 'block',
     reason:
-      `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv, R-023, R-029). ` +
-      'Dispatch work into each free slot now (dispatch-check.mjs first). A planner for an issue with no plan and a fixer for red CI are startable work (R-035). If no work can start, write one line in lead.md for each released milestone, in the order of control/milestones.json, with why no work can start; then end the turn.' +
+      `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv). ` +
+      'Dispatch work into each free slot now (dispatch-check.mjs first). Choose the work by R-037. If no work can start, write one line in lead.md for each released milestone, in the order of control/milestones.json, with why no work can start; then end the turn.' +
       `\nA valid brief head:\n${briefHead()}`,
   }
 }

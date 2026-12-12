@@ -9,10 +9,12 @@ const groups = [
   'forms',
   'panels',
   'product',
+  'structure',
   'assets',
   'long-lists',
   'run',
   'tabs',
+  'menu',
   'tables',
   'problems',
   'type-panel',
@@ -21,6 +23,8 @@ const groups = [
   'wish-box',
   'views',
   'tasks',
+  'undo-bar',
+  'layout',
 ] as const
 const themes = ['light', 'dark'] as const
 
@@ -160,6 +164,34 @@ test('the narrow view of a task wraps, keeps Stop in view, and needs no horizont
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test('the narrow inspector is 390 pixels wide, puts Add component below the select, and needs no horizontal scroll', async ({
+  page,
+}) => {
+  const column = page.getByTestId('components-structure-light').getByTestId('inspector-structure-narrow')
+  const limit = { timeout: SPECIMEN_MS }
+  expect((await column.boundingBox(limit))?.width).toBe(390)
+  const select = await column.getByRole('combobox', { name: 'Component type' }).boundingBox(limit)
+  const add = await column.getByRole('button', { name: 'Add component' }).boundingBox(limit)
+  expect(add?.y ?? 0).toBeGreaterThanOrEqual((select?.y ?? 0) + (select?.height ?? 0))
+  const frame = await column.boundingBox(limit)
+  const removes = await column.locator('[data-remove-entity], [data-remove-component]').all()
+  expect(removes).toHaveLength(3)
+  for (const remove of removes) {
+    await expect(remove).toBeVisible(limit)
+    const box = await remove.boundingBox(limit)
+    expect(box?.x ?? 0).toBeGreaterThanOrEqual(frame?.x ?? 0)
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((frame?.x ?? 0) + (frame?.width ?? 0))
+  }
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
+test('the narrow remove check is 390 pixels wide and needs no horizontal scroll', async ({ page }) => {
+  const column = page.getByTestId('components-structure-light').getByTestId('remove-check-narrow')
+  const limit = { timeout: SPECIMEN_MS }
+  expect((await column.boundingBox(limit))?.width).toBe(390)
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
 test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-tasks-light').getByTestId('task-cycle-narrow')
   const line = column.getByText('A chain of tasks makes a cycle')
@@ -272,6 +304,7 @@ test('the sections are in order, each has its name, and each shows light mode th
   const scopes = await page.locator('main > section').evaluateAll((sections) =>
     sections.map((section) =>
       Array.from(section.querySelectorAll('[data-theme]'))
+        .filter((scope) => scope.parentElement?.closest('[data-theme]') === null)
         .map((scope) => scope.getAttribute('data-theme'))
         .join(','),
     ),
@@ -593,10 +626,24 @@ test.describe('components section', only(IN_TEST), () => {
       expect(assetsBox?.width).toBe(listBox?.width)
       expect(assetsBox?.x).toBe(listBox?.x)
       expect(assetsBox?.y ?? 0).toBeGreaterThanOrEqual((listBox?.y ?? 0) + (listBox?.height ?? 0))
-      const inspector = panel.getByText('Select an entity to change it.').or(panel.getByRole('group').first())
+      const inspector = panel
+        .getByText('Select an entity or an asset to change it.')
+        .or(panel.getByRole('group').first())
       expect((await inspector.first().boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(
         (assetsBox?.x ?? 0) + (assetsBox?.width ?? 0),
       )
+    })
+
+    test(`${id}: the specimen with an asset selected marks the option and shows the header`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      await imagesLoaded(page, id)
+      const panel = specimen(page, id, 'Product panel, asset selected')
+      const assets = panel.getByRole('region', { name: 'Assets', exact: true })
+      await expect(assets.locator('[aria-selected="true"]')).toHaveCount(1)
+      await expect(assets.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+      await expect(panel.getByRole('navigation', { name: 'Entities' }).locator('[aria-current]')).toHaveCount(0)
+      await expect(panel.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
+      await expect(panel.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '0 uses'])
     })
 
     test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {
@@ -730,6 +777,21 @@ test.describe('components section', only(IN_TEST), () => {
       expect([square?.width, square?.height]).toEqual([48, 48])
     })
 
+    test(`${id}: the large thumbnails are 128 pixels in each state`, async ({ page }) => {
+      await open(page, `components-assets-${theme}`)
+      await imagesLoaded(page, id)
+      const large = specimen(page, id, 'Thumbnail, large')
+      const tiles = ['loading', 'shown', 'none', 'not-shown']
+      for (const tile of tiles) {
+        const box = await large.getByTestId(`thumbnail-large-${tile}`).locator('> div').boundingBox()
+        expect([tile, box?.width, box?.height]).toEqual([tile, 128, 128])
+      }
+      await expect(large.getByTestId('thumbnail-large-none')).toHaveText('no image')
+      await expect(large.getByTestId('thumbnail-large-not-shown')).toHaveText('not shown')
+      await expect(large.getByTestId('thumbnail-large-loading').locator('img')).toBeHidden()
+      await expect(large.getByTestId('thumbnail-large-shown').locator('img')).toBeVisible()
+    })
+
     test(`${id}: a drag of a thumbnail starts no dragstart`, async ({ page }) => {
       await open(page, `components-assets-${theme}`)
       await imagesLoaded(page, id)
@@ -758,10 +820,32 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(list.locator('li')).toHaveCount(3)
       await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
       await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
-      await expect(
-        list.locator('button, a, input, select, li[tabindex], li [tabindex], [tabindex]:not([tabindex="-1"])'),
-      ).toHaveCount(0)
+      await expect(list.locator('button, a, input, select, li [tabindex]')).toHaveCount(0)
+      await expect(list.getByRole('listbox', { name: 'Assets' }).getByRole('option')).toHaveCount(3)
+      await expect(list.locator('[tabindex="0"]')).toHaveCount(1)
+      await expect(list.locator('[aria-selected="true"]')).toHaveCount(0)
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
+    })
+
+    test(`${id}: the selected asset option has the accent bar, and the forced focus shows a ring on a different option`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const selected = specimen(page, id, 'Asset list, selected')
+      await expect(selected.locator('[aria-selected="true"]')).toHaveCount(1)
+      await expect(selected.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expect(selected.getByRole('option').nth(1).locator('[data-asset-label]')).toHaveClass(/text-accent-text/)
+      const focus = specimen(page, id, 'Asset list, selected, focus')
+      await expect(focus.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expect(focus.locator('[data-force="focus"]')).toHaveCount(1)
+      await expect(focus.getByRole('option').nth(2)).toHaveAttribute('data-force', 'focus')
+      const outline = (index: number) =>
+        focus
+          .getByRole('option')
+          .nth(index)
+          .evaluate((node) => getComputedStyle(node).outlineStyle)
+      expect(await outline(2)).toBe('solid')
+      expect(await outline(1)).toBe('none')
     })
 
     test(`${id}: at 390 pixels the asset list wraps a long label and needs no horizontal scroll`, async ({ page }) => {
@@ -781,6 +865,37 @@ test.describe('components section', only(IN_TEST), () => {
       const label = specimen(page, id, 'Asset list, narrow').locator('[data-asset-label]').last()
       const lineHeight = await label.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
       expect((await label.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5)
+    })
+
+    test(`${id}: the inspector of an asset shows the header, and with no image shows no image, none, and none`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const inspector = specimen(page, id, 'Inspector, an asset')
+      await expect(inspector.getByRole('heading', { name: 'ring' })).toBeVisible()
+      await expect(inspector.locator('dt')).toHaveText(['Media type', 'Size', 'Uses'])
+      await expect(inspector.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '1 use'])
+      await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
+      await expect(inspector.locator('fieldset')).toHaveCount(1)
+      const none = specimen(page, id, 'Inspector, an asset, no image')
+      await expect(none.getByText('no image', { exact: true })).toBeVisible()
+      await expect(none.locator('dd')).toHaveText(['none', 'none', '0 uses'])
+    })
+
+    test(`${id}: at 390 pixels the list of the asset header is below the picture and needs no horizontal scroll`, async ({
+      page,
+    }) => {
+      await open(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const box = specimen(page, id, 'Inspector, an asset').getByTestId('inspector-asset')
+      await expect(box).toBeVisible()
+      expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+      const picture = await box.locator('img').boundingBox()
+      const list = await box.locator('dl').boundingBox()
+      expect(list?.y ?? 0).toBeGreaterThanOrEqual((picture?.y ?? 0) + (picture?.height ?? 0))
     })
 
     test(`${id}: the specimens of a long list show the count text, the button, and the numbers`, async ({ page }) => {
@@ -920,7 +1035,7 @@ test.describe('components section', only(IN_TEST), () => {
         return { color, backgroundColor }
       })
       expect(style).toEqual({
-        color: theme === 'light' ? 'rgb(198, 40, 40)' : 'rgb(242, 102, 106)',
+        color: theme === 'light' ? 'rgb(198, 40, 40)' : 'rgb(244, 115, 119)',
         backgroundColor: GROUND[theme],
       })
     })
@@ -997,7 +1112,7 @@ const tabTo = async (page: Page, scope: Locator, target: Locator) => {
   throw new Error('The Tab key did not reach the target')
 }
 
-const DANGER_TEXT = { light: 'rgb(198, 40, 40)', dark: 'rgb(242, 102, 106)' }
+const DANGER_TEXT = { light: 'rgb(198, 40, 40)', dark: 'rgb(244, 115, 119)' }
 const MAKER_TEXT = { light: 'rgb(158, 91, 12)', dark: 'rgb(242, 169, 59)' }
 const CONTROL_BORDER = { light: 'rgb(133, 133, 154)', dark: 'rgb(107, 107, 136)' }
 
@@ -1480,7 +1595,7 @@ test.describe('prompt box', only('components-forms', 'components-panels'), () =>
 })
 
 test('the page is at the top after it loads, although the open menus take focus', async ({ page }) => {
-  await expect(page.locator('[role="option"]:focus')).toHaveCount(1)
+  await expect(page.locator('[role="option"]:focus, [role="menu"]:focus')).toHaveCount(1)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   const highest = await page.evaluate(
     async () =>
@@ -1582,6 +1697,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, no line and no thing',
     'Problems, more than the limit',
     'Dock, problems tab',
+    'Dock, folded with problems',
     'Dock, narrow',
   ] as const
 
@@ -1589,7 +1705,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the seven specimens show`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1844,7 +1960,7 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the seven specimens show`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1938,6 +2054,309 @@ test.describe('tabs specimens', only('components-tabs'), () => {
       await expect(box.getByRole('tabpanel', { includeHidden: true })).toHaveCount(2)
       await expect(tabs.nth(0)).toHaveAttribute('aria-controls', /.+/)
       await expect(tabs.nth(1)).toHaveAttribute('aria-controls', /.+/)
+    })
+  }
+})
+
+// Each wait of a menu test (a menu opens or closes in about 100 ms).
+const MENU_MS = 3000
+
+test.describe('menu', only('components-menu'), () => {
+  const SURFACE = { light: 'rgb(255, 255, 255)', dark: 'rgb(27, 27, 48)' }
+  const KEY_MARGIN = 40
+  const ABOVE_PX = 250
+
+  const near = (actual: number | undefined, expected: number) => Math.abs((actual ?? Number.NaN) - expected) <= 1
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const target = (page: Page) => scope(page).getByTestId('menu-try').getByRole('group', { name: 'Asset hero' })
+    const line = (page: Page) =>
+      scope(page)
+        .getByTestId('menu-try')
+        .getByText(/^Last choice:/)
+    // The menu that a test opens: the open specimens are marked at the start, and are not this menu.
+    const opened = (page: Page) => scope(page).locator('[role="menu"]:not([data-specimen])')
+    const item = (menu: Locator, name: string) => menu.getByRole('menuitem', { name: new RegExp(`^${name}`) })
+    const settle = async (page: Page) =>
+      page.evaluate(
+        async () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolve()
+              })
+            })
+          }),
+      )
+
+    // The target in the middle of the viewport: a menu has room below it and the page does not scroll at the open.
+    const center = async (page: Page) => {
+      // A wheel event is the first input of a person: the page then keeps its scroll at a focus.
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event('wheel'))
+      })
+      await target(page).evaluate((element) => {
+        element.scrollIntoView({ block: 'center' })
+      })
+      return page.evaluate(() => window.scrollY)
+    }
+
+    test.beforeEach(async ({ page }) => {
+      const specimens = scope(page).locator('[role="menu"]')
+      await expect(specimens).toHaveCount(3, { timeout: MENU_MS })
+      await specimens.evaluateAll((menus) => {
+        for (const menu of menus) {
+          menu.setAttribute('data-specimen', '')
+        }
+      })
+    })
+
+    test(`${theme}: the four specimens show`, async ({ page }) => {
+      const limit = { timeout: MENU_MS }
+      for (const name of ['Menu, open', 'Menu, highlighted item', 'Menu, narrow', 'Menu, try it']) {
+        await expect(scope(page).getByRole('region', { name, exact: true })).toHaveCount(1, limit)
+      }
+      await expect(scope(page).locator('[role="menu"][data-specimen]')).toHaveCount(3, limit)
+      await expect(opened(page)).toHaveCount(0, limit)
+    })
+
+    test(`${theme}: the page scrolls with the menus open`, only(), async ({ page }) => {
+      await page.evaluate(() => {
+        window.scrollTo(0, 200)
+      })
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+      expect(
+        await page.evaluate(() => [document.body, document.documentElement].map((e) => getComputedStyle(e).overflow)),
+      ).not.toContain('hidden')
+    })
+
+    test(`${theme}: a right click opens the menu at the point`, async ({ page }) => {
+      const position = { x: 20, y: 10 }
+      const y = await center(page)
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await target(page).click({ button: 'right', position })
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect
+        .poll(
+          async () => {
+            const box = await target(page).boundingBox()
+            const menuBox = await menu.boundingBox()
+            return near(menuBox?.x, (box?.x ?? 0) + position.x) && near(menuBox?.y, (box?.y ?? 0) + position.y)
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
+    })
+
+    test(`${theme}: Shift+F10 opens the menu below the target, and the arrow keys and Enter choose`, async ({
+      page,
+    }) => {
+      const y = await center(page)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect
+        .poll(
+          async () => {
+            const box = await target(page).boundingBox()
+            const menuBox = await menu.boundingBox()
+            return (menuBox?.y ?? Number.NaN) >= (box?.y ?? 0) + (box?.height ?? 0)
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('ArrowDown')
+      await expect(item(menu, 'Remove')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('Enter')
+      await expect(menu).toHaveCount(0, { timeout: MENU_MS })
+      await expect(target(page)).toBeFocused({ timeout: MENU_MS })
+      await expect(line(page)).toHaveText('Last choice: Remove', { timeout: MENU_MS })
+    })
+
+    test(`${theme}: type-ahead skips a disabled item`, async ({ page }) => {
+      await center(page)
+      await target(page).focus()
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('d')
+      await settle(page)
+      await expect(item(menu, 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('r')
+      await expect(item(menu, 'Replace')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+      await page.keyboard.press('Enter')
+      await expect(menu).toHaveCount(0, { timeout: MENU_MS })
+      await expect(line(page)).toHaveText('Last choice: Replace', { timeout: MENU_MS })
+    })
+
+    test(`${theme}: the menu key opens the menu`, async ({ page }) => {
+      const y = await center(page)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await page.keyboard.press('ContextMenu')
+      await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
+      await expect(item(opened(page), 'Rename')).toHaveAttribute('data-highlighted', '', { timeout: MENU_MS })
+    })
+
+    test(`${theme}: Escape closes the menu and the target has the focus`, async ({ page }) => {
+      const y = await center(page)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await page.keyboard.press('Shift+F10')
+      await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
+      await page.keyboard.press('Escape')
+      await expect(opened(page)).toHaveCount(0, { timeout: MENU_MS })
+      await expect(target(page)).toBeFocused({ timeout: MENU_MS })
+      await expect(line(page)).toHaveText('Last choice: none')
+    })
+
+    test(`${theme}: Escape after a right click closes the menu and the target has the focus`, async ({ page }) => {
+      const y = await center(page)
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await target(page).click({ button: 'right', position: { x: 20, y: 10 } })
+      await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
+      await page.keyboard.press('Escape')
+      await expect(opened(page)).toHaveCount(0, { timeout: MENU_MS })
+      await expect(target(page)).toBeFocused({ timeout: MENU_MS })
+      expect(await target(page).evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+      await expect(line(page)).toHaveText('Last choice: none')
+    })
+
+    test(`${theme}: at 390 pixels Shift+F10 on the try-it target opens a menu in the viewport`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 })
+      const y = await center(page)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect
+        .poll(
+          async () => {
+            const box = await menu.boundingBox()
+            return box !== null && box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 720
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
+    })
+
+    test(`${theme}: a click on a disabled item keeps the menu open`, async ({ page }) => {
+      const y = await center(page)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      // The menu animates in. Click only when its box stops moving.
+      await expect
+        .poll(
+          async () => {
+            const first = await menu.boundingBox()
+            await settle(page)
+            const second = await menu.boundingBox()
+            return first !== null && first.x === second?.x && first.y === second.y
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
+      await item(menu, 'Duplicate').click({ force: true, timeout: MENU_MS })
+      await settle(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect(item(menu, 'Duplicate')).toHaveAttribute('aria-disabled', 'true', { timeout: MENU_MS })
+      await expect(line(page)).toHaveText('Last choice: none')
+    })
+
+    test(`${theme}: a click outside closes the menu and the target has no focus`, async ({ page }) => {
+      const y = await center(page)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(y)
+      await page.keyboard.press('Shift+F10')
+      await expect(opened(page)).toHaveCount(1, { timeout: MENU_MS })
+      await scope(page)
+        .getByTestId('menu-open')
+        .click({ position: { x: 2, y: 2 }, timeout: MENU_MS })
+      await expect(opened(page)).toHaveCount(0, { timeout: MENU_MS })
+      await settle(page)
+      await expect(target(page)).not.toBeFocused()
+    })
+
+    test(`${theme}: the open menus are in the scope, with the surface of the scope`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' })
+      const menus = scope(page).locator('[role="menu"]')
+      await expect(menus).toHaveCount(3, { timeout: MENU_MS })
+      for (const menu of await menus.all()) {
+        expect(await menu.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(SURFACE[theme])
+      }
+    })
+
+    test(`${theme}: a target near the bottom edge gets a menu above it, all in the viewport`, async ({ page }) => {
+      // The menu is about 135 px high: it fits above the target (250 px) and not below it (40 px).
+      const before = await target(page).boundingBox({ timeout: MENU_MS })
+      const height = Math.ceil(ABOVE_PX + (before?.height ?? 0) + KEY_MARGIN)
+      await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height })
+      // The frame of the specimen ends under the target: the clipping frame leaves no room below.
+      await scope(page)
+        .getByTestId('menu-try')
+        .evaluate((element) => {
+          element.style.minHeight = '0'
+        })
+      // A wheel event is the first input of a person: the page then keeps its scroll at a focus.
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event('wheel'))
+      })
+      await target(page).evaluate((element, above) => {
+        window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - above)
+      }, ABOVE_PX)
+      await settle(page)
+      const box = await target(page).boundingBox({ timeout: MENU_MS })
+      expect(box?.y).toBeGreaterThanOrEqual(ABOVE_PX - 2)
+      expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThan(KEY_MARGIN + 2)
+      const scrollBefore = await page.evaluate(() => window.scrollY)
+      await target(page).focus()
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
+      await page.keyboard.press('Shift+F10')
+      const menu = opened(page)
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect
+        .poll(
+          async () => {
+            const box = await target(page).boundingBox()
+            const menuBox = await menu.boundingBox()
+            return (
+              (menuBox?.y ?? Number.NaN) + (menuBox?.height ?? Number.NaN) <= (box?.y ?? 0) && (menuBox?.y ?? -1) >= 0
+            )
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
+    })
+
+    test(`${theme}: at 390 pixels the narrow menu is in the viewport and no element is wider`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 })
+      await scope(page).getByTestId('menu-narrow').scrollIntoViewIfNeeded({ timeout: MENU_MS })
+      const menu = scope(page).locator('[role="menu"]').filter({ hasText: 'Replace the picture' })
+      await expect(menu).toHaveCount(1, { timeout: MENU_MS })
+      await expect
+        .poll(
+          async () => {
+            const box = await menu.boundingBox()
+            return box !== null && box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 720
+          },
+          { timeout: MENU_MS },
+        )
+        .toBe(true)
+      const widest = await menu.evaluate((popup) =>
+        Math.max(...[popup, ...Array.from(popup.querySelectorAll('*'))].map((e) => e.getBoundingClientRect().width)),
+      )
+      expect(widest).toBeLessThanOrEqual(390)
     })
   }
 })
@@ -2358,6 +2777,37 @@ test.describe('views group', only('components-views'), () => {
       const box = specimen(page, 'View error, narrow').getByTestId('view-error-narrow')
       expect(await box.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(320)
       expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    })
+  }
+})
+
+test.describe('undo bar group', only('components-undo-bar'), () => {
+  for (const theme of themes) {
+    const specimen = (page: Page, label: string) =>
+      page.getByTestId(`components-undo-bar-${theme}`).getByRole('region', { name: label, exact: true })
+
+    test(`${theme}: the states of the undo bar`, async ({ page }) => {
+      const step = specimen(page, 'Undo bar').getByRole('region', { name: 'Changes' })
+      await expect(step).toContainText('Last change: the model of the product.')
+      await expect(step.getByRole('button', { name: 'Undo last change' })).toBeEnabled()
+      const none = specimen(page, 'Undo bar, no step')
+      await expect(none).toContainText('No change to undo.')
+      await expect(none.getByRole('button', { name: 'Undo last change' })).toBeDisabled()
+      const runs = specimen(page, 'Undo bar, a wish runs')
+      await expect(runs).toContainText('A wish runs.')
+      await expect(runs.getByRole('button', { name: 'Undo last change' })).toBeDisabled()
+      await expect(specimen(page, 'Undo bar, busy').getByRole('button')).toHaveAttribute('aria-busy', 'true')
+      await expect(specimen(page, 'Undo bar, refused')).toContainText(
+        'Not undone. The last change is not the same now.',
+      )
+    })
+
+    test(`${theme}: five items wrap below the button and need no horizontal scroll`, async ({ page }) => {
+      const box = specimen(page, 'Undo bar, five items, narrow').getByTestId('undo-bar-narrow')
+      expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+      const button = await box.getByRole('button').boundingBox()
+      const line = await box.locator('[aria-live="polite"]').boundingBox()
+      expect(line?.y ?? 0).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0))
     })
   }
 })

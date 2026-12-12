@@ -119,14 +119,59 @@ const isJsonData = (value: unknown, path: readonly unknown[] = []): boolean => {
   return isPlain(value) && Object.values(value).every((item) => isJsonData(item, next))
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && isPlain(value)
+
+/**
+ * Copies `value` with `null` in place of `undefined` at the value of an own key (but `through` and `newAssets`) and at
+ * the value of a name of `through.<prop>`. Gives `{ error }` for a `null` of the script at these places.
+ */
+const clearsOf = (value: Record<string, unknown>): { copy: Record<string, unknown> } | { error: string } => {
+  const copy: Record<string, unknown> = {}
+  for (const [name, item] of Object.entries(value)) {
+    if (name === 'newAssets') {
+      copy[name] = item
+    } else if (name !== 'through') {
+      if (item === null) {
+        return { error: `The value of the prop "${name}" is not a prop value.` }
+      }
+      copy[name] = item ?? null
+    } else if (isRecord(item)) {
+      const through: Record<string, unknown> = {}
+      for (const [prop, fields] of Object.entries(item)) {
+        if (!isRecord(fields)) {
+          through[prop] = fields
+          continue
+        }
+        const next: Record<string, unknown> = {}
+        for (const [field, fieldValue] of Object.entries(fields)) {
+          if (fieldValue === null) {
+            return { error: `The value of "through.${prop}.${field}" is not a prop value.` }
+          }
+          next[field] = fieldValue ?? null
+        }
+        through[prop] = next
+      }
+      copy[name] = through
+    } else {
+      copy[name] = item
+    }
+  }
+  return { copy }
+}
+
 const checkResult = (value: unknown): TaskOutcome => {
   if (value === undefined) {
     return { result: undefined }
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value) || !isJsonData(value)) {
+  if (!isRecord(value)) {
     return { error: NOT_JSON }
   }
-  return { result: value as Record<string, unknown> }
+  const cleared = clearsOf(value)
+  if ('error' in cleared) {
+    return cleared
+  }
+  return isJsonData(cleared.copy) ? { result: cleared.copy } : { error: NOT_JSON }
 }
 
 /**
@@ -159,8 +204,10 @@ const imageKeyOf = (
  * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
  * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
  *
- * A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy
- * gives back unchanged gives `{ error }` with the text `The task gives a value that is not JSON data.`
+ * A thrown value gives `{ error }` with its text. `undefined` of an own prop, or of a name of `through.<prop>`, clears
+ * a field: the result has `null` there, and a `null` of the script there gives `{ error }`. A result that is not
+ * `undefined` or an object that a JSON copy gives back unchanged (after this change of `undefined`) gives `{ error }`
+ * with the text `The task gives a value that is not JSON data.`
  */
 export const runTask = async (
   script: LoadedScript,

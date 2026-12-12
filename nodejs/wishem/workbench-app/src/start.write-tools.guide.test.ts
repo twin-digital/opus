@@ -164,7 +164,9 @@ describe('the test guide of the write tools', () => {
     await runCalls(callsOf('write.json'), send, (line) => resultLines.push(line))
     expect(results.map((result) => result.isError)).toEqual([false, true, false, false, false])
     const S = (results[0]?.structured as { seq: number }).seq
-    expect(S).toBe(P + 1)
+    expect(
+      workbench.applied.filter((input) => input.seq > P && input.seq < S && input.type !== 'changes/report'),
+    ).toEqual([])
     expect(results[0]?.structured).toMatchObject({
       ok: true,
       files: ['scripts/Count.ts'],
@@ -349,7 +351,12 @@ describe('the test guide of the write tools', () => {
       'The file scripts/Leak.ts of the product is not in the state (for example a link, or a file that is not text or is too large), so the script Leak was not written. Remove or rename the file, and write the script again.',
     )
     expect(workbench.applied.filter((input) => input.source === wish)).toEqual([])
-    expect(await mark(workbench)).toBe((edit?.seq ?? -1) + 1)
+    const next = await mark(workbench)
+    expect(
+      workbench.applied.filter(
+        (input) => input.seq > (edit?.seq ?? -1) && input.seq < next && input.type !== 'changes/report',
+      ),
+    ).toEqual([])
 
     // The rewind restores the hand edit, and leaves the link.
     const rewindFrom = syncs.length

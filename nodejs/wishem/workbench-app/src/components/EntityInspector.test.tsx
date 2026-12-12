@@ -14,6 +14,8 @@ import {
 import { pressElement } from '../test/press.js'
 import { EntityInspector, type EntityInspectorProps } from './EntityInspector.js'
 
+const ASSET_HASH = `sha256-${'1'.repeat(64)}`
+
 const color: ComponentTypeDefinition = {
   id: COLOR_TYPE,
   label: 'Color',
@@ -59,7 +61,7 @@ describe('EntityInspector', () => {
 
   const draw = (props: Partial<EntityInspectorProps> = {}) => {
     act(() => {
-      root.render(<EntityInspector entity={entity} options={[]} {...props} />)
+      root.render(<EntityInspector entity={entity} options={[]} types={[]} {...props} />)
     })
   }
   const text = (name: string) =>
@@ -138,7 +140,7 @@ describe('EntityInspector', () => {
       const otherRoot = createRoot(other)
       draw({ onOpenType: vi.fn() })
       act(() => {
-        otherRoot.render(<EntityInspector entity={entity} options={[]} onOpenType={vi.fn()} />)
+        otherRoot.render(<EntityInspector entity={entity} options={[]} types={[]} onOpenType={vi.fn()} />)
       })
       const ids = [container, other].flatMap((box) =>
         Array.from(box.querySelectorAll('legend button')).map((b) => b.getAttribute('aria-describedby')),
@@ -561,7 +563,7 @@ describe('EntityInspector', () => {
   it('shows the zero state with no entity', () => {
     draw({ entity: undefined })
     expect(container.textContent).toContain('Inspector')
-    expect(container.textContent).toContain('Select an entity to change it.')
+    expect(container.textContent).toContain('Select an entity or an asset to change it.')
     expect(container.querySelector('fieldset')).toBeNull()
     expect(container.querySelector('h2')).toBeNull()
   })
@@ -814,6 +816,475 @@ describe('EntityInspector', () => {
     it('puts the callout Script waits after the callout Script error', () => {
       draw({ waits, fault })
       expect(titles(groups()[0]).map((title) => title.textContent)).toEqual(['Script error', 'Script waits'])
+    })
+  })
+
+  describe('Add component', () => {
+    const types = [
+      { id: COLOR_TYPE, label: 'Color' },
+      { id: COUNTER_TYPE, label: 'Counter' },
+    ]
+    const row = () => container.querySelector('[data-add-component]')
+    const trigger = () => row()?.querySelector<HTMLButtonElement>('[role="combobox"]')
+    const add = () => row()?.querySelector<HTMLButtonElement>('button:not([role="combobox"])')
+    const options = () => Array.from(document.querySelectorAll('[role="option"]')).map((option) => option.textContent)
+    // A click closes the menu and returns the focus to the select.
+    const choose = (label: string) => {
+      act(() => {
+        trigger()?.click()
+      })
+      const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+        (o) => o.textContent === label,
+      )
+      act(() => {
+        option?.click()
+      })
+    }
+    const settle = async () => {
+      await vi.waitFor(
+        () => {
+          expect(document.activeElement).toBe(trigger())
+        },
+        { timeout: 2000 },
+      )
+    }
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+
+    it('ends the inspector, after the last group, with the field Component type and the button Add component', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }) })
+      const last = Array.from(container.querySelectorAll('fieldset')).at(-1)
+      expect(last?.compareDocumentPosition(row() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('section')?.lastElementChild).toBe(row())
+      expect(row()?.querySelector('label')?.textContent).toBe('Component type')
+      expect(trigger()?.labels[0]?.textContent).toBe('Component type')
+      expect(trigger()?.textContent).toBe('Select a type')
+      expect(add()?.textContent).toBe('Add component')
+    })
+
+    it('disables the button while the select has no value', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }) })
+      expect(trigger()?.disabled).toBe(false)
+      expect(add()?.disabled).toBe(true)
+      choose('Counter')
+      expect(add()?.disabled).toBe(false)
+    })
+
+    it('offers one option for each type, in the order of the definitions', () => {
+      draw({
+        types: [
+          { id: COUNTER_TYPE, label: 'Counter' },
+          { id: COLOR_TYPE, label: 'Color' },
+          { id: 'ct_switch', label: 'Switch' },
+        ],
+        onAddComponent: () => Promise.resolve({ saved: true }),
+      })
+      pressElement(trigger() as Element)
+      expect(options()).toEqual(['Counter', 'Color', 'Switch'])
+    })
+
+    it('adds the short ID of the type to two types with one label only', () => {
+      draw({
+        types: [
+          { id: 'ct_d85ac71e-0000', label: 'Color' },
+          { id: 'ct_aaaaaaaa-0000', label: 'Color' },
+          { id: COUNTER_TYPE, label: 'Counter' },
+        ],
+        onAddComponent: () => Promise.resolve({ saved: true }),
+      })
+      pressElement(trigger() as Element)
+      expect(options()).toEqual(['Color · ct_d85ac71', 'Color · ct_aaaaaaa', 'Counter'])
+    })
+
+    it('shows the text and disables the select and the button when the model has no type', () => {
+      draw({ types: [], onAddComponent: () => Promise.resolve({ saved: true }) })
+      expect(trigger()?.disabled).toBe(true)
+      expect(add()?.disabled).toBe(true)
+      expect(row()?.textContent).toContain('The model has no component types.')
+      const note = Array.from(row()?.querySelectorAll('p') ?? []).find((p) => p.textContent.startsWith('The model'))
+      expect(note?.classList.contains('text-fg-muted')).toBe(true)
+    })
+
+    it('shows no text when the model has types', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }) })
+      expect(row()?.textContent).not.toContain('The model has no component types.')
+    })
+
+    it('disables the select and the button with no onAddComponent', () => {
+      draw({ types })
+      expect(trigger()?.disabled).toBe(true)
+      expect(add()?.disabled).toBe(true)
+    })
+
+    it('is not in the zero state with no entity', () => {
+      draw({ entity: undefined, types })
+      expect(row()).toBeNull()
+    })
+
+    it('calls onAddComponent once with the ID of the selected type', async () => {
+      const onAddComponent = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ types, onAddComponent })
+      choose('Counter')
+      pressElement(add() as Element)
+      await flush()
+      expect(onAddComponent).toHaveBeenCalledExactlyOnceWith(COUNTER_TYPE)
+    })
+
+    it('keeps the value and the focus after the outcome, so a second press adds a second component', async () => {
+      const onAddComponent = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ types, onAddComponent })
+      choose('Color')
+      await settle()
+      act(() => {
+        add()?.focus()
+      })
+      pressElement(add() as Element)
+      await flush()
+      expect(trigger()?.textContent).toBe('Color')
+      expect(document.activeElement).toBe(add())
+      pressElement(add() as Element)
+      await flush()
+      expect(onAddComponent.mock.calls).toEqual([[COLOR_TYPE], [COLOR_TYPE]])
+    })
+
+    it('shows the loading state while the input waits, keeps the focus, and sends nothing for a second press', async () => {
+      let finish: (outcome: { saved: true }) => void = () => undefined
+      const onAddComponent = vi.fn(() => new Promise<{ saved: true }>((resolve) => (finish = resolve)))
+      draw({ types, onAddComponent })
+      choose('Color')
+      await settle()
+      act(() => {
+        add()?.focus()
+      })
+      pressElement(add() as Element)
+      expect(add()?.getAttribute('aria-busy')).toBe('true')
+      expect(add()?.disabled).toBe(false)
+      expect(document.activeElement).toBe(add())
+      pressElement(add() as Element)
+      expect(onAddComponent).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        finish({ saved: true })
+        await Promise.resolve()
+      })
+      expect(add()?.hasAttribute('aria-busy')).toBe(false)
+      expect(document.activeElement).toBe(add())
+    })
+
+    it('shows the alert in danger-text below the row after a refusal, and the next press clears it', async () => {
+      const outcomes = [{ saved: false as const, reason: 'The type is unknown.' }, { saved: true as const }]
+      const onAddComponent = vi.fn(() => Promise.resolve(outcomes.shift() ?? { saved: true as const }))
+      draw({ types, onAddComponent })
+      choose('Color')
+      pressElement(add() as Element)
+      await flush()
+      const alert = container.querySelector('[role="alert"]')
+      expect(alert?.textContent).toBe('The component is not added. The type is unknown.')
+      expect(alert?.classList.contains('text-danger-text')).toBe(true)
+      expect(add()?.compareDocumentPosition(alert as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      pressElement(add() as Element)
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+      await flush()
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('shows the alert for a rejected input', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      draw({ types, onAddComponent: () => Promise.reject(new Error('x')) })
+      choose('Color')
+      pressElement(add() as Element)
+      await flush()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The component is not added. The workbench failed to apply the change.',
+      )
+      spy.mockRestore()
+    })
+    it('shows the first state waiting of the style guide', () => {
+      draw({ types, onAddComponent: () => Promise.resolve({ saved: true }), initialAdd: { state: 'waiting' } })
+      expect(add()?.getAttribute('aria-busy')).toBe('true')
+    })
+
+    it('shows the first state refused of the style guide', () => {
+      draw({
+        types,
+        onAddComponent: () => Promise.resolve({ saved: true }),
+        initialAdd: { state: 'refused', reason: 'The type is unknown.' },
+      })
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The component is not added. The type is unknown.',
+      )
+    })
+  })
+
+  describe('the remove buttons', () => {
+    const entityButton = () => container.querySelector<HTMLButtonElement>('[data-remove-entity]')
+    const componentButton = (id: string) =>
+      container.querySelector<HTMLButtonElement>(`[data-remove-component="${id}"]`)
+
+    it('shows the quiet button Remove entity at the end of the heading line, with the name, the entity and the short ID', () => {
+      draw({ onRemoveEntity: () => undefined })
+      const button = entityButton()
+      expect(button?.textContent).toBe('Remove entity')
+      expect(button?.getAttribute('aria-label')).toBe(`Remove entity Color, Counter ${short(SAMPLE_ENTITY)}`)
+      expect(button?.classList.contains('text-fg-muted')).toBe(true)
+      const heading = container.querySelector('h2')
+      expect(heading?.parentElement?.contains(button ?? null)).toBe(true)
+      expect(heading?.compareDocumentPosition(button as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('shows the quiet button Remove for each group after its legend, with the type label and the short ID', () => {
+      draw({ onRemoveComponent: () => undefined })
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      const ids = [COLOR_COMPONENT, COUNTER_COMPONENT]
+      const labels = ['Color', 'Counter']
+      sets.forEach((set, index) => {
+        const button = set.querySelector<HTMLButtonElement>('[data-remove-component]')
+        expect(button?.getAttribute('data-remove-component')).toBe(ids[index])
+        expect(button?.textContent).toBe('Remove')
+        expect(button?.getAttribute('aria-label')).toBe(`Remove the component ${labels[index]} ${short(ids[index])}`)
+        expect(button?.classList.contains('text-fg-muted')).toBe(true)
+        expect(set.querySelector('legend')?.compareDocumentPosition(button as Node)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+        expect(set.querySelector('legend')?.contains(button)).toBe(false)
+      })
+      expect(sets).toHaveLength(2)
+    })
+
+    it('keeps the text of each legend', () => {
+      draw({ onRemoveComponent: () => undefined })
+      expect(Array.from(container.querySelectorAll('legend')).map((legend) => legend.textContent)).toEqual([
+        `Color ${short(COLOR_COMPONENT)}`,
+        `Counter ${short(COUNTER_COMPONENT)}`,
+      ])
+    })
+
+    it('calls onRemoveEntity once and onRemoveComponent once with the ID of the group', () => {
+      const onRemoveEntity = vi.fn()
+      const onRemoveComponent = vi.fn()
+      draw({ onRemoveEntity, onRemoveComponent })
+      pressElement(entityButton() as Element)
+      expect(onRemoveEntity).toHaveBeenCalledTimes(1)
+      expect(onRemoveComponent).not.toHaveBeenCalled()
+      pressElement(componentButton(COUNTER_COMPONENT) as Element)
+      expect(onRemoveComponent).toHaveBeenCalledExactlyOnceWith(COUNTER_COMPONENT)
+      expect(onRemoveEntity).toHaveBeenCalledTimes(1)
+    })
+
+    it('disables each remove button with no handler', () => {
+      draw()
+      expect(entityButton()?.disabled).toBe(true)
+      expect(componentButton(COLOR_COMPONENT)?.disabled).toBe(true)
+      expect(componentButton(COUNTER_COMPONENT)?.disabled).toBe(true)
+    })
+
+    it('shows the loading state of the button that removing names, and of no other', () => {
+      const handlers = { onRemoveEntity: vi.fn(), onRemoveComponent: vi.fn() }
+      draw({ ...handlers, removing: 'entity' })
+      expect(entityButton()?.getAttribute('aria-busy')).toBe('true')
+      expect(entityButton()?.disabled).toBe(false)
+      expect(componentButton(COLOR_COMPONENT)?.getAttribute('aria-busy')).toBeNull()
+      draw({ ...handlers, removing: COUNTER_COMPONENT })
+      expect(entityButton()?.getAttribute('aria-busy')).toBeNull()
+      expect(componentButton(COLOR_COMPONENT)?.getAttribute('aria-busy')).toBeNull()
+      expect(componentButton(COUNTER_COMPONENT)?.getAttribute('aria-busy')).toBe('true')
+      expect(componentButton(COUNTER_COMPONENT)?.disabled).toBe(false)
+    })
+
+    it('sends nothing for a press while the button loads', () => {
+      const onRemoveEntity = vi.fn()
+      draw({ onRemoveEntity, removing: 'entity' })
+      pressElement(entityButton() as Element)
+      expect(onRemoveEntity).not.toHaveBeenCalled()
+    })
+
+    it('shows the alert of the entity below its button, and no alert for a group', () => {
+      draw({
+        onRemoveEntity: () => undefined,
+        removeError: { target: 'entity', text: 'The entity is not removed. The store refuses it.' },
+      })
+      const alerts = container.querySelectorAll('[role="alert"]')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0].textContent).toBe('The entity is not removed. The store refuses it.')
+      expect(alerts[0].classList.contains('text-danger-text')).toBe(true)
+      expect(entityButton()?.compareDocumentPosition(alerts[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('fieldset [role="alert"]')).toBeNull()
+      expect(alerts[0].compareDocumentPosition(container.querySelector('fieldset') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it('shows the alert of a component in its group, below its button', () => {
+      draw({
+        onRemoveComponent: () => undefined,
+        removeError: { target: COUNTER_COMPONENT, text: 'The component is not removed. No.' },
+      })
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      expect(sets[0]?.querySelector('[role="alert"]')).toBeNull()
+      const alert = sets[1]?.querySelector('[role="alert"]')
+      expect(alert?.textContent).toBe('The component is not removed. No.')
+      expect(componentButton(COUNTER_COMPONENT)?.compareDocumentPosition(alert as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it('shows the check of the entity below the heading and before the check box Enabled', () => {
+      draw({ onRemoveEntity: () => undefined, entityCheck: <div data-testid='entity-check'>question</div> })
+      const check = container.querySelector('[data-testid="entity-check"]')
+      expect(check).not.toBeNull()
+      expect(container.querySelector('h2')?.compareDocumentPosition(check as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(
+        check?.compareDocumentPosition(container.querySelector('input[aria-label="Entity enabled"]') as Node),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('fieldset')?.contains(check)).toBe(false)
+    })
+
+    it('shows the check of a component in its group, below its button and before its fields', () => {
+      draw({
+        onRemoveComponent: () => undefined,
+        componentCheck: { component: COUNTER_COMPONENT, node: <div data-testid='component-check'>question</div> },
+      })
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      expect(sets[0]?.querySelector('[data-testid="component-check"]')).toBeNull()
+      const check = sets[1]?.querySelector('[data-testid="component-check"]')
+      expect(check).not.toBeNull()
+      expect(componentButton(COUNTER_COMPONENT)?.compareDocumentPosition(check as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(check?.compareDocumentPosition(sets[1]?.querySelector('input') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it('shows no check with no slot value', () => {
+      draw({ onRemoveEntity: () => undefined, onRemoveComponent: () => undefined })
+      expect(container.querySelector('[data-testid]')).toBeNull()
+    })
+
+    it('shows no remove button in the zero state', () => {
+      draw({ entity: undefined, onRemoveEntity: () => undefined })
+      expect(container.querySelector('[data-remove-entity]')).toBeNull()
+    })
+
+    it('keeps each remove button name distinct for two groups of one type', () => {
+      draw({
+        onRemoveComponent: () => undefined,
+        entity: {
+          ...entity,
+          components: [
+            { id: 'c_aaaaaaaaaa-1', definition: color, enabled: true, values: {} },
+            { id: 'c_bbbbbbbbbb-2', definition: color, enabled: true, values: {} },
+          ],
+        },
+      })
+      const names = Array.from(container.querySelectorAll('[data-remove-component]')).map((b) =>
+        b.getAttribute('aria-label'),
+      )
+      expect(new Set(names).size).toBe(2)
+    })
+  })
+
+  describe('an asset', () => {
+    const asset: NonNullable<EntityInspectorProps['asset']> = {
+      hash: ASSET_HASH,
+      bytesUrl: (hash) => `/bytes/${hash}`,
+      entry: { mediaType: 'image/png', size: 70, width: 2, height: 2 },
+      uses: 1,
+    }
+    const assetEntity = { ...entity, id: 'a_5f0e1d2c-aaaa', name: 'hero' }
+    const boxes = () => Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+    const box = (name: string) => boxes().find((input) => input.getAttribute('aria-label') === name)
+
+    it('shows the label as the heading, the full ID, and then the header', () => {
+      draw({ entity: assetEntity, asset })
+      expect(container.querySelector('h2')?.textContent).toBe('hero')
+      expect(container.querySelector('p.font-mono')?.textContent).toBe('a_5f0e1d2c-aaaa')
+      const section = container.querySelector('section')
+      const dl = section?.querySelector('dl')
+      expect(dl?.textContent).toContain('image/png')
+      expect(dl?.textContent).toContain('2 \u00d7 2 px')
+      expect(dl?.textContent).toContain('1 use')
+      const heading = section?.querySelector('h2') as Node
+      const header = dl?.parentElement as Node
+      const flag = box('Asset enabled') as Node
+      expect(heading.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(header.compareDocumentPosition(flag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('names the check box of the asset Asset enabled and keeps the groups', () => {
+      draw({ entity: assetEntity, asset })
+      expect(boxes().map((input) => input.getAttribute('aria-label'))).toEqual([
+        'Asset enabled',
+        `Color ${short(COLOR_COMPONENT)} enabled`,
+        `Counter ${short(COUNTER_COMPONENT)} enabled`,
+      ])
+      expect(container.querySelectorAll('fieldset')).toHaveLength(2)
+    })
+
+    it('calls onSetEntityEnabled with the new flag', async () => {
+      const onSetEntityEnabled = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ entity: assetEntity, asset, onSetEntityEnabled })
+      act(() => {
+        box('Asset enabled')?.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onSetEntityEnabled).toHaveBeenCalledExactlyOnceWith(false)
+    })
+
+    it('disables the check box with no change function', () => {
+      draw({ entity: assetEntity, asset })
+      expect(box('Asset enabled')?.disabled).toBe(true)
+    })
+
+    it('shows the saving state and the not-saved state of the check box', async () => {
+      let reject: (outcome: { saved: false; reason: string }) => void = () => undefined
+      const onSetEntityEnabled = vi.fn(
+        () =>
+          new Promise<{ saved: false; reason: string }>((done) => {
+            reject = done
+          }),
+      )
+      draw({ entity: assetEntity, asset, onSetEntityEnabled })
+      act(() => {
+        box('Asset enabled')?.click()
+      })
+      expect(box('Asset enabled')?.disabled).toBe(true)
+      expect(box('Asset enabled')?.getAttribute('aria-busy')).toBe('true')
+      await act(async () => {
+        reject({ saved: false, reason: 'The workbench does not run.' })
+        await Promise.resolve()
+      })
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The change is not saved. The workbench does not run.',
+      )
+    })
+
+    it('shows the first states of the check box from initialFlag', () => {
+      draw({ entity: assetEntity, asset, initialFlag: { state: 'saving' } })
+      expect(box('Asset enabled')?.getAttribute('aria-busy')).toBe('true')
+    })
+
+    it('shows no callout, also with a fault and with waits', () => {
+      draw({
+        entity: assetEntity,
+        asset,
+        fault: { component: COLOR_COMPONENT, text: 'boom' },
+        waits: { [COUNTER_COMPONENT]: 'waits' },
+      })
+      expect(container.textContent).not.toContain('Script error')
+      expect(container.textContent).not.toContain('Script waits')
+    })
+
+    it('shows no header for an entity', () => {
+      draw()
+      expect(container.querySelector('dl')).toBeNull()
+      expect(box('Entity enabled')).toBeDefined()
     })
   })
 })

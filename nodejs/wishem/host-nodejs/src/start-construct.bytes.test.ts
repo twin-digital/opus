@@ -393,7 +393,7 @@ describe('startConstruct gives each store a byte index', () => {
 
       const warnings = lines.filter((line) => line.includes(H4))
       expect(warnings).toHaveLength(1)
-      expect(warnings[0]).toContain(`wishem: warning in ${path.resolve(base, 'state.json')}: `)
+      expect(warnings[0]).toContain(`wishem: warning in ${path.resolve(base, 'state.json')}:`)
     })
   })
 

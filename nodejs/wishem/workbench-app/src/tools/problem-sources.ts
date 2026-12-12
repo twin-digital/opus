@@ -1,8 +1,9 @@
-import { PROBLEMS_ID, type ProblemsPart, type ProductProblem } from '@thrashplay/wishem-core'
+import { PROBLEMS_ID, TASKS_ID, type ProblemsPart, type ProductProblem } from '@thrashplay/wishem-core'
 import { useMemo } from 'react'
 import { compareCodePoints } from '../components/problem-order.js'
 import type { PagePort } from './page-port.js'
 import { usePart } from './use-part.js'
+import { workbenchTaskRows } from './workbench-task-problems.js'
 
 /**
  * The list of the problems of the panel: the rows of each key of the part in code-point order of the keys, then the
@@ -23,9 +24,11 @@ export const joinProblems = (
 }
 
 /**
- * The joined list of the port. It changes by identity only when the part changes.
+ * The joined list of the port: the part `problems`, then the rows of the failed tasks of the part `tasks`.
+ * It changes by identity only when one of the two parts changes.
  */
 export const useProblems = (port: PagePort): readonly ProductProblem[] => {
   const part = usePart(port, PROBLEMS_ID) as ProblemsPart | undefined
-  return useMemo(() => joinProblems(part, []), [part])
+  const tasks = usePart(port, TASKS_ID)
+  return useMemo(() => joinProblems(part, [workbenchTaskRows(tasks)]), [part, tasks])
 }

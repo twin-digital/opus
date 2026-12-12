@@ -2,8 +2,8 @@ import { act } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
-import { StageFrame, type StageFrameProps } from './StageFrame.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { KEYLESS_NOTE, StageFrame, type StageFrameProps } from './StageFrame.js'
 
 const render = (props: StageFrameProps) => {
   const container = document.createElement('div')
@@ -32,7 +32,7 @@ describe('StageFrame', () => {
   })
 
   describe('keyboard stop', () => {
-    const draw = (overflow: boolean, children: ReactNode) => {
+    const draw = (overflow: boolean, children: ReactNode, takesKeys = false, message?: string) => {
       ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
       const spies = [
         vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(overflow ? 500 : 100),
@@ -42,7 +42,11 @@ describe('StageFrame', () => {
       document.body.append(container)
       const root = createRoot(container)
       act(() => {
-        root.render(<StageFrame>{children}</StageFrame>)
+        root.render(
+          <StageFrame takesKeys={takesKeys} message={message}>
+            {children}
+          </StageFrame>,
+        )
       })
       const section = container.querySelector('section')
       const tabindex = section?.getAttribute('tabindex') ?? null
@@ -64,8 +68,20 @@ describe('StageFrame', () => {
       expect(draw(true, <div tabIndex={0}>Game</div>)).toBeNull()
     })
 
-    it('has no tabindex when the picture does not overflow', () => {
-      expect(draw(false, <p>Game</p>)).toBeNull()
+    it('has no tabindex when the picture does not overflow and has a focusable element', () => {
+      expect(draw(false, <button>Go</button>)).toBeNull()
+    })
+
+    it('gets tabindex -1 when the picture does not overflow and has no focusable element', () => {
+      expect(draw(false, <p>Game</p>)).toBe('-1')
+    })
+
+    it('gets tabindex 0 with takesKeys and no overflow', () => {
+      expect(draw(false, <p>Game</p>, true)).toBe('0')
+    })
+
+    it('has no tabindex with a message', () => {
+      expect(draw(false, null, false, 'm')).toBeNull()
     })
   })
 
@@ -161,10 +177,9 @@ describe('StageFrame', () => {
       }
     })
 
-    it('has no tabindex and no focus look when it does not take the keys', () => {
+    it('has no tabindex when it does not take the keys', () => {
       const section = render({ children: <p>Game</p> }).querySelector('section')
       expect(section?.hasAttribute('tabindex')).toBe(false)
-      expect(FOCUS.filter((name) => section?.classList.contains(name))).toEqual([])
     })
 
     it('gives its element to frameRef, and null when frameRef goes', () => {
@@ -183,6 +198,274 @@ describe('StageFrame', () => {
       act(() => {
         root.unmount()
       })
+    })
+  })
+  describe('the focus look', () => {
+    const WITHIN = [
+      'st-focus-within:border-maker-text',
+      'st-focus-within:shadow-[inset_0_0_0_1px_var(--maker-text)]',
+      'st-focus-within:outline-0',
+      'st-focus-within:outline-transparent',
+    ]
+    const FOCUS = [
+      'st-focus:border-maker-text',
+      'st-focus:shadow-[inset_0_0_0_1px_var(--maker-text)]',
+      'st-focus:outline-0',
+      'st-focus:outline-transparent',
+    ]
+    const cases: [string, StageFrameProps][] = [
+      ['a picture with takesKeys', { takesKeys: true, children: <p>Game</p> }],
+      ['a picture with no takesKeys', { children: <p>Game</p> }],
+      ['a message with takesKeys', { takesKeys: true, message: 'm' }],
+      ['a message with no takesKeys', { message: 'm' }],
+    ]
+    it.each(cases)('has the classes of focus and focus-within with %s', (_name, props) => {
+      const section = render(props).querySelector('section')
+      for (const name of [...FOCUS, ...WITHIN]) {
+        expect(section?.classList.contains(name), name).toBe(true)
+      }
+    })
+  })
+
+  describe('a click with no input map', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const mounted: (() => void)[] = []
+    afterEach(() => {
+      mounted.splice(0).forEach((undo) => {
+        undo()
+      })
+      vi.restoreAllMocks()
+    })
+    const mount = (element: (children: ReactNode) => ReactNode, children: ReactNode) => {
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      act(() => {
+        root.render(element(children))
+      })
+      mounted.push(() => {
+        act(() => {
+          root.unmount()
+        })
+        container.remove()
+      })
+      return {
+        frame: container.querySelector('section') as HTMLElement,
+        container,
+        draw: (next: ReactNode) => {
+          act(() => {
+            root.render(element(next))
+          })
+        },
+      }
+    }
+    const plain = (children: ReactNode) => <StageFrame>{children}</StageFrame>
+    const down = (target: Element) => {
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      act(() => {
+        target.dispatchEvent(event)
+      })
+      return event
+    }
+    const free = (frame: HTMLElement) => frame.querySelector('[data-free]') as HTMLElement
+    const note = (frame: HTMLElement) => frame.textContent.includes(KEYLESS_NOTE)
+
+    it('prevents the default of a mousedown on a free place and focuses the button of the picture', () => {
+      const { frame } = mount(
+        plain,
+        <div data-free>
+          <button id='a'>A</button>
+        </div>,
+      )
+      const event = down(free(frame))
+      expect(event.defaultPrevented).toBe(true)
+      expect(document.activeElement?.id).toBe('a')
+      expect(note(frame)).toBe(false)
+    })
+
+    it('focuses the element that had the focus last', () => {
+      const outside = document.createElement('button')
+      document.body.append(outside)
+      mounted.push(() => {
+        outside.remove()
+      })
+      const { frame } = mount(
+        plain,
+        <div data-free>
+          <button id='a'>A</button>
+          <button id='b'>B</button>
+        </div>,
+      )
+      act(() => {
+        frame.querySelector<HTMLElement>('#b')?.focus()
+      })
+      act(() => {
+        outside.focus()
+      })
+      expect(document.activeElement).toBe(outside)
+      down(free(frame))
+      expect(document.activeElement?.id).toBe('b')
+    })
+
+    it('focuses the first element when the last one is gone', () => {
+      const { frame, draw } = mount(
+        plain,
+        <div data-free>
+          <button id='a'>A</button>
+          <button id='b'>B</button>
+        </div>,
+      )
+      act(() => {
+        frame.querySelector<HTMLElement>('#b')?.focus()
+      })
+      draw(
+        <div data-free>
+          <button id='a'>A</button>
+        </div>,
+      )
+      act(() => {
+        ;(document.activeElement as HTMLElement).blur()
+      })
+      down(free(frame))
+      expect(document.activeElement?.id).toBe('a')
+    })
+
+    it('keeps the behavior of a button and of a text box', () => {
+      const { frame } = mount(
+        plain,
+        <div data-free>
+          <button id='a'>A</button>
+          <input id='t' />
+        </div>,
+      )
+      for (const id of ['a', 't']) {
+        expect(down(frame.querySelector(`#${id}`) as Element).defaultPrevented, id).toBe(false)
+      }
+    })
+
+    it('keeps the behavior of an element with tabindex -1', () => {
+      const { frame } = mount(
+        plain,
+        <div data-free>
+          <button>A</button>
+          <div id='m' tabIndex={-1}>
+            <span id='in'>x</span>
+          </div>
+        </div>,
+      )
+      expect(down(frame.querySelector('#m') as Element).defaultPrevented).toBe(false)
+      expect(down(frame.querySelector('#in') as Element).defaultPrevented).toBe(false)
+    })
+
+    it('records an element with tabindex -1 as the last focus', () => {
+      const outside = document.createElement('button')
+      document.body.append(outside)
+      mounted.push(() => {
+        outside.remove()
+      })
+      const { frame } = mount(
+        plain,
+        <div data-free>
+          <button id='a'>A</button>
+          <div id='m' tabIndex={-1}>
+            m
+          </div>
+        </div>,
+      )
+      act(() => {
+        frame.querySelector<HTMLElement>('#m')?.focus()
+      })
+      act(() => {
+        outside.focus()
+      })
+      down(free(frame))
+      expect(document.activeElement?.id).toBe('m')
+    })
+
+    it('moves the focus into the picture when the view prevents the mousedown and the focus is outside', () => {
+      const outside = document.createElement('button')
+      document.body.append(outside)
+      mounted.push(() => {
+        outside.remove()
+      })
+      const { frame } = mount(
+        plain,
+        <div
+          data-free
+          onMouseDown={(event) => {
+            event.preventDefault()
+          }}
+        >
+          <button id='a'>A</button>
+        </div>,
+      )
+      outside.focus()
+      down(free(frame))
+      expect(document.activeElement?.id).toBe('a')
+    })
+
+    it('keeps the focus when the view prevents the mousedown and the focus is in the frame', () => {
+      const { frame } = mount(
+        plain,
+        <div
+          data-free
+          onMouseDown={(event) => {
+            event.preventDefault()
+          }}
+        >
+          <button id='a'>A</button>
+          <button id='b'>B</button>
+        </div>,
+      )
+      act(() => {
+        frame.querySelector<HTMLElement>('#b')?.focus()
+      })
+      down(free(frame))
+      expect(document.activeElement?.id).toBe('b')
+    })
+
+    it('focuses the frame and shows the note when the picture has no focusable element', () => {
+      const { frame } = mount(plain, <p data-free>Game</p>)
+      expect(note(frame)).toBe(false)
+      expect(down(free(frame)).defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(frame)
+      expect(note(frame)).toBe(true)
+    })
+
+    it('puts the note after the other notes and removes it when the picture gets a focusable element', () => {
+      const element = (children: ReactNode) => <StageFrame notes={['Down.']}>{children}</StageFrame>
+      const { frame, draw } = mount(element, <p data-free>Game</p>)
+      down(free(frame))
+      expect(Array.from(frame.querySelectorAll('p'), (line) => line.textContent)).toEqual([
+        'Game',
+        'Down.',
+        KEYLESS_NOTE,
+      ])
+      draw(<button>Go</button>)
+      expect(note(frame)).toBe(false)
+    })
+
+    it('keeps the note after the next update when the picture overflows with no control', () => {
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(500)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+      const { frame, draw } = mount(plain, <p data-free>Game</p>)
+      expect(frame.getAttribute('tabindex')).toBe('0')
+      down(free(frame))
+      expect(document.activeElement).toBe(frame)
+      expect(note(frame)).toBe(true)
+      draw(<p data-free>Game 2</p>)
+      expect(note(frame)).toBe(true)
+    })
+
+    it('adds no click rule and no note with takesKeys', () => {
+      const { frame } = mount((children) => <StageFrame takesKeys>{children}</StageFrame>, <p data-free>Game</p>)
+      expect(down(free(frame)).defaultPrevented).toBe(false)
+      expect(note(frame)).toBe(false)
+    })
+
+    it('does nothing while the frame shows a message', () => {
+      const { frame } = mount(() => <StageFrame message='m' />, null)
+      expect(down(frame).defaultPrevented).toBe(false)
     })
   })
 })

@@ -1,18 +1,20 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { PROBLEMS_ID, type Id } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
+import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
-import { ZeroState } from '@thrashplay/wishem-ui'
+import { Splitter, ZeroState } from '@thrashplay/wishem-ui'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { PackagesTool } from './tools/PackagesTool.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
+import { ChangeUndoTool } from './tools/ChangeUndoTool.js'
 import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
@@ -20,6 +22,8 @@ import { useProblems } from './tools/problem-sources.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
+import { clampDockHeight, clampPanelWidth, RUN_AREA_DEFAULT, type PageLayout } from './layout-store.js'
+import { usePageLayout } from './use-page-layout.js'
 import { useWideLayout } from './use-wide-layout.js'
 
 export interface PageProps {
@@ -83,18 +87,81 @@ const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: Bel
       )}
     </>
 
+/**
+ * The width of the handle `Panel width` in pixels.
+ */
+const HANDLE_WIDTH = 8
+
 interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
+  layout: PageLayout
+  onLayout: (change: Partial<Omit<PageLayout, 'version'>>) => void
+}
+
+/**
+ * The width in pixels of the element of the ref while `active`. Follows its size when the browser has
+ * `ResizeObserver`, and the `resize` event of the window.
+ */
+const useMeasuredWidth = (ref: RefObject<HTMLElement | null>, active: boolean): number => {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || !active) {
+      return
+    }
+    const update = () => {
+      setWidth(Math.round(element.getBoundingClientRect().width))
+    }
+    update()
+    window.addEventListener('resize', update)
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : undefined
+    observer?.observe(element)
+    return () => {
+      window.removeEventListener('resize', update)
+      observer?.disconnect()
+    }
+  }, [ref, active])
+  return width
 }
 
 /**
  * The product panel, the Packages panel, and the Settings panel, with the run area beside them when the port reads a part `constructs`.
  */
-const Content = ({ port, input, productViews, selection, onSelection, open, onOpen }: ContentProps) => {
+const Content = ({
+  port,
+  input,
+  productViews,
+  selection,
+  onSelection,
+  open,
+  onOpen,
+  layout,
+  onLayout,
+}: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
   const stage = useStageLink('play', constructs?.constructs.play)
   const wide = useWideLayout()
+  const main = useRef<HTMLElement>(null)
+  const mainWidth = useMeasuredWidth(main, hasRun && wide)
+  const folds = (
+    <>
+      <PackagesTool
+        port={port}
+        input={input}
+        folded={layout.packagesFolded}
+        onFold={(packagesFolded) => {
+          onLayout({ packagesFolded })
+        }}
+      />
+      <SettingsTool
+        folded={layout.settingsFolded}
+        onFold={(settingsFolded) => {
+          onLayout({ settingsFolded })
+        }}
+      />
+    </>
+  )
   if (!hasRun) {
     return (
       <main className='min-h-0 flex-1 overflow-y-auto'>
@@ -107,13 +174,22 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
           open={open}
           onOpen={onOpen}
         />
-        <PackagesTool port={port} input={input} />
-        <SettingsTool />
+        {folds}
       </main>
     )
   }
+  const larger = wide && layout.largerStage
+  const widthRange = { min: clampPanelWidth(0, mainWidth), max: clampPanelWidth(Infinity, mainWidth) }
+  const panelValue = clampPanelWidth(layout.panelWidth ?? mainWidth - RUN_AREA_DEFAULT - HANDLE_WIDTH, mainWidth)
+  const setWidth = wide && !larger && layout.panelWidth !== undefined
   const panel = (
-    <div key='panel' className='min-w-0 flex-1 min-[1200px]:overflow-y-auto'>
+    <div
+      key='panel'
+      data-column='left'
+      hidden={larger}
+      {...(setWidth && { style: { width: panelValue } })}
+      className={`min-w-0 min-[1200px]:overflow-y-auto ${setWidth ? 'shrink-0' : 'flex-1'}`}
+    >
       <Below
         port={port}
         input={input}
@@ -123,22 +199,50 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
         open={open}
         onOpen={onOpen}
       />
-      <PackagesTool port={port} input={input} />
-      <SettingsTool />
+      {folds}
     </div>
+  )
+  const fixed = wide && !larger && layout.panelWidth === undefined
+  const handle = wide && !larger && (
+    <Splitter
+      key='handle'
+      label='Panel width'
+      orientation='vertical'
+      value={panelValue}
+      min={widthRange.min}
+      max={Math.max(widthRange.min, widthRange.max)}
+      onChange={(panelWidth) => {
+        onLayout({ panelWidth })
+      }}
+      onReset={() => {
+        onLayout({ panelWidth: undefined })
+      }}
+    />
   )
   const run = (
     <aside
       key='run'
       aria-label='Run'
-      className='flex shrink-0 flex-col border-b border-line p-4 min-[1200px]:w-[672px] min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 min-[1200px]:border-l'
+      {...(fixed && { style: { width: RUN_AREA_DEFAULT } })}
+      className={`flex flex-col border-b border-line p-4 min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 ${wide && !fixed ? 'min-w-0 flex-1' : 'shrink-0'} ${larger ? '' : 'min-[1200px]:border-l'}`}
     >
+      {wide && (
+        <LargerStageButton
+          pressed={layout.largerStage}
+          onPress={(largerStage) => {
+            onLayout({ largerStage })
+          }}
+        />
+      )}
       <RunTool port={port} input={input} productViews={productViews} stage={stage} />
     </aside>
   )
   return (
-    <main className='flex min-h-0 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'>
-      {wide ? [panel, run] : [run, panel]}
+    <main
+      ref={main}
+      className='flex min-h-0 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'
+    >
+      {wide ? [panel, handle, run] : [run, panel]}
     </main>
   )
 }
@@ -147,13 +251,68 @@ interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
   selection: readonly string[]
+  /**
+   * Pixels. No value: the maximum height `--dock-max-height`.
+   */
+  height: number | undefined
+  folded: boolean
+  onHeight: (height: number | undefined) => void
+  onFold: (folded: boolean) => void
+}
+
+/**
+ * The window height in pixels. Follows the `resize` event of the window.
+ */
+const useWindowHeight = (): number => {
+  const [height, setHeight] = useState(() => window.innerHeight)
+  useEffect(() => {
+    const update = () => {
+      setHeight(window.innerHeight)
+    }
+    update()
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+  return height
+}
+
+/**
+ * The height in pixels of the element of the ref while `active`. Follows its size when the browser has
+ * `ResizeObserver`.
+ */
+const useMeasuredHeight = (ref: RefObject<HTMLElement | null>, active: boolean): number => {
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || !active) {
+      return
+    }
+    const update = () => {
+      setHeight(Math.round(element.getBoundingClientRect().height))
+    }
+    update()
+    if (typeof ResizeObserver !== 'function') {
+      return
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [ref, active])
+  return height
 }
 
 /**
  * The dock: the tab `Wishes` when the port reads a part `agent`, and the tab `Problems` when it reads a part
  * `problems`. With neither part, no dock. The selected tab is state of the page; the first tab is selected at the load.
+ * While the dock is open, the handle `Dock height` is above it.
  */
-const BottomDock = ({ port, input, selection }: BottomDockProps) => {
+const BottomDock = ({ port, input, selection, height, folded, onHeight, onFold }: BottomDockProps) => {
+  const frame = useRef<HTMLDivElement>(null)
+  const windowHeight = useWindowHeight()
   const hasAgent = usePart(port, 'agent') !== undefined
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
   const problems = useProblems(port)
@@ -173,17 +332,47 @@ const BottomDock = ({ port, input, selection }: BottomDockProps) => {
       ]
     : []),
   ]
+  const measured = useMeasuredHeight(frame, height === undefined && !folded && tabs.length > 0)
   if (tabs.length === 0) {
     return null
   }
   const selected = tabs.some((item) => item.id === tab) ? tab : tabs[0].id
-  return <Dock tabs={tabs} selected={selected} onSelect={setTab} />
+  const clamped = clampDockHeight(height ?? measured, windowHeight)
+  return (
+    <>
+      {!folded && (
+        <Splitter
+          label='Dock height'
+          orientation='horizontal'
+          direction={-1}
+          value={clamped}
+          min={clampDockHeight(0, windowHeight)}
+          max={clampDockHeight(Infinity, windowHeight)}
+          onChange={onHeight}
+          onReset={() => {
+            onHeight(undefined)
+          }}
+        />
+      )}
+      <div ref={frame} className='shrink-0'>
+        <Dock
+          tabs={tabs}
+          selected={selected}
+          onSelect={setTab}
+          folded={folded}
+          onFold={onFold}
+          {...(height === undefined ? {} : { height: clamped })}
+        />
+      </div>
+    </>
+  )
 }
 
 /**
  * One column: the pictures of the views, the main area, then the dock.
  */
 export const Page = ({ port, input, views, productViews }: PageProps) => {
+  const [layout, setLayout] = usePageLayout()
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
   const root = useRef<HTMLDivElement>(null)
@@ -211,6 +400,7 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
     <div ref={root} className='flex h-screen flex-col'>
       {port && <Renderer port={port} input={input} views={views} />}
       {port && <ScriptFault port={port} input={input} />}
+      {port && <ChangeUndoTool port={port} input={input} />}
       {port ?
         <Content
           port={port}
@@ -220,12 +410,28 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           onSelection={setSelection}
           open={open}
           onOpen={onOpen}
+          layout={layout}
+          onLayout={setLayout}
         />
       : <main className='min-h-0 flex-1 overflow-y-auto'>
           <ZeroState label='Workbench' message='Nothing to show yet.' />
         </main>
       }
-      {port && <BottomDock port={port} input={input} selection={selection} />}
+      {port && (
+        <BottomDock
+          port={port}
+          input={input}
+          selection={selection}
+          height={layout.dockHeight}
+          folded={layout.dockFolded}
+          onHeight={(dockHeight) => {
+            setLayout({ dockHeight })
+          }}
+          onFold={(dockFolded) => {
+            setLayout({ dockFolded })
+          }}
+        />
+      )}
     </div>
   )
 }

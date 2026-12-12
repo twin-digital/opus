@@ -2,6 +2,11 @@ import { useRef, useState } from 'react'
 import { SettingsPanel } from '../components/SettingsPanel.js'
 import { useSecrets } from './use-secrets.js'
 
+export interface SettingsToolProps {
+  folded: boolean
+  onFold: (folded: boolean) => void
+}
+
 interface Replacing {
   name: string
   value: string
@@ -19,7 +24,7 @@ interface Checking {
  * The tool of the panel Settings. It reads `useSecrets()` and keeps the state of the page only: the open replace
  * form with its text, the open remove check, and the outcome line. It clears the text after each send.
  */
-export const SettingsTool = () => {
+export const SettingsTool = ({ folded, onFold }: SettingsToolProps) => {
   const secrets = useSecrets()
   const [replacing, setReplacing] = useState<Replacing>()
   const [checking, setChecking] = useState<Checking>()
@@ -75,6 +80,8 @@ export const SettingsTool = () => {
   return (
     <div className='p-4'>
       <SettingsPanel
+        folded={folded}
+        onFold={onFold}
         status={secrets.status}
         {...(secrets.file !== undefined && { file: secrets.file })}
         names={secrets.names}

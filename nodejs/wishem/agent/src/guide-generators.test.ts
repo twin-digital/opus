@@ -152,7 +152,7 @@ describe('the select step of the topic generators', () => {
       'Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`.',
     )
     expect(section).toContain(
-      'An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes`. The target keeps its other fields, because a task cannot clear a field.',
+      'An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes `bytes` and `undefined` for each name of `PUSHED`, so the target holds no value in these fields. A name of `PUSHED` with no value in the image component of the candidate also gets `undefined`. Each other name of `PUSHED` gets `undefined`, which clears the field of the target, so the target holds no stale value.',
     )
   })
 
@@ -196,12 +196,28 @@ describe('the push of the select block', () => {
     })
   })
 
-  it('leaves out a field with no value', async () => {
-    expect(await pushOf(['prompt', 'width'], { bytes: 'sha256-a' })).toStrictEqual({ bytes: 'sha256-a' })
+  it('gives undefined for a field with no value', async () => {
+    expect(await pushOf(['prompt', 'width'], { bytes: 'sha256-a' })).toStrictEqual({
+      bytes: 'sha256-a',
+      prompt: undefined,
+      width: undefined,
+    })
   })
 
-  it('pushes only bytes for a candidate with other bytes', async () => {
-    expect(await pushOf(['width'], { bytes: 'sha256-b', width: 3 })).toStrictEqual({ bytes: 'sha256-a' })
+  it('gives undefined for a number field and a boolean field with no value', async () => {
+    expect(await pushOf(['prompt', 'width', 'tiled'], { bytes: 'sha256-a', prompt: 'a fox' })).toStrictEqual({
+      bytes: 'sha256-a',
+      prompt: 'a fox',
+      width: undefined,
+      tiled: undefined,
+    })
+  })
+
+  it('pushes bytes and undefined for a candidate with other bytes', async () => {
+    expect(await pushOf(['width'], { bytes: 'sha256-b', width: 3 })).toStrictEqual({
+      bytes: 'sha256-a',
+      width: undefined,
+    })
   })
 })
 

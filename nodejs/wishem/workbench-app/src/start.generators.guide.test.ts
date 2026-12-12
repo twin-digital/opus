@@ -477,26 +477,29 @@ describe('the test guide: the example of the topic generators', () => {
       requests(5)
 
       /**
-       * Adds an item by hand, and waits for `Latest`. It writes only the image: one line `set`, and the prompt stays.
+       * Adds an item by hand, and waits for `Latest`. It writes the image (one line `set`) and clears the prompt
+       * when the item has no candidate with that prompt (`cleared` lines grow by `clears`).
        */
-      const addItem = async (item: Item, runs: number) => {
+      const addItem = async (item: Item, runs: number, clears: number) => {
         const list = [...selected(), item]
         const sets = productSets()
+        const cleared = latestLines('cleared').length
         const sent = await setField(L, F_LATEST_IMAGES, list)
         await latest(sent - 1, 'ended', runs)
         expect(selected()).toEqual(list)
-        expect(productImage(P)).toEqual([item.image, RED])
+        expect(productImage(P)).toEqual([item.image, undefined])
         expect(productSets()).toBe(sets + 1)
+        expect(latestLines('cleared')).toHaveLength(cleared + clears)
       }
 
-      // Step 7: an item with no candidate. The product keeps its prompt.
-      await addItem({ image: H1, notes: {} }, 4)
+      // Step 7: an item with no candidate. The product loses its prompt.
+      await addItem({ image: H1, notes: {} }, 4, 1)
       requests(5)
 
-      // Step 8: a candidate with other bytes. Its prompt is not pushed.
+      // Step 8: a candidate with other bytes. Its prompt is not pushed, and nothing is cleared.
       const [, , , , fifth = ''] = outputs()
       expect(componentsOf(storeOf(), fifth)[0]?.fields).toEqual({ [F_BYTES]: H5, [F_PROMPT]: BLUE })
-      await addItem({ image: H2, candidate: fifth, notes: {} }, 5)
+      await addItem({ image: H2, candidate: fifth, notes: {} }, 5, 0)
       requests(5)
 
       // Step 9: each item dropped. The task fails, and the product keeps its image.
@@ -504,7 +507,7 @@ describe('the test guide: the example of the topic generators', () => {
       const droppedEach = await setField(L, F_LATEST_IMAGES, dropEach)
       await latest(droppedEach - 1, `failed: ${NO_IMAGE}`, 1)
       expect(entryOf(L)).toMatchObject({ status: 'failed', error: NO_IMAGE })
-      expect(productImage(P)).toEqual([H2, RED])
+      expect(productImage(P)).toEqual([H2, undefined])
       requests(5)
 
       // Step 10: a `generate` after the hand edit gives the list with no notes.
