@@ -10,7 +10,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_PNG_HASH } from '@thrashplay/wishem-fake-image-service'
 import { expect, FILE_MS, PAGE_MS, QUICK_MS, quickExpect, requestOf, test } from './tasks-support.js'
-import { e2eUrl } from './e2e-urls.js'
 
 const KEY = 'fake-key-5f2c'
 const REPLY_MS = 20_000
@@ -94,7 +93,7 @@ test('steps 2 to 7: the wish, the failed task, the key, the picture, out of date
   expect(service.requests()).toHaveLength(1)
 
   // Step 7: no file of a folder and no line holds the key, and the stop removes the folders.
-  const response = await fetch(`${e2eUrl('task-wish')}/__wish-requests`, { signal: AbortSignal.timeout(FILE_MS) })
+  const response = await fetch(`${server.url}/__wish-requests`, { signal: AbortSignal.timeout(FILE_MS) })
   const { folders } = (await response.json()) as { folders: Record<'model' | 'product' | 'scripts' | 'views', string> }
   await expect
     .poll(() => readFileSync(join(folders.model, 'state.json'), 'utf8'), { timeout: FILE_MS })
