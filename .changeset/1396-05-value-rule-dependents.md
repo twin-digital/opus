@@ -1,6 +1,7 @@
 ---
 '@thrashplay/wishem': patch
 '@thrashplay/wishem-agent': patch
+'@thrashplay/wishem-art-judge': patch
 '@thrashplay/wishem-bench': patch
 '@thrashplay/wishem-command': patch
 '@thrashplay/wishem-product-build': patch
