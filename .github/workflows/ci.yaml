@@ -169,6 +169,7 @@ jobs:
               --project=scripts --project=reload --project=reload-faults --project=script-waits
               --project=code --project=order --project=structure --project=workbench
               --project=project-views --project=view-problems --project=project-views-files
+              --project=input-map-gamepad
           - part: workbench-b
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
