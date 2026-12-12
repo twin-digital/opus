@@ -577,6 +577,15 @@ describe('AssetList', () => {
       expect(status()).toBe('5 of 23 assets shown')
     })
 
+    it('shows each match when more than 8 assets match', () => {
+      draw({ items: many(23).map((item) => ({ ...item, label: 'Tile' })) })
+      type('tile')
+      expect(options()).toHaveLength(23)
+      expect(toggle()).toBeNull()
+      expect(count()).toBe('23 of 23')
+      expect(status()).toBe('23 of 23 assets shown')
+    })
+
     it('shows a message and no list when no option matches', () => {
       draw()
       type('zzz')

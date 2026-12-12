@@ -59,8 +59,9 @@ export const AssetList = ({
   const [filter, setFilter] = useState(initialFilter)
   const filtering = filter.trim() !== ''
   const matched = filtering ? items.filter((item) => matchesFilter(filter, item.terms ?? [item.label, item.id])) : items
-  const { shown, long: limited } = shownItems(matched, showAll)
-  const long = !filtering && limited
+  const windowed = shownItems(matched, showAll)
+  const shown = filtering ? matched : windowed.shown
+  const long = !filtering && windowed.long
   const isShown = (candidate: Id | undefined) => shown.some((item) => item.id === candidate)
   const stop =
     isShown(selected) ? selected
