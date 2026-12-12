@@ -53,7 +53,7 @@ export const specimenItems: AssetItem[] = [
   { id: 'a_3c9d8e7f-0003', label: 'Wide banner', shortId: 'a_3c9d8e7f', enabled: true, uses: 2, hash: WIDE_HASH },
 ]
 
-const runOnlyItem: AssetItem = {
+export const runOnlyItem: AssetItem = {
   id: 'a_9c8b7a6d-0005',
   label: 'Glow',
   shortId: 'a_9c8b7a6d',
