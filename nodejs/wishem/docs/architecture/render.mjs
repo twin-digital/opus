@@ -3860,6 +3860,7 @@ const packageLayers = [
       'art-judge',
       'bench',
       'browser-server',
+      'change-check',
       'designer-driver',
       'docs-check',
       'fake-image-service',

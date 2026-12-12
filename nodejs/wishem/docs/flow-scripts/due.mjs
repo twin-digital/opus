@@ -2,6 +2,7 @@
 // The due items of the control folder. Usage: node due.mjs <command>
 //   list                     each item with its last time and its next time
 //   lines [--mark]           one line for each item that is due; with --mark, at most one time in 30 minutes for each item
+//   start <id> [--by <who>]  record that the work on the item started; the Stop hook of the lead then lets a stop pass for an overdue item
 //   done <id> [--by <who>] [--step2 <text>]   record that the item was done; board-sync needs the step-2 result; a one-time item (at) moves to due/done/
 import { isMain } from './main-guard.mjs'
 import { dueEvent, dueStatus, finishDue } from './control-lib.mjs'
@@ -37,6 +38,9 @@ if (isMain(import.meta.url)) {
       )
   } else if (command === 'lines') {
     for (const line of dueLines(rest.includes('--mark'))) console.log(line)
+  } else if (command === 'start' && rest[0] && dueStatus().some((item) => item.id === rest[0])) {
+    dueEvent(rest[0], 'start', by, dueStatus().find((item) => item.id === rest[0])?.meta.since)
+    console.log(`${rest[0]} started`)
   } else if (command === 'done' && rest[0] && dueStatus().some((item) => item.id === rest[0])) {
     if (rest[0] === 'board-sync' && !step2) {
       console.error('board-sync needs the step-2 result: --step2 <text>')
@@ -46,7 +50,7 @@ if (isMain(import.meta.url)) {
     console.log(`${rest[0]} done`)
   } else {
     console.error(
-      'usage: node due.mjs <list | lines [--mark] | done <id> [--by <who>] [--step2 <text>]> (the id must be a due item)',
+      'usage: node due.mjs <list | lines [--mark] | start <id> [--by <who>] | done <id> [--by <who>] [--step2 <text>]> (the id must be a due item)',
     )
     process.exit(1)
   }
