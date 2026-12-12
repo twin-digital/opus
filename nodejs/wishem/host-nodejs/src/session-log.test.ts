@@ -111,7 +111,11 @@ describe('parseSessionLine', () => {
       { kind: 'regeneration', seq: 3, generator: 'g', images: 1, at },
       { kind: 'import', seq: 4, asset: 'a', at },
       { kind: 'asset-change', seq: 5, asset: 'a', input: 'i', at },
+      { kind: 'asset-change', seq: 5, asset: 'a', input: 'i', by: 'task', at },
       { kind: 'select', seq: 6, asset: 'a', at },
+      { kind: 'picture', seq: 7, store: 'product', asset: 'a', hash: 'h', by: 'script', at },
+      { kind: 'picture', seq: 7, store: 'product', asset: 'a', hash: 'h', by: 'agent', wish: 'w', from: 'b', at },
+      { kind: 'image-call', wish: 'w', tool: 'putImage', hash: 'h', at },
       { kind: 'error', text: 'x', at },
     ]
     for (const line of lines) {
@@ -130,6 +134,16 @@ describe('parseSessionLine', () => {
     expect(parseSessionLine(JSON.stringify({ kind: 'error', text: 4, at }))).toBeUndefined()
     expect(parseSessionLine(JSON.stringify({ kind: 'generation', seq: 1, generator: 'g', at }))).toBeUndefined()
     expect(parseSessionLine(JSON.stringify({ kind: 'session-start', session: 's', at, version: 2 }))).toBeUndefined()
+    expect(
+      parseSessionLine(JSON.stringify({ kind: 'asset-change', seq: 1, asset: 'a', input: 'i', by: 'ghost', at })),
+    ).toBeUndefined()
+    const picture = { kind: 'picture', seq: 1, store: 'product', asset: 'a', hash: 'h', by: 'task', at }
+    expect(parseSessionLine(JSON.stringify({ ...picture, store: 'game' }))).toBeUndefined()
+    expect(parseSessionLine(JSON.stringify({ ...picture, by: 'ghost' }))).toBeUndefined()
+    expect(parseSessionLine(JSON.stringify({ ...picture, hash: 3 }))).toBeUndefined()
+    expect(parseSessionLine(JSON.stringify({ ...picture, wish: 3 }))).toBeUndefined()
+    expect(parseSessionLine(JSON.stringify({ ...picture, from: 3 }))).toBeUndefined()
+    expect(parseSessionLine(JSON.stringify({ kind: 'image-call', wish: 'w', tool: 'putImage', at }))).toBeUndefined()
   })
 })
 
@@ -167,6 +181,19 @@ describe('summarizeSession', () => {
     line({ kind: 'error', text: 'The asset is not added. The name image-3 is in use.' }, '09:25:47.000'),
     line({ kind: 'wish', seq: 12 }, '09:27:11.000'),
   ].join('\n')
+  const withPictures = [
+    known,
+    line({ kind: 'wish', seq: 13, wish: 'w_1' }, '09:27:20.000'),
+    line({ kind: 'image-call', wish: 'w_1', tool: 'putImage', hash: 'h1' }, '09:27:30.000'),
+    line({ kind: 'image-call', wish: 'w_1', tool: 'putImage', hash: 'h2' }, '09:27:40.000'),
+    line({ kind: 'wish', seq: 14, wish: 'w_2' }, '09:28:00.000'),
+    line(
+      { kind: 'picture', seq: 15, store: 'product', asset: 'a', hash: 'h1', by: 'agent', wish: 'w_1' },
+      '09:28:10.000',
+    ),
+    line({ kind: 'picture', seq: 16, store: 'product', asset: 'b', hash: 'h3', by: 'task' }, '09:28:20.000'),
+    line({ kind: 'picture', seq: 17, store: 'product', asset: 'c', hash: 'h4', by: 'script' }, '09:28:30.000'),
+  ].join('\n')
   const file = '/p/.wishem/sessions/2026-12-11T09-14-02-118Z.jsonl'
 
   it('counts a known session', () => {
@@ -180,6 +207,8 @@ describe('summarizeSession', () => {
       import: 1,
       'asset-change': 2,
       select: 1,
+      picture: 0,
+      'image-call': 0,
       undo: 1,
       error: 2,
     })
@@ -192,6 +221,25 @@ describe('summarizeSession', () => {
       { at: '2026-12-11T09:25:47.000Z', text: 'The asset is not added. The name image-3 is in use.' },
     ])
     expect(summary.skipped).toBe(0)
+  })
+
+  it('counts the pictures for each source and the image calls for each wish', () => {
+    const summary = summarizeSession(file, `${withPictures}\n`)
+    expect(summary.counts.picture).toBe(3)
+    expect(summary.counts['image-call']).toBe(2)
+    expect(summary.pictures).toEqual({ agent: 1, script: 1, task: 1, page: 0, storage: 0, unknown: 0 })
+    expect(summary.wishes).toEqual([
+      {
+        wish: 'w_1',
+        imageCalls: [
+          { tool: 'putImage', hash: 'h1', at: '2026-12-11T09:27:30.000Z' },
+          { tool: 'putImage', hash: 'h2', at: '2026-12-11T09:27:40.000Z' },
+        ],
+      },
+      { wish: 'w_2', imageCalls: [] },
+    ])
+    expect(formatSummary(summary)).toContain('picture        3   (agent 1, script 1, task 1)\n')
+    expect(formatSummary(summary)).toContain('wish w_1: 2 image calls\nwish w_2: 0 image calls\n')
   })
 
   it('gives 0 for each count when only the first line exists', () => {
@@ -236,6 +284,8 @@ describe('formatSummary', () => {
         'import         0',
         'asset-change   0',
         'select         0',
+        'picture        0',
+        'image-call     0',
         'undo           1',
         'error          1',
         'time: 12m 31s (09:14:40 to 09:27:11 UTC)',
