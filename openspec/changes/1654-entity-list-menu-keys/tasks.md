@@ -7,9 +7,9 @@ Read: design.md "Context", D1, "Interfaces", "Package Impact", "Rules of the tes
 Files: `core`: `src/duplicate.ts` (new), `src/duplicate.test.ts` (new), `src/index.ts`, `README.md` (the list in "API": `duplicateEntity` and `DuplicateIdPrefix`); `.changeset/1654-01-core-duplicate.md`, `.changeset/1654-02-core-dependents.md`
 Interfaces: produces `duplicateEntity(entity, definitions, makeId): NewEntity` and `DuplicateIdPrefix` from `@thrashplay/wishem-core`
 
-- [ ] 1.1 Write `src/duplicate.test.ts` first (each scenario of the two requirements, plus: the original is not changed, the order of the components, a component of a type that the definitions do not hold keeps its values, a `string` field with the text of a component ID keeps it), and show its failing run
-- [ ] 1.2 Write `duplicateEntity` (D1) and export it with `DuplicateIdPrefix` from `src/index.ts`; verify with test guide step 1 and `heavy.mjs pnpm turbo run typecheck lint --filter @thrashplay/wishem-core`
-- [ ] 1.3 Add the two changesets: core minor, and each other dependent of core patch (the list of `pnpm turbo ls --filter ...@thrashplay/wishem-core`, without core)
+- [x] 1.1 Write `src/duplicate.test.ts` first (each scenario of the two requirements, plus: the original is not changed, the order of the components, a component of a type that the definitions do not hold keeps its values, a `string` field with the text of a component ID keeps it), and show its failing run
+- [x] 1.2 Write `duplicateEntity` (D1) and export it with `DuplicateIdPrefix` from `src/index.ts`; verify with test guide step 1 and `heavy.mjs pnpm turbo run typecheck lint --filter @thrashplay/wishem-core`
+- [x] 1.3 Add the two changesets: core minor, and each other dependent of core patch (the list of `pnpm turbo ls --filter ...@thrashplay/wishem-core`, without core)
 
 ## Task 2: The agent tool duplicateEntity
 
