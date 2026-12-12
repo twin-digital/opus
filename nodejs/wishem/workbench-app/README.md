@@ -337,31 +337,62 @@ When a write fails, the terminal shows `wishem: .wishem/wish-times/<wish>.json c
 
 ### Measure the time of a wish
 
-The script `scripts/bench-wish.ts` times the tool calls of a wish and a hand save on a fixture game. The fixture has 6 component types, 6 product scripts of about 1,100 lines in total, and 6 views. The script starts the workbench with the scripted adapter, so it needs no model, no Docker, and no key. It uses ports that the system selects.
+The script `scripts/bench-wish.ts` times the tool calls of a wish and a hand save on a fixture game. It has two fixtures. The fixture `test` has 6 component types, 6 product scripts of about 1,100 lines in total, and 6 views. The fixture `large` has 20 component types, 20 product scripts, and 20 views of about 150,000 bytes in total. With the scripted adapter, the script starts the workbench with no model, no Docker, and no key. It uses ports that the system selects.
 
 ```
-pnpm --filter @thrashplay/wishem-workbench-app bench:wish [--runs <n>] [--out <folder>] [--keep] [--small]
+pnpm --filter @thrashplay/wishem-workbench-app bench:wish [--runs <n>] [--out <folder>] [--keep] [--small] [--fixture test|large] [--adapter scripted|claude]
 ```
 
 Each run does these steps:
 
 1. It builds the fixture in a new folder `.bench-wish/run-*` of the package.
-2. It sends one wish that replays 34 tool calls: 12 reads, then 22 writes (14 calls of `writeScript` on 5 scripts and 8 calls of `writeView` on 3 views). Each write changes the code and passes the check.
+2. It sends one wish. With the scripted adapter, the wish replays tool calls. With the fixture `test`, it replays 34 calls: 12 reads, then 22 writes (14 calls of `writeScript` on 5 scripts and 8 calls of `writeView` on 3 views). With the fixture `large`, it replays 41 calls: 20 calls of `readScript`, 20 calls of `readView`, and 1 call of `writeScript` that changes the handler `trap-reset` of the script `Trap`. Each write changes the code and passes the check.
 3. It reads the time record of the wish from `.wishem/wish-times/<wish>.json`.
-4. It starts the construct `play` and saves a new version of the script `Score` 5 times. For each save it times the way to the code part `product-code` and the way to the first state of `play` that the new handler made. A save with no result in 30 s is a timeout.
+4. With the scripted adapter, it starts the construct `play` and saves a new version of one script 5 times: `Score` with the fixture `test`, `Trap` with the fixture `large`. For each save it times the way to the code part `product-code` and the way to the first state of `play` that the new handler made. A save with no result in 30 s is a timeout.
 
-The script prints one line for each tool (the calls of all runs: the number, the median and the maximum of the duration, and the median of the check time), one line of totals, one line of hand saves, and the path of the result file. The result file `wish-tools-<UTC time>.json` holds the date, the commit, the rows of each run, and the hand-save times.
+The script prints one line for each tool (the calls of all runs: the number, the median and the maximum of the duration, and the median of the check time), one line of totals, one line of hand saves (the scripted adapter only), the line of the read share, the line of the code bytes, and the path of the result file. The result file `wish-tools-<UTC time>.json` holds the date, the commit, the fixture, the adapter, and for each run the rows, the share, the code bytes, and the hand-save times.
 
-| Option           | Meaning                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `--runs <n>`     | The number of runs. A whole number of 1 or more. Default 3.                                             |
-| `--out <folder>` | The folder of the result file. A relative path starts at the folder of the package. Default `.results`. |
-| `--keep`         | Keeps the folder of the last run and prints `bench-wish: fixture at <folder>`.                          |
-| `--small`        | A small case for a test: 2 scripts, 2 views, 2 reads, 3 writes, and 2 hand saves.                       |
+| Option                       | Meaning                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--runs <n>`                 | The number of runs. A whole number of 1 or more. Default 3.                                                                     |
+| `--out <folder>`             | The folder of the result file. A relative path starts at the folder of the package. Default `.results`.                         |
+| `--keep`                     | Keeps the folder of the last run and prints `bench-wish: fixture at <folder>`.                                                  |
+| `--small`                    | A small case for a test: 2 scripts, 2 views, 2 reads, 3 writes, and 2 hand saves. It works only with the fixture `test`.        |
+| `--fixture test\|large`      | The fixture game. Default `test`.                                                                                               |
+| `--adapter scripted\|claude` | `scripted` replays the calls of the fixture. `claude` runs the real Claude command. Default `scripted`. See "A real-model run". |
 
-Exit code 0 is a good run. Exit code 1 is a failed run (a refused call, a wish that is not `done`, no record file, or a timeout of each hand save). Exit code 2 is a wrong option. A `SIGTERM` or a `SIGINT` closes the workbench and `play`, and ends the script with exit code 1.
+Exit code 0 is a good run. Exit code 1 is a failed run (a refused call of the scripted adapter, a wish that is not `done`, no record file, or a timeout of each hand save). Exit code 2 is a wrong option. A `SIGTERM` or a `SIGINT` closes the workbench, `play`, and the Claude command, and ends the script with exit code 1.
 
 The script runs the built packages. Build them first with `pnpm build --filter '@thrashplay/wishem-workbench-app^...'`. The numbers of one run are in `docs/measurements/wish-time.md`.
+
+#### The read share
+
+For each run, the script computes from the time record how much of the model work depends on reads. A reading turn is a turn that calls `readScript` or `readView`. The model time of a turn is the time from the moment when the turn could start (the end of the previous turn, or of the last call that started before the turn) to the end of the turn. The line `bench-wish: read share:` gives four medians over the runs:
+
+- `time`: the model time of the reading turns, as a share of the model time of all turns.
+- `input tokens`: the input tokens of the reading turns, as a share of the input tokens of all turns.
+- `after-read time`: the model time of the turns that follow a read call, as a share of all.
+- `after-read input tokens`: the growth of the input tokens in the turns that follow a read call, as a share of all.
+
+The scripted adapter makes no turn, so its line is `bench-wish: read share: no turns`. The line `bench-wish: code bytes:` gives the median over the runs of the bytes of the read results and the bytes of the scripts, views, and helper files of the product.
+
+#### A real-model run
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app bench:wish --fixture large --adapter claude --runs 1 --keep
+```
+
+The script starts the workbench with the Claude adapter, sends the wish `When a trap is reset, set its damage to 5, not 0.`, and waits at most 30 minutes. The command `claude` must be installed and logged in. A run fails when the wish does not end with the status `done` or makes no change. A refused call does not fail the run. The run times no hand save, and the script `Trap` in the kept folder is the one that the model wrote. A run costs model tokens.
+
+#### Work by hand on the large game
+
+Run the script with `--keep` and the scripted adapter. The script prints `bench-wish: fixture at <at>`. Start the workbench on that folder, change the game by hand or send other wishes, and time the work:
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app start --port 0 --hub-port 0 --model <at>/model --product <at>/product/model --product-scripts <at>/product/scripts --product-views <at>/product/views
+```
+
+For example, edit `<at>/product/scripts/Trap.ts` and set `damage` in `trap-reset`. The workbench checks the new code, and the part `product-code` holds it.
 
 ### Send tool calls from a file
 
