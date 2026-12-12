@@ -11,6 +11,7 @@ import { ProjectError } from './project-paths.js'
 import { WORKSPACE_FILES } from './workspace.js'
 
 const IMAGE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
+const SOUND_FILE = 'ct_3f09edcf-81a0-4b72-b545-db40349ef241.json'
 const SAMPLE_IMAGE = join(import.meta.dirname, '..', '..', '..', 'sample-product', 'model', 'definitions', IMAGE_FILE)
 
 const failAfterLayout = async (staging: string, root: string) => {
@@ -70,6 +71,7 @@ describe('newProject', () => {
         'product/model/',
         'product/model/definitions/',
         `product/model/definitions/${IMAGE_FILE}`,
+        `product/model/definitions/${SOUND_FILE}`,
         'product/model/state.json',
         'product/package.json',
         'product/scripts/',
@@ -95,7 +97,7 @@ describe('newProject', () => {
     expect(existsSync(join(target, 'package.json'))).toBe(false)
     expect(existsSync(join(target, 'pnpm-lock.yaml'))).toBe(false)
     expect(existsSync(join(target, 'node_modules'))).toBe(false)
-    expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([IMAGE_FILE])
+    expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([IMAGE_FILE, SOUND_FILE])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])
     expect(await readdir(join(target, 'workbench', 'views', 'react'))).toEqual([])
     expect(await readdir(join(target, 'product', 'scripts'))).toEqual([])
@@ -109,6 +111,20 @@ describe('newProject', () => {
     const text = await readFile(join(target, 'product', 'model', 'definitions', IMAGE_FILE), 'utf8')
     expect(text).toBe(await readFile(SAMPLE_IMAGE, 'utf8'))
     const result = validateModel({ definitions: [JSON.parse(text)], entities: [] })
+    expect(result).toMatchObject({ ok: true, warnings: [] })
+  })
+
+  it('writes the type Sound, and it is valid', async () => {
+    const target = join(await temp(), 'my-game')
+    await newProject(target)
+    const text = await readFile(join(target, 'product', 'model', 'definitions', SOUND_FILE), 'utf8')
+    expect(JSON.parse(text)).toEqual({
+      id: 'ct_3f09edcf-81a0-4b72-b545-db40349ef241',
+      label: 'Sound',
+      fields: [{ id: 'fld_9c718d76-616e-439c-bb2a-199e9b2bfef6', label: 'bytes', type: 'bytes', accept: ['audio/*'] }],
+    })
+    const image = JSON.parse(await readFile(SAMPLE_IMAGE, 'utf8'))
+    const result = validateModel({ definitions: [image, JSON.parse(text)], entities: [] })
     expect(result).toMatchObject({ ok: true, warnings: [] })
   })
 

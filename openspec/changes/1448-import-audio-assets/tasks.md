@@ -35,10 +35,10 @@ Read: design.md "Context", D5, "Tests and fixtures"; spec `wishem/distribution/p
 Files: `workbench-archive`: `src/launcher/new-project.ts`, `src/launcher/new-project.test.ts`, `tests/project.guide.test.ts` (the line `wishem: product: 2 component types, 0 entities` and the two definition files), each other test of the package that counts the definitions of a new project, `README.md` (the files of a new project); `.changeset/1448-03-new-project-sound.md`
 Interfaces: produces the definition file `ct_3f09edcf-81a0-4b72-b545-db40349ef241.json` of a new project (Task 4 and the test guide use it).
 
-- [ ] 3.1 Write the unit tests first: each scenario of the requirement that a unit test can check (the two files, the text of `Sound`, `state.json`). Show the failing run.
-- [ ] 3.2 Write the second file in `new-project.ts`, in the staging folder with the file of `Image`. Verify: the tests of 3.1 pass, and `grep -rn "1 component type" nodejs/wishem/workbench-archive` finds no test of a new project.
-- [ ] 3.3 Change `tests/project.guide.test.ts` to the scenario "The product of a new project in the workbench". Verify: build the package, then run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-archive exec node --test tests/project.guide.test.ts`, and it ends with exit code 0.
-- [ ] 3.4 Write the README text and the changeset (minor of `@thrashplay/wishem-workbench-archive`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-workbench-archive` pass.
+- [x] 3.1 Write the unit tests first: each scenario of the requirement that a unit test can check (the two files, the text of `Sound`, `state.json`). Show the failing run.
+- [x] 3.2 Write the second file in `new-project.ts`, in the staging folder with the file of `Image`. Verify: the tests of 3.1 pass, and `grep -rn "1 component type" nodejs/wishem/workbench-archive` finds no test of a new project.
+- [x] 3.3 Change `tests/project.guide.test.ts` to the scenario "The product of a new project in the workbench". Verify: build the package, then run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-archive exec node --test tests/project.guide.test.ts`, and it ends with exit code 0.
+- [x] 3.4 Write the README text and the changeset (minor of `@thrashplay/wishem-workbench-archive`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-workbench-archive` pass.
 
 ## Task 4: The page imports audio files
 
