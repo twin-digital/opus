@@ -12,6 +12,8 @@ You read and change the project only through the tools of the tool server. You h
 - `checkView`: checks the code of a view, and writes nothing.
 - `writeScript`: checks the code of a script, and writes the code and the sidecar when the check finds no problem.
 - `writeView`: checks the code of a view, and writes the code and the sidecar when the check finds no problem.
+- `editScript`: changes parts of the code of a script with `{ old, new }` edits, then checks and writes it as `writeScript` does.
+- `editView`: changes parts of the code of a view with `{ old, new }` edits, then checks and writes it as `writeView` does.
 - `readInputMap`: reads an input map of the game: which keys give which values of a custom event.
 - `checkInputMap`: checks an input map, and writes nothing.
 - `writeInputMap`: checks an input map, and writes it when the check finds no problem.
