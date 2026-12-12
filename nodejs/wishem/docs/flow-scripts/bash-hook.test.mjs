@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { verdict } from './bash-hook.mjs'
+
+const refused = [
+  // kill
+  ['pkill -f "vitest run"', 'kill'],
+  ['pkill -P 12', 'kill'],
+  ['xargs killall', 'kill'],
+  ['killall node', 'kill'],
+  ['sudo -u x pkill y', 'kill'],
+  ['/usr/bin/pkill x', 'kill'],
+  ['sudo pkill -f "sleep 55"', 'kill'],
+  ['cat <<EOF\nx\nEOF\npkill y', 'kill'],
+  // R-009
+  ['GH_ORG=twin-digital gh pr view 12 --json state', 'R-009'],
+  ['gh -R twin-digital/opus issue view 3', 'R-009'],
+  ['gh --repo twin-digital/opus pr checks 5', 'R-009'],
+  ['gh pr checks 5', 'R-009'],
+  ['GH_ORG=twin-digital gh pr checks 5', 'R-009'],
+  ['gh issue view 5', 'R-009'],
+  ['/usr/bin/gh pr view 1', 'R-009'],
+  // R-001
+  ['curl -fsSLO https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-x64.tar.xz', 'R-001'],
+  ['nvm install 24', 'R-001'],
+  ['nvm use 24', 'R-001'],
+  ['nvm use lts/*', 'R-001'],
+  ['n 24', 'R-001'],
+  ['fnm install 24', 'R-001'],
+  ['volta install node@24', 'R-001'],
+  ['pnpm env use --global 24', 'R-001'],
+  ['npx node@24 -v', 'R-001'],
+  ['npm i -g node@24', 'R-001'],
+  ['wget https://nodejs.org/download/release/v24.0.0/', 'R-001'],
+  ['/usr/local/share/nvm/versions/node/v24.1.0/bin/node x.mjs', 'R-001'],
+  // R-004
+  ['pnpm --filter @thrashplay/wishem-hub test', 'R-004'],
+  ['pnpm exec playwright test style-guide.spec.ts', 'R-004'],
+  ['cd /tmp && timeout 60 bash -c "pnpm lint"', 'R-004'],
+  ['pnpm test', 'R-004'],
+  ['pnpm run lint', 'R-004'],
+  ['pnpm -C nodejs/wishem/hub typecheck', 'R-004'],
+  ['pnpm build:docs', 'R-004'],
+  ['pnpm test:ui', 'R-004'],
+  ['npm test', 'R-004'],
+  ['npx vitest run x.test.ts', 'R-004'],
+  ['pnpm exec tsc --noEmit', 'R-004'],
+  ['turbo run build --filter x', 'R-004'],
+  ['turbo lint', 'R-004'],
+  ['./node_modules/.bin/eslint .', 'R-004'],
+  ['node --test a.test.mjs', 'R-004'],
+  ['echo heavy.mjs; pnpm test', 'R-004'],
+  ['x=$(pnpm test)', 'R-004'],
+  ['eval "pnpm test"', 'R-004'],
+  ['bash -lc "pnpm test"', 'R-004'],
+  ['sh -ec "pnpm lint"', 'R-004'],
+  ['timeout -s KILL 60 pnpm test', 'R-004'],
+  ['pnpm playwright test x.spec.ts', 'R-004'],
+  ['pnpm vitest run', 'R-004'],
+  ['pnpm tsc --noEmit', 'R-004'],
+  ['pnpm eslint .', 'R-004'],
+  ['pnpm turbo run build', 'R-004'],
+  ['yarn vitest', 'R-004'],
+  ['node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm test; pnpm lint', 'R-004'],
+  ['node nodejs/wishem/docs/flow-scripts/heavy.mjs sh -c "nvm install 24"', 'R-001'],
+  ['node nodejs/wishem/docs/flow-scripts/heavy.mjs pkill x', 'kill'],
+  ['gh --repo=twin-digital/opus pr view 1', 'R-009'],
+  ['gh -Rtwin-digital/opus issue view 1', 'R-009'],
+  ['node --import x --test a.mjs', 'R-004'],
+  ['node -r x --test a.mjs', 'R-004'],
+  ['pnpm exec tsc --noEmit --version x', 'R-004'],
+  ['npx vitest --help run', 'R-004'],
+]
+
+const permitted = [
+  'GH_ORG=twin-digital gh api repos/twin-digital/opus/pulls/12',
+  'gh api repos/twin-digital/opus/pulls/12',
+  'gh pr create --title x',
+  'gh issue list',
+  'git status',
+  'pnpm install',
+  'pnpm sync',
+  'pnpm exec prettier --write a.ts',
+  'pnpm exec openspec validate x --strict',
+  'tsc --version',
+  'nvm use 26',
+  'nvm use v26.13.1',
+  '/usr/local/share/nvm/versions/node/v26.13.1/bin/node --version',
+  'kill 1234',
+  'node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm test',
+  'node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-hub test',
+  'node nodejs/wishem/docs/flow-scripts/heavy.mjs sh -c "pnpm exec playwright test a.spec.ts --grep x"',
+  'node nodejs/wishem/docs/flow-scripts/check-change.mjs run',
+  'node nodejs/wishem/docs/flow-scripts/ship.mjs "m" --all',
+  'turbo prune x',
+  'echo "pnpm test"',
+  'git commit --no-verify -m "refuse gh pr view and pkill"',
+  'pnpm --version',
+  'pnpm exec tsc --version',
+  'pnpm exec tsc -v',
+  'npx vitest --help',
+  'npx -y vitest --version',
+  'gh --repo=twin-digital/opus pr list',
+  'node --import x script.mjs',
+  'git commit -m "$(cat <<\'EOF\'\nfix(wishem): x\n\ntsc reports no errors now\nEOF\n)"',
+  "cat > r.txt <<'EOF'\npkill x\ngh pr view 1\nEOF",
+  '',
+]
+
+describe('verdict', () => {
+  for (const [command, rule] of refused) {
+    it(`refuses ${JSON.stringify(command)} with ${rule}`, () => {
+      assert.equal(verdict(command)?.rule, rule)
+    })
+  }
+  for (const command of permitted) {
+    it(`permits ${JSON.stringify(command)}`, () => {
+      assert.equal(verdict(command), null)
+    })
+  }
+  it('gives the reason of each rule', () => {
+    assert.equal(
+      verdict('sudo pkill -f "sleep 55"').reason,
+      'pkill and killall are forbidden: stop a process by its PID with kill <pid> (pkill -f sleep 55)',
+    )
+    assert.equal(
+      verdict('GH_ORG=x gh pr view 1').reason,
+      'R-009: use the REST API (gh api repos/twin-digital/opus/...), not gh pr view, gh pr checks, or gh issue view (gh pr view 1)',
+    )
+    assert.equal(
+      verdict('nvm install 24').reason,
+      'R-001: use the default node (Node.js 26); do not download or select another Node.js (nvm install 24)',
+    )
+    assert.equal(
+      verdict('cd x && pnpm --filter @thrashplay/wishem-hub test').reason,
+      'R-004: run it from the root of the worktree as node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-hub test',
+    )
+  })
+  it('cuts the command in a reason to 80 characters', () => {
+    const reason = verdict(`pkill ${'a'.repeat(200)}`).reason
+    assert.ok(reason.endsWith(`(pkill ${'a'.repeat(74)})`))
+  })
+})

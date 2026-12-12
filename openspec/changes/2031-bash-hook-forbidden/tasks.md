@@ -19,8 +19,8 @@ Read: design.md "Context", D2, "Interfaces", "Tests and fixtures"; spec `wishem/
 Files: `bash-hook.mjs`, `bash-hook.test.mjs`
 Interfaces: consumes `base`, `split`, `strip` of Task 1; produces `verdict(text)`.
 
-- [ ] 2.1 Write the `verdict` tables of design.md "Tests and fixtures" in `bash-hook.test.mjs` (refused with the rule, permitted, and the four reason texts), and show the failing run.
-- [ ] 2.2 Add `verdict` to `bash-hook.mjs` (D2): the walk, the `heavy.mjs` unwrap, and the four rules in order. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test --test-timeout=30000 nodejs/wishem/docs/flow-scripts/bash-hook.test.mjs`.
+- [x] 2.1 Write the `verdict` tables of design.md "Tests and fixtures" in `bash-hook.test.mjs` (refused with the rule, permitted, and the four reason texts), and show the failing run.
+- [x] 2.2 Add `verdict` to `bash-hook.mjs` (D2): the walk, the `heavy.mjs` unwrap, and the four rules in order. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test --test-timeout=30000 nodejs/wishem/docs/flow-scripts/bash-hook.test.mjs`.
 
 ## Task 3: The hook process and its docs
 
