@@ -400,8 +400,7 @@ const config = defineConfig({
       testMatch: 'tasks.*.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        // Each spec of the project starts its own server on this port.
-        baseURL: e2eUrl('tasks'),
+        // Each test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -410,8 +409,7 @@ const config = defineConfig({
       testMatch: 'task-wish.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        // The spec starts its own server on this port.
-        baseURL: e2eUrl('task-wish'),
+        // The test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -533,6 +531,16 @@ const config = defineConfig({
         ...devices['Desktop Chrome'],
         // The spec starts its own server on this port.
         baseURL: e2eUrl('asset-select'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'list-filter',
+      testMatch: 'list-filter.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('list-filter'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

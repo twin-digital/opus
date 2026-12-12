@@ -1,4 +1,5 @@
-export type Command = 'open' | 'wish' | 'wait-reply' | 'click' | 'key' | 'shot' | 'state' | 'close'
+export type Command =
+  'open' | 'wish' | 'wait-reply' | 'click' | 'fill' | 'controls' | 'key' | 'shot' | 'state' | 'close'
 
 export interface SessionFile {
   version: 1
