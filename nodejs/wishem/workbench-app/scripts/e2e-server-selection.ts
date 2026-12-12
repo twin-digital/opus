@@ -1,5 +1,6 @@
 // Selects the e2e servers that a run of the browser tests starts. `playwright.config.ts` calls `serverNames`.
 import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 
 /**
  * A Playwright project and the names of the servers that its tests use.
@@ -178,7 +179,8 @@ const VALUE_OPTIONS = new Set([
 
 const FLAG_OPTIONS = new Set(['--list', '--last-failed', '--only-changed', '--forbid-only', '--fully-parallel', '-x'])
 
-const STYLE_GUIDE_SPEC = 'tests/style-guide.spec.ts'
+// Playwright matches a file filter against the absolute path of a spec.
+const STYLE_GUIDE_SPEC = resolve(import.meta.dirname, '..', 'tests', 'style-guide.spec.ts')
 
 /**
  * Tells if a file filter of Playwright (a regular expression, with an optional line suffix) selects the spec of the

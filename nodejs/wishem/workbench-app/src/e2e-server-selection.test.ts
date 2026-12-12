@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   hasListOption,
@@ -10,6 +11,8 @@ import {
   usesStyleGuide,
   withoutSeparator,
 } from '../scripts/e2e-server-selection.ts'
+
+const styleGuideSpecPath = resolve(import.meta.dirname, '..', 'tests', 'style-guide.spec.ts')
 
 const projects = [
   { name: 'style-guide', servers: [] },
@@ -203,6 +206,10 @@ describe('usesStyleGuide', () => {
     [['playwright', 'test', 'tests/style-guide.spec.ts']],
     [['playwright', 'test', 'style-guide']],
     [['playwright', 'test', 'tests/style-guide.spec.ts:12']],
+    [['playwright', 'test', './tests/style-guide.spec.ts']],
+    [['playwright', 'test', 'workbench-app/tests/style-guide.spec.ts']],
+    [['playwright', 'test', styleGuideSpecPath]],
+    [['playwright', 'test', `${styleGuideSpecPath}:12:3`]],
     [['playwright', 'test', 'tests/product.spec.ts', 'style-guide.spec']],
     [['playwright', 'test', 'spec.ts']],
     [['playwright', 'test', '--project=style-guide']],
@@ -218,6 +225,7 @@ describe('usesStyleGuide', () => {
     [['playwright', 'test', '--workers=1', 'tests/product.spec.ts']],
     [['playwright', 'test', '-j', '1', '--reporter', 'list', 'tests/run.guide.spec.ts', 'tests/code.guide.spec.ts']],
     [['playwright', 'test', '--project=run']],
+    [['playwright', 'test', styleGuideSpecPath.replace('style-guide', 'product')]],
     [['playwright', 'test', '--project', 'run', 'refs*']],
     [['playwright', 'test', '--list', 'tests/product.spec.ts']],
     [['playwright', 'test', '--shard=1/2', 'tests/product.spec.ts']],
