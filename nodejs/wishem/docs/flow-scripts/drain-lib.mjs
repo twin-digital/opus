@@ -21,7 +21,7 @@ export const writeDrain = (drain) => {
 }
 
 /** Returns `{ name, ppid, started }` of `<proc>/<pid>/stat`, or `null`. The fields after the last `)` are the numbered ones. */
-const readStat = (proc, pid) => {
+export const readStat = (proc, pid) => {
   try {
     const text = readFileSync(join(proc, String(pid), 'stat'), 'utf8')
     const open = text.indexOf('(')

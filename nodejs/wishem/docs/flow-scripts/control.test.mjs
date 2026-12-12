@@ -1,6 +1,6 @@
 // Usage: node --test control.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -355,4 +355,115 @@ test('drain cancel removes a corrupt drain file and says so', () => {
 test('drain: an unknown sub-command is refused', () => {
   const { drain } = drainSetup()
   assert.equal(drain('bogus', '--by', 'owner').code, 1)
+})
+
+// drain status and drain end
+const addAgent = (dir, { id, issue, role = 'sublead', slot = 'implementation', session = 'S1' }) =>
+  writeFileSync(
+    join(dir, 'work', `events-${new Date().toISOString().slice(0, 10)}.jsonl`),
+    `${JSON.stringify({ t: new Date().toISOString(), ev: 'dispatched', issue, agent: id, role, slot, session, parent: 1 })}\n`,
+    { flag: 'a' },
+  )
+const addLand = (proc, pid, pr, issue) => {
+  mkdirSync(join(proc, String(pid)), { recursive: true })
+  writeFileSync(join(proc, String(pid), 'stat'), PROC_LINE('node', 100, String(pid)))
+  writeFileSync(join(proc, String(pid), 'cmdline'), ['node', 'land.mjs', pr, '--issue', issue, ''].join('\0'))
+}
+const idle = (dir, minutes) => {
+  const at = new Date(Date.now() - minutes * 60_000)
+  utimesSync(join(dir, 'projects', '-workspace-opus', 'S1.jsonl'), at, at)
+}
+const rmWork = (dir) => {
+  for (const name of readdirSync(join(dir, 'work'))) rmSync(join(dir, 'work', name))
+}
+const started = () => {
+  const setup = drainSetup()
+  assert.equal(setup.drain('start', '--by', 'owner').code, 0)
+  rmWork(setup.dir)
+  return setup
+}
+
+test('drain status: no drain', () => {
+  const { drain } = drainSetup()
+  assert.deepEqual(drain('status'), { code: 0, out: 'no drain', err: '' })
+})
+
+test('drain status: the state line, one line for each agent and land run, and STOP NOW', () => {
+  const { dir, proc, drain } = started()
+  const head = drain('status').out.split('\n')
+  assert.match(head[0], /^DRAIN active session S1 since \S+Z until \S+Z$/)
+  addAgent(dir, { id: 'a1b2', issue: 2087 })
+  addLand(proc, 200, '55', '2064')
+  const lines = drain('status').out.split('\n')
+  assert.ok(lines.includes('agent sublead a1b2 #2087 implementation'), lines.join('|'))
+  assert.ok(lines.includes('land #2064'))
+  assert.ok(!lines.includes('STOP NOW'))
+  assert.equal(drain('end', '--by', 'lead', '--now').code, 0)
+  assert.equal(drain('status').out.split('\n').at(-1), 'STOP NOW')
+})
+
+test('drain status: done, past-limit, and dead', () => {
+  const { dir, proc, drain } = started()
+  assert.match(drain('status').out, /^DRAIN active/)
+  idle(dir, 25)
+  assert.match(drain('status').out, /^DRAIN done/)
+  const file = JSON.parse(readFileSync(drainFile(dir), 'utf8'))
+  writeFileSync(drainFile(dir), JSON.stringify({ ...file, until: '2020-01-01T00:00:00Z' }))
+  assert.match(drain('status').out, /^DRAIN done/)
+  idle(dir, 1)
+  assert.match(drain('status').out, /^DRAIN past-limit/)
+  writeFileSync(join(proc, '100/stat'), PROC_LINE('claude', 1, '6000'))
+  assert.match(drain('status').out, /^DRAIN dead/)
+})
+
+test('drain status: a bad drain file ends with exit code 1', () => {
+  const { dir, drain } = drainSetup()
+  writeFileSync(drainFile(dir), '{nope')
+  assert.equal(drain('status').code, 1)
+})
+
+test('drain end: refused with a live agent or a land run, which are named, with --now in the text', () => {
+  const { dir, proc, drain } = started()
+  addAgent(dir, { id: 'a1b2', issue: 2087 })
+  addLand(proc, 200, '55', '2064')
+  const end = drain('end', '--by', 'lead')
+  assert.equal(end.code, 1)
+  assert.match(end.err, /^control\.mjs: the drain has 1 live agent and 1 land run: wait, or give --now/)
+  assert.match(end.err, /agent sublead a1b2 #2087 implementation/)
+  assert.match(end.err, /land #2064/)
+  assert.equal(existsSync(drainFile(dir)), true)
+  assert.equal(drain('end').code, 1)
+})
+
+test('drain end: moves the file to drain-done when no agent and no land run is live', () => {
+  const { dir, drain } = started()
+  const file = readFileSync(drainFile(dir), 'utf8')
+  const since = JSON.parse(file).since
+  const end = drain('end', '--by', 'lead')
+  assert.equal(end.code, 0, end.err)
+  assert.match(end.out.split('\n')[0], /^drain ended: session S1$/)
+  assert.equal(existsSync(drainFile(dir)), false)
+  assert.equal(readFileSync(join(dir, 'control/drain-done', `${since}.json`), 'utf8'), file)
+  assert.match(readFileSync(join(dir, 'control/changes.log'), 'utf8'), /lead: drain ended/)
+  assert.equal(drain('end', '--by', 'lead').code, 1)
+})
+
+test('drain end: a dead drain with a claim ends with no refusal', () => {
+  const { dir, proc, drain } = started()
+  addAgent(dir, { id: 'a1b2', issue: 2087 })
+  writeFileSync(join(proc, '100/stat'), PROC_LINE('claude', 1, '6000'))
+  assert.equal(drain('end', '--by', 'lead').code, 0)
+  assert.equal(existsSync(drainFile(dir)), false)
+})
+
+test('drain end --now sets stop and keeps the file; the stop time is kept by a second call', () => {
+  const { dir, drain } = started()
+  addAgent(dir, { id: 'a1b2', issue: 2087 })
+  const now = drain('end', '--by', 'lead', '--now')
+  assert.equal(now.code, 0, now.err)
+  const file = JSON.parse(readFileSync(drainFile(dir), 'utf8'))
+  assert.ok(Math.abs(Date.parse(file.stop) - Date.now()) < 60_000)
+  assert.equal(file.session, 'S1')
+  assert.match(readFileSync(join(dir, 'control/changes.log'), 'utf8'), /lead: drain stop now/)
+  assert.equal(drain('end', '--now').code, 1)
 })

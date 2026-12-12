@@ -3,3 +3,11 @@ T1-M1 | M | recordLeadPid prune can evict the drain session record | deferred | 
 T1-M2 | M | tests leave temp folders in .superpowers | deferred | follow-up, logged by the reviewer
 T1-M3 | M | drain file with text null still breaks cancel | deferred | follow-up, logged by the reviewer
 T1-M4 | M | fix report lacks the failing line | deferred | follow-up, logged by the reviewer
+T2-M1 | M | no result lines for five runs in the report | deferred | follow-up, logged by the reviewer
+T2-M2 | M | no test for a near miss of Result: drain done | deferred | follow-up, logged by the reviewer
+T3-M1 | M | drain status prints agent null for a claim with no role | deferred | follow-up, logged by the reviewer
+T3-M2 | M | capacity test leaves folders in .superpowers | deferred | follow-up, logged by the reviewer
+T3-M3 | M | title of a drain end test does not match its check | deferred | follow-up, logged by the reviewer
+T8-I1 | I | report lacks failing runs and 5 run results | fixed | fixer gave the evidence, no code change
+T8-M1 | M | stale lock removal is not atomic | deferred | follow-up, logged by the reviewer
+T8-M2 | M | only add is tested under the lock | deferred | follow-up, logged by the reviewer
