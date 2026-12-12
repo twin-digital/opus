@@ -86,9 +86,9 @@ const UI_SPLITS = {
     // Each other file stays whole in one shard.
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],
-  // The 8 tests of one file take 135 to 150 s. `skipPart` of tests/support.ts reads the variable.
-  // The longest part takes about 70 s: the margin to the 140 s cut of heavy.mjs is 2x.
-  '@thrashplay/wishem-designer-driver': [1, 2, 3].map((part) => ({
+  // The 8 tests of one file take 135 to 150 s, in 4 parts. `skipPart` of tests/support.ts reads the variable.
+  // The longest part (the start limit test) takes about 45 s: the margin to the 140 s cut of heavy.mjs is 3x.
+  '@thrashplay/wishem-designer-driver': [1, 2, 3, 4].map((part) => ({
     shards: 1,
     args: [],
     env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],

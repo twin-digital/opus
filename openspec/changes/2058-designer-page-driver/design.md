@@ -85,7 +85,7 @@ When the workbench ends, or the browser disconnects, the page host writes `state
 
 The session folder is `<project>/.wishem/driver/` (mode 0700). `session.json` (mode 0600) holds the type `SessionFile` of "Interfaces". `isLive` is true when the process of `sessionPid` exists (`process.kill(pid, 0)`).
 
-- `open` with a live session: refusal (spec). With a file of a dead session: `open` first does the cleanup of `close` for it.
+- `open` with a live session: refusal (spec). With a file of a dead session: `open` first does the cleanup of `close` for it. `open` also removes each driver container of this host with a `wishem.owner` label whose session process has ended.
 - The control endpoint is HTTP on `127.0.0.1`, port 0. Each call is `POST /<command>` with the header `authorization: Bearer <token>` and a JSON body. The token is 32 random bytes in hex. A call with a wrong token gets status 403. The answer is JSON `CallResult`. The client sets no socket time limit; the page host applies the limit of each action. The client of `close` has a limit of 30 s; at the limit it does the cleanup of a dead session.
 - The page host runs one action at a time. A call that comes while an action runs waits for it.
 - `close` with a dead session process: send SIGTERM to the process group of `workbenchPid` when it is live, run `docker rm -f <container>`, remove the session file, and end with exit code 0.
@@ -104,7 +104,7 @@ The page host runs each action on its one `Page`. Each locator wait has a limit 
 
 ### D6. The browser container name
 
-`BrowserServerOptions` gets `container?: string`. When it is set, `runBrowserServer` uses it as the container name; else the name is as before. The driver sets `wishem-playwright-driver-<first 12 hex of sha1(realpath of project)>`. So two projects have two containers, and a session never removes the container of a test run of a package.
+`BrowserServerOptions` gets `container?: string`. When it is set, `runBrowserServer` uses it as the container name; else the name is as before. The driver sets `wishem-playwright-driver-<first 12 hex of sha1(realpath of project)>`. So two projects have two containers, and a session never removes the container of a test run of a package. The driver also sets `idleLimitSeconds` 600 and the label `wishem.owner=<host>:<session pid>`.
 
 ### D7. Ports
 
@@ -165,6 +165,10 @@ export interface BrowserServerOptions {
   packageDir: string
   /** The name of the browser container. Default: from the host name and `packageDir`. */
   container?: string
+  /** Seconds with no client connection after which the container stops and removes itself. Default: no limit. */
+  idleLimitSeconds?: number
+  /** The labels of the container. */
+  labels?: Record<string, string>
   prepare?: (context: Pick<BrowserServerContext, 'fail'>) => void
   afterStart?: (context: BrowserServerContext) => Promise<void>
 }
@@ -289,7 +293,7 @@ The lines of `state` depend on the page; the format is the format of `page-drive
 | Package                              | Published | Bump  | Why                                                             |
 | ------------------------------------ | --------- | ----- | --------------------------------------------------------------- |
 | `@thrashplay/wishem-designer-driver` | private   | minor | New package with the command `wishem-driver`                    |
-| `@thrashplay/wishem-browser-server`  | private   | minor | New optional field `container` of `BrowserServerOptions`        |
+| `@thrashplay/wishem-browser-server`  | private   | minor | New optional fields `container`, `idleLimitSeconds`, `labels`   |
 | `@thrashplay/wishem-docs-check`      | private   | patch | The new package is in the tools that the launcher does not hold |
 
 Changesets (`~/.claude/rules/changesets.md`): `2058-01` designer-driver (Task 1), `2058-02` docs-check (Task 1), `2058-03` browser-server (Task 2), `2058-04` designer-driver page commands (Task 3).

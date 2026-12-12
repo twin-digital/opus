@@ -1769,11 +1769,11 @@ test('uiParts of all gives the full parts: shards for workbench-app, one part fo
   assert.deepEqual(whole, { id: 'ui', kind: 'ui', command: commandFor('ui', '@t/c') })
 })
 
-test('uiParts of all splits the designer driver into 3 parts, each with its own variable and no shard flag', () => {
+test('uiParts of all splits the designer driver into 4 parts, each with its own variable and no shard flag', () => {
   const parts = uiParts('@thrashplay/wishem-designer-driver', 'all')
   assert.deepEqual(
     parts.map((part) => part.id),
-    ['ui:g1of3', 'ui:g2of3', 'ui:g3of3'],
+    ['ui:g1of4', 'ui:g2of4', 'ui:g3of4', 'ui:g4of4'],
   )
   parts.forEach((part, at) => {
     assert.deepEqual(part.command.slice(0, 2), ['env', `WISHEM_DRIVER_UI_PART=${at + 1}`])

@@ -1,7 +1,6 @@
 ---
 '@thrashplay/wishem-bench': patch
 '@thrashplay/wishem-pixi-page': patch
-'@thrashplay/wishem-product-build': patch
 '@thrashplay/wishem-three-renderers': patch
 '@thrashplay/wishem-workbench-app': patch
 '@thrashplay/wishem': patch

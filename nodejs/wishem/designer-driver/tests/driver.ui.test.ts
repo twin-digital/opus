@@ -176,7 +176,7 @@ process.on('SIGTERM', () => process.exit(0))
 
 await test(
   'a workbench that ends tells the next command, and close still works',
-  { timeout: TEST_MS, skip: skipPart(2) },
+  { timeout: TEST_MS, skip: skipPart(1) },
   async () => {
     const trial = await makeTrial()
     const env = envOf(trial)
@@ -212,7 +212,7 @@ const wishesOf = (copy: string): { text: string; reply: string; timedOut: boolea
 
 await test(
   'the page commands: wish, wait-reply, click, key, state, shot, and the wish log',
-  { timeout: TEST_MS, skip: skipPart(2) },
+  { timeout: TEST_MS, skip: skipPart(3) },
   async () => {
     const trial = await makeTrial()
     const env = envOf(trial)
@@ -306,7 +306,7 @@ await test(
   },
 )
 
-await test('two projects open at the same time', { timeout: TEST_MS, skip: skipPart(3) }, async () => {
+await test('two projects open at the same time', { timeout: TEST_MS, skip: skipPart(4) }, async () => {
   const one = await makeTrial()
   const two = await makeTrial()
   const first = await runDriver(['open', one.copy], { env: envOf(one) })

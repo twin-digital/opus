@@ -36,7 +36,7 @@ export const TEST_MS = 300_000
 export const STEP_MS = 240_000
 
 /**
- * The value of `skip` for a test of part `part`. The variable `WISHEM_DRIVER_UI_PART` (1, 2, or 3) selects one part.
+ * The value of `skip` for a test of part `part`. The variable `WISHEM_DRIVER_UI_PART` (1 to 4) selects one part.
  * Without the variable, no test is skipped.
  */
 export const skipPart = (part: number): boolean => {

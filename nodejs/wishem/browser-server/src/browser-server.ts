@@ -54,9 +54,6 @@ export interface BrowserServerOptions {
    */
   prepare?: (context: Pick<BrowserServerContext, 'fail'>) => void
   /**
-   * Runs after the browser server listens and before the command starts, for example to serve files in the container.
-   */
-  /**
    * Seconds without a client connection after which the container stops itself. Default: no limit.
    * A container with a limit also removes itself when it stops.
    */
@@ -65,6 +62,9 @@ export interface BrowserServerOptions {
    * Labels of the container.
    */
   labels?: Record<string, string>
+  /**
+   * Runs after the browser server listens and before the command starts, for example to serve files in the container.
+   */
   afterStart?: (context: BrowserServerContext) => Promise<void>
 }
 
