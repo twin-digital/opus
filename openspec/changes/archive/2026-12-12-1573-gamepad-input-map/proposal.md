@@ -1,6 +1,6 @@
 ---
 issue: https://github.com/twin-digital/opus/issues/1573
-milestone: https://github.com/twin-digital/opus/milestone/38
+milestone: https://github.com/twin-digital/opus/milestone/48
 ---
 
 # Proposal

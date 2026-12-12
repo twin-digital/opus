@@ -1,5 +1,31 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: The three kinds of action
+
+An action SHALL be one of `{ "button": keys }`, `{ "axis": { "negative": keys, "positive": keys } }`, or `{ "direction": { "left": keys, "right": keys, "up": keys, "down": keys } }`, where `keys` is a list of one key name or more, with the optional member `gamepad` of the requirement "An action can name gamepad sources". A button SHALL give the value `<action>` (a boolean). An axis SHALL give the value `<action>` (`-1`, `0`, or `1` from keys and gamepad buttons, or a step of 1/8 from `-1` to `1` from a stick). A direction SHALL give the values `<action>X` and `<action>Y`.
+
+#### Scenario: A button
+
+- **WHEN** the action `sword` is `{ "button": ["Space", "KeyJ"] }`, and the player holds `KeyJ`
+- **THEN** the value `sword` is `true`, and it is `false` when no key of the action is held
+
+#### Scenario: An axis with both keys
+
+- **WHEN** the action `turn` is an axis with `negative` `["KeyQ"]` and `positive` `["KeyE"]`, and the player holds the two keys
+- **THEN** the value `turn` is `0`, and it is `1` after the release of `KeyQ`
+
+#### Scenario: Left and right together
+
+- **WHEN** the player holds the left key and the right key of the direction `move`
+- **THEN** `moveX` is `0`, and after the release of one of the two keys, `moveX` is the value of the other direction (`-1` for left, `1` for right)
+
+#### Scenario: A diagonal
+
+- **WHEN** the player holds the up key and the right key of the direction `move`
+- **THEN** `moveX` is `Math.SQRT1_2` and `moveY` is `-Math.SQRT1_2`, so the length is 1
+
 ## ADDED Requirements
 
 ### Requirement: An action can name gamepad sources
