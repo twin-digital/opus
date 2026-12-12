@@ -228,7 +228,7 @@ Each test with a browser or a real process keeps the margin rule: each wait has 
 - `workbench-app/src/import-bytes.test.ts` and `import-bytes.limits.test.ts`: the audio scenarios of the route, with the files of 1.6 MB and 3.5 MB.
 - `workbench-app/src/tools/import-type.test.ts`, `upload.test.ts`, `ProductTool.import.test.tsx`, `ImportControls.test.tsx`: the page scenarios.
 - `workbench-app/tests/import-audio.guide.spec.ts`: a new project (the pattern of `import-image-types.guide.spec.ts`), two OGG files and a PNG by the drop, an MP3 and a WAV by `Import files`, the assets section, the asset files.
-- `workbench-archive/tests/project.guide.test.ts` and the unit tests of `new-project.ts`: two definition files.
+- `workbench-archive/tests/project.guide.test.ts` and the unit tests of `new-project.ts`: three definition files.
 - `product-build/src/build/build-product.audio.test.ts` and `src/run/main.serve-audio.test.ts` (the pattern of `main.serve-bytes.test.ts`): the build scenario.
 - `agent/src/guide-topics.test.ts` and `agent/src/system-prompt.test.ts`: the agent scenarios.
 

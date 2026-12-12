@@ -154,7 +154,7 @@ test('steps 2 to 7 and 11: audio files in a new project', async ({ page }) => {
     const audio = join(folder, 'audio')
     await within('the audio files', writeAudioFiles(audio), AUDIO_MS)
     const { args, model } = await newProjectIn(folder)
-    expect(await names(join(model, 'definitions'))).toHaveLength(2)
+    expect(await names(join(model, 'definitions'))).toHaveLength(3)
     await startServer(args, started)
     await page.goto('/', { timeout: WAIT })
     await expect(page.getByRole('button', { name: 'Import files' })).toBeEnabled()
