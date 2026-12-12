@@ -1,6 +1,6 @@
 # Ledger
 
-Plan of #1639. Base: the plan of #1636 (branch `1636-problems-panel`, head `05f1a0135`), not yet built. Apply this change after #1636 merges.
+Plan of #1639. Base: `main` `bf7c221ef`, with #1636 and #1638 merged.
 
 ## Decisions of the planner
 
@@ -8,7 +8,9 @@ Plan of #1639. Base: the plan of #1636 (branch `1636-problems-panel`, head `05f1
 - Ruling: the fault gets `line` in `update`; `scripts` does not change (D1). Cost if wrong: a move of one internal function.
 - Ruling: no row for `reloadError` (D7), by D6 of #1637. The issue text "With no #1637, this issue makes the row" does not apply, because #1637 is planned. Cost if wrong: one more row in `runProblemRows`.
 - Ruling: the page opens one stage link in `Page` (D5). Cost if wrong: a move of one hook call back to `Content`.
-- Ruling: the run problems are a new capability `wishem/workbench/run-problems`, not a delta of `wishem/workbench/problems-panel`, because that capability is not on `main` before #1636 is archived.
+- Ruling: the run problems are a new capability `wishem/workbench/run-problems`, not a delta of `wishem/workbench/problems-panel`, in the form of `wishem/workbench/view-problems` of #1638. Cost if wrong: a move of the requirements at the archive.
+- Ruling: `BottomDock` makes the rows of the run, because it calls `useProblems` on `main` (D5). Cost if wrong: a move of three hook calls to `Page` (#1640 does that move).
+- Ruling: the rows of a failed task of the product are apart from `workbenchTaskRows`: they have a thing and a file. Cost if wrong: one shared filter function.
 - Ruling: 4 tasks, one change (design-record.md, "The outline").
 
 ## Rulings of the plan review
