@@ -865,6 +865,69 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('two coins with no name', () => {
+    const COIN = 'ct_coin'
+    const HOLDER = 'ct_holder'
+    const COIN_1 = 'e_c0100001-aaaa'
+    const COIN_2 = 'e_c0200002-bbbb'
+    const HOLDER_1 = 'e_d0300003-cccc'
+    const coins: Model = {
+      assets: [],
+      definitions: [
+        { id: COIN, label: 'Coin', fields: [] },
+        {
+          id: HOLDER,
+          label: 'Holder',
+          fields: [
+            { id: 'fld_one', label: 'one', type: 'reference' },
+            { id: 'fld_many', label: 'many', type: 'reference-list' },
+            { id: 'fld_part', label: 'part', type: 'component' },
+          ],
+        },
+      ],
+      entities: [
+        { id: COIN_1, enabled: true, components: [comp(COIN_1, COIN)] },
+        { id: COIN_2, enabled: true, components: [comp(COIN_2, COIN)] },
+        { id: HOLDER_1, enabled: true, components: [comp(HOLDER_1, HOLDER, { fld_many: [COIN_2] })] },
+      ],
+    }
+    const drawCoins = (selected: string) => {
+      draw({
+        model: coins,
+        scope: [{ store: 'product', model: coins }],
+        selected,
+        onChange: () => Promise.resolve({ saved: true as const }),
+      })
+    }
+    const control = (name: string) =>
+      Array.from(container.querySelectorAll('label')).find((candidate) => candidate.textContent === name)
+        ?.control as HTMLSelectElement
+    const optionTexts = (select: HTMLSelectElement | null | undefined) =>
+      Array.from(select?.options ?? []).map((option) => option.textContent)
+
+    it('numbers the list and the heading', () => {
+      drawCoins(COIN_2)
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Coine_c0100001',
+        'Coin 2e_c0200002',
+        'Holdere_d0300003',
+      ])
+      expect(container.querySelector('h2')?.textContent).toBe('Coin 2')
+    })
+
+    it('numbers the options and the items of the reference fields and the owner of a component option', () => {
+      drawCoins(HOLDER_1)
+      expect(optionTexts(control('one'))).toContain('Coin · e_c0100001')
+      expect(optionTexts(control('one'))).toContain('Coin 2 · e_c0200002')
+      expect(optionTexts(container.querySelector<HTMLSelectElement>('[aria-label="Add to many"]'))).toEqual([
+        'Coin · e_c0100001',
+        'Holder · e_d0300003',
+      ])
+      expect(container.querySelector('[data-item]')?.textContent).toContain('Coin 2')
+      expect(optionTexts(control('part'))).toContain(`Coin · ${cid(COIN_2, COIN).slice(0, 10)} in Coin 2 · e_c0200002`)
+    })
+  })
+
   describe('names and asset files', () => {
     const ROOM = 'ct_room'
     const LINKS = 'ct_links'

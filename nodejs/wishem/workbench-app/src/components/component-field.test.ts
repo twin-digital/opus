@@ -188,4 +188,22 @@ describe('componentFieldView with names and asset files', () => {
     const view = componentFieldView([{ store: 'product', model: named }], anyTarget, undefined)
     expect(optionTexts(view)).toEqual(['Caption · c_1a2b3c4d in First room · e_99969ed3'])
   })
+
+  it('numbers the owner of a component when two entities have no name', () => {
+    const coin = { id: 'ct_coin', label: 'Coin', fields: [] }
+    const part = (id: string) => ({ id, type: 'ct_coin', enabled: true, fields: {} })
+    const coins = {
+      definitions: [coin],
+      assets: [],
+      entities: [
+        { id: 'e_11111111-aaaa', enabled: true, components: [part('c_1a000000-aaaa')] },
+        { id: 'e_22222222-bbbb', enabled: true, components: [part('c_2b000000-bbbb')] },
+      ],
+    } as unknown as Model
+    const view = componentFieldView([{ store: 'product', model: coins }], anyTarget, undefined)
+    expect(optionTexts(view)).toEqual([
+      'Coin · c_1a000000 in Coin · e_11111111',
+      'Coin · c_2b000000 in Coin 2 · e_22222222',
+    ])
+  })
 })

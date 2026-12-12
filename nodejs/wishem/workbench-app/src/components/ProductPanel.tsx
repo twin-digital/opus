@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { entityNames } from '@thrashplay/wishem-core'
 import type {
   AddComponentPayload,
   AddEntityPayload,
@@ -24,7 +25,7 @@ import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetF
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityTerms } from './list-filter.js'
-import { entityName, shortId } from './entity-name.js'
+import { shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
@@ -197,11 +198,13 @@ export const ProductPanel = ({
 
   const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
+  const names = entityNames(model)
+  const nameOf = (id: Id) => names.get(id) ?? 'No components'
   const items = model.entities.map((entity) => ({
     id: entity.id,
-    name: entityName(entity, model.definitions),
+    name: nameOf(entity.id),
     shortId: shortId(entity.id),
-    terms: entityTerms(entity, model.definitions),
+    terms: entityTerms(entity, nameOf(entity.id), model.definitions),
     enabled: entity.enabled,
     scriptError: fault?.entity === entity.id,
     scriptWaits: entity.components.some((component) => waitTexts.has(component.type)),
@@ -242,7 +245,7 @@ export const ProductPanel = ({
     owner &&
     ({
       id: owner.id,
-      name: entity ? entityName(entity, model.definitions) : assetLabel(owner, model.definitions, paths),
+      name: entity ? nameOf(entity.id) : assetLabel(owner, model.definitions, paths),
       enabled: owner.enabled,
       components: inspectedComponents(owner),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)

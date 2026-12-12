@@ -90,6 +90,16 @@ describe('entityRemoval', () => {
     expect(hasImpact(impact)).toBe(true)
   })
 
+  it('numbers the holder text of entities with no name', () => {
+    const product = model([
+      owner(E1, []),
+      owner(E2, [component(C2, LINK, { [TO]: E1 })]),
+      owner(E3, [component(C3, LINK, { [TO]: E1 })]),
+    ])
+    const { blocking } = entityRemoval(scopeOf(product), 'product', E1)
+    expect(blocking.map(({ ownerText }) => ownerText)).toEqual(['Link · e_00000000', 'Link 2 · e_00000000'])
+  })
+
   it('blocks once on each item of a reference-list that names the entity', () => {
     const product = model([
       owner(E1, []),
