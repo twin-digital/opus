@@ -724,6 +724,15 @@ A call on a closed session gives `The wish session is closed.` and keeps no answ
 
 `WishSession.answer()` gives the answer of the last successful call. It gives `undefined` when the session has no answer, when the wish made a change after the call, or when the live inputs of the wish no longer pass the check (for example after a rewind that removes a tagged change). A later call replaces the answer. The answer of a session does not depend on the answer of another session.
 
+## The large fixture game
+
+The subpath `@thrashplay/wishem-agent/fixtures/large-game` exports a fixture game for bench cases and tests. It has 20 component types (`LARGE_GAME_NAMES`), 20 scripts and 20 views of 140 to 160 lines each with a sidecar each, the helpers `product/scripts/math.ts` and `product/views/format.ts` that each script and each view imports, and the input map `product/views/Hero.input.json`. Two builds give equal files.
+
+- `largeGameFiles()` and `largeGameDefinitions()` give the files and the definitions.
+- `writeLargeGame(folder)` writes the files and the generated type file of each script.
+- `largeGameCalls()` gives the 41 calls of the wish `LARGE_GAME_WISH`: 20 `readScript`, 20 `readView`, and one `writeScript` of `Trap` with `largeGameAnswer()`.
+- `largeGameHandSave(k)` gives the script `Trap` with `damage` `1000 + k` in `time/advance`.
+
 ## Use in the workbench
 
 The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, bytes, port })`). It gives the hub of the workbench construct, the byte storage of each store (`bytes`), and the folders of the views and of the product scripts:
