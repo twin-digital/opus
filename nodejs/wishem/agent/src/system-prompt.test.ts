@@ -114,13 +114,23 @@ describe('the system prompt', () => {
     expect(prompt).toMatch(/change after the call of `reply` needs a new call/)
   })
 
+  it('tells the agent to use editScript or editView for a small change, and names them in the rule of wish', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain(
+      'For a small change of a file that the state has, use `editScript` or `editView`: give only the text that changes, with enough text around it to occur one time. Use `writeScript` or `writeView` for a new file or a large change.',
+    )
+    expect(prompt).toMatch(
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit/,
+    )
+  })
+
   it('gives the rules of a wish from the panel of a component type', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toMatch(/A wish from the panel of a component type is the stored wish of that type/)
     expect(prompt).toMatch(/Call `writeScript` for that script also when the code does not change/)
     expect(prompt).toMatch(/For a type with no script, write a new script/)
     expect(prompt).toMatch(
-      /give the argument `wish` of `writeScript` for each script that you write for a type that has no stored wish of the designer/,
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit for a type that has no stored wish of the designer/,
     )
   })
 

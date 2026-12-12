@@ -56,7 +56,7 @@ A script or a view gets one prop for each name of the map. A field that the map 
 
 ## How the names are made
 
-`writeScript` and `writeView` write the sidecar with the code. Read a sidecar with `readScript` or `readView`. A write always writes a prop map: it keeps the `props` that the sidecar has, and else it writes the prop map that the check makes. A write checks the code first, and it writes nothing when the check finds a problem. This section tells you how the names in a sidecar come to be.
+`writeScript` and `writeView` write the sidecar with the code. `editScript` and `editView` write the sidecar in the same way, and write nothing when the check finds a problem. Read a sidecar with `readScript` or `readView`. A write always writes a prop map: it keeps the `props` that the sidecar has, and else it writes the prop map that the check makes. A write checks the code first, and it writes nothing when the check finds a problem. This section tells you how the names in a sidecar come to be.
 
 `checkScript` and `checkView` take a sidecar with no `props`. The check then makes the prop map from the labels of the fields of the component type, with the rule of the generator, and gives the map in the result. The check writes no file. A label that gives no usable name is a problem of the sidecar.
 
