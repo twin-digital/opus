@@ -23,7 +23,7 @@ See proposal.md "Why". The current state:
 
 - No edit of a file in the state folder (`control-ui.mjs`, `control-ui.html`, `agents-lib.mjs`, `tools.test.mjs`). See D5.
 - No change to the slot record, to `buildSlots`, or to the events.
-- No change to `lead-slot-hook.mjs`. It still loads `slotView` of `agents-lib.mjs`.
+- No change to `lead-slot-hook.mjs`. It still loads `slotView` of `agents-lib.mjs`. The follow-up issue #2130 changes it.
 - No reader of the current tool call in the repository. It stays in `agents-lib.mjs` (issue #1836 item 2).
 
 ## Decisions
@@ -38,7 +38,7 @@ See proposal.md "Why". The current state:
 
 - The groups are `implementation`, `fable`, `milestone`, and `other`, in this order.
 - The first three groups take `held`, `cap`, and `free` from `slots.kinds[kind]`. Their claims are the entries of `slots.kinds[kind].milestones`, all milestones together.
-- The group `other` has the entries of `slots.kinds.total.milestones` with the slot `none`. Its `held` is the count of its top rows. Its `cap` and `free` are `null`.
+- The group `other` has the entries of `slots.kinds.total.milestones` whose slot is `none`, null, or missing. Its `held` is the count of its top rows. Its `cap` and `free` are `null`.
 - The result also has `total: { held, cap, free }` from `slots.kinds.total`.
 - The key of a claim is its `id`. An entry with no `id` is always a top row and has no children.
 - A child is an entry whose `parent` is the `id` of another entry of the record. It goes into `children` of the row of that parent, in any group. It is not a top row. An entry whose `parent` is not an `id` of the record is a top row.
@@ -50,7 +50,7 @@ See proposal.md "Why". The current state:
 ### D3: Status and the log facts
 
 - `verdict: 'unread'` gives the status `unread`.
-- Else `factsOf(id)` gives the facts. `status` is `silent` when `now - mtimeMs > 20 * 60_000`, else `running`.
+- Else `factsOf(id)` gives the facts. `now` defaults to `Date.now()`. `lastMs` is `facts.mtimeMs`, or `null`. `status` is `silent` when `now - mtimeMs > 20 * 60_000`, else `running`.
 - An entry with no `id`, a fact with `found: false` or no `mtimeMs`, or a `factsOf` that throws, gives `running` and `lastMs: null`.
 - The default `factsOf` is `logFacts` of `claim-check.mjs`. The test gives a stub.
 
@@ -63,8 +63,10 @@ See proposal.md "Why". The current state:
 The rules of the flow permit changes only in the repository paths (R-003). The control page, `agents-lib.mjs`, and `tools.test.mjs` are in the state folder. The plan does not change them. After the merge, the owner of those files does these steps:
 
 1. `control-ui.mjs` imports `slotTab` from `flow-main/nodejs/wishem/docs/flow-scripts/slot-tab.mjs`, and `/api/agents` returns `slotTab(readSnapshot(), { nowOf })`.
-2. `agents-lib.mjs` keeps the reader of the current tool call, and loses `refsOf`, `linkAgents`, and the parent scan of `scanAgents`.
+2. `agents-lib.mjs` keeps the reader of the current tool call and the parent scan of `scanAgents`, because `lead-slot-hook.mjs` uses `slotView`. It loses `refsOf` and `linkAgents`. The follow-up issue #2130 moves `lead-slot-hook.mjs` to the slot record. The parent scan goes after that issue.
 3. The test `agents:` of `tools.test.mjs` tests the page with no description regex.
+
+`slotTab` gives open claims only. The ended list and the status `shell` stay with `agents-lib.mjs`, or the page drops them: the owner decides.
 
 The final report of the change names these steps.
 
@@ -280,12 +282,13 @@ The function is pure and idempotent. It writes nothing.
 
 - Unit tests with a hand-made snapshot (as in "Examples"): each scenario of the spec `wishem/flow/slot-tab`, the order and numbers, one row for an entry in two kinds, an entry with no `id`, an issue and a milestone that the snapshot does not know, each row of "Failure Modes".
 - A test that no agent description is read: the entries have no `description` field, and the result is complete.
-- The parity test: a temporary `work` folder with `dispatched` and `returned` events (`appendEventTo` of `work-events.mjs`): three open claims of the session `S1`, one of them older than 10 minutes with a log fact `ended: true`. Run `buildSnapshot({ dir, repoDir, fetchGithub, facts, limits })` with a stub GitHub fetch and stub facts. Then compare `slotTab(snapshot, { factsOf: facts })` with `capacity(limits, liveClaims(openClaims(dir), { facts, current: 'S1' }))` for each kind. Set `WISHEM_PROC_DIR` to an empty temporary folder, as `capacity.test.mjs` does.
+- The parity test: a temporary `work` folder with `dispatched` and `returned` events (`appendEventTo` of `work-events.mjs`): three open claims of the session `S1`, one of them older than 10 minutes with a log fact `ended: true`. Run `buildSnapshot({ dir, repoDir, fetchGithub, facts, limits: () => ({ limits: DEFAULT_LIMITS, faults: [] }) })` with a stub GitHub fetch and stub facts (`limits` of `buildSnapshot` is a loader function). Assert that `snapshot.slots.error` is null. Compute the capacity count `capacity(DEFAULT_LIMITS, liveClaims(openClaims(dir), { facts, current: 'S1' }))` before `buildSnapshot` and again after it. Assert that both counts and the `slotTab(snapshot, { factsOf: facts })` held count are 2 for the total, and compare each kind. Set `WISHEM_PROC_DIR` to an empty temporary folder, as `capacity.test.mjs` does.
 
 ## Risks / Trade-offs
 
 - [The snapshot is older than the events] → The tab can lag the dispatch check by one build. The page already starts a build when the snapshot is old. The parity is for the same events.
 - [The page stays on `agents-lib.mjs` until the state-folder edit] → The final report names the steps of D5.
+- [`reconcile.mjs` uses only `state.leadSession` as the current session, but `dispatch-check.mjs` uses `currentSession()`, which holds the drain session too] → Outside this change. The follow-up issue #2131 covers it.
 
 ## Migration Plan
 

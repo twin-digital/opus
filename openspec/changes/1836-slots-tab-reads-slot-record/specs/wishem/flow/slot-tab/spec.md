@@ -22,7 +22,7 @@ The slots tab data SHALL have four groups: the implementation slots, the Fable s
 
 ### Requirement: The rows come from the slot record only
 
-Each row SHALL take its agent id, role, slot, issue, milestone, parent, and since time from the claim of the slot record. The issue title and the milestone title SHALL come from the GitHub data of the same snapshot. The data SHALL not come from an agent description or from a scan of an agent log.
+Each row SHALL take its agent id, role, slot, issue, milestone, parent, and since time from the claim of the slot record. The issue title and the milestone title SHALL come from the GitHub data of the same snapshot. The agent id, role, slot, issue, milestone, parent, and since time SHALL not come from an agent description or from a scan of an agent log.
 
 #### Scenario: An issue that the snapshot knows
 

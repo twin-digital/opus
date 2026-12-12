@@ -19,7 +19,7 @@ The slots tab of the control page gets the issue, the milestone, and the slot of
 - The function numbers the rows of each group for display. The record stores no slot number.
 - Docs: `flow/scripts.md` describes the script.
 
-The control page (`<state>/tools/control-ui.mjs`), `agents-lib.mjs`, and `tools.test.mjs` are in the state folder, outside the repository. This change does not edit them. After the merge, the owner of those files changes the page to call `slotTab` and removes the regex and the log scan from `agents-lib.mjs`. That edit completes the Done-when items "The tab shows the milestone slot" and "The test `agents:` of `tools.test.mjs` passes with no description regex".
+The control page (`<state>/tools/control-ui.mjs`), `agents-lib.mjs`, and `tools.test.mjs` are in the state folder, outside the repository. This change does not edit them. After the merge, the owner of those files changes the page to call `slotTab` and removes the regex and the log scan from `agents-lib.mjs`. That edit completes the Done-when items "The tab shows the milestone slot" and "The test `agents:` of `tools.test.mjs` passes with no description regex". Done-when 2 is met at the function level, and on the page after step 1 of D5. Issue item 3 (remove the regex and the log scan) is complete only after the follow-up issue #2130, which moves `lead-slot-hook.mjs` to the slot record. The parent scan of `scanAgents` stays until then.
 
 ## Capabilities
 
