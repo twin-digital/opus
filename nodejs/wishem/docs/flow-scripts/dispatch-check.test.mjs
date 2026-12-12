@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, run as runScript } from './control-fixture.mjs'
-import { CAPS, argvFaults, dispatch } from './dispatch-check.mjs'
+import { CAPS, argvFaults, dispatch, fileStore } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
 import { appendEvent, writeHandOff } from './work-events.mjs'
 
@@ -21,6 +21,7 @@ const good = csv(line('2026-12-01T09:50:00Z', 99, 99), line('2026-12-01T09:59:00
 const MAIN = (state, failed = 0) => ({ state, failed, total: 10 })
 
 const make = (over = {}) => {
+  const data = new Map()
   const calls = []
   const mismatches = []
   const deps = {
@@ -32,6 +33,8 @@ const make = (over = {}) => {
     clearHandOff: () => {},
     mainHealth: () => MAIN('stable'),
     labels: () => [],
+    loadSaved: (key) => data.get(key),
+    storeSaved: (key, value) => data.set(key, value),
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
     claims: () => [],
     currentSession: () => undefined,
@@ -448,7 +451,10 @@ test('fails closed when the state of main is not readable', () => {
   const never = () => {
     throw new Error('read')
   }
-  assert.match(run(base, { mainHealth: never }).output, /^DISPATCH no: the state of main is not readable/)
+  assert.match(
+    run(base, { mainHealth: never }).output,
+    /^DISPATCH no: the state of main is not readable and none is saved/,
+  )
   assert.equal(
     run(['--delegation', '--total', '1', '--role', 'ruling', '--model', 'opus'], { mainHealth: never }).code,
     0,
@@ -536,9 +542,74 @@ test('fails closed when the labels of the issue are not readable', () => {
   }
   assert.match(
     run([...base, ...who.slice(0, 8), '--issue-number', '50'], never).output,
-    /^DISPATCH no: the labels of #50 are not readable/,
+    /^DISPATCH no: the labels of #50 are not readable and none are saved/,
   )
   assert.equal(run(['--delegation', '--total', '1', '--role', 'diagnosis', '--model', 'sonnet'], never).code, 0)
+})
+
+// Issue #2170: GitHub gives no answer.
+const down = () => {
+  throw new Error('no answer')
+}
+const memoryStore = (seed = {}) => {
+  const data = new Map(Object.entries(seed))
+  return { data, load: (key) => data.get(key), store: (key, value) => data.set(key, value) }
+}
+const saved = (store) => ({ loadSaved: store.load, storeSaved: store.store })
+const issue50 = [...base, ...who.slice(0, 8), '--issue-number', '50']
+
+test('saves the labels of an issue after a read', () => {
+  const store = memoryStore()
+  run(issue50, { ...saved(store), labels: () => ({ labels: ['x'], milestone: 3 }) })
+  assert.deepEqual(store.data.get('labels-50'), { labels: ['x'], milestone: 3 })
+})
+test('uses the saved labels when GitHub gives no answer', () => {
+  const store = memoryStore({ 'labels-50': { labels: ['x'], milestone: 3 } })
+  const result = run(issue50, { ...saved(store), labels: down })
+  assert.equal(result.code, 0)
+  assert.equal(result.milestone, 3)
+})
+test('refuses a work role when the saved labels have agent:fable', () => {
+  const store = memoryStore({ 'labels-50': { labels: ['agent:fable'] } })
+  assert.match(run(issue50, { ...saved(store), labels: down }).output, /^DISPATCH no: #50 has the label agent:fable/)
+})
+test('refuses a work role when GitHub gives no answer and no labels are saved', () => {
+  const result = run(issue50, { ...saved(memoryStore()), labels: down })
+  assert.match(result.output, /^DISPATCH no: the labels of #50 are not readable and none are saved/)
+})
+test('a failed read does not change the saved labels', () => {
+  const store = memoryStore({ 'labels-50': { labels: [] } })
+  run(issue50, { ...saved(store), labels: down })
+  assert.deepEqual(store.data.get('labels-50'), { labels: [] })
+})
+test('saves the state of main after a read', () => {
+  const store = memoryStore()
+  run(base, { ...saved(store), mainHealth: () => MAIN('broken', 3) })
+  assert.deepEqual(store.data.get('main'), MAIN('broken', 3))
+})
+test('uses the saved state of main when GitHub gives no answer', () => {
+  const stable = memoryStore({ main: MAIN('stable') })
+  assert.equal(run(base, { ...saved(stable), mainHealth: down }).code, 0)
+  const broken = memoryStore({ main: MAIN('broken', 5) })
+  const result = run([...base, ...who.slice(0, 7), '1'], { ...saved(broken), mainHealth: down })
+  assert.match(result.output, /^DISPATCH no: main is broken/)
+})
+test('refuses when GitHub gives no answer and no state of main is saved', () => {
+  const result = run(base, { ...saved(memoryStore()), mainHealth: down })
+  assert.match(result.output, /^DISPATCH no: the state of main is not readable and none is saved/)
+})
+test('the file store keeps a value by key and gives undefined for a key that is missing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dispatch-store-'))
+  try {
+    const store = fileStore(join(dir, 'nested'))
+    assert.equal(store.load('labels-1'), undefined)
+    store.store('labels-1', { labels: ['a'] })
+    assert.deepEqual(store.load('labels-1'), { labels: ['a'] })
+    writeFileSync(join(dir, 'nested', 'main.json'), 'not json')
+    assert.equal(store.load('main'), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 // Re-review findings I-a, I-b, and M-a.

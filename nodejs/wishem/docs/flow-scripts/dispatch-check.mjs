@@ -19,11 +19,14 @@
 // --role fable-slot: one of the 2 Fable slots. It needs --total, --fable-running <n>, and --issue-number <n>, and takes only an issue
 // with the label agent:fable. --issue-number is needed for each role that takes an implementer slot, for each work role (planner,
 // sublead, implementer, fixer, plan-fix, finisher) in each mode, with --near-merge, and with --issue. The work roles refuse an
-// issue with that label. The review, gate, and ruling roles do not read the labels. Labels that GitHub does not give refuse the dispatch.
+// issue with that label. The review, gate, and ruling roles do not read the labels.
+// Each answer of GitHub (the labels of an issue, the state of main) is saved in `control/last-known/` of the state folder.
+// When GitHub gives no answer, the check uses the saved value. It refuses a work role when no labels are saved for the issue,
+// and it refuses a split role when no state of main is saved.
 // The caps and the resource stops are the values of `control/limits.json` of the state folder (limits.mjs). The values of
 // DEFAULT_LIMITS apply to each value that the file does not give. A file with a value that is not valid refuses the dispatch. The line then tells the lead agent to send a `request` mail to the concierge.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statfsSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statfsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { capacity, currentSession, liveClaims, openClaims } from './capacity.mjs'
 import { isMain } from './main-guard.mjs'
@@ -70,6 +73,23 @@ const logReasons = (csv, now, stops) => {
   return reasons
 }
 
+/** Returns a store of the last known answers of GitHub: one JSON file for each key in `dir`. A file that is missing or not valid gives `undefined`. */
+export const fileStore = (dir) => ({
+  load: (key) => {
+    try {
+      return JSON.parse(readFileSync(join(dir, `${key}.json`), 'utf8'))
+    } catch {
+      return undefined
+    }
+  },
+  store: (key, value) => {
+    mkdirSync(dir, { recursive: true })
+    const temp = join(dir, `${key}.${process.pid}.tmp`)
+    writeFileSync(temp, JSON.stringify(value))
+    renameSync(temp, join(dir, `${key}.json`))
+  },
+})
+
 // The time limit of the label read. It is less than the time limit of the dispatch hook (10 s).
 const LABELS_TIMEOUT_MS = 5000
 
@@ -101,6 +121,8 @@ const defaults = () => ({
     mkdirSync(join(STATE_DIR, 'control'), { recursive: true })
     appendFileSync(join(STATE_DIR, 'control', 'count-mismatch.log'), text)
   },
+  loadSaved: (key) => fileStore(join(STATE_DIR, 'control', 'last-known')).load(key),
+  storeSaved: (key, value) => fileStore(join(STATE_DIR, 'control', 'last-known')).store(key, value),
   labels: (issue) =>
     JSON.parse(
       execGh(
@@ -124,13 +146,29 @@ const defaults = () => ({
 const USAGE = `usage: node dispatch-check.mjs [--agent <agent>] --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --near-merge | --stability-running <n> --stability-ready <n>] [--fable-running <n>] [--issue-number <n>] [--issue <issue> --row "<row>"]
 roles: ${Object.keys(ROLE_MODELS).join(', ')}`
 
+// A fault of the save does not change the answer.
+const save = (deps, key, value) => {
+  try {
+    deps.storeSaved(key, value)
+  } catch {}
+}
+const lastKnown = (deps, key) => {
+  try {
+    return deps.loadSaved(key)
+  } catch {
+    return undefined
+  }
+}
+
 /** Returns the reasons of the slot split. `split` is `{ planner, implementers, running, ready, cap }`. */
 const splitReasons = (deps, { planner, implementers, running, ready, cap }) => {
   let health
   try {
     health = deps.mainHealth()
+    save(deps, 'main', health)
   } catch {
-    return ['the state of main is not readable']
+    health = lastKnown(deps, 'main')
+    if (health === undefined) return ['the state of main is not readable and none is saved']
   }
   const { reserved } = slotRule(health.state, cap)
   const open = Math.max(0, Math.min(reserved, running + ready) - running)
@@ -332,14 +370,27 @@ export const dispatch = (argv, overrides = {}) => {
   let milestone
   if (issueNumber !== undefined && (fableSlot || WORK_ROLES.has(role))) {
     try {
-      const got = deps.labels(issueNumber)
-      if (!Array.isArray(got) && Number.isInteger(got.milestone)) milestone = got.milestone
-      const labelled = (Array.isArray(got) ? got : got.labels).includes(FABLE_LABEL)
-      if (labelled && !fableSlot) {
-        reasons.push(`#${issueNumber} has the label ${FABLE_LABEL}: only a Fable slot (--role ${FABLE_ROLE}) takes it`)
+      let got
+      try {
+        got = deps.labels(issueNumber)
+        if (!(Array.isArray(got) || Array.isArray(got.labels))) throw new Error('labels not valid')
+        save(deps, `labels-${issueNumber}`, got)
+      } catch {
+        got = lastKnown(deps, `labels-${issueNumber}`)
       }
-      if (!labelled && fableSlot) {
-        reasons.push(`#${issueNumber} has no label ${FABLE_LABEL}: a Fable slot takes only such an issue`)
+      if (got === undefined) {
+        reasons.push(`the labels of #${issueNumber} are not readable and none are saved`)
+      } else {
+        if (!Array.isArray(got) && Number.isInteger(got.milestone)) milestone = got.milestone
+        const labelled = (Array.isArray(got) ? got : got.labels).includes(FABLE_LABEL)
+        if (labelled && !fableSlot) {
+          reasons.push(
+            `#${issueNumber} has the label ${FABLE_LABEL}: only a Fable slot (--role ${FABLE_ROLE}) takes it`,
+          )
+        }
+        if (!labelled && fableSlot) {
+          reasons.push(`#${issueNumber} has no label ${FABLE_LABEL}: a Fable slot takes only such an issue`)
+        }
       }
     } catch {
       reasons.push(`the labels of #${issueNumber} are not readable`)
