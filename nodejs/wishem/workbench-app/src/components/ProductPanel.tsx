@@ -19,10 +19,20 @@ import type {
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
+import { acceptsMediaType } from '@thrashplay/wishem-core'
+import { IMPORT_TYPES } from '../tools/import-type.js'
 import { newId, type IdPrefix } from '../tools/new-id.js'
 import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
-import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
+import {
+  assetImageField,
+  assetImageHash,
+  assetItems,
+  assetLabel,
+  assetUses,
+  pathsOf,
+  type AssetFilesByStore,
+} from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityTerms } from './list-filter.js'
@@ -109,6 +119,10 @@ export interface ProductPanelProps {
   onChange?: (change: ProductChange) => Promise<ChangeOutcome>
   onClear?: (change: ClearFieldPayload) => Promise<ChangeOutcome>
   /**
+   * Replaces the image of the asset. With no value, `Replace image` is disabled.
+   */
+  onReplaceImage?: (asset: Id, file: File) => Promise<ChangeOutcome>
+  /**
    * The fault of a script: its entity and component, and the text for the callout.
    */
   fault?: { entity: Id; component: Id; text: string }
@@ -178,6 +192,7 @@ export const ProductPanel = ({
   assetEntry,
   onChange,
   onClear,
+  onReplaceImage,
   fault,
   waiting = [],
   onOpenType,
@@ -251,6 +266,7 @@ export const ProductPanel = ({
       components: inspectedComponents(owner),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
   const hash = asset && assetImageHash(asset, model.definitions)
+  const imageField = asset && assetImageField(asset, model.definitions)
 
   const store = scope[0]?.store ?? 'product'
   const ownerId = owner?.id
@@ -522,6 +538,8 @@ export const ProductPanel = ({
             bytesUrl,
             entry: assetEntry,
             uses: assetUses(model).get(asset.id) ?? 0,
+            onReplace: onReplaceImage && imageField && ((file) => onReplaceImage(asset.id, file)),
+            accept: imageField && IMPORT_TYPES.filter((type) => acceptsMediaType(imageField.accept, type)),
           }
         }
         fault={fault && { component: fault.component, text: fault.text }}

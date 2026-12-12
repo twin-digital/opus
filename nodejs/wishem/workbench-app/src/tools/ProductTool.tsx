@@ -20,7 +20,8 @@ import {
 } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
-import { assetImageHash } from '../components/assets.js'
+import { replaceImage } from './replace-image.js'
+import { assetImageField, assetImageHash } from '../components/assets.js'
 import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
@@ -310,6 +311,23 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
             const outcome = await sendInput(input, { type: `${store}/${change.operation}`, payload: change.payload })
             return toChange(outcome, subjectOf(change.operation))
           })
+        }
+        onReplaceImage={
+          input && source === 'product' ?
+            async (id, file) => {
+              const target = product.assets.find((candidate) => candidate.id === id)
+              const field = target && assetImageField(target, product.definitions)
+              if (!field) {
+                return { saved: false, reason: 'The asset has no image field.' }
+              }
+              return replaceImage(file, field, async (change) =>
+                toChange(
+                  await sendInput(input, { type: `product/${change.operation}`, payload: change.payload }),
+                  'the image',
+                ),
+              )
+            }
+          : undefined
         }
         onClear={
           input &&

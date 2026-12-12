@@ -1,6 +1,15 @@
 import type { Asset, ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { assetImageHash, assetItems, assetLabel, assetText, assetUses, byteEntryOf, headerFacts } from './assets.js'
+import {
+  assetImageField,
+  assetImageHash,
+  assetItems,
+  assetLabel,
+  assetText,
+  assetUses,
+  byteEntryOf,
+  headerFacts,
+} from './assets.js'
 
 const HASH_A = `sha256-${'a'.repeat(64)}`
 const HASH_B = `sha256-${'b'.repeat(64)}`
@@ -239,6 +248,57 @@ describe('assetImageHash', () => {
   it('gives no hash with no component and for a component of an unknown type', () => {
     expect(assetImageHash(asset('a_1'), definitions)).toBeUndefined()
     expect(assetImageHash(holder(['ct_unknown', PICTURE, HASH_A]), definitions)).toBeUndefined()
+  })
+})
+
+describe('assetImageField', () => {
+  const TWO = 'ct_two'
+  const LEFT = 'fld_left'
+  const RIGHT = 'fld_right'
+  const twoFields: ComponentTypeDefinition[] = [
+    {
+      id: TWO,
+      label: 'Two',
+      fields: [
+        { id: LEFT, label: 'left', type: 'bytes', accept: ['image/png'] },
+        { id: RIGHT, label: 'right', type: 'bytes', accept: ['image/jpeg', 'image/png'] },
+      ],
+    },
+  ]
+  const two = (fields: Record<string, string>) => asset('a_1', [{ id: 'c_two', type: TWO, enabled: true, fields }])
+
+  it('gives the field of the hash that the header shows', () => {
+    expect(assetImageField(two({ [RIGHT]: HASH_A }), twoFields)).toEqual({
+      component: 'c_two',
+      field: RIGHT,
+      accept: ['image/jpeg', 'image/png'],
+    })
+  })
+
+  it('gives the second field when the first has no value and the second has a hash', () => {
+    expect(assetImageField(two({ [RIGHT]: HASH_B }), twoFields)?.field).toBe(RIGHT)
+  })
+
+  it('gives the first image field with no hash', () => {
+    expect(assetImageField(two({}), twoFields)).toEqual({ component: 'c_two', field: LEFT, accept: ['image/png'] })
+  })
+
+  it('gives the field of the first hash of two components', () => {
+    const value = asset('a_1', [
+      { id: 'c_0', type: IMAGE, enabled: true, fields: {} },
+      { id: 'c_1', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } },
+    ])
+    expect(assetImageField(value, definitions)?.component).toBe('c_1')
+  })
+
+  it('gives nothing for an asset with no image field', () => {
+    expect(assetImageField(asset('a_1'), definitions)).toBeUndefined()
+    expect(
+      assetImageField(
+        asset('a_1', [{ id: 'c_s', type: SOUND, enabled: true, fields: { [SAMPLE]: HASH_A } }]),
+        definitions,
+      ),
+    ).toBeUndefined()
   })
 })
 

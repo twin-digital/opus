@@ -1,5 +1,6 @@
 import { DropOverlay } from '../../../components/DropOverlay.js'
 import { ImportControls, type ImportControlsProps, type ImportResult } from '../../../components/ImportControls.js'
+import { AssetHeader } from '../../../components/AssetHeader.js'
 import { AssetList } from '../../../components/AssetList.js'
 import { AssetNameForm } from '../../../components/AssetNameForm.js'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
@@ -115,6 +116,13 @@ const ForcedOption = ({ id, children }: { id: string | undefined; children: Reac
  * The thumbnail in each state and in the size `large`, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
  * The loading state is the thumbnail that holds its first state (`held`): an empty square with an image that is not visible.
  */
+const headerProps = {
+  hash: RING_HASH,
+  bytesUrl: specimenBytesUrl,
+  entry: { mediaType: 'image/png', size: 70, width: 2, height: 2 },
+  uses: 1,
+}
+
 export const AssetSpecimens = () => (
   <>
     <Specimen label='Thumbnail'>
@@ -224,6 +232,23 @@ export const AssetSpecimens = () => (
           onSetComponentEnabled={keep}
         />
       </div>
+    </Specimen>
+    <Specimen label='Asset header, Replace image'>
+      <AssetHeader {...headerProps} onReplace={keep} accept={['image/png']} />
+    </Specimen>
+    <Specimen label='Asset header, Replace image, loading'>
+      <AssetHeader {...headerProps} onReplace={keep} accept={['image/png']} initial={{ phase: 'uploading' }} />
+    </Specimen>
+    <Specimen label='Asset header, Replace image, disabled'>
+      <AssetHeader {...headerProps} />
+    </Specimen>
+    <Specimen label='Asset header, Replace image, refused'>
+      <AssetHeader
+        {...headerProps}
+        onReplace={keep}
+        accept={['image/png']}
+        initial={{ error: 'The field accepts only image/png files.' }}
+      />
     </Specimen>
     <Specimen label='Inspector, an asset, no image'>
       <EntityInspector

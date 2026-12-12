@@ -554,4 +554,90 @@ describe('ProductTool, the selection of an asset', () => {
       )
     })
   })
+
+  describe('Replace image', () => {
+    const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]
+    const GIF_BYTES = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0, 0, 0, 0, 0]
+    const fetchMock = vi.fn<typeof fetch>()
+    const replaceButton = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        (button) => button.textContent === 'Replace image',
+      )
+    const pick = async (bytes: number[], name: string) => {
+      const picker = container.querySelector<HTMLInputElement>('input[data-replace-picker]')
+      Object.defineProperty(picker, 'files', { value: [new File([new Uint8Array(bytes)], name)], configurable: true })
+      await act(async () => {
+        picker?.dispatchEvent(new Event('change', { bubbles: true }))
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+
+    beforeEach(() => {
+      fetchMock.mockReset()
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ hash: H3 }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+        ),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('uploads the file and sends one product/set-field with the hash on the image field', async () => {
+      const { hub, output, input } = setup({ [H3]: RING })
+      draw(output, input)
+      pressElement(options()[1])
+      expect(replaceButton()?.disabled).toBe(false)
+      await pick(PNG_BYTES, 'gold.png')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: 'product/set-field',
+        source: 'screen-input',
+        payload: { component: `c_${ASSET_2.slice(2)}`, field: IMAGE_BYTES_FIELD, value: H3 },
+      })
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('shows the alert of a file that is not an image, and sends nothing', async () => {
+      const { hub, output, input } = setup()
+      draw(output, input)
+      pressElement(options()[1])
+      await pick(GIF_BYTES, 'gold.gif')
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(hub.record()).toHaveLength(0)
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The image is not replaced. The file is not a PNG, JPEG, or WebP image.',
+      )
+    })
+
+    it('shows the alert of a refused set-field', async () => {
+      const { output } = setup()
+      const submit = vi.fn(() => Promise.resolve({ ok: false, reason: 'unknown-type' }))
+      draw(output, { submit } as unknown as Port)
+      pressElement(options()[1])
+      await pick(PNG_BYTES, 'gold.png')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(submit).toHaveBeenCalledTimes(1)
+      expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/^The image is not replaced\. \S/)
+    })
+
+    it('is disabled for the model Workbench (tools)', () => {
+      const { output, input } = setup()
+      draw(output, input)
+      choose('Workbench (tools)')
+      pressElement(options()[0])
+      expect(replaceButton()?.disabled).toBe(true)
+    })
+
+    it('is disabled with no input port', () => {
+      const { output } = setup()
+      draw(output, undefined)
+      pressElement(options()[1])
+      expect(replaceButton()?.disabled).toBe(true)
+    })
+  })
 })

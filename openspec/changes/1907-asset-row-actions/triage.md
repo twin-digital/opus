@@ -4,3 +4,6 @@ T2-M1 | M | JSDoc line over 120 characters in RemoveCheck | deferred | follow-up
 T2-M2 | M | Delete on unselected row without onSelectAsset does nothing | deferred | follow-up: logged in minor log
 T3-I1 | I | specimen test written after code, never seen failing | fixed | six breaks shown failing, re-review clean
 T3-M1 | M | no test of asset-list and image-list names after rename | deferred | follow-up: logged in minor log
+T4-M1 | M | open() clears alert and clicks picker during upload | deferred | follow-up: logged in minor log
+T4-M2 | M | pick() test waits with setTimeout 0 | deferred | follow-up: logged in minor log
+T4-M3 | M | no test of the no image field branch in ProductTool | deferred | follow-up: logged in minor log

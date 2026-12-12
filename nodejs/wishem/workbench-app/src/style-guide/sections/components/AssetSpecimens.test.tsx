@@ -34,3 +34,38 @@ describe('the specimens of the name form of an asset', () => {
     )
   })
 })
+
+describe('the specimens of Replace image', () => {
+  const view = useRender()
+  const specimen = (name: string) =>
+    Array.from(view.container.querySelectorAll<HTMLElement>('section[aria-label]')).find(
+      (section) => section.getAttribute('aria-label') === name,
+    ) as HTMLElement
+  const button = (name: string) =>
+    Array.from(specimen(name).querySelectorAll<HTMLButtonElement>('button')).find(
+      (candidate) => candidate.textContent === 'Replace image',
+    )
+
+  it('shows Replace image enabled', () => {
+    view.draw(<AssetSpecimens />)
+    expect(button('Asset header, Replace image')?.disabled).toBe(false)
+    expect(button('Asset header, Replace image')?.getAttribute('aria-busy')).toBeNull()
+  })
+
+  it('shows Replace image while it uploads', () => {
+    view.draw(<AssetSpecimens />)
+    expect(button('Asset header, Replace image, loading')?.getAttribute('aria-busy')).toBe('true')
+  })
+
+  it('shows Replace image disabled', () => {
+    view.draw(<AssetSpecimens />)
+    expect(button('Asset header, Replace image, disabled')?.disabled).toBe(true)
+  })
+
+  it('shows the alert of a refusal', () => {
+    view.draw(<AssetSpecimens />)
+    expect(specimen('Asset header, Replace image, refused').querySelector('[role="alert"]')?.textContent).toBe(
+      'The image is not replaced. The field accepts only image/png files.',
+    )
+  })
+})

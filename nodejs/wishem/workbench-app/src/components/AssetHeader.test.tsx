@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChangeOutcome } from './FieldRow.js'
 import { AssetHeader, type AssetHeaderProps } from './AssetHeader.js'
 
 const HASH = `sha256-${'1'.repeat(64)}`
@@ -84,5 +85,108 @@ describe('AssetHeader', () => {
     draw({ entry: undefined })
     draw()
     expect(values()).toEqual(['image/png', '2 × 2 px', '1 use'])
+  })
+
+  describe('Replace image', () => {
+    const button = () => container.querySelector<HTMLButtonElement>('button')
+    const picker = () => container.querySelector<HTMLInputElement>('input[data-replace-picker]')
+    const png = new File([new Uint8Array([1])], 'gold.png', { type: 'image/png' })
+    const choose = async (file: File) => {
+      const input = picker()
+      if (!input) {
+        throw new Error('no picker')
+      }
+      Object.defineProperty(input, 'files', { value: [file], configurable: true })
+      await act(async () => {
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+        await Promise.resolve()
+      })
+    }
+    const press = () => {
+      act(() => {
+        button()?.click()
+      })
+    }
+    const alert = () => container.querySelector('[role="alert"]')?.textContent
+
+    it('has the accessible name Replace image and a hidden picker with the accept', () => {
+      draw({ onReplace: () => Promise.resolve({ saved: true }), accept: ['image/png', 'image/webp'] })
+      expect(button()?.textContent).toBe('Replace image')
+      expect(button()?.disabled).toBe(false)
+      expect(picker()?.accept).toBe('image/png,image/webp')
+      expect(picker()?.hidden).toBe(true)
+      expect(picker()?.multiple).toBe(false)
+    })
+
+    it('opens the picker when the button is pressed, and by pickerRef', () => {
+      let open: (() => void) | undefined
+      draw({
+        onReplace: () => Promise.resolve({ saved: true }),
+        accept: ['image/png'],
+        pickerRef: (value) => {
+          open = value ?? undefined
+        },
+      })
+      const click = vi.spyOn(picker() as HTMLInputElement, 'click')
+      press()
+      expect(click).toHaveBeenCalledTimes(1)
+      act(() => {
+        open?.()
+      })
+      expect(click).toHaveBeenCalledTimes(2)
+    })
+
+    it('is disabled with no onReplace or no accept', () => {
+      draw({ accept: ['image/png'] })
+      expect(button()?.disabled).toBe(true)
+      draw({ onReplace: () => Promise.resolve({ saved: true }), accept: undefined })
+      expect(button()?.disabled).toBe(true)
+    })
+
+    it('sends the file and shows the loading state while it waits, and a second file does nothing', async () => {
+      let finish: (outcome: ChangeOutcome) => void = () => undefined
+      const onReplace = vi.fn(() => new Promise<ChangeOutcome>((resolve) => (finish = resolve)))
+      draw({ onReplace, accept: ['image/png'] })
+      await choose(png)
+      expect(onReplace).toHaveBeenCalledWith(png)
+      expect(button()?.getAttribute('aria-busy')).toBe('true')
+      await choose(png)
+      expect(onReplace).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        finish({ saved: true })
+        await Promise.resolve()
+      })
+      expect(button()?.getAttribute('aria-busy')).toBeNull()
+      expect(alert()).toBeUndefined()
+    })
+
+    it('shows the alert after a refusal, and the next press clears it', async () => {
+      draw({ onReplace: () => Promise.resolve({ saved: false, reason: 'The file is empty.' }), accept: ['image/png'] })
+      await choose(png)
+      expect(alert()).toBe('The image is not replaced. The file is empty.')
+      press()
+      expect(alert()).toBeUndefined()
+    })
+
+    it('shows the alert of a rejected promise', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      draw({ onReplace: () => Promise.reject(new Error('x')), accept: ['image/png'] })
+      await choose(png)
+      expect(alert()).toBe('The image is not replaced. The workbench failed to apply the change.')
+    })
+
+    it('shows the first state uploading', () => {
+      draw({
+        onReplace: () => Promise.resolve({ saved: true }),
+        accept: ['image/png'],
+        initial: { phase: 'uploading' },
+      })
+      expect(button()?.getAttribute('aria-busy')).toBe('true')
+    })
+
+    it('shows the first state with a refusal', () => {
+      draw({ initial: { error: 'The file is empty.' } })
+      expect(alert()).toBe('The image is not replaced. The file is empty.')
+    })
   })
 })

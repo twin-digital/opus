@@ -2143,6 +2143,95 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('Replace image', () => {
+    const IMAGE = 'ct_image'
+    const PIC = 'fld_pic'
+    const HERO = 'a_5f0e1d2c-0001'
+    const BARE = 'a_6a0e1d2c-0002'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const modelOf = (accept: string[]): Model => ({
+      definitions: [{ id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept }] }],
+      entities: [],
+      assets: [
+        { id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] },
+        { id: BARE, enabled: true, components: [] },
+      ],
+    })
+    const drawR = (props: Partial<ProductPanelProps> = {}, accept = ['image/*']) => {
+      const assets = modelOf(accept)
+      draw({
+        model: assets,
+        scope: [{ store: 'product', model: assets }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        ...props,
+      })
+    }
+    const replace = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        (button) => button.textContent === 'Replace image',
+      )
+    const picker = () => container.querySelector<HTMLInputElement>('input[data-replace-picker]')
+    const choose = async (file: File) => {
+      Object.defineProperty(picker(), 'files', { value: [file], configurable: true })
+      await act(async () => {
+        picker()?.dispatchEvent(new Event('change', { bubbles: true }))
+        await Promise.resolve()
+      })
+    }
+    const gold = new File([new Uint8Array([1])], 'gold.png')
+
+    it('is enabled with onReplaceImage, and the picker accepts the types of the field', () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: true }) })
+      expect(replace()?.disabled).toBe(false)
+      expect(picker()?.accept).toBe('image/png,image/jpeg,image/webp')
+    })
+
+    it('limits the accept of the picker to the types that the field accepts', () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: true }) }, ['image/png'])
+      expect(picker()?.accept).toBe('image/png')
+    })
+
+    it('is disabled with no onReplaceImage', () => {
+      drawR()
+      expect(replace()?.disabled).toBe(true)
+    })
+
+    it('is disabled for an asset with no image field', () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: true }), selectedAsset: BARE })
+      expect(replace()?.disabled).toBe(true)
+    })
+
+    it('gives the asset and the file to onReplaceImage and shows the loading state', async () => {
+      let done: (outcome: { saved: true }) => void = () => undefined
+      const onReplaceImage = vi.fn(
+        () =>
+          new Promise<{ saved: true }>((resolve) => {
+            done = resolve
+          }),
+      )
+      drawR({ onReplaceImage })
+      await choose(gold)
+      expect(onReplaceImage).toHaveBeenCalledExactlyOnceWith(HERO, gold)
+      expect(replace()?.getAttribute('aria-busy')).toBe('true')
+      await act(async () => {
+        done({ saved: true })
+        await Promise.resolve()
+      })
+      expect(replace()?.getAttribute('aria-busy')).toBeNull()
+    })
+
+    it('shows the alert of a refusal, and the next press clears it', async () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: false, reason: 'The file is empty.' }) })
+      await choose(gold)
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The image is not replaced. The file is empty.',
+      )
+      pressElement(replace() as Element)
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+  })
+
   describe('the rename of an asset', () => {
     const SPRITE = 'fld_sprite'
     const PIC = 'fld_pic'
