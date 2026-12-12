@@ -256,6 +256,8 @@ await checker.close()
 
 The check runs in a child process that the checker starts at the first check. The main thread of the process owns the IPC, the time limit, and a worker thread. The worker thread makes the check with TypeScript. The process stays for the next check and ends after `idleMs` with no check. It also ends at `close()` and when the parent process ends. The process has no permission to write, to start a process, or (Node.js 26) to use the network. It has an empty environment. Its working folder is the root of the file system.
 
+`checkHelper(kind, file, code, files)` checks a helper file `file` of `files.folder`. It has no sidecar. It applies the rules of the code file that fit a helper file, with the same `files` and the same limits as `checkCode`, and gives a `CodeCheck`. `writeHelper` uses it.
+
 A limit or a fault rejects with a `CodeCheckError`. Its `reason` is one of these:
 
 | Reason   | Cause                                                                                                                                                                                                                              |
@@ -419,6 +421,27 @@ An edit sends no input, and gives an error result, in three more cases:
 - The `old` of edit `n` occurs more than one time: `Edit <n>: the text of old occurs more than one time in the code of the script <name>, so the script <name> was not written. Give more text around it.`
 
 An edit is not idempotent: a second call with the same edits finds no `old` when `new` does not hold it.
+
+## The helper tools
+
+A helper file is a file of the scripts folder or of the views folder that is no code file or sidecar of a script or a view, for example `rules.ts`. The tools of a helper file take `target`, `folder` (`scripts` or `views`), and `file`.
+
+- `query` gives `helpers` (`scripts` and `views`): each helper file with `file` and `importedBy`, the files of the folder that import it directly.
+- `readHelper` gives `file`, `code`, `changedBy`, and `warnings`. A hand edit gives the warning `The helper file <file> has a hand edit (input <seq>). Keep each hand edit that the wish does not change.` A file that is the code file of a script or a view gives the name of `readScript` or `readView`. A file that is not a helper file gives the list of the helper files. The tool has `readOnlyHint: true`.
+- `writeHelper` takes `code` in addition. `file` is `<name>.ts` in the scripts folder, or `<name>.ts` or `<name>.tsx` in the views folder, with a name that matches `^[A-Za-z][A-Za-z0-9]*$`. The tool has no sidecar and no stored wish. It refuses with the texts of `writeScript` (`the helper file <file>` in place of `the script <name>`) for a missing product or folder, a folder that is only read, a name that differs only in case from a file of the folder, and a file on the disk that is not in the state. The code file of a script or a view gives `The file <file> is the code file of the script <name>, so the helper file was not written. Use writeScript.` (`view` and `writeView` for a view).
+
+`writeHelper` runs these checks one after another: `checkHelper` for the new code, and then `checkCode` for each script and each view of the folder that imports the file directly or through other helper files, with the new code in `texts` in place of the state text. Each importer keeps its own code and sidecar of the state. The problems of the checks are one list, and a problem with the same file, line, column, code, and message shows one time. With a problem, the result is `The check found problems, so the helper file <file> was not written.` with one line for each problem, and no input. A check limit gives the text of the `CodeCheckError`.
+
+With no problem, one `set-files` input holds only `<folder>/<file>`. Code that equals the state gives `unchanged: true` and no input. When a person changes the file between the read of the state and the input, the tool sends no input and gives `The helper file <file> changed while the check ran, so it was not written. Read it again, and keep each hand edit.` A person that changes an importer during the checks does not stop the write.
+
+```json
+{
+  "target": "product",
+  "folder": "scripts",
+  "file": "rules.ts",
+  "code": "export const overlaps = (a: number, b: number): boolean => a === b\n"
+}
+```
 
 ## The input map tools
 

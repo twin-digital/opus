@@ -43,6 +43,12 @@ export const readHelperSchema = z.object({
 
 export type ReadHelperArgs = z.infer<typeof readHelperSchema>
 
+export const writeHelperSchema = readHelperSchema.extend({
+  code: z.string().describe('The new code of the helper file.'),
+})
+
+export type WriteHelperArgs = z.infer<typeof writeHelperSchema>
+
 const sidecarSchema = z
   .object({
     componentType: z.string().describe('The ID of the component type of the code.'),

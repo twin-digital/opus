@@ -63,6 +63,7 @@ describe('tools/list', () => {
         'editScript',
         'editView',
         'readHelper',
+        'writeHelper',
         'readInputMap',
         'checkInputMap',
         'writeInputMap',
@@ -108,7 +109,7 @@ describe('tools/list', () => {
             'reply',
           ].includes(tool.name)
         const removes = tool.name.startsWith('remove')
-        const writes = ['writeScript', 'writeView', 'writeInputMap']
+        const writes = ['writeScript', 'writeView', 'writeHelper', 'writeInputMap']
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(

@@ -38,6 +38,7 @@ import {
   readScriptSchema,
   readViewSchema,
   readHelperSchema,
+  writeHelperSchema,
   removeAssetSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
@@ -62,6 +63,7 @@ import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import { readHelper } from './tools/read-helper.js'
+import { writeHelper } from './tools/write-helper.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
@@ -163,6 +165,14 @@ const TOOLS = [
     schema: readHelperSchema,
     run: readHelper,
     readOnly: true,
+  }),
+  defineTool({
+    name: 'writeHelper',
+    description:
+      'Writes a helper file of the scripts folder (<name>.ts) or of the views folder (<name>.ts or <name>.tsx) of the workbench or of the product, after a check. The check covers the helper file and each script and view that imports it, with the new code. It writes nothing when a check finds a problem. Give the target, the folder, the file, and the whole code. A helper file has no sidecar. Use writeScript or writeView for the code file of a script or a view.',
+    schema: writeHelperSchema,
+    run: writeHelper,
+    idempotent: true,
   }),
   defineTool({
     name: 'readInputMap',

@@ -4,10 +4,20 @@ import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
 import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
 import type { StoredWish } from '@thrashplay/wishem-scripts'
 import { checkSizes, CodeCheckError } from '../check/checker.js'
-import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
+import type { CodeCheck, CodeKind } from '../check/checker.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
-import { codeEntryExists, FolderError, isCodeName } from './folders.js'
+import {
+  caseOther,
+  caseRefusal,
+  diskEntryRefusal,
+  nameOf,
+  noCodePartRefusal,
+  problemsResult,
+  readOnlyRefusal,
+  refusal,
+} from './code-refusals.js'
+import { FolderError, isCodeName } from './folders.js'
 import type { EditScriptArgs, EditViewArgs, WriteScriptArgs, WriteViewArgs } from './schemas.js'
 import { storedWishOf } from './stored-wish.js'
 import type { StoredWishChoice } from './stored-wish.js'
@@ -80,33 +90,6 @@ const codeOf = (
     }
   }
   return applyEdits(state, source.edits, kind, name)
-}
-
-const NAME_SUFFIXES = ['.script.json', '.view.json', '.tsx', '.ts']
-
-const problemLine = ({ file, line, column, code, message }: CodeProblem): string => {
-  const place = `${file}${line === undefined ? '' : `:${String(line)}`}${column === undefined ? '' : `:${String(column)}`}`
-  return `- ${place}${code === undefined ? ':' : ` ${code}:`} ${message}`
-}
-
-const refusal = (text: string): ToolResult => ({ ok: false, text })
-
-const problemsResult = (kind: CodeKind, name: string, check: CodeCheck): ToolResult => ({
-  ok: false,
-  text: [
-    `The check found problems, so the ${kind} ${name} was not written.`,
-    ...check.problems.map(problemLine),
-    ...(check.more > 0 ? [`- ${String(check.more)} more problems`] : []),
-  ].join('\n'),
-  value: { ok: false, passes: false, problems: check.problems, more: check.more, warnings: check.warnings },
-})
-
-/**
- * The name of a script or a view that a file name of a code part has.
- */
-const nameOf = (file: string): string => {
-  const suffix = NAME_SUFFIXES.find((entry) => file.endsWith(entry))
-  return suffix === undefined ? file : file.slice(0, -suffix.length)
 }
 
 /**
@@ -206,15 +189,12 @@ const write = async (
     return refusal(`The ${target} has no ${role} folder.`)
   }
   if (resolved.folders?.readOnly?.includes(role) === true) {
-    const reason = target === 'workbench' && role === 'views' ? ' (the views of the installed workbench)' : ''
-    return refusal(
-      `The ${role} folder of the ${target} is only read${reason}, so the ${kind.kind} ${name} was not written.`,
-    )
+    return readOnlyRefusal(target, role, `${kind.kind} ${name}`)
   }
   const partId = context.codeParts[target]
   const first = context.port.read()[partId] as CodePart | undefined
   if (first === undefined) {
-    return refusal(`The ${target} has no code part, so the ${kind.kind} ${name} was not written.`)
+    return noCodePartRefusal(target, `${kind.kind} ${name}`)
   }
 
   const codeFile = `${name}${kind.codeSuffix}`
@@ -224,23 +204,22 @@ const write = async (
   const texts = codeTexts(first, role)
 
   for (const file of [codeFile, sidecarFile]) {
-    const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
+    const other = caseOther(texts, file)
     if (other !== undefined) {
-      return refusal(
-        `The name ${name} differs only in case from the ${kind.kind} ${nameOf(other)}. Use the name ${nameOf(other)}, or a different name.`,
-      )
+      return caseRefusal(name, `${kind.kind} ${nameOf(other)}`, nameOf(other))
     }
   }
-  for (const file of [codeFile, sidecarFile]) {
-    if (Object.hasOwn(texts, file)) {
-      continue
-    }
-    const exists = await codeEntryExists(folder, file)
-    if (exists) {
-      return refusal(
-        `The file ${role}/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the ${kind.kind} ${name} was not written. Remove or rename the file, and write the ${kind.kind} again.`,
-      )
-    }
+  const onDisk = await diskEntryRefusal(
+    folder,
+    role,
+    target,
+    [codeFile, sidecarFile],
+    texts,
+    `${kind.kind} ${name}`,
+    kind.kind,
+  )
+  if (onDisk !== undefined) {
+    return onDisk
   }
   if (!Object.hasOwn(texts, sidecarFile)) {
     const helper = ['.ts', '.tsx'].map((suffix) => `${name}${suffix}`).find((file) => Object.hasOwn(texts, file))
