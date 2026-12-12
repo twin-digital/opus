@@ -1,0 +1,194 @@
+// Usage: node --test refresh-flow-main.test.mjs
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, beforeEach, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { refreshFlowMain } from './refresh-flow-main.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const script = join(here, 'refresh-flow-main.mjs')
+const SCRIPTS = 'nodejs/wishem/docs/flow-scripts'
+const AGENTS = 'nodejs/wishem/docs/flow/agents'
+const T = { timeout: 60000 }
+const temps = []
+after(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true })
+})
+
+const tmp = (prefix) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
+  temps.push(dir)
+  return dir
+}
+const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' }
+const git = (cwd, ...args) =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+    cwd,
+    env,
+    encoding: 'utf8',
+    timeout: 30000,
+  }).trim()
+const put = (root, rel, text) => {
+  mkdirSync(dirname(join(root, rel)), { recursive: true })
+  writeFileSync(join(root, rel), text)
+}
+const commit = (clone, files, message) => {
+  for (const [rel, text] of Object.entries(files)) put(clone, rel, text)
+  git(clone, 'add', '-A')
+  git(clone, 'commit', '-q', '-m', message)
+  git(clone, 'push', '-q', 'origin', 'HEAD:main')
+}
+
+const OK_AGENTS = 'process.exit(0)\n'
+const BAD_AGENTS = 'console.error("agents broken")\nprocess.exit(1)\n'
+
+let clone
+let state
+beforeEach(() => {
+  const root = tmp('refresh-flow-main-')
+  const origin = join(root, 'origin.git')
+  clone = join(root, 'clone')
+  state = join(root, 'state')
+  mkdirSync(state)
+  git(root, 'init', '-q', '--bare', '-b', 'main', origin)
+  git(root, 'clone', '-q', origin, clone)
+  git(clone, 'checkout', '-q', '-b', 'main')
+  commit(clone, { [`${SCRIPTS}/agents.mjs`]: OK_AGENTS, [`${AGENTS}/lead.md`]: 'v1\n', 'other.txt': 'x\n' }, 'one')
+})
+
+const folders = () => readdirSync(state).filter((n) => n.startsWith('flow-main-'))
+const target = () => readlinkSync(join(state, 'flow-main'))
+
+test('first run: the link, the files of the new folder, one output line', T, () => {
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  const name = target()
+  assert.match(name, /^flow-main-\d{8}T\d{6}\d{9}Z$/)
+  assert.equal(output, `refresh-flow-main: flow-main -> ${name} (removed 0)`)
+  assert.equal(readFileSync(join(state, 'flow-main', AGENTS, 'lead.md'), 'utf8'), 'v1\n')
+  assert.ok(existsSync(join(state, 'flow-main', SCRIPTS, 'agents.mjs')))
+  assert.equal(existsSync(join(state, 'flow-main', 'other.txt')), false)
+  assert.deepEqual(readdirSync(state).sort(), ['flow-main', name])
+})
+
+test('second run after a new commit: the link moves and the previous target stays', T, () => {
+  refreshFlowMain({ stateDir: state, cwd: clone })
+  const first = target()
+  commit(clone, { [`${AGENTS}/lead.md`]: 'v2\n' }, 'two')
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  const second = target()
+  assert.notEqual(second, first)
+  assert.ok(second > first)
+  assert.equal(readFileSync(join(state, 'flow-main', AGENTS, 'lead.md'), 'utf8'), 'v2\n')
+  assert.equal(readFileSync(join(state, first, AGENTS, 'lead.md'), 'utf8'), 'v1\n')
+  assert.deepEqual(folders().sort(), [first, second])
+})
+
+test('retention: the new, the previous, and the 3 newest older folders stay', T, () => {
+  const names = [1, 2, 3, 4, 5, 6].map((n) => `flow-main-2026010${n}T000000000000000Z`)
+  for (const name of names) put(state, `${name}/marker`, name)
+  symlinkSync(names[0], join(state, 'flow-main'))
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  const fresh = target()
+  assert.match(output, /\(removed 2\)$/)
+  assert.deepEqual(folders().sort(), [names[0], names[3], names[4], names[5], fresh].sort())
+})
+
+test('retention removes only folders with a stamp name that sort below the new one', T, () => {
+  const old = ['flow-main-20260101T000000000000000Z', 'flow-main-20260102T000000000000000Z']
+  const newer = [1, 2, 3, 4, 5].map((n) => `flow-main-299901${String(n).padStart(2, '0')}T000000000000000Z`)
+  const other = ['flow-main-0backup', 'flow-main-backup', 'flow-main-20260103T000000000000000Z.bak']
+  for (const name of [...old, ...newer, ...other]) put(state, `${name}/marker`, name)
+  symlinkSync('flow-main-backup', join(state, 'flow-main-0symlink.bak'))
+  put(state, 'flow-main-20260103T000000000000000Z.tar', 'file')
+  symlinkSync(old[0], join(state, 'flow-main'))
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  assert.match(output, /\(removed 0\)$/)
+  const names = readdirSync(state)
+  const expected = [...old, ...newer, ...other, 'flow-main-0symlink.bak', 'flow-main-20260103T000000000000000Z.tar']
+  for (const name of expected) assert.ok(names.includes(name), `${name} is removed`)
+})
+
+test('retention does not remove the live target of flow-main when a newer folder is the target', T, () => {
+  const live = 'flow-main-29990101T000000000000000Z'
+  put(state, `${live}/marker`, live)
+  symlinkSync(live, join(state, 'flow-main'))
+  const { code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0)
+  assert.ok(existsSync(join(state, live, 'marker')))
+})
+
+test('a failing agents.mjs: FAILED, exit 1, flow-main and the folders as before', T, () => {
+  refreshFlowMain({ stateDir: state, cwd: clone })
+  const before = target()
+  commit(clone, { [`${SCRIPTS}/agents.mjs`]: BAD_AGENTS }, 'bad')
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 1)
+  assert.match(output, /^refresh-flow-main: FAILED: .+; flow-main is not changed$/)
+  assert.equal(output.split('\n').length, 1)
+  assert.equal(target(), before)
+  assert.deepEqual(folders(), [before])
+  assert.equal(existsSync(join(state, 'flow-main.tmp')), false)
+  assert.equal(existsSync(join(state, 'flow-main.tar')), false)
+})
+
+test('a failing fetch: FAILED, exit 1, no new folder', T, () => {
+  git(clone, 'remote', 'set-url', 'origin', join(state, 'no-such-origin.git'))
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 1)
+  assert.match(output, /^refresh-flow-main: FAILED: .+; flow-main is not changed$/)
+  assert.deepEqual(readdirSync(state), [])
+})
+
+test('the CLI from a subfolder of the repository', T, () => {
+  mkdirSync(join(clone, 'nodejs', 'wishem'), { recursive: true })
+  const result = spawnSync('node', [script], {
+    cwd: join(clone, 'nodejs', 'wishem'),
+    env: { ...env, WISHEM_STATE_DIR: state },
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout.trim(), `refresh-flow-main: flow-main -> ${target()} (removed 0)`)
+})
+
+test('no state folder: exit 1', T, () => {
+  const result = spawnSync('node', [script], {
+    cwd: clone,
+    env: { ...env, WISHEM_STATE_DIR: join(state, 'missing') },
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /^refresh-flow-main: the state folder .* does not exist/)
+})
+
+test('a refresh uses its own tmp and tar names and keeps those of another refresh', T, () => {
+  put(state, 'flow-main.tmp', 'other')
+  put(state, 'flow-main.tar', 'other')
+  const { code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0)
+  assert.equal(readFileSync(join(state, 'flow-main.tmp'), 'utf8'), 'other')
+  assert.equal(readFileSync(join(state, 'flow-main.tar'), 'utf8'), 'other')
+  assert.deepEqual(
+    readdirSync(state).filter((n) => /^flow-main-\d.*\.(tmp|tar)$/.test(n)),
+    [],
+  )
+})
