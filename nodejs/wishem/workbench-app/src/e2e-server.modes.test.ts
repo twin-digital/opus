@@ -198,6 +198,20 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig).toContain("'view-problems': ['workbench'],")
   })
 
+  it('has a mode for the run problems with its own folders, and the fixture run-problems', () => {
+    expect(modes.find((mode) => mode.flag === 'withRunProblems')?.name).toBe('run-problems')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-run-problems-${name}-'))`)
+      expect(ignored).toContain(`.e2e-run-problems-${name}-*/`)
+    }
+    expect(ignored).toContain('.e2e-run-problems-wb-views/')
+    expect(source).toContain("'/__run-problems-folders'")
+    expect(playwrightConfig).toContain("server('run-problems'),")
+    expect(playwrightConfig).toContain("testMatch: 'run-problems.guide.spec.ts',")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('run-problems'),")
+    expect(playwrightConfig).toContain("'run-problems': ['workbench'],")
+  })
+
   it('has a mode for the tasks with its folder, and no server of the config', () => {
     expect(modes.find((mode) => mode.flag === 'withTasks')?.name).toBe('tasks')
     expect(source).toContain("'tasks-root': { type: 'string' }")

@@ -15,6 +15,7 @@ import {
   type ScriptSet,
 } from '@thrashplay/wishem-scripts'
 import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
+import { errorLine } from './error-line.js'
 import { frozenValues } from './event-values.js'
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
 import {
@@ -400,12 +401,14 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
               },
             ])
           }
+          const line = errorLine(error, `${script.name}.ts`)
           return {
             script: script.name,
             event: event.event,
             entity: event.entity,
             component: event.component,
             message: errorText(error),
+            ...(line === undefined ? {} : { line }),
             ...(write === undefined ? {} : { reference: write.prop }),
           }
         }
