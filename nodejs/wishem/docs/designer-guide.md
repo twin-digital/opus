@@ -237,6 +237,13 @@ A problem in a view of the product shows in the tab `Problems` too, with no erro
 - A view file that throws when it loads (`Error`): `The view file cannot be loaded: <error>`. The row shows after the next load of the page.
 - A view that throws when it draws (`Error`, with the thing `View <name> · <component type>`). The row stays while the error box shows.
 
+While the product runs, the tab `Problems` also shows the faults of the run:
+
+- A script that fails (`Error`): `The script <script> failed at the event <event>: <message>`. The file is `<script>.ts`, with the line of the fault, and the thing is the component. The row goes away when you press `Resume` after the repair.
+- A script that waits (`Warning`): `The script <script> waits for ...`. The file is `<script>.script.json`. The row goes away when the field comes back or the script changes.
+- A task that fails (`Error`): `The task of the script <script> failed: <error>`. The row goes away with the next result of the task. A task that you stop shows no row.
+- The run state `Failed` (`Error`): the message of the failure, with no file. The row goes away when you press `Run` or `Stop`.
+
 Save a correct file, and the row goes away. A view that threw draws again with no action. After a view file that threw when it loaded, the page loads again by itself.
 
 ## The component type panel

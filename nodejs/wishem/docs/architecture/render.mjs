@@ -2375,7 +2375,7 @@ const pProblems = el(
   P_ROW(9),
   'Problems panel',
   '[Component: React]',
-  'Reads the parts problems and tasks and shows the table of the problems and the counts.',
+  'Reads the parts problems, tasks, and the stage link. Shows the problems and the counts.',
 )
 const pProductViews = el(
   'component',
@@ -2407,6 +2407,7 @@ const P_SETTINGS_LANE_X = 862
 const P_SETTINGS_CATALOG_X = 562
 const P_PROBLEMS_LANE_X = 853
 const P_PROBLEMS_CATALOG_X = 502
+const P_PROBLEMS_STAGE_X = 430
 // The reporter of shown errors stands under the Problems panel. Its lane runs right of the lanes of the panels.
 const P_REPORT_LANE_X = 880
 const pReporter = el(
@@ -2423,7 +2424,7 @@ const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has fifteen components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the parts store and tasks from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars, and it holds the views of the project over the built-in views, each one behind a guard. The views of the project get their list, their sidecars, and their view files from the workbench process through HTTP. The product panel reads the part product or the part store, as its select Model gives, and one entry of the part product-bytes or bytes for the picture of the selected asset. It sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). During a run of the product, it reads the part constructs for the run status and the part store of the stage, and shows the live values. It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG, JPEG, and WebP files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The Problems panel reads the part problems and the part tasks from the output port and shows the table of the problems and the counts of the tab. The views, the views of the project, the product panel, the run controls, the stage, the Packages panel, the Settings panel, and the Problems panel draw with the catalog. The reporter of shown errors posts the text of each error that the page shows to the workbench process over HTTP.',
+    'The page has fifteen components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the parts store and tasks from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars, and it holds the views of the project over the built-in views, each one behind a guard. The views of the project get their list, their sidecars, and their view files from the workbench process through HTTP. The product panel reads the part product or the part store, as its select Model gives, and one entry of the part product-bytes or bytes for the picture of the selected asset. It sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). During a run of the product, it reads the part constructs for the run status and the part store of the stage, and shows the live values. It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG, JPEG, and WebP files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The Problems panel reads the part problems and the part tasks from the output port, reads the parts update and tasks of the stage link, and the part constructs, and shows the table of the problems and the counts of the tab. The views, the views of the project, the product panel, the run controls, the stage, the Packages panel, the Settings panel, and the Problems panel draw with the catalog. The reporter of shown errors posts the text of each error that the page shows to the workbench process over HTTP.',
   width: WIDTH_PX + 40,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2602,6 +2603,19 @@ const componentsPage = {
       ],
       'Draws with',
       [P_PROBLEMS_CATALOG_X, P_ROW(9) - 20],
+    ),
+
+    // The Problems panel reads the stage link: the lane runs between the columns
+    rel(
+      'quiet',
+      [
+        left(pProblems, P_ROW(9) + 24),
+        [P_PROBLEMS_STAGE_X, P_ROW(9) + 24],
+        [P_PROBLEMS_STAGE_X, P_ROW(6) + 50],
+        right(pStage, P_ROW(6) + 50),
+      ],
+      'Reads update\nand tasks\n[stage link]',
+      [P_PROBLEMS_STAGE_X, P_ROW(8) + 10],
     ),
 
     // The views of the project: the lanes run left of the cards and between the columns
