@@ -11,7 +11,7 @@ Interfaces: produces `uiRoom`, `checkRoom`, `browserContainer`, `PREFIX`, `ROOM_
 
 - [ ] 1.1 Write `ui-room.test.mjs` with the `uiRoom`, `browserContainer`, and CLI cases of design.md "Tests and fixtures" (the CLI with a fixture state folder and a fake `docker` on `PATH`). Change `limits.test.mjs` and `control.test.mjs` for the new defaults, the new `FLOW_NUMBERS` entry, and the new line `ui-runs` (D2). Show the failing run.
 - [ ] 1.2 Add `ui-room.mjs` (D1). Change `limits.mjs` (defaults, `FLOW_NUMBERS`, header comment) and the line `ui-runs` of `gates.mjs` (D2).
-- [ ] 1.3 Change the docs of D5 that name the cap and the limit: `autonomous-flow.md` "Caps for the smaller host" (the text must match the pattern of `stops.dockerMemPct`) and "The measure of memory"; `flow/limits.md` line 5; `flow/sublead.md` line 52; `flow/concierge.md` line 85; the new section "ui-room.mjs" of `flow/scripts.md` (usage, lines, exit codes, inputs) before "The scripts".
+- [ ] 1.3 Change the docs of D5 that name the cap and the limit: `autonomous-flow.md` "Caps for the smaller host" (the text must match the pattern of `stops.dockerMemPct`; replace "No script applies it." and add `ui-room.mjs` to the readers of `limits.json`, line 98) and "The measure of memory"; `flow/limits.md` line 5; `flow/sublead.md` line 52; `flow/concierge.md` line 85; the new section "ui-room.mjs" of `flow/scripts.md` (usage, lines, exit codes, inputs) before "The scripts".
 - [ ] 1.4 Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-room.test.mjs nodejs/wishem/docs/flow-scripts/limits.test.mjs nodejs/wishem/docs/flow-scripts/control.test.mjs nodejs/wishem/docs/flow-scripts/gates.test.mjs nodejs/wishem/docs/flow-scripts/lead-card.test.mjs`. Run the new test file 5 times in one `heavy.mjs` call.
 
 ## Task 2: The UI gate waits for room
@@ -28,7 +28,7 @@ Interfaces: consumes `checkRoom` and `browserContainer` of Task 1; produces the 
 
 ## Task 3: The sweep starts only with room
 
-Read: design.md "Context", D4, D5, "Interfaces", "Examples", "Tests and fixtures", "Migration Plan"; spec `wishem/flow/ui-room` "The sweep starts only with room"
+Read: design.md "Context", D4, D5, "Interfaces", "Examples", "Tests and fixtures", "Migration Plan"; spec `wishem/flow/ui-sweep` "The sweep starts only with room"
 
 Files: `ui-sweep.mjs`, `ui-sweep.test.mjs`, `nodejs/wishem/docs/flow/scripts.md` ("ui-sweep.mjs"), `nodejs/wishem/docs/flow/concierge.md` ("The due item ui-sweep"), `nodejs/wishem/docs/autonomous-flow.md` ("The UI sweep")
 Interfaces: consumes `checkRoom` of Task 1; produces the `io.uiRoom()` of `ui-sweep.mjs` and the exit code 75 of `start`.

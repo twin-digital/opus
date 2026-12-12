@@ -16,8 +16,9 @@ Goals: one module that decides if a UI run can start, and a call of it before ea
 
 Non-goals:
 
-- No lock between two UI starts. Two callers can check at the same time and both start (see "Risks / Trade-offs"). The lock of #1756 is a different issue.
+- No lock between two UI starts. Two callers can check at the same time and both start (see "Risks / Trade-offs"). #1756 (a lock of one UI run in `heavy.mjs`, written for a cap of 1) is stale against `caps.uiRuns` 4: a lock of one UI run would cap UI runs at 1. The lead agent rescopes it (a lock around the room check and the container start) or closes it.
 - No change to `tools/docker-host-log.mjs` (outside the repository scope).
+- No room check for the start of the driver containers `wishem-playwright-driver-*` (designer page driver, #2058). They count for the cap, and a driver session can hold a place for a long time (on 2026-12-12 from 03:34Z to 04:21Z, `docker ps -a` showed 8 driver containers).
 - No check for a `test:ui` or a Playwright run that an agent starts by hand with a UI run of its brief. The brief rule stays.
 
 ## Decisions
@@ -69,6 +70,7 @@ if (item.kind === 'ui' && io.uiRoom) {
     io.out(`CHECK ui-room: ${room.reasons.join('; ')}`)
     await io.sleep(Math.min(ROOM_WAIT_MS, wait))
     result = { status: 75, output: `${room.line}\n`, node: io.nodeVersion?.() }
+    if (io.stopSignal?.()) break
     continue
   }
 }
@@ -77,7 +79,7 @@ if (item.kind === 'ui' && io.uiRoom) {
 - `ROOM_WAIT_MS` is 60_000 (one row of `docker-host.csv`). The real `io` gets `uiRoom: checkRoom` and `sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))`. With no `io.uiRoom` (the existing tests), no check runs.
 - A refusal is a try with status 75, so the code after the loop does not change: a run whose time ends gives exit code 3 (stopped), and 40 refusals give the result `noslot` with the line of the last refusal in the part log.
 - The own container is the container of the package of the part. A group part (`item.package === GROUP`) does not exist for the kind `ui`.
-- A stop signal during the wait: the loop checks `io.stopSignal?.()` after the wait, as after a try with status 75.
+- A stop signal during the wait: the refusal branch checks `io.stopSignal?.()` after the wait and leaves the loop, as the check after `io.exec` does. The `continue` does not skip this check. The wait of 60 seconds does not end on a signal; the check runs after it.
 
 Alternative: one check at the start of the run. Rejected: the build parts can take minutes, and the issue asks for a check before each UI start.
 
@@ -93,18 +95,18 @@ if (!room.ok) {
 }
 ```
 
-The real `io` gets `uiRoom: () => checkRoom()`. The header comment gives the exit code 75. The `run` command does not call the check: its `check-change.mjs` waits for room before each UI part (D3).
+The real `io` gets `uiRoom: () => checkRoom({ stateDir: io.stateDir })`, so that the room check and the lock use the same state folder. The header comment gives the exit code 75. The `run` command does not call the check: its `check-change.mjs` waits for room before each UI part (D3).
 
 The due text in `flow/concierge.md` "The due item ui-sweep" becomes: `Run node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/ui-sweep.mjs" start. After exit code 0, run due.mjs done ui-sweep. After exit code 75 (no room), do not run due.mjs done: the item stays due, and the lead agent starts it again at the next due check.`
 
 ### D5: The documents
 
-- `autonomous-flow.md` "Caps for the smaller host": `The owner set 4 UI test runs (test:ui or Playwright) at one time on 2026-12-11 at 14:58 UTC.` Add: `ui-room.mjs refuses a UI start when 4 or more wishem-playwright-* containers run, or at a Docker host memory above 75 % (mem_pct of docker-host.csv), or when the newest row of docker-host.csv is more than 3 minutes old.` The cap and the limits are the values of `control/limits.json`.
+- `autonomous-flow.md` "Caps for the smaller host": `The owner set 4 UI test runs (test:ui or Playwright) at one time on 2026-12-11 at 14:58 UTC.` Add: `ui-room.mjs refuses a UI start when 4 or more wishem-playwright-* containers run, or at a Docker host memory above 75 % (mem_pct of docker-host.csv), or when the newest row of docker-host.csv is more than 3 minutes old.` The cap and the limits are the values of `control/limits.json`. Replace the sentence "No script applies it." (line 98) with `ui-room.mjs` applies it before each UI part of `check-change.mjs` and before each `ui-sweep.mjs start`. Change "`dispatch-check.mjs` and `heavy.mjs` read it" to "`dispatch-check.mjs`, `heavy.mjs`, and `ui-room.mjs` read it".
 - `autonomous-flow.md` "The measure of memory": add that the Docker host has its own measure, `mem_pct` of `docker-host.csv`, for UI starts only.
 - `autonomous-flow.md` "The UI sweep" items **The start** (exit code 75: no `due.mjs done`) and **The slot** (`ui-room.mjs` counts the containers of the sweep).
 - `flow/limits.md` line 5: the owner set 4 UI runs on 2026-12-11 at 14:58 UTC; `ui-room.mjs` applies `caps.uiRuns` and `stops.dockerMemPct`. `flow/sublead.md` line 52 has the same old sentence: change 3 and 07:11 to 4 and 14:58.
 - `flow/concierge.md` line 85: `ui-room.mjs` reads `caps.uiRuns` and `stops.dockerMemPct`; no script reads `pace`. The due text of D4.
-- `flow/scripts.md`: a new section `ui-room.mjs` (usage, the lines, the exit codes, the inputs) before "The scripts"; in "check-change.mjs" the room wait of UI parts; in "ui-sweep.mjs" the exit code 75 of `start`.
+- `flow/scripts.md`: a new section `ui-room.mjs` (usage, the lines, the exit codes, the inputs). The section says that a missing or old row stops each UI start (40 refusals or the end of the run time) and that the sampler `tools/docker-host-log.mjs` must run. No document of the repository gives its start command (the tool is in the state folder, outside the repository). The section names the start command of the header comment of that tool: `nohup node <state>/tools/docker-host-log.mjs >> <state>/docker-host-log.log 2>&1 &`, run by the lead agent before "The scripts"; in "check-change.mjs" the room wait of UI parts; in "ui-sweep.mjs" the exit code 75 of `start`.
 
 ## Interfaces
 
@@ -173,8 +175,9 @@ The check is read-only and idempotent. It writes nothing.
 
 ## Risks / Trade-offs
 
-- [No lock: two starts at the same moment can exceed the cap by one] → The gate checks before each part, and a container lives only while its part runs. The lock of #1756 can close this gap later.
+- [No lock: two starts at the same moment can exceed the cap by one] → The gate checks before each part, and a container lives only while its part runs. A lock around the room check and the container start can close this gap later (the lead agent rescopes #1756 for it).
 - [The check runs before the wait for a heavy slot] → The heavy slots (2) are fewer than the cap (4), so a part that waits for a slot does not hold a container.
+- [Driver containers hold places and no check gates their start] → They count for the cap, so UI parts wait for room while drivers run. The lead agent reads the line `CHECK ui-room:` and ends idle driver sessions.
 - [A refusal adds up to 60 seconds to each UI part when the host is full] → That is the intent: the UI timeouts of a full host cost more.
 
 ## Migration Plan
@@ -187,15 +190,15 @@ No package changes. `nodejs/wishem/docs/` is in no package. The change has one e
 
 ## Open Bug issues
 
-#2117 (Bug) touches `ui-sweep.mjs` (the failing spec names of a part log in `run`). This change touches only `startRun` and the `io` of `ui-sweep.mjs`. #1756 (Task, a UI lock in `heavy.mjs`) is related and not in this change.
+#2117 (Bug) touches `ui-sweep.mjs` (the failing spec names of a part log in `run`). This change touches only `startRun` and the `io` of `ui-sweep.mjs`. #1756 (Task, a UI lock in `heavy.mjs`) is stale against `caps.uiRuns` 4 and not in this change. The lead agent rescopes it (a lock around the room check and the container start) or closes it.
 
 ## The test guide
 
 Each result is the result after the change. `W` is the worktree of the change. `S` is a fresh state folder: `S=$W/$(mktemp -d .superpowers/tg-XXXX)`, with `mkdir -p $S/control`. Run from `$W`. The steps run no UI test.
 
-1. Write `$S/docker-host.csv` with the header of `/workspace/.agent/wishem/docker-host.csv` and one row with the time of now (`date -u +%FT%TZ`) and `mem_pct` 30.0. Run `WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/ui-room.mjs check`. Result: one line `UI-ROOM yes: <n> Playwright containers (cap 4), mem_pct 30.0 (limit 75)` with `<n>` the count of `docker ps --format '{{.Names}}' | grep -c '^wishem-playwright-'`, and exit code 0 when `<n>` is less than 4.
-2. Add a row with the time of now and `mem_pct` 80.0, and run the command of step 1. Result: `UI-ROOM no: docker host mem_pct 80.0 above 75 at <time>` and exit code 75.
-3. Write `{"stops":{"dockerMemPct":85}}` to `$S/control/limits.json`, and run the command of step 1. Result: exit code 0 when fewer than 4 containers run.
+1. Write each row of `$S/docker-host.csv` with the time of now at that step (after 3 minutes the result is the old-row refusal). Write the file with the header of `/workspace/.agent/wishem/docker-host.csv` and one row with the time of now (`date -u +%FT%TZ`) and `mem_pct` 30.0. Run `WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/ui-room.mjs check`. Result: one line `UI-ROOM yes: <n> Playwright containers (cap 4), mem_pct 30.0 (limit 75)` with `<n>` the count of `docker ps --format '{{.Names}}' | grep -c '^wishem-playwright-'`, and exit code 0 when `<n>` is less than 4.
+2. Add a row with the time of now (`date -u +%FT%TZ` again) and `mem_pct` 80.0, and run the command of step 1. Result: `UI-ROOM no: docker host mem_pct 80.0 above 75 at <time>` and exit code 75.
+3. Add a row with the time of now and `mem_pct` 80.0. Write `{"stops":{"dockerMemPct":85}}` to `$S/control/limits.json`, and run the command of step 1. Result: exit code 0 when fewer than 4 containers run.
 4. Remove `$S/docker-host.csv`, and run the command of step 1. Result: `UI-ROOM no: docker-host.csv has no row` and exit code 75.
 5. With no `docker-host.csv` in `$S`, run `WISHEM_STATE_DIR=$S WISHEM_SWEEP_NO_GITHUB=1 node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs start`. Result: `UI-SWEEP no room: docker-host.csv has no row`, exit code 75, no file `$S/ui-sweep/run.lock`, and no new process of `ui-sweep.mjs run`.
 6. Run `WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/control.mjs gates`. Result: the line `ui-runs (ui-room.mjs: check-change.mjs UI parts, ui-sweep.mjs start): uiRuns 4; stops dockerMemPct 85, maxLogAgeMinutes 3; switch: none`.
@@ -204,10 +207,10 @@ Each result is the result after the change. `W` is the worktree of the change. `
 
 All tests use `node --test` and folders in `.superpowers/`. No test reads the real state folder, calls `docker`, or calls GitHub.
 
-- `ui-room.test.mjs`: `uiRoom` with each scenario of the spec (4 containers; the own container; `mem_pct` 81.2; 75.0 at the limit; a row 10 minutes old; no file; a header only; a row with an empty `mem_pct`; a docker `Error`; two reasons in one line; names of other containers that do not count; columns in a different order). `browserContainer` gives the same name as the formula of `browser-server.ts` for a fixed folder. The CLI with `--own` and with a usage error (exit code 2), through a fixture state folder and a `PATH` with a fake `docker` script in `.superpowers/` that prints names or fails.
+- `ui-room.test.mjs`: `uiRoom` with each scenario of the spec (4 containers; the own container; `mem_pct` 81.2; 75.0 at the limit; a row 10 minutes old; no file; a header only; a row with an empty `mem_pct`; a docker `Error`; two reasons in one line; names of other containers that do not count; columns in a different order). `browserContainer` gives the same name as the formula of `browser-server.ts` for a fixed folder. The CLI with `--own` and with a usage error (exit code 2), through a fixture state folder and a `PATH` with a fake `docker` script in `.superpowers/` that prints names or fails. The fake `docker` ends at once and leaves no process. Each spawn has a timeout of 10 s (at least 3 times the expected time, less than the test timeout). A CLI case with a fixture `control/limits.json` (`dockerMemPct` 85) gives room at `mem_pct` 80.0.
 - `limits.test.mjs`: the defaults 4 and 75, and the list of `FLOW_NUMBERS` with `stops.dockerMemPct`; the flow file gives each number.
-- `control.test.mjs`: the line `ui-runs` with `uiRuns 4` and `dockerMemPct 75`.
-- `check-change.test.mjs`: with a fake `io.uiRoom` and `io.sleep`: one refusal then room (one `CHECK ui-room:` line, one exec, one sleep of 60000 ms); the `own` name of the part's package folder; 40 refusals (result `noslot`, no exec); a refusal when the queue time is short (exit code 3); no room call for a `build` or a `test` part.
+- `control.test.mjs`: the line `ui-runs` with `uiRuns 4` and `dockerMemPct 75`, and with a fixture `limits.json` that has `dockerMemPct` 85 (the line gives 85).
+- `check-change.test.mjs`: with a fake `io.uiRoom` and `io.sleep`: one refusal then room (one `CHECK ui-room:` line, one exec, one sleep of 60000 ms); the `own` name of the part's package folder; 40 refusals (result `noslot`, no exec); a refusal when the queue time is short (exit code 3); no room call for a `build` or a `test` part; a stop at the hold point: a fake `io.sleep` sets the stop signal (the hold point, not a delay), then the run ends with exit code 128+15 (SIGTERM), with one `CHECK ui-room:` line, one `uiRoom` call, and no `io.exec`.
 - `ui-sweep.test.mjs`: `start` with a refusal (exit code 75, the line, no lock, no spawn); `start` during an active run (no `uiRoom` call); `start` with room (the existing result).
 
 **Margins.** No test has a real wait: `io.sleep` is fake. Run each new or changed test file 5 times in one `heavy.mjs` call; the 5 runs pass.

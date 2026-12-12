@@ -89,17 +89,3 @@ The room check SHALL refuse a start when `docker ps` fails or does not end in 30
 
 - **WHEN** the room check refuses, and the rest of the queue time is less than one second
 - **THEN** the run ends with exit code 3
-
-### Requirement: The sweep starts only with room
-
-`ui-sweep.mjs start` SHALL run the room check after the check for an active run, and before the lock and the start of a run. On a refusal, it SHALL print `UI-SWEEP no room: <reason>`, write no lock, start no run, and end with exit code 75. The due item `ui-sweep` SHALL tell the lead agent to run `due.mjs done ui-sweep` only after exit code 0.
-
-#### Scenario: No room for a sweep
-
-- **WHEN** the lead agent runs `ui-sweep.mjs start`, no run is active, and the room check refuses
-- **THEN** the output is `UI-SWEEP no room: <reason>`, no lock exists, no run starts, and the exit code is 75
-
-#### Scenario: An active sweep
-
-- **WHEN** a sweep run is active
-- **THEN** `start` prints `UI-SWEEP running since <time> (<short sha>)` and runs no room check

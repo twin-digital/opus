@@ -25,7 +25,7 @@ The owner set the cap `caps.uiRuns` to 4 UI runs at one time, but no script appl
 
 ### Modified Capabilities
 
-None.
+- `wishem/flow/ui-sweep`: `start` refuses with exit code 75 when the room check refuses, and the due item runs `due.mjs done ui-sweep` only after exit code 0.
 
 ## Impact
 
