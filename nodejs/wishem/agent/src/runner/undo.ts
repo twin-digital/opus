@@ -27,7 +27,7 @@ const PREFIXES = ['store/', 'product/', 'code/', 'product-code/', 'bytes/'] as c
 
 const PACKAGE_LATER_TYPES = ['packages/add', 'packages/remove', 'packages/set-files']
 
-const isLaterType = (type: string): boolean =>
+export const isLaterType = (type: string): boolean =>
   type === 'constructs/start' ||
   (type.startsWith('packages/') ?
     PACKAGE_LATER_TYPES.includes(type)
@@ -41,7 +41,7 @@ const pathsOf = (input: RecordedInput): string[] => {
 /**
  * The items of a later change. A change of code gives one item for each path. Other changes give one item.
  */
-const itemsOf = (input: RecordedInput): string[] => {
+export const itemsOf = (input: RecordedInput): string[] => {
   const { type } = input
   if (type.startsWith('code/')) {
     const paths = pathsOf(input)

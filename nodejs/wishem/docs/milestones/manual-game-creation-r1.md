@@ -141,7 +141,7 @@ Stop the workbench with Ctrl+C.
 
 ## The problems panel
 
-The tab `Problems` of the dock shows each problem of the model files of the product, with the file, the line, and the thing. The count of the errors and of the warnings shows on the tab. The terminal shows the same problems as before.
+The tab `Problems` of the dock shows each problem of the model files of the product, with the file, the line, and the thing. The count of the errors and of the warnings shows on the tab. The terminal shows the same problems, each with the file, the line, and the column.
 
 7. Make copies of the fixture and of the workbench model, and start the workbench on them:
 
@@ -168,7 +168,7 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
     sed -i '0,/^    },$/s//    }/' "$D/product/state.json"
     ```
 
-    Result: in 5 seconds, with no reload, the panel shows two rows. The first row is `ERROR`, `the text is not valid JSON`, `state.json`, and `18:5`. The second row is `MESSAGE` and `The last correct model stays.` The tab shows `1 ERROR` and `0 WARNINGS`. The first terminal shows `wishem: problem in <folder>/product/state.json: the text is not valid JSON (line 18)` and `wishem: product: the last correct model stays`.
+    Result: in 5 seconds, with no reload, the panel shows two rows. The first row is `ERROR`, `the text is not valid JSON`, `state.json`, and `18:5`. The second row is `MESSAGE` and `The last correct model stays.` The tab shows `1 ERROR` and `0 WARNINGS`. The first terminal shows `wishem: problem in <folder>/product/state.json:18:5: the text is not valid JSON` and `wishem: product: the last correct model stays`.
 
 12. Reload the page, and select `Problems`. Result: the panel shows the same two rows, and the tab shows `1 ERROR`.
 
@@ -179,7 +179,7 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
     sed -i 's/"fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": 10/"fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": "ten"/' "$D/product/state.json"
     ```
 
-    Result: the first row is `ERROR`, the message `Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has the value "ten" for the field "Max" of "Health", but the type of the field is "number"`, `state.json`, `12:57`, and the thing `Entity e_1a2b3c4d · Health · Max`. The row `MESSAGE` is below it. The tab shows `1 ERROR`.
+    Result: the first row is `ERROR`, the message `Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has the value "ten" for the field "Max" of "Health", but the type of the field is "number"`, `state.json`, `12:57`, and the thing `Entity e_1a2b3c4d · Health · Max`. The row `MESSAGE` is below it. The tab shows `1 ERROR`. The first terminal shows `wishem: problem in <folder>/product/state.json:12:57: ` and the message of the row, and then `wishem: product: the last correct model stays`.
 
 14. Save the correct `state.json`, and give the field of `definitions/coin.json` a type that does not exist:
 
@@ -188,7 +188,7 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
     sed -i 's/"number"/"money"/' "$D/product/definitions/coin.json"
     ```
 
-    Result: two rows of `ERROR` and the row `MESSAGE`. The first row has the file `definitions/coin.json`, the line `4:92`, and the thing `Coin · Value`. The second row has the file `state.json`, the line `27:57`, and the thing `Entity e_2a2b3c4d · Coin · Value`. The tab shows `2 ERRORS`.
+    Result: two rows of `ERROR` and the row `MESSAGE`. The first row has the file `definitions/coin.json`, the line `4:92`, and the thing `Coin · Value`. The second row has the file `state.json`, the line `27:57`, and the thing `Entity e_2a2b3c4d · Coin · Value`. The tab shows `2 ERRORS`. The first terminal shows `wishem: problem in <folder>/product/definitions/coin.json:4:92: ` and the message of the first row, `wishem: problem in <folder>/product/state.json:27:57: ` and the message of the second row, and then `wishem: product: the last correct model stays`.
 
 15. Restore the file of the coin, and add a second component type with the label `Health`:
 
@@ -209,7 +209,16 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
 
     Result: the panel shows `No problems.` and no table. The tab shows `0 ERRORS` and `0 WARNINGS`.
 
-17. Make a problem again, and read the dock:
+17. Give the second entity of `state.json` the ID of the first entity:
+
+    ```bash
+    cp "$F/state.json" "$D/product/state.json"
+    sed -i 's/"id": "e_2a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"/"id": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"/' "$D/product/state.json"
+    ```
+
+    Result: the first row is `ERROR`, the message `Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has an ID that another entity has`, `state.json`, `18:5`, and the thing `Entity e_1a2b3c4d`. Line 18, column 5 is the `{` of the second entity in the fixture. The row `MESSAGE` is below it. The tab shows `1 ERROR`. The first terminal shows `wishem: problem in <folder>/product/state.json:18:5: Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has an ID that another entity has`. Restore the file with `cp "$F/state.json" "$D/product/state.json"`.
+
+18. Make a problem again, and read the dock:
 
     ```bash
     sed -i 's/"number"/"money"/' "$D/product/definitions/coin.json"
@@ -221,13 +230,22 @@ Stop the workbench with Ctrl+C.
 
 ### The problems panel as a program
 
-18. Run:
+19. Run:
 
     ```bash
     pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problems
     ```
 
     Result: `1 passed`.
+
+20. Run the storage tests of the line, and the timing test with the limit 1.6:
+
+    ```bash
+    pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/model-folder-storage.problems.test.ts
+    WISHEM_TIMING=1 pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/read-model-folder.timing.test.ts
+    ```
+
+    Result: `Tests  18 passed (18)` for the first command, and `Tests  1 passed (1)` for the second command.
 
 ## Keys of the run controls
 

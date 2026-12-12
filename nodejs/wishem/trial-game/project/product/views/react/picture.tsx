@@ -4,12 +4,12 @@ import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 /**
  * The screen pixels of one pixel of the art.
  */
-export const SCALE = 2
+export const SCALE = 1
 
 /**
  * The size of the stage, in pixels of the art.
  */
-export const STAGE = { width: 224, height: 256 }
+export const STAGE = { width: 448, height: 512 }
 
 const IMAGE_TYPE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
 const IMAGE_BYTES = 'fld_88820135-b958-4773-8066-73a2691fafa5'

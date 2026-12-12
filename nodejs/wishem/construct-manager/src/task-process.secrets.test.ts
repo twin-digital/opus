@@ -26,7 +26,7 @@ const SIDECAR = {
 }
 
 const SCRIPT = `export default {
-  read: (_props, { secrets }) => ({ names: Object.keys(secrets), value: secrets['fake-image'] ?? null }),
+  read: (_props, { secrets }) => ({ names: Object.keys(secrets), value: secrets['fake-image'] }),
 }
 `
 

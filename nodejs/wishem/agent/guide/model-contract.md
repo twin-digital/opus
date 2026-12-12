@@ -73,7 +73,7 @@ An `asset` field and an `asset-list` field can have `requires`. The value of `re
 An `image-list` value is a list of items. Each item has exactly these keys:
 
 - `image` (required): the content hash of an image. The byte index of the model must have an entry for it, with a media type of `image/*`.
-- `candidate` (optional): the ID of an asset of the same model. An item can name the asset that made the image. The candidate is a use of the asset: the store refuses `removeAsset` while an item names it.
+- `candidate` (optional): the ID of an asset of the same model. An item can name the asset that made the image. The candidate is a use of the asset: the store refuses `removeAsset` while an item names it, unless the call has `clear: true`.
 - `notes` (required): an object. `{}` is correct. Each key is text that is not empty. Each value is a string, a number, or a boolean.
 
 A value of `[]` is correct. An item can repeat. The field has no `accept` and no `requires`.
