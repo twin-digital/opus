@@ -1,3 +1,63 @@
+## MODIFIED Requirements
+
+### Requirement: The tool server is an MCP endpoint on the loopback address
+
+The workbench process SHALL serve the tool server with the MCP transport Streamable HTTP at the path `/mcp`. The tool server SHALL listen only on `127.0.0.1`, on a port that the system selects. It SHALL accept a client of the MCP revision 2026-07-28 and a client of a 2025 revision.
+
+#### Scenario: The address
+
+- **WHEN** the workbench starts
+- **THEN** the tool server listens on `127.0.0.1` and on no other address, and its address has the form `http://127.0.0.1:<port>/mcp`
+
+#### Scenario: A connection from a different computer
+
+- **WHEN** the tool server runs, and a program connects to its port on a network address of the computer that is not the loopback address
+- **THEN** the connection is refused
+
+#### Scenario: The list of the tools
+
+- **WHEN** a client with the token of an open wish session sends `tools/list`
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `editScript`, `editView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `setEntityName`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, and `readGame` have the annotation `readOnlyHint` `true`
+
+#### Scenario: A client of a 2025 revision
+
+- **WHEN** a client starts with the `initialize` request of the revision 2025-06-18, with the token of an open wish session, and then calls `guide`
+- **THEN** the tool server gives the result of `initialize` and the result of `guide`
+
+### Requirement: The change tools
+
+Each change tool SHALL send the store input of the same name: `addComponentType` sends `add-component-type`, and so on for `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addAsset`, `removeAsset`, `addComponent`, `removeComponent`, `setField`, and `clearField`. `setEntityName` SHALL send `set-entity-name`. `setEnabled` SHALL send `set-entity-enabled` for an entity ID, `set-asset-enabled` for an asset ID, and `set-component-enabled` for a component ID.
+
+#### Scenario: setEnabled of an entity
+
+- **WHEN** a client calls `setEnabled` with an ID that starts with `e_` and `false`
+- **THEN** the hub applies one `set-entity-enabled` input
+
+#### Scenario: setEnabled of a component
+
+- **WHEN** a client calls `setEnabled` with an ID that starts with `c_` and `true`
+- **THEN** the hub applies one `set-component-enabled` input
+
+#### Scenario: setEnabled of an asset
+
+- **WHEN** a client calls `setEnabled` with an ID that starts with `a_` and `false`
+- **THEN** the hub applies one `set-asset-enabled` input
+
+#### Scenario: setEnabled of a different ID
+
+- **WHEN** a client calls `setEnabled` with an ID that starts with `ct_` or `fld_`
+- **THEN** the result is an error result that names the argument `id`, and no input is sent
+
+#### Scenario: A removal of a component type that a component has
+
+- **WHEN** a client calls `removeComponentType` for a component type of a component of the target
+- **THEN** the result is an error result with the problem of the store that names the component
+
+#### Scenario: A removal of an asset that an entity uses
+
+- **WHEN** a client calls `removeAsset` for an asset that an `asset` field of an entity names
+- **THEN** the result is an error result with the problem of the store that names the entity, and the record holds no new input
+
 ## ADDED Requirements
 
 ### Requirement: The tool query gives the name of each entity

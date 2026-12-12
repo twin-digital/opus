@@ -222,18 +222,19 @@ No breaking change. The gate runner checks the list against `check-change.mjs`.
 - Write each test first and show its failing run in the report, before the code.
 - A store test uses fixed IDs and checks the part, the same object where the spec says so, and the message and the path of each refusal.
 - A hub test checks the replay and the rewind of `set-entity-name` that adds the type and the component.
-- A guide test that starts processes ends each process on a pass and on a failure, and each wait has its own limit below the test timeout.
+- A guide test that starts processes ends each process on a pass and on a failure. Each time limit is at least 3 times the expected time, and each wait has its own limit below the test timeout.
+- A hub test rewinds a rename: the history `Gold coin`, then `Silver coin`, then a rewind to the seq of `Gold coin` gives `Gold coin`.
 - A UI test (`structure.guide.spec.ts`, `style-guide.spec.ts`) runs only in a task whose brief gives a UI test run.
 
 ## The test guide
 
-Task 4 adds the section "Give an entity a name" to `nodejs/wishem/docs/milestones/manual-game-creation-r1.md` with steps 1, 2, 7, and 8. Task 6 adds steps 3 to 6. The automated tests are `command/src/cli.entity-name.guide.test.ts` (steps 1, 2, 8) and `workbench-app/tests/structure.guide.spec.ts` (steps 3 to 6).
+Task 4 adds the section "Give an entity a name" to `nodejs/wishem/docs/milestones/manual-game-creation-r1.md` with steps 1, 2, 7, and 8. Task 6 adds steps 3 to 6. The automated tests are `command/src/cli.entity-name.guide.test.ts` (steps 1 and 2), `workbench-app/tests/structure.guide.spec.ts` (steps 3, 4, and 6), `workbench-app/src/components/ProductPanel.test.tsx` (step 5), and `agent/src/tools/query.test.ts` (step 8). Step 7 is by hand. The results of steps 1 to 6 are the results after the change.
 
-1. Copy the sample product and add two entities with one `Counter` component each (the command of the section "Make and change a component type", step 5, with the type `Counter`). Start the workbench. Result: the entity list shows `Counter, Color`, `Counter`, and `Counter 2`.
+1. Copy the sample product and add two entities with one `Counter` component each (the command of the section "Make and change a component type", step 5, with `label==='Counter'` and `label==='count'` in place of `Player` and `x`, and the values 1 and 2). Start the workbench. Result: the entity list shows `Counter, Color`, `Counter`, and `Counter 2` (after the change).
 2. Stop the workbench. Result: `state.json` has no `Name` component. The older model loaded with no problem.
 3. Start the workbench again. Select `Counter`, press F2, type `Gold coin`, and press Enter. Result: the list shows `Gold coin`, and the other added entity now shows `Counter` (it is the first entity with no name and the text `Counter`). `state.json` holds a `Name` component with `Gold coin` in the entity. `definitions/` holds a type with the label `Name`.
 4. Double-click `Counter`, type `Silver coin`, and press Escape. Result: the list still shows `Counter`. `state.json` did not change.
-5. Select the entity of `Color` (`Counter, Color`). Add a `reference` field to a type, and open its select. Result: the options show `Gold coin · <short ID>` and `Counter · <short ID>`.
+5. Select the entity of `Color` (`Counter, Color`). Add a `reference` field to a type, and open its select. Result: the options show `Counter, Color · <short ID>`, `Gold coin · <short ID>`, and `Counter · <short ID>`.
 6. Press F2 on `Gold coin`, clear the text, and press Enter. Result: the list shows `Counter` again for it, and the other unnamed entity shows `Counter 2`. The `Name` component stays with no value.
 7. Wish (needs the agent): type `Give the second Counter the name Bronze coin`. Result: the list shows `Bronze coin`.
 8. The same with the agent tool: `query` gives `name: "Bronze coin"` for that entity.
@@ -242,6 +243,7 @@ Task 4 adds the section "Give an entity a name" to `nodejs/wishem/docs/milestone
 
 - A name in the inspector and in the list: a person can also change the `Name` field in the inspector. Both paths write the same field. This is intended.
 - The numbers change when an entity before them gets a name. `Counter 2` can become `Counter`. The short ID stays the same, so the person can still tell the entities apart.
+- The Bug #2174 (the spec `structure.guide.spec.ts` fails on a focus race in CI) is open and this change does not fix it. Each new focus check in Task 6.3 uses its own `expect(...).toBeFocused({ timeout })`, not a Tab after a state that is not awaited.
 - Tasks 5 to 7 wait for #1654 and #2001. A long wait can make the plan of `EntityList.tsx` out of date. The implementer of Task 6 reads `EntityList.tsx` on `main` first, and reports a difference from this design before code.
 
 ## Migration Plan

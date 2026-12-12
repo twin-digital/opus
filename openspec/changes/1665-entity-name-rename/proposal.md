@@ -15,7 +15,7 @@ The entity list shows an entity as the labels of its component types. Two coins 
 - `core`: `entityNames(model)` gives the text of each entity: its name, else its default name. The default name is the type labels (else `No components`), with a number from the second entity that has the same text: `Coin`, `Coin 2`. `typeLabels` moves from `workbench-app` to `core`.
 - `core`: the problem thing of an entity with a name has the label `<name> (<short ID>)`, for example `Gold coin (e_1a2b3c4d) · Health · Max`. An entity with no name keeps `Entity <short ID>`.
 - `agent`: the tool `query` gives `name` for each entity with a name. The new tool `setEntityName` sends `set-entity-name` with new IDs. This is the path for wishes.
-- `command`: a guide test of the steps of the test guide with the store input and the agent tool.
+- `command`: a guide test of steps 1 and 2 of the test guide with the store input. The agent tool is covered by the tests of `agent`.
 - `workbench-app`: each place that shows an entity uses `entityNames`: the entity list, the inspector heading, the options of a reference field, the items of a reference list, the owner of a component option, and the remove check.
 - `workbench-app`: F2 or a double click on an entity row changes the row to a text box. Enter or a blur saves; Escape drops the change. This is the path for work by hand.
 - `workbench-app`: the style guide shows the row in the rename states, with screenshot tests and axe tests.
