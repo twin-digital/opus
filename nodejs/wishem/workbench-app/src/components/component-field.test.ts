@@ -110,6 +110,31 @@ describe('componentFieldView', () => {
     })
   })
 
+  it('gives the option text and no problem for a field whose prop name is the item', () => {
+    const room = { id: 'ct_room', label: 'Room', fields: [{ id: 'fld_tile', label: 'Tile size', type: 'number' }] }
+    const roomComponent = 'c_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+    const model = {
+      definitions: [room],
+      assets: [],
+      entities: [
+        {
+          id: ENTITY,
+          enabled: true,
+          components: [{ id: roomComponent, type: 'ct_room', enabled: true, fields: {} }],
+        },
+      ],
+    } as unknown as Model
+    const field: FieldDefinition = {
+      id: 'fld_target',
+      label: 'target',
+      type: 'component',
+      requires: [{ name: 'tileSize', type: 'number' }],
+    }
+    expect(componentFieldView([{ store: 'product', model }], field, roomComponent).reference).toEqual({
+      text: 'Room · c_3c4d5e6f in Room · e_99969ed3',
+    })
+  })
+
   it('gives the short ID and the reason for a value with no target', () => {
     expect(componentFieldView(workbenchScope, target, MISSING).reference).toEqual({
       text: 'c_00000000',

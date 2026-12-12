@@ -165,7 +165,7 @@ const TOOLS = [
   defineTool({
     name: 'addComponentType',
     description:
-      'Adds a component type with its fields to the workbench or to the product. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires. Gives the ID of the type and the ID of each field.',
+      'Adds a component type with its fields to the workbench or to the product. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the type and the ID of each field.',
     schema: addComponentTypeSchema,
     run: addComponentType,
   }),
@@ -180,7 +180,7 @@ const TOOLS = [
   defineTool({
     name: 'addField',
     description:
-      'Adds a field to a component type. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires: a list of the fields that its target component must have. Gives the ID of the field.',
+      'Adds a field to a component type. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires: a list of the fields that its target component must have. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the field.',
     schema: addFieldSchema,
     run: addField,
   }),

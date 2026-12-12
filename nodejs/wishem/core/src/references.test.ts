@@ -146,9 +146,42 @@ describe('meetsRequirement', () => {
     })
   })
 
-  it('does not meet a label in a different case', () => {
+  it('meets a label in a different case by its prop name', () => {
     const upper = { ...sprite, fields: [{ ...sprite.fields[0], label: 'Image' }] }
-    expect(meetsRequirement(upper, [IMAGE_BYTES])).toEqual({ ok: false, unmet: IMAGE_BYTES })
+    expect(meetsRequirement(upper, [IMAGE_BYTES])).toEqual({ ok: true, props: { image: IMAGE_FIELD } })
+  })
+
+  it('does not meet a name that is not the prop name of the label', () => {
+    const item = { name: 'Image', type: 'bytes' } as const
+    expect(meetsRequirement(sprite, [item])).toEqual({ ok: false, unmet: item })
+  })
+
+  describe('a label with a space', () => {
+    const TILE_FIELD = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+    const OTHER_FIELD = 'fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+    const TILE_ITEM = { name: 'tileSize', type: 'number' } as const
+    const tiles = (fields: FieldDefinition[]): ComponentTypeDefinition => ({ id: SPRITE, label: 'Room', fields })
+
+    it('maps the prop name to the ID of the field', () => {
+      const room = tiles([{ id: TILE_FIELD, label: 'Tile size', type: 'number' }])
+      expect(meetsRequirement(room, [TILE_ITEM])).toEqual({ ok: true, props: { tileSize: TILE_FIELD } })
+    })
+
+    it('matches an equal label before a prop name', () => {
+      const room = tiles([
+        { id: OTHER_FIELD, label: 'Tile size', type: 'string' },
+        { id: TILE_FIELD, label: 'tileSize', type: 'number' },
+      ])
+      expect(meetsRequirement(room, [TILE_ITEM])).toEqual({ ok: true, props: { tileSize: TILE_FIELD } })
+    })
+
+    it('matches the first field of two with one prop name', () => {
+      const room = tiles([
+        { id: OTHER_FIELD, label: 'Tile size', type: 'string' },
+        { id: TILE_FIELD, label: 'tile-size', type: 'number' },
+      ])
+      expect(meetsRequirement(room, [TILE_ITEM])).toEqual({ ok: false, unmet: TILE_ITEM })
+    })
   })
 
   it('counts the first field when two fields have one label', () => {

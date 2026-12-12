@@ -137,6 +137,22 @@ describe('the descriptions of the asset-list tools', () => {
   })
 })
 
+describe('the descriptions of requires', () => {
+  it('give the prop name of a label in addField and addComponentType', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const { tools } = await connection.client.listTools()
+      for (const name of ['addField', 'addComponentType']) {
+        expect(tools.find((tool) => tool.name === name)?.description ?? '', name).toContain(
+          'tileSize matches Tile size',
+        )
+      }
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
 describe('the argument clear of removeAsset', () => {
   it('A clear that is not a boolean', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))

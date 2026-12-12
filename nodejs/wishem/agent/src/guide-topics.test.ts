@@ -1326,3 +1326,19 @@ describe('image-filters', () => {
     )
   })
 })
+
+describe('the requirement name of a label with a space', () => {
+  it('is in the topic model-contract', () => {
+    const body = text('model-contract')
+    expect(body).toContain('Tile size')
+    expect(body).toContain('tileSize')
+  })
+
+  it('is in the section of a write through a reference of script-api', () => {
+    const body = text('script-api')
+    const at = body.indexOf('## A write through a reference')
+    const section = body.slice(at).split(/\n## /, 2)[0] ?? ''
+    expect(section).toContain("ref('room')?.tileSize")
+    expect(section).toContain('needs no script and no sidecar')
+  })
+})

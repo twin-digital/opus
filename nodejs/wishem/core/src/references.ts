@@ -1,4 +1,5 @@
 import { coversMediaType } from './media-types.js'
+import { fieldName } from './prop-names.js'
 import type { PropMap } from './prop-names.js'
 import type {
   Component,
@@ -52,7 +53,8 @@ const meetsItem = (field: FieldDefinition | undefined, item: FieldRequirement): 
 
 /**
  * Gives the map from each name of the requirement to the ID of a field of the definition, or the first item that the
- * definition does not meet. An item matches the first field whose label is its name, character for character.
+ * definition does not meet. An item matches the first field whose label is its name, character for character, and
+ * else the first field whose prop name (`fieldName(label)`, `tileSize` for `Tile size`) is its name.
  */
 export const meetsRequirement = (
   definition: ComponentTypeDefinition,
@@ -60,7 +62,9 @@ export const meetsRequirement = (
 ): RequirementResult => {
   const props: Record<string, Id> = {}
   for (const item of requires) {
-    const field = definition.fields.find((candidate) => candidate.label === item.name)
+    const field =
+      definition.fields.find((candidate) => candidate.label === item.name) ??
+      definition.fields.find((candidate) => fieldName(candidate.label) === item.name)
     if (!meetsItem(field, item)) {
       return { ok: false, unmet: item }
     }

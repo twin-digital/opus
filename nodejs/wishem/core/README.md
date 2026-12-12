@@ -82,7 +82,7 @@ A problem can also have `line` and `column` (each from 1, `column` only with `li
 A scope is a list of `{ store, model }`, with the model of the field first. These functions read a scope:
 
 - `findComponent(scope, id)` gives the first component with the ID: `{ store, ownerKind, owner, component, definition }`.
-- `meetsRequirement(definition, requires)` gives `{ ok: true, props }`, where `props` maps each name of the requirement to the ID of a field of the definition, or `{ ok: false, unmet }` with the first item that the definition does not meet. An item matches the first field whose label is the name exactly.
+- `meetsRequirement(definition, requires)` gives `{ ok: true, props }`, where `props` maps each name of the requirement to the ID of a field of the definition, or `{ ok: false, unmet }` with the first item that the definition does not meet. An item matches the first field whose label is the name, and else the first field whose prop name is the name.
 - `checkComponentReference(scope, field, value)` gives `{ ok: true, target, props }`, `{ ok: false, reason: 'no-target' }`, or `{ ok: false, reason: 'requirement', target, unmet }`. A field with no `requires` has the empty requirement.
 - `componentTargets(scope, field)` gives each component that meets the requirement, in the order of the scope, then the entities, the assets, and the components.
 - `describeRequirementItem(item)` gives the text of an item, for example `"image" of the type "bytes" that accepts "image/*"`.
