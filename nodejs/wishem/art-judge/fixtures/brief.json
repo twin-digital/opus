@@ -32,8 +32,8 @@
     "enemy-shot": "a short orange bolt that falls down",
     "explosion": "a round burst of fire with yellow and orange",
     "shield-block": "one block of a grey stone shield",
-    "shield-block-2": "the same block of grey stone, after one hit",
-    "shield-block-3": "the same block of grey stone, after two hits, almost gone",
+    "shield-block-2": "one block of a grey stone shield, after one hit",
+    "shield-block-3": "one block of a grey stone shield, after two hits",
     "lives-icon": "a tiny copy of the player ship",
     "background": "a dark blue sky with a few single-pixel stars"
   }

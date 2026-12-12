@@ -236,6 +236,6 @@ The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) h
    wrote /tmp/aj/j2/result.json and /tmp/aj/j2/sheet.png
    $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js compare /tmp/aj/j1/result.json /tmp/aj/j2/result.json --health /tmp/aj/health/health.json
    H total: no change (+0.00)
-   S total: no change (+0.0, noise 0.7)
+   S total: no change (+0.0, noise 0.6)
    Rating: not compared (no value)
    ```

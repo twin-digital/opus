@@ -58,13 +58,13 @@
       "name": "shield-block-2",
       "width": 16,
       "height": 16,
-      "description": "The shield block after one hit. It is the same block as the whole block, with damage."
+      "description": "The shield block after one hit."
     },
     {
       "name": "shield-block-3",
       "width": 16,
       "height": 16,
-      "description": "The shield block after two hits. The third hit removes the block."
+      "description": "The shield block after two hits."
     },
     {
       "name": "lives-icon",
