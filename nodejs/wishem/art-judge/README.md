@@ -33,7 +33,7 @@ The example [`fixtures/brief.json`](./fixtures/brief.json) has a palette of 16 c
 The `measure` command runs Part H: the floors and the fixed measures. It needs no model. The same input gives the same files, byte for byte.
 
 ```
-wishem-art-judge measure --set <dir> --manifest <file> --brief <file> --out <dir>
+wishem-art-judge measure --set <dir> --manifest <file> --brief <file> --out <dir> [--pin <dir>]
 ```
 
 Run it from the root of the repository after `pnpm --filter @thrashplay/wishem-art-judge build`:
@@ -50,7 +50,7 @@ Exit codes: 0 when the run is complete (also when a floor fails), 1 for a fault 
 
 ### The files
 
-- `result.json` holds the judge version, the names and sha256 of the input files, the ignored files, the measures of each slot in manifest order, the set measures, the floors, and the totals. `totals.s` and `totals.rating` are `null`. It holds no time and no absolute path.
+- `result.json` holds the judge version, the names and sha256 of the input files, the ignored files, the measures of each slot in manifest order, the set measures, the floors, and the totals. `totals.s` and `totals.rating` are `null`. The key `pin` follows `input`: the pin of a trial run (see "The pin of a trial run"), or `null` with no `--pin`. It holds no time and no absolute path.
 - `sheet.png` is the contact sheet: one cell of 72 by 72 pixels for each sprite in manifest order, 4 cells in a row. Each cell shows the background image, tiled from its top-left. All sprites have one factor: the largest whole factor up to 4 at which the largest sprite of the set fits in 64 pixels. Each sprite is centred. A pixel with alpha 0 shows the background. A missing slot gives a cell of background only.
 
 ### The judge version
@@ -62,7 +62,7 @@ The judge version is `h<Part H version>-<12 hex characters>`. The characters are
 The `judge` command runs Part H and Part S. Part S asks a model to score each sprite and the set against `judge/rubric.md`, with 5 criteria (`fit`, `style`, `set`, `form`, `mood`) from 0 to 4. Each score is the mean of the samples of the judge pack, with the population standard deviation. A sample is a new model session that sees only the rubric, the brief, and one image with the blind name `a.png`.
 
 ```
-wishem-art-judge judge --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n]
+wishem-art-judge judge --set <dir> --manifest <file> --brief <file> --out <dir> [--samples n] [--no-pairwise] [--seed n] [--pin <dir>]
 ```
 
 `--samples` replaces the number of samples of the judge pack. `--seed` (default 1) sets the order of the sprite requests. A run without `--no-pairwise` also rates the set against the anchor ladder (see "The anchor ladder"). `--no-pairwise` skips that part: `totals.rating` is `null` and `s.comparisons` is empty.
@@ -70,6 +70,21 @@ wishem-art-judge judge --set <dir> --manifest <file> --brief <file> --out <dir> 
 The model runs through the Claude command (`claude -p --safe-mode`) with the model ID of `judge/judge.json` and the `Read` tool only. `--safe-mode` loads no CLAUDE.md, rules, memory, hooks, or plugins of the user. When `judge` gets no valid model answer, it writes `result.json` with the message in `s.errors`, and ends with exit code 1. Ctrl+C or SIGTERM stops the model processes and removes their folders. The repository holds no API key. Install Claude Code and log in with `claude` before the first run. When the command is not on the path, the `judge` command writes no result and ends with exit code 1.
 
 The environment variable `WISHEM_ART_JUDGE_CLAUDE` replaces the command `claude` with one program path. A sample that has no valid answer after one retry is invalid, and a score with fewer than 3 valid samples is `no-result`. A model run that fails (a timeout, a non-zero exit) is an invalid sample, and its message is in `s.errors`.
+
+### The pin of a trial run
+
+The option `--pin <dir>` takes the folder of a trial pin (see `trial-game/README.md`). Before the judge reads the set, it runs the pin check of `trial-pin check` (`checkPin` of `trial-game`). When the pin agrees, `result.json` holds the key `pin` with the trial, the tag, the commit, and the sha256 of `trial-pin.json`. The output has one more line, `pin <trial> <commit> <sha256>`, between the summary line and the `wrote` line. The pin does not change the judge version.
+
+When the pin check refuses the folder, the judge prints each fault line on stderr, then `wishem-art-judge: the pin <folder> does not agree, so no result is written`. It writes no `result.json` and no `sheet.png`, starts no model run, and ends with exit code 1.
+
+```
+$ node nodejs/wishem/art-judge/bin/wishem-art-judge.js measure --set /home/ana/trials/run-1/product/model/assets --manifest /home/ana/trials/run-1/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --pin /home/ana/trials/pin-1 --out /home/ana/trials/run-1-judge
+floors fail (palette: 10 slots) · H 69.04 · judge h2-85a7984bfbdc
+pin asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 9e75367aa4c375345a5ed876150adb302dc8a2a11038355ddbfe29aa7e0b86e5
+wrote /home/ana/trials/run-1-judge/result.json and /home/ana/trials/run-1-judge/sheet.png
+```
+
+Run the judge from the root of the same repository as `trial-pin check`. The judge needs the local tag of the trial: on another clone, run `git fetch origin --tags` first.
 
 ### The fake
 
