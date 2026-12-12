@@ -105,8 +105,18 @@ const withView = async (body: () => Promise<void>) => {
 /**
  * The computed look of the elements of the workbench (outside the picture) that a rule of a view could change.
  */
-const workbenchLook = (page: Page) =>
-  page.evaluate(() => {
+const workbenchLook = async (page: Page) => {
+  // The pointer is at one place for each sample, so that no button shows the hover state of a click.
+  await page.mouse.move(0, 0)
+  return page.evaluate(async () => {
+    // A color transition of the workbench ends before the sample.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    )
     const outside = (selector: string) =>
       [...document.querySelectorAll(selector)].filter((node) => node.closest('[data-stage-picture]') === null)
     const look = (node: Element) => {
@@ -123,6 +133,7 @@ const workbenchLook = (page: Page) =>
       ],
     }
   })
+}
 
 /**
  * Presses the toggle of the view, so that its rules apply.
@@ -251,25 +262,29 @@ test('the error state of a view keeps its look', async ({ page }) => {
     await openWith(page, BROKEN)
     const failed = stage(page).getByRole('group', { name: /The view Count\.tsx cannot be drawn\./ })
     await expect(failed).toBeVisible(WITHIN)
-    const guide = await page.context().newPage()
-    try {
-      await guide.goto('/style-guide.html')
-      const specimen = guide.getByTestId('components-views-light').getByTestId('view-error').getByRole('group')
-      await expect(specimen).toBeVisible(WITHIN)
-      const borders = (callout: ReturnType<Page['locator']>) =>
-        callout
-          .locator('[data-slot="title"]')
-          .locator('xpath=..')
-          .evaluate((node) => {
-            const style = getComputedStyle(node)
-            return [style.borderTopColor, style.borderLeftColor, style.backgroundColor]
-          })
-      const expected = await borders(specimen)
-      expect(expected[0]).not.toBe(NO_COLOR)
-      expect(await borders(failed)).toEqual(expected)
-    } finally {
-      await guide.close()
-    }
+    const borders = (callout: ReturnType<Page['locator']>) =>
+      callout
+        .locator('[data-slot="title"]')
+        .locator('xpath=..')
+        .evaluate((node) => {
+          const style = getComputedStyle(node)
+          return [style.borderTopColor, style.borderLeftColor, style.backgroundColor]
+        })
+    // The page can draw the callout again, so each try reads the callout that stands in the page.
+    let actual: string[] = []
+    await expect
+      .poll(async () => {
+        actual = await borders(failed)
+        return actual[0]
+      }, WITHIN)
+      .not.toBe('')
+    // One page at a time: a second page in the browser can crash it.
+    await page.goto('/style-guide.html')
+    const specimen = page.getByTestId('components-views-light').getByTestId('view-error').getByRole('group')
+    await expect(specimen).toBeVisible(WITHIN)
+    const expected = await borders(specimen)
+    expect(expected[0]).not.toBe(NO_COLOR)
+    expect(actual).toEqual(expected)
   })
 })
 
