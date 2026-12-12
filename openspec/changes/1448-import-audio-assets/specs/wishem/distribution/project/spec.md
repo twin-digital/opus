@@ -11,7 +11,7 @@ The product of a new project SHALL have two component types and no entity. `prod
 
 #### Scenario: The type Image of a new project
 
-- **WHEN** the designer reads the definition file of a new project
+- **WHEN** the designer reads the first definition file of a new project
 - **THEN** it is the type `Image` with the ID `ct_2835dcbe-2648-4881-90d5-75a8893d41c2` and one field `bytes` (ID `fld_88820135-b958-4773-8066-73a2691fafa5`, type `bytes`, accept `["image/*"]`)
 
 #### Scenario: The type Sound of a new project

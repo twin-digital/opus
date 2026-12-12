@@ -117,6 +117,60 @@ A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seco
 - **WHEN** a client closes the connection in the middle of the body
 - **THEN** the process writes no unhandled error, stores nothing, and the next import works
 
+### Requirement: The page imports dropped files
+
+While the page shows the product panel, the designer SHALL be able to drop files on each point of the page. A drag of files SHALL show an overlay that names the action. A drop of files SHALL NOT make the browser open a file. For each accepted file the page SHALL post the bytes to the import route, and then SHALL send one `product/add-asset` input through its input port, with a new asset that has one new component with the hash. A drag with no file or from the page SHALL keep its usual behavior.
+
+#### Scenario: One dropped file
+
+- **WHEN** the designer drops `Gold Ring.png` on the page
+- **THEN** the hub records `product-bytes/add` and then one `product/add-asset` input with the source of the input subsystem of the page, the assets section shows the new asset with its thumbnail, the results show `Gold Ring.png` and `Imported`, and the product folder holds `assets/gold-ring.png`
+
+#### Scenario: A JPEG file and a WebP file in a new project
+
+- **WHEN** the designer drops `gold.jpg` and `gold.webp` on the workbench of a new project
+- **THEN** each result is `Imported`, the assets section shows two new assets with their thumbnails, and the product folder holds `assets/gold.jpg` and `assets/gold.webp`
+
+#### Scenario: A name that does not give the type
+
+- **WHEN** the designer drops `x.png` that holds the bytes of a JPEG that no earlier asset has
+- **THEN** the page posts it with `Content-Type: image/jpeg`, the result is `Imported`, the entry of the hash has `image/jpeg`, and the product folder holds `assets/x.jpg`
+
+#### Scenario: Two files
+
+- **WHEN** the designer drops two PNG files
+- **THEN** the page sends them one after the other, and the model has two new assets in the order of the files
+
+#### Scenario: A file that is not a PNG
+
+- **WHEN** the designer drops `notes.txt` and `ring.gif`, and then `ring.png`, on the workbench of a new project
+- **THEN** the results show `The product imports only image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav files.` for `notes.txt` and for `ring.gif`, the page sends no request for them, and `ring.png` is imported
+
+#### Scenario: A file that the route refuses with 415
+
+- **WHEN** the designer drops a PNG file whose image has more than 67108864 pixels
+- **THEN** the results show `The file is not a PNG, JPEG, WebP, OGG, MP3, or WAV file of its type, or the image is too large.`, and the page sends no `product/add-asset` input
+
+#### Scenario: A drag of text
+
+- **WHEN** the designer drags a selected text over the page
+- **THEN** the page shows no overlay, and a drop of the text in a text field inserts it
+
+#### Scenario: A drag of an image of the page
+
+- **WHEN** the designer drags an image that a view of the product draws in the page, and the drag carries a file
+- **THEN** the page shows no overlay, a drop imports no file, and a later drag of a file from outside the page shows the overlay
+
+#### Scenario: A drag that leaves
+
+- **WHEN** a drag of files leaves the window
+- **THEN** the overlay is not shown
+
+#### Scenario: No connection
+
+- **WHEN** the page has no input port, and the designer drops a file
+- **THEN** the page does not open the file, sends no request, and the result shows `The workbench does not run. Start it, and try again.`
+
 ### Requirement: The button Import selects files
 
 The assets section SHALL have a button `Import files` that opens the file dialog of the browser. The dialog SHALL offer the types `image/png`, `image/jpeg`, `image/webp`, `audio/ogg`, `audio/mpeg`, and `audio/wav`, and SHALL permit more than one file. The import of selected files SHALL be the same as the import of dropped files. The designer SHALL be able to import with the keyboard only. With no input port, the button SHALL be disabled.
@@ -152,8 +206,8 @@ The component of the new asset SHALL have the first type of the definitions of t
 
 #### Scenario: A product that accepts only PNG
 
-- **WHEN** the only `bytes` field of the product that accepts an image accepts `image/png`, and the designer drops `gold.jpg`
-- **THEN** the result is `The product imports only image/png files.`, the page sends no request, and `.wishem/blobs/` has no new file
+- **WHEN** the product has one `bytes` field, it accepts `image/png`, and the designer drops `gold.jpg`
+- **THEN** the result is `The product imports only image/png files.` (the list holds each import type that a field of the product accepts, so with a field of `audio/*` it also holds the three audio types), the page sends no request, and `.wishem/blobs/` has no new file
 
 #### Scenario: No type
 

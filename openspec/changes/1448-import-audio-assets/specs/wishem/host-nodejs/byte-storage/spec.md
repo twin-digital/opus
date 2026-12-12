@@ -1,3 +1,29 @@
+## MODIFIED Requirements
+
+### Requirement: The entry of other bytes
+
+An error of the library that reads the bytes SHALL NOT stop the storage subsystem. An image of a type other than the five SHALL NOT get a media type of an image. For other bytes, with no image signature and no audio signature, the media type SHALL be the normalized media type that the writer gave, or else the media type of the extension of the saved file, or else `application/octet-stream`, and the entry SHALL have no `width` and no `height`.
+
+#### Scenario: Text in a file with the extension png
+
+- **WHEN** a person saves an asset file `assets/iron-ring.png` with text
+- **THEN** the entry of its bytes has the media type `application/octet-stream`
+
+#### Scenario: Audio
+
+- **WHEN** a program calls `put` with bytes that are not an image and the media type `Audio/WAV`
+- **THEN** the entry has the media type `audio/wav`, and no `width` and no `height`
+
+#### Scenario: Short bytes
+
+- **WHEN** a program calls `put` with the three bytes `abc` and no media type
+- **THEN** `put` gives `ok`, and the entry has the media type `application/octet-stream`
+
+#### Scenario: Bytes that the library finds as a different type
+
+- **WHEN** a program calls `put` with random bytes that the library finds as `tga`, or with a BMP whose width is 0
+- **THEN** the entry has the media type `application/octet-stream`, and no `width` and no `height`
+
 ## ADDED Requirements
 
 ### Requirement: The entry of an audio file comes from its bytes

@@ -54,14 +54,16 @@ Alternative: two copies of the table, in `host-nodejs` and in `workbench-app`. R
 - Removes a last `.ogg`, `.mp3`, or `.wav` from the stem, as for `.png`, `.jpg`, `.jpeg`, and `.webp`.
 - Keeps the size limit of 32 MiB, the time limit, and the limit of two imports for each type.
 
-A PNG with the name `x.ogg` and `Content-Type: audio/ogg` gets 415. On the page, the name of a file never sets its type (see D4), so the page sends a PNG as `image/png`.
+A PNG with the name `x.ogg` and `Content-Type: audio/ogg` gets 415.
+
+Decision (the reading of acceptance test 2 of #1448, "A PNG file with the name x.ogg is refused"): only the route refuses this file. The page finds the type of a file from its bytes and never from its name (D4). It sends the PNG as `image/png`, and a product with an image type imports it as an image asset `x`. This is the current rule of `main`: `x.png` with the bytes of a JPEG is imported as a JPEG. The page refuses the file when the product has only a sound type (the message of the list). The route test and step 8 of the test guide cover the refusal. No owner rule is broken, so no Question issue is made.
 
 ### D4: The page
 
 - `mediaTypeOf(head)` returns an image type or `audioMediaTypeOf(head)`.
 - `ImportControls`: the button is `Import files`. The file input has `accept` equal to `IMPORT_TYPES.join(',')`.
 - `upload.ts`: `uploadImage` becomes `uploadFile`. The 415 text is `The file is not a PNG, JPEG, WebP, OGG, MP3, or WAV file of its type, or the image is too large.` The limit and its text `The file has more than 32 MiB.` do not change.
-- `use-import.ts`: the precheck gives the message of no type when no `bytes` field accepts an import type. The `classify` step gives, in this order: the message of no image type for an image file when no field accepts an image import type; the message of no sound type for an audio file when no field accepts an audio import type; else the text `The product imports only <list> files.` when no field accepts the media type. `import-type.ts` holds the three texts and a function that selects one (see "Interfaces"). The texts are in the spec requirement "The messages of a missing type".
+- `use-import.ts`: the precheck gives the message of no type when no `bytes` field accepts an import type. The `classify` step gives, in this order: the message of no image type for an image file when no field accepts an image import type; the message of no sound type for an audio file when no field accepts an audio import type; else the text `The product imports only <list> files.` when no field accepts the media type. `import-type.ts` holds the three texts and a function that selects one (see "Interfaces"). The texts are in the spec requirement "The messages of a missing type". The `<list>` holds each import type that a field of the product accepts, in the order of `IMPORT_TYPES`, for all fields of all types, and not only the kind (image or audio) of the file. A new project (`Image` with `image/*`, `Sound` with `audio/*`) gives the six types. A product with `Image` (`image/*`) and `Sound` (`audio/wav`) gives `image/png, image/jpeg, image/webp, and audio/wav`.
 
 ### D5: The type `Sound` of a new project
 
@@ -99,7 +101,7 @@ The test of the agent reads both files: no text says "only PNG", and each media 
 Each audio file of a test is new. A test makes it at run time; no audio file is committed.
 
 - WAV: a 16-bit PCM file with a header of 44 bytes and a sine tone, written by test code.
-- OGG Vorbis and MP3: the dev dependency `wasm-media-encoders` (0.7.0, MIT, WebAssembly, no install script) encodes a generated signal. A probe on Node.js 26 made a 60-second stereo noise OGG of 3.16 MB in 2.3 s, and an MP3 of 2.4 MB in 3 s.
+- OGG Vorbis and MP3: the dev dependency `wasm-media-encoders` (0.7.0, MIT, WebAssembly, no install script; its `wasm/mp3.wasm` holds the LAME encoder under the LGPL; the package is a dev dependency of tests, and no build or archive ships it; it adds the transitive dependency `@swc/helpers`) encodes a generated signal. A probe on Node.js 26 made a 60-second stereo noise OGG of 3.16 MB in 2.3 s, and an MP3 of 2.4 MB in 3 s.
 - The size of an OGG file comes from its length: the helper encodes one-second blocks of seeded noise and stops at the first size at or above the target. The 1.6 MB and 3.5 MB files of the issue use the targets `1_600_000` and `3_500_000`.
 
 The helpers `makeAudioFile(kind, minBytes)` and `writeAudioFiles(folder)` are in `workbench-app/src/test/audio-files.ts`. `host-nodejs` and `product-build` tests make their own small files with `wasm-media-encoders` and the WAV writer. The version goes into the catalog of `pnpm-workspace.yaml`.
@@ -215,7 +217,7 @@ The gate runner adds each dependent that `check-change.mjs` names. No breaking c
 
 ## Architecture
 
-No new package, process, store, or dependency between packages. A dev dependency is not an edge of the package view. The C4 levels do not change. `docs/concepts.md`, `docs/glossary.md`, `docs/designer-guide.md`, and the README of `workbench-app` name the six import types and the type `Sound` of a new project.
+No new package, process, store, or dependency between packages. A dev dependency is not an edge of the package view. The C4 levels do not change. `docs/concepts.md`, `docs/glossary.md`, `docs/designer-guide.md` (the text `1 component type, 0 entities` at line 125 and the button text at line 272), `docs/milestones/assets.md` (the button text), and the README of `workbench-app` name the six import types and the type `Sound` of a new project.
 
 ## Tests and fixtures
 
@@ -234,7 +236,7 @@ Each test with a browser or a real process keeps the margin rule: each wait has 
 
 Each result is the result after the change. Port 4797 is an example: use a free port that the table of `docs/flow/ports.md` does not hold, and no port from 4771 to 4773. `$WORK` is a new empty folder. `$AUDIO` is `$WORK/audio`, made by step 1. `$WISHEM` is `node $PWD/nodejs/wishem/workbench-archive/bin/wishem.js`; run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm build --filter ./nodejs/wishem/workbench-archive...` first.
 
-1. `node --input-type=module -e "import { writeAudioFiles } from './nodejs/wishem/workbench-app/src/test/audio-files.ts'; await writeAudioFiles(process.argv[1])" "$WORK/audio"`. Result: `$AUDIO` holds `theme.ogg` (at least 1 600 000 bytes), `battle.ogg` (at least 3 500 000 bytes), `step.mp3`, `coin.wav`, and `x.ogg` (the bytes of a PNG).
+1. (`audio-files.ts` must load with plain Node.js: no relative `.js` import of a `.ts` file and no import that needs the `source` condition.) `node --input-type=module -e "import { writeAudioFiles } from './nodejs/wishem/workbench-app/src/test/audio-files.ts'; await writeAudioFiles(process.argv[1])" "$WORK/audio"`. Result: `$AUDIO` holds `theme.ogg` (at least 1 600 000 bytes), `battle.ogg` (at least 3 500 000 bytes), `step.mp3`, `coin.wav`, and `x.ogg` (the bytes of a PNG).
 2. `$WISHEM new "$WORK/game"`. Result: `$WORK/game/product/model/definitions/` holds the files of `Image` and `Sound`.
 3. `cd "$WORK/game" && $WISHEM workbench --port 4797 --hub-port 0`. Result: the line `wishem: product: 2 component types, 0 entities`, and the address of the workbench.
 4. Open the address. Drop `theme.ogg` and `battle.ogg` on the page. Result: two results `Imported`; the assets section shows `theme` and `battle`, each with the thumbnail text `no image`; `$WORK/game/product/assets/` holds `theme.ogg` and `battle.ogg`.
@@ -242,16 +244,17 @@ Each result is the result after the change. Port 4797 is an example: use a free 
 6. Select `theme` in the assets section. Result: the asset panel shows a component `Sound` with its field `bytes`.
 7. Drop `x.ogg`. Result: `Imported` as an image: the asset `x` shows a picture, and `assets/x.png` exists.
 8. `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Origin: http://127.0.0.1:4797' -H 'Content-Type: audio/ogg' --data-binary @"$AUDIO/x.ogg" 'http://127.0.0.1:4797/import?name=x.ogg'`. Result: `415`.
-9. In an editor, open `$WORK/game/product/model/definitions/ct_3f09edcf-81a0-4b72-b545-db40349ef241.json`, change `"audio/*"` to `"audio/wav"`, and save. Drop `theme.ogg` again. Result: `The product imports only audio/wav files.` Restore `"audio/*"` and save.
-10. Remove the file of `Sound` in the editor. Drop `coin.wav`. Result: the message of no sound type. Put the file back.
+9. In an editor, open `$WORK/game/product/model/definitions/ct_3f09edcf-81a0-4b72-b545-db40349ef241.json`, change `"audio/*"` to `"audio/wav"`, and save. Drop `theme.ogg` again. Result: `The product imports only image/png, image/jpeg, image/webp, and audio/wav files.` Restore `"audio/*"` and save.
+10. Remove the file of `Sound` in the editor. Drop `coin.wav`. Result: the message of no sound type, and no new file in `assets/`. Put the file back.
 11. Stop the workbench with Ctrl+C. Start it again as in step 3. Result: the four audio assets are in the list with their names.
 12. Build: `$WISHEM build --product product/model --product-scripts product/scripts --name game --out "$WORK/out/game"` in `$WORK/game`. Result: exit code 0. Start `node "$WORK/out/game/run.mjs" --port 4798`, and for the hash `H` of `theme.ogg` (from `assets/.map.json` or the asset panel), run `curl -sI http://127.0.0.1:4798/bytes/H`. Result: `200` and `Content-Type: audio/ogg`.
-13. Programs: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/import-audio.guide.spec.ts`; then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-core --filter @thrashplay/wishem-host-nodejs --filter @thrashplay/wishem-agent --filter @thrashplay/wishem-product-build`. Result: each run ends with exit code 0 and no failed test.
+13. Programs: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/import-audio.guide.spec.ts`; then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-core --filter @thrashplay/wishem-host-nodejs --filter @thrashplay/wishem-agent --filter @thrashplay/wishem-product-build --filter @thrashplay/wishem-workbench-app --filter @thrashplay/wishem-workbench-archive`. Result: each run ends with exit code 0 and no failed test.
 
-Steps 2–7 and 11 are the Playwright test of step 13. Step 8 is the route test. Step 12 is the build test of Task 5. The sound of each file is a step of the test guide of the milestone, after the sound output.
+Steps 2–7, 9, 10, and 11 are the Playwright test of step 13 (steps 9 and 10 write and remove the definition file of `Sound` in the running workbench, and wait with a poll that has its own limit). Step 8 is the route test. Step 12 is the build test of Task 5. The sound of each file is a step of the test guide of the milestone, after the sound output.
 
 ## Open work in the same files
 
+- Related open Bugs: #1690 (asset files of host-nodejs, same-bytes rule #1691) and #1647 (the Ctrl+C message of step 11). This change does not fix them.
 - No open pull request on `main` of 2026-12-12 changes `import-bytes.ts`, `import-type.ts`, `use-import.ts`, or `describe-bytes.ts`. Each task merges `main` before it starts and reports each conflict.
 
 ## Risks / Trade-offs
@@ -264,4 +267,4 @@ Steps 2–7 and 11 are the Playwright test of step 13. Step 8 is the route test.
 
 ## Migration Plan
 
-No data migration. A project made before this change has no type `Sound`; the message of no sound type names the wish that adds it. Rollback: revert the change; audio assets stay valid assets with their media type.
+No data migration. A project made before this change has no type `Sound`; the message of no sound type names the wish that adds it. By hand, the designer copies the file of `Sound` (D5) to `product/model/definitions/`. Rollback: revert the change; audio assets stay valid assets with their media type.
