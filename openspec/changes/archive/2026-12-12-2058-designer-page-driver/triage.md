@@ -14,8 +14,8 @@ T3-M4 | M | wait-reply works only after wish; README silent | fixed | README sen
 T4-F1 | I | callSession ended each call after 5 s (agent socket timeout), doubled prefix in the limit message | fixed | timeout set for each call (limitOf); message without the command; tests in client.test.ts
 T4-M1 | M | state prints "stage: ;" when the stage is empty | deferred | same format as page-driver.mjs line 114; not a fault of our code
 FR-I1 | I | one changeset holds several changes | fixed | 4 changesets 2058-07 to 2058-10
-FR-I2 | I | test:ui of the 5 dependents of browser-server not in the receipt | open | UI run or ruling of the lead
-FR-I3 | I | proof files of guide steps 3, 6, 7 are not full | escalated | the next guide run adds rc, docker ps, and a view note
+FR-I2 | I | test:ui of the 5 dependents of browser-server not in the receipt | fixed | the gate ran it (`--ui --ui-all --test-groups 6`, 70 parts passed)
+FR-I3 | I | proof files of guide steps 3, 6, 7 are not full | fixed | the gate redid steps 3, 6, 7 with full output
 FR-I4 | I | driver UI parts have a 2x margin to the 140 s cut | fixed | 4 parts, longest about 45 s
 FR-M1 | M | doc comment of afterStart separated | fixed | moved
 FR-M2 | M | design.md has no idle limit, labels, orphan cleanup | fixed | D4, D6, Interfaces, Package Impact

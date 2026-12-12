@@ -17,5 +17,5 @@ Resume point: archived.
 
 - Gate: pass at 4e4cbb7f7 (receipt 4e4cbb7f-71ee33254d36). The merge of origin/main needs a new receipt and gate.
 - Flow review: 0 C, 2 I, 5 M. I-1 (flow doc) fixed in fec10cb25. I-2 (margin of the driver UI parts) fixed in 4e4cbb7f7 with 4 parts.
-- Final review: 0 C, 4 I, 7 M. I-1 (changesets), I-4 (4 UI parts), and FR-M1 to FR-M4 fixed in 4e4cbb7f7. I-3 (proof of guide steps 3, 6, 7) is for the next guide run. I-2 (`test:ui` of the dependents of `browser-server`) needs a UI run or a ruling of the lead. FR-M5 to FR-M7 stay open.
+- Final review: 0 C, 4 I, 7 M. I-1 (changesets), I-4 (4 UI parts), and FR-M1 to FR-M4 fixed in 4e4cbb7f7. I-3 (proof of guide steps 3, 6, 7) was redone at the gate with full output (`.superpowers/guide-proof/`). I-2 (`test:ui` of the dependents of `browser-server`) was run at the gate (`--ui --ui-all --test-groups 6`, 70 parts passed). FR-M5 to FR-M7 stay open.
 - Archive: done in the finisher commit. The open Bug check was not done (GitHub stalled).
