@@ -140,6 +140,16 @@ export interface ModelFolderStorageOptions {
   onProblems?: (problems: readonly ProductProblem[]) => void
 }
 
+/**
+ * An asset file with new bytes and the values that hold its old hash.
+ */
+interface AssetSave {
+  file: string
+  data: Uint8Array
+  hash: string
+  holders: AssetValue[]
+}
+
 export interface AssetScan {
   /**
    * The asset files that the scan read, for example `assets/iron-ring.png`.
@@ -1320,20 +1330,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   })
 
   /**
-   * Sends the bytes of a saved asset file to each value that holds its old hash (D8).
+   * Sends the bytes of the saved asset files to each value that holds the old hash of each file (D8). One file sends
+   * one input for each value. Two or more files send their values in one input, because a value with an old hash that
+   * has no bytes refuses each input that changes another value.
    */
-  const submitSave = async (
-    file: string,
-    data: Uint8Array,
-    hash: string,
-    holders: AssetValue[],
-    scanned: AssetScan,
-  ) => {
+  const submitSaves = async (saves: AssetSave[], scanned: AssetScan) => {
     if (hidden === undefined || table === undefined || byteIndex === undefined || bytesInputs === undefined) {
       return
     }
-    await hidden.write(data)
-    const send = async (input: Input) => {
+    const send = async (input: Input, file: string) => {
       scanned.submitted.push(input)
       const outcome = await files.submit(input)
       if (!outcome.ok && outcome.reason !== 'not-running') {
@@ -1351,23 +1356,65 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
       return outcome.ok
     }
-    const index = hub.read()[byteIndex] as ByteIndexPart
-    if (!Object.hasOwn(index, hash)) {
-      const entry = describeBytes(data, { extension: path.extname(file) })
-      if (!(await send(bytesInputs.add({ hash, ...entry })))) {
-        refused.set(file, hash)
-        return
-      }
+    const refuse = (save: AssetSave) => {
+      refused.set(save.file, save.hash)
     }
-    for (const { component, field } of holders) {
-      if (!(await send(inputs.setField({ component, field, value: hash })))) {
-        refused.set(file, hash)
-        return
-      }
+    const accept = (save: AssetSave) => {
+      refused.delete(save.file)
+      table.files.set(save.file, save.hash)
+      handFiles.add(save.file)
     }
-    refused.delete(file)
-    table.files.set(file, hash)
-    handFiles.add(file)
+    for (const save of saves) {
+      await hidden.write(save.data)
+    }
+    const added: AssetSave[] = []
+    for (const save of saves) {
+      const index = hub.read()[byteIndex] as ByteIndexPart
+      if (!Object.hasOwn(index, save.hash)) {
+        const entry = describeBytes(save.data, { extension: path.extname(save.file) })
+        if (!(await send(bytesInputs.add({ hash: save.hash, ...entry }), save.file))) {
+          refuse(save)
+          continue
+        }
+      }
+      added.push(save)
+    }
+    if (added.length > 1) {
+      const changes = new Map(
+        added.flatMap((save) =>
+          save.holders.map(({ component, field }) => [`${component}/${field}`, save.hash] as const),
+        ),
+      )
+      const model = current()
+      const next: Model = {
+        ...model,
+        assets: model.assets.map((item) => ({
+          ...item,
+          components: item.components.map((component) => ({
+            ...component,
+            fields: Object.fromEntries(
+              Object.entries(component.fields).map(([field, value]) => [
+                field,
+                changes.get(`${component.id}/${field}`) ?? value,
+              ]),
+            ),
+          })),
+        })),
+      }
+      const ok = await send(inputs.replaceModel(next), added[0].file)
+      added.forEach(ok ? accept : refuse)
+      return
+    }
+    for (const save of added) {
+      let ok = true
+      for (const { component, field } of save.holders) {
+        ok = await send(inputs.setField({ component, field, value: save.hash }), save.file)
+        if (!ok) {
+          break
+        }
+      }
+      ;(ok ? accept : refuse)(save)
+    }
   }
 
   /**
@@ -1391,6 +1438,12 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         }
       }
       const values = assetValues(current())
+      const saves: AssetSave[] = []
+      // A value with no known path follows its hash. A value with a path follows only its own file.
+      const onFile = (value: AssetValue, file: string) => {
+        const own = table.pathOf(value.asset, value.component, value.field)
+        return own === undefined || own === file
+      }
       let missing = false
       for (const name of names) {
         const file = `${ASSETS_FOLDER}/${name}`
@@ -1415,12 +1468,13 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
             ])
           }
         } else {
-          const holders = values.filter((value) => value.hash === known)
+          const holders = values.filter((value) => value.hash === known && onFile(value, file))
           if (holders.length > 0 && refused.get(file) !== hash) {
-            await submitSave(file, data, hash, holders, scanned)
+            saves.push({ file, data, hash, holders })
           }
         }
       }
+      await submitSaves(saves, scanned)
       if (missing) {
         requestWrite()
       }

@@ -54,6 +54,10 @@ const DEFAULT_QUIET_MS = 3000
 const DEFAULT_QUIET_LIMIT_MS = 60_000
 const DEFAULT_POLL_MS = 250
 const DEFAULT_TEST_LIMIT = 600
+/**
+ * The files that the lead agent puts in the run folder before the start.
+ */
+const LEAD_FILES = new Set(['run.json', 'dispatch.md'])
 
 const real = (path: string): string => {
   try {
@@ -109,7 +113,7 @@ export const start = (run: string, options: StartOptions, clock: TrialClock): Re
       out: request === undefined ? 'No request is left.\n' : `${show(state, request, runPath)}\n`,
     }
   }
-  if (existsSync(runPath) && readdirSync(runPath).length > 0) {
+  if (existsSync(runPath) && readdirSync(runPath).some((name) => !LEAD_FILES.has(name))) {
     throw new TrialError(`${runPath} is not empty`)
   }
   mkdirSync(runPath, { recursive: true })
@@ -269,7 +273,7 @@ export const done = async (run: string, options: DoneOptions, clock: TrialClock)
   const sentence = sentenceFor(
     request,
     file,
-    failures.map((failure) => failure.rule),
+    failures.map((failure) => failure.key ?? failure.rule),
     result.damage,
   )
   if (tryNumber < MAX_TRIES) {

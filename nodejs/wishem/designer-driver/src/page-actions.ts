@@ -31,9 +31,13 @@ export interface ReplyInput {
    * The text of the last wish of the session, or `undefined`.
    */
   text: string | undefined
+  /**
+   * The time (ISO) at which the session sent that wish, or `undefined`.
+   */
+  sentAt?: string | undefined
   reply: string
   /**
-   * The seconds of work: the wait without the time that a question waited for the person.
+   * The seconds of work: the time that a question waited for the person is not in it.
    */
   seconds: number
   /**
@@ -56,12 +60,59 @@ export const replyResult = (input: ReplyInput): { result: CallResult; line: Wish
   line: {
     at: input.now.toISOString(),
     text: input.text ?? '',
+    ...(input.sentAt === undefined ? {} : { wishAt: input.sentAt }),
     seconds: input.seconds,
     waitedSeconds: input.waitedSeconds,
     timedOut: input.timedOut,
     reply: input.reply,
   },
 })
+
+export interface QuestionInput {
+  question: string
+  buttons: string[]
+}
+
+/**
+ * The output of `wait-reply` when a question waits for an answer. The exit code is 3. No line goes to the wish log.
+ */
+export const questionResult = (input: QuestionInput): CallResult => ({
+  exitCode: 3,
+  out: `${input.question}\nbuttons: ${input.buttons.join(', ')}\nwait-reply: question\n`,
+})
+
+/**
+ * The seconds of one wish across its calls of `wait-reply`. A question that waits for the person ends a call. The
+ * time from that end to the next call is the wait. `reset` starts a new wish.
+ */
+export const createWishClock = () => {
+  let workMs = 0
+  let waitedMs = 0
+  let questionAt: number | undefined
+  return {
+    begin: (now: number) => {
+      if (questionAt !== undefined) {
+        waitedMs += now - questionAt
+        questionAt = undefined
+      }
+    },
+    question: (now: number, callMs: number) => {
+      workMs += callMs
+      questionAt = now
+    },
+    finish: (callMs: number) => {
+      const done = { seconds: Math.round((workMs + callMs) / 1000), waitedSeconds: Math.round(waitedMs / 1000) }
+      workMs = 0
+      waitedMs = 0
+      return done
+    },
+    reset: () => {
+      workMs = 0
+      waitedMs = 0
+      questionAt = undefined
+    },
+  }
+}
 
 /**
  * The reason that `click` does not press, or `undefined` when the one control is enabled.
@@ -116,30 +167,25 @@ export const scopeProblem = (name: string, count: number): string | undefined =>
 
 const errorCount = (page: Page) => page.evaluate(countShownErrors, { dockSelector: DOCK })
 
-/**
- * Counts the time of the polls that see a question wait. The time between two polls goes to the state that the later
- * poll sees.
- */
-export const createWaitClock = (start: number) => {
-  let last = start
-  let waited = 0
-  return {
-    tick: (now: number, waiting: boolean) => {
-      if (waiting) {
-        waited += now - last
-      }
-      last = now
-    },
-    waitedMs: () => waited,
-  }
-}
-
 const isWaiting = async (page: Page): Promise<boolean> =>
   (await page.locator(DOCK).getByText('Wishem waits for your answer').count()) > 0
 
 const isBusy = async (page: Page): Promise<boolean> =>
   (await page.locator(DOCK).getByRole('button', { name: 'Stop', exact: true }).count()) > 0 ||
   (await page.locator(DOCK).getByText('Wishem is working').count()) > 0
+
+const readQuestion = async (page: Page): Promise<{ question: string; buttons: string[] }> => {
+  const request = page.locator(`${DOCK} [data-package-request]`).first()
+  if ((await request.count()) === 0) {
+    return { question: await readReply(page), buttons: [] }
+  }
+  const buttons = request.getByRole('button')
+  const names: string[] = []
+  for (let index = 0; index < (await buttons.count()); index++) {
+    names.push((await buttons.nth(index).innerText({ timeout: LOCATOR_MS })).trim())
+  }
+  return { question: (await request.innerText({ timeout: LOCATOR_MS })).trim(), buttons: names }
+}
 
 const readReply = async (page: Page): Promise<string> => {
   const turns = page.locator(`${DOCK} [aria-label="Conversation"] > *`)
@@ -152,6 +198,8 @@ const readReply = async (page: Page): Promise<string> => {
  */
 export const createActions = (project: string): PageActions => {
   let lastWish: string | undefined
+  const wishClock = createWishClock()
+  let lastWishAt: string | undefined
 
   const wish = async (page: Page, body: object): Promise<CallResult> => {
     const wishText = text(body, 'text')
@@ -168,6 +216,8 @@ export const createActions = (project: string): PageActions => {
     await box.fill(wishText, { timeout: LOCATOR_MS })
     await box.press('Enter', { timeout: LOCATOR_MS })
     lastWish = wishText
+    wishClock.reset()
+    lastWishAt = new Date().toISOString()
     const started = page
       .waitForFunction(
         ({ dockSelector, turnsBefore }) => {
@@ -204,11 +254,14 @@ export const createActions = (project: string): PageActions => {
   const waitReply = async (page: Page, body: object): Promise<CallResult> => {
     const limit = number(body, 'timeout') ?? 900
     const begin = Date.now()
+    wishClock.begin(begin)
     let quiet = 0
     let timedOut = false
-    const clock = createWaitClock(begin)
     for (;;) {
-      clock.tick(Date.now(), await isWaiting(page))
+      if (await isWaiting(page)) {
+        wishClock.question(Date.now(), Date.now() - begin)
+        return questionResult(await readQuestion(page))
+      }
       if (await isBusy(page)) {
         quiet = 0
       } else {
@@ -224,10 +277,10 @@ export const createActions = (project: string): PageActions => {
       await sleep(POLL_MS)
     }
     const reply = await readReply(page)
-    const waitedSeconds = Math.round(clock.waitedMs() / 1000)
-    const seconds = Math.max(0, Math.round((Date.now() - begin) / 1000) - waitedSeconds)
+    const { seconds, waitedSeconds } = wishClock.finish(Date.now() - begin)
     const { result, line } = replyResult({
       text: lastWish,
+      sentAt: lastWishAt,
       reply,
       seconds,
       waitedSeconds,

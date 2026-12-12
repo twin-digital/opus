@@ -37,6 +37,10 @@ export interface CheckInput {
 
 export interface CheckFailure {
   rule: string
+  /**
+   * Key of the sentence for the designer. The default is `rule`.
+   */
+  key?: string
   message: string
 }
 
