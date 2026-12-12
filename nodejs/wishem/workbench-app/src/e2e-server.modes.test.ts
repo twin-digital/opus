@@ -14,6 +14,7 @@ const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
 const ignored = readFileSync(resolve(root, '.gitignore'), 'utf8').split('\n')
 const playwrightConfig = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
+const tasksSupport = readFileSync(resolve(root, 'tests', 'tasks-support.ts'), 'utf8')
 const sliceOf = (from: string, to: string) => {
   const start = source.indexOf(from)
   const end = source.indexOf(to, start)
@@ -204,7 +205,8 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("owned(await mkdtemp(resolve(root, '.e2e-tasks-')))")
     expect(source).toContain("'fixtures', 'tasks-status'")
     expect(ignored).toContain('.e2e-tasks-*/')
-    expect(playwrightConfig).toContain("baseURL: e2eUrl('tasks'),")
+    expect(playwrightConfig).not.toContain("e2eUrl('tasks')")
+    expect(tasksSupport).toContain('await freePorts(1)')
     expect(playwrightConfig).not.toContain("server('tasks')")
   })
 
@@ -215,7 +217,8 @@ describe('e2e-server workbench views folders', () => {
       expect(source).toContain(`mkdtemp(resolve(root, '.e2e-task-wish-${name}-'))`)
       expect(ignored).toContain(`.e2e-task-wish-${name}-*/`)
     }
-    expect(playwrightConfig).toContain("baseURL: e2eUrl('task-wish'),")
+    expect(playwrightConfig).not.toContain("e2eUrl('task-wish')")
+    expect(tasksSupport).toContain('await freePorts(1)')
     expect(playwrightConfig).not.toContain("server('task-wish')")
   })
 

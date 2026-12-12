@@ -24,26 +24,26 @@ The folder `project/` is a Wishem project, with the layout that `wishem new` wri
 The game is a fixed shooter on one screen. The stage has 448 by 512 pixels. A view draws each pixel of the art as one screen pixel. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
 
 - The arrow keys move the player 8 pixels at each tick. Space fires. The player has one shot on the stage at a time.
-- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 16 pixels and turns.
+- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 16 pixels and turns. A move down is also a step. The enemies of the top row show `enemy-a` and `enemy-a-2` in turn: the picture changes at each step, and not between steps. The enemies of the other rows show one picture.
 - An enemy fires down at random. At most 3 enemy shots are on the stage at a time.
-- A shot of the player removes one enemy or one shield block. An enemy shot removes one shield block, or one life when it hits the player. An enemy that touches a shield block removes the block.
+- A shot of the player removes one enemy. A shot of the player and an enemy shot each give a shield block one hit. A shield block takes 3 hits, and the third hit removes it. The block shows `shield-block` with no hit, `shield-block-2` after one hit, and `shield-block-3` after two hits. An enemy shot removes one life when it hits the player. An enemy that touches a shield block removes the block at once, with any number of hits.
 - An enemy of the top row gives 30 points, of the middle row 20 points, and of the bottom row 10 points.
 - The player has 3 lives. The stage shows the score, the wave, and one icon for each life.
 - The game ends when the lives end, or when the formation reaches the row of the player. The stage then shows `GAME OVER`, and no piece moves. Press `Stop` and `Run` to start again.
-- When each enemy is removed, the next wave starts. Each enemy and each shield block comes back, and the formation steps faster.
+- When each enemy is removed, the next wave starts. Each enemy and each shield block comes back, a block with no hits, and the formation steps faster. The enemies show the first picture.
 
 Each piece is one entity with one component. The component type of the piece has one script and one view.
 
-| Component type | Script and view | Entities | Art slot                        |
-| -------------- | --------------- | -------- | ------------------------------- |
-| `Player shot`  | `PlayerShot`    | 1        | `player-shot`                   |
-| `Enemy shot`   | `EnemyShot`     | 3        | `enemy-shot`                    |
-| `Player`       | `Player`        | 1        | `player-ship`                   |
-| `Formation`    | `Formation`     | 1        | none (it has no view)           |
-| `Enemy`        | `Enemy`         | 21       | `enemy-a`, `enemy-b`, `enemy-c` |
-| `Shield block` | `ShieldBlock`   | 18       | `shield-block`                  |
-| `Explosion`    | `Explosion`     | 1        | `explosion`                     |
-| `Game`         | `Game`          | 1        | `background`, `lives-icon`      |
+| Component type | Script and view | Entities | Art slot                                           |
+| -------------- | --------------- | -------- | -------------------------------------------------- |
+| `Player shot`  | `PlayerShot`    | 1        | `player-shot`                                      |
+| `Enemy shot`   | `EnemyShot`     | 3        | `enemy-shot`                                       |
+| `Player`       | `Player`        | 1        | `player-ship`                                      |
+| `Formation`    | `Formation`     | 1        | none (it has no view)                              |
+| `Enemy`        | `Enemy`         | 21       | `enemy-a`, `enemy-a-2`, `enemy-b`, `enemy-c`       |
+| `Shield block` | `ShieldBlock`   | 18       | `shield-block`, `shield-block-2`, `shield-block-3` |
+| `Explosion`    | `Explosion`     | 1        | `explosion`                                        |
+| `Game`         | `Game`          | 1        | `background`, `lives-icon`                         |
 
 The order of the entities in `state.json` is the order of this table, and the rules need it. A handler reads what the handlers before it wrote in the same tick. The script `Game` is last: it adds the score, removes a life, and ends the game. A script writes only the fields of its own component. A shot writes the ID of the component that it hit to its field `hit`, and the script of that component removes the component.
 
@@ -53,20 +53,23 @@ The view `Game` draws the stage. Its field `sprites` lists each other entity tha
 
 Each piece of art is one image asset of the product model, with one PNG file. Each view draws the image of its asset with the component `Picture` of `picture.tsx`. A view holds no image and no color of a piece. The score, the wave, and `GAME OVER` are text, and they are not art slots.
 
-The placeholder image of a slot is a filled rectangle of one color, at the size of the slot.
+The placeholder image of a slot is a filled rectangle of one color, at the size of the slot. The slots `enemy-a-2`, `shield-block-2`, and `shield-block-3` start as a copy of the placeholder of `enemy-a` and of `shield-block`, so that the game runs before a designer makes new art for them.
 
-| Slot           | Size (pixels) | Use                                                                      |
-| -------------- | ------------- | ------------------------------------------------------------------------ |
-| `player-ship`  | 48 x 48       | The player.                                                              |
-| `enemy-a`      | 48 x 48       | The enemies of the top row.                                              |
-| `enemy-b`      | 48 x 48       | The enemies of the middle row.                                           |
-| `enemy-c`      | 48 x 48       | The enemies of the bottom row.                                           |
-| `player-shot`  | 4 x 16        | The shot of the player.                                                  |
-| `enemy-shot`   | 8 x 16        | The shot of an enemy.                                                    |
-| `explosion`    | 48 x 48       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
-| `shield-block` | 16 x 16       | One block of a shield. Each of the 3 shields has 6 blocks.               |
-| `lives-icon`   | 24 x 24       | One icon for each life.                                                  |
-| `background`   | 448 x 512     | The whole stage.                                                         |
+| Slot             | Size (pixels) | Use                                                                      |
+| ---------------- | ------------- | ------------------------------------------------------------------------ |
+| `player-ship`    | 48 x 48       | The player.                                                              |
+| `enemy-a`        | 48 x 48       | The enemies of the top row.                                              |
+| `enemy-a-2`      | 48 x 48       | The enemies of the top row, at each other step of the formation.         |
+| `enemy-b`        | 48 x 48       | The enemies of the middle row.                                           |
+| `enemy-c`        | 48 x 48       | The enemies of the bottom row.                                           |
+| `player-shot`    | 4 x 16        | The shot of the player.                                                  |
+| `enemy-shot`     | 8 x 16        | The shot of an enemy.                                                    |
+| `explosion`      | 48 x 48       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
+| `shield-block`   | 16 x 16       | One block of a shield, with no hit. Each of the 3 shields has 6 blocks.  |
+| `shield-block-2` | 16 x 16       | One block of a shield after one hit.                                     |
+| `shield-block-3` | 16 x 16       | One block of a shield after two hits.                                    |
+| `lives-icon`     | 24 x 24       | One icon for each life.                                                  |
+| `background`     | 448 x 512     | The whole stage.                                                         |
 
 The manifest `asset-slots.json` lists the slots. The art judge reads it. It has this form:
 
@@ -134,6 +137,14 @@ Each trial run starts from a fresh copy of the project, so that each run starts 
 
    With no folder, the script makes a new folder `wishem-trial-game-<id>` in the temporary folder of the system. For a folder that exists and is not empty, the script prints `fresh-copy: <folder> exists and is not empty`, changes no file, and ends with exit code 1.
 
+   To start with new art, add `--art <folder>`. The script puts each PNG file of the folder over the art of its slot in the copy:
+
+   ```sh
+   pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /home/ana/trials/run-1 --art /home/ana/trials/start-art
+   ```
+
+   Each file of the art folder must be `<slot>.png` for a slot of `asset-slots.json`, with the size of the slot. For a file that is not a slot, a file of the wrong size, or a file that is not a PNG file, the script prints `fresh-copy: <file> is not an art slot`, `fresh-copy: <file> is <w> x <h> pixels, and the slot <slot> is <w> x <h> pixels`, or `fresh-copy: <file> is not a PNG file`. It makes no copy and ends with exit code 1. An art folder that does not exist gives `fresh-copy: <folder> is not a folder`.
+
 2. Run `trial-pin check <pin>` for the pin folder of the trial. When it prints `trial-pin: ok`, start the workbench of the pin in the copy: `/home/ana/trials/pin-1/node_modules/.bin/wishem workbench /home/ana/trials/run-1`. Open the address after `workbench at` in a web browser.
 3. Press `Run` in the region `Run`. Select the stage to give it the keys. Play with the arrow keys and Space.
 4. The designer changes the PNG files in `product/model/assets/` of the copy, with the tools of the workbench or with an image editor.
@@ -141,7 +152,7 @@ Each trial run starts from a fresh copy of the project, so that each run starts 
 
 The copy holds each file of `project/`. It does not hold the files that a run of the workbench or a build leaves in a project: `.wishem/`, `node_modules/`, `build/`, and `pnpm-lock.yaml`.
 
-`freshCopy(target?, source?)` is the function behind the script.
+`freshCopy(target?, source?, art?)` is the function behind the script.
 
 ## The run report
 
@@ -183,12 +194,15 @@ The folder `project/product/tests/` holds one kept play-test for each rule of th
 | `move`                               | The arrow keys move the player, and the player stops at the edge.                 |
 | `fire`                               | Space fires one shot, and the shot moves up.                                      |
 | `enemy-removed`                      | A shot of the player removes one enemy, adds its points, and shows the explosion. |
-| `shield-block-removed`               | A shot of the player and an enemy shot each remove one shield block.              |
+| `shield-block-hit`                   | A shot of the player and an enemy shot each give a shield block one hit.          |
+| `shield-block-removed`               | The third hit of a shot removes a shield block.                                   |
+| `shield-block-enemy-touch`           | An enemy that touches a shield block removes it at once.                          |
 | `life-lost`                          | An enemy shot that hits the player removes one life.                              |
 | `game-ends-with-no-lives`            | The game ends with the last life, and then no key moves the player.               |
 | `game-ends-when-the-formation-lands` | The game ends when the formation reaches the row of the player.                   |
 | `next-wave`                          | The next wave starts when each enemy is removed.                                  |
 | `formation-steps`                    | The formation steps sideways, and moves down and turns at an edge.                |
+| `enemy-picture-alternates`           | The enemies change their picture at each step of the formation, and not between.  |
 
 ## The tests of the package
 
@@ -199,4 +213,4 @@ The folder `project/product/tests/` holds one kept play-test for each rule of th
 - `src/art-swap.test.ts` checks that each PNG file agrees with the hash of its asset, and that a new PNG file of one slot is a new version of that asset only.
 - `src/views.test.ts` draws each view with the model of the project, and checks that a new image of one slot changes only the pieces of that slot.
 - `src/input-map.test.ts` checks the input map against the script `Player`.
-- `src/fresh-copy.test.ts` checks `freshCopy` and the script `fresh-copy`.
+- `src/fresh-copy.test.ts` checks `freshCopy` and the script `fresh-copy`, with and without `--art`.

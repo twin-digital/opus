@@ -13,14 +13,26 @@ import type { Model } from '@thrashplay/wishem-core'
 const SLOTS: Record<string, [number, number]> = {
   'player-ship': [48, 48],
   'enemy-a': [48, 48],
+  'enemy-a-2': [48, 48],
   'enemy-b': [48, 48],
   'enemy-c': [48, 48],
   'player-shot': [4, 16],
   'enemy-shot': [8, 16],
   explosion: [48, 48],
   'shield-block': [16, 16],
+  'shield-block-2': [16, 16],
+  'shield-block-3': [16, 16],
   'lives-icon': [24, 24],
   background: [448, 512],
+}
+
+/**
+ * The slots that start as a copy of the art of another slot.
+ */
+const COPIES: Record<string, string | undefined> = {
+  'enemy-a-2': 'enemy-a',
+  'shield-block-2': 'shield-block',
+  'shield-block-3': 'shield-block',
 }
 
 let manifest: { slots: SlotAsset[] }
@@ -92,9 +104,13 @@ describe('The placeholder art', () => {
     }
   })
 
-  it('each slot has a color of its own', async () => {
-    const colors = await Promise.all(manifest.slots.map(async (slot) => [...colorsOf(await pixelsOf(slot.file))][0]))
-    expect(new Set(colors).size).toBe(manifest.slots.length)
+  it('each slot has a color of its own, and a slot of the start art has the color of its source', async () => {
+    const colorOf = async (name: string) => [...colorsOf(await pixelsOf(slotFile(name)))][0]
+    const own = manifest.slots.filter((slot) => COPIES[slot.name] === undefined)
+    expect(new Set(await Promise.all(own.map((slot) => colorOf(slot.name)))).size).toBe(own.length)
+    for (const slot of manifest.slots.filter(({ name }) => COPIES[name] !== undefined)) {
+      expect(await colorOf(slot.name), slot.name).toBe(await colorOf(COPIES[slot.name] ?? ''))
+    }
   })
 })
 
