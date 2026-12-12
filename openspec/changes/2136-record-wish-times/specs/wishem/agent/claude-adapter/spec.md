@@ -1,3 +1,14 @@
+## MODIFIED Requirements
+
+### Requirement: The adapter reads the stream
+
+The adapter SHALL read one JSON object on each line of the standard output. It SHALL give a tool event for each `tool_use` block of an `assistant` message whose name starts with `mcp__wishem__` (with no prefix), and SHALL give the `result` text of a `result` message with `is_error` false as the reply. It SHALL skip a line that is not JSON, and each type that it does not know.
+
+#### Scenario: A recorded stream of a wish
+
+- **WHEN** the child process writes the fixture `success.ndjson`
+- **THEN** the tool events are the tools `query` and `writeScript`, the other events are only `turn` and `usage` events (see the next requirements), and the reply is the `result` text of the fixture
+
 ## ADDED Requirements
 
 ### Requirement: The adapter reports the turns of the model

@@ -2,7 +2,7 @@
 
 ### Requirement: The tool server times each tool call
 
-The tool server SHALL record one row for each tool call of an open wish session: the tool name, the start time, the duration in ms, the time of the code checks of the call in ms, and whether the result is an error. The session SHALL keep at most 2000 rows and count the rows that it drops. A call that throws SHALL also get a row, as an error.
+The tool server SHALL record one row for each tool call of an open wish session: the tool name, the start time, the duration in ms, the time of the code checks of the call in ms, and whether the result is an error. The session SHALL keep at most 2000 rows and count the rows that it drops. A call that throws SHALL also get a row, as an error. A call that the MCP layer refuses before the handler runs, because its arguments do not fit the schema, gets no row.
 
 #### Scenario: A read and a write
 
@@ -13,6 +13,11 @@ The tool server SHALL record one row for each tool call of an open wish session:
 
 - **WHEN** a call of `writeScript` gives problems and writes nothing
 - **THEN** its row is an error and has the time of its check
+
+#### Scenario: Arguments that fail the schema
+
+- **WHEN** a call of `readScript` has an argument that does not fit the schema of the tool
+- **THEN** the MCP layer refuses it, and the session gets no row for it
 
 #### Scenario: More than 2000 calls
 

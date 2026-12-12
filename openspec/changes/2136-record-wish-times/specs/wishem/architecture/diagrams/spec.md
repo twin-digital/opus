@@ -22,3 +22,12 @@ The component diagram of the workbench process SHALL show a relationship from th
 
 - **WHEN** a person reads the component diagram of the workbench process
 - **THEN** it shows the relationship from the agent subsystem to the model folder with the label "Writes .wishem/wish-times/<wish>.json [file system]", and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+### Requirement: The description and the container table name the write of the wish times
+
+The description of the component diagram of the workbench process (in `render.mjs`) and its alt text in the architecture README SHALL say that the agent subsystem gives the time record of each wish to the start script, which writes `.wishem/wish-times/<wish>.json` of the model folder. The row "Model folder" of the container table SHALL name `.wishem/wish-times/`, with one file of the time record for each wish.
+
+#### Scenario: The description and the row
+
+- **WHEN** a person reads the description of the component diagram of the workbench process, its alt text, and the row "Model folder"
+- **THEN** the description and the alt text name the write of `.wishem/wish-times/<wish>.json`, and the row names `.wishem/wish-times/`
