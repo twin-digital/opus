@@ -4,7 +4,7 @@ import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import { describeBytes } from '@thrashplay/wishem-host-nodejs/describe-bytes'
 import { isAllowedOrigin } from '@thrashplay/wishem-host-nodejs/link-server'
 import type { Plugin } from 'vite'
-import { IMPORT_TYPES } from '../src/tools/import-type.ts'
+import { IMPORT_TYPES, isAudioImport } from '../src/tools/import-type.ts'
 
 export interface ImportLimits {
   /**
@@ -23,6 +23,7 @@ export interface ImportLimits {
 
 export const DEFAULT_IMPORT_LIMITS: ImportLimits = { maxBytes: 33_554_432, bodyMs: 30_000, maxActive: 2 }
 
+const TYPES_TEXT = `${IMPORT_TYPES.slice(0, -1).join(', ')}, or ${IMPORT_TYPES[IMPORT_TYPES.length - 1]}`
 const MAX_NAME_UNITS = 255
 const MAX_SIDE = 16_384
 const MAX_PIXELS = 67_108_864
@@ -37,12 +38,12 @@ type Body = { kind: 'done'; data: Buffer } | { kind: 'large' } | { kind: 'late' 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /**
- * The part of a file name that `put` gets: no folder, no last `.png`, `.jpg`, `.jpeg`, or `.webp`. `undefined` when it is empty.
+ * The part of a file name that `put` gets: no folder, no last `.png`, `.jpg`, `.jpeg`, `.webp`, `.ogg`, `.mp3`, or `.wav`. `undefined` when it is empty.
  */
 const stemOf = (name: string): string | undefined => {
   const stem = name
     .slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1)
-    .replace(/\.(?:png|jpe?g|webp)$/i, '')
+    .replace(/\.(?:png|jpe?g|webp|ogg|mp3|wav)$/i, '')
   return stem === '' ? undefined : stem
 }
 
@@ -146,7 +147,7 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
     }
     const type = IMPORT_TYPES.find((candidate) => candidate === request.headers['content-type'])
     if (type === undefined) {
-      refuse(415, 'Use Content-Type image/png, image/jpeg, or image/webp')
+      refuse(415, `Use Content-Type ${TYPES_TEXT}`)
       return true
     }
     const name = url.searchParams.get('name')
@@ -188,7 +189,12 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
       }
       const entry = describeBytes(body.data)
       const { width, height } = entry
-      if (
+      if (isAudioImport(type)) {
+        if (entry.mediaType !== type) {
+          answer(response, 415, { error: 'The body is not an audio file of the type of the request' })
+          return true
+        }
+      } else if (
         entry.mediaType !== type ||
         width === undefined ||
         height === undefined ||

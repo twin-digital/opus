@@ -1,4 +1,4 @@
-import { acceptsMediaType, type ComponentTypeDefinition, type Id } from '@thrashplay/wishem-core'
+import { AUDIO_MEDIA_TYPES, acceptsMediaType, type ComponentTypeDefinition, type Id } from '@thrashplay/wishem-core'
 
 export interface ImportTarget {
   type: Id
@@ -8,9 +8,15 @@ export interface ImportTarget {
 /**
  * The media types that the workbench imports, in the order of the texts.
  */
-export const IMPORT_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
+export const IMPORT_TYPES = ['image/png', 'image/jpeg', 'image/webp', ...AUDIO_MEDIA_TYPES] as const
 
 export type ImportType = (typeof IMPORT_TYPES)[number]
+
+/**
+ * Whether an import type is an audio type.
+ */
+export const isAudioImport = (mediaType: ImportType): boolean =>
+  (AUDIO_MEDIA_TYPES as readonly string[]).includes(mediaType)
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 const JPEG = [0xff, 0xd8, 0xff]

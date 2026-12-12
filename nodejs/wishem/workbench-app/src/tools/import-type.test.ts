@@ -1,6 +1,6 @@
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { IMPORT_TYPES, importTarget, importTypes, mediaTypeOf, typesText } from './import-type.js'
+import { IMPORT_TYPES, importTarget, importTypes, isAudioImport, mediaTypeOf, typesText } from './import-type.js'
 
 const bytesType = (id: string, accept: string[], fieldId = `fld_${id}`): ComponentTypeDefinition => ({
   id,
@@ -29,8 +29,12 @@ const webp = (tag = 'WEBP'): number[] => [
 ]
 
 describe('IMPORT_TYPES', () => {
-  it('lists the three types in order', () => {
-    expect(IMPORT_TYPES).toEqual(['image/png', 'image/jpeg', 'image/webp'])
+  it('lists the six types in order', () => {
+    expect(IMPORT_TYPES).toEqual(['image/png', 'image/jpeg', 'image/webp', 'audio/ogg', 'audio/mpeg', 'audio/wav'])
+  })
+
+  it('isAudioImport is true for the audio types only', () => {
+    expect(IMPORT_TYPES.filter(isAudioImport)).toEqual(['audio/ogg', 'audio/mpeg', 'audio/wav'])
   })
 })
 
@@ -77,8 +81,13 @@ describe('importTypes', () => {
     ])
   })
 
-  it('gives no type for audio/*, for a field of another type, and for no definition', () => {
-    expect(importTypes([bytesType('ct_sound', ['audio/*']), textType])).toEqual([])
+  it('gives the audio types for audio/*, no type for a field of another type, and none for no definition', () => {
+    expect(importTypes([bytesType('ct_sound', ['audio/*']), textType])).toEqual([
+      'audio/ogg',
+      'audio/mpeg',
+      'audio/wav',
+    ])
+    expect(importTypes([textType])).toEqual([])
     expect(importTypes([])).toEqual([])
   })
 })

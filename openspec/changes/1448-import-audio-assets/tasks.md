@@ -23,10 +23,10 @@ Read: design.md "Context", D3, D8, "Interfaces", "Failure Modes", "Examples", "T
 Files: `workbench-app`: `package.json` (dev dependency `wasm-media-encoders: catalog:`), `src/test/audio-files.ts` (`makeAudioFile`, `writeAudioFiles`), `src/test/audio-files.test.ts`, `src/tools/import-type.ts` (`IMPORT_TYPES`, `isAudioImport`), `scripts/import-bytes.ts`, `src/import-bytes.test.ts`, `src/import-bytes.limits.test.ts`, `README.md` (the route); `.changeset/1448-02-import-route-audio.md`
 Interfaces: consumes `AUDIO_MEDIA_TYPES` and the audio entry of Task 1. Produces `IMPORT_TYPES` with six types, `isAudioImport`, `makeAudioFile`, `writeAudioFiles` (Task 4 and the test guide use them).
 
-- [ ] 2.1 Write `makeAudioFile` and `writeAudioFiles` (D8) with their test: the OGG files of the targets `1_600_000` and `3_500_000` are at or above the target and start with `OggS`; the MP3 starts with a layer III frame or `ID3`; the WAV has `RIFF` and `WAVE`; two calls with the same arguments give the same bytes. Verify: the test passes.
-- [ ] 2.2 Write the route tests first: each audio scenario of the three requirements (the four files, the stems, `.ogg` with no stem, the 415 text of the six types, `audio/flac` and `audio/mp3`, a PNG with `name=x.ogg` and `Content-Type: audio/ogg`, a WAV as `audio/mpeg`, a text as `audio/wav`, an OGG with a `Content-Length` of 32 MiB and 1 byte). Show the failing run.
-- [ ] 2.3 Write D3 in `import-type.ts` and `import-bytes.ts`. Verify: the tests of 2.2 and each existing test of `import-bytes*.test.ts` pass.
-- [ ] 2.4 Write the README text and the changeset (minor of `@thrashplay/wishem-workbench-app` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` pass.
+- [x] 2.1 Write `makeAudioFile` and `writeAudioFiles` (D8) with their test: the OGG files of the targets `1_600_000` and `3_500_000` are at or above the target and start with `OggS`; the MP3 starts with a layer III frame or `ID3`; the WAV has `RIFF` and `WAVE`; two calls with the same arguments give the same bytes. Verify: the test passes.
+- [x] 2.2 Write the route tests first: each audio scenario of the three requirements (the four files, the stems, `.ogg` with no stem, the 415 text of the six types, `audio/flac` and `audio/mp3`, a PNG with `name=x.ogg` and `Content-Type: audio/ogg`, a WAV as `audio/mpeg`, a text as `audio/wav`, an OGG with a `Content-Length` of 32 MiB and 1 byte). Show the failing run.
+- [x] 2.3 Write D3 in `import-type.ts` and `import-bytes.ts`. Verify: the tests of 2.2 and each existing test of `import-bytes*.test.ts` pass.
+- [x] 2.4 Write the README text and the changeset (minor of `@thrashplay/wishem-workbench-app` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` pass.
 
 ## Task 3: A new project has the type Sound
 

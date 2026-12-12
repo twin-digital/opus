@@ -69,7 +69,8 @@
     "prettier-package-json": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wasm-media-encoders": "catalog:"
   },
   "engines": {
     "node": "26.x",
