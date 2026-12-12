@@ -303,6 +303,14 @@ export const setEnabledSchema = z.object({
 
 export type SetEnabledArgs = z.infer<typeof setEnabledSchema>
 
+export const setEntityNameSchema = z.object({
+  target: targetSchema,
+  entity: idSchema('the entity'),
+  name: z.string().describe('The name of the entity. An empty name clears the name.'),
+})
+
+export type SetEntityNameArgs = z.infer<typeof setEntityNameSchema>
+
 const pixelsSchema = z
   .object({
     palette: z

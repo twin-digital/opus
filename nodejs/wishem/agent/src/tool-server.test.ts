@@ -76,6 +76,7 @@ describe('tools/list', () => {
         'setField',
         'clearField',
         'setEnabled',
+        'setEntityName',
         'putImage',
         'addAsset',
         'removeAsset',
@@ -110,7 +111,7 @@ describe('tools/list', () => {
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          [...writes, 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
+          [...writes, 'setField', 'clearField', 'setEnabled', 'setEntityName', 'putImage'].includes(tool.name),
         )
       }
     } finally {

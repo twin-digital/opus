@@ -8,6 +8,7 @@ import type {
   RemoveComponentArgs,
   RemoveEntityArgs,
   SetEnabledArgs,
+  SetEntityNameArgs,
   SetFieldArgs,
 } from './schemas.js'
 import { resolveTarget } from './target.js'
@@ -99,3 +100,12 @@ export const setEnabled: Tool<SetEnabledArgs> = (context, args) => {
     text: `The argument "id" is not correct: "${id}" must start with "e_" (an entity), "a_" (an asset), or "c_" (a component).`,
   })
 }
+
+export const setEntityName: Tool<SetEntityNameArgs> = (context, args) =>
+  submit(context, 'setEntityName', args.target, (inputs) =>
+    inputs.setEntityName({
+      entity: args.entity,
+      name: args.name,
+      ids: { componentType: newId('ct'), field: newId('fld'), component: newId('c') },
+    }),
+  )

@@ -628,6 +628,55 @@ describe('the assets', () => {
       const result = await value(context, { target: 'product' })
       expect(Object.keys(result.assets[0])).toEqual(['id', 'name', 'enabled', 'uses', 'components'])
     })
+
+    describe('of an entity', () => {
+      const coinDefinitions: Model['definitions'] = [...nameDefinitions]
+      const coinEntity = (components: Model['entities'][number]['components']) => ({
+        id: 'e_0a1b2c3d-1111-4222-8333-444455556690',
+        enabled: true,
+        components,
+      })
+
+      it('gives the name of an entity with a name', async () => {
+        const context = contextOf(
+          model({
+            definitions: coinDefinitions,
+            entities: [coinEntity([noteComponent('21'), nameComponent('31', 'Gold coin')])],
+          }),
+        )
+        const result = await value(context, { target: 'product' })
+        expect(result.entities[0]).toMatchObject({ name: 'Gold coin' })
+      })
+
+      it('gives no key name to an entity with no name', async () => {
+        const context = contextOf(
+          model({ definitions: coinDefinitions, entities: [coinEntity([noteComponent('21')])] }),
+        )
+        const result = await value(context, { target: 'product' })
+        expect(result.entities[0]).not.toHaveProperty('name')
+      })
+
+      it('gives the name when componentType hides the Name component', async () => {
+        const context = contextOf(
+          model({
+            definitions: coinDefinitions,
+            entities: [coinEntity([noteComponent('21'), nameComponent('31', 'Gold coin')])],
+          }),
+        )
+        const result = await value(context, { target: 'product', componentType: NOTE })
+        expect(result.entities).toHaveLength(1)
+        expect(result.entities[0]).toMatchObject({ name: 'Gold coin' })
+        expect(result.entities[0].components.map((component) => component.type)).toEqual([NOTE])
+      })
+
+      it('puts the keys of an entity in the order id, name, enabled, components', async () => {
+        const context = contextOf(
+          model({ definitions: coinDefinitions, entities: [coinEntity([nameComponent('31', 'Gold coin')])] }),
+        )
+        const result = await value(context, { target: 'product' })
+        expect(Object.keys(result.entities[0])).toEqual(['id', 'name', 'enabled', 'components'])
+      })
+    })
   })
 })
 
