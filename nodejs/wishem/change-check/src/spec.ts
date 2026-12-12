@@ -78,6 +78,20 @@ export class Spec {
     return value.toLowerCase()
   }
 
+  /**
+   * One #rrggbb color, or a list of them.
+   */
+  colorOrColors(field: string): string[] {
+    const value = this.raw[field]
+    if (typeof value === 'string') {
+      return [this.color(field)]
+    }
+    if (!Array.isArray(value) || value.length === 0 || !value.every(isHexColour)) {
+      throw this.fault(field, 'a #rrggbb color or a list of #rrggbb colors')
+    }
+    return value.map((color) => color.toLowerCase())
+  }
+
   boxes(field: string): Box[] {
     return this.boxList(this.raw[field], field)
   }

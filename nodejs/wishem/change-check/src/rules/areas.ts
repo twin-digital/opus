@@ -3,13 +3,13 @@ import type { Problem, Rule } from '../rule.js'
 
 /**
  * The area is empty. Outside the area and its join nothing changed.
- * Each solid pixel in the join that is next to a clear pixel has the ink color.
+ * Each solid pixel in the join that is next to a clear pixel has an ink color.
  */
 export const clearArea: Rule = (context, spec) => {
   const name = spec.piece()
   const areas = spec.boxes('areas')
   const join = spec.number('join', 1)
-  const ink = spec.color('ink')
+  const ink = spec.colorOrColors('ink')
   const { before, after } = context.pair(name)
   const { width, height } = after
   const area = boxMask(width, height, areas)
@@ -27,7 +27,7 @@ export const clearArea: Rule = (context, spec) => {
     if (
       zone[i] === 1 &&
       isSolid(after, i) &&
-      hexAt(after, i) !== ink &&
+      !ink.includes(hexAt(after, i)) &&
       neighbours(width, height, i, false).some((near) => !isSolid(after, near))
     ) {
       notInk++
@@ -38,10 +38,13 @@ export const clearArea: Rule = (context, spec) => {
     problems.push({ message: `${name}: ${outside} pixels changed outside the area and its join`, damage: true })
   }
   if (solidInArea > 0) {
-    problems.push({ message: `${name}: the area is not empty (${solidInArea} solid pixels)` })
+    problems.push({ message: `${name}: the area is not empty (${solidInArea} solid pixels)`, key: 'clear-area-gone' })
   }
   if (notInk > 0) {
-    problems.push({ message: `${name}: ${notInk} solid pixels next to a clear pixel have not the ink color` })
+    problems.push({
+      message: `${name}: ${notInk} solid pixels next to a clear pixel have not the ink color`,
+      key: 'clear-area-outline',
+    })
   }
   return problems
 }
