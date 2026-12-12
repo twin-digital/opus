@@ -54,6 +54,8 @@ export const dailyRates = (runs) => {
 
 const HOUR_MS = 3_600_000
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** Returns true for a spec file path; a part id is not one. */
+const isSpecFile = (spec) => /\.[cm]?[jt]sx?$/.test(spec)
 const oneDecimal = (value) => Math.round(value * 10) / 10
 
 /** Returns the distinct bug numbers of the `fail` rows with a digits-only bug cell, in row order. */
@@ -64,19 +66,23 @@ export const bugNumbers = (rows) => [
 /** Returns true when `body` holds a closing keyword (Closes, Fixes, Resolves) for the issue `number`. */
 const closesIssue = (body, number) =>
   typeof body === 'string' &&
-  new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:[\\w.-]+/[\\w.-]+)?#${number}(?!\\d)`, 'i').test(
-    body,
-  )
+  new RegExp(
+    `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:(?:twin-digital/opus)?#|https://github\\.com/twin-digital/opus/issues/)${number}(?!\\d)`,
+    'i',
+  ).test(body)
 
 /**
  * Returns the `Bug` of `GET issues/<n>` and `GET issues/<n>/timeline`. The fix is the latest merged pull request
- * at or after `created_at` that closes the bug with a closing keyword. With none, it is the latest merged
- * pull request that names the bug.
+ * at or after `created_at` that closes the bug with a closing keyword. With none, a bug closed as completed has
+ * the latest merged pull request that names the bug and merged at or before `closed_at`. An open bug with no
+ * closing pull request has no fix.
  */
 export const fixOf = (issue, timeline) => {
   const created = Date.parse(issue.created_at)
   let closing = null
   let naming = null
+  const closedDone = issue.state === 'closed' && issue.state_reason !== 'not_planned'
+  const closedAt = Date.parse(issue.closed_at)
   const later = (best, mergedAt) => best === null || Date.parse(mergedAt) > Date.parse(best.mergedAt)
   for (const event of timeline) {
     if (!isObject(event) || event.event !== 'cross-referenced') continue
@@ -85,7 +91,7 @@ export const fixOf = (issue, timeline) => {
     if (!mergedAt || Date.parse(mergedAt) < created) continue
     const entry = { pr: source.number, mergedAt }
     if (closesIssue(source.body, issue.number) && later(closing, mergedAt)) closing = entry
-    if (later(naming, mergedAt)) naming = entry
+    if (closedDone && Date.parse(mergedAt) <= closedAt && later(naming, mergedAt)) naming = entry
   }
   const fix = closing ?? naming
   return {
@@ -127,7 +133,7 @@ export const redWindows = (rows, bugs, now) => {
     const own = rows.filter((row) => row.result === 'fail' && row.bug === String(number))
     const bug = bugs.find((entry) => entry.bug === number)
     const end = bug?.mergedAt ?? (bug?.state === 'closed' ? bug.closedAt : null) ?? null
-    const specs = [...new Set(own.flatMap((row) => (row.failing_specs ?? '').split(';').filter((spec) => spec !== '')))]
+    const specs = [...new Set(own.flatMap((row) => (row.failing_specs ?? '').split(';').filter(isSpecFile)))]
     windows.push({
       bug: number,
       start: own[0].time,
@@ -168,7 +174,7 @@ export const partsOf = (receipts, specsOfPart, errors = []) =>
           change: Number(match[1]),
           start: part.start,
           minutes: Number.isFinite(part.durationMs) ? oneDecimal(part.durationMs / MIN_MS) : 0,
-          specs: [...new Set(safeSpecs(specsOfPart, part))],
+          specs: [...new Set(safeSpecs(specsOfPart, part).filter(isSpecFile))],
         },
       ]
     }),

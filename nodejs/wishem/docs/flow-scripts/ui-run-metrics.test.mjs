@@ -124,6 +124,14 @@ test('1 fail of 3 runs gives 0.333, and error runs stay out of the rate', () => 
 
 /** REST shape of `GET issues/<n>`. */
 const issueOf = (number, created_at, extra = {}) => ({ number, created_at, state: 'open', closed_at: null, ...extra })
+/** REST shape of `GET issues/<n>` for a bug closed as completed after the merges of the tests. */
+const doneOf = (number, created_at, extra = {}) =>
+  issueOf(number, created_at, {
+    state: 'closed',
+    state_reason: 'completed',
+    closed_at: '2026-12-13T00:00:00Z',
+    ...extra,
+  })
 /** REST shape of a `cross-referenced` timeline event. */
 const refOf = (number, merged_at) => ({
   event: 'cross-referenced',
@@ -131,12 +139,12 @@ const refOf = (number, merged_at) => ({
 })
 
 test('fixOf takes the pull request that merged after the bug', () => {
-  const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [{ event: 'labeled' }, refOf(2210, '2026-12-12T13:30:00Z')])
+  const bug = fixOf(doneOf(2200, '2026-12-12T10:00:00Z'), [{ event: 'labeled' }, refOf(2210, '2026-12-12T13:30:00Z')])
   assert.deepEqual(bug, {
     bug: 2200,
     createdAt: '2026-12-12T10:00:00Z',
-    state: 'open',
-    closedAt: null,
+    state: 'closed',
+    closedAt: '2026-12-13T00:00:00Z',
     pr: 2210,
     mergedAt: '2026-12-12T13:30:00Z',
   })
@@ -159,7 +167,7 @@ test('fixOf leaves out a pull request that is not merged and a cross-reference o
 })
 
 test('fixOf with two merged pull requests takes the latest', () => {
-  const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [
+  const bug = fixOf(doneOf(2200, '2026-12-12T10:00:00Z'), [
     refOf(2213, '2026-12-12T15:00:00Z'),
     refOf(2212, '2026-12-12T13:00:00Z'),
   ])
@@ -168,12 +176,12 @@ test('fixOf with two merged pull requests takes the latest', () => {
 })
 
 test('fixOf leaves out a merge before created_at', () => {
-  const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [
+  const bug = fixOf(doneOf(2200, '2026-12-12T10:00:00Z'), [
     refOf(2209, '2026-12-12T09:00:00Z'),
     refOf(2212, '2026-12-12T13:00:00Z'),
   ])
   assert.equal(bug.pr, 2212)
-  assert.equal(fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [refOf(2209, '2026-12-12T09:00:00Z')]).pr, null)
+  assert.equal(fixOf(doneOf(2200, '2026-12-12T10:00:00Z'), [refOf(2209, '2026-12-12T09:00:00Z')]).pr, null)
 })
 
 test('fixOf of a closed bug with no merge keeps the close time and no pull request', () => {
@@ -212,7 +220,7 @@ test('fixOf closes with a keyword for this bug only, and takes the latest closin
 })
 
 test('fixOf with no closing keyword takes the latest merged pull request that names the bug', () => {
-  const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [
+  const bug = fixOf(doneOf(2200, '2026-12-12T10:00:00Z'), [
     refOf(2306, '2026-12-12T11:00:00Z'),
     refOf(2307, '2026-12-12T15:00:00Z'),
     refOf(2308, '2026-12-12T13:00:00Z'),
@@ -220,7 +228,43 @@ test('fixOf with no closing keyword takes the latest merged pull request that na
   assert.equal(bug.pr, 2307)
 })
 
-const fixed = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [refOf(2210, '2026-12-12T13:30:00Z')])
+test('fixOf gives an open bug with no closing pull request no fix', () => {
+  const plan = refOf(2320, '2026-12-12T11:00:00Z')
+  plan.source.issue.body = 'Plan for #2200. Refs #2200.'
+  const bug = fixOf(issueOf(2200, '2026-12-12T10:00:00Z'), [plan])
+  assert.equal(bug.pr, null)
+  assert.equal(bug.mergedAt, null)
+})
+
+test('fixOf gives a bug closed as not planned no fix from a naming pull request', () => {
+  const bug = fixOf(doneOf(2200, '2026-12-12T10:00:00Z', { state_reason: 'not_planned' }), [
+    refOf(2321, '2026-12-12T11:00:00Z'),
+  ])
+  assert.equal(bug.pr, null)
+})
+
+test('fixOf leaves out a naming pull request merged after closed_at', () => {
+  const bug = fixOf(doneOf(2200, '2026-12-12T10:00:00Z', { closed_at: '2026-12-12T14:00:00Z' }), [
+    refOf(2322, '2026-12-12T13:00:00Z'),
+    refOf(2323, '2026-12-12T16:00:00Z'),
+  ])
+  assert.equal(bug.pr, 2322)
+})
+
+test('fixOf accepts the closing keyword with the URL form and not with another repository', () => {
+  const url = refOf(2324, '2026-12-12T12:00:00Z')
+  url.source.issue.body = 'Closes https://github.com/twin-digital/opus/issues/2200'
+  const own = refOf(2325, '2026-12-12T13:00:00Z')
+  own.source.issue.body = 'Fixes twin-digital/opus#2200'
+  const foreign = refOf(2326, '2026-12-12T14:00:00Z')
+  foreign.source.issue.body = 'Closes other/repo#2200'
+  const issue = issueOf(2200, '2026-12-12T10:00:00Z')
+  assert.equal(fixOf(issue, [url]).pr, 2324)
+  assert.equal(fixOf(issue, [own]).pr, 2325)
+  assert.equal(fixOf(issue, [foreign]).pr, null)
+})
+
+const fixed = fixOf(doneOf(2200, '2026-12-12T10:00:00Z'), [refOf(2210, '2026-12-12T13:30:00Z')])
 const open = fixOf(issueOf(2201, '2026-12-12T12:00:00Z'), [])
 const unknown = {
   bug: 2202,
@@ -247,7 +291,7 @@ test('an open bug has no fix hours and the hours up to now', () => {
 })
 
 test('hours have one decimal', () => {
-  const bug = fixOf(issueOf(1, '2026-12-12T10:00:00Z'), [refOf(2, '2026-12-12T10:20:00Z')])
+  const bug = fixOf(doneOf(1, '2026-12-12T10:00:00Z'), [refOf(2, '2026-12-12T10:20:00Z')])
   assert.equal(fixCosts([bug], [], NOW)[0].hours, 0.3)
 })
 
@@ -341,6 +385,15 @@ test('an open bug and a bug with no GitHub data end now', () => {
       [2201, new Date(NOW).toISOString(), true],
     ],
   )
+})
+
+test('a fail row and a part with only the part id give no rework', () => {
+  const rows = rowsOf([['2026-12-12T10:00:00Z', 'fail', '2200', 'ui']])
+  const [window] = redWindows(rows, [bugOf(2200)], NOW)
+  assert.deepEqual(window.specs, [])
+  const parts = partsOf([receipt([part('1850-x', 'failed')])], () => ['ui'])
+  assert.deepEqual(parts[0].specs, [])
+  assert.deepEqual(reworkOf([window], parts, []), [])
 })
 
 const receipt = (parts) => ({ parts })
@@ -653,7 +706,14 @@ test('collector: the newest fail bug is read when its row is older than days', a
   const { io } = fakeIo([['2026-11-20T03:00:00Z', 'fail', '2140', 'a.spec.ts']], {
     gh: async (path) =>
       path.includes('/timeline') ?
-        [refOf(2310, '2026-12-12T05:00:00Z')]
+        [
+          {
+            ...refOf(2310, '2026-12-12T05:00:00Z'),
+            source: {
+              issue: { number: 2310, body: 'Closes #2140', pull_request: { merged_at: '2026-12-12T05:00:00Z' } },
+            },
+          },
+        ]
       : { number: 2140, state: 'open', created_at: '2026-11-20T03:00:00Z', closed_at: null },
   })
   const result = await createCollector(io).collect(FIXED_NOW, 14)

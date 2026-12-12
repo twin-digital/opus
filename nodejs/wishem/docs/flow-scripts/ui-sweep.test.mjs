@@ -428,6 +428,13 @@ test('testsOfPart reads a TAP not ok line with the turbo prefix', () => {
   assert.deepEqual(testsOfPart(part), [{ file: 'ui-part', title: 'the bench case' }])
 })
 
+test('testsOfPart reads a node --test "test at" line with the turbo prefix', () => {
+  const part = partLog(
+    '@thrashplay/wishem:test:ui: test at tests/project.guide.test.ts:442:11\n@thrashplay/wishem:test:ui: test at tests/project.guide.test.ts:90:3\n',
+  )
+  assert.deepEqual(testsOfPart(part), [{ file: 'tests/project.guide.test.ts', title: '' }])
+})
+
 test('testsOfPart gives the part id when the log is missing', () => {
   assert.deepEqual(testsOfPart({ id: 'ui-part', log: join(folder(), 'none.log') }), [{ file: 'ui-part', title: '' }])
 })

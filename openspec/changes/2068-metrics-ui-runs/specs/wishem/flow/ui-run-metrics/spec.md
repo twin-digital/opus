@@ -41,7 +41,7 @@ The data SHALL have one entry for each UTC day that has a run in the last 14 day
 
 ### Requirement: The fix cost of each bug
 
-For each bug number of a `fail` row, the data SHALL give the time of the bug, the merged fix pull request, the hours from the bug to the merge, and the weighted units of `token-log.mjs --by change` for that bug number. The merged fix SHALL be the latest merged pull request that closes the bug with a closing keyword (Closes, Fixes, or Resolves). With no such pull request, it SHALL be the latest merged pull request that refers to the bug. An open bug SHALL have no fix and the hours up to now.
+For each bug number of a `fail` row, the data SHALL give the time of the bug, the merged fix pull request, the hours from the bug to the merge, and the weighted units of `token-log.mjs --by change` for that bug number. The merged fix SHALL be the latest merged pull request that closes the bug with a closing keyword (Closes, Fixes, or Resolves). With no such pull request, a bug closed as completed SHALL have the latest merged pull request that refers to the bug and merged at or before the close. An open bug with no such pull request SHALL have no fix, and the hours up to now.
 
 #### Scenario: A fixed bug
 
@@ -60,7 +60,7 @@ For each bug number of a `fail` row, the data SHALL give the time of the bug, th
 
 ### Requirement: The red window of each bug
 
-Each bug SHALL have one red window. It SHALL start at the time of the first `fail` row of the bug and end at the merge of its fix, at the close of the bug when no fix merged, or now when the bug is open. The spec files of the window SHALL be the failing spec files of each row of the bug.
+Each bug SHALL have one red window. It SHALL start at the time of the first `fail` row of the bug and end at the merge of its fix, at the close of the bug when no fix merged, or now when the bug is open. The spec files of the window SHALL be the failing spec file paths of each row of the bug. A part id in the cell is not a spec file and SHALL not count, in the window or in a part.
 
 #### Scenario: A window that ends at the fix
 

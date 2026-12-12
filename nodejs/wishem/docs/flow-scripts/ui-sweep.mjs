@@ -34,6 +34,7 @@ const SHORT = 7
 const SHORT_LINE = 8
 const NOT_FILED = 'not-filed'
 const TURBO_PREFIX = /^\S+?:[\w:-]+: ?/
+const TEST_AT = /^\s*test at (\S+?):\d+:\d+$/
 const NOT_OK = /^\s*not ok \d+ - (.+?)(?: # .*)?$/
 
 const cell = (text) => (/[,";\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
@@ -239,6 +240,8 @@ export const testsOfPart = (part) => {
     return { file, title: title.join(' › ') }
   })
   if (named.length > 0) return named
+  const located = [...new Set(text.split('\n').flatMap((line) => TEST_AT.exec(line)?.[1] ?? []))]
+  if (located.length > 0) return located.map((file) => ({ file, title: '' }))
   const notOk = [...new Set(text.split('\n').flatMap((line) => NOT_OK.exec(line)?.[1] ?? []))]
   if (notOk.length > 0) return notOk.map((title) => ({ file: part.id, title }))
   return [{ file: part.id, title: '' }]

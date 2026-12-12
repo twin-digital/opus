@@ -16,3 +16,10 @@ FR-M1 | M | no test for the newest fail bug older than days, and the days filter
 FR-M2 | M | header comment named only runs and failure rate | fixed | header lists all series
 FR-M3 | M | scripts.md text not STE and about the state after #2114 | deferred | follow-up (logged in the minor log)
 FR-M4 | M | a durationMs that is not a number gave NaN minutes with no errors line | fixed | 0 minutes and one errors line
+FIN-I1 | I | the fallback took the plan pull request as the fix of an open bug | fixed | fixOf: fallback only for a bug closed as completed, at or before closed_at; D3 and the spec match
+FIN-I2 | I | a part id matched the part id of other changes and counted as rework | fixed | redWindows and partsOf keep only spec file paths; one test
+FIN-I3 | I | a node --test part log gave the part id in the sweep log (#2117) | fixed | testsOfPart reads the test at <file>:<line>:<col> lines; one test
+FIN-M1 | M | no changeset for the #2117 fix | fixed | .changeset/2068-06-sweep-specs.md
+FIN-M2 | M | scripts.md errors lines not complete | fixed | all lines listed
+FIN-M3 | M | closing pattern took another repository and missed the URL form | fixed | pattern narrowed; tests for both forms
+FIN-M4 | M | no ledger.md in the change folder | deferred | the finisher commits it
