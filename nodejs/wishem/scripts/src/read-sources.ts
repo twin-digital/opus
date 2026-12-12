@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { realpathSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isCodeFileName } from '@thrashplay/wishem-core'
 import { readCodeFile } from './code-file.js'
@@ -129,6 +129,38 @@ const failedPackage = (folder: string, error: unknown): string | undefined => {
   return undefined
 }
 
+const PLACE = /(?:^|\s|\()((?:file:\/\/)?\/[^\s()?]+?)(?:\?[^\s():]*)?:(\d+)(?::\d+)?(?=\)?$)/
+
+/**
+ * The first place in the stack of the error that is a file of the folder, with a line: not in `node_modules`, and not
+ * the code file. Gives `<file>:<line>` with the path in the folder with `/`, or `undefined`.
+ */
+const faultPlace = (folder: string, codeFile: string, error: unknown): string | undefined => {
+  try {
+    const { stack } = error as { stack?: unknown }
+    if (typeof stack !== 'string') {
+      return undefined
+    }
+    const root = resolve(folder)
+    const codePath = join(root, codeFile)
+    for (const line of stack.split('\n')) {
+      const match = PLACE.exec(line)
+      if (match === null) {
+        continue
+      }
+      const path = match[1].startsWith('file://') ? fileURLToPath(match[1]) : match[1]
+      const file = relative(root, path)
+      if (path === codePath || file === '' || file.startsWith('..') || file.includes('node_modules')) {
+        continue
+      }
+      return `${file.split(sep).join('/')}:${match[2]}`
+    }
+  } catch {
+    // A hostile value gives no place.
+  }
+  return undefined
+}
+
 let loadCounter = 0
 
 /**
@@ -197,7 +229,9 @@ export const readScriptSources = async (
         () => newPackageText(folder, error, options.productProcess ?? 'play') ?? errorText(error),
       )
       const packageFolder = inScript(scope, () => failedPackage(folder, error))
-      throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${text}`, { packageFolder })
+      const place = inScript(scope, () => faultPlace(folder, codeFile, error))
+      const where = place === undefined ? '' : `${place}: `
+      throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${where}${text}`, { packageFolder })
     } finally {
       stop()
     }

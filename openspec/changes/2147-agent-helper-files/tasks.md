@@ -51,9 +51,9 @@ Read: design.md "Context", D7, "Package Impact", "Rules of the tests", "The test
 Files: `nodejs/wishem/scripts/src/read-sources.ts`, `nodejs/wishem/scripts/src/node.test.ts`, `nodejs/wishem/scripts/README.md`
 Interfaces: produces the load error text `<code file>: the code file cannot be loaded: <helper file>:<line>: <text>`
 
-- [ ] 5.1 Add tests to `node.test.ts` for each scenario of "A load error names the helper file at fault"; show the failing run
-- [ ] 5.2 Implement `faultPlace` and use it in `readScriptSources`; verify step 4 of the test guide passes, and verify that `node.test.ts`, `script-errors.test.ts`, and the `product-build` tests that read `LOAD_ERROR` still pass
-- [ ] 5.3 Add the form `<code file>: the code file cannot be loaded: <helper file>:<line>: <errorText>` to the load error text of `scripts/README.md`
+- [x] 5.1 Add tests to `node.test.ts` for each scenario of "A load error names the helper file at fault"; show the failing run
+- [x] 5.2 Implement `faultPlace` and use it in `readScriptSources`; verify step 4 of the test guide passes, and verify that `node.test.ts`, `script-errors.test.ts`, and the `product-build` tests that read `LOAD_ERROR` still pass
+- [x] 5.3 Add the form `<code file>: the code file cannot be loaded: <helper file>:<line>: <errorText>` to the load error text of `scripts/README.md`
 
 ## Task 6: The Problems row of a failed reload
 
