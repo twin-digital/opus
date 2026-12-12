@@ -202,6 +202,8 @@ test('the structure item Duplicate shows a highlight that Remove does not', asyn
   const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
   const limit = { timeout: SPECIMEN_MS }
   const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
+  // The page scrolls to the top at each focus until the first input of a person. A key ends this.
+  await page.keyboard.press('Shift')
   await duplicate.hover(limit)
   const hovered = await duplicate.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
   const remove = await specimen
