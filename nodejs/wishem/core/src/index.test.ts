@@ -36,6 +36,8 @@ describe('the package exports', () => {
     expect(api.nameFields).toBe(names.nameFields)
     expect(api.nameFieldOf).toBe(names.nameFieldOf)
     expect(api.nameOf).toBe(names.nameOf)
+    expect(api.typeLabels).toBe(names.typeLabels)
+    expect(api.entityNames).toBe(names.entityNames)
   })
 
   it('gives the helpers of the content hash and the media types', () => {

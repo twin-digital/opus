@@ -200,6 +200,11 @@ A `Name` field is a field of the type `string` whose label is `Name`, with the c
 - `nameFieldOf(owner, definitions)` gives the place of the name field, or `undefined`.
 - `nameOf(owner, definitions)` gives the name, or `undefined`.
 
+### The text of each entity
+
+- `typeLabels(owner, definitions)` gives the labels of the component types of the owner, in the order of the components, joined with `, `. A disabled component counts. A component whose type has no definition gives no label. It gives `undefined` for no label.
+- `entityNames(model)` gives a `Map` from the ID of each entity to its text, in the order of the entities. An entity with a name gets the name, with no number. Each other entity gets its base text: `typeLabels`, else `No components`. Among the entities with no name and the same base text, the first gets the base text, and the n-th (n of 2 or more) gets the base text, a space, and n. A name can be the same as a text of another entity. The ID stays the identity.
+
 ## The byte index
 
 The byte index is a model subsystem. Its part holds one entry for each content hash. It holds no address, no path, and no bytes. A script, a view, and the agent read it in the joined state.
@@ -306,7 +311,7 @@ A `ProductProblem` has a `severity` (`error`, `warning`, or `message`), a `messa
 
 A rewind returns the part to an old state. After each `hub/rewind`, the list sends `problems/set` for each key whose problems in the part differ from its own copy. It does the same when the hub starts, for a `set` that the hub refused with `not-running`. When the hub refuses a `set` with `invalid`, the list calls `onRefused(key, problems)` and sets the key to one `message` problem: `The problems of <key> cannot be shown.` When the hub also refuses that input, the list sends no more input. `close()` stops the list.
 
-`modelProblemThing(data, path)` gives the `thing` for the `path` of a problem of `validateModel`. It reads the raw data, because the model of a problem is not correct. A label is `Entity <first 10 characters of the ID>`, then ` · <label of the component type>`, then ` · <label of the field>`. An asset gives `Asset <short ID>` in the same form. A component type gives its label, then ` · <label of the field>`. A missing label gives the short ID. A path that names no ID, or an index that is not in the data, gives `undefined`.
+`modelProblemThing(data, path)` gives the `thing` for the `path` of a problem of `validateModel`. It reads the raw data, because the model of a problem is not correct. A label is `Entity <first 10 characters of the ID>`, or `<name> (<first 10 characters of the ID>)` when the entity has a name in the data (the rule of `nameOf`, with a type check of each read: a value of the wrong type gives no name), then ` · <label of the component type>`, then ` · <label of the field>`. An asset gives `Asset <short ID>` in the same form, and never uses a name. A long name is cut with the limit of the label. A component type gives its label, then ` · <label of the field>`. A missing label gives the short ID. A path that names no ID, or an index that is not in the data, gives `undefined`.
 
 ```ts
 const hub = createHub({ subsystems: [createProblems()] })
@@ -355,7 +360,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `createCode(options)`, `codeInputs(id)`, `setFilesType(id)`, `isCodeFileName(role, name)`, `isCodePath(path)`, and `CODE_LIMITS`: the code part. See "The code part".
 - `createPackages(options)`, `packagesInputs`, `packageNameProblem`, `rangeProblem`, `sideProblem`, `manifestEntries`, `manifestProblems`, `PACKAGE_LIMITS`, `PACKAGES_ID`, and `PACKAGES_FILES_ID`: the part packages. See "The part packages".
 - `secretNameProblem(name)` and `SECRET_NAME_PATTERN`: the rule of a secret name. See "The rule of a secret name".
-- `isNameField(field)`, `nameFields(owner, definitions)`, `nameFieldOf(owner, definitions)`, `nameOf(owner, definitions)`, and the type `NameFieldPlace`: the rule of the name of an entity or of an asset. See "The name of an owner".
+- `isNameField(field)`, `nameFields(owner, definitions)`, `nameFieldOf(owner, definitions)`, `nameOf(owner, definitions)`, `typeLabels(owner, definitions)`, `entityNames(model)`, and the type `NameFieldPlace`: the rule of the name of an entity or of an asset. See "The name of an owner" and "The text of each entity".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
 - `POSITION_TYPE_ID`, `POSITION_X_FIELD_ID`, `POSITION_Y_FIELD_ID`, `positionOf(entity, definitions)`, and the type `EntityPosition`: the position of an entity. The component type with the ID `POSITION_TYPE_ID` places an entity. `positionOf` gives `{ x, y }` from the first enabled component of that type, or `undefined` when the model has no definition with that ID or the entity has no enabled component of it. The label of the type does not matter. A value that is not a finite number counts as 0.

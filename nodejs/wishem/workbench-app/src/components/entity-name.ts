@@ -1,21 +1,7 @@
-import { nameOf } from '@thrashplay/wishem-core'
-import type { ComponentOwner, ComponentTypeDefinition, Entity, Id } from '@thrashplay/wishem-core'
+import { nameOf, typeLabels } from '@thrashplay/wishem-core'
+import type { ComponentTypeDefinition, Entity, Id } from '@thrashplay/wishem-core'
 
-export { nameOf }
-
-/**
- * The labels of the component types of the owner, in the order of the components.
- */
-export const typeLabels = (
-  owner: ComponentOwner,
-  definitions: readonly ComponentTypeDefinition[],
-): string | undefined => {
-  const labels = owner.components.flatMap((component) => {
-    const definition = definitions.find(({ id }) => id === component.type)
-    return definition ? [definition.label] : []
-  })
-  return labels.length === 0 ? undefined : labels.join(', ')
-}
+export { nameOf, typeLabels }
 
 /**
  * The file name of the path with no folder and no last extension: `iron-ring` for `assets/iron-ring.png`.
