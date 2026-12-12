@@ -30,6 +30,10 @@ export interface AssetListProps {
    * The first text of the filter, for the style guide and the tests.
    */
   initialFilter?: string
+  /**
+   * Called with the ID of the option that Delete acts on. With no function, Delete does nothing.
+   */
+  onRemove?: (id: Id) => void
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
@@ -49,6 +53,7 @@ export const AssetList = ({
   selected,
   onSelect,
   initialFilter = '',
+  onRemove,
 }: AssetListProps) => {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -121,6 +126,12 @@ export const AssetList = ({
       case 'Enter':
       case ' ':
         onSelect?.(from as Id)
+        break
+      case 'Delete':
+        if (!onRemove) {
+          return
+        }
+        onRemove(from as Id)
         break
       default:
         return

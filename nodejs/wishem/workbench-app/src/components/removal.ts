@@ -35,6 +35,10 @@ export interface RemovalImpact {
    * The `component` values that name a removed component, in a component that the removal keeps.
    */
   broken: readonly RemovalHolder[]
+  /**
+   * The uses that the removal of an asset clears. `[]` for an entity and a component.
+   */
+  cleared: readonly RemovalHolder[]
 }
 
 const ownerText = (kind: 'entity' | 'asset', owner: ComponentOwner, definitions: readonly ComponentTypeDefinition[]) =>
@@ -100,7 +104,7 @@ const modelOf = (scope: ReferenceScope, store: string): Model | undefined =>
 export const entityRemoval = (holders: ReferenceScope, store: string, entity: Id): RemovalImpact => {
   const found = modelOf(holders, store)?.entities.find(({ id }) => id === entity)
   if (found === undefined) {
-    return { values: 0, blocking: [], broken: [] }
+    return { values: 0, blocking: [], broken: [], cleared: [] }
   }
   const blocking = holdersOf(
     holders.filter((entry) => entry.store === store),
@@ -119,6 +123,7 @@ export const entityRemoval = (holders: ReferenceScope, store: string, entity: Id
     values: valuesOf(found.components),
     blocking,
     broken: brokenBy(holders, new Set(found.components.map(({ id }) => id))),
+    cleared: [],
   }
 }
 
@@ -132,9 +137,43 @@ export const componentRemoval = (holders: ReferenceScope, store: string, compone
     .flatMap((owner) => owner.components)
     .find(({ id }) => id === component)
   if (found === undefined) {
-    return { values: 0, blocking: [], broken: [] }
+    return { values: 0, blocking: [], broken: [], cleared: [] }
   }
-  return { values: valuesOf([found]), blocking: [], broken: brokenBy(holders, new Set([component])) }
+  return { values: valuesOf([found]), blocking: [], broken: brokenBy(holders, new Set([component])), cleared: [] }
+}
+
+const itemsNaming = (type: string, value: unknown, asset: Id): number => {
+  if (type === 'asset') {
+    return value === asset ? 1 : 0
+  }
+  if (type === 'asset-list' && Array.isArray(value)) {
+    return (value as readonly unknown[]).filter((item) => item === asset).length
+  }
+  if (type === 'image-list' && Array.isArray(value)) {
+    return (value as readonly { candidate?: unknown }[]).filter((item) => item.candidate === asset).length
+  }
+  return 0
+}
+
+/**
+ * The impact of the removal of an asset of the model of `store`: the values of its components, the uses that the
+ * removal clears (one holder for each use), and the `component` values that it breaks. It has no blocking field.
+ */
+export const assetRemoval = (holders: ReferenceScope, store: string, asset: Id): RemovalImpact => {
+  const found = modelOf(holders, store)?.assets.find(({ id }) => id === asset)
+  if (found === undefined) {
+    return { values: 0, blocking: [], broken: [], cleared: [] }
+  }
+  return {
+    values: valuesOf(found.components),
+    blocking: [],
+    broken: brokenBy(holders, new Set(found.components.map(({ id }) => id))),
+    cleared: holdersOf(
+      holders.filter((entry) => entry.store === store),
+      (type, value) => itemsNaming(type, value, asset),
+      () => true,
+    ),
+  }
 }
 
 /**

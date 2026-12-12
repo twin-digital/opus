@@ -82,11 +82,12 @@ export interface ProductToolProps {
   makeId?: (prefix: IdPrefix) => string
 }
 
-const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component'])
+const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component', 'remove-asset'])
 
 const subjectOf = (operation: string): string =>
   STRUCTURE.has(operation) ? 'the panel'
   : operation.endsWith('-enabled') ? 'the flag'
+  : operation === 'set-asset-name' ? 'the name'
   : 'the value'
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>

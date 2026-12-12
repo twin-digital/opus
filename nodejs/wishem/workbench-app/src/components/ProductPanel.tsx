@@ -10,9 +10,11 @@ import type {
   Model,
   ReferencePayload,
   ReferenceScope,
+  RemoveAssetPayload,
   RemoveComponentPayload,
   RemoveEntityPayload,
   SetAssetEnabledPayload,
+  SetAssetNamePayload,
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
@@ -32,7 +34,7 @@ import { Callout, Field, Select, type SelectOption } from '@thrashplay/wishem-ui
 import { NewTypeForm, type NewType } from './NewTypeForm.js'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import { RemoveCheck } from './RemoveCheck.js'
-import { componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
+import { assetRemoval, componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
 import { FAILED } from './use-structure-action.js'
 import { WorkbenchModelCallout } from './WorkbenchModelCallout.js'
 
@@ -49,6 +51,8 @@ export type ProductChange =
   | { operation: 'remove-entity'; payload: RemoveEntityPayload }
   | { operation: 'remove-component'; payload: RemoveComponentPayload }
   | { operation: 'set-asset-enabled'; payload: SetAssetEnabledPayload }
+  | { operation: 'set-asset-name'; payload: SetAssetNamePayload }
+  | { operation: 'remove-asset'; payload: RemoveAssetPayload }
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 
@@ -190,9 +194,9 @@ export const ProductPanel = ({
   const filterRef = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
   const busy = useRef(false)
-  const [check, setCheck] = useState<{ entity: Id; target: Id }>()
-  const [removing, setRemoving] = useState<{ entity: Id; target: Id }>()
-  const [removeError, setRemoveError] = useState<{ entity: Id; target: Id; text: string }>()
+  const [check, setCheck] = useState<{ owner: Id; target: Id; from?: 'row' }>()
+  const [removing, setRemoving] = useState<{ owner: Id; target: Id }>()
+  const [removeError, setRemoveError] = useState<{ owner: Id; target: Id; text: string }>()
   const [refocus, setRefocus] = useState<{ entity: Id; component: Id; index: number }>()
 
   const modelFiles = files?.[scope[0]?.store ?? '']
@@ -249,15 +253,16 @@ export const ProductPanel = ({
   const hash = asset && assetImageHash(asset, model.definitions)
 
   const store = scope[0]?.store ?? 'product'
-  if (check && check.entity !== entity?.id) {
+  const ownerId = owner?.id
+  if (check && check.owner !== ownerId) {
     setCheck(undefined)
   }
-  if (removeError && removeError.entity !== entity?.id) {
+  if (removeError && removeError.owner !== ownerId) {
     setRemoveError(undefined)
   }
-  const open = check && check.entity === entity?.id ? check.target : undefined
-  const failed = removeError && removeError.entity === entity?.id ? removeError : undefined
-  const busyTarget = removing && removing.entity === entity?.id ? removing.target : undefined
+  const open = check && check.owner === ownerId ? check.target : undefined
+  const failed = removeError && removeError.owner === ownerId ? removeError : undefined
+  const busyTarget = removing && removing.owner === ownerId ? removing.target : undefined
 
   useLayoutEffect(() => {
     mounted.current = true
@@ -288,26 +293,26 @@ export const ProductPanel = ({
   }, [refocus, model]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const buttonOf = (target: Id): HTMLElement | undefined =>
-    target === 'entity' ?
-      (root.current?.querySelector<HTMLElement>('[data-remove-entity]') ?? undefined)
+    target === 'entity' ? (root.current?.querySelector<HTMLElement>('[data-remove-entity]') ?? undefined)
+    : target === 'asset' ? (root.current?.querySelector<HTMLElement>('[data-remove-asset]') ?? undefined)
     : Array.from(root.current?.querySelectorAll<HTMLElement>('[data-remove-component]') ?? []).find(
         (button) => button.getAttribute('data-remove-component') === target,
       )
 
   const remove = async (target: Id) => {
-    if (!onChange || !entity || busy.current) {
+    if (!onChange || ownerId === undefined || busy.current) {
       return
     }
     busy.current = true
-    const owner = entity.id
+    const owner = ownerId
     const index = inspected?.components.findIndex(({ id }) => id === target) ?? -1
     setRemoveError(undefined)
-    setRemoving({ entity: owner, target })
+    setRemoving({ owner, target })
     let outcome: ChangeOutcome
     try {
       outcome = await onChange(
-        target === 'entity' ?
-          { operation: 'remove-entity', payload: { entity: owner } }
+        target === 'entity' ? { operation: 'remove-entity', payload: { entity: owner } }
+        : target === 'asset' ? { operation: 'remove-asset', payload: { asset: owner, clear: true } }
         : { operation: 'remove-component', payload: { component: target } },
       )
     } catch (thrown) {
@@ -321,12 +326,15 @@ export const ProductPanel = ({
     setRemoving(undefined)
     if (outcome.saved) {
       setCheck(undefined)
-      if (target !== 'entity') {
+      if (target !== 'entity' && target !== 'asset') {
         setRefocus({ entity: owner, component: target, index })
       }
     } else {
-      const failure = target === 'entity' ? 'The entity is not removed.' : 'The component is not removed.'
-      setRemoveError({ entity: owner, target, text: `${failure} ${outcome.reason}`.trim() })
+      const failure =
+        target === 'entity' ? 'The entity is not removed.'
+        : target === 'asset' ? 'The asset is not removed.'
+        : 'The component is not removed.'
+      setRemoveError({ owner, target, text: `${failure} ${outcome.reason}`.trim() })
     }
   }
 
@@ -338,33 +346,56 @@ export const ProductPanel = ({
     const impact =
       target === 'entity' ? entityRemoval(holders, store, entity.id) : componentRemoval(holders, store, target)
     if (hasImpact(impact)) {
-      setCheck({ entity: entity.id, target })
+      setCheck({ owner: entity.id, target })
     } else {
       void remove(target)
     }
   }
 
+  // The check of an asset opens for each asset, also with no use.
+  const pressAsset = (from?: 'row', id: Id | undefined = asset?.id) => {
+    if (!onChange || id === undefined || busy.current) {
+      return
+    }
+    setRemoveError(undefined)
+    setCheck({ owner: id, target: 'asset', ...(from === undefined ? {} : { from }) })
+  }
+
   const close = (target: Id) => {
+    const fromRow = check?.from === 'row' && ownerId !== undefined
     setCheck(undefined)
     setRemoveError(undefined)
-    buttonOf(target)?.focus()
+    const option =
+      fromRow ?
+        Array.from(root.current?.querySelectorAll<HTMLElement>('[data-asset-option]') ?? []).find(
+          (node) => node.dataset.assetOption === ownerId,
+        )
+      : undefined
+    ;(option ?? buttonOf(target))?.focus()
   }
 
   const checkOf = (target: Id): ReactNode => {
-    if (!entity || open !== target) {
+    if (open !== target || owner === undefined) {
+      return undefined
+    }
+    if (target === 'asset' ? !asset : !entity) {
       return undefined
     }
     const component = inspected?.components.find(({ id }) => id === target)
-    if (target !== 'entity' && !component) {
+    if (target !== 'entity' && target !== 'asset' && !component) {
       return undefined
     }
+    const kind = target === 'entity' || target === 'asset' ? target : 'component'
     return (
       <RemoveCheck
-        kind={target === 'entity' ? 'entity' : 'component'}
-        name={target === 'entity' ? (inspected?.name ?? '') : (component?.definition.label ?? '')}
-        shortId={shortId(target === 'entity' ? entity.id : target)}
+        kind={kind}
+        name={kind === 'component' ? (component?.definition.label ?? '') : (inspected?.name ?? '')}
+        shortId={shortId(kind === 'component' ? target : owner.id)}
         impact={
-          target === 'entity' ? entityRemoval(holders, store, entity.id) : componentRemoval(holders, store, target)
+          target === 'entity' ? entityRemoval(holders, store, owner.id)
+          : target === 'asset' ?
+            assetRemoval(holders, store, owner.id)
+          : componentRemoval(holders, store, target)
         }
         store={store}
         removing={busyTarget === target}
@@ -380,7 +411,7 @@ export const ProductPanel = ({
       />
     )
   }
-  const componentCheckTarget = open !== undefined && open !== 'entity' ? open : undefined
+  const componentCheckTarget = open !== undefined && open !== 'entity' && open !== 'asset' ? open : undefined
   const componentCheck = componentCheckTarget !== undefined ? checkOf(componentCheckTarget) : undefined
 
   return (
@@ -454,6 +485,13 @@ export const ProductPanel = ({
             controls={<ImportControls {...imports} />}
             selected={asset?.id}
             onSelect={onSelectAsset}
+            onRemove={
+              onChange &&
+              ((id) => {
+                onSelectAsset?.(id)
+                pressAsset('row', id)
+              })
+            }
           />
         </section>
       </div>
@@ -493,6 +531,13 @@ export const ProductPanel = ({
             press('entity')
           })
         }
+        onRemoveAsset={
+          onChange &&
+          asset &&
+          (() => {
+            pressAsset()
+          })
+        }
         onRemoveComponent={
           onChange &&
           entity &&
@@ -502,7 +547,7 @@ export const ProductPanel = ({
         }
         removing={busyTarget !== undefined && busyTarget !== open ? busyTarget : undefined}
         removeError={failed && failed.target !== open ? { target: failed.target, text: failed.text } : undefined}
-        entityCheck={checkOf('entity')}
+        entityCheck={checkOf('entity') ?? checkOf('asset')}
         componentCheck={
           componentCheckTarget !== undefined && componentCheck !== undefined ?
             { component: componentCheckTarget, node: componentCheck }

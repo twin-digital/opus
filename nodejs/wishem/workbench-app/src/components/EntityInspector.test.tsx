@@ -1281,6 +1281,49 @@ describe('EntityInspector', () => {
       expect(container.textContent).not.toContain('Script waits')
     })
 
+    it('shows Remove asset on the heading line, with the label and the short ID, and no Remove entity', () => {
+      draw({ entity: assetEntity, asset, onRemoveAsset: () => undefined })
+      const button = container.querySelector<HTMLButtonElement>('[data-remove-asset]')
+      expect(button?.textContent).toBe('Remove asset')
+      expect(button?.getAttribute('aria-label')).toBe(`Remove asset hero ${short(assetEntity.id)}`)
+      expect(button?.classList.contains('text-fg-muted')).toBe(true)
+      expect(button?.disabled).toBe(false)
+      expect(container.querySelector('h2')?.parentElement?.contains(button ?? null)).toBe(true)
+      expect(container.querySelector('[data-remove-entity]')).toBeNull()
+    })
+
+    it('calls onRemoveAsset when Remove asset is pressed', () => {
+      const onRemoveAsset = vi.fn()
+      draw({ entity: assetEntity, asset, onRemoveAsset })
+      pressElement(container.querySelector('[data-remove-asset]') as HTMLElement)
+      expect(onRemoveAsset).toHaveBeenCalledTimes(1)
+    })
+
+    it('disables Remove asset with no onRemoveAsset', () => {
+      draw({ entity: assetEntity, asset })
+      expect(container.querySelector<HTMLButtonElement>('[data-remove-asset]')?.disabled).toBe(true)
+    })
+
+    it('shows the loading state and the alert of Remove asset, and the check below the heading line', () => {
+      draw({
+        entity: assetEntity,
+        asset,
+        onRemoveAsset: () => undefined,
+        removing: 'asset',
+        removeError: { target: 'asset', text: 'The asset is not removed. No.' },
+        entityCheck: <p data-check=''>check</p>,
+      })
+      expect(container.querySelector('[data-remove-asset]')?.getAttribute('aria-busy')).toBe('true')
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The asset is not removed. No.')
+      expect(container.querySelector('[data-check]')).not.toBeNull()
+    })
+
+    it('shows no Remove asset for an entity', () => {
+      draw({ onRemoveEntity: () => undefined })
+      expect(container.querySelector('[data-remove-asset]')).toBeNull()
+      expect(container.querySelector('[data-remove-entity]')).not.toBeNull()
+    })
+
     it('shows no header for an entity', () => {
       draw()
       expect(container.querySelector('dl')).toBeNull()

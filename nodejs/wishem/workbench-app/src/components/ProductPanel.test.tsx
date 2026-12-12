@@ -1952,6 +1952,197 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('the removal of an asset', () => {
+    const SPRITE = 'fld_sprite'
+    const PIC = 'fld_pic'
+    const USER = 'ct_user'
+    const IMAGE = 'ct_image'
+    const HERO = 'a_5f0e1d2c-0001'
+    const GOLD = 'a_6a0e1d2c-0002'
+    const PLAYER = 'e_1a2b3c4d-0001'
+    const ENEMY = 'e_5e6f7a8b-0002'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const withHero: Model = {
+      definitions: [
+        { id: USER, label: 'User', fields: [{ id: SPRITE, label: 'sprite', type: 'asset' }] },
+        { id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      entities: [
+        { id: PLAYER, enabled: true, components: [comp(PLAYER, USER, { [SPRITE]: HERO })] },
+        { id: ENEMY, enabled: true, components: [comp(ENEMY, USER, { [SPRITE]: HERO })] },
+      ],
+      assets: [
+        { id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] },
+        { id: GOLD, enabled: true, components: [comp(GOLD, IMAGE)] },
+      ],
+    }
+    const ok = () => Promise.resolve({ saved: true as const })
+    const drawA = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: withHero,
+        scope: [{ store: 'product', model: withHero }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        ...props,
+      })
+    }
+    const rmAsset = () => container.querySelector<HTMLButtonElement>('[data-remove-asset]')
+    const cancel = () => container.querySelector<HTMLButtonElement>('[data-remove-check-cancel]')
+    const checkRemove = () =>
+      cancel()?.parentElement?.querySelector<HTMLButtonElement>('button:not([data-remove-check-cancel])')
+    const checkText = () => cancel()?.parentElement?.parentElement?.textContent
+    const optionOf = (id: string) => container.querySelector<HTMLElement>(`[data-asset-option="${id}"]`)
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    const key = (element: Element | null | undefined, name: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      })
+    }
+
+    it('shows Remove asset for an asset and Remove entity for an entity only', () => {
+      drawA({ onChange: ok })
+      expect(rmAsset()).not.toBeNull()
+      expect(container.querySelector('[data-remove-entity]')).toBeNull()
+      draw({ onChange: ok, selected: SAMPLE_ENTITY })
+      expect(rmAsset()).toBeNull()
+      expect(container.querySelector('[data-remove-entity]')).not.toBeNull()
+    })
+
+    it('opens the check for an asset with no use, sends nothing, and puts the focus on Cancel', () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange, selectedAsset: GOLD })
+      pressElement(rmAsset() as Element)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(checkText()).toContain(`${GOLD.slice(0, 10)}?`)
+      expect(checkText()).toContain('Remove the asset')
+      expect(checkText()).not.toContain('It clears')
+      expect(document.activeElement).toBe(cancel())
+    })
+
+    it('shows the uses, and sends one remove-asset with clear after Remove', async () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      expect(checkText()).toContain('It clears 2 uses.')
+      expect(checkText()).toContain(`sprite of User · ${PLAYER.slice(0, 10)}`)
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'remove-asset',
+        payload: { asset: HERO, clear: true },
+      })
+      expect(cancel()).toBeNull()
+    })
+
+    it('closes the check and selects the entity of a use', () => {
+      const onSelect = vi.fn()
+      drawA({ onChange: ok, onSelect })
+      pressElement(rmAsset() as Element)
+      const holder = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent === `sprite of User · ${PLAYER.slice(0, 10)}`,
+      )
+      pressElement(holder as Element)
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(PLAYER)
+      expect(cancel()).toBeNull()
+    })
+
+    it('puts the focus on Remove asset after Cancel and after Escape, and sends nothing', () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      pressElement(cancel() as Element)
+      expect(cancel()).toBeNull()
+      expect(document.activeElement).toBe(rmAsset())
+      pressElement(rmAsset() as Element)
+      key(cancel(), 'Escape')
+      expect(cancel()).toBeNull()
+      expect(document.activeElement).toBe(rmAsset())
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('selects the asset and opens the check on Delete on an option, with no input', () => {
+      const onSelectAsset = vi.fn()
+      const onChange = vi.fn(ok)
+      drawA({ onChange, onSelectAsset, selectedAsset: GOLD })
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'Delete')
+      expect(onSelectAsset).toHaveBeenCalledWith(HERO)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('shows the check of the asset of the option after Delete, and returns the focus to the option on Escape', () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange })
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'Delete')
+      expect(checkText()).toContain('It clears 2 uses.')
+      expect(document.activeElement).toBe(cancel())
+      key(cancel(), 'Escape')
+      expect(cancel()).toBeNull()
+      expect(document.activeElement).toBe(optionOf(HERO))
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('does nothing on Delete with no onChange', () => {
+      drawA()
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'Delete')
+      expect(cancel()).toBeNull()
+    })
+
+    it('shows the loading state of Remove and drops a second press', async () => {
+      let done: (outcome: { saved: true }) => void = () => undefined
+      const onChange = vi.fn(
+        () =>
+          new Promise<{ saved: true }>((resolve) => {
+            done = resolve
+          }),
+      )
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      pressElement(checkRemove() as Element)
+      expect(checkRemove()?.getAttribute('aria-busy')).toBe('true')
+      pressElement(checkRemove() as Element)
+      expect(onChange).toHaveBeenCalledTimes(1)
+      done({ saved: true })
+      await flush()
+      expect(cancel()).toBeNull()
+    })
+
+    it('keeps the check open with the alert of a refusal', async () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: false as const, reason: 'No such asset.' }))
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(cancel()).not.toBeNull()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The asset is not removed. No such asset.')
+      expect(checkRemove()?.getAttribute('aria-busy')).toBeNull()
+    })
+
+    it('disables Remove asset with no onChange', () => {
+      drawA()
+      expect(rmAsset()?.disabled).toBe(true)
+    })
+
+    it('closes the check when a different asset is selected', () => {
+      drawA({ onChange: ok })
+      pressElement(rmAsset() as Element)
+      drawA({ onChange: ok, selectedAsset: GOLD })
+      expect(cancel()).toBeNull()
+    })
+  })
+
   describe('the entity filter', () => {
     const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
     const type = (text: string) => {

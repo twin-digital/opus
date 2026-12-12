@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssetItem } from './assets.js'
 import { AssetList, type AssetListProps } from './AssetList.js'
 
@@ -195,6 +195,20 @@ describe('AssetList', () => {
       expect(document.activeElement).toBe(options()[2])
       press('ArrowUp')
       expect(document.activeElement).toBe(options()[1])
+    })
+
+    it('calls onRemove with the ID of the option on Delete, and prevents the default', () => {
+      const onRemove = vi.fn()
+      draw({ items: three, onRemove })
+      focusOption(1)
+      expect(press('Delete').defaultPrevented).toBe(true)
+      expect(onRemove).toHaveBeenCalledExactlyOnceWith(second.id)
+    })
+
+    it('does nothing on Delete with no onRemove', () => {
+      draw({ items: three })
+      focusOption(1)
+      expect(press('Delete').defaultPrevented).toBe(false)
     })
 
     it('moves the focus to the first and the last option with Home and End', () => {

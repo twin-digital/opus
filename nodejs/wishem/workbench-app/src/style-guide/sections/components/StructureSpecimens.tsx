@@ -94,7 +94,7 @@ const Check = (props: Partial<RemoveCheckProps>) => (
       kind='component'
       name='Counter'
       shortId='c_3b9f1d2e'
-      impact={{ values: 2, blocking: [], broken: [] }}
+      impact={{ values: 2, blocking: [], broken: [], cleared: [] }}
       store='product'
       onCancel={noop}
       onRemove={noop}
@@ -113,6 +113,19 @@ const blocking = [
   holder({ owner: 'e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', ownerText: 'Chain · e_1a2b3c4d', fieldLabel: 'all' }),
   holder({ ownerKind: 'asset', ownerText: 'iron-ring · a_5f0e1d2c', fieldLabel: 'owner' }),
 ]
+const cleared = [
+  holder({ fieldLabel: 'sprite', ownerText: 'Player · e_1a2b3c4d', owner: 'e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d' }),
+  holder({ ownerKind: 'asset', ownerText: 'moon · a_9f8e7d6c', fieldLabel: 'sprite' }),
+]
+const assetCheck = (patch: Partial<RemoveCheckProps> = {}) => (
+  <Check
+    kind='asset'
+    name='hero'
+    shortId='a_5f0e1d2c'
+    impact={{ values: 1, blocking: [], broken: [], cleared }}
+    {...patch}
+  />
+)
 const longName = 'A very long name of an entity that wraps in a narrow column with no break point at all'
 
 /**
@@ -189,7 +202,7 @@ export const StructureSpecimens = () => (
               kind='component'
               name='Counter'
               shortId='c_3b9f1d2e'
-              impact={{ values: 1, blocking: [], broken: [] }}
+              impact={{ values: 1, blocking: [], broken: [], cleared: [] }}
               store='product'
               onCancel={noop}
               onRemove={noop}
@@ -219,16 +232,32 @@ export const StructureSpecimens = () => (
       <Check />
     </Specimen>
     <Specimen label='Remove check, a field that it breaks'>
-      <Check impact={{ values: 1, blocking: [], broken }} />
+      <Check impact={{ values: 1, blocking: [], broken, cleared: [] }} />
     </Specimen>
     <Specimen label='Remove check, a blocking field'>
-      <Check kind='entity' name='Counter, Color' shortId='e_99969ed3' impact={{ values: 2, blocking, broken: [] }} />
+      <Check
+        kind='entity'
+        name='Counter, Color'
+        shortId='e_99969ed3'
+        impact={{ values: 2, blocking, broken: [], cleared: [] }}
+      />
     </Specimen>
     <Specimen label='Remove check, removing'>
       <Check removing />
     </Specimen>
     <Specimen label='Remove check, refused'>
       <Check error='No entity has the ID "e_00000000-0000-4000-8000-000000000000"' />
+    </Specimen>
+    <Specimen label='Remove check, asset, no use'>
+      {assetCheck({ impact: { values: 1, blocking: [], broken: [], cleared: [] } })}
+    </Specimen>
+    <Specimen label='Remove check, asset, two uses'>{assetCheck()}</Specimen>
+    <Specimen label='Remove check, asset, a field that it breaks'>
+      {assetCheck({ impact: { values: 1, blocking: [], broken, cleared } })}
+    </Specimen>
+    <Specimen label='Remove check, asset, removing'>{assetCheck({ removing: true })}</Specimen>
+    <Specimen label='Remove check, asset, refused'>
+      {assetCheck({ error: 'The asset is not removed. No asset has the ID "a_00000000".' })}
     </Specimen>
     <Specimen label='Remove check, narrow'>
       <div className='w-[390px]' data-testid='remove-check-narrow'>
@@ -242,6 +271,7 @@ export const StructureSpecimens = () => (
               holder({ ownerText: `${longName} · e_1a2b3c4d`, fieldLabel: 'reference-field-with-a-long-label' }),
             ],
             broken,
+            cleared: [],
           }}
         />
       </div>

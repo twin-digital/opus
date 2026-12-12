@@ -1,6 +1,6 @@
 import type { ByteEntry, Model } from '@thrashplay/wishem-core'
 import { byteIndexInputs, createByteIndex, createStore, storeInputs } from '@thrashplay/wishem-core'
-import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
+import { createHub, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
 import {
   IMAGE_BYTES_FIELD,
   IMAGE_TYPE,
@@ -411,5 +411,77 @@ describe('ProductTool, the selection of an asset', () => {
     draw(output, undefined)
     pressElement(options()[0])
     expect(checkbox('Asset enabled')?.disabled).toBe(true)
+  })
+
+  describe('the removal of an asset', () => {
+    const removeButton = () => container.querySelector<HTMLButtonElement>('[data-remove-asset]')
+    const checkRemove = () =>
+      container
+        .querySelector('[data-remove-check-cancel]')
+        ?.parentElement?.querySelector<HTMLButtonElement>('button:not([data-remove-check-cancel])')
+    const press = async (target: Element | null | undefined) => {
+      await act(async () => {
+        pressElement(target as Element)
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+    const productPart = (output: Port) => (output.read() as Record<string, unknown>).product as Model
+
+    it('sends one product/remove-asset with clear after the check, clears the use, and moves the focus to the assets', async () => {
+      const { hub, output, input } = setup()
+      draw(output, input)
+      pressElement(options()[0])
+      pressElement(removeButton() as Element)
+      expect(hub.record()).toHaveLength(0)
+      expect(container.textContent).toContain('It clears 1 use.')
+      await press(checkRemove())
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: 'product/remove-asset',
+        source: 'screen-input',
+        payload: { asset: ASSET_1, clear: true },
+      })
+      expect(options()).toHaveLength(1)
+      expect(options()[0]?.getAttribute('data-asset-option')).toBe(ASSET_2)
+      const sprite = productPart(output).entities[0].components[0]
+      expect(sprite.fields[SPRITE_IMAGE_FIELD]).toBeUndefined()
+      expect(container.querySelector('[data-assets]')?.contains(document.activeElement)).toBe(true)
+    })
+
+    it('sends one store/remove-asset with clear for the model Workbench', async () => {
+      const { hub, output, input } = setup()
+      draw(output, input)
+      choose('Workbench (tools)')
+      pressElement(options()[0])
+      pressElement(removeButton() as Element)
+      await press(checkRemove())
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: 'store/remove-asset',
+        payload: { asset: STORE_ASSET, clear: true },
+      })
+      expect(options()).toHaveLength(0)
+    })
+
+    it('names the panel in the text of a connection that ends during the removal', async () => {
+      const { output } = setup()
+      draw(output, { submit: () => Promise.reject(new LinkClosedError()) } as unknown as Port)
+      pressElement(options()[1])
+      pressElement(removeButton() as Element)
+      await press(checkRemove())
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The asset is not removed. The connection ended before an answer. Look at the panel after it connects.',
+      )
+    })
+
+    it('sends nothing for Cancel, and keeps the asset', () => {
+      const { hub, output, input } = setup()
+      draw(output, input)
+      pressElement(options()[1])
+      pressElement(removeButton() as Element)
+      pressElement(container.querySelector('[data-remove-check-cancel]') as Element)
+      expect(hub.record()).toHaveLength(0)
+      expect(options()).toHaveLength(2)
+    })
   })
 })
