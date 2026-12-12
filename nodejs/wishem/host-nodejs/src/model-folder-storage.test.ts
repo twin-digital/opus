@@ -406,7 +406,7 @@ describe('the storage subsystem for files', () => {
       )
       await eventually(() => warnings() === 1)
       const line = lines.find((entry) => entry.includes('warning'))
-      expect(line?.startsWith('wishem: warning in definitions/other.json: ')).toBe(true)
+      expect(line?.startsWith('wishem: warning in definitions/other.json:')).toBe(true)
       expect(line).toContain('have the same label "AppBar"')
     })
 
@@ -1807,7 +1807,7 @@ describe('two storage subsystems on one hub', () => {
       await writeFile(path.join(productFolder, 'state.json'), '{')
       await eventually(() => productLines.some(isProblem))
       expect(productLines[0]).toBe(
-        `wishem: problem in ${path.join(productFolder, 'state.json')}: the text is not valid JSON (line 1)`,
+        `wishem: problem in ${path.join(productFolder, 'state.json')}:1:2: the text is not valid JSON`,
       )
       expect(lines).toEqual([])
     })
@@ -1816,7 +1816,9 @@ describe('two storage subsystems on one hub', () => {
       await attach({ productFolder: path.relative(process.cwd(), productFolder) })
       await writeFile(path.join(productFolder, 'state.json'), '{')
       await eventually(() => productLines.some(isProblem))
-      expect(productLines[0]?.startsWith(`wishem: problem in ${path.join(productFolder, 'state.json')}: `)).toBe(true)
+      expect(productLines[0]?.startsWith(`wishem: problem in ${path.join(productFolder, 'state.json')}:1:2: `)).toBe(
+        true,
+      )
     })
 
     it('names the absolute path for a problem that the core finds', async () => {
@@ -1826,7 +1828,7 @@ describe('two storage subsystems on one hub', () => {
       const named = productLines.filter((line) => line.startsWith('wishem: problem'))
       expect(named.length).toBeGreaterThan(0)
       named.forEach((line) => {
-        expect(line.startsWith(`wishem: problem in ${path.join(productFolder, 'state.json')}: `)).toBe(true)
+        expect(line.startsWith(`wishem: problem in ${path.join(productFolder, 'state.json')}:`)).toBe(true)
       })
     })
 
@@ -1843,7 +1845,7 @@ describe('two storage subsystems on one hub', () => {
       const file = path.join(productFolder, 'definitions', 'zz-copy.json')
       await writeFile(file, JSON.stringify({ ...productDefinition('Counter'), id: CT2 }))
       await eventually(() => productLines.some((line) => line.includes('warning')))
-      expect(productLines.find((line) => line.includes('warning'))?.startsWith(`wishem: warning in ${file}: `)).toBe(
+      expect(productLines.find((line) => line.includes('warning'))?.startsWith(`wishem: warning in ${file}:`)).toBe(
         true,
       )
     })
@@ -1858,7 +1860,7 @@ describe('two storage subsystems on one hub', () => {
       expect(
         productLines
           .find((line) => line.includes('warning'))
-          ?.startsWith('wishem: warning in definitions/zz-copy.json: '),
+          ?.startsWith('wishem: warning in definitions/zz-copy.json:'),
       ).toBe(true)
     })
 
@@ -1866,7 +1868,7 @@ describe('two storage subsystems on one hub', () => {
       await attach({ absoluteSources: false })
       await writeFile(path.join(productFolder, 'state.json'), '{')
       await eventually(() => productLines.some(isProblem))
-      expect(productLines[0]).toBe('wishem: problem in state.json: the text is not valid JSON (line 1)')
+      expect(productLines[0]).toBe('wishem: problem in state.json:1:2: the text is not valid JSON')
     })
   })
 })
