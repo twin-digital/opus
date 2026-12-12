@@ -152,7 +152,7 @@ if (!outcome.ok) {
 
 ## The input map
 
-An input map gives the values of an event from the keys that the player holds. It is the file `<Name>.input.json` of a product views folder. `<Name>` has only ASCII letters and digits, and starts with a letter.
+An input map gives the values of an event from the keys and the gamepad that the player holds. It is the file `<Name>.input.json` of a product views folder. `<Name>` has only ASCII letters and digits, and starts with a letter.
 
 ```json
 {
@@ -189,6 +189,46 @@ The rules:
 - A map gives at most 16 values.
 - The map, an axis, a direction, and an action have no unknown key.
 
+### The gamepad sources
+
+An action can have the optional member `gamepad` next to its keys. The keys stay required.
+
+```json
+{
+  "move": {
+    "direction": { "left": ["ArrowLeft"], "right": ["ArrowRight"], "up": ["ArrowUp"], "down": ["ArrowDown"] },
+    "gamepad": {
+      "left": ["DpadLeft"],
+      "right": ["DpadRight"],
+      "up": ["DpadUp"],
+      "down": ["DpadDown"],
+      "stick": "Left",
+      "deadZone": 0.25
+    }
+  },
+  "sword": { "button": ["Space"], "gamepad": { "buttons": ["FaceDown", "FaceLeft"] } }
+}
+```
+
+| Action    | Members of `gamepad`                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| Button    | `buttons`: a list of button names                                                                 |
+| Axis      | `negative`, `positive` (button names), `stick` (`LeftX`, `LeftY`, `RightX`, `RightY`), `deadZone` |
+| Direction | `left`, `right`, `up`, `down` (button names), `stick` (`Left`, `Right`), `deadZone`               |
+
+- A button name is one of `GAMEPAD_BUTTONS`, in the order of the indexes 0 to 15 of the standard mapping: `FaceDown`, `FaceRight`, `FaceLeft`, `FaceUp`, `ShoulderLeft`, `ShoulderRight`, `TriggerLeft`, `TriggerRight`, `Select`, `Start`, `StickLeft`, `StickRight`, `DpadUp`, `DpadDown`, `DpadLeft`, `DpadRight`. A name is a position, not a label. A button is pressed when the browser gives `pressed` `true`.
+- `gamepad` has at least one source and no unknown member. A button and a stick are in one place of the map only (`Left` uses `LeftX` and `LeftY`).
+- A dead zone is a number from 0 to less than 1 (default `DEFAULT_DEAD_ZONE`, 0.25), and needs a stick.
+- A map with a gamepad source has no action `gamepad`. It gives the boolean value `gamepad` after the values of the actions: `true` while the subsystem reads a gamepad, `false` in `releasedValues`. It counts in the limit of 16 values. A map with no gamepad source does not give it.
+
+The value of a stick:
+
+- Inside the dead zone the value is 0. Outside it, the value is scaled from the edge of the dead zone to 1. A direction uses the length of the stick vector, so a diagonal keeps its angle (a full diagonal gives `0.75` in each part).
+- The scaled value goes to the nearest step of `STICK_STEP` (1/8). A step changes only when the scaled value is more than 5/64 from the last step of that stick (`StickSteps`, made by `stickSteps`).
+- `axisValue(value, deadZone, last)` and `stickValue(x, y, deadZone, last)` give these values for one stick.
+
+The order of the sources: for an axis and a direction, the value comes from the first source that is not zero, in the order keys, gamepad buttons, stick. A direction takes both values from the first source whose vector is not (0, 0). A button is `true` when one of its keys or gamepad buttons is pressed.
+
 The entry `@thrashplay/wishem-renderer-react/input-map` uses no React and no DOM, so Node.js code can import it. The root entry has the same exports.
 
 ```ts
@@ -201,7 +241,8 @@ const values = maps.map(({ map }) => actionValues(map, { keys: new Set(['ArrowRi
 
 - `inputMapProblems(value)` gives the problems of the content of one map, each with a `message` and a `path`. It reads no model and no other map.
 - `valueNames(map)` gives the names of the values, in the order of the actions, with `X` before `Y`.
-- `actionValues(map, { keys })` gives all the values for the held keys. `releasedValues(map)` gives the values with no held key.
+- `actionValues(map, { keys, gamepad }, sticks)` gives all the values for the held keys and the snapshot of a gamepad (`GamepadSnapshot`: `buttons` and `axes` of the standard mapping). `sticks` is the result of `stickSteps(map, gamepad, last)` of the last frame. `releasedValues(map)` gives the values with no held key and no gamepad.
+- `usesGamepad(map)` is `true` when an action has a gamepad source. `valueNames(map)` ends with `gamepad` then.
 - `collectInputMaps(files)` takes the JSON text or the parsed value of each file by its path. It ignores a file that does not end with `.input.json` (`INPUT_MAP_SUFFIX`). `maps` holds the correct maps in the order of their names. `problems` holds each problem of each other map, with its name. A second map of a component type has a problem, also when the first map is not correct. A file with a name that is not valid owns no component type.
 
 ## The player input subsystem
