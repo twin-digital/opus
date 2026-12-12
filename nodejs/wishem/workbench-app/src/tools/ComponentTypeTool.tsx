@@ -1,12 +1,21 @@
 import { agentInputs, lastTurns, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent/wishes'
-import type { CodePart, Id, Model } from '@thrashplay/wishem-core'
+import { storeInputs, type CodePart, type Id, type Model } from '@thrashplay/wishem-core'
+import type { Input } from '@thrashplay/wishem-hub'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ComponentTypePanel } from '../components/ComponentTypePanel.js'
+import { ComponentTypePanel, type EditOutcome, type TypeEditProps } from '../components/ComponentTypePanel.js'
 import { scriptStatus } from '../components/script-status.js'
+import {
+  fieldFromDraft,
+  fieldLabelError,
+  typeLabelError,
+  useCount as countUses,
+  valueCount,
+} from '../components/type-edit.js'
 import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
+import { newId } from './new-id.js'
 import { faultText, useScriptFault } from './script-fault.js'
 import { usePart } from './use-part.js'
 import { useSecrets } from './use-secrets.js'
@@ -129,6 +138,37 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
     }
   }
 
+  const inputs = storeInputs(target === 'product' ? 'product' : 'store')
+  const sendEdit = async (message: Input): Promise<EditOutcome> => {
+    const outcome = await sendInput(input, message)
+    return outcome.ok ? { ok: true } : { ok: false, reason: outcomeText(outcome, 'the fields') }
+  }
+  const edit: TypeEditProps['edit'] =
+    input === undefined || definition === undefined ?
+      undefined
+    : {
+        rename: (label) => sendEdit(inputs.setComponentTypeLabel({ componentType: type, label })),
+        remove: async () => {
+          const outcome = await sendEdit(inputs.removeComponentType({ componentType: type }))
+          if (outcome.ok) {
+            onBack()
+          }
+          return outcome
+        },
+        labelError: (label) => (model === undefined ? undefined : typeLabelError(label, model, type)),
+        uses: model === undefined ? { entities: 0, assets: 0 } : countUses(model, type),
+        addField: (draft) => {
+          const made = fieldFromDraft(draft, definition, newId('fld'))
+          return made.ok ?
+              sendEdit(inputs.addField({ componentType: type, field: made.field }))
+            : Promise.resolve({ ok: false, reason: made.error })
+        },
+        renameField: (field, label) => sendEdit(inputs.setFieldLabel({ componentType: type, field, label })),
+        removeField: (field) => sendEdit(inputs.removeField({ componentType: type, field })),
+        fieldLabelError: (label, self) => fieldLabelError(label, definition, self),
+        values: (field) => (model === undefined ? { entities: 0, assets: 0 } : valueCount(model, type, field)),
+      }
+
   const disabledReason =
     input === undefined ? 'Not connected'
     : other ? 'A wish runs.'
@@ -139,7 +179,9 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
       <ComponentTypePanel
         label={definition?.label ?? type}
         target={target}
-        fields={(definition?.fields ?? []).map((field) => ({ label: field.label, type: field.type }))}
+        fields={(definition?.fields ?? []).map((field) => ({ id: field.id, label: field.label, type: field.type }))}
+        assetTypes={(model?.definitions ?? []).map((candidate) => ({ id: candidate.id, label: candidate.label }))}
+        {...(edit !== undefined && { edit })}
         info={info}
         {...(info.status === 'error' && fault !== undefined && { faultText: faultText(fault) })}
         entityCount={

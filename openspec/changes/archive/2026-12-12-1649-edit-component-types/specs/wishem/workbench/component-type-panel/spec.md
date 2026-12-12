@@ -96,7 +96,7 @@ The page SHALL trim each label. For an empty label it SHALL show `Type a label.`
 
 ### Requirement: Remove removes a field after a check of its values
 
-`Remove` of a field row SHALL count the entities and the assets of the target model with a value for the field. With none, it SHALL send one `remove-field` input at once. Else it SHALL show a warning check with the title `Remove the field <label>?`, the text `<count> have a value for <label>. The values are removed with the field.`, and `Cancel` and `Remove`. After a removal, the focus SHALL go to `Rename` of the next row, else to `Add field`.
+`Remove` of a field row SHALL count the entities and the assets of the target model with a value for the field. With none, it SHALL send one `remove-field` input at once. Else it SHALL show a warning check with the title `Remove the field <label>?`, the text `<count> has a value for <label>. The values are removed with the field.` (`have` for more than one), and `Cancel` and `Remove`. After a removal, the focus SHALL go to `Rename` of the next row, else to `Add field`.
 
 #### Scenario: Two entities have a value
 

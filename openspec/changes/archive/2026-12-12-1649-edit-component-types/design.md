@@ -5,7 +5,7 @@
 See proposal.md, "Why". The facts of `main` at the time of the plan:
 
 - `core/src/store.ts` applies `add-component-type`, `remove-component-type`, `add-field`, `remove-field`, and `replace-definitions`. `remove-component-type` refuses a type that a component of an entity or of an asset has. `remove-field` removes the values in the same step. No input changes a label.
-- `validate-model.ts` refuses an empty label and two component types with the same label. Two fields of one type can have the same label. A `bytes` field needs `accept`. `requires` is optional on `asset`, `asset-list`, and `component`.
+- `validate-model.ts` refuses an empty label and warns on two component types with the same label. Two fields of one type can have the same label. A `bytes` field needs `accept`. `requires` is optional on `asset`, `asset-list`, and `component`.
 - The model folder storage (`host-nodejs/src/model-folder-storage.ts`) writes `definitions/<ID>.json` for a new or changed definition and removes the file of a removed definition. A rename keeps the file name.
 - `construct-manager/src/product-changes.ts` sends each change of the product model to a running product construct (`replace-definitions` and the value inputs). A new input of the store needs no change there.
 - The update subsystem makes a script wait while its prop map names a field that its type does not have (#1581).
@@ -31,7 +31,7 @@ Non-Goals:
 
 ### D2: The page checks a label before the send
 
-The page trims the label. It refuses an empty label (`Type a label.`), a type label that another type of the model has (`A component type has the label <label>.`), and a field label that another field of the same type has (`The type <type> has a field with the label <label>.`). The store refuses the first two too; the page check gives the message at once and in the field. The store does not refuse two equal field labels; the page refuses them because a prop of a `component` requirement matches the first field with the label.
+The page trims the label. It refuses an empty label (`Type a label.`), a type label that another type of the model has (`A component type has the label <label>.`), and a field label that another field of the same type has (`The type <type> has a field with the label <label>.`). The store refuses an empty label, and the validation warns on a type label that another type has; the page check gives the message at once and in the field. The store does not refuse two equal field labels; the page refuses them because a prop of a `component` requirement matches the first field with the label.
 
 ### D3: The page makes the IDs
 
@@ -307,7 +307,7 @@ The expected results are the results after the change.
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-core exec vitest run src/store.hub.test.ts -t "label"`
 
-Result: the tests "a rewind restores the label" and "a replay gives the same part" pass. Automated in `core/src/store.hub.test.ts`.
+Result: the tests "a rewind restores the label of a component type", "a rewind restores the label of a field", and "a replay gives the same part for each label input" pass. Automated in `core/src/store.hub.test.ts`.
 
 ### Step 2: the controls in the browser
 
@@ -318,7 +318,7 @@ D=$(mktemp -d) && cp -r nodejs/wishem/sample-product/{model,scripts,views} "$D"/
 pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views"
 ```
 
-Open the page address that the command prints. The automated test is `workbench-app/tests/type-edit.guide.spec.ts` (the project `type-edit`, the server mode `--type-edit`), with a part for each action.
+Open the page address that the command prints. The automated test is `workbench-app/tests/type-edit.guide.spec.ts` (the project `type-edit`, the server mode `--type-edit`), with a part for each action. The command for the automated test is `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-edit -- tests/type-edit.guide.spec.ts`. Result: `10 passed`.
 
 1. Press `New component type`, type `Player`, press `Create`. Result: the panel of `Player` shows `No fields` and `No entity`. `ls "$D/model/definitions"` shows a fifth file, and it holds `"label": "Player"`.
 2. Press `Add field`, type `x`, select `number`, press `Add`. Add `title` of the type `string`. Result: the rows `x · number` and `title · string`; the definition file holds both fields.
@@ -340,9 +340,9 @@ Open the page address that the command prints. The automated test is `workbench-
 
 ### Step 3: the style guide
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "type-panel|product"`
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide -- --grep "type-panel|product"`
 
-Result: the screenshots of the groups `type-panel` and `product` in light and dark match the baselines, and the axe checks pass. A person runs `pnpm --filter @thrashplay/wishem-workbench-app style-guide` and sees the specimens of the catalog spec.
+Result: `8 passed`: the axe checks of the groups `type-panel` and `product` in light and dark pass, and 4 other tests of the groups pass. A run with no `CI` variable compares no screenshot; the pull request checks compare the screenshots of both groups against the baselines. A person runs `pnpm --filter @thrashplay/wishem-workbench-app style-guide` and sees the specimens of the catalog spec.
 
 ## Risks / Trade-offs
 
