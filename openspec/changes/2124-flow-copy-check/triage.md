@@ -9,3 +9,5 @@ T4-I1 | I | fault line of the child names no cause, tests check only a prefix | 
 T4-M1 | M | no test covers a non-zero exit or the time limit of the child | fixed | the fix round added these tests
 T4-I2 | I | fix report has no failing line with the code broken | fixed | text-only: failing lines added to T4-fix1.txt
 T4-M2 | M | time limit of the child is tested only through faultCause | deferred | follow-up (logged by the reviewer)
+T6-M1 | M | scripts.md gives one refusal text for the states old and unknown | deferred | follow-up (logged by the reviewer)
+T6-M2 | M | lead card says refresh after each refusal, but unknown needs another action | deferred | follow-up (logged by the reviewer)
