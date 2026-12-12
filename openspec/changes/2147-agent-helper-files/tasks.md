@@ -62,10 +62,10 @@ Read: design.md "Context", D8, "Interfaces", "Examples", "Package Impact", "UI",
 Files: `nodejs/wishem/workbench-app/src/tools/reload-problems.ts` (new), `nodejs/wishem/workbench-app/src/tools/reload-problems.test.ts` (new), `nodejs/wishem/workbench-app/src/Page.tsx`, `nodejs/wishem/workbench-app/src/style-guide/sections/components/ProblemsSpecimens.tsx`, `nodejs/wishem/workbench-app/README.md`
 Interfaces: consumes the load error text of Task 5 (the row also works with the text before Task 5); produces `reloadFile`, `reloadProblems`, `useReloadProblems`
 
-- [ ] 6.1 Write `reload-problems.test.ts` for `reloadFile` (a helper file with a line, a code file only, a message of an other form) and `reloadProblems` (product, workbench, both, none); show the failing run, then implement and verify step 5 of the test guide passes
-- [ ] 6.2 Pass the list to `useProblems` in `BottomDock`, with a component test that a part `update` with `reloadError` gives the row and that the row goes when `reloadError` is `null`; verify the test passes
-- [ ] 6.3 Add the specimen row to `ProblemsSpecimens.tsx`; the style guide accessibility tests are a UI test run: run them only when the brief gives a UI test run, else CI gives the result and the screenshot baselines
-- [ ] 6.4 Add the failed-reload row and `reload-problems.ts` to the Problems sources of `workbench-app/README.md` (the list of the sources and the text of `useProblems`)
+- [x] 6.1 Write `reload-problems.test.ts` for `reloadFile` (a helper file with a line, a code file only, a message of an other form) and `reloadProblems` (product, workbench, both, none); show the failing run, then implement and verify step 5 of the test guide passes
+- [x] 6.2 Pass the list to `useProblems` in `BottomDock`, with a component test that a part `update` with `reloadError` gives the row and that the row goes when `reloadError` is `null`; verify the test passes
+- [x] 6.3 Add the specimen row to `ProblemsSpecimens.tsx`; the style guide accessibility tests are a UI test run: run them only when the brief gives a UI test run, else CI gives the result and the screenshot baselines
+- [x] 6.4 Add the failed-reload row and `reload-problems.ts` to the Problems sources of `workbench-app/README.md` (the list of the sources and the text of `useProblems`)
 
 ## Task 7: A running game and the page load a changed helper file
 
