@@ -90,6 +90,7 @@ import { importPlugin } from './import-bytes.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
+import { wishTimesWriter } from './wish-times.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from './view-files.ts'
 import { createViewProblems, productViewsMiddleware, type ViewProblems } from './view-problems.ts'
@@ -1377,6 +1378,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         options.agent ??
         createClaudeAdapter(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
       ...(approvalLimitMs === undefined ? {} : { approvalLimitMs }),
+      onTimes: wishTimesWriter({ folder: model, log }),
       log,
     })
   } catch (error) {

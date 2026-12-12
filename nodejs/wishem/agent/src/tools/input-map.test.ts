@@ -602,6 +602,21 @@ describe('a write that the storage cannot do', () => {
   )
 
   it(
+    'names the file and tells the designer to rename it when its suffix differs in case',
+    async () => {
+      const { hub, context } = await rig({
+        files: { [MAP_PATH]: null, 'views/Runner.INPUT.json': fixtureText },
+      })
+      const text =
+        'The file views/Runner.INPUT.json differs only in case from views/Runner.input.json. Rename the file views/Runner.INPUT.json to Runner.input.json, or use a different name.'
+      expect(errorText(await write(context, fixtureMap))).toBe(text)
+      expect(errorText(await write(context, fixtureMap))).toBe(text)
+      expect(hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'refuses a link of the disk that is not state, and does not change it',
     async () => {
       const views = await temporaryViews()

@@ -387,6 +387,20 @@ describe('writeScript', () => {
       expect(r.hub.record()).toEqual([])
     })
 
+    it('names the file and tells the designer to rename it when its suffix differs in case', async () => {
+      const r = await rig({ productFiles: { 'scripts/Count.script.json': null, 'scripts/Count.SCRIPT.json': '{}' } })
+      const result = await writeScript(r.context, {
+        target: 'product',
+        name: 'Count',
+        code: HOLD,
+        sidecar: { componentType: COUNTER },
+      })
+      expect(errorText(result)).toBe(
+        'The file scripts/Count.SCRIPT.json differs only in case from scripts/Count.script.json. Rename the file scripts/Count.SCRIPT.json to Count.script.json, or use a different name.',
+      )
+      expect(r.hub.record()).toEqual([])
+    })
+
     it(
       'refuses a file on the disk that is a link, and changes no file',
       async () => {

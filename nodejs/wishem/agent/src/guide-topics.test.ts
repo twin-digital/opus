@@ -1214,6 +1214,7 @@ describe('image-filters', () => {
       'A repair step',
       'A measure step',
       'A select step',
+      'A fit step',
     ])
   })
 
@@ -1279,7 +1280,7 @@ describe('image-filters', () => {
 
   it('has three examples, each with one task on changed', () => {
     const blocks = blocksOf(text('image-filters')).filter((block) => block.language === 'ts')
-    expect(blocks).toHaveLength(3)
+    expect(blocks).toHaveLength(4)
     for (const block of blocks) {
       expect(block.text.startsWith('// fixture package\n'), String(block.line)).toBe(true)
       expect(block.text).toMatch(/^import \{ task \} from '@thrashplay\/wishem-scripts'$/m)
@@ -1288,12 +1289,14 @@ describe('image-filters', () => {
       expect(block.text.match(/\btask\(/g)).toHaveLength(1)
       expect(block.text).toMatch(/\bchanged: task\(/)
     }
-    const [snap, fill, best] = blocks.map((block) => block.text)
+    const [snap, fill, best, fit] = blocks.map((block) => block.text)
     expect(snap).toContain("import { decode, encode } from 'fast-png'")
     expect(fill).toContain("import { decode } from 'fast-png'")
     expect(snap).toContain('eachImage(')
     expect(fill).toContain('eachImage(')
     expect(best).toContain(NO_IMAGE)
+    expect(fit).toContain("import { decode, encode } from 'fast-png'")
+    expect(fit).toContain('eachImage(')
   })
 
   it('gives the rule of an empty list', () => {

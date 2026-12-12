@@ -40,8 +40,9 @@ const keysOfAction = (action: InputAction): readonly string[] => {
 const takesText = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)
 
+// Ctrl with Alt is an AltGr key on some layouts, so it is not a shortcut.
 const isShortcut = (event: KeyboardEvent): boolean =>
-  (event.ctrlKey || event.metaKey) && event.code !== 'ControlLeft' && event.code !== 'ControlRight'
+  (event.metaKey || (event.ctrlKey && !event.altKey)) && event.code !== 'ControlLeft' && event.code !== 'ControlRight'
 
 const snapshotOf = (pad: Gamepad): GamepadSnapshot => ({
   buttons: GAMEPAD_BUTTONS.map((_, index) => pad.buttons.at(index)?.pressed ?? false),

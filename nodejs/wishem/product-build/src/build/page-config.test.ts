@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { build } from 'vite'
 import type { Plugin } from 'vite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { INPUT_MAPS_MODULE_ID, pageConfig, VIEWS_MODULE_ID } from './page-config.js'
+import { INPUT_MAPS_MODULE_ID, inputMapFiles, pageConfig, VIEWS_MODULE_ID } from './page-config.js'
 import { productSources, viewRefusalLine } from './product-sources.js'
 import type { ImportRefusal } from './product-sources.js'
 
@@ -191,6 +191,20 @@ describe('the virtual module of the input maps', () => {
       `import map1 from ${JSON.stringify(join(folder, 'B.input.json'))}`,
       'export default collectInputMaps({ "A.input.json": map0, "B.input.json": map1 })',
     ])
+  })
+
+  it('skips a dot file, a link, a folder, and a name with a control character', async () => {
+    await writeFile(join(folder, 'A.input.json'), '{}')
+    await writeFile(join(folder, 'Real.input.json'), '{}')
+    await writeFile(join(folder, '._A.input.json'), '{}')
+    await symlink(join(folder, 'missing'), join(folder, '.#A.input.json'))
+    await symlink(join(folder, 'Real.input.json'), join(folder, 'Linked.input.json'))
+    await mkdir(join(folder, 'Dir.input.json'))
+    await writeFile(join(folder, 'Bell\u0007.input.json'), '{}')
+
+    expect(await inputMapFiles(folder)).toEqual(['A.input.json', 'Real.input.json'])
+    const code = String(await call(mapsPlugin().load, MAPS))
+    expect(code).toContain('"A.input.json": map0, "Real.input.json": map1')
   })
 
   it('gives an empty table for a folder with no input map', async () => {

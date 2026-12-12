@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { FAKE_IMAGE_PATH, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
-import { e2eUrl } from './e2e-urls.ts'
+import { freePorts } from './free-port.ts'
 import { endServer, runEach, signalGroup } from './server-cleanup.ts'
 
 export const START_MS = 45_000
@@ -67,6 +67,10 @@ export interface TasksServer {
    */
   lines: () => string[]
   /**
+   * The URL of the page: the `baseURL` of the test.
+   */
+  url: string
+  /**
    * The URL of the line `wishem: link at`.
    */
   linkUrl: () => string
@@ -85,6 +89,10 @@ export interface Tasks {
    * The folder of the project. Each start of one test uses it.
    */
   folder: string
+  /**
+   * The port of the page for the servers of this test. Each test has its own port.
+   */
+  port: number
   start: (fixture?: 'tasks-milestone' | 'motion') => Promise<TasksServer>
   /**
    * Starts the server `--task-wish` with the address of an image service.
@@ -120,11 +128,14 @@ const spawnNode = (args: string[], started: Started[]) => {
 
 const startServer = async (
   mode: 'tasks' | 'task-wish',
+  port: number,
   options: string[],
   started: Started[],
 ): Promise<TasksServer> => {
-  const { port } = new URL(e2eUrl(mode))
-  const { child, output } = spawnNode(['scripts/e2e-server.ts', `--${mode}`, '--port', port, ...options], started)
+  const { child, output } = spawnNode(
+    ['scripts/e2e-server.ts', `--${mode}`, '--port', String(port), ...options],
+    started,
+  )
   const exit = new Promise<void>((resolve) => {
     child.once('close', () => {
       resolve()
@@ -145,6 +156,7 @@ const startServer = async (
   })
   await within(ready, 'start of the server', START_MS)
   return {
+    url: `http://127.0.0.1:${String(port)}`,
     lines: () => output().split('\n'),
     linkUrl: () => {
       const url = /^wishem: link at (\S+)$/m.exec(output())?.[1]
@@ -198,20 +210,28 @@ const rewindClient = (linkUrl: string, component: string, started: Started[]) =>
   return within(done, 'end of the link client', CLIENT_MS)
 }
 
-export const test = baseTest.extend<{ tasks: Tasks }>({
+export const test = baseTest.extend<{ tasks: Tasks; port: number }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright needs the pattern.
-  tasks: async ({}, use) => {
+  port: async ({}, use) => {
+    const [port] = await freePorts(1)
+    await use(port)
+  },
+  baseURL: async ({ port }, use) => {
+    await use(`http://127.0.0.1:${String(port)}`)
+  },
+  tasks: async ({ port }, use) => {
     const folder = await mkdtemp(join(root, '.e2e-tasks-'))
     const started: Started[] = []
     let service: FakeImageService | undefined
     try {
       await use({
         folder,
+        port,
         start: (fixture) => {
           const option = fixture === undefined ? [] : ['--tasks-fixture', fixture]
-          return startServer('tasks', ['--tasks-root', folder, ...option], started)
+          return startServer('tasks', port, ['--tasks-root', folder, ...option], started)
         },
-        startTaskWish: (url) => startServer('task-wish', ['--service', url], started),
+        startTaskWish: (url) => startServer('task-wish', port, ['--service', url], started),
         startService: async (key = 'test-key') => {
           service = await within(startFakeImageService({ key }), 'start of the service', SERVICE_MS)
           return { service, url: `${service.url}${FAKE_IMAGE_PATH}`, missing: `${service.url}/missing` }

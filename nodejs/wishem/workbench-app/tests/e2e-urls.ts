@@ -29,8 +29,6 @@ export const E2E_SERVERS = [
   'secrets',
   'project-views',
   'view-problems',
-  'tasks',
-  'task-wish',
   'names',
   'problems',
   'stage-restart',

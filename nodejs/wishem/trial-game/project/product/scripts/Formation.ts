@@ -7,12 +7,16 @@ interface Props {
   readonly direction: number | undefined
   readonly timer: number | undefined
   readonly wave: number | undefined
+  readonly step: number | undefined
   readonly landed: boolean | undefined
 }
 
-// `x` and `y` are the left top corner of the enemy of column 0 and row 0. Each enemy takes its place from them.
+/**
+ * `x` and `y` are the left top corner of the enemy of column 0 and row 0. Each enemy takes its place from them. `step`
+ * counts the steps of the formation in this wave. Each enemy shows its picture from it.
+ */
 export default {
-  'time/advance': ({ x, y, direction, timer, wave }, context) => {
+  'time/advance': ({ x, y, direction, timer, wave, step }, context) => {
     if (!playing(context)) {
       return undefined
     }
@@ -24,6 +28,7 @@ export default {
         y: FORMATION.startY,
         direction: 1,
         timer: 0,
+        step: 0,
         wave: num(wave, 1) + 1,
         landed: false,
       }
@@ -43,8 +48,8 @@ export default {
     const atEdge = way > 0 ? right + FORMATION.step > FORMATION.maxX : left - FORMATION.step < FORMATION.minX
     if (atEdge) {
       const down = num(y) + FORMATION.drop
-      return { timer: 0, y: down, direction: -way, landed: bottomOf(down) >= playerRow }
+      return { timer: 0, step: num(step) + 1, y: down, direction: -way, landed: bottomOf(down) >= playerRow }
     }
-    return { timer: 0, x: num(x) + way * FORMATION.step, landed: bottomOf(num(y)) >= playerRow }
+    return { timer: 0, step: num(step) + 1, x: num(x) + way * FORMATION.step, landed: bottomOf(num(y)) >= playerRow }
   },
 } satisfies Script<Props>

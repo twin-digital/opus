@@ -1,0 +1,147 @@
+{
+  "rule": "An enemy that touches a shield block removes the block at once, with no hit count.",
+  "steps": [
+    {
+      "set": {
+        "component": "c_d5566343-cc4b-4237-825e-53e88dfc5f56",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_670408d5-9f55-485f-84c8-9bd99ce49405",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_b039c332-1415-424f-8926-d1015ff9978a",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_dc4c0a00-6b17-45b1-872e-861251f2743f",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_2dd310ed-1cd1-48a8-8111-32750d26bcb0",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_13d0a7ef-9d45-4225-87e2-48d5b87a7c42",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_e2de91be-e638-4a43-8c8d-1cd2c3cfb36a",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_f1915d49-4524-492c-8480-c42c7601fc98",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_f1ece670-d2c2-4777-8d95-b5d885809241",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_3be58eee-3f89-4179-8acb-498a15bfee2a",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_c72a0f85-738a-4194-816e-abc581a4ddbe",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_33465c87-077d-47e7-8420-7aa8da68406b",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_18502e6e-d6a8-4280-8580-a4f4ad25cf1d",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_618731c4-fa4d-4b32-8ce0-8db4e351f7a7",
+        "field": "fld_8fdf9cfa-a63c-401e-8cd2-f42c3c630801",
+        "value": false
+      }
+    },
+    {
+      "set": {
+        "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+        "field": "fld_d5d39c19-10d5-4ccc-8934-7123e1a8bd73",
+        "value": 340
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 16,
+      "component": "c_0e791afe-33e1-4981-8bd6-a3891f19af99",
+      "field": "fld_c1743b3b-94ed-44dc-853f-129effc53e6a",
+      "value": false
+    },
+    {
+      "step": 16,
+      "component": "c_0e791afe-33e1-4981-8bd6-a3891f19af99",
+      "field": "fld_8b47870e-9eaa-4629-a8f4-1fe1887be378",
+      "value": 0
+    },
+    {
+      "step": 16,
+      "component": "c_e9bfdda4-d25a-4aa6-80cc-fd77f6b9d90f",
+      "field": "fld_c1743b3b-94ed-44dc-853f-129effc53e6a",
+      "value": false
+    },
+    {
+      "step": 16,
+      "component": "c_4ffa5db7-8e3a-40eb-8fc3-23cb82fd0081",
+      "field": "fld_c1743b3b-94ed-44dc-853f-129effc53e6a",
+      "value": true
+    },
+    {
+      "step": 16,
+      "component": "c_36441956-ba21-45e6-8e62-4ccb014db001",
+      "field": "fld_c1743b3b-94ed-44dc-853f-129effc53e6a",
+      "value": true
+    }
+  ]
+}

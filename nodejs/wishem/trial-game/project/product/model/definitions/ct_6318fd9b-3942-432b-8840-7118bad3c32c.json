@@ -42,6 +42,17 @@
       "label": "image",
       "type": "asset",
       "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "label": "frame",
+      "type": "number"
+    },
+    {
+      "id": "fld_3ed6391f-f496-4379-80aa-7dba82da839c",
+      "label": "image2",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
     }
   ]
 }
