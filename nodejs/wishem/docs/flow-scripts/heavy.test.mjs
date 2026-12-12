@@ -978,3 +978,69 @@ test('a ticket of a process that ended does not block the queue', async () => {
   const result = await runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000' })
   assert.equal(result.code, 0, result.output)
 })
+
+/** Writes resources.csv in the state folder with one row of the given age and cpu_pct. */
+const writeCpu = (state, cpu, ageMs = 0) => {
+  mkdirSync(state, { recursive: true })
+  writeFileSync(
+    join(state, 'resources.csv'),
+    `time,mem_mb,cpu_pct,node_procs\n${new Date(Date.now() - ageMs).toISOString()},100,${cpu},3\n`,
+  )
+}
+
+/** Runs the command with the fake programs and a CPU row. Gives the exit code and the output. */
+const atCpu = async (words, cpu, ageMs = 0) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  writeCpu(state, cpu, ageMs)
+  return runHeavy(words, {
+    PATH,
+    WISHEM_STATE_DIR: state,
+    WISHEM_HEAVY_WAIT_MS: '1000',
+    WISHEM_HEAVY_TIMEOUT_MS: '20000',
+    VITEST_MAX_WORKERS: undefined,
+  })
+}
+
+test('a full test suite waits at 90 percent CPU, exits 75, and does not run', async () => {
+  const result = await atCpu(['pnpm', 'test'], 90)
+  assert.equal(result.code, 75, result.output)
+  assert.match(result.output, /CPU of the container is above 85 %/)
+  assert.doesNotMatch(result.output, /limit=/)
+  assert.equal((await atCpu(['pnpm', 'exec', 'vitest', 'run'], 90)).code, 75)
+})
+
+test('a full test suite runs at 85 percent CPU, with an old row, or with no row', async () => {
+  assert.equal((await atCpu(['pnpm', 'test'], 85)).code, 0)
+  assert.equal((await atCpu(['pnpm', 'test'], 99, 600_000)).code, 0)
+  const state = mkdtempSync(join(base, 'state-'))
+  const result = await runHeavy(['pnpm', 'test'], { PATH, WISHEM_STATE_DIR: state })
+  assert.equal(result.code, 0, result.output)
+})
+
+test('a run of one file or of named files starts at 90 percent CPU', async () => {
+  const light = await atCpu(['pnpm', 'exec', 'vitest', 'run', testFile], 90)
+  assert.equal(light.code, 0, light.output)
+  assert.match(light.output, /limit=/)
+  const named = await atCpu(['pnpm', 'exec', 'vitest', 'run', testFile, join(fakeBin, '.test.ts')], 90)
+  assert.equal(named.code, 0, named.output)
+  assert.match(named.output, /limit=/)
+})
+
+test('a command that is no test suite starts at 90 percent CPU', async () => {
+  assert.equal((await atCpu(['pnpm', 'lint'], 90)).code, 0)
+})
+
+test('a waiting full test suite starts when the CPU falls', async () => {
+  const state = mkdtempSync(join(base, 'state-'))
+  writeCpu(state, 90)
+  const run = runHeavy(['pnpm', 'test'], {
+    PATH,
+    WISHEM_STATE_DIR: state,
+    WISHEM_HEAVY_WAIT_MS: '10000',
+    WISHEM_HEAVY_TIMEOUT_MS: '20000',
+  })
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  writeCpu(state, 40)
+  const result = await run
+  assert.equal(result.code, 0, result.output)
+})

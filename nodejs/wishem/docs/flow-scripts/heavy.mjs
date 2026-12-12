@@ -22,6 +22,10 @@
 // A request that finds each slot (or light lane) busy, or the anon memory at or above `stops.anonPct` of limits.json, waits in a
 // queue, first in, first out, at most QUEUE_WAIT_MS (100 seconds). Only the first request of the queue tries a slot, and it checks
 // the anon memory before each try. When the limit ends, it exits 75 with no run. One call lasts at most 250 seconds (100 + 140 + 10).
+// A full test suite of a package (a test task or `vitest` with no named test file) waits while the `cpu_pct` of the last
+// row of resources.csv is above CPU_STOP_PCT (85) percent. The row must be at most CPU_ROW_AGE_MS (180 seconds) old; with no
+// fresh row there is no wait. The request waits before it joins the queue, so a run of named files can start first.
+// The wait has the same limit as the queue (QUEUE_WAIT_MS). Then the call exits 75 with no run.
 // A retry gets a new ticket at the end of the queue (a known limit). A ticket file in WISHEM_LOCK_DIR marks each waiting request;
 // a ticket of a process that ended is ignored.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
@@ -173,6 +177,31 @@ const light = command.length > 0 && isLightRun(command) && memoryShare() * 100 <
 if (command.length === 0) {
   console.error('usage: node heavy.mjs <command> [<argument>...]')
   process.exit(2)
+}
+
+const CPU_STOP_PCT = 85
+const CPU_ROW_AGE_MS = 180_000
+const TEST_TASK = /^(test(:[\w:-]+)?|vitest|--test)$/
+
+/** True when the command runs a test task or vitest and names no test file: a full test suite. */
+const isFullSuite = (words) => {
+  const tokens = words.flatMap((word) => word.split(/\s+/)).filter(Boolean)
+  return tokens.some((word) => TEST_TASK.test(word)) && !tokens.some((word) => TEST_FILE.test(word))
+}
+
+/** The `cpu_pct` of the last row of resources.csv, or undefined when the row is missing, old, or not valid. */
+const cpuPct = () => {
+  try {
+    const [header, ...rows] = readFileSync(join(STATE, 'resources.csv'), 'utf8').trimEnd().split('\n')
+    const cells = rows.at(-1)?.split(',') ?? []
+    const cell = cells[header.split(',').indexOf('cpu_pct')]
+    const age = Date.now() - Date.parse(cells[0])
+    return cell !== undefined && cell !== '' && Number.isFinite(Number(cell)) && age <= CPU_ROW_AGE_MS ?
+        Number(cell)
+      : undefined
+  } catch {
+    return undefined
+  }
 }
 
 const slotCount = () => heavySlotCount(STATE)
@@ -403,6 +432,20 @@ if (!light) command.splice(0, command.length, ...withConcurrency(command))
 const start = startedAt
 const deadline = start + QUEUE_LIMIT_MS
 const names = light ? lanes : slots
+
+// A full test suite waits here, before it joins the queue, while the CPU is high.
+if (!light && isFullSuite(command)) {
+  while ((cpuPct() ?? 0) > CPU_STOP_PCT) {
+    if (Date.now() >= deadline) {
+      log('busy', Date.now() - start, 0, 75, slots.length)
+      console.error(
+        `heavy: the CPU of the container is above ${CPU_STOP_PCT} % (cpu_pct ${cpuPct()}). A full test suite does not start. Run the same command again later, or run named test files.`,
+      )
+      process.exit(75)
+    }
+    await delay(POLL_MS)
+  }
+}
 
 // The queue: one ticket file per waiting request. The ticket with the smallest name, of a live process, is first.
 const queuePrefix = `wishem-queue-${light ? 'light' : 'heavy'}-`
