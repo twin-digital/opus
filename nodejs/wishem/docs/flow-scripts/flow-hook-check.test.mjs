@@ -104,7 +104,16 @@ test('the check uses the limits and the resource log of the state folder', () =>
   writeFileSync(join(dir, 'resources.csv'), 'time,anon_mb,mem_max_mb,mem_psi_some60\n2026-12-01T00:00:00Z,950,1000,0\n')
   const result = hook(dir, review('--delegation --total 0'))
   assert.equal(result.decision, 'deny')
-  assert.match(result.reason, /DISPATCH no: log is \d+ min old; anon memory 95 %$/)
+  assert.match(result.reason, /DISPATCH no: log is \d+ min old; anon memory 95 %\n/)
+  assert.match(result.reason, /capacity\.mjs` and read the line AGENT START/)
+})
+
+test('a refusal by the cap names no capacity script', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 9'))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: total 9 \(cap 9\)/)
+  assert.doesNotMatch(result.reason, /capacity\.mjs/)
 })
 
 test('the Check line gives the sheet row: the check adds it, and the dispatched event has it as next', () => {

@@ -25,6 +25,7 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 3. Run `dispatch-check.mjs --role <role> --model <model>` with the counts of the agents that run before the new agent, and with `--row`. The script prints its usage.
 4. Start the agent only after `DISPATCH yes`. Give the model of the role on the Agent call.
 
+- To know if an agent, a gate run, or a UI run can start now, run `node nodejs/wishem/docs/flow-scripts/capacity.mjs` and read its lines `AGENT START`, `GATE START`, and `UI START`. Do not read the resource log, the load average, or a column by hand.
 - Do not start an agent that the lead sheet shows as running, and that `ListAgents` shows as running. Wait for its notification.
 - The agents of an earlier session are not running, and no notification comes. At a new start or a resume, check each running row with `ListAgents`. Read its worktree and report file, then restart it or do the next step, and update the row.
 - Do not send a message to a subagent that stopped. Start a new subagent, and give it the report file of the first one.
@@ -141,7 +142,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - You send a notice: `flow/discovery-and-notices.md` > "When to send a notice"
 - The credentials stall: `flow/discovery-and-notices.md` > "A stall of the credentials"
 - The work stops: `autonomous-flow.md` > "When to stop"
-- You change the number of slots, or the memory stays high: `flow/limits.md` > "The steps for the limit of subagents"
+- You change the number of slots, or the memory stays high (run `capacity.mjs` first): `flow/limits.md` > "The steps for the limit of subagents"
 - You plan which model a role uses, or choose between features and tech debt: `autonomous-flow.md` > "The token budget"
 - You run a token tool, or `usage-report.mjs status` ends with exit code 3: `flow/tokens.md` > "Tools"
 - You create or choose a break-test: `flow/break-tests.md` > "The order and the start"
