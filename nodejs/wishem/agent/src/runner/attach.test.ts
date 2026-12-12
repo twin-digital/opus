@@ -282,18 +282,27 @@ describe('the events of an adapter', () => {
   it(
     'keeps only the tool events in the tools of the entry, and ignores the turn and usage events',
     async () => {
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
       const adapter: AgentAdapter = {
         name: 'turns',
-        run: (_request, { onEvent }) => {
+        run: async (_request, { onEvent }) => {
           onEvent({ type: 'turn', id: 'msg_1' })
+          onEvent({ type: 'usage', apiMs: 10, turns: 1, outputTokens: 5 })
           onEvent({ type: 'tool', name: 'query' })
           onEvent({ type: 'turn', id: 'msg_2', outputTokens: 5 })
-          onEvent({ type: 'usage', apiMs: 10, turns: 2, outputTokens: 5 })
-          return Promise.resolve({ ok: true, reply: 'ok' } satisfies AdapterResult)
+          await gate
+          return { ok: true, reply: 'ok' } satisfies AdapterResult
         },
       }
       const { f } = await startWith(adapter)
-      const entry = await f.ended(await f.wish())
+      const wish = await f.wish()
+      await waitFor(f.page, () => (f.entry(wish)?.tools.length === 1 ? true : undefined))
+      expect(f.entry(wish)).toMatchObject({ status: 'running', tools: ['query'] })
+      release()
+      const entry = await f.ended(wish)
       expect(entry).toMatchObject({ status: 'done', tools: ['query'] })
     },
     TEST_TIMEOUT,
