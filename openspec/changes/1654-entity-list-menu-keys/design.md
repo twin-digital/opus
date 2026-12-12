@@ -198,7 +198,7 @@ No package, no dependency between packages, and no persisted format changes, so 
 PR #2001 (#1917, the filter of the entity list and of the asset list) and #1665 (the name of an entity and F2) change `EntityList.tsx` and `ProductPanel.tsx`.
 
 1. PR #2001 merges first.
-2. Then Task 1 and Task 2 of this change (core and agent): they touch no file of #2001 or #1665.
+2. Then Task 1 and Task 2 of this change (core and agent). They touch no file of #2001. They share agent files with the agent task of #1665 (`src/mcp.ts`, `src/tools/schemas.ts`, `src/tool-server.test.ts`, and `prompt/system.md`): the one that merges second rebases on the other.
 3. Then #1665 and Task 3 to Task 5 of this change. The one that merges second rebases on the other. D5 uses the rows that the list draws, so the filter of #2001 needs no other rule. F2 of #1665 is one more key of the row handler of D5: the merge keeps both.
 
 The plan of #1665 (PR #2248) also adds the agent tool `setEntityName`. Both changes then modify the spec requirement "The tool server is an MCP endpoint on the loopback address" and the test of the tool list. The change that archives second keeps both tools in the list. A copy keeps the `Name` component of #1665 with its value, by the rule of D1.
