@@ -427,6 +427,26 @@ describe('the other keys', () => {
     expect(event.defaultPrevented).toBe(false)
   })
 
+  const altGrMap: InputMap = {
+    componentType: CT_RUNNER,
+    event: 'player-input',
+    actions: { reload: { button: ['KeyR'] }, jump: { button: ['AltRight'] } },
+  }
+
+  it.each(['KeyR', 'AltRight'])('takes a keydown of %s with ctrlKey and altKey, as an AltGr key does', (code) => {
+    const { element, sent } = start({ maps: [altGrMap] })
+    const event = down(element, code, { ctrlKey: true, altKey: true })
+    expect(sent).toHaveLength(1)
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('ignores a keydown with metaKey and altKey', () => {
+    const { element, sent } = start({ maps: [altGrMap] })
+    const event = down(element, 'KeyR', { metaKey: true, altKey: true })
+    expect(sent).toEqual([])
+    expect(event.defaultPrevented).toBe(false)
+  })
+
   it.each(['ControlLeft', 'ControlRight'])('takes a keydown of %s with ctrlKey', (code) => {
     const { element, sent } = start({ maps: [shortcutMap] })
     const event = down(element, code, { ctrlKey: true })

@@ -230,7 +230,7 @@ The check gives a problem, with a path, for each of these:
 
 - The keys act while the game has the focus. When the focus leaves, the game sends the released values: `false` for a button, and `0` for an axis and a direction.
 - A key does not act while an `input`, a `textarea`, a `select`, or editable content has the focus. A release of a held key counts.
-- While Control or Meta is held, a press of a key other than `ControlLeft` and `ControlRight` does not act. Do not use `ControlLeft` or `ControlRight` for an action that the player holds together with other keys.
+- While Meta is held, or Control with no Alt, a press of a key other than `ControlLeft` and `ControlRight` does not act. Control with Alt (AltGr on some layouts) is not a shortcut. Do not use `ControlLeft` or `ControlRight` for an action that the player holds together with other keys.
 
 ### The tools
 

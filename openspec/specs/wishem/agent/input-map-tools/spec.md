@@ -94,6 +94,11 @@ After the check, and before it sends the input, `writeInputMap` SHALL read the c
 - **WHEN** the state has `views/Runner.input.json`, and a client calls `writeInputMap` with the name `runner`
 - **THEN** the result is an error result with the text `The name runner differs only in case from the input map Runner. Use the name Runner, or a different name.`, and the record has no new input
 
+#### Scenario: A file whose suffix differs only in case
+
+- **WHEN** the state has `views/Runner.INPUT.json` and no `views/Runner.input.json`, and a client calls `writeInputMap` with the name `Runner`
+- **THEN** the result is an error result with the text `The file views/Runner.INPUT.json differs only in case from views/Runner.input.json. Rename the file views/Runner.INPUT.json to Runner.input.json, or use a different name.`, and the record has no new input. Each next call with that name gives the same result.
+
 #### Scenario: A file on the disk that is not state
 
 - **WHEN** `Runner.input.json` of the views folder of the product is a link that the code storage did not take, and a client calls `writeInputMap` with the name `Runner`
