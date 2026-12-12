@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Stop hook of the lead session: it blocks the first turn end while an implementation slot under the soft cap is free and caps.total has room.
-// Usage: node lead-slot-hook.mjs < hook-input.json. A second stop in a row (stop_hook_active) always passes.
-// Each stop with a free slot goes to lead-stops.csv: blocked (first stop) or passed (second stop, slot still free).
+// Usage: node lead-slot-hook.mjs < hook-input.json. A stop after a block (stop_hook_active) passes only with a fresh no-start line for each released milestone.
+// Each stop with a free slot goes to lead-stops.csv: blocked, lines-missing (at most 2 after a block), passed-no-lines (bound reached), or passed.
 // Each block adds one row (class stop) to hook-faults.csv. The reason ends with the brief head.
 // A passed stop sends a Pushover notice through notify.mjs only while the file control/stop-ping exists.
 // It does nothing while the last pace check is above pace.slotDownAbove.
-// A fault never blocks: it goes to control/hook-errors.log. The file control/hook-off or control/hold makes it do nothing.
+// A fault of the hook or of the line check never blocks: it goes to control/hook-errors.log. The file control/hook-off or control/hold makes it do nothing.
 // It loads tools/agents-lib.mjs of the state folder at run time.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
@@ -35,11 +35,12 @@ export const freeSlots = ({ agents, caps, soft, slotView }) => {
   return { free: Math.min(Math.max(0, limit - used), room), limit, used }
 }
 
-/** The lead-stops.csv line of one stop, or null when no slot is free. */
-export const stopLine = (input, slots, now = new Date()) =>
-  !slots || slots.free === 0 ?
-    null
-  : `${now.toISOString()},${input?.stop_hook_active ? 'passed' : 'blocked'},${slots.free},${slots.used},${slots.limit}\n`
+/** The lead-stops.csv line of one stop; result is blocked, passed, lines-missing, or passed-no-lines. Null when no slot is free. */
+export const stopLine = (result, slots, now = new Date()) =>
+  !slots || slots.free === 0 ? null : `${now.toISOString()},${result},${slots.free},${slots.used},${slots.limit}\n`
+
+/** The most lines-missing blocks after one block. */
+const MAX_LINE_BLOCKS = 2
 
 const LINE = /^- M(\d+): (?:(\d{2}):(\d{2})Z|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z))(?=\s|$)/
 
@@ -86,16 +87,50 @@ export const missingLines = ({ released, times, block }) => {
 export const throttled = (soft, pace) =>
   soft?.unitsPerHour != null && pace?.slotDownAbove != null && soft.unitsPerHour > pace.slotDownAbove
 
-/** The hook output for one stop: a block object, or null to let the turn end. */
-export const decide = (input, slots) => {
-  if (input?.stop_hook_active || !slots || slots.free === 0) return null
+/** The hook output for one stop: a block object, or null to let the turn end. lines: { missing, block, linesMissing } or null (no check). */
+export const decide = (input, slots, lines = null) => {
+  if (!slots || slots.free === 0) return null
+  if (input?.stop_hook_active) {
+    if (!lines || lines.missing.length === 0 || lines.linesMissing >= MAX_LINE_BLOCKS) return null
+    const minute = new Date(Math.floor(lines.block.getTime() / 60_000) * 60_000).toISOString().slice(11, 16)
+    return {
+      decision: 'block',
+      reason:
+        `No-start lines are missing in lead.md for ${lines.missing.map((number) => `M${number}`).join(', ')} ` +
+        `(each line "- M<number>: <HH:MM>Z <reason>", not older than ${minute}Z of the block). ` +
+        'Dispatch work into a free slot, or write the missing lines; then end the turn.',
+    }
+  }
   return {
     decision: 'block',
     reason:
       `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv). ` +
-      'Dispatch work into each free slot now (dispatch-check.mjs first). Choose the work by R-037. If no work can start, write one line in lead.md for each released milestone, in the order of control/milestones.json, with why no work can start; then end the turn.' +
+      'Dispatch work into each free slot now (dispatch-check.mjs first). Choose the work by R-037. If no work can start, write one line in lead.md for each released milestone, in the order of control/milestones.json, in the form "- M<number>: <HH:MM>Z <reason>" (one milestone for each line); then end the turn.' +
       `\nA valid brief head:\n${briefHead()}`,
   }
+}
+
+/** The line check of a stop after a block, or null with one error line when a file is bad. */
+const checkLines = (state, now) => {
+  try {
+    const text = readFileSync(join(state, 'lead.md'), 'utf8')
+    const { released } = JSON.parse(readFileSync(join(state, 'control', 'milestones.json'), 'utf8'))
+    if (!Array.isArray(released)) throw new Error('control/milestones.json has no array released')
+    const block = lastBlock(readFileSync(join(state, 'lead-stops.csv'), 'utf8'))
+    if (!block) throw new Error('lead-stops.csv has no blocked row')
+    const missing = missingLines({ released, times: lineTimes(text, now), block: block.time })
+    return { missing, block: block.time, linesMissing: block.linesMissing }
+  } catch (error) {
+    logError(state, now, error)
+    return null
+  }
+}
+
+const logError = (state, now, error) => {
+  try {
+    const message = String(error?.message ?? error).replaceAll(/\s+/g, ' ')
+    appendFileSync(join(state, 'control', 'hook-errors.log'), `${now.toISOString()} lead-slot-hook: ${message}\n`)
+  } catch {}
 }
 
 /** The default dependencies: the state folder, the library of the state folder, the clock, and the notice. */
@@ -119,27 +154,29 @@ export const hook = async (input, deps = defaultDeps()) => {
     const { agents, error } = scanAgents()
     if (error) throw new Error(error)
     const slots = freeSlots({ agents, caps, soft, slotView })
-    const line = stopLine(input, slots, deps.now())
+    const lines = input?.stop_hook_active && slots && slots.free > 0 ? checkLines(state, deps.now()) : null
+    const out = decide(input, slots, lines)
+    const result =
+      out ?
+        input?.stop_hook_active ?
+          'lines-missing'
+        : 'blocked'
+      : lines?.missing.length ? 'passed-no-lines'
+      : 'passed'
+    const line = stopLine(result, slots, deps.now())
     if (line) {
       const log = join(state, 'lead-stops.csv')
       appendFileSync(log, (existsSync(log) ? '' : 'time,result,free,used,limit\n') + line)
-      if (input.stop_hook_active && existsSync(join(state, 'control', 'stop-ping')))
+      if (!out && input.stop_hook_active && existsSync(join(state, 'control', 'stop-ping')))
         deps.notify(
           `The lead stopped twice with ${slots.free} of ${slots.limit} implementation slot(s) free. Its reasons are in lead.md.`,
           'Wishem: lead idle with free slots',
         )
     }
-    const out = decide(input, slots)
     if (out) appendFault(state, { hook: 'lead-slot-hook', kind: 'stop', reason: out.reason, now: deps.now() })
     return out
   } catch (error) {
-    try {
-      const message = String(error?.message ?? error).replaceAll(/\s+/g, ' ')
-      appendFileSync(
-        join(state, 'control', 'hook-errors.log'),
-        `${deps.now().toISOString()} lead-slot-hook: ${message}\n`,
-      )
-    } catch {}
+    logError(state, deps.now(), error)
     return null
   }
 }
