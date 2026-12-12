@@ -310,7 +310,7 @@ The program of Step 3 does the sub-steps 2 to 6 in a real browser. A person does
 
 ### Step 3: the same steps as a program
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-build -- tests/project-build.guide.spec.ts` passes, and `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "menu-button|app-bar" -- tests/style-guide.spec.ts` passes. Build the packages `@thrashplay/wishem-product-build` and `@thrashplay/wishem-command` first.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-build -- tests/project-build.guide.spec.ts` passes, and `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "menu-button|app-bar" -- tests/style-guide.spec.ts` passes. Build the packages `@thrashplay/wishem-product-build`, `@thrashplay/wishem-command`, and `@thrashplay/wishem-agent` first.
 
 ## Risks / Trade-offs
 
