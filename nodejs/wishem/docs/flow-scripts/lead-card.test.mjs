@@ -56,3 +56,11 @@ test('autonomous-flow "At a dispatch" links the brief head of the card', () => {
   assert.ok(item, 'no item "At a dispatch"')
   assert.ok(item.includes('(flow/lead-card.md#the-brief-head)'))
 })
+
+test('the section "The record" tells the lead agent to add its own faults', () => {
+  const from = lines.indexOf('## The record')
+  const to = lines.findIndex((line, i) => i > from && line.startsWith('## '))
+  assert.ok(from !== -1, 'no heading "## The record"')
+  const record = lines.slice(from, to === -1 ? undefined : to).join('\n')
+  assert.ok(record.includes('lead-fault.mjs add --source lead'))
+})

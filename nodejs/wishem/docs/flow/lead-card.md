@@ -58,6 +58,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 - **The board.** Create an issue for each task, and add it to the project at once. Set `Blocked` with a comment that links the cause. `board-sync.mjs` (run at each hourly heartbeat) sets the status; `land.mjs` and the dispatch make no board write.
 - **The ledger.** Commit `ledger.md` in the folder of the change after each task and before each push.
 - **A rule of the owner.** The concierge posts the note of a rule. Add no second note.
+- **A fault of your own.** Add each fault of your own that you find at once: `node nodejs/wishem/docs/flow-scripts/lead-fault.mjs add --source lead --kind <brief|ruling|dispatch|forbidden|other> --quote "<at most 200 characters>" [--note "<text>"]`. The retrospective reviews the pool.
 - **A note on #521**, of one or two lines, at once after each of these 7 events:
   1. A pull request needs more than two rounds of corrections.
   2. A review finds a fault that an earlier step could find.
