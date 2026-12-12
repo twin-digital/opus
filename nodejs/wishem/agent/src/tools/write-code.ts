@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { codeInputs } from '@thrashplay/wishem-core'
-import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
+import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
 import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
 import type { StoredWish } from '@thrashplay/wishem-scripts'
 import { checkSizes, CodeCheckError } from '../check/checker.js'
@@ -12,17 +12,17 @@ import type { EditScriptArgs, EditViewArgs, WriteScriptArgs, WriteViewArgs } fro
 import { storedWishOf } from './stored-wish.js'
 import type { StoredWishChoice } from './stored-wish.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
-import type { Target, Tool, ToolContext, ToolResult } from './types.js'
+import type { Target, TargetFolders, Tool, ToolContext, ToolResult } from './types.js'
 
-interface Kind {
+export interface Kind {
   readonly kind: CodeKind
   readonly role: Exclude<CodeRole, 'tests'>
   readonly codeSuffix: string
   readonly sidecarSuffix: string
 }
 
-const SCRIPT: Kind = { kind: 'script', role: 'scripts', codeSuffix: '.ts', sidecarSuffix: '.script.json' }
-const VIEW: Kind = { kind: 'view', role: 'views', codeSuffix: '.tsx', sidecarSuffix: '.view.json' }
+export const SCRIPT: Kind = { kind: 'script', role: 'scripts', codeSuffix: '.ts', sidecarSuffix: '.script.json' }
+export const VIEW: Kind = { kind: 'view', role: 'views', codeSuffix: '.tsx', sidecarSuffix: '.view.json' }
 
 type Args = Omit<WriteScriptArgs, 'code'>
 
@@ -185,6 +185,137 @@ const storedWishChoice = (
   )
 }
 
+export interface PreparedFiles {
+  readonly model: Model
+  readonly folders: TargetFolders | undefined
+  readonly folder: string
+  readonly partId: string
+  readonly part: CodePart
+  readonly texts: Record<string, string>
+  readonly codeFile: string
+  readonly sidecarFile: string
+  readonly codePath: string
+  readonly sidecarPath: string
+}
+
+/**
+ * The shared steps of a write: the target, the folder, the code part, the case clash, and the helper file.
+ */
+export const prepareFiles = async (
+  context: Pick<ToolContext, 'port' | 'stores' | 'folders' | 'codeParts'>,
+  target: Target,
+  name: string,
+  kind: Kind,
+): Promise<({ ok: true } & PreparedFiles) | { ok: false; text: string }> => {
+  const resolved = resolveTarget(context, target)
+  if (!resolved.ok) {
+    return { ok: false, text: target === 'product' ? NO_PRODUCT : resolved.text }
+  }
+  const { role } = kind
+  const folder = resolved.folders?.[role]
+  if (folder === undefined) {
+    return { ok: false, text: `The ${target} has no ${role} folder.` }
+  }
+  if (resolved.folders?.readOnly?.includes(role) === true) {
+    const reason = target === 'workbench' && role === 'views' ? ' (the views of the installed workbench)' : ''
+    return {
+      ok: false,
+      text: `The ${role} folder of the ${target} is only read${reason}, so the ${kind.kind} ${name} was not written.`,
+    }
+  }
+  const partId = context.codeParts[target]
+  const part = context.port.read()[partId] as CodePart | undefined
+  if (part === undefined) {
+    return { ok: false, text: `The ${target} has no code part, so the ${kind.kind} ${name} was not written.` }
+  }
+
+  const codeFile = `${name}${kind.codeSuffix}`
+  const sidecarFile = `${name}${kind.sidecarSuffix}`
+  const texts = codeTexts(part, role)
+
+  for (const file of [codeFile, sidecarFile]) {
+    const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
+    if (other !== undefined) {
+      const suffix = file === codeFile ? kind.codeSuffix : kind.sidecarSuffix
+      if (!other.endsWith(suffix)) {
+        return {
+          ok: false,
+          text: `The file ${role}/${other} differs only in case from ${role}/${file}. Rename the file ${role}/${other} to ${file}, or use a different name.`,
+        }
+      }
+      return {
+        ok: false,
+        text: `The name ${name} differs only in case from the ${kind.kind} ${nameOf(other)}. Use the name ${nameOf(other)}, or a different name.`,
+      }
+    }
+  }
+  for (const file of [codeFile, sidecarFile]) {
+    if (Object.hasOwn(texts, file)) {
+      continue
+    }
+    const exists = await codeEntryExists(folder, file)
+    if (exists) {
+      return {
+        ok: false,
+        text: `The file ${role}/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the ${kind.kind} ${name} was not written. Remove or rename the file, and write the ${kind.kind} again.`,
+      }
+    }
+  }
+  if (!Object.hasOwn(texts, sidecarFile)) {
+    const helper = ['.ts', '.tsx'].map((suffix) => `${name}${suffix}`).find((file) => Object.hasOwn(texts, file))
+    if (helper !== undefined) {
+      return {
+        ok: false,
+        text: `The file ${helper} is a helper file (it has no sidecar), so the ${kind.kind} ${name} was not written.`,
+      }
+    }
+  }
+  return {
+    ok: true,
+    model: resolved.model,
+    folders: resolved.folders,
+    folder,
+    partId,
+    part,
+    texts,
+    codeFile,
+    sidecarFile,
+    codePath: `${role}/${codeFile}`,
+    sidecarPath: `${role}/${sidecarFile}`,
+  }
+}
+
+/**
+ * Checks the size, then runs the checker. Throws `CodeCheckError` or `FolderError`.
+ */
+export const runCheck = (
+  context: Pick<ToolContext, 'checker' | 'isOpen'>,
+  target: Target,
+  name: string,
+  kind: Kind,
+  code: string,
+  checkText: string,
+  prepared: Pick<PreparedFiles, 'model' | 'folders' | 'folder' | 'texts'>,
+): Promise<CodeCheck> => {
+  checkSizes(code, checkText)
+  const importRoot = kind.kind === 'view' ? prepared.folders?.viewsImportRoot : undefined
+  const packages = kind.kind === 'view' && target === 'workbench' ? prepared.folders?.viewPackages : undefined
+  return context.checker.checkCode(
+    kind.kind,
+    name,
+    code,
+    checkText,
+    prepared.model.definitions,
+    {
+      folder: prepared.folder,
+      ...(importRoot === undefined ? {} : { importRoot }),
+      ...(packages === undefined ? {} : { packages }),
+      texts: prepared.texts,
+    },
+    { isWanted: context.isOpen },
+  )
+}
+
 const write = async (
   context: ToolContext,
   tool: string,
@@ -196,66 +327,11 @@ const write = async (
   if (!isCodeName(name)) {
     return refusal(`The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
   }
-  const resolved = resolveTarget(context, target)
-  if (!resolved.ok) {
-    return refusal(target === 'product' ? NO_PRODUCT : resolved.text)
+  const prepared = await prepareFiles(context, target, name, kind)
+  if (!prepared.ok) {
+    return refusal(prepared.text)
   }
-  const { role } = kind
-  const folder = resolved.folders?.[role]
-  if (folder === undefined) {
-    return refusal(`The ${target} has no ${role} folder.`)
-  }
-  if (resolved.folders?.readOnly?.includes(role) === true) {
-    const reason = target === 'workbench' && role === 'views' ? ' (the views of the installed workbench)' : ''
-    return refusal(
-      `The ${role} folder of the ${target} is only read${reason}, so the ${kind.kind} ${name} was not written.`,
-    )
-  }
-  const partId = context.codeParts[target]
-  const first = context.port.read()[partId] as CodePart | undefined
-  if (first === undefined) {
-    return refusal(`The ${target} has no code part, so the ${kind.kind} ${name} was not written.`)
-  }
-
-  const codeFile = `${name}${kind.codeSuffix}`
-  const sidecarFile = `${name}${kind.sidecarSuffix}`
-  const codePath = `${role}/${codeFile}`
-  const sidecarPath = `${role}/${sidecarFile}`
-  const texts = codeTexts(first, role)
-
-  for (const file of [codeFile, sidecarFile]) {
-    const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
-    if (other !== undefined) {
-      const suffix = file === codeFile ? kind.codeSuffix : kind.sidecarSuffix
-      if (!other.endsWith(suffix)) {
-        return refusal(
-          `The file ${role}/${other} differs only in case from ${role}/${file}. Rename the file ${role}/${other} to ${file}, or use a different name.`,
-        )
-      }
-      return refusal(
-        `The name ${name} differs only in case from the ${kind.kind} ${nameOf(other)}. Use the name ${nameOf(other)}, or a different name.`,
-      )
-    }
-  }
-  for (const file of [codeFile, sidecarFile]) {
-    if (Object.hasOwn(texts, file)) {
-      continue
-    }
-    const exists = await codeEntryExists(folder, file)
-    if (exists) {
-      return refusal(
-        `The file ${role}/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the ${kind.kind} ${name} was not written. Remove or rename the file, and write the ${kind.kind} again.`,
-      )
-    }
-  }
-  if (!Object.hasOwn(texts, sidecarFile)) {
-    const helper = ['.ts', '.tsx'].map((suffix) => `${name}${suffix}`).find((file) => Object.hasOwn(texts, file))
-    if (helper !== undefined) {
-      return refusal(
-        `The file ${helper} is a helper file (it has no sidecar), so the ${kind.kind} ${name} was not written.`,
-      )
-    }
-  }
+  const { partId, part: first, codePath, sidecarPath } = prepared
 
   const edited = codeOf(source, kind.kind, name, first[codePath])
   if (!edited.ok) {
@@ -283,23 +359,7 @@ const write = async (
   }
   let check: CodeCheck
   try {
-    checkSizes(code, checkText)
-    const importRoot = kind.kind === 'view' ? resolved.folders?.viewsImportRoot : undefined
-    const packages = kind.kind === 'view' && target === 'workbench' ? resolved.folders?.viewPackages : undefined
-    check = await context.checker.checkCode(
-      kind.kind,
-      name,
-      code,
-      checkText,
-      resolved.model.definitions,
-      {
-        folder,
-        ...(importRoot === undefined ? {} : { importRoot }),
-        ...(packages === undefined ? {} : { packages }),
-        texts,
-      },
-      { isWanted: context.isOpen },
-    )
+    check = await runCheck(context, target, name, kind, code, checkText, prepared)
   } catch (error) {
     if (error instanceof CodeCheckError || error instanceof FolderError) {
       return refusal(error.message)
