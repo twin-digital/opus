@@ -13,6 +13,12 @@ The renderer draws one picture for each enabled component of the component type.
 
 Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Use `editView` for a small change of a view of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeView` for a new view or a large change. `editScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
 
+## Helper files
+
+Put code that two or more views use in one helper file. A helper file is a file of the views folder that is not the code file or the sidecar of a view, for example `picture-rules.ts`. It has no sidecar, no component type, and no stored wish. A view imports it with a relative path, for example `import { pictureSize } from './picture-rules.ts'`.
+
+Use `readHelper` to read a helper file. Use `writeHelper` to write it: it checks the helper file and `writeHelper` checks each file that imports it, with the new code. It writes nothing when one check finds a problem. Use `removeHelper` to remove a helper file. It removes nothing while a view or another helper file imports it. Use `writeView` or `editView` for the code file of a view. Read a helper file with `readHelper` before you write it, and keep each hand edit that the wish does not change. The topic `script-api` gives an example of a helper file.
+
 ## What a view imports
 
 A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the target `workbench` can also import files of the source folder of the page, and the components of the toolkit from `@thrashplay/wishem-ui`. A view of the target `product` has no toolkit. Import the toolkit from the barrel `@thrashplay/wishem-ui` and from no subpath of it: a subpath is a problem. The types of the toolkit come from the package, so a wrong prop is a problem. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, `// @ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, and the import of a declaration file (`.d.ts`) are problems. The generated types come from `./<name>.view.gen.js` with `import type`. The check makes this file in memory.

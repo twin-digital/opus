@@ -87,9 +87,9 @@ Before the apply: PR 2168 (#2148) merges first. Put each new section and line af
 Files: `nodejs/wishem/agent/guide/script-api.md`, `nodejs/wishem/agent/guide/view-api.md`, `nodejs/wishem/agent/prompt/system.md`, `nodejs/wishem/agent/src/guide-topics.test.ts`, `nodejs/wishem/agent/src/system-prompt.test.ts`, `nodejs/wishem/agent/src/runner/undo.test.ts`, `.changeset/2147-*.md`
 Interfaces: consumes the three tools (Tasks 2 to 4)
 
-- [ ] 8.1 Add tests to `guide-topics.test.ts` for the section `Helper files` of both topics, and to `system-prompt.test.ts` for the three lines of the prompt; show the failing run, then write the text (STE). `checkMarkdown` checks each block as one module, so the helper file is one `ts` block that exports only, and the import of `./rules.ts` in a script shows as inline code, not as a `ts` block (each `ts` block is a whole module). Verify step 8 of the test guide passes
-- [ ] 8.2 Add the scripted wish test to `undo.test.ts` (two scripts with `overlaps`, `readScript` ×2, `writeHelper`, `writeScript` ×2, the change list, one undo); verify step 7 of the test guide passes
-- [ ] 8.3 Add the three changesets of "Package Impact"; verify `pnpm exec changeset status` lists the four packages
+- [x] 8.1 Add tests to `guide-topics.test.ts` for the section `Helper files` of both topics, and to `system-prompt.test.ts` for the three lines of the prompt; show the failing run, then write the text (STE). `checkMarkdown` checks each block as one module, so the helper file is one `ts` block that exports only, and the import of `./rules.ts` in a script shows as inline code, not as a `ts` block (each `ts` block is a whole module). Verify step 8 of the test guide passes
+- [x] 8.2 Add the scripted wish test to `undo.test.ts` (two scripts with `overlaps`, `readScript` ×2, `writeHelper`, `writeScript` ×2, the change list, one undo); verify step 7 of the test guide passes
+- [x] 8.3 Add the three changesets of "Package Impact"; verify `pnpm exec changeset status` lists the four packages
 
 ## Workflow follow-up
 
