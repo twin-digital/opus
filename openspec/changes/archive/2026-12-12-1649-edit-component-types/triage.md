@@ -21,3 +21,14 @@ T6-M2 | M | no-input-before-Remove check cannot fail | deferred | follow-up in t
 T6-M3 | M | clicks and fills use default timeout not WAIT_MS | deferred | follow-up in the minor log
 T6-M4 | M | no check of the running product in the scenario | deferred | follow-up in the minor log
 T6-M5 | M | design Step 2 button names differ from real ones | deferred | follow-up in the minor log
+
+## Final review
+
+| ID    | Grade | Finding                                                           | State    | Notes                                                             |
+| ----- | ----- | ----------------------------------------------------------------- | -------- | ----------------------------------------------------------------- |
+| I1    | I     | one changeset held four changes; two changesets named tests only  | fixed    | three changesets of workbench-app                                 |
+| I2    | I     | the guide spec set no action or navigation limit                  | fixed    | `test.use({ actionTimeout, navigationTimeout })`; T6-M3 closed    |
+| FR-M1 | M     | the field remove check says "1 entity have"                       | fixed    | has/have by the count; test and spec text changed together        |
+| FR-M2 | M     | D2 said that the store refuses a type label that another type has | fixed    | text of design.md                                                 |
+| FR-M3 | M     | designer guide said the panel shows the entities                  | fixed    | the panel gives the count                                         |
+| FR-M4 | M     | `ui-select.mjs` selects no `test:ui` package for a `core` change  | deferred | flow tool; a follow-up Feature issue, to create when GitHub works |

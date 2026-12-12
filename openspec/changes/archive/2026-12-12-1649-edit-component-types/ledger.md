@@ -28,3 +28,11 @@ Worktree: `.claude/worktrees/1649-apply`, branch `1649-apply`, from `origin/main
 | T1   | done  | commit chain 036a50094 + spec text + fix; plan fault: scenario "A label that another type has" said refuse, validation warns; spec and design line 8 corrected, see triage |
 | T5   | done  | 3 Minor deferred; screenshots and test:ui of 5.2 not run: UI run (gate runner)                                                                                             |
 | T6   | done  | I1 fixed; 5 Minor deferred; 6.1 red run and 6.2 five runs not run: UI run (gate runner)                                                                                    |
+
+## Gate and final review
+
+| Step         | State | Notes                                                                                                                                                                                            |
+| ------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Gate         | pass  | HEAD 7b00af603, receipt 7b00af60-27de4f4a79f3.json; guide steps 1 to 10 pass; a buffer of 5000 entries for the Resource Timing in `bytes.guide.spec.ts` (the page loads more than 250 resources) |
+| Final review | done  | 0 Critical, 2 Important (I1, I2) fixed, 4 Minor: FR-M1 to FR-M3 fixed, FR-M4 deferred                                                                                                            |
+| Archive      | done  | `2026-12-12-1649-edit-component-types`; origin/main merged                                                                                                                                       |
