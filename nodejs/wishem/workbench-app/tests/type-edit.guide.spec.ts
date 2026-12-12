@@ -11,7 +11,7 @@ import { openTestLink } from './test-link.js'
  * The server `--type-edit` runs a scripted adapter on the sample product. The tests use the page for each action and for
  * each result, send the entities of action 4 through the link, and read the model folder of the product on the disk.
  * One page serves the ten tests, because each action starts from the result of the action before.
- * The expected time of a wait is under 1 second. Each wait has the limit WAIT_MS, and the page start has the limit READY_MS.
+ * The expected time of a wait is under 1 second. Each action and each check has the limit WAIT_MS, and each page load has the limit READY_MS.
  * Each test has at most 12 waits (72 seconds), and its limit is 120 seconds.
  */
 test.describe.configure({ mode: 'serial' })
@@ -19,6 +19,7 @@ test.setTimeout(120_000)
 const WAIT_MS = 6_000
 const READY_MS = 30_000
 const expect = baseExpect.configure({ timeout: WAIT_MS })
+test.use({ actionTimeout: WAIT_MS, navigationTimeout: READY_MS })
 
 const BASE = e2eUrl('type-edit')
 const LINK = e2eLink('type-edit')

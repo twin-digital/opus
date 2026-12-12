@@ -253,7 +253,7 @@ The panel has these rows:
 The panel has these controls:
 
 - `Rename` (below the heading): type a new label and press Enter or `Save`. The label of the type changes in the panel, in the entity list, and in the inspector. The name of the definition file does not change.
-- `Remove component type`: removes the type when no entity and no asset has a component of the type. Else the panel shows which entities have it and says to remove these components first. The removal also removes the definition file. A script of the type stays.
+- `Remove component type`: removes the type when no entity and no asset has a component of the type. Else the panel gives the count of the entities and the assets that have it, and says to remove these components first. The removal also removes the definition file. A script of the type stays.
 - `Add field`: type a label, select a type of field, and press `Add`. A field of the type `asset` or `asset-list` also asks for an asset type. A field of the type `bytes` also asks for the media types that it accepts.
 - `Rename field <label>` and `Remove field <label>` in each row of `Fields`. When entities or assets have a value for the field, `Remove field` shows a check with the count. Press `Remove` to remove the field with its values.
 

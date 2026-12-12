@@ -184,7 +184,7 @@ describe('ComponentTypeTool, the fields', () => {
     draw({ product: model('red'), 'product-code': {}, agent })
     press(view.container, 'Remove field color')
     await flush()
-    expect(text()).toContain('1 entity have a value for color. The values are removed with the field.')
+    expect(text()).toContain('1 entity has a value for color. The values are removed with the field.')
     expect(submit).not.toHaveBeenCalled()
     press(view.container, 'Remove')
     await flush()

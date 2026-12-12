@@ -31,7 +31,7 @@ Non-Goals:
 
 ### D2: The page checks a label before the send
 
-The page trims the label. It refuses an empty label (`Type a label.`), a type label that another type of the model has (`A component type has the label <label>.`), and a field label that another field of the same type has (`The type <type> has a field with the label <label>.`). The store refuses the first two too; the page check gives the message at once and in the field. The store does not refuse two equal field labels; the page refuses them because a prop of a `component` requirement matches the first field with the label.
+The page trims the label. It refuses an empty label (`Type a label.`), a type label that another type of the model has (`A component type has the label <label>.`), and a field label that another field of the same type has (`The type <type> has a field with the label <label>.`). The store refuses an empty label, and the validation warns on a type label that another type has; the page check gives the message at once and in the field. The store does not refuse two equal field labels; the page refuses them because a prop of a `component` requirement matches the first field with the label.
 
 ### D3: The page makes the IDs
 

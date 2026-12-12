@@ -208,7 +208,9 @@ export const FieldEditor = ({ fields, assetTypes, edit, sending, run }: FieldEdi
       return
     }
     open({ kind: 'remove', id })
-    setCounts(`${countText(count)} have a value for ${label}. The values are removed with the field.`)
+    setCounts(
+      `${countText(count)} ${count.entities + count.assets === 1 ? 'has' : 'have'} a value for ${label}. The values are removed with the field.`,
+    )
   }
 
   const assetOptions = [
