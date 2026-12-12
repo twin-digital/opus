@@ -72,17 +72,24 @@ wishem-driver wish <text> [--project <folder>]
 wishem-driver wait-reply [--timeout <s>] [--project <folder>]
 ```
 
-`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. At the limit (default 900 s), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once. The call waits for the `--timeout` plus 30 s. Each other command except `close` waits at most 120 s for the session, and `close` waits at most 30 s. When the session does not answer in that time, the command prints `<command>: the session did not answer in the limit of <s> s` and ends with exit code 1.
+`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. `<n>` is the seconds of work. At the limit (default 900 s, which counts the whole wait, with the time that a question waited), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once. The call waits for the `--timeout` plus 30 s. Each other command except `close` waits at most 120 s for the session, and `close` waits at most 30 s. When the session does not answer in that time, the command prints `<command>: the session did not answer in the limit of <s> s` and ends with exit code 1.
 
 ### The wish log
 
 Each reply that `wait-reply` prints adds one JSON line to `<project>/.wishem/driver/wishes.jsonl`:
 
 ```json
-{ "at": "<ISO time>", "text": "<the last wish>", "seconds": 38, "timedOut": false, "reply": "<the reply>" }
+{
+  "at": "<ISO time>",
+  "text": "<the last wish>",
+  "seconds": 38,
+  "waitedSeconds": 0,
+  "timedOut": false,
+  "reply": "<the reply>"
+}
 ```
 
-`text` is empty when the session has sent no wish.
+`text` is empty when the session has sent no wish. `seconds` is the time of work: the time that a question waited for the person is not in it. `waitedSeconds` is the time that a question waited.
 
 ### Click
 
@@ -114,7 +121,7 @@ wishem-driver shot <file> [--project <folder>]
 wishem-driver state [--project <folder>]
 ```
 
-`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The format is the format of `page-driver.mjs`.
+`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The last line is `agent: busy` when the dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise. The format is the format of `page-driver.mjs`.
 
 ## Use by an agent
 

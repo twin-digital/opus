@@ -122,7 +122,7 @@ const writeProject = (project: string) => {
   cpSync(fixture, project, { recursive: true })
   const guide = readFileSync(join(GUIDE_FOLDER, 'image-filters.md'), 'utf8')
   const blocks = [...guide.matchAll(/^```ts\n\/\/ fixture package\n([\s\S]*?)^```$/gm)].map((match) => match[1])
-  expect(blocks).toHaveLength(3)
+  expect(blocks).toHaveLength(4)
   ;['Snap', 'Fill', 'Best'].forEach((name, index) => {
     writeFileSync(join(project, 'workbench', 'scripts', `${name}.ts`), blocks[index])
   })

@@ -42,6 +42,7 @@
     "@thrashplay/wishem-art-judge": "workspace:*",
     "@thrashplay/wishem-bench": "workspace:*",
     "@thrashplay/wishem-browser-server": "workspace:*",
+    "@thrashplay/wishem-change-check": "workspace:*",
     "@thrashplay/wishem-clock": "workspace:*",
     "@thrashplay/wishem-command": "workspace:*",
     "@thrashplay/wishem-construct-manager": "workspace:*",

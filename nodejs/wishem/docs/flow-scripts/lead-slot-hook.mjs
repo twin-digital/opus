@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stop hook of the lead session: it blocks the first turn end while an implementation slot under the soft cap is free and caps.total has room.
+// Stop hook of the lead session: it blocks a stop while a due item is overdue by more than its interval and has no `due.mjs start` record (each stop, also after a block). It blocks the first turn end while an implementation slot under the soft cap is free and caps.total has room.
 // Usage: node lead-slot-hook.mjs < hook-input.json. A stop after a block (stop_hook_active) passes only with a fresh no-start line for each released milestone.
 // Each stop with a free slot goes to lead-stops.csv: blocked, lines-missing (at most 2 after a block), passed-no-lines (bound reached), or passed.
 // Each block adds one row (class stop) to hook-faults.csv. The reason ends with the brief head.
@@ -112,6 +112,19 @@ export const decide = (input, slots, lines = null) => {
   }
 }
 
+/** The block for the due items that block a stop (`blocks` of `dueStatus`), or null when none does. */
+export const dueBlock = (items) => {
+  const late = (items ?? []).filter((item) => item.blocks)
+  if (late.length === 0) return null
+  const names = late.map((item) => `${item.id} (${item.file})`).join(', ')
+  return {
+    decision: 'block',
+    reason:
+      `A due item is overdue by more than its interval and has no start record: ${names}. ` +
+      'Run `node <flow-scripts>/due.mjs start <id>`, do the item in the words of its file, then run `due.mjs done <id>`. Then end the turn.',
+  }
+}
+
 /** The line check of a stop after a block, or null with one error line when a file is bad. */
 const checkLines = (state, now) => {
   try {
@@ -140,6 +153,7 @@ export const defaultDeps = (state = STATE_DIR) => ({
   state,
   lib: () => import(pathToFileURL(join(state, 'tools', 'agents-lib.mjs')).href),
   now: () => new Date(),
+  due: async (at) => (await import('./control-lib.mjs')).dueStatus(at.getTime()),
   notify: (text, title) =>
     spawn(process.execPath, [join(state, 'notify.mjs'), text, title], { detached: true, stdio: 'ignore' }).unref(),
 })
@@ -165,6 +179,11 @@ export const hook = async (input, deps = defaultDeps()) => {
     if (['hook-off', 'hold'].some((name) => existsSync(join(state, 'control', name)))) return null
     const drained = drainStep(input)
     if (drained !== undefined) return drained
+    const overdue = dueBlock(await deps.due?.(deps.now()))
+    if (overdue) {
+      appendFault(state, { hook: 'lead-slot-hook', kind: 'stop', reason: overdue.reason, now: deps.now() })
+      return overdue
+    }
     const { caps, pace } = JSON.parse(readFileSync(join(state, 'control', 'limits.json'), 'utf8'))
     const { scanAgents, slotView, softCaps } = await deps.lib()
     const soft = softCaps()

@@ -128,6 +128,7 @@ const start = (
       url: 'http://127.0.0.1:1/mcp',
       token: 'token',
       answer: () => undefined,
+      calls: () => ({ rows: [], dropped: 0 }),
       storeWish: () => Promise.resolve({ ok: false, text: 'No store.' }),
       close: closeSession,
     }),

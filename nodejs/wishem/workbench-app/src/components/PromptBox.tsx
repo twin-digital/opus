@@ -16,6 +16,10 @@ export interface PromptBoxProps {
    * Locks the box and shows `Stop`. The box empties at the end of the work only when it sent for this work and did not stop.
    */
   working?: boolean
+  /**
+   * With `working`: shows that Wishem waits for an answer of the person, and not that it works.
+   */
+  waiting?: boolean
   disabled?: boolean
   /**
    * Shown in the hint line of a disabled box, for example "Not connected".
@@ -35,6 +39,7 @@ export interface PromptBoxProps {
 const SEND_LABEL = 'Make a wish'
 const STOP_LABEL = 'Stop'
 const WORKING_TEXT = 'Wishem is working'
+const WAITING_TEXT = 'Wishem waits for your answer'
 const HINT = 'Enter to send · Shift+Enter for a new line'
 
 type Mark = 'none' | 'sent' | 'stopped'
@@ -62,6 +67,7 @@ export const PromptBox = ({
   onStop,
   defaultValue = '',
   working = false,
+  waiting = false,
   disabled = false,
   disabledReason,
   placeholder,
@@ -148,10 +154,13 @@ export const PromptBox = ({
       />
       <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
         {locked ?
-          <span className='inline-flex items-center text-small text-spirit-text'>
-            <Spinner />
-            {WORKING_TEXT}
-          </span>
+          waiting ?
+            <span className='inline-flex items-center text-small text-warning-text'>{WAITING_TEXT}</span>
+          : <span className='inline-flex items-center text-small text-spirit-text'>
+              <Spinner />
+              {WORKING_TEXT}
+            </span>
+
         : <span className='text-small text-fg-muted'>{disabled && disabledReason ? disabledReason : HINT}</span>}
         <span className='ml-auto'>
           {locked ?

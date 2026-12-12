@@ -368,7 +368,7 @@ describe('createClaudeAdapter: the command', () => {
       const run = await startRun(await baseScript('call-and-reply'))
       const outcome = await within(run.done, WAIT)
       expect(outcome).toEqual({ ok: true, reply: 'The script Count adds 10 to the count at each tick.' })
-      expect(run.events).toEqual([
+      expect(run.events.filter((event) => event.type === 'tool')).toEqual([
         { type: 'tool', name: 'query' },
         { type: 'tool', name: 'writeScript' },
       ])
@@ -382,6 +382,23 @@ describe('createClaudeAdapter: the command', () => {
         },
       ])
       expect(inputs()).toEqual([[run.wish, 'store/add-entity']])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'reports the turn and usage events of a recorded stream in the order of the lines',
+    async () => {
+      const run = await startRun({ fixture: 'turns' })
+      const outcome = await within(run.done, WAIT)
+      expect(outcome).toEqual({ ok: true, reply: 'Done.' })
+      expect(run.events).toEqual([
+        { type: 'turn', id: 'msg_1' },
+        { type: 'turn', id: 'msg_1', outputTokens: 120 },
+        { type: 'turn', id: 'msg_2' },
+        { type: 'tool', name: 'readScript' },
+        { type: 'usage', apiMs: 301200, turns: 31, outputTokens: 48210 },
+      ])
     },
     TEST_TIMEOUT,
   )

@@ -18,14 +18,20 @@ images publish to **GHCR**.
 
 ## Job limits and concurrency
 
-- `lint-build-test` has a limit of 30 minutes. The jobs of the last runs took 1 to 19 minutes.
-- The jobs `build` and `lint` run 4 turbo tasks at a time (`TURBO_CONCURRENCY: 4` in `ci.yaml`).
+- The job `check-part` runs in three parts on three runners: `lint`, `test-slow`, and `test-other`. Each part
+  has a limit of 30 minutes. A failed part does not stop the other parts.
+- The job `lint-build-test` is the check that the ruleset of `main` requires. It has a limit of 5 minutes. It
+  passes only when each part of `check-part` passed.
+- The steps `build` and `lint` run 4 turbo tasks at a time (`TURBO_CONCURRENCY: 4` in `ci.yaml`).
 - The step `turbo run test` runs 2 tasks at a time. Each test task uses many workers and starts real
   processes. A higher value gives a load that fails tests with real-time limits.
-- The browser tests (`turbo run test:ui`) run in three jobs `ui-part`, each on its own runner: the style
-  guide project of `workbench-app`, each other test of `workbench-app`, and each other package. Each part
-  has a limit of 30 minutes and its own turbo cache. A part that fails or is cancelled uploads its
-  Playwright report.
+- The browser tests (`turbo run test:ui`) run in four jobs `ui-part`, each on its own runner: the style
+  guide project of `workbench-app`, two parts with the other projects of `workbench-app`, and each other
+  package. Each project of `workbench-app` is in one part. Each part has a limit of 30 minutes. A part that
+  fails or is cancelled uploads its Playwright report.
+- Only the part `lint` of `check-part` saves the turbo cache, with the key `turbo-<os>-<sha>`. It also saves
+  after a failure or a cancel. The other parts only restore this cache. The workflows `publish` and `deploy`
+  restore the same key.
 - The job `ui-tests` is the check that the ruleset of `main` requires. It passes only when each part
   passed.
 
@@ -54,7 +60,7 @@ and `ui-tests` passed. A failed or cancelled run on `main` has no such result, s
 packages of its commits again. The step reads the run list through the API with the token of the workflow
 (`contents: read` is enough, because the repository is public). It checks at most 15 runs. When it finds
 no run, or the API fails, the base is `github.event.before`. Run the test of the script with
-`node --test .github/scripts/affected-base.test.mjs`; `lint-build-test` runs it.
+`node --test .github/scripts/affected-base.test.mjs`; the part `lint` of `check-part` runs it.
 
 ### Fork pull requests and credentials
 
