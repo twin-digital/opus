@@ -60,7 +60,8 @@ export interface ImageItem {
  */
 export interface FieldRequirement {
   /**
-   * A prop name. It matches the first field whose label is this name exactly.
+   * A prop name. It matches the first field whose label is this name, character for character, and else the first
+   * field whose prop name (`fieldName(label)`, `tileSize` for `Tile size`) is this name.
    */
   name: string
   type: FieldType

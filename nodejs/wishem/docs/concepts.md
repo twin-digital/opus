@@ -131,9 +131,9 @@ An import of equal bytes makes a second asset. An import accepts only PNG, JPEG,
 
 ### Component references
 
-A field of the type `component` holds the ID of one component of an entity or of an asset. The component can be the component that holds the field. The definition of the field can have `requires`, a list of items `{ name, type, accept? }`. A component meets the requirement when, for each item, its component type has a field whose label is the `name` exactly and whose type is the `type`. (**Agreed**)
+A field of the type `component` holds the ID of one component of an entity or of an asset. The component can be the component that holds the field. The definition of the field can have `requires`, a list of items `{ name, type, accept? }`. A component meets the requirement when, for each item, its component type has a field whose label is the `name`, or else whose prop name is the `name`, and whose type is the `type`. The prop name of a label is the name that a sidecar gets for it: `Tile size` gives `tileSize`. (**Agreed**)
 
-For an item with `accept`, the field must accept each media type of the item: `*/*` covers each pattern, `<type>/*` covers `<type>/*` and `<type>/<subtype>`, and `<type>/<subtype>` covers only itself. A label in a different case does not meet the name. The flag `enabled` does not change this rule.
+For an item with `accept`, the field must accept each media type of the item: `*/*` covers each pattern, `<type>/*` covers `<type>/*` and `<type>/<subtype>`, and `<type>/<subtype>` covers only itself. The name `Image` does not meet the label `image`, because the prop name of `image` is `image`. The flag `enabled` does not change this rule.
 
 The scope of a reference: a value finds its target in its own model first. In the workbench construct, the validation of the workbench model also reads the product model, so a field of the workbench can name a component of the product. The product model names only itself. (**Agreed**)
 
