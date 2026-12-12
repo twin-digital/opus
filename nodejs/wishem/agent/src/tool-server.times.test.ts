@@ -1,13 +1,31 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { connect, sampleProductModel, startFixture, wishemPath } from './test-support.js'
 import type { Fixture } from './test-support.js'
 import { newWishId } from './wish-id.js'
 
+const failure = vi.hoisted(() => ({ checkFails: false }))
+
+vi.mock('./check/checker.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./check/checker.js')>()
+  return {
+    ...actual,
+    createCodeChecker: (...args: Parameters<typeof actual.createCodeChecker>) => {
+      const checker = actual.createCodeChecker(...args)
+      return {
+        ...checker,
+        checkCode: (...checkArgs: Parameters<typeof checker.checkCode>) =>
+          failure.checkFails ? Promise.reject(new Error('the check failed')) : checker.checkCode(...checkArgs),
+      }
+    },
+  }
+})
+
 let fixture: Fixture | undefined
 
 afterEach(async () => {
+  failure.checkFails = false
   await fixture?.stop()
   fixture = undefined
 })
@@ -96,6 +114,24 @@ describe('the rows of the calls of a session', () => {
       const row = session.calls().rows[0]
       expect(row).toMatchObject({ tool: 'checkScript', ok: true })
       expect(row.checkMs).toBeGreaterThan(0)
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
+
+  it('gives an error row for a call that throws', async () => {
+    const { code, server } = await start()
+    const session = server.openSession(newWishId())
+    const connection = await connect(session)
+    try {
+      failure.checkFails = true
+      const result = await connection.client
+        .callTool({ name: 'checkScript', arguments: { target: 'product', name: 'Count', code } })
+        .catch(() => undefined)
+      expect(result === undefined || result.isError === true).toBe(true)
+      const { rows } = session.calls()
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({ tool: 'checkScript', ok: false })
     } finally {
       await connection.close()
     }
