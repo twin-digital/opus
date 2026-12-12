@@ -35,7 +35,7 @@ Plan size (rule 3 of "The size of a plan"): one change. Each extra change costs 
 
 `control.mjs drain <sub>` (`--by <owner|concierge|lead>` is necessary for `start`, `end`, and `cancel`; each records the change with `lib.commit`):
 
-- `start [--hours <n>] [--session <id>]`: the session is `--session`, else `leadSession` of `work-fold.mjs`. Refuse when the file exists (name its session), when no session is known, when `<projects>/-workspace-opus/<session>.jsonl` does not exist (`WISHEM_PROJECTS_DIR` as in `claim-check.mjs`), and when `processMatches(proc, readLeadPids()[session])` is false. The last refusal prints `control.mjs: session <id> has no live process record: it must make one dispatch after the flow-main refresh`. `until` = now + n hours (default 4, an integer from 1 to 24).
+- `start [--hours <n>] [--session <id>]`: the session is `--session`, else `leadSession` of `work-fold.mjs`. Refuse when the file exists (name its session), when no session is known, when `<projects>/-workspace-opus/<session>.jsonl` does not exist (`WISHEM_PROJECTS_DIR` as in `claim-check.mjs`), and when `processMatches(proc, readLeadPids()[session])` is false. The last refusal prints `control.mjs: session <id> has no live process record: make one dispatch after the flow-main refresh`. `until` = now + n hours (default 4, an integer from 1 to 24).
 - `status`: D3.
 - `end`: refuse when the state is `active` or `past-limit` and the session has a live agent or a land run (print them; give `--now`). Else move the file to `control/drain-done/<since>.json`.
 - `end --now`: set `stop` to now. `drain status` then prints the line `STOP NOW`. The outgoing lead stops each agent and sends one `handover` mail with `Result: stopped` for each. Later, `drain end` ends the drain.
@@ -199,19 +199,16 @@ Next: gate runner"
 | The outgoing process ends early               | `dead`; claims of the session release as `other session`                                     | as row 2                                                                                                                  |
 | `--now` with no reaction of the outgoing lead | `STOP NOW` stays                                                                             | the owner closes the terminal: `dead`                                                                                     |
 
-Each command is idempotent except `drain start` (refused a second time) and `mail send` (one file each).
-
 ## Risks / Trade-offs
 
 - [The new lead's `lead-slot-hook` sees the agents of the outgoing session as `lost` until the lead edits `agents-lib.mjs`] → The Stop hook asks for dispatches; the dispatch hook still refuses at the caps (D6).
-- [A regex guard can miss a write by an odd command] → The drain card instructs too. The guard is the second line.
 - [`drainStatus` reads the work events and the logs at each hook call] → Only when a drain file exists.
 
 ## Migration Plan
 
 1. Merge. Refresh `flow-main` (`flow/starting-the-lead.md`).
 2. The lead (ruling R2), with a backup of each file: in `<state>/resume-hook.mjs`, add `drain-lib.mjs`, `drain-status.mjs`, `drain-card.md`, and their imports to the copy list, and call `drainResume(input)`: for `outgoing` and `dead` give only its text; for `new` add its text to the control block. In `<state>/tools/agents-lib.mjs` `scanAgents`, an agent of `drainSession()` is not `lost`. Run `tools/agents-lib.test.mjs` through `heavy.mjs`, and commit in the git repository of `tools/`.
-3. After the merge, refresh `flow-main` again before the lead sends the settings entry to the owner, so the entry never points to a missing file. The owner adds the entry of `flow/lead-handover.md` "The steps of the owner" to `~/.claude/settings.json`.
+3. Refresh `flow-main` again before the lead sends the settings entry to the owner. The owner adds the entry of `flow/lead-handover.md` "The steps of the owner" to `~/.claude/settings.json`.
 4. The live trial of #2101.
 
 Rollback: `drain cancel`. Revert the commit. The file `control/hook-off` turns off `flow-hook`; remove the guard entry.
