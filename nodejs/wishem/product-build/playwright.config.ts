@@ -14,6 +14,7 @@ export default defineConfig({
     'start.page.ui.test.ts',
     'input-map.page.ui.test.ts',
     'motion.page.ui.test.ts',
+    'position.page.ui.test.ts',
   ],
   // One worker and no retry: the test starts the product process on its own port.
   workers: 1,

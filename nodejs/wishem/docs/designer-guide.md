@@ -90,12 +90,27 @@ my-game/
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
   workbench/views/react/      the workbench views of your project (empty)
   product/package.json        the packages of your product scripts (none)
-  product/model/definitions/  the component types of your product (Image)
+  product/model/definitions/  the component types of your product (Image, Position)
   product/model/state.json    the entities of your product (none)
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
   product/tests/              the kept play-tests of your product (empty)
+```
+
+The type `Position` has the number fields `x` and `y`. A component of this type places its entity in a React view at the point (`x`, `y`), in pixels from the top left corner of the view.
+
+A project from an earlier version has no type `Position`. Do not ask the agent to make it: the type needs a fixed ID. Copy this text to the file `product/model/definitions/ct_5994c154-8574-4b2e-a8ce-732c5d4c3159.json`:
+
+```json
+{
+  "id": "ct_5994c154-8574-4b2e-a8ce-732c5d4c3159",
+  "label": "Position",
+  "fields": [
+    { "id": "fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88", "label": "x", "type": "number" },
+    { "id": "fld_1ed7b2ab-88ad-4ac3-a18c-296b7f42b0e5", "label": "y", "type": "number" }
+  ]
+}
 ```
 
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
@@ -122,7 +137,7 @@ wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product tests /home/ana/games/my-game/product/tests
 wishem: workbench scripts run in the process 4242
-wishem: product: 1 component type, 0 entities
+wishem: product: 2 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/

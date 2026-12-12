@@ -4,7 +4,7 @@
 
 ### Requirement: The field row of an asset field
 
-The field row of an `asset` field SHALL use the select of the field row of a `component` field, with one option for each asset and no group label. The states SHALL be those of a select of the field row. The closed select SHALL show the label, cut with an ellipsis, and then the short ID as a mono label in `fg-muted`. The short ID SHALL be cut in no select of 128 pixels or more. A disabled select SHALL show the label in `fg-muted`.
+The field row of an `asset` field SHALL use the select of the field row of a `component` field, with one option for each asset that it gets and no group label. The states SHALL be those of a select of the field row. The closed select SHALL show the label, cut with an ellipsis, and then the short ID as a mono label in `fg-muted`. The short ID SHALL be cut in no select of 128 pixels or more. A disabled select SHALL show the label in `fg-muted`.
 
 #### Scenario: An asset
 

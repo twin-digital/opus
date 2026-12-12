@@ -85,12 +85,12 @@ open list (native, no change)
 
 ## Package Impact
 
-| Package                                | Published or private | Bump  | Why                                         |
-| -------------------------------------- | -------------------- | ----- | ------------------------------------------- |
-| `@thrashplay/wishem-workbench-app`     | private              | patch | The closed asset select shows the short ID. |
-| `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the built workbench app.           |
-| `@thrashplay/wishem-three-renderers`   | private              | patch | It depends on the workbench app.            |
-| `@thrashplay/wishem-docs-check`        | private              | patch | It depends on the workbench app.            |
+| Package                              | Published or private | Bump  | Why                                         |
+| ------------------------------------ | -------------------- | ----- | ------------------------------------------- |
+| `@thrashplay/wishem-workbench-app`   | private              | patch | The closed asset select shows the short ID. |
+| `@thrashplay/wishem`                 | private              | patch | It ships the built workbench app.           |
+| `@thrashplay/wishem-three-renderers` | private              | patch | It depends on the workbench app.            |
+| `@thrashplay/wishem-docs-check`      | private              | patch | It depends on the workbench app.            |
 
 Two changesets: `1689-01-asset-select-short-id.md` (workbench-app: "The closed select of an `asset` field shows the short ID of the asset after its label, and cuts only the label.") and `1689-02-dependents.md` (the three dependents: "Depend on `workbench-app`, whose closed asset select shows the short ID.").
 

@@ -159,3 +159,21 @@ test('a stopped row is not slot time and has its own line', () => {
   assert.doesNotMatch(result.stdout, /slot stopped/)
   assert.equal(line(result, 'stopped'), 'stopped (late timer): 1 rows, 40.0 minutes not counted')
 })
+
+test('a cpu-busy row is a CPU wait with its own line and changes no slot number', () => {
+  const cpuState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const heavyRows = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n')
+  writeFileSync(
+    join(cpuState, 'heavy-log.csv'),
+    [...heavyRows, '2026-12-07T10:00:30.000Z,cpu-busy,100000,0,75,3,"pnpm test"', ''].join('\n'),
+  )
+  const period = ['2026-12-07T10:00:00Z', '--until', '2026-12-07T11:00:00Z']
+  const withCpu = spawnSync(process.execPath, [script, ...period], {
+    encoding: 'utf8',
+    env: { ...process.env, WISHEM_STATE_DIR: cpuState },
+  })
+  const plain = run(...period)
+  for (const start of ['calls:', 'wait of all calls', 'run time', 'slot ', 'wait before'])
+    assert.equal(line(withCpu, start), line(plain, start), start)
+  assert.equal(line(withCpu, 'cpu stop'), 'cpu stop (exit 75): 1, wait 1.7 minutes')
+})
