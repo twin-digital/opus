@@ -18,8 +18,8 @@ Read: design.md D4, D5, "Rules of the tests"; spec `wishem/agent/guide` requirem
 
 Files: `agent`: `guide/model-contract.md`, `guide/script-api.md`, `src/mcp.ts`, `src/guide-topics.test.ts`, `src/tool-server.test.ts`; `.changeset/1436-02-agent-guide-label-prop-name.md`
 
-- [ ] 2.1 Write the tests of D5 in `src/guide-topics.test.ts` and `src/tool-server.test.ts`. Show the failing run, then write the text of D4. Verify that the tests pass, and that each other test of the guide passes (the check of the code examples of the guide, `guide-image-list.test.ts`, and the tests of the descriptions of `addField` and `addComponentType`).
-- [ ] 2.2 Add the changeset `.changeset/1436-02-agent-guide-label-prop-name.md` (patch of `@thrashplay/wishem-agent`: the topics `model-contract` and `script-api` and the tool descriptions give the requirement name of a label with a space, and say that a target needs no script). Run Prettier on the changed files. Run lint and test with the filter `@thrashplay/wishem-agent`, each in a slot.
+- [x] 2.1 Write the tests of D5 in `src/guide-topics.test.ts` and `src/tool-server.test.ts`. Show the failing run, then write the text of D4. Verify that the tests pass, and that each other test of the guide passes (the check of the code examples of the guide, `guide-image-list.test.ts`, and the tests of the descriptions of `addField` and `addComponentType`).
+- [x] 2.2 Add the changeset `.changeset/1436-02-agent-guide-label-prop-name.md` (patch of `@thrashplay/wishem-agent`: the topics `model-contract` and `script-api` and the tool descriptions give the requirement name of a label with a space, and say that a target needs no script). Run Prettier on the changed files. Run lint and test with the filter `@thrashplay/wishem-agent`, each in a slot.
 
 ## Task 3: The test guide and the dependents
 
