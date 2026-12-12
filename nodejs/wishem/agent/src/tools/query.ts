@@ -39,10 +39,12 @@ const referenceWarnings = (
 
 const helpersOf = (part: CodePart | undefined, folder: HelperFolder) =>
   part === undefined ?
-    []
-  : helperFiles(part, folder).map((file) => ({ file, importedBy: importersOf(part, folder, file) }))
+    Promise.resolve([])
+  : Promise.all(
+      helperFiles(part, folder).map(async (file) => ({ file, importedBy: await importersOf(part, folder, file) })),
+    )
 
-const run = (context: ToolContext, args: QueryArgs): ToolResult => {
+const run = async (context: ToolContext, args: QueryArgs): Promise<ToolResult> => {
   const target = resolveTarget(context, args.target)
   if (!target.ok) {
     return target
@@ -161,7 +163,7 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
       componentTypes,
       entities,
       assets,
-      helpers: { scripts: helpersOf(part, 'scripts'), views: helpersOf(part, 'views') },
+      helpers: { scripts: await helpersOf(part, 'scripts'), views: await helpersOf(part, 'views') },
       warnings: [...folders.warnings, ...referenceLines],
     },
   }
@@ -170,4 +172,4 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
 /**
  * The model of a target, with the scripts and the views of its component types.
  */
-export const query: Tool<QueryArgs> = (context, args) => Promise.resolve(run(context, args))
+export const query: Tool<QueryArgs> = (context, args) => run(context, args)

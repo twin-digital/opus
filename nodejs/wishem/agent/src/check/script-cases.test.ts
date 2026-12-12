@@ -84,7 +84,13 @@ describe.each(scriptFolders)('the scripts of $title', ({ scripts, model }) => {
 const ID = (letter: string) =>
   `${letter.repeat(8)}-${letter.repeat(4)}-4${letter.repeat(3)}-8${letter.repeat(3)}-${letter.repeat(12)}`
 
-const guideFixtures: { title: string; sidecar: object; definition: ComponentTypeDefinition }[] = [
+const guideFixtures: { title: string; sidecar: object; definition: ComponentTypeDefinition; helper?: true }[] = [
+  {
+    title: 'a helper file',
+    helper: true,
+    sidecar: {},
+    definition: { id: `ct_${ID('1')}`, label: 'Unused', fields: [] },
+  },
   {
     title: 'a counter',
     sidecar: { componentType: `ct_${ID('1')}`, props: { count: `fld_${ID('1')}` } },
@@ -177,13 +183,14 @@ describe('the ts examples of guide/script-api.md', () => {
         const result = await runCheck(
           {
             kind: 'script',
-            name: 'Example',
+            name: fixture.helper === true ? 'box.ts' : 'Example',
             code: example.text,
-            sidecar: JSON.stringify(fixture.sidecar),
+            sidecar: fixture.helper === true ? '' : JSON.stringify(fixture.sidecar),
             definitions: [fixture.definition],
             folder: '/virtual/guide',
             root: '/virtual/guide',
             others: [],
+            ...(fixture.helper === true ? { helper: true } : {}),
           },
           () => Promise.resolve(null),
         )

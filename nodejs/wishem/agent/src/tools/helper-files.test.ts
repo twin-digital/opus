@@ -72,13 +72,13 @@ describe('importersOf', () => {
   const importers = (files: Record<string, string>, file = 'rules.ts') =>
     importersOf(partOf({ 'scripts/rules.ts': 'export const a = 1\n', ...files }), 'scripts', file)
 
-  it('finds a static import, with a .js or no extension, in code-point order', () => {
-    expect(importersOf(partOf(SCRIPTS), 'scripts', 'rules.ts')).toEqual(['Hit.ts', 'Move.ts'])
+  it('finds a static import, with a .js or no extension, in code-point order', async () => {
+    expect(await importersOf(partOf(SCRIPTS), 'scripts', 'rules.ts')).toEqual(['Hit.ts', 'Move.ts'])
   })
 
-  it('finds an export from, a dynamic import, and an import type', () => {
+  it('finds an export from, a dynamic import, and an import type', async () => {
     expect(
-      importers({
+      await importers({
         'scripts/B.ts': "export { a } from './rules.js'\n",
         'scripts/C.ts': "export const f = () => import('./rules.js')\n",
         'scripts/D.ts': "import type { a } from './rules.js'\n",
@@ -87,29 +87,29 @@ describe('importersOf', () => {
     ).toEqual(['B.ts', 'C.ts', 'D.ts'])
   })
 
-  it('finds a .js path to a .ts file, and a .js file that imports it', () => {
+  it('finds a .js path to a .ts file, and a .js file that imports it', async () => {
     expect(
-      importers({ 'scripts/F.mjs': "import { a } from './rules.ts'\n", 'scripts/G.js': "import './rules.js'\n" }),
+      await importers({ 'scripts/F.mjs': "import { a } from './rules.ts'\n", 'scripts/G.js': "import './rules.js'\n" }),
     ).toEqual(['F.mjs', 'G.js'])
   })
 
-  it('ignores a package, an import of a file outside the folder, and the file itself', () => {
+  it('ignores a package, an import of a file outside the folder, and the file itself', async () => {
     expect(
-      importers({
+      await importers({
         'scripts/H.ts': "import x from 'rules.ts'\nimport y from '../rules.ts'\n",
         'scripts/rules.ts': "import './rules.js'\n",
       }),
     ).toEqual([])
   })
 
-  it('resolves in the views folder with .tsx', () => {
+  it('resolves in the views folder with .tsx', async () => {
     const part = partOf({ 'views/pic.tsx': 'export const p = 1\n', 'views/A.tsx': "import { p } from './pic.js'\n" })
-    expect(importersOf(part, 'views', 'pic.tsx')).toEqual(['A.tsx'])
+    expect(await importersOf(part, 'views', 'pic.tsx')).toEqual(['A.tsx'])
   })
 })
 
 describe('reachingCodeFiles', () => {
-  it('walks a chain of two helper files to the code files', () => {
+  it('walks a chain of two helper files to the code files', async () => {
     const part = partOf({
       'scripts/a.ts': "import './b.js'\n",
       'scripts/b.ts': 'export {}\n',
@@ -120,17 +120,17 @@ describe('reachingCodeFiles', () => {
       'scripts/Lone.ts': "import './other.js'\n",
       'scripts/Lone.script.json': '{}',
     })
-    expect(reachingCodeFiles(part, 'scripts', 'b.ts')).toEqual(['Hit.ts', 'Move.ts'])
-    expect(reachingCodeFiles(part, 'scripts', 'a.ts')).toEqual(['Move.ts'])
+    expect(await reachingCodeFiles(part, 'scripts', 'b.ts')).toEqual(['Hit.ts', 'Move.ts'])
+    expect(await reachingCodeFiles(part, 'scripts', 'a.ts')).toEqual(['Move.ts'])
   })
 
-  it('ends on a cycle', () => {
+  it('ends on a cycle', async () => {
     const part = partOf({
       'scripts/a.ts': "import './b.js'\n",
       'scripts/b.ts': "import './a.js'\n",
       'scripts/Move.ts': "import './a.js'\n",
       'scripts/Move.script.json': '{}',
     })
-    expect(reachingCodeFiles(part, 'scripts', 'b.ts')).toEqual(['Move.ts'])
+    expect(await reachingCodeFiles(part, 'scripts', 'b.ts')).toEqual(['Move.ts'])
   })
 })

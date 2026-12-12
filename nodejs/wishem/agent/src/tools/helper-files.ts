@@ -1,8 +1,5 @@
 import { isCodeFileName } from '@thrashplay/wishem-core'
 import type { CodePart } from '@thrashplay/wishem-core'
-import ts from 'typescript'
-import { isRelativeSpecifier, resolveRelative } from '../check/resolve.js'
-import { sitesOf } from '../check/rules.js'
 import { isCodeName } from './folders.js'
 
 export type HelperFolder = 'scripts' | 'views'
@@ -63,7 +60,13 @@ export const helperFiles = (part: CodePart, folder: HelperFolder): string[] =>
 /**
  * Each file of the folder that imports `file` directly, in code-point order.
  */
-export const importersOf = (part: CodePart, folder: HelperFolder, file: string): string[] => {
+export const importersOf = async (part: CodePart, folder: HelperFolder, file: string): Promise<string[]> => {
+  // Loaded on first use: the import of this module loads no TypeScript.
+  const [{ default: ts }, { isRelativeSpecifier, resolveRelative }, { sitesOf }] = await Promise.all([
+    import('typescript'),
+    import('../check/resolve.js'),
+    import('../check/rules.js'),
+  ])
   const lookup = (path: string) => {
     const text = (part as Record<string, string | undefined>)[`${folder}/${path}`]
     return text ?? null
@@ -86,11 +89,11 @@ export const importersOf = (part: CodePart, folder: HelperFolder, file: string):
 /**
  * Each code file of a script or a view that reaches `file` through imports, in code-point order.
  */
-export const reachingCodeFiles = (part: CodePart, folder: HelperFolder, file: string): string[] => {
+export const reachingCodeFiles = async (part: CodePart, folder: HelperFolder, file: string): Promise<string[]> => {
   const seen = new Set([file])
   const queue = [file]
   while (queue.length > 0) {
-    for (const importer of importersOf(part, folder, queue.shift() as string)) {
+    for (const importer of await importersOf(part, folder, queue.shift() as string)) {
       if (!seen.has(importer)) {
         seen.add(importer)
         queue.push(importer)
