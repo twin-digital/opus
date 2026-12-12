@@ -17,7 +17,7 @@
 
 **Non-Goals:**
 
-- A check that the proof shows the expected result. The final review reads the proofs.
+- A check by script that the proof shows the expected result. The final reviewer reads the proofs (`agents/final-review.md`).
 - A time check of the proof against the `Commit:` line.
 - The refusal of `pkill -f` (item 2 of #2078, moved to #2031).
 
@@ -44,7 +44,7 @@ Alternative: a marker `(UI)` on a step of "The test guide", and a proof only for
 `checkGuide` checks the steps in their order, and returns the first problem:
 
 1. no result line: `no result line for step <n>` (as now);
-2. `fail`: `step <n> failed <rest>` (as now; no proof needed);
+2. `fail`: `step <n> failed <rest>` (as now; no proof needed). The text `<rest>` is the rest of the line as written, with the proof field when it has one;
 3. no proof field, or an empty path: `step <n> has no proof`;
 4. `io.size(path)` is `undefined`: `step <n> proof <path> does not exist`;
 5. `io.size(path)` is `0`: `step <n> proof <path> is empty`.
@@ -53,11 +53,12 @@ The path is used as written: a relative path is relative to the current folder, 
 
 ### D4: The steps of the gate runner
 
-Steps 2 and 3 of `gate-runner.md` change:
+Steps 2 and 3 of `gate-runner.md` change, and step 5 of `final-review.md` changes:
 
-- Step 2: for each step, write the output of its commands to `.superpowers/guide-proof/step-<n>.log`, or save a screenshot of a page step as `.superpowers/guide-proof/step-<n>.png`.
+- Step 2: for each step, write the output of its commands to `.superpowers/guide-proof/step-<n>.log`, or, when a command of the step makes a screenshot, save it as `.superpowers/guide-proof/step-<n>.png`. The gate runner has no browser tool.
 - Step 3: write the proof field of each `pass` and `changed` line. A hard rule: never write `pass` or `changed` for a step that you did not run. A step that you cannot run gets `Step <n>: fail | not run: <reason>`.
 - The report of the gate runner names the folder `.superpowers/guide-proof/`.
+- `final-review.md` step 5: read the proof file of each step of the result file. A proof that does not show the result of its step is a finding of the grade Important.
 
 ## Interfaces
 
@@ -92,7 +93,7 @@ Step 3: fail | not run: no Godot binary
 
 ## Risks / Trade-offs
 
-- [A proof file can hold any text, so a gate runner can still write a false proof.] → The hard rule in `gate-runner.md`, and the final review reads the proofs.
+- [A proof file can hold any text, so a gate runner can still write a false proof.] → The hard rule in `gate-runner.md`, and the final reviewer reads each proof file (`agents/final-review.md`, step 5). A proof that does not show its result is an Important finding.
 - [Change #2067 also changes `review-gate.test.mjs`.] → The parts are different tests. The change that merges second merges `main` and keeps both sets of tests.
 - [A gate run that started before the merge writes a result file with no proofs.] → The gate fails with `has no proof`. A new gate runner does the steps again (see Migration Plan).
 
@@ -130,7 +131,7 @@ The automated tests of `review-gate.test.mjs` do each step (see "Tests and fixtu
 
 All tests use `node --test` and the injected `io` of `review-gate.test.mjs`. No test reads the real state folder.
 
-- `make` gets `size: (path) => files[path]?.length` (`undefined` for a path that is not in the map). The fixture `GUIDE` gets a proof field on each line, and the map gets the proof files with text, so each test that passes now still passes.
-- New tests: a `pass` line with no proof fails (`step 1 has no proof`); a `changed` line with no proof fails; a field `proof:` with an empty path fails as no proof; a proof path that is not in the map fails (`does not exist`); a proof file of 0 bytes fails (`is empty`); a `fail` line with no proof fails with `step <n> failed | <rest>`; the proof field after the note (`changed | <note> | proof: <path>`) passes; an absolute proof path passes; `fileSize` gives `undefined` for a folder and for a missing path, and the byte count for a file in a temporary folder of `.superpowers/`.
+- `make` gets `size: (path) => files[path]?.length` (`undefined` for a path that is not in the map). The fixture `GUIDE` gets a proof field on each line, and the map gets the proof files with text, Two tests need a change of their own: give the proof field to the pass lines of the inline file of the test `fails for a guide step with no result line` (line 141), and replace the whole `Step 3` line of `GUIDE` in the failed-step assert (line 143). Each other test that passes now still passes.
+- New tests: a `pass` line with no proof fails (`step 1 has no proof`); a `changed` line with no proof fails; a field `proof:` with an empty path fails as no proof; a proof path that is not in the map fails (`does not exist`); a proof file of 0 bytes fails (`is empty`); a `fail` line with no proof fails with `step <n> failed | <rest>`; the proof field after the note (`changed | <note> | proof: <path>`) passes; an absolute proof path passes; `fileSize` gives `undefined` for a folder and for a missing path, and the byte count for a file in a temporary folder (`mkdtempSync(join(tmpdir(), 'review-gate-test-'))`, removed with `rmSync` after the test).
 
 **Margins.** No test has a wait or a real process. Run `review-gate.test.mjs` 5 times in one `heavy.mjs` call; the 5 runs pass.
