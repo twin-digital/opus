@@ -1,6 +1,7 @@
 ---
 '@thrashplay/wishem': patch
 '@thrashplay/wishem-docs-check': patch
+'@thrashplay/wishem-designer-driver': patch
 '@thrashplay/wishem-three-renderers': patch
 ---
 
