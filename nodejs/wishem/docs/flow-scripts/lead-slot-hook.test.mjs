@@ -566,3 +566,25 @@ test('a start record of an earlier cycle does not count', () => {
   stamp(state, 'done', 5 * HOUR)
   assert.equal(JSON.parse(run(state, 'lead-slot-hook.mjs', [], '{}').out).decision, 'block')
 })
+
+const stateWith = (since, body = 'Do it.') => {
+  const state = noSlotState()
+  writeFileSync(
+    join(state, 'control/due/retro.md'),
+    `---\nid: retro\nevery: 1h\non: true\nsince: ${since}\n---\n${body}\n`,
+  )
+  return state
+}
+const isoAgo = (ms) => new Date(Date.now() - ms).toISOString().replace(/\.\d+Z$/, 'Z')
+
+test('an item with no done record is late from its creation: it blocks after 3 h and not after 30 min', () => {
+  const old = JSON.parse(run(stateWith(isoAgo(3 * HOUR)), 'lead-slot-hook.mjs', [], '{}').out)
+  assert.equal(old.decision, 'block')
+  assert.match(old.reason, /no start record: retro/)
+  assert.equal(run(stateWith(isoAgo(HOUR / 2)), 'lead-slot-hook.mjs', [], '{}').out, '')
+})
+
+test('an overdue every item that says "For the concierge only" does not block the lead', () => {
+  const state = stateWith(isoAgo(3 * HOUR), 'For the concierge only. Do it.')
+  assert.equal(run(state, 'lead-slot-hook.mjs', [], '{}').out, '')
+})

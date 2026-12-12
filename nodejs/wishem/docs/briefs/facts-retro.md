@@ -10,8 +10,8 @@ Collect the facts for the retrospective of the period <period end of the last re
 - The faults that each review found.
 - `token-log.mjs --since <start> --by model` and `usage-report.mjs status`.
 - The resource use: the peak of anon_mb/mem_max_mb, cpu_pct, swap, and the timeouts of tests and browsers (summary of `resources.csv`).
-- `lead-fault.mjs rotate` and `lead-fault-review.mjs`, as step 1 says.
+- `lead-fault.mjs rotate` (one time) and `lead-fault-review.mjs`, as step 1 says.
 - The pace rows of `pace-log.csv` and the lead stops of `lead-stops.csv`.
 - The notes on #521 since the start (`gh api repos/twin-digital/opus/issues/521/comments --paginate`, with `since`).
 - The free-slot minutes (slots free while startable work waited) and each stall of GitHub or of the lead agent in the period.
-  Write the facts in `<state>/reports/retro-<date>/facts.md` (you may write this one folder). Do not write elsewhere in the state folder. Report in at most 12 lines: what you collected and what you could not. rm: literal absolute paths only; no variable, no wildcard, no ../ path. Never run pkill, killall or any command that matches processes by name. Heavy commands only through heavy.mjs.
+  Write the facts in `<state>/reports/retro-<date>/facts.md` (you may write this one folder). The one other write is `lead-fault.mjs rotate` (it moves `lead-faults/pool.jsonl` to `lead-faults/done/`) and the notes file of `lead-fault-review.mjs`. Do not write elsewhere in the state folder. The lead runs the rotate one time: it does not run it again. Report in at most 12 lines: what you collected and what you could not. rm: literal absolute paths only; no variable, no wildcard, no ../ path. Never run pkill, killall or any command that matches processes by name. Heavy commands only through heavy.mjs.

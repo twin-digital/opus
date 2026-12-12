@@ -333,6 +333,7 @@ export const dueEventOf = (item, event) =>
  * Returns each due item with `done` (the last `done` time), `next`, `due`, `started` (the last `start` time), and `blocks`.
  * An item with no `done` line is due. Only the events of this item count (`dueEventOf`).
  * `blocks` is true for an item with `every` that is due, is late by more than its interval (counted from its last `done`, else from its creation), and has no `start` after its last `done`.
+ * An item whose body starts with `For the concierge only` never blocks.
  */
 export const dueStatus = (at = Date.now()) => {
   const events = dueEvents()
@@ -351,7 +352,7 @@ export const dueStatus = (at = Date.now()) => {
       const started = last('start')
       const interval = 'every' in item.meta ? duration(item.meta.every) : NaN
       const late = at - (done === 0 ? dueCreated(item) : next)
-      const blocks = due && late > interval && started <= done
+      const blocks = due && late > interval && started <= done && !/^For the concierge only/.test(item.body)
       return {
         id: item.meta.id,
         file: item.file,

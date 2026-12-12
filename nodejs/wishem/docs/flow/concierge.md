@@ -127,7 +127,7 @@ every: 8h
 on: true
 ---
 
-Run `node <flow-scripts>/due.mjs start retrospective`. Start one fixer with the brief [`briefs/facts-retro.md`](../briefs/facts-retro.md) (copy it to `<state>/briefs/` and fill the period). Read `flow/retrospective.md`. Do the retrospective with the facts of that fixer. Before `due.mjs done`, run `node /workspace/.agent/wishem/tools/minor-log.mjs rotate`. When it prints a pool file, run `node /workspace/.agent/wishem/tools/minor-review.mjs <that file>` (R-042), and put its line `MINOR REVIEW ...` in the report. Then run `due.mjs done retrospective`.
+Run `node <flow-scripts>/due.mjs start retrospective`. Start one fixer with the brief `<state>/briefs/facts-retro.md` (copy `nodejs/wishem/docs/briefs/facts-retro.md` of `<state>/flow-main` to that place and fill the period). The fixer runs `lead-fault.mjs rotate`: do not run it again. Read `flow/retrospective.md`. Do the retrospective with the facts of that fixer. Before `due.mjs done`, run `node /workspace/.agent/wishem/tools/minor-log.mjs rotate`. When it prints a pool file, run `node /workspace/.agent/wishem/tools/minor-review.mjs <that file>` (R-042), and put its line `MINOR REVIEW ...` in the report. Then run `due.mjs done retrospective`.
 ```
 
 The first step of the item is one command. The brief does the collection of facts.
