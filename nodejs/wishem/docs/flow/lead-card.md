@@ -47,6 +47,8 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 
 ## The merge
 
+- Run each flow script from `<state>/flow-main/nodejs/wishem/docs/flow-scripts/` only. The line `FLOW SCRIPTS` of the resume block gives the real path. Do not run a script from another copy. Only `land.mjs` and `after-merge.mjs` refuse to run from a copy that differs from `origin/main`.
+- After `NOT run: copy of the flow scripts`, run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs`, and then the same command again.
 - Run `land.mjs <number> ...` one time, in the background, for each pull request. It prints one line. Read the log only after exit code 1. Do no step after the merge by hand unless the line names it as failed.
 - Start no second watcher. After a merge, run one `ci-log.mjs --run <id> --wait` in the background for the run of `main`.
 - A CI flake gets a rerun, not an empty commit. Rerun a run of `main` one time, and only when its `head_sha` is the head of `origin/main`.
@@ -58,6 +60,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 - **The board.** Create an issue for each task, and add it to the project at once. Set `Blocked` with a comment that links the cause. `board-sync.mjs` (run at each hourly heartbeat) sets the status; `land.mjs` and the dispatch make no board write.
 - **The ledger.** Commit `ledger.md` in the folder of the change after each task and before each push.
 - **A rule of the owner.** The concierge posts the note of a rule. Add no second note.
+- **A fault of your own.** Add each fault of your own that you find at once: `node nodejs/wishem/docs/flow-scripts/lead-fault.mjs add --source lead --kind <brief|ruling|dispatch|forbidden|other> --quote "<at most 200 characters>" [--note "<text>"]`. The retrospective reviews the pool.
 - **A note on #521**, of one or two lines, at once after each of these 7 events:
   1. A pull request needs more than two rounds of corrections.
   2. A review finds a fault that an earlier step could find.

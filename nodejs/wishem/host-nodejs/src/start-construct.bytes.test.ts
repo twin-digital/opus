@@ -593,6 +593,46 @@ describe('startConstruct gives each store a byte index', () => {
       expect(lines.filter((line) => line.includes('the map of the asset files is not valid'))).toHaveLength(1)
     })
 
+    it('leaves out an entry with a path that is not valid and keeps each other entry', async () => {
+      await makeProduct(
+        [
+          [A1, RING_HASH],
+          [A2, RING2_HASH],
+        ],
+        [mapEntry(A1, 'assets/a\\b.png'), mapEntry(A2, 'assets/ring-two.png')],
+      )
+      await put('assets/ring.png', RING)
+      await blob(RING2)
+
+      const started = await start()
+      await writeAfter(0)
+
+      expect(lines.filter((line) => line.includes('is not a path'))).toEqual([
+        `wishem: warning in ${path.resolve(product, 'asset-files.json')}: the path "assets/a\\b.png" is not a path "assets/<name>", so its entry is ignored`,
+      ])
+      expect(lines.filter((line) => line.includes('is not valid'))).toEqual([])
+      expect(lines).toContain(
+        `wishem: ${p('assets/ring-two.png')} does not exist, so it is written again from the hidden store`,
+      )
+      expect(new Uint8Array(await readFile(p('assets/ring-two.png')))).toEqual(RING2)
+      expect(hashOf(productPart(started), A2)).toBe(RING2_HASH)
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-two.png')],
+      })
+    })
+
+    it('prints the warning of a map that is not valid for an entry with a field that is not a string', async () => {
+      await makeProduct([[A1, RING_HASH]], [{ ...mapEntry(A1, 'assets/ring.png'), path: 3 }])
+      await put('assets/ring.png', RING)
+
+      await start()
+
+      expect(lines.filter((line) => line.includes('the map of the asset files is not valid'))).toEqual([
+        `wishem: warning in ${path.resolve(product, 'asset-files.json')}: the map of the asset files is not valid, so it is ignored`,
+      ])
+      expect(lines.filter((line) => line.includes('is not a path'))).toEqual([])
+    })
+
     it('shares one file between two values with the same hash', async () => {
       await makeProduct([
         [A1, RING_HASH],
@@ -608,6 +648,29 @@ describe('startConstruct gives each store a byte index', () => {
       expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
         files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring.png')],
       })
+    })
+
+    it('removes the second asset file of two files with the same bytes', async () => {
+      await makeProduct(
+        [
+          [A1, RING_HASH],
+          [A2, RING_HASH],
+        ],
+        [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-copy.png')],
+      )
+      await put('assets/ring.png', RING)
+      await put('assets/ring-copy.png', RING)
+
+      const started = await start()
+      const write = await writeAfter(0)
+
+      expect(write.removed).toEqual(['assets/ring-copy.png'])
+      expect(await readdir(p('assets'))).toEqual(['ring.png'])
+      expect(hashOf(productPart(started), A2)).toBe(RING_HASH)
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring.png')],
+      })
+      expect(new Uint8Array(await readFile(p(`.wishem/blobs/${RING_HASH}`)))).toEqual(RING)
     })
   })
 

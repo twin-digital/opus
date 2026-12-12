@@ -104,6 +104,14 @@ const newProjectIn = async (folder: string): Promise<string[]> => {
 
 const names = async (folder: string) => readdir(folder).catch(() => [] as string[])
 
+/**
+ * The entries of `asset-files.json`, or none while the file is missing: a poll that throws does not try again.
+ */
+const assetMap = async (model: string) => {
+  const text = await readFile(join(model, 'asset-files.json'), 'utf8').catch(() => '')
+  return text === '' ? [] : (JSON.parse(text) as { files: { path: string; asset: string }[] }).files
+}
+
 const lines = (page: Page) => page.locator('[data-assets] [role="status"] li')
 
 /**
@@ -161,8 +169,10 @@ test('step 1: a JPEG and a WebP file in a new project', async ({ page }) => {
     await dropFiles(page, [{ name: 'x.png', type: 'image/png', bytes: await fixture('gold-2.jpg') }])
     await expect(lines(page).last()).toHaveText('x.pngImported')
     await expect.poll(() => names(join(model, 'assets')), { timeout: WAIT }).toEqual(['gold.jpg', 'gold.webp', 'x.jpg'])
-    const map = JSON.parse(await readFile(join(model, 'asset-files.json'), 'utf8')) as { files: { path: string }[] }
-    expect(map.files.map((file) => file.path)).toContain('assets/x.jpg')
+    // The server writes the map after it shows the line Imported.
+    await expect
+      .poll(async () => (await assetMap(model)).map((file) => file.path), { timeout: WAIT })
+      .toContain('assets/x.jpg')
 
     // A GIF file gets the text with the list of the three types, and no file.
     const before = await names(join(model, 'assets'))
@@ -233,13 +243,7 @@ test('step 3.2: the stage draws an imported JPEG image', async ({ page }) => {
       await expect
         .poll(
           async () => {
-            // The server writes the map after it shows the line Imported.
-            const text = await readFile(join(product, 'asset-files.json'), 'utf8').catch(() => '')
-            if (text === '') {
-              return false
-            }
-            const map = JSON.parse(text) as { files: { path: string; asset: string }[] }
-            id = map.files.find((entry) => entry.path === 'assets/gold.jpg')?.asset ?? ''
+            id = (await assetMap(product)).find((entry) => entry.path === 'assets/gold.jpg')?.asset ?? ''
             return id !== ''
           },
           { timeout: WAIT },

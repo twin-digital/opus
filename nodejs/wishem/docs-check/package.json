@@ -46,6 +46,7 @@
     "@thrashplay/wishem-command": "workspace:*",
     "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-core": "workspace:*",
+    "@thrashplay/wishem-designer-driver": "workspace:*",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",

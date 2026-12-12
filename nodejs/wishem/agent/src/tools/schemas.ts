@@ -92,6 +92,28 @@ export const writeViewSchema = checkViewSchema
 
 export type WriteViewArgs = z.infer<typeof writeViewSchema>
 
+export const editsSchema = z
+  .array(
+    z.object({
+      old: z
+        .string()
+        .min(1)
+        .describe('The exact text to replace. It must occur one time in the code, after the edits before it.'),
+      new: z.string().describe('The text in place of old.'),
+    }),
+  )
+  .min(1)
+  .max(50)
+  .describe('The changes, applied in order.')
+
+export const editScriptSchema = writeScriptSchema.omit({ code: true }).extend({ edits: editsSchema })
+
+export type EditScriptArgs = z.infer<typeof editScriptSchema>
+
+export const editViewSchema = writeViewSchema.omit({ code: true }).extend({ edits: editsSchema })
+
+export type EditViewArgs = z.infer<typeof editViewSchema>
+
 export const readInputMapSchema = z.object({
   target: targetSchema,
   name: z.string().describe('The name of an input map, for example "Runner".'),

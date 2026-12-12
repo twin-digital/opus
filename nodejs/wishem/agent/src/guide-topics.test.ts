@@ -400,7 +400,7 @@ describe('workbench-and-product', () => {
   it('says that the argument wish replaces the stored wish of the agent in a wish from the wish box', () => {
     const body = text('workbench-and-product')
     expect(body).toMatch(
-      /give the argument `wish` of `writeScript` for each script that you write for a component type/,
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit for a component type/,
     )
     expect(body).toMatch(/it replaces the earlier stored wish of the agent/)
     expect(body).toMatch(/the status of the script is `Hand-written`/)
