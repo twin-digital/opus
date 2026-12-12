@@ -8,6 +8,10 @@ export interface WishDockProps {
   turns: readonly (WishTurnProps & { key: string })[]
   working: boolean
   /**
+   * A question waits for the person. The prompt box says so instead of "working".
+   */
+  waiting?: boolean
+  /**
    * Locks the prompt box and shows the reason, for example `Not connected` or `An undo runs.`
    */
   disabledReason?: string
@@ -47,6 +51,7 @@ const PLACEHOLDER = 'Describe a change to your game or to the workbench.'
 export const WishDock = ({
   turns,
   working,
+  waiting = false,
   disabledReason,
   sendLine,
   canUndo,
@@ -151,6 +156,7 @@ export const WishDock = ({
           maxLines={6}
           defaultValue={draft}
           working={working}
+          waiting={waiting}
           disabled={disabledReason !== undefined}
           disabledReason={disabledReason}
           onSend={onSend}

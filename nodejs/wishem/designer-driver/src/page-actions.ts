@@ -31,7 +31,14 @@ export interface ReplyInput {
    */
   text: string | undefined
   reply: string
+  /**
+   * The seconds of work: the wait without the time that a question waited for the person.
+   */
   seconds: number
+  /**
+   * The seconds that a question waited for the person.
+   */
+  waitedSeconds: number
   limit: number
   timedOut: boolean
   now: Date
@@ -49,6 +56,7 @@ export const replyResult = (input: ReplyInput): { result: CallResult; line: Wish
     at: input.now.toISOString(),
     text: input.text ?? '',
     seconds: input.seconds,
+    waitedSeconds: input.waitedSeconds,
     timedOut: input.timedOut,
     reply: input.reply,
   },
@@ -106,6 +114,27 @@ export const scopeProblem = (name: string, count: number): string | undefined =>
   count > 1 ? `click: ${String(count)} elements have the name "${name}"` : undefined
 
 const errorCount = (page: Page) => page.evaluate(countShownErrors, { dockSelector: DOCK })
+
+/**
+ * Counts the time of the polls that see a question wait. The time between two polls goes to the state that the later
+ * poll sees.
+ */
+export const createWaitClock = (start: number) => {
+  let last = start
+  let waited = 0
+  return {
+    tick: (now: number, waiting: boolean) => {
+      if (waiting) {
+        waited += now - last
+      }
+      last = now
+    },
+    waitedMs: () => waited,
+  }
+}
+
+const isWaiting = async (page: Page): Promise<boolean> =>
+  (await page.locator(DOCK).getByText('Wishem waits for your answer').count()) > 0
 
 const isBusy = async (page: Page): Promise<boolean> =>
   (await page.locator(DOCK).getByRole('button', { name: 'Stop', exact: true }).count()) > 0 ||
@@ -176,7 +205,9 @@ export const createActions = (project: string): PageActions => {
     const begin = Date.now()
     let quiet = 0
     let timedOut = false
+    const clock = createWaitClock(begin)
     for (;;) {
+      clock.tick(Date.now(), await isWaiting(page))
       if (await isBusy(page)) {
         quiet = 0
       } else {
@@ -192,8 +223,17 @@ export const createActions = (project: string): PageActions => {
       await sleep(POLL_MS)
     }
     const reply = await readReply(page)
-    const seconds = Math.round((Date.now() - begin) / 1000)
-    const { result, line } = replyResult({ text: lastWish, reply, seconds, limit, timedOut, now: new Date() })
+    const waitedSeconds = Math.round(clock.waitedMs() / 1000)
+    const seconds = Math.max(0, Math.round((Date.now() - begin) / 1000) - waitedSeconds)
+    const { result, line } = replyResult({
+      text: lastWish,
+      reply,
+      seconds,
+      waitedSeconds,
+      limit,
+      timedOut,
+      now: new Date(),
+    })
     mkdirSync(sessionFolder(project), { recursive: true, mode: 0o700 })
     appendFileSync(join(sessionFolder(project), 'wishes.jsonl'), `${JSON.stringify(line)}\n`)
     return result

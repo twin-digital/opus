@@ -203,6 +203,13 @@ describe('PromptBox', () => {
       expect(area().tabIndex).toBe(0)
     })
 
+    it('says that Wishem waits for an answer, with no spinner, while working and waiting', () => {
+      draw({ working: true, waiting: true, defaultValue: 'text' })
+      expect(box().textContent).toContain('Wishem waits for your answer')
+      expect(box().textContent).not.toContain('Wishem is working')
+      expect(button('Stop')).toBeDefined()
+    })
+
     it('does not clear a text that the designer changed after a send that started no work', () => {
       const { redraw } = draw()
       type(area(), 'first wish')
