@@ -85,6 +85,26 @@ const theme = EditorView.theme({
     backgroundColor: 'var(--color-surface)',
     border: '1px solid var(--color-line)',
   },
+  '.cm-diagnostic-error': { borderLeft: '5px solid var(--color-danger-text)' },
+  '.cm-diagnostic-warning': { borderLeft: '5px solid var(--color-warning-text)' },
+  '.cm-diagnostic-info': { borderLeft: '5px solid var(--color-info-text)' },
+  '.cm-diagnostic-hint': { borderLeft: '5px solid var(--color-fg-muted)' },
+  '.cm-lintRange-info': { backgroundImage: 'none', textDecoration: 'underline wavy var(--color-info-text)' },
+  '.cm-lintRange-hint': { backgroundImage: 'none', textDecoration: 'underline wavy var(--color-fg-muted)' },
+  '.cm-lintRange-active': { backgroundColor: 'var(--color-line)' },
+  '.cm-lintPoint:after': { borderBottomColor: 'var(--color-danger-text)' },
+  '.cm-lintPoint-warning:after': { borderBottomColor: 'var(--color-warning-text)' },
+  '.cm-lintPoint-info:after': { borderBottomColor: 'var(--color-info-text)' },
+  '.cm-lintPoint-hint:after': { borderBottomColor: 'var(--color-fg-muted)' },
+  '.cm-lint-marker': {
+    content: '""',
+    borderRadius: '50%',
+    border: '1px solid var(--color-line)',
+  },
+  '.cm-lint-marker-error': { content: '""', backgroundColor: 'var(--color-danger-text)' },
+  '.cm-lint-marker-warning': { content: '""', backgroundColor: 'var(--color-warning-text)' },
+  '.cm-lint-marker-info': { content: '""', backgroundColor: 'var(--color-info-text)' },
+  '.cm-lint-marker-hint': { content: '""', backgroundColor: 'var(--color-fg-muted)' },
 })
 
 const highlight = HighlightStyle.define([
@@ -160,12 +180,13 @@ const applyMarks = (view: EditorView, props: Pick<CodeEditorProps, 'problems' | 
     effects: [setLineMarks.of(marks)],
     annotations: fromProps.of(true),
   })
-  view.dispatch(
-    setDiagnostics(
+  view.dispatch({
+    ...setDiagnostics(
       view.state,
       problems.map((problem) => toDiagnostic(view.state, problem)),
     ),
-  )
+    annotations: fromProps.of(true),
+  })
   if (marked !== undefined) {
     view.dispatch({
       effects: EditorView.scrollIntoView(lineStart(view.state, marked.line), { y: 'center' }),

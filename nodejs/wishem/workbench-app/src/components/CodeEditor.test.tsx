@@ -1,7 +1,7 @@
 import type { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { forEachDiagnostic } from '@codemirror/lint'
-import { act } from 'react'
+import { act, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { CodeEditor, createEditorState, type CodeEditorProps } from './CodeEditor.js'
@@ -131,5 +131,41 @@ describe('CodeEditor', () => {
     draw({ state: createEditorState('scripts/Other.ts', 'const a = 1\n'), path: 'scripts/Other.ts' })
     expect(editor().state.doc.toString()).toBe('const a = 1\n')
     expect(content().getAttribute('aria-label')).toBe('Code of scripts/Other.ts')
+  })
+
+  it('does not call onChange for the problems and the marks that the owner gives', () => {
+    const onChange = vi.fn()
+    const Owner = () => {
+      const [state, setState] = useState(() => createEditorState('scripts/Count.ts', SOURCE))
+      return (
+        <CodeEditor
+          path='scripts/Count.ts'
+          state={state}
+          onChange={(next) => {
+            onChange(next)
+            if (onChange.mock.calls.length < 20) {
+              setState(next)
+            }
+          }}
+          onSave={() => undefined}
+          problems={[{ file: 'Count.ts', message: 'Bad.', line: 2, column: 1 }]}
+          markedLine={{ line: 1, severity: 'error' }}
+        />
+      )
+    }
+    view.draw(<Owner />)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(diagnostics(editor().state)).toHaveLength(1)
+    act(() => {
+      editor().dispatch({ changes: { from: 0, insert: 'x' } })
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('colors the lint marker of the gutter with a token', () => {
+    draw({ problems: [{ file: 'Count.ts', message: 'Bad.', line: 2, column: 1 }] })
+    const marker = view.container.querySelector('.cm-lint-marker-error') as HTMLElement
+    expect(marker).not.toBeNull()
+    expect(getComputedStyle(marker).backgroundColor).toBe('var(--color-danger-text)')
   })
 })

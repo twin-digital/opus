@@ -1,5 +1,5 @@
 T1-I1 | I | two new tool-server tests written after code, no failing run | fixed | broke the port and showed a failing run, then 2 under-load runs pass; the closed-refusal test stays weak (save-code.test.ts covers it)
-T1-M1 | M | design.md D3 order of refusals is stale | deferred | follow-up: D3 text in the final change review
+T1-M1 | M | design.md D3 order of refusals is stale | fixed | D3 of design.md names the real order of save-code.ts; code kept (ruling)
 T2-I1 | I | start test runs and failing route run not evidenced | fixed | 5 runs listed and failing run of the route test shown in T2-fix.txt
 T2-M1 | M | non-digit Content-Length answers 413 and has no test | deferred | follow-up: logged by the reviewer, final review
 T2-M2 | M | 200 body cast to SaveCodeOutcome with no shape check | deferred | follow-up: logged by the reviewer
@@ -8,5 +8,5 @@ T3-C1 | C | applyMarks dispatches without fromProps so onChange loops | escalate
 T3-I1 | I | no test with an owner that keeps state from onChange | escalated | open at the stop; fix together with T3-C1
 T3-I2 | I | lintGutter and lint base theme show raw colors | escalated | open at the stop; fix together with T3-C1
 T3-M1 | M | theme uses the surface token not in the catalog requirement | deferred | follow-up: logged by the reviewer
-T3-M2 | M | cursorBlinkRate 0 applies to every editor | deferred | follow-up: logged by the reviewer
+T3-M2 | M | cursorBlinkRate 0 applies to every editor | fixed | design.md D5 and Risks say no editor cursor blinks; code kept (ruling)
 T3-M3 | M | problems are error severity only | deferred | follow-up: logged by the reviewer
