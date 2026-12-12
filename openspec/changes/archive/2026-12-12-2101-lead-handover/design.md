@@ -31,7 +31,7 @@ Plan size (rule 3 of "The size of a plan"): one change. Each extra change costs 
 
 ### D1: The drain file and the commands
 
-`control/drain.json`: `{ session, since, until, by, cardGiven?, stop? }` (ISO times). `drain-lib.mjs` reads and writes it with `writeAtomic` of `control-lib.mjs`.
+`control/drain.json`: `{ session, since, until, by, cardGiven?, stop?, emptySince? }` (ISO times). `drain-lib.mjs` reads and writes it with `writeAtomic` of `control-lib.mjs`.
 
 `control.mjs drain <sub>` (`--by <owner|concierge|lead>` is necessary for `start`, `end`, and `cancel`; each records the change with `lib.commit`):
 
@@ -59,7 +59,7 @@ This record replaces the process ID record in `resume-hook.mjs` of issue section
 
 - `outgoingClaims(drain)`: `liveClaims(openClaims(), { current: [drain.session, currentSession()] })` with `claim.session === drain.session`.
 - `landRuns(proc, rootPid)`: the issues of each `land.mjs <pr> --issue <n>` process (`/proc/<pid>/cmdline`) whose parent chain has `rootPid`.
-- `drainStatus({ now, proc })`: `null` with no file. Else `{ drain, state, claims, lands }`. State: `dead` when no record or `processMatches` is false; `done` when no claim, no land run, and the transcript `mtime` is more than 20 minutes old; `past-limit` when now is after `until`; else `active`.
+- `drainStatus({ now, proc })`: `null` with no file. Else `{ drain, state, claims, lands }`. State: `dead` when no record or `processMatches` is false; `done` when no claim, no land run, and the transcript `mtime` or `emptySince` is more than 20 minutes old (`markEmpty(status, now)`, called by `drain status`, sets `emptySince` at the first status with no claim and no land run, and clears it at the first status with one); `past-limit` when now is after `until`; else `active`.
 - `applies(status)`: the state is `active` or `past-limit`.
 - `ownedIssues(status)`: the issues of the claims and the land runs, when `applies`. Else none.
 - `outgoingCounts(status, limits)`: `capacity(limits, claims)` held counts `{ implementation, fable, total }`, when `applies`. Else zeros.
@@ -79,6 +79,8 @@ In `decide` of `flow-hook.mjs`, after the `hold` check and before the role check
 3. `session_id` is the drain session with an `agent_id`: no rule.
 4. A different session: the issue of the brief (`briefIssue`, else `textIssue`) in `ownedIssues`: refuse (class `correct`): `drain: #<n> is owned by the outgoing lead (agent <id> or land run). Wait for its handover mail.`
 
+5. No drain file, and `endedSession()` is the session, with no `agent_id`: refuse as rule 2.
+
 A fault of the drain read is logged, and no rule applies: a lost drain is better than a stop of all dispatches.
 
 ### D6: The counts
@@ -87,7 +89,7 @@ In `dispatchCheck` of `flow-hook.mjs`, for a different session during a drain th
 
 ### D7: The drain card, the Stop hook, and the resume text
 
-`flow-scripts/drain-card.md` holds the drain card (in `flow-main`). Text, in short: start no agent; do not read or ack mail to `lead`, do no due item, do not write the lead sheet, run no `land.mjs` and no `dispatch-check.mjs`; delete the heartbeat cron and make one cron of 30 minutes that runs `control.mjs drain status`; at each agent return send one `handover` mail and take no next step; at `done` send `Result: drain done`, one notice to the concierge, delete the cron, end the turn; at `past-limit` send one notice to the concierge and stop no agent; at `STOP NOW` stop each agent and send `Result: stopped` for each.
+`flow-scripts/drain-card.md` holds the drain card (in `flow-main`). Text, in short: start no agent; do not read or ack mail to `lead`, do no due item, do not write the lead sheet, run no `land.mjs` and no `dispatch-check.mjs`; delete the heartbeat cron and make one cron of 30 minutes that runs `control.mjs drain status`; at each agent return send one `handover` mail and take no next step; at `done` send `Result: drain done`, one notice to the concierge, delete the cron, end the turn; at `past-limit` send one notice to the concierge and stop no agent; at `STOP NOW` stop each agent and send `Result: stopped` for each; at `no drain` (the new lead ended the drain) send `Result: drain done` if not sent, send one notice to the concierge, delete the cron, end the turn. After `drain end`, a stop of `endedSession()` passes, and `drain-guard.mjs` refuses its writes while its process runs.
 
 `lead-slot-hook.mjs` `hook`: before the slot count, read `drainStatus`. When it `applies` and `input.session_id` is the drain session: when `cardGiven` is not set, set it and block with the card; else pass. No row in `lead-stops.csv`.
 
@@ -132,7 +134,7 @@ erDiagram
 stateDiagram-v2
   [*] --> active: drain start
   active --> past_limit: until passed
-  active --> done: no claim, no land run, 20 min idle
+  active --> done: no claim, no land run, 20 min idle or empty
   past_limit --> done
   active --> dead: process ended
   past_limit --> dead
@@ -152,11 +154,13 @@ export const claudeProcess = (proc, start) => /* { pid, started } | null */ unde
 export const recordLeadPid = (session, { proc = '/proc', start = process.ppid, now } = {}) => undefined
 export const readLeadPids = () => /* { [session]: { pid, started, at } } */ undefined
 export const processMatches = (proc, record) => /* boolean */ undefined
+export const endedSession = ({ proc = '/proc' } = {}) => /* string | undefined */ undefined
 export const drainSession = ({ proc = '/proc' } = {}) => /* string | undefined */ undefined
 export const transcriptFile = (session) => /* path */ undefined
 // drain-status.mjs
 export const drainStatus = ({ now = Date.now(), proc = '/proc', claims, current } = {}) =>
   /* null | { drain, state: 'active'|'done'|'dead'|'past-limit', claims, lands } */ undefined
+export const markEmpty = (status, now) => undefined
 export const applies = (status) => /* boolean */ undefined
 export const ownedIssues = (status) => /* number[] */ undefined
 export const outgoingCounts = (status, limits) => /* { implementation, fable, total } */ undefined
@@ -225,7 +229,7 @@ No open `Bug` issue of `app:wishem` touches these files. In-flight changes on th
 
 From the root of the worktree, in one shell. `F=nodejs/wishem/docs/flow-scripts`. The results are the results after the change.
 
-1. `S=$(mktemp -d $PWD/.superpowers/tg-XXXX) && mkdir -p $S/control $S/work $S/p/-workspace-opus && echo '{"caps":{"total":9,"implementers":4}}' > $S/control/limits.json && touch $S/p/-workspace-opus/s1.jsonl && export WISHEM_STATE_DIR=$S WISHEM_PROJECTS_DIR=$S/p`. Result: no output.
+1. `S=$(mktemp -d $PWD/.superpowers/tg-XXXX) && mkdir -p $S/control $S/work $S/p/-workspace-opus && echo '{"caps":{"implementers":4,"total":9,"fableSlots":2,"milestoneSlot":1,"uiRuns":4},"heavySlots":6,"testWorkers":3,"stops":{"anonPct":80,"memoryPsi":10,"minFreeGb":10,"maxLogAgeMinutes":3},"pace":{"targetUnitsPerHour":30,"slotDownAbove":38,"slotUpBelow":24,"weekEnd":"2099-01-01T00:00Z"},"notify":{"mailToOwner":true,"minIntervalMinutes":10,"urgentBypass":true},"gates":{}}' > $S/control/limits.json && touch $S/p/-workspace-opus/s1.jsonl && export WISHEM_STATE_DIR=$S WISHEM_PROJECTS_DIR=$S/p`. Result: no output.
 2. `node $F/control.mjs drain start --by owner --session s1`. Result: exit 1, `has no live process record`. Then `echo '{"s1":{"pid":'$$',"started":'$(awk '{print $22}' /proc/$$/stat)',"at":"x"}}' > $S/control/lead-pids.json && node $F/control.mjs drain start --by owner --session s1`. Result: `drain started: session s1 until …`. Run it again: exit 1.
 3. `node $F/control.mjs drain status`. Result: `DRAIN active` (the process matches, and the transcript is new). `touch -d '-30 min' $S/p/-workspace-opus/s1.jsonl` and run it again. Result: `DRAIN done`. Write the record with `"started":1` and run it again after a `touch` of the transcript. Result: `DRAIN dead`.
 4. Write the right record again, `touch $S/p/-workspace-opus/s1.jsonl && node $F/control.mjs drain status` (Result: `DRAIN active`), then `echo '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"node mail.mjs read --as lead"}}' | node $F/drain-guard.mjs`. Result: a `deny` with `drain-guard`. With `"session_id":"s2"`: no output, exit 0.

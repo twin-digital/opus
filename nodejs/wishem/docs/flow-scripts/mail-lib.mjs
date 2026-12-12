@@ -19,8 +19,10 @@ import { now, readLimits, STATE_DIR, writeAtomic } from './control-lib.mjs'
 
 export const MAIL = join(STATE_DIR, 'mail')
 export const READERS = ['lead', 'concierge']
-export const SENDERS = ['lead', 'concierge', 'owner', 'sweep']
-export const KINDS = ['rule', 'limit', 'request', 'question', 'answer', 'notice', 'hold', 'release']
+export const SENDERS = ['lead', 'concierge', 'owner', 'sweep', 'outgoing']
+export const KINDS = ['rule', 'limit', 'request', 'question', 'answer', 'notice', 'hold', 'release', 'handover']
+const HANDOVER_LINES = ['Agent:', 'Result:', 'Report:', 'Change:', 'Next:']
+const ID_LETTER = { outgoing: 'x' }
 export const PRIORITIES = ['now', 'next', 'info']
 const MAX_LINES = 15
 const box = (reader) => join(MAIL, `to-${reader}`)
@@ -167,12 +169,22 @@ export const send = ({ from, to, kind, priority = 'next', ref = '', ownerSaid = 
   if (!text) throw new Error('the message has no text')
   if (text.split('\n').length > MAX_LINES)
     throw new Error(`the message has more than ${MAX_LINES} lines; put the detail in a file and give its path`)
+  if (kind === 'handover' && from !== 'outgoing') throw new Error('only the sender outgoing sends a handover mail')
+  if (from === 'outgoing' && !((to === 'lead' && kind === 'handover') || (to === 'concierge' && kind === 'notice')))
+    throw new Error('the sender outgoing sends only a handover mail to lead and a notice to concierge')
+  if (kind === 'handover') {
+    const lines = text.split('\n').map((line) => line.trim())
+    if (!lines.includes('Result: drain done')) {
+      const missing = HANDOVER_LINES.filter((start) => !lines.some((line) => line.startsWith(start)))
+      if (missing.length > 0) throw new Error(`the handover mail has no line that starts with ${missing.join(', ')}`)
+    }
+  }
   mkdirSync(box(to), { recursive: true })
   const sent = now()
   let count = existsSync(join(MAIL, 'log.csv')) ? readFileSync(join(MAIL, 'log.csv'), 'utf8').split('\n').length : 1
   let id
   for (;;) {
-    id = `${sent.replaceAll(':', '-')}-${from[0]}${String(count).padStart(3, '0')}`
+    id = `${sent.replaceAll(':', '-')}-${ID_LETTER[from] ?? from[0]}${String(count).padStart(3, '0')}`
     const meta = {
       id,
       from,

@@ -2,11 +2,15 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { capacity, liveClaims, openClaims } from './capacity.mjs'
-import { DEFAULT_LIMITS } from './limits.mjs'
-import { appendEvent } from './work-events.mjs'
+
+mkdirSync('.superpowers', { recursive: true })
+const stateDir = resolve(mkdtempSync(join('.superpowers', 'capacity-test-')))
+process.env.WISHEM_STATE_DIR = stateDir
+const { DEFAULT_LIMITS } = await import('./limits.mjs')
+const { appendEvent } = await import('./work-events.mjs')
+const { capacity, currentSession, liveClaims, openClaims } = await import('./capacity.mjs')
 
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 const HOUR = 3_600_000
@@ -140,4 +144,51 @@ test('openClaims reads the slot record of the event files', () => {
   } finally {
     rmSync(state, { recursive: true, force: true })
   }
+})
+
+const lead = (dir, session) => {
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  appendEvent(dir, { ev: 'dispatched', issue: 5, agent: 'L', parent: null, session, by: 'flow-hook' })
+}
+
+const procWith = (dir, started) => {
+  const proc = join(dir, 'proc')
+  mkdirSync(join(proc, '100'), { recursive: true })
+  const rest = Array.from({ length: 19 }, (_, i) => (i === 17 ? started : '0'))
+  writeFileSync(join(proc, '100', 'stat'), `100 (claude) S 1 ${rest.join(' ')} 0 0\n`)
+  return proc
+}
+
+test('currentSession is the lead session with no drain, and the lead and drain sessions with a live drain', () => {
+  const dir = join(stateDir, 'cs')
+  lead(dir, 'S2')
+  const work = join(dir, 'work')
+  assert.equal(currentSession(work), 'S2')
+  mkdirSync(join(stateDir, 'control'), { recursive: true })
+  writeFileSync(join(stateDir, 'control', 'drain.json'), JSON.stringify({ session: 'S1' }))
+  writeFileSync(
+    join(stateDir, 'control', 'lead-pids.json'),
+    JSON.stringify({ S1: { pid: 100, started: '5000', at: 'x' } }),
+  )
+  const proc = procWith(dir, '5000')
+  assert.deepEqual(currentSession(work, proc), ['S2', 'S1'])
+  assert.equal(currentSession(work, procWith(join(dir, 'other'), '1')), 'S2')
+  rmSync(join(stateDir, 'control', 'drain.json'))
+  assert.equal(currentSession(work, proc), 'S2')
+})
+
+test('currentSession with a drain and no lead dispatch is the drain session alone', () => {
+  const dir = join(stateDir, 'cs2')
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  writeFileSync(join(stateDir, 'control', 'drain.json'), JSON.stringify({ session: 'S1' }))
+  assert.deepEqual(currentSession(join(dir, 'work'), procWith(dir, '5000')), ['S1'])
+  rmSync(join(stateDir, 'control', 'drain.json'))
+  assert.equal(currentSession(join(dir, 'work'), procWith(dir, '5000')), undefined)
+})
+
+test('liveClaims keeps a claim of a session in the list current', () => {
+  const claims = [claim('implementation', 'a', { session: 'S1', since: '2026-12-09T08:00:00Z' })]
+  const table = { a: fact() }
+  assert.equal(liveClaims(claims, { now: NOW, facts: factsOf(table), current: 'S2' }).length, 0)
+  assert.equal(liveClaims(claims, { now: NOW, facts: factsOf(table), current: ['S2', 'S1'] }).length, 1)
 })
