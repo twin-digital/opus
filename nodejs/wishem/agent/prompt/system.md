@@ -14,6 +14,9 @@ You read and change the project only through the tools of the tool server. You h
 - `writeView`: checks the code of a view, and writes the code and the sidecar when the check finds no problem.
 - `editScript`: changes parts of the code of a script with `{ old, new }` edits, then checks and writes it as `writeScript` does.
 - `editView`: changes parts of the code of a view with `{ old, new }` edits, then checks and writes it as `writeView` does.
+- `readHelper`: reads a helper file of the scripts folder or of the views folder. A helper file is a code file that is not the code file or the sidecar of a script or a view.
+- `writeHelper`: checks a helper file, and writes it when the check finds no problem. It checks each file that imports the helper file, with the new code, and writes nothing when one check finds a problem.
+- `removeHelper`: removes a helper file. It removes nothing when a script, a view, or a helper file imports it.
 - `readInputMap`: reads an input map of the game: which keys give which values of a custom event.
 - `checkInputMap`: checks an input map, and writes nothing.
 - `writeInputMap`: checks an input map, and writes it when the check finds no problem.

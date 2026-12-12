@@ -68,6 +68,7 @@ afterEach(() => {
 
 interface QueryValue {
   target: string
+  helpers: { scripts: { file: string; importedBy: string[] }[]; views: { file: string; importedBy: string[] }[] }
   warnings: string[]
   componentTypes: {
     label: string
@@ -158,8 +159,45 @@ describe('query for the product', () => {
         },
       ],
       assets: [],
+      helpers: { scripts: [], views: [] },
       warnings: [],
     })
+  })
+
+  it('lists a helper file of the scripts folder with the files that import it, in code-point order', async () => {
+    const product: CodePart = {
+      'scripts/rules.ts': 'export const step = 1\n',
+      'scripts/Move.ts': "import { step } from './rules.js'\nexport default {}\n",
+      'scripts/Move.script.json': '{}',
+      'scripts/Hit.ts': "import { step } from './rules.js'\nexport default {}\n",
+      'scripts/Hit.script.json': '{}',
+      'scripts/alone.ts': 'export {}\n',
+    }
+    const result = await value(contextOf(await sampleProductModel(), true, MODEL, { product }), { target: 'product' })
+    expect(result.helpers).toEqual({
+      scripts: [
+        { file: 'alone.ts', importedBy: [] },
+        { file: 'rules.ts', importedBy: ['Hit.ts', 'Move.ts'] },
+      ],
+      views: [],
+    })
+  })
+
+  it('lists the helper files of a folder that holds a file that TypeScript cannot parse', async () => {
+    const product: CodePart = {
+      'scripts/deep.js': `export const deep = ${'['.repeat(1500)}\n`,
+      'scripts/rules.ts': 'export const step = 1\n',
+      'scripts/Move.ts': "import { step } from './rules.js'\nexport default {}\n",
+      'scripts/Move.script.json': '{}',
+    }
+    const result = await value(contextOf(await sampleProductModel(), true, MODEL, { product }), { target: 'product' })
+    expect(result.helpers.scripts).toContainEqual({ file: 'rules.ts', importedBy: ['Move.ts'] })
+  })
+
+  it('gives an empty list of the views folder that holds only views and sidecars', async () => {
+    const product: CodePart = { 'views/A.tsx': 'export default () => null\n', 'views/A.view.json': '{}' }
+    const result = await value(contextOf(await sampleProductModel(), true, MODEL, { product }), { target: 'product' })
+    expect(result.helpers.views).toEqual([])
   })
 
   it('limits the result to one component type', async () => {

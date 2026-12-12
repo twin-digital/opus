@@ -37,6 +37,9 @@ import {
   replySchema,
   readScriptSchema,
   readViewSchema,
+  readHelperSchema,
+  writeHelperSchema,
+  removeHelperSchema,
   removeAssetSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
@@ -60,6 +63,8 @@ import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests
 import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
+import { readHelper } from './tools/read-helper.js'
+import { removeHelper, writeHelper } from './tools/write-helper.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import { timedChecker } from './check/timed.js'
@@ -154,6 +159,30 @@ const TOOLS = [
       'Changes parts of the code of a React view of the workbench or of the product that the state has, then does what writeView does with the new code. Each edit is { old, new }: old must occur exactly one time in the code, and the edits apply in order. Use it for a small change. Use writeView for a new view or a large change.',
     schema: editViewSchema,
     run: editView,
+  }),
+  defineTool({
+    name: 'readHelper',
+    description:
+      'Reads the text of a helper file of the scripts folder or of the views folder of the workbench or of the product. A helper file is a code file that is not the code file or the sidecar of a script or a view, for example rules.ts. Gives the file, the code, changedBy, and the warnings.',
+    schema: readHelperSchema,
+    run: readHelper,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'writeHelper',
+    description:
+      'Writes a helper file of the scripts folder (<name>.ts) or of the views folder (<name>.ts or <name>.tsx) of the workbench or of the product, after a check. The check covers the helper file and each script and view that imports it, with the new code. It writes nothing when a check finds a problem. Give the target, the folder, the file, and the whole code. A helper file has no sidecar. Use writeScript or writeView for the code file of a script or a view.',
+    schema: writeHelperSchema,
+    run: writeHelper,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'removeHelper',
+    description:
+      'Removes a helper file of the scripts folder or of the views folder of the workbench or of the product. It removes nothing when a script, a view, or a helper file imports the helper file, and names each file that imports it. Give the target, the folder, and the file.',
+    schema: removeHelperSchema,
+    run: removeHelper,
+    destructive: true,
   }),
   defineTool({
     name: 'readInputMap',

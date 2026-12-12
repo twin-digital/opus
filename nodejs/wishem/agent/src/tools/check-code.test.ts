@@ -478,6 +478,7 @@ describe('an end during a check', () => {
 
 const fakeChecker = (error: Error | CodeCheck): CodeChecker => ({
   checkCode: () => (error instanceof Error ? Promise.reject(error) : Promise.resolve(error)),
+  checkHelper: () => (error instanceof Error ? Promise.reject(error) : Promise.resolve(error)),
   resolvePackage: () => Promise.resolve([]),
   close: () => Promise.resolve(),
 })
@@ -543,6 +544,7 @@ describe('checkScript and checkView against the code part', () => {
           calls.push(args)
           return Promise.resolve(PASSES)
         },
+        checkHelper: () => Promise.resolve(PASSES),
         resolvePackage: () => Promise.resolve([]),
         close: () => Promise.resolve(),
       },
@@ -718,6 +720,7 @@ describe('checkScript with sidecar.secrets', () => {
         calls.push(args)
         return Promise.resolve({ problems: [], more: 0, warnings: [] })
       },
+      checkHelper: () => Promise.resolve({ problems: [], more: 0, warnings: [] }),
       resolvePackage: () => Promise.resolve([]),
       close: () => Promise.resolve(),
     }

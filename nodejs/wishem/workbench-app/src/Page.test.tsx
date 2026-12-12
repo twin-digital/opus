@@ -528,6 +528,27 @@ describe('Page', () => {
       expect(container.textContent).toContain('No problems.')
       list.close()
     })
+
+    it('shows the row of a failed reload of the part update, and removes it when reloadError is null', () => {
+      const port = fakeStagePort({
+        problems: {},
+        update: updatePart(null, {
+          reloadError: { message: 'Trim.ts: the code file cannot be loaded: rules.ts:4: bad', seq: 2 },
+        }),
+      })
+      draw({ port, input: undefined, views })
+      expect(tabs()[0].textContent).toBe('Problems1 error0 warnings')
+      const cells = Array.from(container.querySelectorAll('tbody tr td')).map((cell) => cell.textContent)
+      expect(cells).toContain(
+        'The scripts cannot be loaded again: Trim.ts: the code file cannot be loaded: rules.ts:4: bad. The construct runs the earlier code.',
+      )
+      expect(cells).toContain('rules.ts')
+      act(() => {
+        port.set({ problems: {}, update: updatePart(null) })
+      })
+      expect(tabs()[0].textContent).toBe('Problems0 errors0 warnings')
+      expect(container.querySelectorAll('tbody tr')).toHaveLength(0)
+    })
   })
 
   describe('the fold and the height of the dock', () => {

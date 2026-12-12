@@ -74,6 +74,15 @@ describe('the system prompt', () => {
     expect(line('runPlayTests')).toContain('notRun')
   })
 
+  it('has one line for each tool of a helper file, and says that writeHelper checks each importer', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('readHelper')).toContain('helper file')
+    expect(line('writeHelper')).toContain('checks each file that imports the helper file')
+    expect(line('removeHelper')).toContain('helper file')
+    expect(prompt.indexOf('- `readHelper`')).toBeGreaterThan(prompt.indexOf('- `editView`'))
+  })
+
   it('names each tool of the tool server in backticks', async () => {
     const prompt = await readSystemPrompt()
     for (const name of TOOL_NAMES) {

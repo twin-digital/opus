@@ -109,6 +109,47 @@ describe('the loader of the scripts of a folder', () => {
     expect(await failure(() => loadScripts(folder))).toMatch(/^Count\.ts: the code file cannot be loaded: /)
   })
 
+  it('names the helper file and the line of a syntax error in a helper file', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    write('rules.ts', 'export const x = (1 +\n')
+    write('Count.ts', "import { x } from './rules.ts'\nexport default { start: () => ({ count: x }) }\n")
+    expect(await failure(() => loadScripts(folder))).toMatch(
+      /^Count\.ts: the code file cannot be loaded: rules\.ts:1: ERR_INVALID_TYPESCRIPT_SYNTAX:/,
+    )
+  })
+
+  it('names the helper file and the line of a helper file that throws when it loads', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    write('rules.ts', "export const x = 1\nthrow new Error('boom')\n")
+    write('Count.ts', "import { x } from './rules.ts'\nexport default { start: () => ({ count: x }) }\n")
+    expect(await failure(() => loadScripts(folder))).toBe('Count.ts: the code file cannot be loaded: rules.ts:2: boom')
+  })
+
+  it('names a helper file of a subfolder with a / path', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    mkdirSync(join(folder, 'lib'))
+    write('lib/rules.ts', "throw new Error('deep')\n")
+    write('Count.ts', "import './lib/rules.ts'\nexport default { start: () => ({ count: 1 }) }\n")
+    expect(await failure(() => loadScripts(folder))).toBe(
+      'Count.ts: the code file cannot be loaded: lib/rules.ts:1: deep',
+    )
+  })
+
+  it('names no helper file for an error in the code file', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    write('Count.ts', 'export default {{{\n')
+    expect(await failure(() => loadScripts(folder))).not.toMatch(/rules\.ts|\.ts:\d+:/)
+  })
+
+  it('names the missing helper file with no place for a helper file that a person removed', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    write('Count.ts', "import { x } from './rules.ts'\nexport default { start: () => ({ count: x }) }\n")
+    const text = await failure(() => loadScripts(folder))
+    expect(text).toMatch(/^Count\.ts: the code file cannot be loaded: /)
+    expect(text).toContain('rules.ts')
+    expect(text).not.toMatch(/rules\.ts:\d+:/)
+  })
+
   it('gives the code in the text of an error that has a code', async () => {
     sidecar('Count', COUNTER, { count: COUNT_FIELD })
     write(

@@ -63,6 +63,16 @@ export interface CodeChecker {
     options?: { readonly isWanted?: () => boolean },
   ): Promise<CodeCheck>
   /**
+   * Checks a helper file `file` (for example `rules.ts`) of `files.folder`. Rejects with a `CodeCheckError`.
+   */
+  checkHelper(
+    kind: CodeKind,
+    file: string,
+    code: string,
+    files: CodeFiles,
+    options?: { readonly isWanted?: () => boolean },
+  ): Promise<CodeCheck>
+  /**
    * Resolves each specifier from a file of the scripts folder `files.folder`, with the rules of `checkScript`. Gives
    * the absolute path of the types file of each specifier, or `null`. Rejects with a `CodeCheckError`.
    */
@@ -369,20 +379,21 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     sidecar: string,
     definitions: readonly ComponentTypeDefinition[],
     files: CodeFiles,
+    isHelper = false,
   ): Promise<CodeCheck> => {
     clearIdle()
     let others
     let links: string[]
     try {
-      others = await listOthers(kind, name, files)
-      links = await listLinks(kind, name, files)
+      others = isHelper ? [] : await listOthers(kind, name, files)
+      links = await listLinks(kind, name, files, isHelper)
     } catch (error) {
       throw new CodeCheckError('files', messageOf(error))
     }
     if (isClosed) {
       throw new CodeCheckError('closed', 'The tool server is closing.')
     }
-    const reader = createFileReader({ kind, name, code, sidecar, files })
+    const reader = createFileReader({ kind, name, code, sidecar, files, ...(isHelper ? { helper: true } : {}) })
     return exchange<CodeCheck>({
       reader,
       message: (id) => ({
@@ -399,6 +410,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
           others,
           links,
           ...(files.packages === undefined ? {} : { viewPackages: files.packages }),
+          ...(isHelper ? { helper: true } : {}),
         },
       }),
       accept: (message) => (message.kind === 'result' ? message.check : undefined),
@@ -464,6 +476,22 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     return enqueue(() => run(kind, name, code, sidecar, definitions, normalized), checkOptions?.isWanted)
   }
 
+  const checkHelper: CodeChecker['checkHelper'] = async (kind, file, code, files, checkOptions) => {
+    if (isClosed) {
+      throw new CodeCheckError('closed', 'The tool server is closing.')
+    }
+    if (file === '' || file === '.' || file === '..' || file.includes('/') || file.includes('\\')) {
+      throw new CodeCheckError('failed', `The file name "${file}" is not correct. A helper file name has no "/".`)
+    }
+    checkSizes(code)
+    const normalized: CodeFiles = {
+      ...files,
+      folder: resolve(files.folder),
+      ...(files.importRoot === undefined ? {} : { importRoot: resolve(files.importRoot) }),
+    }
+    return enqueue(() => run(kind, file, code, '', [], normalized, true), checkOptions?.isWanted)
+  }
+
   const resolvePackage: CodeChecker['resolvePackage'] = async (files, specifiers) => {
     if (isClosed) {
       throw new CodeCheckError('closed', 'The tool server is closing.')
@@ -487,5 +515,5 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     return closing
   }
 
-  return { checkCode, resolvePackage, close }
+  return { checkCode, checkHelper, resolvePackage, close }
 }

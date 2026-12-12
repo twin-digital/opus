@@ -35,6 +35,24 @@ export const readViewSchema = z.object({
 
 export type ReadViewArgs = z.infer<typeof readViewSchema>
 
+export const readHelperSchema = z.object({
+  target: targetSchema,
+  folder: z.enum(['scripts', 'views']).describe('The folder of the helper file.'),
+  file: z.string().min(1).max(200).describe('The file name of a helper file, for example "rules.ts".'),
+})
+
+export type ReadHelperArgs = z.infer<typeof readHelperSchema>
+
+export const writeHelperSchema = readHelperSchema.extend({
+  code: z.string().describe('The new code of the helper file.'),
+})
+
+export type WriteHelperArgs = z.infer<typeof writeHelperSchema>
+
+export const removeHelperSchema = readHelperSchema
+
+export type RemoveHelperArgs = z.infer<typeof removeHelperSchema>
+
 const sidecarSchema = z
   .object({
     componentType: z.string().describe('The ID of the component type of the code.'),

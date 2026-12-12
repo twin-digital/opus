@@ -12,6 +12,7 @@ import {
   COUNT_FIELD,
   EDIT_COUNT,
   SET_COUNT,
+  SPRITE_TYPE,
   WRITE_COUNT,
   WRITE_HOLD,
   startAgentFixture,
@@ -21,7 +22,7 @@ import {
 import type { AgentFixture, AgentFixtureOptions } from '../test-support.js'
 import { agentInputs } from '../wishes/wish-list.js'
 import { copyNotes } from '../wishes/undo-notes.js'
-import { LOST_START, laterChanges, planUndo, refusalText } from './undo.js'
+import { LOST_START, itemsOf, laterChanges, planUndo, refusalText } from './undo.js'
 import type { UndoEntry } from '../wishes/wish-list.js'
 
 const TEST_TIMEOUT = 120_000
@@ -220,6 +221,67 @@ describe('an undo of a wish', () => {
       expect(result.problem).toBeUndefined()
       expect(result.later).toBeUndefined()
       expect(result.laterSeqs).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+const HIT_TYPE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
+const WISH_TEXT = 'The sprite checks an overlap with rules.ts.'
+const BOX = 'export interface Box {\n  x: number\n  y: number\n  w: number\n  h: number\n}\n'
+const OVERLAPS =
+  'const overlaps = (a: Box, b: Box): boolean =>\n  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h\n'
+const scriptWith = (name: string, head: string, body: string): string =>
+  `import type { Handlers } from './${name}.script.gen.js'\n${head}\n${body}\nexport default {\n  'time/advance': () => {\n    void overlaps\n    return undefined\n  },\n} satisfies Handlers\n`
+const MOVE = scriptWith('Move', BOX.replace('export ', ''), OVERLAPS)
+const HIT = scriptWith('Hit', BOX.replace('export ', ''), OVERLAPS)
+const RULES = `${BOX}export const overlaps = (a: Box, b: Box): boolean =>\n  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h\n`
+const importing = (name: string): string =>
+  `import type { Handlers } from './${name}.script.gen.js'\nimport { overlaps } from './rules.ts'\n\nexport default {\n  'time/advance': () => {\n    void overlaps\n    return undefined\n  },\n} satisfies Handlers\n`
+
+describe('a scripted wish with a helper file', () => {
+  it(
+    'moves overlaps into rules.ts, lists the three files, and restores them with one undo',
+    async () => {
+      const target = 'product'
+      const calls = [
+        { tool: 'readScript', arguments: { target, name: 'Move' } },
+        { tool: 'readScript', arguments: { target, name: 'Hit' } },
+        { tool: 'writeHelper', arguments: { target, folder: 'scripts', file: 'rules.ts', code: RULES } },
+        { tool: 'writeScript', arguments: { target, name: 'Move', code: importing('Move'), wish: WISH_TEXT } },
+        { tool: 'writeScript', arguments: { target, name: 'Hit', code: importing('Hit'), wish: WISH_TEXT } },
+      ]
+      const f = await start([{ calls, reply: 'overlaps is in rules.ts.' }])
+      const sidecar = (componentType: string) => `${JSON.stringify({ componentType, props: {} })}\n`
+      const seeded = await f.person.submit(
+        codeInputs('product-code').setFiles({
+          'scripts/Move.ts': MOVE,
+          'scripts/Move.script.json': sidecar(SPRITE_TYPE),
+          'scripts/Hit.ts': HIT,
+          'scripts/Hit.script.json': sidecar(HIT_TYPE),
+        }),
+      )
+      expect(seeded.ok).toBe(true)
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect(f.entry(wish)).toMatchObject({ status: 'done', tools: expect.arrayContaining(['writeHelper']) })
+      const list = f.hub
+        .record()
+        .filter((input) => input.source === wish)
+        .flatMap(itemsOf)
+      expect(list).toEqual(
+        expect.arrayContaining(['product: scripts/rules.ts', 'product: scripts/Move.ts', 'product: scripts/Hit.ts']),
+      )
+      expect(productCode(f)['scripts/rules.ts']).toBe(RULES)
+      expect(productCode(f)['scripts/Move.ts']).toBe(importing('Move'))
+      expect(productCode(f)['scripts/Move.ts']).not.toContain('a.x < b.x + b.w')
+      expect(productCode(f)['scripts/Hit.ts']).not.toContain('a.x < b.x + b.w')
+      const result = await undo(f)
+      expect(result).toMatchObject({ status: 'done', wish })
+      expect(result.later).toBeUndefined()
+      expect(productCode(f)['scripts/rules.ts']).toBeUndefined()
+      expect(productCode(f)['scripts/Move.ts']).toBe(MOVE)
+      expect(productCode(f)['scripts/Hit.ts']).toBe(HIT)
     },
     TEST_TIMEOUT,
   )

@@ -78,6 +78,17 @@ const views: ProductProblem[] = [
   },
 ]
 
+const reload: ProductProblem[] = [
+  {
+    severity: 'error',
+    source: 'script',
+    message:
+      'The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: rules.ts:4: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected. The construct runs the earlier code.',
+    file: 'rules.ts',
+    line: 4,
+  },
+]
+
 const many: ProductProblem[] = Array.from({ length: 130 }, (_, index) => ({
   severity: index % 10 === 0 ? 'warning' : 'error',
   source: 'model',
@@ -106,7 +117,7 @@ const dockOf = (problems: readonly ProductProblem[], folded = false) => (
 )
 
 /**
- * The problems panel in six states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
+ * The problems panel in seven states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
  */
 export const ProblemsSpecimens = () => (
   <div className='grid items-start gap-4'>
@@ -133,6 +144,11 @@ export const ProblemsSpecimens = () => (
     <Specimen label='Problems, views'>
       <div className='bg-surface p-4'>
         <ProblemsPanel problems={views} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, failed reload'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={reload} />
       </div>
     </Specimen>
     <Specimen label='Problems, more than the limit'>

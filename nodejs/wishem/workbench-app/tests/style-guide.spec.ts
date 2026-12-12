@@ -1723,6 +1723,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, long message',
     'Problems, no line and no thing',
     'Problems, views',
+    'Problems, failed reload',
     'Problems, more than the limit',
     'Dock, problems tab',
     'Dock, folded with problems',
@@ -1733,7 +1734,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: the specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1762,6 +1763,13 @@ test.describe('problems specimens', only('components-problems'), () => {
       }
       await expect(table.getByRole('cell', { name: 'Warning', exact: true })).toHaveCount(1)
       await expect(table.getByRole('cell', { name: 'Message', exact: true })).toHaveCount(1)
+    })
+
+    test(`${theme}: a failed reload shows its file and its line`, async ({ page }) => {
+      const row = specimen(page, 'Problems, failed reload').getByRole('row').nth(1)
+      await expect(row.getByRole('cell').nth(0)).toHaveText('Error')
+      await expect(row.getByRole('cell').nth(2)).toHaveText('rules.ts')
+      await expect(row.getByRole('cell').nth(3)).toHaveText('4')
     })
 
     test(`${theme}: a long message wraps in its cell`, async ({ page }) => {

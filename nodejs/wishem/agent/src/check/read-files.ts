@@ -25,6 +25,10 @@ export interface FileReaderInput {
   readonly code: string
   readonly sidecar: string
   readonly files: CodeFiles
+  /**
+   * True: `name` is the file name of a helper file, and there is no sidecar.
+   */
+  readonly helper?: boolean
 }
 
 export interface FileReader {
@@ -108,11 +112,13 @@ const linkOn = async (root: string, path: string): Promise<string | undefined> =
  */
 export const createFileReader = (input: FileReaderInput): FileReader => {
   const { kind, name, code, sidecar, files } = input
+  const isHelper = input.helper === true
   const root = rootOf(files)
   const folderRel = relative(root, files.folder).split(sep).join('/')
   const extension = kind === 'view' ? 'tsx' : 'ts'
-  const sidecarFile = `${name}.${kind}.json`
-  const generated = `${name}.${kind}.gen.ts`
+  const codeFile = isHelper ? name : `${name}.${extension}`
+  const sidecarFile = isHelper ? undefined : `${name}.${kind}.json`
+  const generated = isHelper ? undefined : `${name}.${kind}.gen.ts`
   const counted = new Set<string>()
   let totalBytes = 0
   let isRootMissing: boolean | undefined
@@ -137,7 +143,7 @@ export const createFileReader = (input: FileReaderInput): FileReader => {
 
   const read = async (path: string): Promise<FileAnswer> => {
     const local = inFolder(path)
-    if (local === `${name}.${extension}`) {
+    if (local === codeFile) {
       return code
     }
     if (local === sidecarFile) {
@@ -212,11 +218,17 @@ const listNames = async (folder: string): Promise<string[]> => {
 /**
  * The code files of a scripts folder that are links, except the files that the arguments and the texts replace.
  */
-export const listLinks = async (kind: CodeKind, name: string, files: CodeFiles): Promise<string[]> => {
+export const listLinks = async (
+  kind: CodeKind,
+  name: string,
+  files: CodeFiles,
+  isHelper = false,
+): Promise<string[]> => {
   if (kind !== 'script') {
     return []
   }
-  const replaced = new Set([`${name}.ts`, `${name}.script.json`, ...Object.keys(files.texts ?? {})])
+  const own = isHelper ? [name] : [`${name}.ts`, `${name}.script.json`]
+  const replaced = new Set([...own, ...Object.keys(files.texts ?? {})])
   const links: string[] = []
   for (const file of (await listNames(files.folder)).sort()) {
     if (isCodeFileName('scripts', file) && !replaced.has(file) && (await isLink(join(files.folder, file)))) {

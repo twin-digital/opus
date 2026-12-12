@@ -135,6 +135,48 @@ const REMOVED_SENTENCES = [
   '`addComponentType`, `addField`, `addComponent`, and `removeComponent` set the live values of a running product back to their authored values. Tell the designer before you call one of them.',
 ]
 
+describe('the section Helper files', () => {
+  const section = (topic: string): string => {
+    const match = /^## Helper files\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text(topic))
+    return match?.[1] ?? ''
+  }
+
+  it('says in script-api when to use a helper file, and names the three tools', () => {
+    const body = section('script-api')
+    expect(body).toContain('two or more scripts')
+    expect(body).toContain("`import { overlaps } from './rules.ts'`")
+    expect(body).toContain('no sidecar')
+    for (const name of ['readHelper', 'writeHelper', 'removeHelper']) {
+      expect(body, name).toContain(`\`${name}\``)
+    }
+    expect(body).toContain('and each file that imports it')
+    expect(body).toContain('keep each hand edit')
+  })
+
+  it('has one ts example of a helper file that only exports', () => {
+    const blocks = blocksOf(section('script-api')).filter((block) => block.language === 'ts')
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].text).toMatch(/^export /m)
+    expect(blocks[0].text).not.toMatch(/^import /m)
+  })
+
+  it('says in view-api that a view imports a helper file of the views folder', () => {
+    const body = section('view-api')
+    expect(body).toContain('two or more views')
+    expect(body).toContain("`import { pictureSize } from './picture-rules.ts'`")
+    for (const name of ['readHelper', 'writeHelper', 'removeHelper']) {
+      expect(body, name).toContain(`\`${name}\``)
+    }
+    expect(body).toContain('keep each hand edit')
+  })
+
+  it('comes after the text of the edit tools', () => {
+    for (const topic of ['script-api', 'view-api']) {
+      expect(text(topic).indexOf('## Helper files'), topic).toBeGreaterThan(text(topic).indexOf('`edit'))
+    }
+  })
+})
+
 describe('script-api: live values', () => {
   it('holds the paragraph "Live values"', () => {
     expect(text('script-api')).toContain(LIVE_VALUES)

@@ -200,6 +200,10 @@ interface GuideCase {
   readonly language: 'ts' | 'tsx'
   readonly fixtures: readonly Fixture[]
   /**
+   * The count of leading examples that are helper files. Each one runs through `checkHelper` as `rules.ts`.
+   */
+  readonly helpers?: number
+  /**
    * The name of the script or of the view. Default: `Example`.
    */
   readonly name?: string
@@ -252,6 +256,7 @@ const GUIDES: readonly GuideCase[] = [
     file: 'script-api.md',
     kind: 'script',
     language: 'ts',
+    helpers: 1,
     fixtures: [
       fixtureOf('1', [['count', 'number']]),
       fixtureOf('3', [
@@ -323,18 +328,28 @@ afterAll(async () => {
 
 describe.each(GUIDES)(
   'the $language examples of guide/$file ($kind $name)',
-  ({ file, kind, language, fixtures, section, toolkit, name = 'Example' }) => {
+  ({ file, kind, language, fixtures, helpers = 0, section, toolkit, name = 'Example' }) => {
     it(
       'give no problem in the real check process',
       async () => {
         const text = sectionOf(await guideText(file), section)
         const examples = blocksOf(text).filter((block) => block.language === language)
-        expect(examples).toHaveLength(fixtures.length)
+        expect(examples).toHaveLength(helpers + fixtures.length)
         for (const [index, example] of examples.entries()) {
-          const { sidecar, definition } = fixtures[index]
+          const folder = join(base, kind === 'view' ? 'views' : 'scripts')
+          if (index < helpers) {
+            const helper = await checker.checkHelper(kind, 'rules.ts', example.text, { folder })
+            expect({ file, line: example.line, problems: helper.problems }).toEqual({
+              file,
+              line: example.line,
+              problems: [],
+            })
+            continue
+          }
+          const { sidecar, definition } = fixtures[index - helpers]
           const full = kind === 'view' ? { ...sidecar, kind: 'react' } : sidecar
           const result = await checker.checkCode(kind, name, example.text, JSON.stringify(full), [definition], {
-            folder: join(base, kind === 'view' ? 'views' : 'scripts'),
+            folder,
             ...(toolkit === true ? { packages: toolkitMap } : {}),
           })
           expect({ file, line: example.line, problems: result.problems }).toEqual({

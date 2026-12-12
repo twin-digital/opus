@@ -22,6 +22,26 @@ The sidecar maps the name of each prop to the ID of a field:
 }
 ```
 
+## Helper files
+
+Put code that two or more scripts use in one helper file. A helper file is a file of the scripts folder that is not the code file or the sidecar of a script. It has no sidecar, no component type, and no stored wish. A script imports it with a relative path, for example `import { overlaps } from './rules.ts'`.
+
+Use `readHelper` to read a helper file. Use `writeHelper` to write it. It checks the helper file and each file that imports it, with the new code. It writes nothing when one check finds a problem. Use `removeHelper` to remove a helper file. It removes nothing while a script or another helper file imports it. Use `writeScript` or `editScript` for the code file of a script. Read a helper file with `readHelper` before you write it, and keep each hand edit that the wish does not change.
+
+This helper file holds a function that two scripts use:
+
+```ts
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export const overlaps = (a: Box, b: Box): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+```
+
 ## The handlers
 
 The default export has one handler for each event that the script uses. A handler is a function with two arguments:
