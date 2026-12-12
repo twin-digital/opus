@@ -187,8 +187,9 @@ const STYLE_GUIDE_SPEC = resolve(import.meta.dirname, '..', 'tests', 'style-guid
  * regular expression literal, and each other text is a pattern with the flags `gi`. A line suffix does not count.
  */
 const selectsStyleGuideSpec = (filter: string) => {
-  const literal = /^\/(.*)\/([gi]*)$/.exec(filter)
-  const pattern = literal ? (literal[1] ?? '') : filter.replace(/(:\d+){1,2}$/, '')
+  const text = /^(.*?):(\d+):?(\d+)?$/.exec(filter)?.[1] ?? filter
+  const literal = /^\/(.*)\/([gi]*)$/.exec(text)
+  const pattern = literal ? (literal[1] ?? '') : text
   try {
     return new RegExp(pattern, literal ? literal[2] : 'gi').test(STYLE_GUIDE_SPEC)
   } catch {
