@@ -19,6 +19,8 @@ import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
 import { useProblems } from './tools/problem-sources.js'
+import { failedRunMessage, useRunProblems, withRunFailure } from './tools/run-problems.js'
+import { NO_PORT } from './tools/script-fault.js'
 import { useViewProblems } from './tools/view-problems.js'
 import type { ViewFailures } from './view-failures.js'
 import { WishTool } from './tools/WishTool.js'
@@ -98,7 +100,7 @@ const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: Bel
  */
 const HANDLE_WIDTH = 8
 
-interface ContentProps extends Omit<BelowProps, 'stage'> {
+interface ContentProps extends BelowProps {
   productViews: ProductViews | undefined
   layout: PageLayout
   onLayout: (change: Partial<Omit<PageLayout, 'version'>>) => void
@@ -136,6 +138,7 @@ const useMeasuredWidth = (ref: RefObject<HTMLElement | null>, active: boolean): 
 const Content = ({
   port,
   input,
+  stage,
   productViews,
   selection,
   onSelection,
@@ -146,7 +149,6 @@ const Content = ({
 }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
-  const stage = useStageLink('play', constructs?.constructs.play)
   const wide = useWideLayout()
   const main = useRef<HTMLElement>(null)
   const mainWidth = useMeasuredWidth(main, hasRun && wide)
@@ -256,6 +258,7 @@ const Content = ({
 interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
+  stage: StageState
   selection: readonly string[]
   productViews: ProductViews | undefined
   viewFailures: ViewFailures | undefined
@@ -321,6 +324,7 @@ const useMeasuredHeight = (ref: RefObject<HTMLElement | null>, active: boolean):
 const BottomDock = ({
   port,
   input,
+  stage,
   selection,
   productViews,
   viewFailures,
@@ -335,10 +339,13 @@ const BottomDock = ({
   const hasAgent = usePart(port, 'agent') !== undefined
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
   const viewRows = useViewProblems(port, productViews, viewFailures)
-  const problems = useProblems(
+  const runRows = useRunProblems(port, stage)
+  const failure = failedRunMessage((usePart(port, 'constructs') as ConstructList | undefined)?.constructs.play)
+  const joined = useProblems(
     port,
-    useMemo(() => [viewRows], [viewRows]),
+    useMemo(() => [viewRows, runRows], [viewRows, runRows]),
   )
+  const problems = useMemo(() => withRunFailure(joined, failure), [joined, failure])
   const [tab, setTab] = useState('wishes')
   const tabs: DockTab[] = [
     ...(hasAgent ?
@@ -396,6 +403,8 @@ const BottomDock = ({
  */
 export const Page = ({ port, input, views, productViews, viewFailures }: PageProps) => {
   const [layout, setLayout] = usePageLayout()
+  const constructs = usePart(port ?? NO_PORT, 'constructs') as ConstructList | undefined
+  const stage = useStageLink('play', constructs?.constructs.play)
 
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
@@ -429,6 +438,7 @@ export const Page = ({ port, input, views, productViews, viewFailures }: PagePro
         <Content
           port={port}
           input={input}
+          stage={stage}
           productViews={productViews}
           selection={selection}
           onSelection={setSelection}
@@ -445,6 +455,7 @@ export const Page = ({ port, input, views, productViews, viewFailures }: PagePro
         <BottomDock
           port={port}
           input={input}
+          stage={stage}
           selection={selection}
           productViews={productViews}
           viewFailures={viewFailures}

@@ -955,9 +955,10 @@ describe('Page', () => {
   })
 
   describe('with the part constructs', () => {
-    const constructsHub = (): Hub => {
+    const constructsHub = (withProblems = false): Hub => {
       const hub = createHub({
         subsystems: [
+          ...(withProblems ? [createProblems()] : []),
           createStore({ model: { definitions: [definition], entities: state.entities } }),
           createStore({
             id: 'product',
@@ -1095,6 +1096,115 @@ describe('Page', () => {
           ;(items[0] as HTMLElement).click()
         })
         expect(container.querySelector('fieldset [data-slot="title"]')?.textContent).toBe('Script error')
+      })
+
+      describe('the rows of the run', () => {
+        const runningHub = async () => {
+          appliedSeq = 0
+          const hub = constructsHub(true)
+          const output = hub.attach({ id: 'screen', kind: 'output' })
+          const input = hub.attach({ id: 'screen-input', kind: 'input' })
+          const manager = hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+          draw({ port: output, input, views })
+          await act(async () => {
+            await input.submit(constructInputs.start('play'))
+            await manager.submit(
+              constructInputs.report({
+                construct: 'play',
+                status: 'running',
+                link: 'ws://127.0.0.1:4000/link',
+                time: 'paused',
+              }),
+            )
+          })
+          await settle()
+          return { manager }
+        }
+        const welcome = (state: Record<string, unknown>) => {
+          act(() => {
+            FakeSocket.instances[0].emit(
+              'message',
+              JSON.stringify({ t: 'welcome', protocol: 2, status: 'running', seq: 0, state }),
+            )
+          })
+          return settle()
+        }
+        let appliedSeq = 0
+        const apply = (parts: Record<string, unknown>) => {
+          appliedSeq += 1
+          act(() => {
+            FakeSocket.instances[0].emit(
+              'message',
+              JSON.stringify({
+                t: 'applied',
+                input: { seq: appliedSeq, source: 'x', type: 'update/x', payload: {} },
+                parts,
+                patches: {},
+              }),
+            )
+          })
+          return settle()
+        }
+        const problemsTab = () =>
+          Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Dock"] [role="tab"]'))[0]
+        const panelText = () => container.querySelector('tbody')?.textContent ?? ''
+        const fault = () => colorFault({ entity: SAMPLE_ENTITY, component: cid(SAMPLE_ENTITY, COUNTER_TYPE), line: 4 })
+
+        it('opens one stage link, with the run rows added', async () => {
+          await runningHub()
+          await welcome({ update: updatePart(fault()) })
+          expect(FakeSocket.instances).toHaveLength(1)
+        })
+
+        it('shows the row of a fault in the panel and in the count of the tab, and the row leaves with the fault', async () => {
+          await runningHub()
+          expect(problemsTab().textContent).toBe('Problems0 errors0 warnings')
+          await welcome({ update: updatePart(fault()) })
+          expect(problemsTab().textContent).toBe('Problems1 error0 warnings')
+          expect(panelText()).toContain('The script Color failed at the event time/advance: boom')
+          expect(panelText()).toContain('Color.ts')
+          expect(panelText()).toContain(`Entity ${SAMPLE_ENTITY.slice(0, 10)} · Counter`)
+          await apply({ update: updatePart(null) })
+          expect(problemsTab().textContent).toBe('Problems0 errors0 warnings')
+        })
+
+        it('shows the row of a wait as a warning', async () => {
+          await runningHub()
+          await welcome({
+            update: updatePart(null, {
+              waiting: [{ script: 'Wait', componentType: COUNTER_TYPE, missing: [{ prop: 'speed', field: 'f_gone' }] }],
+            }),
+          })
+          expect(problemsTab().textContent).toBe('Problems0 errors1 warning')
+          expect(panelText()).toContain('Wait.script.json')
+        })
+
+        it('shows the row of a failed task', async () => {
+          await runningHub()
+          await welcome({
+            tasks: {
+              [cid(SAMPLE_ENTITY, COUNTER_TYPE)]: {
+                status: 'failed',
+                entity: SAMPLE_ENTITY,
+                script: 'Job',
+                error: 'The task failed on purpose.',
+              },
+            },
+          })
+          expect(problemsTab().textContent).toBe('Problems1 error0 warnings')
+          expect(panelText()).toContain('The task of the script Job failed: The task failed on purpose.')
+        })
+
+        it('shows the row of the run state Failed, and the row leaves when the run state changes', async () => {
+          const { manager } = await runningHub()
+          await act(async () => {
+            await manager.submit(
+              constructInputs.report({ construct: 'play', status: 'failed', message: 'The product cannot start.' }),
+            )
+          })
+          expect(problemsTab().textContent).toBe('Problems1 error0 warnings')
+          expect(panelText()).toContain('The product cannot start.')
+        })
       })
 
       it('opens no link with no part constructs, and the panel shows no fault', () => {
