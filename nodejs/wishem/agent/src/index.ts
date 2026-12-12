@@ -5,6 +5,8 @@ export type { ToolServer, ToolServerOptions, WishSession } from './tool-server.j
 export { newWishId } from './wish-id.js'
 export { attachAgent } from './runner/attach.js'
 export type { AgentOptions, AgentRunner } from './runner/attach.js'
+export { wishTimes } from './runner/times.js'
+export type { CallTime, TurnTime, WishTimes } from './runner/times.js'
 export { wishPrompt } from './adapters/prompt.js'
 export { createClaudeAdapter } from './adapters/claude.js'
 export type { ClaudeAdapterOptions } from './adapters/claude.js'

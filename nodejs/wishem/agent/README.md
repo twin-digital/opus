@@ -130,9 +130,24 @@ The subsystem handles one event at a time. For an `agent/wish` it does these ste
 1. It reports `failed` with `The wish ID "<id>" is in use.` when an input of the record has the wish ID as its source. It opens no session.
 2. It opens a wish session of the tool server. For the place `component-type`, it calls `session.storeWish(place, text)` first (see "The start of a wish of a component type"). It gives the adapter the wish, the place, the selection, the turns, the address and the token of the session, and the system prompt file.
 3. It reports each tool event of the adapter. The entry shows the tool names while the wish runs.
-4. It reads the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
+4. It reads `session.calls()` and the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
 
 The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `wishem: agent: wish <id> stopped, <n> changes`, and `wishem: agent: wish <id> failed: <text>`.
+
+### The time record
+
+For each wish that reaches the adapter, the subsystem makes one time record (`WishTimes`, `runner/times.ts`). It keeps `startedAt` and `performance.now()` before `adapter.run`. It adds one turn row (`{ id, atMs, outputTokens? }`) at the first `turn` event of an ID (at most 2000 rows), and keeps the last `usage` event. After the adapter returns, for a `done`, `stopped`, or `failed` end, and before the session closes, `wishTimes()` makes the record from these and from `session.calls()`. A wish that fails before the adapter, or that a stop ends before the adapter starts, has no record.
+
+The end report carries the totals as `times` (`WishTimeTotals`). A report of a running wish has no `times`. The totals are whole numbers in ms, except the counts:
+
+- `totalMs`: the time from the start of the adapter to its end.
+- `toolMs`: the sum of the durations of the tool calls. Calls can overlap, so this is a sum and can be more than `totalMs`.
+- `checkMs`: the sum of the code check times of the calls.
+- `modelMs`: `totalMs - toolMs`, and not less than 0. It is the time outside tool calls: the model, the Claude command, and the transport.
+- `calls`: the number of call rows plus the dropped rows. `turns`: `usage.turns`, or else the number of turn rows.
+- `apiMs` and `outputTokens`: from the `usage` event when it has them. `outputTokens` else is the sum of the tokens of the turn rows, when a row has them.
+
+After the end line, the subsystem writes `wishem: agent: wish <id> times: total <s> s, model <s> s, tools <s> s, checks <s> s, <n> calls, <n> turns` (seconds with one decimal). Then it calls the option `onTimes(record)` and waits for it. A throw or a rejection gives the line `wishem: agent: the time record of wish <id> was not kept: <message>`, and the wish keeps its status.
 
 ### Limits of a package request
 

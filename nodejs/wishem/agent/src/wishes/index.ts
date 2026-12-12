@@ -19,5 +19,6 @@ export type {
   WishPlace,
   WishReport,
   WishStatus,
+  WishTimeTotals,
   WishTurn,
 } from './wish-list.js'

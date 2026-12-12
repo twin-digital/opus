@@ -34,11 +34,11 @@ Read: design.md "Context", D3, D4, "Interfaces", "Data Model", "Sequence", "Exam
 Files: `agent/src/runner/times.ts` (new), `agent/src/runner/times.test.ts` (new), `agent/src/runner/attach.ts`, `agent/src/runner/attach.test.ts`, `agent/src/wishes/wish-list.ts`, `agent/src/wishes/wish-list.test.ts`, `agent/src/index.ts`, `agent/README.md`
 Interfaces: consumes `AdapterEvent` of Task 1 and `WishSession.calls()` of Task 2; produces `WishTimes`, `WishTimeTotals`, `TurnTime`, `CallTime`, `wishTimes`, `WishEntry.times`, `WishReport.times`, and `AgentOptions.onTimes`.
 
-- [ ] 3.1 Write `times.test.ts`, the new cases of `attach.test.ts`, and the new cases of `wish-list.test.ts` (design.md "Tests and fixtures"). Show the failing run.
-- [ ] 3.2 Add `wishTimes` (D3) and the record in `handleWish`: the start, the turn rows, the last `usage`, `session.calls()` before the close, the end report with `times`, the terminal line after the end line, and `onTimes` with its failure line.
-- [ ] 3.3 Add `times` to `WishEntry`, `WishReport`, `parseWishReport` (the refusal of a form that is not correct), `setEntry`, `reportOf`, `wishKey`, and the `kept` entries (D4).
-- [ ] 3.4 Describe the record, `onTimes`, and the meaning of each total (the model time is the time outside tool calls, `toolMs` is a sum) in `agent/README.md`.
-- [ ] 3.5 Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-agent exec vitest run src/runner src/wishes`, then the full test of `@thrashplay/wishem-agent` in parts of at most 150 s, and its typecheck and lint.
+- [x] 3.1 Write `times.test.ts`, the new cases of `attach.test.ts`, and the new cases of `wish-list.test.ts` (design.md "Tests and fixtures"). Show the failing run.
+- [x] 3.2 Add `wishTimes` (D3) and the record in `handleWish`: the start, the turn rows, the last `usage`, `session.calls()` before the close, the end report with `times`, the terminal line after the end line, and `onTimes` with its failure line.
+- [x] 3.3 Add `times` to `WishEntry`, `WishReport`, `parseWishReport` (the refusal of a form that is not correct), `setEntry`, `reportOf`, `wishKey`, and the `kept` entries (D4).
+- [x] 3.4 Describe the record, `onTimes`, and the meaning of each total (the model time is the time outside tool calls, `toolMs` is a sum) in `agent/README.md`.
+- [x] 3.5 Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-agent exec vitest run src/runner src/wishes`, then the full test of `@thrashplay/wishem-agent` in parts of at most 150 s, and its typecheck and lint.
 
 ## Task 4: The workbench keeps the time record files
 
