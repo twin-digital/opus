@@ -501,7 +501,7 @@ export const ProductPanelSpecimens = () => (
       />
     </Specimen>
     <Specimen label='Field row, asset, long name'>
-      <div className='w-48 max-w-full'>
+      <div className='w-96 max-w-full'>
         <FieldRow
           field={assetField}
           value={RING_ASSET}
