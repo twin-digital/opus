@@ -1,4 +1,4 @@
-import { assetFilesProblems } from '@thrashplay/wishem-core'
+import { isAssetFilePath } from '@thrashplay/wishem-core'
 import type { AssetFilesPart, Id, Model } from '@thrashplay/wishem-core'
 import type { AssetFileEntry, ModelBytes } from './model-bytes.js'
 
@@ -135,12 +135,16 @@ export const toAssetFileMap = (entries: readonly AssetFileEntry[]): string =>
   `${JSON.stringify({ files: entries.map(({ path, asset, component, field }) => ({ path, asset, component, field })) }, null, 2)}\n`
 
 const isString = (value: unknown): value is string => typeof value === 'string'
-const SAFE_PATH = /^assets\/[^./\\][^/\\]*$/
 
 /**
- * The entries of a map that name a `bytes` value of `values`. Gives `undefined` when the text is not a map.
+ * The entries of a map that name a `bytes` value of `values`. Leaves out an entry with a path that is not
+ * `assets/<name>` and calls `onRefused` with its path. Gives `undefined` when the text is not a map.
  */
-export const parseAssetFileMap = (text: string, values: readonly AssetValue[]): AssetFileEntry[] | undefined => {
+export const parseAssetFileMap = (
+  text: string,
+  values: readonly AssetValue[],
+  onRefused?: (path: string) => void,
+): AssetFileEntry[] | undefined => {
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
@@ -158,8 +162,12 @@ export const parseAssetFileMap = (text: string, values: readonly AssetValue[]): 
       string,
       unknown
     >
-    if (!isString(path) || !isString(asset) || !isString(component) || !isString(field) || !SAFE_PATH.test(path)) {
+    if (!isString(path) || !isString(asset) || !isString(component) || !isString(field)) {
       return undefined
+    }
+    if (!isAssetFilePath(path)) {
+      onRefused?.(path)
+      continue
     }
     if (known.has(valueKey(asset, component, field))) {
       entries.push({ path, asset, component, field })
@@ -326,13 +334,13 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
 }
 
 /**
- * The paths of each asset of the entries, each path one time, in the order of the entries. Leaves out a path that a part
- * of the asset files refuses.
+ * The paths of each asset of the entries, each path one time, in the order of the entries. Leaves out a path that is not
+ * `assets/<name>`.
  */
 export const groupPaths = (entries: readonly AssetFileEntry[]): AssetFilesPart => {
   const groups = new Map<Id, Set<string>>()
   for (const { asset, path } of entries) {
-    if (assetFilesProblems({ [asset]: [path] }).length === 0) {
+    if (isAssetFilePath(path)) {
       groups.set(asset, (groups.get(asset) ?? new Set()).add(path))
     }
   }

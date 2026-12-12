@@ -179,6 +179,10 @@ test.describe('the bytes of the workbench page', () => {
     context,
   }) => {
     test.setTimeout(190_000)
+    // The dev server loads one module for each file, so the default buffer of 250 entries can fill.
+    await context.addInitScript(() => {
+      performance.setResourceTimingBufferSize(5000)
+    })
     await withPlay(async () => {
       const first = await context.newPage()
       const start = await requestCount()
