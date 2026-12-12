@@ -324,4 +324,94 @@ describe('EntityList', () => {
       expect(container.querySelector('[role=alert]')?.textContent).toBe('The entity is not created. The ID is in use.')
     })
   })
+
+  describe('the filter', () => {
+    const many: EntityListItem[] = Array.from({ length: 30 }, (_, index) => ({
+      id: `e_${String(index).padStart(8, '0')}-aaaa`,
+      name: [3, 11, 20].includes(index) ? `Coin ${index}` : `Door ${index}`,
+      shortId: `e_${String(index).padStart(8, '0')}`,
+      enabled: true,
+    }))
+    const box = () => container.querySelector<HTMLInputElement>('input[type=search]')
+    const type = (text: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        setter?.call(box(), text)
+        box()?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    const names = () => buttons().map((button) => button.querySelector('[data-entity-name]')?.textContent)
+    const count = () => container.querySelector('nav > div > span:nth-child(2)')?.textContent
+    const status = () => container.querySelector('[role=status]')?.textContent
+
+    it('shows a box named Filter entities below the title row', () => {
+      draw({ items: many })
+      expect(box()?.getAttribute('aria-label')).toBe('Filter entities')
+      expect(count()).toBe('30')
+      expect(status()).toBe('')
+    })
+
+    it('shows the matched rows, the count, and the status', () => {
+      draw({ items: many })
+      type('coin')
+      expect(names()).toEqual(['Coin 3', 'Coin 11', 'Coin 20'])
+      expect(count()).toBe('3 of 30')
+      expect(status()).toBe('3 of 30 entities shown')
+    })
+
+    it('uses the terms of an item when it has them', () => {
+      draw({ items: [{ ...many[0], terms: ['Hidden word'] }, many[1]] })
+      type('hidden')
+      expect(names()).toEqual(['Door 0'])
+    })
+
+    it('shows a message and no list when no row matches', () => {
+      draw({ items: many })
+      type('zzz')
+      expect(container.querySelector('ul')).toBeNull()
+      expect(container.textContent).toContain('No entity matches the filter.')
+      expect(count()).toBe('0 of 30')
+    })
+
+    it('clears the text and shows each row again', () => {
+      draw({ items: many })
+      type('coin')
+      const clear = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Clear filter')
+      act(() => {
+        clear?.click()
+      })
+      expect(buttons()).toHaveLength(30)
+      expect(count()).toBe('30')
+      expect(document.activeElement).toBe(box())
+    })
+
+    it('has no box with no item', () => {
+      draw({ items: [] })
+      expect(box()).toBeNull()
+    })
+
+    it('keeps aria-current of a selected row that is hidden, then shown again', () => {
+      draw({ items: many, selected: many[3].id })
+      type('door')
+      expect(buttons().some((button) => button.getAttribute('aria-current') === 'true')).toBe(false)
+      type('')
+      expect(buttons().filter((button) => button.getAttribute('aria-current') === 'true')).toHaveLength(1)
+    })
+
+    it('follows the items: a new match shows and the count changes', () => {
+      draw({ items: many.slice(0, 21) })
+      type('coin')
+      expect(count()).toBe('3 of 21')
+      draw({ items: [...many.slice(0, 21), { ...many[21], name: 'Coin 21' }] })
+      expect(names()).toHaveLength(4)
+      expect(count()).toBe('4 of 22')
+    })
+
+    it('starts with initialFilter and gives the box to filterRef', () => {
+      const ref = { current: null as HTMLInputElement | null }
+      draw({ items: many, initialFilter: 'coin', filterRef: ref })
+      expect(box()?.value).toBe('coin')
+      expect(ref.current).toBe(box())
+    })
+  })
 })

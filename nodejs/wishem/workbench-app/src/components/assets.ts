@@ -9,6 +9,7 @@ import {
   type ImageItem,
   type Model,
 } from '@thrashplay/wishem-core'
+import { componentLabels } from './list-filter.js'
 import { fileStem, nameOf, shortId, typeLabels } from './entity-name.js'
 
 /**
@@ -26,6 +27,10 @@ export interface AssetItem {
    * The hash of the first image of the asset.
    */
   hash?: string
+  /**
+   * The texts that the filter looks in. Default: the label and the ID.
+   */
+  terms?: readonly string[]
 }
 
 /**
@@ -172,13 +177,29 @@ export const assetItems = (model: Model, files?: AssetFilesPart): AssetItem[] =>
   const uses = assetUses(model)
   return model.assets.map((asset) => {
     const hash = assetImageHash(asset, model.definitions)
+    const paths = pathsOf(files, asset.id)
     return {
       id: asset.id,
-      label: assetLabel(asset, model.definitions, pathsOf(files, asset.id)),
+      label: assetLabel(asset, model.definitions, paths),
       shortId: shortId(asset.id),
       enabled: asset.enabled,
       uses: uses.get(asset.id) ?? 0,
+      terms: assetTerms(asset, model.definitions, paths),
       ...(hash === undefined ? {} : { hash }),
     }
   })
 }
+
+/**
+ * The label of the asset, the label of each of its component types, its ID, and the file name of each path.
+ */
+export const assetTerms = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+  paths?: readonly string[],
+): readonly string[] => [
+  assetLabel(asset, definitions, paths),
+  ...componentLabels(asset, definitions),
+  asset.id,
+  ...(paths ?? []).map((path) => path.slice(path.lastIndexOf('/') + 1)),
+]

@@ -23,6 +23,7 @@ import { assetListView } from './asset-list-field.js'
 import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
+import { entityTerms } from './list-filter.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
@@ -186,6 +187,7 @@ export const ProductPanel = ({
 }: ProductPanelProps) => {
   const runMode = source === 'product' ? run : undefined
   const root = useRef<HTMLDivElement>(null)
+  const filterRef = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
   const busy = useRef(false)
   const [check, setCheck] = useState<{ entity: Id; target: Id }>()
@@ -199,6 +201,7 @@ export const ProductPanel = ({
     id: entity.id,
     name: entityName(entity, model.definitions),
     shortId: shortId(entity.id),
+    terms: entityTerms(entity, model.definitions),
     enabled: entity.enabled,
     scriptError: fault?.entity === entity.id,
     scriptWaits: entity.components.some((component) => waitTexts.has(component.type)),
@@ -381,7 +384,24 @@ export const ProductPanel = ({
   const componentCheck = componentCheckTarget !== undefined ? checkOf(componentCheckTarget) : undefined
 
   return (
-    <div ref={root} className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'>
+    <div
+      ref={root}
+      className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'
+      onKeyDown={(event) => {
+        const input = filterRef.current
+        if (
+          event.key.toLowerCase() === 'f' &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          input
+        ) {
+          event.preventDefault()
+          input.focus()
+          input.select()
+        }
+      }}
+    >
       {source === 'workbench' && (
         <div className='border-b border-line px-4 py-3 md:col-span-2'>
           <WorkbenchModelCallout />
@@ -408,6 +428,8 @@ export const ProductPanel = ({
           </Field>
         </div>
         <EntityList
+          key={source}
+          filterRef={filterRef}
           items={items}
           selected={entity?.id}
           onSelect={onSelect}
