@@ -192,7 +192,7 @@ let checkedMilestone
 // The text that a refusal by the resource log gets.
 const RESOURCE_REASON = /anon memory|memory pressure|log is \d+ min old|resource log/
 const CAPACITY_HINT =
-  '\nRun `node nodejs/wishem/docs/flow-scripts/capacity.mjs` and read the line AGENT START. Start the agent only when that line says yes.'
+  '\nRun `node nodejs/wishem/docs/flow-scripts/capacity.mjs` and read the line AGENT START. Start the agent only when that line says yes. That line does not check the free disk of /tmp; dispatch-check.mjs does.'
 
 /** The dispatch check. Returns `{ refused }` with the reason that the dispatch is refused, or `{ line }` with the answer of the check. */
 const dispatchCheck = async (call, role, models, input = {}) => {
