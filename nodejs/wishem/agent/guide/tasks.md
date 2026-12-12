@@ -175,7 +175,7 @@ Send a key only to the service that needs it. Wishem guards against a key that l
 - An error, a progress message, and a line of the terminal show `[secret <name>]` in place of a key.
 - The guard checks each key that the task process got since its start, also a key of a different task.
 
-The guard finds the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form. Base64, a split, or a change of case passes the guard. Do not change the form of a key and then return it, store it, or show it.
+The guard finds the exact text of a key, its URL-encoded text, its JSON-escaped text, and its inspect text (the text that `console.log` of an object shows). It finds no other form. Base64, a split, or a change of case passes the guard. Do not change the form of a key and then return it, store it, or show it.
 
 The record, the joined state, and the files of the project hold no value of a key.
 

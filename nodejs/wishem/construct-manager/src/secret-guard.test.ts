@@ -1,8 +1,11 @@
+import { inspect } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { createSecretGuard } from './secret-guard.js'
 
 const ENCODED = 'fake-key/5f2c+9b='
 const ESCAPED = 'fake-"key"\\9b03'
+const QUOTES = `fake-'key"5f2c\`9b`
+const BACKSLASH = 'fake-"key\\5f2c'
 
 describe('the secret guard', () => {
   describe('found and mask', () => {
@@ -190,6 +193,46 @@ describe('the secret guard', () => {
       guard.add({ empty: '' })
       expect(guard.mask('text')).toBe('text')
       expect(guard.found('text')).toBeUndefined()
+    })
+  })
+
+  describe('the inspect form', () => {
+    const guardOf = (value: string) => {
+      const guard = createSecretGuard()
+      guard.add({ 'fake-image': value })
+      const form = inspect(value).slice(1, -1)
+      expect(form).not.toBe(value)
+      expect(form).not.toBe(JSON.stringify(value).slice(1, -1))
+      return { guard, form }
+    }
+
+    it('finds and masks the inspect form of a value with three quote characters', () => {
+      const { guard } = guardOf(QUOTES)
+      const text = inspect({ key: QUOTES })
+      expect(guard.found(text)).toBe('fake-image')
+      expect(guard.mask(text)).toBe("{ key: '[secret fake-image]' }")
+    })
+
+    it('finds and masks the inspect form of a value with a double quote and a backslash', () => {
+      const { guard } = guardOf(BACKSLASH)
+      const text = inspect({ key: BACKSLASH })
+      expect(guard.found(text)).toBe('fake-image')
+      expect(guard.mask(text)).toBe("{ key: '[secret fake-image]' }")
+    })
+
+    it('finds the inspect form in a key and a string of a result', () => {
+      for (const value of [QUOTES, BACKSLASH]) {
+        const { guard, form } = guardOf(value)
+        expect(guard.resultHolds({ note: inspect({ key: value }) })).toBe('fake-image')
+        expect(guard.resultHolds({ [form]: 1 })).toBe('fake-image')
+      }
+    })
+
+    it('finds the inspect form in bytes', () => {
+      for (const value of [QUOTES, BACKSLASH]) {
+        const { guard } = guardOf(value)
+        expect(guard.bytesHold(Buffer.from(inspect([value])))).toBe('fake-image')
+      }
     })
   })
 })

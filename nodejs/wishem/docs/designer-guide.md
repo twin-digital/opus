@@ -534,7 +534,7 @@ Wishem guards against a key that leaves a task by accident:
 - An error, a progress message, and a line of the terminal show `[secret <name>]` in place of a key.
 - The guard checks each key that the task process got since its start. Thus it also finds a key of a different task, and an old key after `Replace`.
 
-The guard finds the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form. For example, a key in upper case or in base64 passes.
+The guard finds the exact text of a key, its URL-encoded text, its JSON-escaped text, and its inspect text (the text that `console.log` of an object shows). It finds no other form. For example, a key in upper case or in base64 passes.
 
 The guard does not stop code that is written to send a key away:
 

@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { inspect } from 'node:util'
 import { SECRET_MISSING, type TaskOutcome } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
 import { processesOf, untilNone } from './script-host/host-test-support.js'
@@ -109,6 +110,8 @@ describe('the run message of a task process and the secrets', () => {
 const KEY = 'fake-key-5f2c'
 const NEXT_KEY = 'fake-key-7a91'
 const SLASH_KEY = 'fake-key/5f2c+9b='
+const QUOTES_KEY = `fake-'key"5f2c\`9b`
+const BACKSLASH_KEY = 'fake-"key\\5f2c'
 
 const refusal = (name: string): string =>
   `The task result holds the value of the secret "${name}". The result is refused.`
@@ -326,6 +329,25 @@ describe('the secret guard of a task process', () => {
         expect(await run('late-error')).toEqual({ result: {} })
         await lineOf('the script Keyed has an asynchronous error: late [secret fake-image]')
         expect(lines.join('\n')).not.toContain(KEY)
+      },
+      TEST_MS,
+    )
+  })
+
+  describe('the inspect form (L)', () => {
+    it.each([
+      ['masks a logged value with three quote characters', QUOTES_KEY],
+      ['masks a logged value with a double quote and a backslash', BACKSLASH_KEY],
+    ])(
+      '%s',
+      async (_name, value) => {
+        const { run, lines, lineOf, current } = setup()
+        current.value = value
+        await run('log-object')
+        await lineOf("{ key: '[secret fake-image]' }")
+        const text = lines.join('\n')
+        expect(text).not.toContain(value)
+        expect(text).not.toContain(inspect(value).slice(1, -1))
       },
       TEST_MS,
     )

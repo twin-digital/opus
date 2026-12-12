@@ -1,3 +1,5 @@
+import { inspect } from 'node:util'
+
 interface Entry {
   name: string
   forms: readonly string[]
@@ -42,11 +44,16 @@ const urlFormsOf = (value: string): string[] => {
 }
 
 /**
- * The value, its URL-encoded form, and its JSON-escaped form, with no copy of a form.
+ * The value, its URL-encoded form, its JSON-escaped form, and its inspect form (the text of `util.inspect` with no
+ * quote character at each end), with no copy of a form.
  */
 const formsOf = (value: string): string[] => {
   const forms = [value]
-  for (const form of [...urlFormsOf(value), JSON.stringify(value).slice(1, -1)]) {
+  for (const form of [
+    ...urlFormsOf(value),
+    JSON.stringify(value).slice(1, -1),
+    inspect(value, { maxStringLength: Infinity }).slice(1, -1),
+  ]) {
     if (!forms.includes(form)) {
       forms.push(form)
     }
@@ -63,7 +70,7 @@ const isPlain = (value: object): boolean => {
 
 /**
  * Makes the guard of one task process. The guard keeps one entry for each value, with the name that comes first in the
- * sorted order of the names. For each value it also checks the URL-encoded form and the JSON-escaped form. A hit on a
+ * sorted order of the names. For each value it also checks the URL-encoded form, the JSON-escaped form, and the inspect form. A hit on a
  * form names the secret of the value.
  */
 export const createSecretGuard = (): SecretGuard => {

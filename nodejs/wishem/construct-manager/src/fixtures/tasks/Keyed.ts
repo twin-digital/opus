@@ -85,6 +85,10 @@ export default {
     }, 10)
     return new Promise((resolve) => setTimeout(() => resolve({}), 100))
   },
+  'log-object': (_props: Props, context: TaskContext) => {
+    console.log({ key: secretOf(context) })
+    return {}
+  },
   put: async (_props: Props, context: TaskContext) => {
     try {
       await context.bytes.put(new TextEncoder().encode(secretOf(context)), 'text/plain')
