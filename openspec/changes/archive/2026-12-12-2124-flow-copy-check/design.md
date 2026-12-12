@@ -59,7 +59,7 @@ Each copy has `mtimeMs`: the time of its `land.mjs`, else of its `after-merge.mj
 
 `<role> <state> <time> <path>`, with `<time>` as `YYYY-MM-DDTHH:MMZ`. Then one summary line: `flow-copies: <n> copies: flow-main <current|old|unknown|missing>; <k> kept; <m> other (<j> old)`. `<j>` counts the `other` copies with the state `old`.
 
-The command: `node flow-copies.mjs [--line]`. It calls `requireStateDir('flow-copies')` (exit 1 with one line when the state folder is not there). With no option, it prints the lines of `listCopies`, exit 0. With `--line`, it prints the line of D4, exit 0. Another argument gives the usage line `usage: node flow-copies.mjs [--line]` and exit 2.
+The command: `node flow-copies.mjs [--line | --all]`. It calls `requireStateDir('flow-copies')` (exit 1 with one line when the state folder is not there). With no option, it prints at most 10 lines of `listCopies`: the `flow-main` line, the copies that are not `current` first, `... <n> more: node <path>/flow-copies.mjs --all`, and the summary, exit 0. With `--all`, it prints one line for each copy, exit 0. With `--line`, it prints the line of D4, exit 0. Another argument gives the usage line `usage: node flow-copies.mjs [--line | --all]` and exit 2.
 
 ### D4: The line of the resume block
 
@@ -69,13 +69,13 @@ The command: `node flow-copies.mjs [--line]`. It calls `requireStateDir('flow-co
 
 - `<state text>`: `current`, `DIFFERS from origin/main: refresh it with node <STATE_DIR>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs`, or `unknown: <error>`.
 - With no `flow-main`, or on each other fault, it throws.
-- `leadExtra()` stays synchronous (the resume hook calls it with no `await`). It gets the line from a child process: `execFileSync(process.execPath, [<STATE_DIR>/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs, '--line'], { encoding: 'utf8', timeout: 15000 })`. `lead-resume-extra.mjs` imports no new module, so the copy of this file in `<state>/tools/` needs no other file. On a fault of the child (no file, exit code not 0, time limit) it adds `(flow scripts: not read: <first line of the message>)`. It adds the line after the mail line and before the due items.
+- `leadExtra()` stays synchronous (the resume hook calls it with no `await`). It gets the line from a child process: `execFileSync(process.execPath, [<STATE_DIR>/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs, '--line'], { encoding: 'utf8', timeout: 30000 })`. `lead-resume-extra.mjs` imports no new module, so the copy of this file in `<state>/tools/` needs no other file. On a fault of the child (no file, exit code not 0, time limit) it adds `(flow scripts: not read: <first line of the message>)`. It adds the line after the mail line and before the due items.
 
 ### D5: The documents and the guard test
 
-- `flow/lead-card.md`, section "The merge": a first item says that each flow script runs from `<state>/flow-main/nodejs/wishem/docs/flow-scripts/` only, that the line `FLOW SCRIPTS` of the resume block gives the real path, that a script of another copy does not run, and that after `NOT run: copy of the flow scripts`, the lead runs `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs` and then the same command again.
+- `flow/lead-card.md`, section "The merge": a first item says that each flow script runs from `<state>/flow-main/nodejs/wishem/docs/flow-scripts/` only, that the line `FLOW SCRIPTS` of the resume block gives the real path, the rule "Do not run a script from another copy", and that after `NOT run: copy of the flow scripts`, the lead runs `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs` and then the same command again.
 - `flow/scripts.md`: entries for `copy-check.mjs` and `flow-copies.mjs`; the refusal in the entries of `land.mjs` and `after-merge.mjs`; the line `FLOW SCRIPTS` in the entry of `lead-resume-extra.mjs`.
-- `flow/starting-the-lead.md`, step "Make the copy": the command of D6 replaces the shell function (the text says that, with no `flow-main`, the lead runs the script from the files of `origin/main` in a worktree); `land.mjs` and `after-merge.mjs` refuse to run from a copy that differs from `origin/main`, so refresh after each merge that changes `nodejs/wishem/docs/flow-scripts/`; run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs` and read each `other` line.
+- `flow/starting-the-lead.md`, step "Make the copy": the command of D6 replaces the shell function (the text says that, with no `flow-main`, the lead runs the script from the files of `origin/main` in a worktree); `land.mjs` and `after-merge.mjs` refuse to run from a copy that differs from `origin/main`, so refresh after each merge that changes `nodejs/wishem/docs/flow-scripts/`; run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs` and read its at most 10 lines.
 - The guard test in `lead-card.test.mjs`: the section "The merge" of the card holds `<state>/flow-main/nodejs/wishem/docs/flow-scripts/` and `NOT run: copy of the flow scripts`, and `flow/scripts.md` names `copy-check.mjs`, `flow-copies.mjs`, and `refresh-flow-main.mjs`; `starting-the-lead.md` holds `refresh-flow-main.mjs` and `flow-copies.mjs`.
 
 ### D6: refresh-flow-main.mjs refreshes flow-main
@@ -85,10 +85,10 @@ The command: `node flow-copies.mjs [--line]`. It calls `requireStateDir('flow-co
 1. Make `<state>/flow-main-<UTC time>` (the name format of the shell function: `YYYYMMDDTHHMMSS`, 9 digits of nanoseconds, `Z`).
 2. `git fetch -q origin main`, then `git archive origin/main nodejs/wishem/docs/flow-scripts nodejs/wishem/docs/flow/agents`, extracted into the new folder.
 3. Run `node <new>/nodejs/wishem/docs/flow-scripts/agents.mjs` (exit 0 needed).
-4. Make the link `<state>/flow-main.tmp` to the new folder, then `rename` it over `<state>/flow-main` (atomic).
-5. Remove each `flow-main-*` folder except the new target, the previous target, and the 3 newest folders older than the new one. Remove the tar file.
+4. Make the link `<state>/<new folder name>.tmp` to the new folder, then `rename` it over `<state>/flow-main` (atomic).
+5. Remove each real folder whose name is `flow-main-<UTC stamp as step 1 makes it>` and sorts below the new name, except the previous target and the 3 newest of them. It never removes another name (for example `flow-main-backup`), a link, a file, or a folder that sorts above the new name. Remove the tar file.
 
-On success it prints `refresh-flow-main: flow-main -> <new folder name> (removed <n>)` and exits 0. On a fault in steps 1 to 4 it removes the new folder and `flow-main.tmp`, leaves `flow-main` as it was, prints `refresh-flow-main: FAILED: <first line>; flow-main is not changed`, and exits 1. A running copy of the script (the old `flow-main` target) keeps working, because the previous target stays. The script exports `refreshFlowMain({ stateDir, cwd })` that returns `{ output, code }`.
+On success it prints `refresh-flow-main: flow-main -> <new folder name> (removed <n>)` and exits 0. On a fault in steps 1 to 4 it removes the new folder and `<new folder name>.tmp`, leaves `flow-main` as it was, prints `refresh-flow-main: FAILED: <first line>; flow-main is not changed`, and exits 1. A running copy of the script (the old `flow-main` target) keeps working, because the previous target stays. The script exports `refreshFlowMain({ stateDir, cwd })` that returns `{ output, code }`.
 
 ## Interfaces
 
@@ -129,11 +129,11 @@ export const refreshFlowMain: (options?: { stateDir?: string; cwd?: string }) =>
 
 ## Examples
 
-From `/workspace/opus` on 2026-12-12, with the old copy of the incident:
+From `/workspace/opus`, with a copy that has the check and was made before a later flow merge (a copy made before this change has no check and merges; the refresh step gives the lead a checked copy):
 
 ```text
-$ node /workspace/.agent/wishem/main/tree/nodejs/wishem/docs/flow-scripts.old-20261207/land.mjs 2200 --issue 2124
-LAND 2200 NOT run: copy of the flow scripts at /workspace/.agent/wishem/main/tree/nodejs/wishem/docs/flow-scripts.old-20261207 differs from origin/main: 141 files differ (after-merge.mjs, agent-return.mjs, board.mjs, ...); run node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs and then run the scripts from /workspace/.agent/wishem/flow-main
+$ node /workspace/.agent/wishem/flow-main-20261211T133703886416587Z/nodejs/wishem/docs/flow-scripts/land.mjs 2200 --issue 2124
+LAND 2200 NOT run: copy of the flow scripts at /workspace/.agent/wishem/flow-main-20261211T133703886416587Z/nodejs/wishem/docs/flow-scripts differs from origin/main: 4 files differ (after-merge.mjs, copy-check.mjs, land.mjs, ...); run node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs and then run the scripts from /workspace/.agent/wishem/flow-main
 $ echo $?
 1
 $ node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/copy-check.mjs
@@ -165,22 +165,22 @@ The CLI of `copy-check.mjs` prints `copy-check: current <dir>` (exit 0), `copy-c
 | No `flow-main`                                               | The resume block has `(flow scripts: not read: ...)`; `flow-copies.mjs` shows `flow-main missing` | Run the refresh                                         |
 | Two lands at the same time                                   | Each checks on its own; the check writes nothing                                                  | None needed                                             |
 
-Each new operation reads only and is idempotent.
+`copy-check.mjs` and `flow-copies.mjs` read only and are idempotent. `refresh-flow-main.mjs` writes a new folder and moves the link; run one refresh at a time.
 
 ## Risks / Trade-offs
 
 - [Each merge of a flow change stops the next land until a refresh] → The refusal line names the command `refresh-flow-main.mjs`. The lead card says to run it and run again. About 1 merge in 5 changes the flow scripts.
 - [The local `origin/main` can be older than GitHub] → The check passes a copy that is the same as the local ref. The resume hook and the refresh fetch, so the ref is new at each resume.
-- [The resume line walks the state folder at each resume] → It does not check the `other` copies, and the walk stops at depth 7 and takes 0.8 s warm and 3.7 s cold (123 copy folders on 2026-12-12). The child process of `leadExtra` has a time limit of 15 s; a fault gives the `(flow scripts: not read:` line.
+- [The resume line walks the state folder at each resume] → It does not check the `other` copies, and the walk stops at depth 7 and takes 1.6 s warm and 10.8 s cold under load (122 copy folders on 2026-12-12). The child process of `leadExtra` has a time limit of 30 s; a fault gives the `(flow scripts: not read:` line.
 - [The tools copy of `lead-resume-extra.mjs` and the copies of the card do not follow the repository] → The Migration Plan names the copies that the lead makes. They are outside the scope of the repository.
 
 ## Migration Plan
 
-Merge, then run `refresh-flow-main.mjs` (the first run uses the files of `origin/main` in a worktree, because the old `flow-main` has no script). Then the lead copies the new item of "The merge" of `flow/lead-card.md` into `<state>/lead-card.md` and `<state>/lead-resume-full.md`, and copies `flow-scripts/lead-resume-extra.mjs` to `<state>/tools/lead-resume-extra.mjs` (no other file). The lead mails the concierge that the copies are done. Items 5 and 6 of #2110 (moved to #2124: the card and the resume output name the one folder) are in effect only after these copies. The final report of the change names these steps. Rollback: revert the pull request, run the refresh, and restore the copies from the repository.
+Only `land.mjs` and `after-merge.mjs` of a copy that has the check refuse. Each copy made before this merge has no check and still merges. The refresh step is how the lead gets a checked copy. Merge, then run `refresh-flow-main.mjs` (the first run uses the files of `origin/main` in a worktree, because the old `flow-main` has no script). Then the lead copies the new item of "The merge" of `flow/lead-card.md` into `<state>/lead-card.md` and `<state>/lead-resume-full.md`, and copies `flow-scripts/lead-resume-extra.mjs` to `<state>/tools/lead-resume-extra.mjs` (no other file). `tools/work-lib.mjs` has no option `all` in `snapshotLines`, so the call `{ all: true, max: 25 }` of the repository file shows up to 25 flagged rows there. The copy does not bring `work-lib.mjs`: it needs 15 more files of the closure. After the copy, the lead changes that one call in the tools copy to `{ max: 8 }`, the value of the old tools copy. The lead mails the concierge that the copies are done. Items 5 and 6 of #2110 (moved to #2124: the card and the resume output name the one folder) are in effect only after these copies. The final report of the change names these steps. Rollback: revert the pull request, run the refresh, and restore the copies from the repository.
 
 ## Package Impact
 
-No package changes. The empty changeset `.changeset/2124-00-plan.md` of the plan covers the change.
+No package changes. Empty changesets cover the change.
 
 ## Open Bug issues
 
@@ -195,10 +195,10 @@ From the root of the worktree, in one shell, after the change. `F=nodejs/wishem/
 3. `node $F/copy-check.mjs $S/flow-main-A/$F`. Result: exit 0, `copy-check: current`.
 4. `node $F/land.mjs 1 --issue 2124`. Result: exit 1, `LAND 1 NOT run: copy of the flow scripts at`, and `ls $S/land` gives no such file. The tests of Task 2 cover steps 4 and 5.
 5. `node $F/after-merge.mjs 1 --issue 2124`. Result: exit 1, `after-merge: NOT run: copy of the flow scripts`.
-6. `node $F/flow-copies.mjs`. Result: the lines `flow-main current ...flow-main-A/nodejs/wishem/docs/flow-scripts` and `other old ... $S/scratch/x`, and the last line `flow-copies: 2 copies: flow-main current; 0 kept; 1 other (1 old)`.
+6. `node $F/flow-copies.mjs`. Result (at most 10 lines; `--all` gives each copy): the lines `flow-main current ...flow-main-A/nodejs/wishem/docs/flow-scripts` and `other old ... $S/scratch/x`, and the last line `flow-copies: 2 copies: flow-main current; 0 kept; 1 other (1 old)`.
 7. `node $F/flow-copies.mjs --line`. Result: `FLOW SCRIPTS: run each flow script from <real path of flow-main-A>/nodejs/wishem/docs/flow-scripts only (flow-main current); 1 other copies in the state folder: node ...`.
 8. `rm $S/flow-main && node $F/flow-copies.mjs`. Result: the last line holds `flow-main missing`.
-9. `node $F/refresh-flow-main.mjs && ls -l $S/flow-main && node $F/copy-check.mjs $S/flow-main/$F`. Result: the link is back, and the check gives `DIFFERS` for the files that the branch changed and not yet merged (exit 1), or `current` (exit 0) after the merge; `ls $S` shows no `flow-main.tmp`.
+9. `node $F/refresh-flow-main.mjs && ls -l $S/flow-main && node $F/copy-check.mjs $S/flow-main/$F`. Result: the link is back, the check gives `copy-check: current` (exit 0), and `ls $S` shows no `flow-main.tmp`.
 
 ## Tests and fixtures
 

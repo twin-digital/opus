@@ -1,14 +1,89 @@
 // Usage: node --test land.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { test } from 'node:test'
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { fresh } from './control-fixture.mjs'
 
 // land.mjs reads the state folder at its import, so the test sets it first.
 const STATE = fresh()
 process.env.WISHEM_STATE_DIR = STATE
 const { land } = await import('./land.mjs')
+
+const temps = []
+after(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true })
+})
+
+const FLOW = 'nodejs/wishem/docs/flow-scripts'
+const here = dirname(fileURLToPath(import.meta.url))
+const CURRENT = { state: 'current', dir: 'x', changed: [], missing: [] }
+
+// The files that `script` imports, with the files that those import.
+const closureOf = (script) => {
+  const seen = new Set()
+  const queue = [script]
+  while (queue.length > 0) {
+    const name = queue.pop()
+    if (seen.has(name)) continue
+    seen.add(name)
+    for (const m of readFileSync(join(here, name), 'utf8').matchAll(/(?:from |import\()\s*'\.\/([^']+)'/g))
+      queue.push(m[1])
+  }
+  return [...seen]
+}
+
+// Runs a copy of `script` (one file changed) with the working directory in a repository whose `origin/main` holds the original files.
+const spawnOldCopy = (script, args) => {
+  const names = closureOf(script)
+  const repo = mkdtempSync(join(tmpdir(), 'copy-spawn-repo-'))
+  const copy = mkdtempSync(join(tmpdir(), 'copy-spawn-copy-'))
+  const state = mkdtempSync(join(tmpdir(), 'copy-spawn-state-'))
+  const bin = mkdtempSync(join(tmpdir(), 'copy-spawn-bin-'))
+  temps.push(repo, copy, state, bin)
+  mkdirSync(join(repo, FLOW), { recursive: true })
+  for (const name of names) {
+    copyFileSync(join(here, name), join(repo, FLOW, name))
+    copyFileSync(join(here, name), join(copy, name))
+  }
+  appendFileSync(join(copy, names[0]), '\n// changed\n')
+  const gitPath = execFileSync('which', ['git'], { encoding: 'utf8' }).trim()
+  symlinkSync(gitPath, join(bin, 'git'))
+  const genv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' }
+  const g = (...a) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], {
+      cwd: repo,
+      env: genv,
+      timeout: 30000,
+    })
+  g('init', '-q', '-b', 'main')
+  g('add', '.')
+  g('commit', '-q', '-m', 'one')
+  g('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  const env = { ...genv, WISHEM_STATE_DIR: state, PATH: bin, HOME: state }
+  delete env.GH_TOKEN
+  delete env.GITHUB_TOKEN
+  const run = spawnSync(process.execPath, [join(copy, script), ...args], {
+    cwd: repo,
+    env,
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+  return { run, state }
+}
 
 const make = (over = {}) => {
   const calls = []
@@ -40,6 +115,7 @@ const make = (over = {}) => {
     draft: () => false,
     ready: () => ({ ok: true, out: '' }),
     rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
+    copyCheck: () => CURRENT,
     ...over,
   }
   return { deps, calls, log, evs }
@@ -487,4 +563,59 @@ test('a read fault with an empty stderr gives the message of the error in the re
   })
   const result = await land(['7', '--no-issue'], deps)
   assert.match(result.output, /draft \(the draft field is not readable: spawn gh ENOENT\)/)
+})
+
+const refuses = async (result, pattern) => {
+  const { deps, calls, log, evs } = make({ copyCheck: () => result })
+  const out = await land(ARGS, deps)
+  assert.equal(out.code, 1)
+  assert.match(out.output, pattern)
+  assert.doesNotMatch(out.output, /; log /)
+  assert.deepEqual(calls, [])
+  assert.deepEqual(log, [])
+  assert.deepEqual(evs, [])
+}
+
+test('refuses an old copy: one line, exit 1, no merge, no log, no event', async () => {
+  await refuses(
+    { state: 'old', dir: '/c', changed: ['a.mjs'], missing: [] },
+    /^LAND 7 NOT run: copy of the flow scripts at \/c differs from origin\/main: 1 files differ \(a\.mjs\); run node .*refresh-flow-main\.mjs/,
+  )
+})
+
+test('refuses a copy that is not checked', async () => {
+  await refuses(
+    { state: 'unknown', dir: '/c', changed: [], missing: [], error: 'no repo' },
+    /^LAND 7 NOT run: copy of the flow scripts at \/c not checked: no repo/,
+  )
+})
+
+test('keeps exit 2 for a usage fault, without the copy check', async () => {
+  const { deps } = make({
+    copyCheck: () => {
+      throw new Error('the check must not run')
+    },
+  })
+  assert.equal((await land(['x'], deps)).code, 2)
+})
+
+test('gives its check result to the steps after the merge', async () => {
+  const result = { state: 'current', dir: '/c', changed: [], missing: [] }
+  let given
+  const { deps } = make({
+    copyCheck: () => result,
+    after: async (argv, overrides) => {
+      given = overrides
+      return { output: 'pull request 7 merged abc', code: 0 }
+    },
+  })
+  assert.equal((await land(ARGS, deps)).code, 0)
+  assert.deepEqual(given.copyCheck(), result)
+})
+
+test('the default copyCheck refuses a copy that differs from origin/main', { timeout: 60000 }, () => {
+  const { run, state } = spawnOldCopy('land.mjs', ['7', '--issue', '12'])
+  assert.equal(run.status, 1, `${run.stdout}${run.stderr}`)
+  assert.match(run.stdout, /^LAND 7 NOT run: copy of the flow scripts/)
+  assert.equal(existsSync(join(state, 'land')), false)
 })
