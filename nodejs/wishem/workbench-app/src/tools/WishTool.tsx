@@ -12,6 +12,7 @@ import { outcomeText } from '../outcome-text.js'
 import { useNarrowDock } from '../use-narrow-dock.js'
 import type { PagePort } from './page-port.js'
 import { usePart } from './use-part.js'
+import { questionWaits } from './use-question-waiting.js'
 
 export interface WishToolProps {
   port: PagePort
@@ -203,6 +204,7 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
         ...approvalOf(entry),
       }))}
       working={working}
+      waiting={questionWaits(part)}
       {...(disabledReason !== undefined && { disabledReason })}
       {...(sendLine !== undefined && { sendLine })}
       canUndo={canUndo}

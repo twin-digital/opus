@@ -1302,6 +1302,24 @@ describe('buildProduct with input maps', () => {
     ])
   })
 
+  it('ignores an editor lock, a dot file, and a link, and has a line only for a map that is not correct', async () => {
+    const views = await viewsWith({ 'Runner.input.json': tab(), '._Runner.input.json': map })
+    await symlink('missing', join(views, '.#Runner.input.json'))
+    await symlink(join(views, 'Runner.input.json'), join(views, 'Linked.input.json'))
+
+    expect(await refusedLines(views)).toEqual([
+      'wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.',
+    ])
+  })
+
+  it('prints a control character of a problem as an escape', async () => {
+    const bad = { ...map, actions: { sword: { button: ['Tab\u0085x'] } } }
+
+    expect(await refusedLines(await viewsWith({ 'Runner.input.json': bad }))).toEqual([
+      'wishem: the input map Runner is not correct: The key "Tab\\u{85}x" is not a valid key name.',
+    ])
+  })
+
   it('refuses a wrong file name in a views folder that holds only that file', async () => {
     const views = join(root, 'only-map')
     await mkdir(views)

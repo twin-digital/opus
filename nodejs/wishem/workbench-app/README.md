@@ -329,6 +329,40 @@ When the start has a session log (the option `sessions`), the page server also a
 
 The workbench construct has the model subsystem `agent` (the wish list), also with no product. After the tool server starts, the script attaches the agent subsystem (`attachAgent`) with the tool server and the Claude adapter, or with the adapter of the option `agent`. A link client sends `agent/wish` to start a wish. The terminal shows the lines `wishem: agent: wish <id> started`, and `done`, `stopped`, or `failed` at the end. When no command `claude` is in the path, the entry of the wish is `failed` with the problem `not-installed`, and the workbench runs on. The stop of the script closes the agent subsystem, then the tool server. A failure of the start after the agent subsystem attached closes it. No process of the agent is left.
 
+#### The time record of a wish
+
+The script gives `attachAgent` the option `onTimes`. At the end of each wish, the script writes the time record of the wish to `.wishem/wish-times/<wish>.json` of the model folder, as JSON with `version` 1: the totals, one row for each turn of the model, and one row for each tool call with its check time. The script writes a temporary file and renames it. After each write, it removes the oldest files by modification time until the folder holds 200 files. The record holds no code and no argument of a tool. The folder is under `.wishem/`, which is in the `.gitignore` of a project.
+
+When a write fails, the terminal shows `wishem: .wishem/wish-times/<wish>.json cannot be written: <message>`. The wish keeps its status, and the next wish writes again.
+
+### Measure the time of a wish
+
+The script `scripts/bench-wish.ts` times the tool calls of a wish and a hand save on a fixture game. The fixture has 6 component types, 6 product scripts of about 1,100 lines in total, and 6 views. The script starts the workbench with the scripted adapter, so it needs no model, no Docker, and no key. It uses ports that the system selects.
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app bench:wish [--runs <n>] [--out <folder>] [--keep] [--small]
+```
+
+Each run does these steps:
+
+1. It builds the fixture in a new folder `.bench-wish/run-*` of the package.
+2. It sends one wish that replays 34 tool calls: 12 reads, then 22 writes (14 calls of `writeScript` on 5 scripts and 8 calls of `writeView` on 3 views). Each write changes the code and passes the check.
+3. It reads the time record of the wish from `.wishem/wish-times/<wish>.json`.
+4. It starts the construct `play` and saves a new version of the script `Score` 5 times. For each save it times the way to the code part `product-code` and the way to the first state of `play` that the new handler made. A save with no result in 30 s is a timeout.
+
+The script prints one line for each tool (the calls of all runs: the number, the median and the maximum of the duration, and the median of the check time), one line of totals, one line of hand saves, and the path of the result file. The result file `wish-tools-<UTC time>.json` holds the date, the commit, the rows of each run, and the hand-save times.
+
+| Option           | Meaning                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `--runs <n>`     | The number of runs. A whole number of 1 or more. Default 3.                                             |
+| `--out <folder>` | The folder of the result file. A relative path starts at the folder of the package. Default `.results`. |
+| `--keep`         | Keeps the folder of the last run and prints `bench-wish: fixture at <folder>`.                          |
+| `--small`        | A small case for a test: 2 scripts, 2 views, 2 reads, 3 writes, and 2 hand saves.                       |
+
+Exit code 0 is a good run. Exit code 1 is a failed run (a refused call, a wish that is not `done`, no record file, or a timeout of each hand save). Exit code 2 is a wrong option. A `SIGTERM` or a `SIGINT` closes the workbench and `play`, and ends the script with exit code 1.
+
+The script runs the built packages. Build them first with `pnpm build --filter '@thrashplay/wishem-workbench-app^...'`. The numbers of one run are in `docs/measurements/wish-time.md`.
+
 ### Send tool calls from a file
 
 The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It also sends the inputs of the file to the workbench construct. It needs no agent. It is not a part of the workbench archive.
@@ -878,7 +912,7 @@ The tests need Docker. They run in the Playwright image `mcr.microsoft.com/playw
 
 A run with no `CI` variable compares no screenshot with a baseline and skips each test whose title ends with `: screenshot`. Each other test runs. The pull request checks set `CI` and compare each screenshot.
 
-The pull request checks run the same command on runners that have Docker, in three parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), each other test of this package (`--grep-invert=style-guide\.spec\.ts`), and the `test:ui` of each other package. The job `ui-tests` passes only when each part passed. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
+The pull request checks run the same command on runners that have Docker, in four parts. The jobs `ui-part` run the parts: the project `style-guide` (`--project=style-guide`), the parts `workbench-a` and `workbench-b` (each other project of this package, each project in one part, with about the same time), and the `test:ui` of each other package. A test in `nodejs/wishem/docs/flow-scripts/ci-workflow.test.mjs` fails when a project of `playwright.config.ts` is in no part or in two parts. The part `lint` of the job `check-part` runs this test. The job `ui-tests` passes only when each part passed. In the checks, a run of `playwright test` stops after 20 minutes (`globalTimeout`). A part that fails or is cancelled uploads its report as the artifact `playwright-report-<part>`.
 
 The environment variable `WISHEM_BROWSER_HOST` replaces the host name of the browser server. By default, the host is the host of `DOCKER_HOST`. When `DOCKER_HOST` is not set, it is the host of the active Docker context. When the endpoint is not `ssh://` or `tcp://`, it is `127.0.0.1`.
 

@@ -199,6 +199,11 @@ const storageRefusal = async (place: Place, target: Target, name: string): Promi
   const texts = codeTexts(place.part, 'views')
   const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
   if (other !== undefined) {
+    if (!other.endsWith(INPUT_MAP_SUFFIX)) {
+      return refusal(
+        `The file views/${other} differs only in case from views/${file}. Rename the file views/${other} to ${file}, or use a different name.`,
+      )
+    }
     const otherName = other.slice(0, -INPUT_MAP_SUFFIX.length)
     return refusal(
       `The name ${name} differs only in case from the input map ${otherName}. Use the name ${otherName}, or a different name.`,

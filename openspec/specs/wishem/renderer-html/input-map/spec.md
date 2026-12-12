@@ -107,7 +107,7 @@ When the element loses the focus, the window loses the focus, or the subsystem s
 
 ### Requirement: The player input subsystem keeps the other keys
 
-The subsystem SHALL prevent the default action of a keydown and a keyup of a key of an input map. It SHALL leave each other key alone. It SHALL ignore a key event whose target is a text control or an element that a person can edit, and a key event whose default action a view prevented. A keyup of a key that the subsystem holds SHALL release the key in each case. It SHALL ignore a keydown with the Control or the Meta modifier, except a keydown of `ControlLeft` or `ControlRight`.
+The subsystem SHALL prevent the default action of a keydown and a keyup of a key of an input map. It SHALL leave each other key alone. It SHALL ignore a key event whose target is a text control or an element that a person can edit, and a key event whose default action a view prevented. A keyup of a key that the subsystem holds SHALL release the key in each case. It SHALL ignore a keydown with the Meta modifier, and a keydown with the Control modifier and no Alt modifier, except a keydown of `ControlLeft` or `ControlRight`. A keydown with both the Control and the Alt modifier (an AltGr key) is not a shortcut.
 
 #### Scenario: No scroll
 
@@ -133,6 +133,11 @@ The subsystem SHALL prevent the default action of a keydown and a keyup of a key
 
 - **WHEN** the input map has `KeyR`, and the player presses Ctrl+R while the element has the focus
 - **THEN** the subsystem sends nothing, and it does not prevent the keydown
+
+#### Scenario: An AltGr key
+
+- **WHEN** the input map has `KeyR` and `AltRight`, and the player presses `KeyR` or `AltRight` with the Control and the Alt modifier (an AltGr key on Windows)
+- **THEN** the subsystem acts on the key as on a key with no modifier
 
 ### Requirement: An action can name gamepad sources
 

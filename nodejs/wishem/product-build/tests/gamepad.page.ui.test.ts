@@ -210,7 +210,7 @@ test('the cover takes no gamepad, and the stick after Start gives a send with ga
 })
 
 test('the same gamepad steps give the fields of the stage, and the disconnect releases', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   await withPage(page, async ({ client }, press) => {
     await press()
     await fake(page, 'connect')

@@ -77,12 +77,12 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 | `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.            |
 
 - **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
-- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). The frontmatter can have `since` (a time). `since` is the identity of the item. An item with no `since` has the birth time of its file, to the second. The control page writes `since` for a new item and keeps it on a change. A bad `since` is a fault of `control.mjs check`. After you do a due item, run `due.mjs done <id>`. The item `board-sync` needs `--step2 <text>`. A done item with `at` moves to `due/done/`.
+- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). The frontmatter can have `since` (a time). `since` is the identity of the item. An item with no `since` has the birth time of its file, to the second. The control page writes `since` for a new item and keeps it on a change. A bad `since` is a fault of `control.mjs check`. Before you do a due item, run `due.mjs start <id>`. After you do it, run `due.mjs done <id>`. The `Stop` hook of the lead agent blocks a stop while an item with `every` is late by more than its interval and has no `start` record after its last `done`. An item whose body starts with `For the concierge only` never blocks. The reason names the item and its file. The item `board-sync` needs `--step2 <text>`. A done item with `at` moves to `due/done/`.
 - **The facts of the machine.** The rule "the folders of the machine" holds each path of the machine that the flow files name, and the rule R-001 holds the folder of Node.js (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)).
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
   - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 10). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
-  - The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass`, and the page of the owner reads `ui.port`. Only `heavy.mjs` reads `testWorkers`. No script reads `caps.uiRuns` or `pace`.
+  - The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass`, and the page of the owner reads `ui.port`. Only `heavy.mjs` reads `testWorkers`. `capacity.mjs` reads `caps.uiRuns` and reports it in the line `UI START`. No script applies it. No script reads `pace`.
   - The values of `limits.mjs` are the defaults. A default applies to each value that the file does not give. `control.mjs limit` can set such a value.
   - A cap, a stop, a number of heavy slots, or a gate switch that is not valid is a fault of `control.mjs check`, and `dispatch-check.mjs` then refuses each dispatch. Its line tells the lead agent: `Send a request mail to the concierge.`
   - `control.mjs check` prints one line `DIFFERS <path>: limits.json gives <n>, autonomous-flow.md gives <m>` for each number that differs from the flow file. Such a line is not a fault. The flow pull request of step 6 of [How a message of the owner becomes a rule](#how-a-message-of-the-owner-becomes-a-rule) removes it.
@@ -115,6 +115,22 @@ Run `node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/ui-s
 ```
 
 To stop the sweep, the concierge sets `on: false`. The sweep is described in [The UI sweep](../autonomous-flow.md#the-ui-sweep) and in [scripts](scripts.md#ui-sweepmjs).
+
+## The due item retrospective
+
+The concierge writes the file `control/due/retrospective.md` with this text:
+
+```markdown
+---
+id: retrospective
+every: 8h
+on: true
+---
+
+Run `node <flow-scripts>/due.mjs start retrospective`. Start one fixer with the brief `<state>/briefs/facts-retro.md` (copy `nodejs/wishem/docs/briefs/facts-retro.md` of `<state>/flow-main` to that place and fill the period). The fixer runs `lead-fault.mjs rotate`: do not run it again. Read `flow/retrospective.md`. Do the retrospective with the facts of that fixer. Before `due.mjs done`, run `node /workspace/.agent/wishem/tools/minor-log.mjs rotate`. When it prints a pool file, run `node /workspace/.agent/wishem/tools/minor-review.mjs <that file>` (R-042), and put its line `MINOR REVIEW ...` in the report. Then run `due.mjs done retrospective`.
+```
+
+The first step of the item is one command. The brief does the collection of facts.
 
 ## The mail
 
