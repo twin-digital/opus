@@ -590,6 +590,22 @@ When the port reads the part `agent`, the page shows the region `Wishes` as the 
 
 The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product.spec.ts` (also at 320 px wide), and `tests/run.guide.spec.ts`. The test guide of the wish box is in `tests/wish-box.guide.spec.ts` (mode `--wish-box`) and `src/start.wish-box.guide.test.ts` (the Claude adapter with the fake command).
 
+## The undo of the last change
+
+`ChangeUndoTool` (`src/tools/ChangeUndoTool.tsx`) is the tool of the bar `Changes`. `Page` draws it after `ScriptFault`, below the views and above the main area. It reads the parts `changes` and `agent` and draws nothing when the port reads no part `changes`. The bar gets the items of `last`. It is disabled with `Not connected.` when the page has no input port, and with `A wish runs.` while an entry of the part `agent` is `running` or `stopping`. The button sends `changes/undo` with the `seq` of `last` (`changesInputs.undo`, imported from `@thrashplay/wishem-agent/changes/change-list`). The bar is busy from the press until the part `changes` shows `undo` with the `seq` of that input and a status other than `pending`. A second press while busy sends no input. A refusal of the input, or `undo.status` `refused` for the own input, shows `Not undone. <problem>`. The `undo` of another page shows nothing. After a done undo, the focus stays on the button when it is enabled, else it goes to the section. The start script runs the runner of the undo (`attachChangeUndo`).
+
+## The undo bar
+
+`UndoBar` (`src/components/UndoBar.tsx`) is the bar of the last change: a `section` with the label `Changes`, the border `border-b border-line`, the button `Undo last change`, and a line in `text-small text-fg-muted`. It takes all its content as props (`UndoBarProps`):
+
+- `items`: the items of the last step. With items, the line is `Last change: <items joined with ", ">.` and the button is enabled. With no value or an empty list, the line is `No change to undo.` and the button is disabled.
+- `disabledReason`: for example `A wish runs.` or `Not connected.` The reason replaces the line and the button is disabled.
+- `busy`: the button shows its loading state.
+- `line`: the refusal line, `Not undone. <problem>`. It shows below the first line in `text-danger-text`.
+- `onUndo`: the press of the button calls it one time. A disabled or busy button calls nothing.
+
+The lines are in one element with `aria-live='polite'`. The section has `tabIndex` -1, so that a caller can move the focus to it. Below 640 pixels the line goes below the button, and a long word breaks. The style guide shows the group `undo-bar` (a step, no step, `A wish runs.`, busy, a refusal line, and five items in a narrow column).
+
 ## The problems panel
 
 When the port reads the part `problems`, the page shows the tab `Problems` in the dock, with the tab `Wishes` when the port also reads the part `agent`. The `start` script mounts the part (`problems: true` of `startConstruct`), so each started workbench has it. The first tab is selected at the load, and each panel stays mounted, so the prompt box keeps its text. The selected tab is state of the page. The button `Fold dock` / `Open dock` at the end of the tab line folds the dock to the tab line with the counts. A folded dock hides the panels and keeps them mounted. A selection of a tab (a click, or the arrow keys) opens a folded dock.
@@ -802,13 +818,13 @@ pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-f
 
 ## Test the generator example
 
-The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 10 calls of the guide topic `generators` build the example generator and its select step `Latest` in them (see "Send the calls of a guide topic"). One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product, with the `prompt` of the image of its candidate. For an item with no candidate, or with a candidate that has other bytes, it pushes only the image, and the asset keeps its `prompt`.
+The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 10 calls of the guide topic `generators` build the example generator and its select step `Latest` in them (see "Send the calls of a guide topic"). One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product, with the `prompt` of the image of its candidate. For an item with no candidate, it pushes the image and clears the `prompt`. For a candidate that has other bytes, it pushes only the image and clears nothing.
 
 The automated test `src/start.generators.guide.test.ts` does steps 2 to 13 of the test guide of the change `1615-select-pushes-shared-image-fields`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. The test sends the 10 calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks, of the dropped items, and of `link-rewind.ts`. It checks these items:
 
 - the generations with each list setting
 - out of date, and a batch size that is not valid
-- the dropped items, an item with no candidate, and a candidate with other bytes
+- the dropped items, an item with no candidate (the clear of the `prompt`), and a candidate with other bytes (no clear)
 - the `prompt` of the product image after each push
 - a rewind, and a replay of the record in a new hub
 - a stop and a start of the workbench
@@ -1026,7 +1042,7 @@ A new component goes in the Components section of the style guide, in each of it
 
 A state that a person uses has a row in `src/components/state-contrast.test.ts`. The row gives the foreground and the background of the text. The test calculates the contrast ratio from `tokens.css` in each theme. It fails when the ratio is less than 4.5, and it names the state and the theme. The `Section` of the style guide has the prop `stacked`, which draws the two scopes one above the other. The components section uses it.
 
-The components section holds `SpecimenGroup` elements. Each group has the test id `components-<group>-<theme>`, its own screenshot test, and its own accessibility test. The groups are `forms`, `panels`, `product`, `assets`, `long-lists`, `run`, `tabs`, `type-panel`, `packages`, `secrets`, `wish-box`, and `views`. A new specimen goes in a group, or in a new group when the group is about 10000 pixels high.
+The components section holds `SpecimenGroup` elements. Each group has the test id `components-<group>-<theme>`, its own screenshot test, and its own accessibility test. The groups are `forms`, `panels`, `product`, `assets`, `long-lists`, `run`, `tabs`, `type-panel`, `packages`, `secrets`, `wish-box`, `views`, and `undo-bar`. A new specimen goes in a group, or in a new group when the group is about 10000 pixels high.
 
 ### Add a token
 

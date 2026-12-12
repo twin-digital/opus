@@ -233,7 +233,9 @@ describe('the generate script', () => {
     writeFileSync(definitionPath(model), '{ nope')
     const run = generate()
     expect(run.code).not.toBe(0)
-    expect(run.lines.join('\n')).toContain(`wishem: problem in definitions/${APP_BAR}.json: the text is not valid JSON`)
+    expect(run.lines.join('\n')).toContain(
+      `wishem: problem in definitions/${APP_BAR}.json:1:3: the text is not valid JSON`,
+    )
     expect(readdirSync(views)).toEqual(['AppBar.view.json'])
   })
 

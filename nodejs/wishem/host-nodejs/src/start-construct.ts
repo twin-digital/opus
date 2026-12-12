@@ -39,7 +39,7 @@ import type { ConstructPackages, PackageStorage } from './package-storage.js'
 import type { ModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { AssetScan, AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
-import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
+import { locateProblems, readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 import { repairCodeFolders, repairModelFolder } from './repair-code-folders.js'
 import { serveHub } from './serve-hub.js'
 import type { HubServer } from './serve-hub.js'
@@ -233,7 +233,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     const named = (problems: Problem[]) => (absolute ? toAbsoluteSources(problems, target) : problems)
     if (checked?.ok !== true) {
       return {
-        problems: named(checked === undefined ? read.problems : withSource(checked.problems, read)),
+        problems: named(
+          checked === undefined ? read.problems : locateProblems(withSource(checked.problems, read), read),
+        ),
         warnings: [],
       }
     }
@@ -242,7 +244,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       model: checked.model,
       bytes,
       problems: named(bytes.problems),
-      warnings: named([...withSource(checked.warnings, read), ...bytes.warnings]),
+      warnings: named([...locateProblems(withSource(checked.warnings, read), read), ...bytes.warnings]),
     }
   }
 
