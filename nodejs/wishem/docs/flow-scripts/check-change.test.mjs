@@ -207,7 +207,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(code, 0)
   assert.match(
     world.out.find((line) => line.startsWith('CHECK ')),
-    /^CHECK passed: 6 parts/,
+    /^CHECK passed: 7 parts/,
   )
   const { path, json } = lastReceipt(world)
   assert.equal(json.commit, HEAD)
@@ -219,7 +219,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(result.code, 0)
   assert.equal(
     result.text,
-    'RECEIPT valid: 6 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
+    'RECEIPT valid: 7 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
   )
   cleanup(world)
 })
@@ -998,16 +998,34 @@ test('the ui part runs with no cache', async () => {
   cleanup(world)
 })
 
-test('build, typecheck, and lint are one group for all packages', async () => {
+test('build and typecheck are one group for all packages, and lint runs 2 packages in each part', async () => {
   const world = makeWorld()
   await main(['run'], world.io)
-  assert.deepEqual(ran(world).slice(0, 3), [
+  assert.deepEqual(ran(world).slice(0, 4), [
     'pnpm exec turbo run build --filter @t/a --filter @t/b --filter @t/c',
     'pnpm exec turbo run typecheck --filter @t/a --filter @t/b --filter @t/c',
-    'pnpm exec turbo run lint --filter @t/a --filter @t/b --filter @t/c',
+    'pnpm exec turbo run lint --filter @t/a --filter @t/b',
+    'pnpm exec turbo run lint --filter @t/c',
   ])
   const { json } = lastReceipt(world)
   assert.deepEqual(json.parts[0].packages, ['@t/a', '@t/b', '@t/c'])
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'lint').map((part) => part.packages),
+    [['@t/a', '@t/b'], ['@t/c']],
+  )
+  cleanup(world)
+})
+
+test('verify refuses a lint part of more than 2 packages', async () => {
+  const world = makeWorld()
+  await main(['run'], world.io)
+  const { path, json } = lastReceipt(world)
+  const [first, second] = json.parts.filter((part) => part.kind === 'lint')
+  first.packages = [...first.packages, ...second.packages]
+  first.command = ['pnpm', 'exec', 'turbo', 'run', 'lint', ...first.packages.flatMap((name) => ['--filter', name])]
+  json.parts = json.parts.filter((part) => part !== second)
+  writeFileSync(path, JSON.stringify(json))
+  assert.equal(verify(world, path).code, 1)
   cleanup(world)
 })
 
