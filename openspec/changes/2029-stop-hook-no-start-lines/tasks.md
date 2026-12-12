@@ -9,8 +9,8 @@ Read: design.md "Context", D1, D2, D3, "Interfaces", "Tests and fixtures"; spec 
 Files: `lead-slot-hook.mjs`, `lead-slot-hook.test.mjs`
 Interfaces: produces `lineTimes(text, now)`, `lastBlock(csv)`, `missingLines({ released, times, block })`.
 
-- [ ] 1.1 Add the tests of `lineTimes`, `lastBlock`, and `missingLines` of design.md "Tests and fixtures" to `lead-slot-hook.test.mjs`. Show the failing run.
-- [ ] 1.2 Add the three functions to `lead-slot-hook.mjs` (D1, D2, D3). Do not change `hook()` or `decide()`. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-slot-hook.test.mjs`.
+- [x] 1.1 Add the tests of `lineTimes`, `lastBlock`, and `missingLines` of design.md "Tests and fixtures" to `lead-slot-hook.test.mjs`. Show the failing run.
+- [x] 1.2 Add the three functions to `lead-slot-hook.mjs` (D1, D2, D3). Do not change `hook()` or `decide()`. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/lead-slot-hook.test.mjs`.
 
 ## Task 2: The Stop hook checks the lines
 

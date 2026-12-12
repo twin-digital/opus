@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { briefHead } from './brief-head.mjs'
 import { fresh, run } from './control-fixture.mjs'
-import { decide, freeSlots, hook, stopLine, throttled } from './lead-slot-hook.mjs'
+import { decide, freeSlots, hook, lastBlock, lineTimes, missingLines, stopLine, throttled } from './lead-slot-hook.mjs'
 
 const NOW = new Date('2026-12-11T09:00:00.000Z')
 const lib =
@@ -184,4 +184,81 @@ test('the children of a sublead count in the total', async () => {
   const full = lib({ softCaps: () => ({ implementers: 4 }), slotView: () => view })
   assert.equal(await hook({}, deps(state, { lib: full })), null)
   assert.equal(rows(state).length, 0)
+})
+
+const CLOCK = new Date('2026-12-12T09:03:10.000Z')
+const iso = (map) => Object.fromEntries([...map].map(([n, d]) => [n, d.toISOString()]))
+
+test('lineTimes reads one milestone and a time for each line', () => {
+  assert.deepEqual(iso(lineTimes('- M45: 09:02Z no work\n', CLOCK)), { 45: '2026-12-12T09:02:00.000Z' })
+  assert.deepEqual(iso(lineTimes('- M45: 2026-12-12T08:30:15Z x\n- M51: 2026-12-12T08:31:00.250Z y', CLOCK)), {
+    45: '2026-12-12T08:30:15.000Z',
+    51: '2026-12-12T08:31:00.250Z',
+  })
+  assert.deepEqual(iso(lineTimes('- M45: 08:00Z a\n- M45: 09:01Z b\n- M45: 08:30Z c', CLOCK)), {
+    45: '2026-12-12T09:01:00.000Z',
+  })
+})
+
+test('lineTimes ignores a combined line and a line with no time', () => {
+  assert.equal(lineTimes('- 01:05Z No start more: M51 M50 M45 wait', CLOCK).size, 0)
+  assert.equal(lineTimes('- M51 M50: 09:01Z wait', CLOCK).size, 0)
+  assert.equal(lineTimes('- M45: no time here', CLOCK).size, 0)
+  assert.equal(lineTimes('', CLOCK).size, 0)
+})
+
+test('lineTimes reads a short time after the clock as of the day before', () => {
+  const now = new Date('2026-12-12T00:01:00.000Z')
+  assert.deepEqual(iso(lineTimes('- M45: 23:59Z x', now)), { 45: '2026-12-11T23:59:00.000Z' })
+})
+
+test('lastBlock gives null with no blocked row', () => {
+  assert.equal(lastBlock(''), null)
+  assert.equal(lastBlock(undefined), null)
+  assert.equal(lastBlock('time,result,free,used,limit\n'), null)
+  assert.equal(lastBlock('time,result,free,used,limit\n2026-12-12T09:00:00.000Z,passed,1,1,2\n'), null)
+})
+
+test('lastBlock gives the last block and the lines-missing rows after it', () => {
+  const csv = [
+    'time,result,free,used,limit',
+    '2026-12-12T08:00:00.000Z,blocked,2,0,2',
+    '2026-12-12T08:01:00.000Z,lines-missing,2,0,2',
+    '2026-12-12T08:02:00.000Z,passed,2,0,2',
+    '2026-12-12T09:00:30.000Z,blocked,2,0,2',
+    '2026-12-12T09:01:00.000Z,lines-missing,2,0,2',
+    '',
+  ].join('\n')
+  const block = lastBlock(csv)
+  assert.equal(block.time.toISOString(), '2026-12-12T09:00:30.000Z')
+  assert.equal(block.linesMissing, 1)
+})
+
+test('missingLines names each released milestone with no fresh line, in the order of released', () => {
+  const block = new Date('2026-12-12T09:00:30.000Z')
+  const t = (hm) => new Date(`2026-12-12T${hm}:00.000Z`)
+  assert.deepEqual(
+    missingLines({
+      released: [45, 51],
+      times: new Map([
+        [45, t('09:01')],
+        [51, t('09:00')],
+      ]),
+      block,
+    }),
+    [],
+  )
+  assert.deepEqual(
+    missingLines({
+      released: [45, 51],
+      times: new Map([
+        [45, t('09:01')],
+        [51, t('08:40')],
+      ]),
+      block,
+    }),
+    [51],
+  )
+  assert.deepEqual(missingLines({ released: [51, 45, 49], times: new Map([[49, t('09:05')]]), block }), [51, 45])
+  assert.deepEqual(missingLines({ released: [], times: new Map(), block }), [])
 })

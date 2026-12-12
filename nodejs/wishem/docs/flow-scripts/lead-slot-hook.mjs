@@ -41,6 +41,47 @@ export const stopLine = (input, slots, now = new Date()) =>
     null
   : `${now.toISOString()},${input?.stop_hook_active ? 'passed' : 'blocked'},${slots.free},${slots.used},${slots.limit}\n`
 
+const LINE = /^- M(\d+): (?:(\d{2}):(\d{2})Z|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z))(?=\s|$)/
+
+/** The newest time of each milestone in the no-start lines of a lead sheet. A short time after `now` is of the day before. */
+export const lineTimes = (text, now) => {
+  const times = new Map()
+  for (const line of String(text ?? '').split('\n')) {
+    const match = LINE.exec(line)
+    if (!match) continue
+    let time
+    if (match[4]) time = new Date(match[4])
+    else {
+      time = new Date(now)
+      time.setUTCHours(Number(match[2]), Number(match[3]), 0, 0)
+      if (time > now) time.setUTCDate(time.getUTCDate() - 1)
+    }
+    if (Number.isNaN(time.getTime())) continue
+    const number = Number(match[1])
+    if (!times.has(number) || time > times.get(number)) times.set(number, time)
+  }
+  return times
+}
+
+/** The block state from the text of lead-stops.csv. null when the file has no blocked row. */
+export const lastBlock = (csv) => {
+  const rows = String(csv ?? '')
+    .split('\n')
+    .filter(Boolean)
+    .map((row) => row.split(','))
+  const at = rows.findLastIndex((row) => row[1] === 'blocked')
+  if (at < 0) return null
+  const time = new Date(rows[at][0])
+  if (Number.isNaN(time.getTime())) return null
+  return { time, linesMissing: rows.slice(at + 1).filter((row) => row[1] === 'lines-missing').length }
+}
+
+/** The released milestones with no line that is not before the minute of the block, in the order of released. */
+export const missingLines = ({ released, times, block }) => {
+  const from = Math.floor(block.getTime() / 60_000) * 60_000
+  return released.filter((number) => !(times.get(number)?.getTime() >= from))
+}
+
 /** True when the last pace check is above pace.slotDownAbove: the lead throttles on purpose. */
 export const throttled = (soft, pace) =>
   soft?.unitsPerHour != null && pace?.slotDownAbove != null && soft.unitsPerHour > pace.slotDownAbove
