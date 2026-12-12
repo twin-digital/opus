@@ -1,7 +1,7 @@
 // Usage: node --test sheet.test.mjs
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -134,4 +134,120 @@ test('an event verb needs the state folder', () => {
   })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /does not exist/)
+})
+
+// The lock: `<sheet>.lock` (D10). `WISHEM_SHEET_HOLD=<file>` holds each writer after its read until <file> exists.
+const spawnAdd = (file, text, extra = {}) => {
+  const child = spawn(process.execPath, [script, 'add', text], {
+    env: { ...process.env, WISHEM_LEAD_SHEET: file, ...extra },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 10_000,
+    killSignal: 'SIGKILL',
+  })
+  child.result = new Promise((resolve) => {
+    let err = ''
+    child.stderr.on('data', (chunk) => (err += chunk))
+    child.on('close', (status) => resolve({ status, err }))
+  })
+  return child
+}
+const waitFor = async (check, what) => {
+  const end = Date.now() + 10_000
+  while (Date.now() < end) {
+    if (check()) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  assert.fail(`timeout: ${what}`)
+}
+const rowsOf = (file) =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => /^\| w\d+ \|/.test(line))
+const clean = (folder) => readdirSync(folder).filter((name) => name.includes('.tmp-') || name.endsWith('.lock'))
+
+test('10 writers at the same time leave 10 rows, one at a time', { timeout: 30_000 }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sheet-lock-test-'))
+  const children = []
+  try {
+    const file = join(folder, 'lead.md')
+    const hold = join(folder, 'hold')
+    writeFileSync(file, sheet)
+    for (let at = 0; at < 10; at += 1) children.push(spawnAdd(file, `w${at} | run`, { WISHEM_SHEET_HOLD: hold }))
+    await waitFor(() => readdirSync(folder).some((name) => name.startsWith('hold.read-')), 'a first reader')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    assert.equal(readdirSync(folder).filter((name) => name.startsWith('hold.read-')).length, 1, 'one reader at a time')
+    assert.equal(rowsOf(file).length, 0)
+    assert.ok(
+      children.every((child) => child.exitCode === null),
+      'each child waits',
+    )
+    writeFileSync(hold, '')
+    const results = await Promise.all(children.map((child) => child.result))
+    assert.deepEqual(
+      results.map((result) => result.status),
+      Array(10).fill(0),
+    )
+    assert.equal(rowsOf(file).length, 10)
+    assert.equal(new Set(rowsOf(file)).size, 10)
+    assert.deepEqual(clean(folder), [])
+  } finally {
+    for (const child of children) child.kill('SIGKILL')
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+test('a held lock gives exit 1 after the wait and the sheet stays', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sheet-lock-test-'))
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, sheet)
+    writeFileSync(`${file}.lock`, '')
+    const result = spawnSync(process.execPath, [script, 'add', 'w1 | run'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { ...process.env, WISHEM_LEAD_SHEET: file, WISHEM_SHEET_LOCK_WAIT_MS: '300' },
+    })
+    assert.equal(result.status, 1)
+    assert.equal(result.stderr.trim(), `sheet: the lock ${file}.lock is held`)
+    assert.equal(readFileSync(file, 'utf8'), sheet)
+    assert.ok(existsSync(`${file}.lock`), 'the lock of another writer stays')
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+test('a stale lock is removed and the write goes on', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sheet-lock-test-'))
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, sheet)
+    writeFileSync(`${file}.lock`, '')
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(`${file}.lock`, old, old)
+    const result = spawnSync(process.execPath, [script, 'add', 'w1 | run'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { ...process.env, WISHEM_LEAD_SHEET: file },
+    })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(rowsOf(file).length, 1)
+    assert.deepEqual(clean(folder), [])
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+test('a failed command leaves no lock and no temporary file', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sheet-lock-test-'))
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, sheet)
+    const result = spawnSync(process.execPath, [script, 'drop', 'nothing-here'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { ...process.env, WISHEM_LEAD_SHEET: file },
+    })
+    assert.equal(result.status, 1)
+    assert.deepEqual(clean(folder), [])
+    assert.equal(readFileSync(file, 'utf8'), sheet)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 })

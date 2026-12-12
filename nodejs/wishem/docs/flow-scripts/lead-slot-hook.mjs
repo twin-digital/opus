@@ -12,6 +12,8 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { briefHead } from './brief-head.mjs'
+import { applies, drainCard, drainStatus } from './drain-status.mjs'
+import { endedSession, readDrain, writeDrain } from './drain-lib.mjs'
 import { appendFault } from './hook-faults.mjs'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR } from './state-dir.mjs'
@@ -142,11 +144,27 @@ export const defaultDeps = (state = STATE_DIR) => ({
     spawn(process.execPath, [join(state, 'notify.mjs'), text, title], { detached: true, stdio: 'ignore' }).unref(),
 })
 
+/**
+ * The drain step of one stop (D7). Returns `undefined` when no drain rule applies, else the output: the card for the first
+ * stop of the drain session, `null` after it.
+ */
+const drainStep = (input) => {
+  const proc = process.env.WISHEM_PROC_DIR ?? '/proc'
+  const status = drainStatus({ proc })
+  if (!status && input?.session_id !== undefined && input.session_id === endedSession({ proc })) return null
+  if (!applies(status) || input?.session_id !== status.drain.session) return undefined
+  if (status.drain.cardGiven) return null
+  writeDrain({ ...readDrain(), cardGiven: new Date().toISOString() })
+  return { decision: 'block', reason: drainCard() }
+}
+
 /** Does the steps of one stop. Returns the output object or null. A fault goes to control/hook-errors.log. */
 export const hook = async (input, deps = defaultDeps()) => {
   const { state } = deps
   try {
     if (['hook-off', 'hold'].some((name) => existsSync(join(state, 'control', name)))) return null
+    const drained = drainStep(input)
+    if (drained !== undefined) return drained
     const { caps, pace } = JSON.parse(readFileSync(join(state, 'control', 'limits.json'), 'utf8'))
     const { scanAgents, slotView, softCaps } = await deps.lib()
     const soft = softCaps()
