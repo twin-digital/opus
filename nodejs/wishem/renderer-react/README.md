@@ -269,6 +269,14 @@ The values:
 - The input goes to each enabled component of the component type in the part `store`, in the order of the entities and of their components. With no such component, the subsystem sends nothing, and it keeps the held keys.
 - The subsystem does not wait for the result of one send before the next.
 
+The gamepad:
+
+- When a map has a gamepad source, the subsystem reads the gamepads at each animation frame while the element holds the focus and the page is visible. It reads the first connected gamepad with the standard mapping, by index, and looks up `navigator.getGamepads()` at each frame.
+- It sends an event only when a value changes. A stick that stays at one position sends one event.
+- A gamepad with another mapping is not read. The subsystem writes one `console.warn` line for each `id`: `wishem: the gamepad "<id>" has no standard mapping. The player input does not read it.` A `navigator.getGamepads` that throws gives no snapshot and one `console.warn` line.
+- When the gamepad goes away, the subsystem sends one event with the values of the held keys, the released values of the gamepad sources, and `gamepad` `false`.
+- A key event uses the snapshot and the stick steps of the last frame. It does not change the memory of the sticks.
+
 The loss of the focus:
 
 - The subsystem forgets the held keys when the focus moves out of the element, when the window loses the focus, when the page is hidden, and when the subsystem stops. The function that `attachPlayerInput` returns stops it.
@@ -285,6 +293,18 @@ The other keys:
 - On macOS, the browser can send no `keyup` for a key that the player releases while Meta is down. The key stays held until its next keyup, or until the focus leaves.
 
 A refused send gives one `console.error` line `wishem: the player input was not sent: <reason>`. The reason is the `reason` of an `InputOutcome`. The subsystem keeps the held keys, and the next change sends all the values again.
+
+## The fake gamepad
+
+`test-support/fake-gamepad.js` is a plain browser script with no import. It defines `navigator.getGamepads` and `globalThis.wishemFakeGamepad`. A Playwright test loads it with `page.addInitScript({ path })`. A person pastes its text into the console of the developer tools.
+
+```ts
+wishemFakeGamepad.connect() // index 0, mapping 'standard'
+wishemFakeGamepad.set({ axes: [1, 0, 0, 0], pressed: ['FaceDown'] }) // LeftX, LeftY, RightX, RightY
+wishemFakeGamepad.disconnect()
+```
+
+`connect` takes `{ index, mapping, id }`. `set` keeps the member that it does not get. `set` before `connect` throws, and so does a button name that does not exist.
 
 ## The generator
 
