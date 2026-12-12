@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import type { CallResult, WishLogLine } from './index.js'
 import type { PageActions } from './page-host.js'
+import { fillControl, listControls } from './page-controls.js'
 import { formatState, readState } from './page-state.js'
 import { sessionFolder } from './session-file.js'
 
@@ -305,5 +306,5 @@ export const createActions = (project: string): PageActions => {
     out: `${formatState({ ...(await readState(page)), agent: (await isBusy(page)) ? 'busy' : 'idle' })}\n`,
   })
 
-  return { wish, 'wait-reply': waitReply, click, key, shot, state }
+  return { wish, 'wait-reply': waitReply, click, fill: fillControl, controls: listControls, key, shot, state }
 }

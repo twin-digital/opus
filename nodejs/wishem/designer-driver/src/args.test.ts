@@ -121,3 +121,31 @@ describe('parseCommand', () => {
     expect(usageError(['key', 'a', '--hold', '-1'])).toMatch(/--hold/)
   })
 })
+
+describe('parseCommand fill and controls', () => {
+  it('parses fill with a label, a value, and --in', () => {
+    expect(parseCommand(['fill', 'Name', 'Bob'])).toEqual({ command: 'fill', label: 'Name', value: 'Bob' })
+    expect(parseCommand(['fill', 'Name', '', '--in', 'Panel'])).toEqual({
+      command: 'fill',
+      label: 'Name',
+      value: '',
+      in: 'Panel',
+    })
+  })
+
+  it('refuses a fill with no value or with an extra argument', () => {
+    expect(() => parseCommand(['fill'])).toThrow('fill needs a label and a value')
+    expect(() => parseCommand(['fill', 'Name'])).toThrow('fill needs a label and a value')
+    expect(() => parseCommand(['fill', 'Name', 'a', 'b'])).toThrow('unexpected argument: b')
+  })
+
+  it('parses controls with --in and --project', () => {
+    expect(parseCommand(['controls'])).toEqual({ command: 'controls' })
+    expect(parseCommand(['controls', '--in', 'Panel', '--project', '/p'])).toEqual({
+      command: 'controls',
+      in: 'Panel',
+      project: '/p',
+    })
+    expect(() => parseCommand(['controls', 'x'])).toThrow('unexpected argument: x')
+  })
+})
