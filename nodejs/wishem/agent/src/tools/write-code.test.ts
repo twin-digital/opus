@@ -32,6 +32,7 @@ import {
   PULSE_IMAGE,
   COUNT_VIEW_WRONG,
   checkers,
+  shared,
   load,
   tempDir,
   rig,
@@ -382,6 +383,20 @@ describe('writeScript', () => {
       })
       expect(errorText(result)).toBe(
         'The name count differs only in case from the script Count. Use the name Count, or a different name.',
+      )
+      expect(r.hub.record()).toEqual([])
+    })
+
+    it('names the file and tells the designer to rename it when its suffix differs in case', async () => {
+      const r = await rig({ productFiles: { 'scripts/Count.script.json': null, 'scripts/Count.SCRIPT.json': '{}' } })
+      const result = await writeScript(r.context, {
+        target: 'product',
+        name: 'Count',
+        code: HOLD,
+        sidecar: { componentType: COUNTER },
+      })
+      expect(errorText(result)).toBe(
+        'The file scripts/Count.SCRIPT.json differs only in case from scripts/Count.script.json. Rename the file scripts/Count.SCRIPT.json to Count.script.json, or use a different name.',
       )
       expect(r.hub.record()).toEqual([])
     })
@@ -1300,6 +1315,23 @@ describe('writeScript with sidecar.secrets', () => {
       expect(errorText(result)).toContain(text)
       expect(r.hub.record()).toEqual([])
       expect(r.productCode()).not.toHaveProperty('scripts/Fetcher.script.json')
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the check process of the file', () => {
+  it(
+    'is one process for the checks of two tests',
+    async () => {
+      const first = await rig()
+      const second = await rig()
+      expect(second.context.checker).toBe(first.context.checker)
+      for (const r of [first, second]) {
+        const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+        expect(result).toMatchObject({ ok: true })
+      }
+      expect(new Set(shared.started).size).toBe(1)
     },
     TEST_TIMEOUT,
   )

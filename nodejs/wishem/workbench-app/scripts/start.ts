@@ -25,7 +25,7 @@ import {
   type PackageView,
   type ToolServer,
 } from '@thrashplay/wishem-agent'
-import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
+import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
   checkProductScripts,
@@ -82,6 +82,7 @@ import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/fo
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
+import { packageServeFolders } from './serve-folders.ts'
 import { attachSessionLog } from './session/attach.ts'
 import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
@@ -89,6 +90,7 @@ import { importPlugin } from './import-bytes.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
+import { wishTimesWriter } from './wish-times.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from './view-files.ts'
 import { createViewProblems, productViewsMiddleware, type ViewProblems } from './view-problems.ts'
@@ -1376,6 +1378,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         options.agent ??
         createClaudeAdapter(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
       ...(approvalLimitMs === undefined ? {} : { approvalLimitMs }),
+      onTimes: wishTimesWriter({ folder: model, log }),
       log,
     })
   } catch (error) {
@@ -1396,15 +1399,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     }
   }
 
-  const allowedFolders =
-    productViews === undefined && projectViews === undefined && serveFolders.length === 0 ?
-      undefined
-    : [
-        searchForWorkspaceRoot(packageRoot),
-        ...(productViews === undefined ? [] : [productViews]),
-        ...(projectViews === undefined ? [] : [projectViews, realpathSync(projectViews)]),
-        ...serveFolders,
-      ]
+  const allowedFolders = [
+    ...packageServeFolders(packageRoot),
+    ...(productViews === undefined ? [] : [productViews]),
+    ...(projectViews === undefined ? [] : [projectViews, realpathSync(projectViews)]),
+    ...serveFolders,
+  ]
   const proxy = { target: construct.url, ws: true, changeOrigin: false }
   let server: ViteDevServer | undefined
   let links: { close: () => void } | undefined
@@ -1485,7 +1485,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         : { resolve: { dedupe: ['react', 'react-dom'] } }),
         server: {
           ...(projectViews === undefined ? {} : { hmr: { overlay: false } }),
-          ...(allowedFolders === undefined ? {} : { fs: { allow: allowedFolders } }),
+          fs: { allow: allowedFolders },
           host: PAGE_ADDRESS,
           port,
           strictPort: true,

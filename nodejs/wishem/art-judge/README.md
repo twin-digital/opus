@@ -20,7 +20,7 @@ One PNG file `<slot name>.png` for each slot. A slot with no file is `missing`. 
 { "slots": [{ "name": "player-ship", "width": 16, "height": 16, "description": "The ship of the player." }] }
 ```
 
-The example [`fixtures/asset-slots.json`](./fixtures/asset-slots.json) holds 10 slots.
+The example [`fixtures/asset-slots.json`](./fixtures/asset-slots.json) holds 13 slots.
 
 ### The brief
 
@@ -79,7 +79,7 @@ When the pin check refuses the folder, the judge prints each fault line on stder
 
 ```
 $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js measure --set /home/ana/trials/run-1/product/model/assets --manifest /home/ana/trials/run-1/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --pin /home/ana/trials/pin-1 --out /home/ana/trials/run-1-judge
-floors fail (palette: 10 slots) · H 69.04 · judge h2-85a7984bfbdc
+floors fail (palette: 13 slots) · H 69.39 · judge h2-85a7984bfbdc
 pin asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 9e75367aa4c375345a5ed876150adb302dc8a2a11038355ddbfe29aa7e0b86e5
 wrote /home/ana/trials/run-1-judge/result.json and /home/ana/trials/run-1-judge/sheet.png
 ```
@@ -112,7 +112,7 @@ wishem-art-judge anchors --manifest <file> --brief <file> --out <dir>
 
 ```
 $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js anchors --manifest nodejs/wishem/art-judge/fixtures/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --out /tmp/aj/ladder
-wrote level-0 to level-4 with 10 files each in /tmp/aj/ladder
+wrote level-0 to level-4 with 13 files each in /tmp/aj/ladder
 ```
 
 The command writes `level-0/` to `level-4/`, each with one PNG file for each slot. The ratings are 2000, 1750, 1500, 1250, and 1000 for the levels 0 to 4.
@@ -161,7 +161,7 @@ The fake runs below use `FAKE_CLAUDE_STATE`, so the noise differs between calls.
 
 ```
 $ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs FAKE_CLAUDE_STATE=/tmp/aj/state.json node nodejs/wishem/art-judge/bin/wishem-art-judge.js health --repeats 2 --samples 3 --levels 0,2,4 --out /tmp/aj/health
-rank stability 1.00 · H spread 0 · noise S 0.99, rating 139.65 · judge h2-85a7984bfbdc
+rank stability 1.00 · H spread 0 · noise S 0.59, rating 155.21 · judge h2-85a7984bfbdc
 wrote /tmp/aj/health/health.json
 ```
 
@@ -195,7 +195,7 @@ different judge versions: old h2-85a7984bfbdc, new h1-85a7984bfbdc, health h2-85
 
 ## Judge the trial game
 
-The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) has placeholder art: one flat colour for each slot. Its manifest `asset-slots.json` has the 10 slots of the example manifest above. Run each command from the root of the repository, after `pnpm --filter @thrashplay/wishem-art-judge build`. `$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs` is an absolute path, because the runner starts the command in a temporary folder.
+The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) has placeholder art: one flat colour for each slot. Its manifest `asset-slots.json` has the 13 slots of the example manifest above. Run each command from the root of the repository, after `pnpm --filter @thrashplay/wishem-art-judge build`. `$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs` is an absolute path, because the runner starts the command in a temporary folder.
 
 1. Make a fresh copy of the game. The script prints the folder:
 
@@ -204,11 +204,11 @@ The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) h
    /tmp/aj/copy
    ```
 
-2. Measure the placeholder art. Each slot colour is not in the brief palette, so the palette floor fails for all 10 slots:
+2. Measure the placeholder art. Each slot colour is not in the brief palette, so the palette floor fails for all 13 slots:
 
    ```
    $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js measure --set /tmp/aj/copy/product/model/assets --manifest /tmp/aj/copy/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --out /tmp/aj/measure
-   floors fail (palette: 10 slots) · H 69.04 · judge h2-85a7984bfbdc
+   floors fail (palette: 13 slots) · H 69.39 · judge h2-85a7984bfbdc
    wrote /tmp/aj/measure/result.json and /tmp/aj/measure/sheet.png
    ```
 
@@ -216,7 +216,7 @@ The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) h
 
    ```
    $ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/copy/product/model/assets --manifest /tmp/aj/copy/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --out /tmp/aj/j1
-   floors fail (palette: 10 slots) · H 69.04 · S 61.00 · judge h2-85a7984bfbdc
+   floors fail (palette: 13 slots) · H 69.39 · S 66.54 · judge h2-85a7984bfbdc
    wrote /tmp/aj/j1/result.json and /tmp/aj/j1/sheet.png
    ```
 
@@ -224,7 +224,7 @@ The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) h
 
    ```
    $ FAKE_CLAUDE_STATE=/tmp/aj/state.json WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js health --repeats 2 --samples 3 --levels 0,2,4 --out /tmp/aj/health
-   rank stability 1.00 · H spread 0 · noise S 0.67, rating 139.65 · judge h2-85a7984bfbdc
+   rank stability 1.00 · H spread 0 · noise S 0.59, rating 155.21 · judge h2-85a7984bfbdc
    wrote /tmp/aj/health/health.json
    ```
 
@@ -232,10 +232,10 @@ The fixture game of the asset designer trial (`@thrashplay/wishem-trial-game`) h
 
    ```
    $ WISHEM_ART_JUDGE_CLAUDE=$PWD/nodejs/wishem/art-judge/fake/fake-claude.mjs node nodejs/wishem/art-judge/bin/wishem-art-judge.js judge --set /tmp/aj/copy/product/model/assets --manifest /tmp/aj/copy/asset-slots.json --brief nodejs/wishem/art-judge/fixtures/brief.json --samples 3 --no-pairwise --seed 2 --out /tmp/aj/j2
-   floors fail (palette: 10 slots) · H 69.04 · S 61.00 · judge h2-85a7984bfbdc
+   floors fail (palette: 13 slots) · H 69.39 · S 66.54 · judge h2-85a7984bfbdc
    wrote /tmp/aj/j2/result.json and /tmp/aj/j2/sheet.png
    $ node nodejs/wishem/art-judge/bin/wishem-art-judge.js compare /tmp/aj/j1/result.json /tmp/aj/j2/result.json --health /tmp/aj/health/health.json
    H total: no change (+0.00)
-   S total: no change (+0.0, noise 0.7)
+   S total: no change (+0.0, noise 0.6)
    Rating: not compared (no value)
    ```

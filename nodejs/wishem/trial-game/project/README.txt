@@ -2,6 +2,8 @@ This is a Wishem project: the fixture game of the asset designer trial.
 
 The game is a fixed shooter on one screen. The arrow keys move the player. Space fires.
 Each piece of art is a placeholder: a filled rectangle of one color.
+A shield block takes three hits and shows shield-block, shield-block-2, and shield-block-3 in turn.
+The enemies of the top row show enemy-a and enemy-a-2 in turn, one for each step of the formation.
 
 Start the workbench:
   wishem workbench

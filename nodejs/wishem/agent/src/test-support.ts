@@ -13,7 +13,7 @@ import type { AgentAdapter } from './adapters/types.js'
 import { createCodeChecker } from './check/checker.js'
 import type { CodeChecker } from './check/checker.js'
 import { attachAgent } from './runner/attach.js'
-import type { AgentRunner } from './runner/attach.js'
+import type { AgentOptions, AgentRunner } from './runner/attach.js'
 import { startToolServer } from './tool-server.js'
 import type { PlayTestOptions, ToolContext } from './tools/types.js'
 import type { ToolServer, ToolServerOptions, WishSession } from './tool-server.js'
@@ -93,6 +93,35 @@ export const codeSubsystems = (folders: ToolContext['folders']) =>
 /**
  * A tool context for a hub, with a new input port.
  */
+export interface SharedChecker {
+  /**
+   * The checker of the file. It starts its process at the first check.
+   */
+  get: () => CodeChecker
+  /**
+   * The process ID of each check that started.
+   */
+  started: number[]
+  close: () => Promise<void>
+}
+
+/**
+ * One checker for all tests of a file, with the IDs of its processes. A test that checks a start or an end of the process
+ * makes its own checker.
+ */
+export const sharedChecker = (): SharedChecker => {
+  let checker: CodeChecker | undefined
+  const started: number[] = []
+  return {
+    get: () => (checker ??= createCodeChecker({ onStarted: (pid) => started.push(pid) })),
+    started,
+    close: async () => {
+      await checker?.close()
+      checker = undefined
+    },
+  }
+}
+
 export const toolContext = (
   hub: Hub,
   folders: ToolContext['folders'] = {},
@@ -388,6 +417,10 @@ export interface AgentFixtureOptions {
    * The options of the tool `playTest`. Default: none.
    */
   playTest?: PlayTestOptions
+  /**
+   * The option `onTimes` of the agent subsystem. Default: none.
+   */
+  onTimes?: AgentOptions['onTimes']
 }
 
 /**
@@ -454,6 +487,7 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
       }
     },
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    ...(options.onTimes === undefined ? {} : { onTimes: options.onTimes }),
   })
   const part = () => hub.read()[AGENT_ID] as AgentPart
   const entry = (wish: string) => part().wishes.find((item) => item.wish === wish)

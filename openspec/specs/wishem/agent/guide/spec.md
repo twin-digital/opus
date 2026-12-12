@@ -1096,6 +1096,44 @@ The `tsx` block of the topic `generators` SHALL draw one `Panel` with the title 
 - **WHEN** the test clicks `Generate`
 - **THEN** the view calls `send('generate')` one time
 
+### Requirement: The guide gives the requirement name of a label with a space
+
+The topic `model-contract` SHALL say that a requirement item matches the first field whose label is equal to its `name`, and else the first field whose prop name is equal to its `name`, with the example of the label `Tile size` and the name `tileSize`. The topic `script-api` SHALL say that `ref` reads such a field by the prop name, and that the target of a reference needs no script and no sidecar. The descriptions of the tools `addField` and `addComponentType` SHALL give the same rule.
+
+#### Scenario: The topic model-contract
+
+- **WHEN** an agent reads `model-contract`
+- **THEN** the topic names the label `Tile size` and the name `tileSize`, and says that an equal label comes first
+
+#### Scenario: The topic script-api
+
+- **WHEN** an agent reads `script-api`
+- **THEN** the section "A write through a reference" names `ref('room')?.tileSize` for a target field with the label `Tile size`, and says that the target needs no script and no sidecar
+
+#### Scenario: The descriptions of the tools
+
+- **WHEN** a client lists the tools of the tool server
+- **THEN** the descriptions of `addField` and `addComponentType` say that a `name` of `requires` matches a label or the prop name of a label, for example `tileSize` for `Tile size`
+
+### Requirement: The topic sidecars gives the gamepad sources
+
+The topic `sidecars` SHALL give the member `gamepad` of each kind of action, the list of button names with the Xbox and the PlayStation label of each, the sticks, the dead zone and its default, the rule of the stick value (scale and steps of 1/8), the order of the sources, the value `gamepad`, and the rules of the check. It SHALL say that a browser gives a gamepad to the page only after the player presses a button of it.
+
+#### Scenario: The example of the topic
+
+- **WHEN** a test reads the topic `sidecars`
+- **THEN** it holds an input map example with gamepad sources for a direction and a button, and the example passes the rules of an input map
+
+#### Scenario: The button names
+
+- **WHEN** a test reads the topic `sidecars`
+- **THEN** the text holds each of the 16 button names, the default dead zone `0.25`, and the value `gamepad`
+
+#### Scenario: The send step with a gamepad
+
+- **WHEN** a test reads the topic `sidecars`
+- **THEN** it holds `{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 0.5, "moveY": 0, "sword": false, "gamepad": true } } }`
+
 ### Requirement: The guide and the system prompt give the edit tools
 
 The topics `script-api`, `view-api`, and `sidecars` and the system prompt SHALL name `editScript` and `editView`, and SHALL say that an edit checks the code first and writes nothing when the check finds a problem. The system prompt and the topics `script-api` and `view-api` SHALL tell the agent to use an edit for a small change of a file of the state, and a write for a new file or a large change.

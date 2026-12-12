@@ -216,3 +216,20 @@ test('done board-sync needs the step-2 result and records it', () => {
     .map((line) => JSON.parse(line))
   assert.equal(events.find((event) => event.id === 'board-sync').step2, 'no stale item')
 })
+
+test('start records one stamp with the since of the item; an unknown id exits 1', () => {
+  const dir = fresh()
+  writeFileSync(
+    join(dir, 'control/due/retro.md'),
+    '---\nid: retro\nevery: 8h\non: true\nsince: 2026-01-01T00:00Z\n---\nDo it.\n',
+  )
+  assert.equal(due(dir, 'start', 'nothing').code, 1)
+  assert.equal(due(dir, 'start', 'retro', '--by', 'lead').out, 'retro started')
+  const stamps = readFileSync(join(dir, 'control/due-log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+  assert.equal(stamps.length, 1)
+  assert.deepEqual(
+    [stamps[0].id, stamps[0].event, stamps[0].by, stamps[0].since],
+    ['retro', 'start', 'lead', '2026-01-01T00:00Z'],
+  )
+  assert.match(due(dir, 'lines').out, /^DUE retro/)
+})

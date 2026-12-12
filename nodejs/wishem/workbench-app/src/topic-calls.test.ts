@@ -34,7 +34,7 @@ describe('topicCalls of the topic generators', () => {
     calls = topicCalls(await readGuideTopic('generators'), SERVICE)
   })
 
-  it('gives 10 calls in their order', () => {
+  it('gives 11 calls in their order', () => {
     expect(calls.map(({ tool, arguments: args }) => [tool, args.target, args.label ?? args.name])).toEqual([
       ['addComponentType', 'product', 'Image'],
       ['addComponentType', 'workbench', 'Image'],
@@ -46,6 +46,7 @@ describe('topicCalls of the topic generators', () => {
       ['writeScript', 'workbench', 'Latest'],
       ['addEntity', 'workbench', undefined],
       ['addEntity', 'workbench', undefined],
+      ['writeView', 'workbench', 'Latest'],
     ])
   })
 
@@ -106,7 +107,7 @@ describe('topicCalls of the topic generators', () => {
       () => undefined,
     )
 
-    expect(sent).toHaveLength(10)
+    expect(sent).toHaveLength(11)
     expect(sent[5]?.code).toContain("const IMAGE = 'ct_2' // componentType of call 2")
     expect(sent[6]?.code).toContain("const IMAGE_BYTES = 'fld_2_0' // fields.0 of call 2")
     expect(sent[7]?.code).toContain("const PRODUCT_IMAGE = 'ct_1' // componentType of call 1")

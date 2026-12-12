@@ -16,10 +16,10 @@ export interface WishRequest {
 /**
  * An event that the adapter reports while it runs.
  */
-export interface AdapterEvent {
-  type: 'tool'
-  name: string
-}
+export type AdapterEvent =
+  | { type: 'tool'; name: string }
+  | { type: 'turn'; id: string; outputTokens?: number }
+  | { type: 'usage'; apiMs?: number; turns?: number; outputTokens?: number }
 
 /**
  * The end of a run that gave a reply or a problem.

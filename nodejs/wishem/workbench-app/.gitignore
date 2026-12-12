@@ -129,3 +129,5 @@
 .e2e-view-problems-scripts/
 .e2e-view-problems-views/
 .e2e-view-problems-wb-views/
+.results/
+.bench-wish/

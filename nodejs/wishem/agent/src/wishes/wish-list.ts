@@ -67,6 +67,20 @@ export type AskPayload = Omit<PackageRequest, 'seq' | 'status'> & { wish: string
 
 export type ApproveAnswer = 'allow' | 'deny' | 'expired'
 
+/**
+ * The time totals of a wish. Each value is a whole number of 0 or more.
+ */
+export interface WishTimeTotals {
+  totalMs: number
+  modelMs: number
+  toolMs: number
+  checkMs: number
+  calls: number
+  turns: number
+  apiMs?: number
+  outputTokens?: number
+}
+
 export interface WishEntry {
   wish: string
   text: string
@@ -85,6 +99,7 @@ export interface WishEntry {
   reply?: string
   answer?: WishAnswer
   problem?: AgentProblem
+  times?: WishTimeTotals
   /**
    * The `seq` of the undo.
    */
@@ -120,6 +135,7 @@ export interface WishReport {
   reply?: string
   answer?: WishAnswer
   problem?: AgentProblem
+  times?: WishTimeTotals
   undone?: number
 }
 
@@ -181,6 +197,34 @@ const isStrings = (value: unknown): value is string[] =>
 
 const isNonNegativeInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
+
+const TIMES_KEYS = ['totalMs', 'modelMs', 'toolMs', 'checkMs', 'calls', 'turns'] as const
+
+/**
+ * Returns the totals in `value`, or `false` when they are not correct.
+ */
+const parseTimes = (value: unknown): WishTimeTotals | false => {
+  if (!isFields(value) || !TIMES_KEYS.every((key) => isNonNegativeInteger(value[key]))) {
+    return false
+  }
+  const { apiMs, outputTokens } = value
+  if (
+    (apiMs !== undefined && !isNonNegativeInteger(apiMs)) ||
+    (outputTokens !== undefined && !isNonNegativeInteger(outputTokens))
+  ) {
+    return false
+  }
+  return {
+    totalMs: value.totalMs as number,
+    modelMs: value.modelMs as number,
+    toolMs: value.toolMs as number,
+    checkMs: value.checkMs as number,
+    calls: value.calls as number,
+    turns: value.turns as number,
+    ...(apiMs === undefined ? {} : { apiMs }),
+    ...(outputTokens === undefined ? {} : { outputTokens }),
+  }
+}
 
 const isIntegers = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isInteger(item))
@@ -281,7 +325,9 @@ const parseWishReport = (value: unknown): WishReport | undefined => {
   }
   const { status, tools, changes, reply, undone, answer } = value
   const problem = parseProblem(value.problem)
+  const times = value.times === undefined ? undefined : parseTimes(value.times)
   if (
+    times === false ||
     typeof status !== 'string' ||
     !STATUSES.includes(status) ||
     !isStrings(tools) ||
@@ -302,6 +348,7 @@ const parseWishReport = (value: unknown): WishReport | undefined => {
     ...(reply === undefined ? {} : { reply }),
     ...(answer === undefined ? {} : { answer: structuredClone(answer) }),
     ...(problem === undefined ? {} : { problem }),
+    ...(times === undefined ? {} : { times }),
     ...(undone === undefined ? {} : { undone }),
   }
 }

@@ -254,3 +254,45 @@ The page of a product build SHALL draw a smooth field of the product between two
 
 - **WHEN** the product process stops and starts again on the same port, and the page opens the link again
 - **THEN** the page draws `x` of the new start at once, with no value between the old value and that value
+
+### Requirement: The page of a build reads the gamepad after Start
+
+When an input map of the bundle has a gamepad source, the page of a product build SHALL read the gamepad after `Start` while the element of the views has the focus. While the cover shows, the page SHALL send no value of the gamepad.
+
+#### Scenario: The stick after Start
+
+- **WHEN** the end user presses Enter on `Start` of the fixture `input-map`, and a gamepad pushes the left stick to `(1, 0)`
+- **THEN** the record of the construct holds an `update/send` with `moveX` `1` and `gamepad` `true`, and the field `x` grows
+
+#### Scenario: The cover
+
+- **WHEN** the cover shows, and a gamepad pushes the left stick
+- **THEN** the record gets no `update/send`
+
+### Requirement: The page of a build gives the same gamepad fields as the stage
+
+For the same steps of a gamepad, the page of a build and the stage SHALL give the same fields. The field `x` depends on the real time of the page and is not compared.
+
+#### Scenario: The same gamepad steps
+
+- **WHEN** the steps "connect a gamepad, push the left stick to `(0.6, 0)`, press `DpadLeft`, release it, press `FaceDown`, release it, press `FaceLeft`, release it, push the stick to `(0, 0)`" run on the stage and on the page of a build of the fixture `input-map`
+- **THEN** `pad` is `true`, `swings` is `2`, `sword` is `false`, `moveX` is `0`, and `moveY` is `0` on each of the two
+
+#### Scenario: The gamepad goes away
+
+- **WHEN** after those steps the stick is at `(1, 0)` and the gamepad goes away, on the stage and on the page of a build
+- **THEN** `pad` is `false` and `moveX` is `0` on each of the two
+
+### Requirement: The page of a build places an entity that has a position
+
+The element of the views of the page SHALL be the containing block of the box of each placed entity. The top left corner of that element SHALL be the origin. The page SHALL show each placed view at the same offset from the origin as the stage shows it.
+
+#### Scenario: The same picture as the stage
+
+- **WHEN** a build draws an entity with a `Position` at 200, 120, and a script adds 1 to `x` at each tick
+- **THEN** the view of the entity is at 200 plus the ticks, 120 from the top left corner of the element of the views, and it moves while the time runs
+
+#### Scenario: A build with no position
+
+- **WHEN** a build has no entity with a `Position`
+- **THEN** the page draws the views in the flow, as before

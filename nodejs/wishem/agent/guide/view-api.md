@@ -421,6 +421,19 @@ const List = ({ items }: Props) => (
 export default List
 ```
 
+## The position of an entity
+
+A component of the type `Position` places an entity. The type has the ID `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`, and the label does not matter. It has two `number` fields, `x` and `y`. A value that is not a finite number counts as 0.
+
+When a top-level entity has an enabled `Position` component, the renderer draws the views of the entity in one box. The box is at `x`, `y` px from the top left corner of the containing block. A view needs no `position` style. Do not give a view a `position` style to place the entity.
+
+- The renderer draws the placed entities in the order of the entities. The later entity is on top where two entities overlap. The box has no `z-index`. A placed entity paints above the entities in the flow.
+- An entity with no enabled `Position` draws in the flow. An entity with a `Position` and no view has no box.
+- A held entity (a `reference` field or a `reference-list` field names it) ignores its `Position`. It draws in the picture of its holder.
+- An `absolute` element of a view in a box takes the box as its containing block.
+- A `smooth` field does not blend the box. The box moves at each tick, not between two ticks.
+- When a `Position` is added, removed, enabled, or disabled, the renderer mounts the views of the entity again. A view loses its local state and its focus.
+
 ## The rules of a view
 
 - A view draws from its props. The model holds the data of the product, not the view.

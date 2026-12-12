@@ -82,7 +82,7 @@ A problem can also have `line` and `column` (each from 1, `column` only with `li
 A scope is a list of `{ store, model }`, with the model of the field first. These functions read a scope:
 
 - `findComponent(scope, id)` gives the first component with the ID: `{ store, ownerKind, owner, component, definition }`.
-- `meetsRequirement(definition, requires)` gives `{ ok: true, props }`, where `props` maps each name of the requirement to the ID of a field of the definition, or `{ ok: false, unmet }` with the first item that the definition does not meet. An item matches the first field whose label is the name exactly.
+- `meetsRequirement(definition, requires)` gives `{ ok: true, props }`, where `props` maps each name of the requirement to the ID of a field of the definition, or `{ ok: false, unmet }` with the first item that the definition does not meet. An item matches the first field whose label is the name, and else the first field whose prop name is the name.
 - `checkComponentReference(scope, field, value)` gives `{ ok: true, target, props }`, `{ ok: false, reason: 'no-target' }`, or `{ ok: false, reason: 'requirement', target, unmet }`. A field with no `requires` has the empty requirement.
 - `componentTargets(scope, field)` gives each component that meets the requirement, in the order of the scope, then the entities, the assets, and the components.
 - `describeRequirementItem(item)` gives the text of an item, for example `"image" of the type "bytes" that accepts "image/*"`.
@@ -358,6 +358,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `isNameField(field)`, `nameFields(owner, definitions)`, `nameFieldOf(owner, definitions)`, `nameOf(owner, definitions)`, and the type `NameFieldPlace`: the rule of the name of an entity or of an asset. See "The name of an owner".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
+- `POSITION_TYPE_ID`, `POSITION_X_FIELD_ID`, `POSITION_Y_FIELD_ID`, `positionOf(entity, definitions)`, and the type `EntityPosition`: the position of an entity. The component type with the ID `POSITION_TYPE_ID` places an entity. `positionOf` gives `{ x, y }` from the first enabled component of that type, or `undefined` when the model has no definition with that ID or the entity has no enabled component of it. The label of the type does not matter. A value that is not a finite number counts as 0.
 - `taskView(tasks, component)`, `IDLE_TASK`, `TASKS_ID`, `TASKS_STOP`, `TASKS_RESTORE`, and the types `TaskView` and `TaskViewStatus`: the status of a task. See "The status of a task".
 - `createProblems(options)`, `problemsInputs`, `attachProblemList(hub, options)`, `modelProblemThing(data, path)`, `PROBLEM_LIMITS`, `PROBLEMS_ID`, `PROBLEMS_REPORTER_ID`, and the types `ProductProblem`, `ProblemThing`, `ProblemsPart`, `ProblemList`, `ProblemSeverity`, `ProblemSource`, and `SetProblemsPayload`: the problems of the product. See "The problems of the product".
 - `isBytesHash(value)`: tells whether a value is a content hash.

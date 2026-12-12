@@ -173,6 +173,40 @@ describe('createRef', () => {
 })
 
 describe('throughWrites', () => {
+  it('gives a set-field write for the field of the target whose label has a space', () => {
+    const holder: ComponentTypeDefinition = {
+      ...generatorType,
+      fields: [{ id: TARGET, label: 'target', type: 'component', requires: [{ name: 'tileSize', type: 'number' }] }],
+    }
+    const room: ComponentTypeDefinition = {
+      id: SPRITE,
+      label: 'Room',
+      fields: [{ id: IMAGE, label: 'Tile size', type: 'number' }],
+    }
+    const generator: Component = {
+      id: C_GENERATOR,
+      type: GENERATOR,
+      enabled: true,
+      fields: { [TARGET]: C_SPRITE },
+    }
+    const model: Model = {
+      assets: [],
+      definitions: [holder, room],
+      entities: [
+        { id: E_GENERATOR, enabled: true, components: [generator] },
+        {
+          id: E_SPRITE,
+          enabled: true,
+          components: [{ id: C_SPRITE, type: SPRITE, enabled: true, fields: {} }],
+        },
+      ],
+    }
+    const scope: ReferenceScope = [{ store: 'store', model }]
+    expect(throughWrites(scope, script, holder, generator, { target: { tileSize: 4 } })).toEqual([
+      { type: 'set-field', payload: { component: C_SPRITE, field: IMAGE, value: 4 }, script: 'Generator' },
+    ])
+  })
+
   it('gives a set-field write for the field of the target that meets the name', () => {
     expect(through({ target: { image: H1 } })).toEqual([
       { type: 'set-field', payload: { component: C_SPRITE, field: IMAGE, value: H1 }, script: 'Generator' },

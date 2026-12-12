@@ -237,7 +237,12 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts'],
+      testMatch: [
+        'stage-fit.guide.spec.ts',
+        'layout.guide.spec.ts',
+        'position.guide.spec.ts',
+        'dock-views.guide.spec.ts',
+      ],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
@@ -256,6 +261,17 @@ const config = defineConfig({
     {
       name: 'input-map',
       testMatch: 'input-map.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      // Runs on the server of `input-map` after its project, with the input map that the project left.
+      name: 'input-map-gamepad',
+      testMatch: 'gamepad.guide.spec.ts',
+      dependencies: ['input-map'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),
@@ -384,8 +400,7 @@ const config = defineConfig({
       testMatch: 'tasks.*.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        // Each spec of the project starts its own server on this port.
-        baseURL: e2eUrl('tasks'),
+        // Each test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -394,8 +409,7 @@ const config = defineConfig({
       testMatch: 'task-wish.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        // The spec starts its own server on this port.
-        baseURL: e2eUrl('task-wish'),
+        // The test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

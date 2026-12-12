@@ -41,6 +41,8 @@ const FACT_ROWS: readonly (readonly [string, string])[] = [
   [SOURCE_A, NOT_VERIFIED],
   [SOURCE_A, NOT_VERIFIED],
   [SOURCE_B, NOT_VERIFIED],
+  [SOURCE_A, NOT_VERIFIED],
+  [SOURCE_A, NOT_VERIFIED],
 ]
 
 let text = ''
@@ -114,6 +116,7 @@ describe('the topic pixellab: the parts of the API', () => {
       'Errors',
       'Price',
       'Decisions',
+      'Small sprites',
       'Facts',
     ])
   })

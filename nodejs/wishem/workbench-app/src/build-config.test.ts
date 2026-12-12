@@ -41,4 +41,15 @@ describe('the package scripts', () => {
   it('runs the browser tests in the pinned browser', () => {
     expect(scripts['test:ui']).toMatch(/^node scripts\/browser-server\.ts playwright test/)
   })
+
+  it('builds the style guide only for a run that can include its spec, and always copies the drop files', () => {
+    const source = readFileSync(join(packageDir, 'scripts', 'browser-server.ts'), 'utf8')
+    expect(source).toContain('const styleGuide = usesStyleGuide(process.argv)')
+    const prepare = source.slice(source.indexOf('prepare:'), source.indexOf('afterStart:'))
+    expect(prepare).toMatch(/if \(!styleGuide\) \{\s*return\s*\}[\s\S]*prepareStyleGuide/)
+    const after = source.slice(source.indexOf('afterStart:'))
+    expect(after.indexOf("'/srv/drop'")).toBeGreaterThan(-1)
+    expect(after.indexOf("'/srv/drop'")).toBeLessThan(after.indexOf('if (!styleGuide)'))
+    expect(after.indexOf('if (!styleGuide)')).toBeLessThan(after.indexOf("'/srv/site'"))
+  })
 })
