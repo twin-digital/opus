@@ -2335,7 +2335,7 @@ const pPanel = el(
   P_ROW(4),
   'Product panel',
   '[Component: React]',
-  'Lists entities, changes a value or a flag, and imports PNG, JPEG, and WebP files.',
+  'Lists entities, changes a value or a flag, and imports image and audio files.',
 )
 const pRun = el(
   'component',
