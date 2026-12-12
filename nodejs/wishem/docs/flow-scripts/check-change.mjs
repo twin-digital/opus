@@ -3,7 +3,7 @@
 //        node check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>]
 //          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
-// Build, type check, and lint run as one group for all packages. Each test runs for one package.
+// Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages. Each test runs for one package.
 // --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
 // 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
@@ -59,6 +59,8 @@ const SCRIPT_OF = {
   ui: 'test:ui',
 }
 const GROUPED = ['build', 'typecheck', 'lint']
+/** A lint part holds at most this many packages: a longer lint run is cut at 140 s by heavy.mjs. */
+export const LINT_PACKAGES_PER_PART = 2
 const GROUP = '(group)'
 const SCRIPTS_PACKAGE = '(flow-scripts)'
 const SCRIPTS_DIR = 'nodejs/wishem/docs/flow-scripts'
@@ -357,7 +359,10 @@ const planParts = (root, packages, names, options) => {
       !group.includes(VITEST_CONFIG)
     )
       group = [...group, VITEST_CONFIG]
-    if (group.length > 0) plan.push(groupPart(kind, group, true))
+    if (kind === 'lint') {
+      for (let at = 0; at < group.length; at += LINT_PACKAGES_PER_PART)
+        plan.push(groupPart(kind, group.slice(at, at + LINT_PACKAGES_PER_PART), false))
+    } else if (group.length > 0) plan.push(groupPart(kind, group, true))
   }
   const uiExtra = uiNames(packages, names, options.selection ?? new Map()).filter((name) => !active.includes(name))
   for (const name of [...active, ...uiExtra]) {
@@ -1189,6 +1194,8 @@ const checkFull = (io, pkg, item, passed, needed) => {
       : []
     if (base.join(' ') !== expected.join(' ') || (part.packages && !part.packages.includes(pkg.name)))
       return `command of part ${item.label} differs from the expected command`
+    if (item.kind === 'lint' && (part.packages?.length ?? 1) > LINT_PACKAGES_PER_PART)
+      return `part ${item.label} holds more than ${LINT_PACKAGES_PER_PART} packages`
   }
   if (isTestKind(item.kind) && !whole) {
     const files = used.flatMap((part) => part.files ?? []).sort()
