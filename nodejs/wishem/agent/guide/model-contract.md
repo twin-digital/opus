@@ -90,6 +90,20 @@ A reference that is not valid is a warning, not an error. The target does not ex
 
 A `component` field of the workbench can name a component of the product. A `component` field of the product names only a component of the product.
 
+## The type Position
+
+The component type `Position` places an entity (see the topic `view-api`). Its IDs are fixed:
+
+| Item           | ID                                         |
+| -------------- | ------------------------------------------ |
+| Component type | `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`  |
+| Field `x`      | `fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88` |
+| Field `y`      | `fld_1ed7b2ab-88ad-4ac3-a18c-296b7f42b0e5` |
+
+The renderer finds the type by its ID, not by its label. A type that you make again, also with the label `Position`, gets a new ID and does not place an entity.
+
+Do not make a type `Position` with `addComponentType`. When the product has no type with the ID `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`, tell the person to copy the definition file of the type `Position` into `product/model/definitions/`.
+
 ## The assets
 
 An asset is not live. It gets no event, it has no place in the model order, and no renderer draws it as an entity. No script gets an event for a component of an asset. A view gets the ID of an asset as the value of an `asset` field. It reads the components of the asset with `wishem.assetComponent`, and the URL of the bytes with `wishem.bytesUrl` (see the topic `view-api`).

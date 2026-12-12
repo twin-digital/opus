@@ -47,12 +47,12 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 
 `bin/wishem.js` checks that Node.js has major version 26 or later, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints six usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
 
-| Subcommand  | What it does                                                                                                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `new`       | `newProject` (`src/launcher/new-project.ts`) writes a project with the component type `Image` and no entity, the scripts of the workbench, and the workspace files.             |
-| `workbench` | `prepareProject` makes the project a workspace and installs its packages. Then `runWorkbench` of `workbench-app` runs with the paths that `projectPaths` gives for the project. |
-| `start`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                               |
-| `build`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                               |
+| Subcommand  | What it does                                                                                                                                                                        |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new`       | `newProject` (`src/launcher/new-project.ts`) writes a project with the component types `Image` and `Position` and no entity, the scripts of the workbench, and the workspace files. |
+| `workbench` | `prepareProject` makes the project a workspace and installs its packages. Then `runWorkbench` of `workbench-app` runs with the paths that `projectPaths` gives for the project.     |
+| `start`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                                   |
+| `build`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                                   |
 
 ```
 $ wishem new my-game
@@ -68,12 +68,12 @@ wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product tests /home/ana/games/my-game/product/tests
-wishem: product: 1 component type, 0 entities
+wishem: product: 2 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits), the file `product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json` (the component type `Image`), `product/model/state.json` with no entity, the empty folders `workbench/views/react/` (the views folder of the workbench of the project), `product/views/react/`, `product/scripts/`, and `product/tests/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the commands `wishem workbench`, `wishem test`, and `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
+A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits), the file `product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json` (the component type `Image`), `product/model/definitions/ct_5994c154-8574-4b2e-a8ce-732c5d4c3159.json` (the component type `Position`), `product/model/state.json` with no entity, the empty folders `workbench/views/react/` (the views folder of the workbench of the project), `product/views/react/`, `product/scripts/`, and `product/tests/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the commands `wishem workbench`, `wishem test`, and `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
 
 A model folder of a project can hold `assets/` (the asset files), `asset-files.json` (the map of the asset files), and `bytes/` (the byte files, which git holds). The hidden store of the bytes is `.wishem/blobs/` of the model folder. The `.gitignore` of a new project ignores `.wishem/`, `build/`, and `node_modules/`. The installed workbench holds the image reader (`image-size`) that finds the size of a picture.
 
