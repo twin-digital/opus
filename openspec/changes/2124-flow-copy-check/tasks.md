@@ -11,8 +11,8 @@ Read: design.md "Context", D1, "Interfaces", "Examples", "Failure Modes", "Tests
 Files: `copy-check.mjs` (new), `copy-check.test.mjs` (new)
 Interfaces: produces `FLOW_SCRIPTS`, `checkCopy`, `reasonOf`; consumes `STATE_DIR` (`state-dir.mjs`) and `isMain` (`main-guard.mjs`).
 
-- [ ] 1.1 Write `copy-check.test.mjs` (design.md "Tests and fixtures", the fixture repository and each case). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/copy-check.test.mjs`.
-- [ ] 1.2 Add `copy-check.mjs` with the functions and the CLI of D1 and "Interfaces", and a usage comment at the top. Verify with the command of 1.1, 5 runs (3 plain, 2 under load).
+- [x] 1.1 Write `copy-check.test.mjs` (design.md "Tests and fixtures", the fixture repository and each case). Show the failing run with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/copy-check.test.mjs`.
+- [x] 1.2 Add `copy-check.mjs` with the functions and the CLI of D1 and "Interfaces", and a usage comment at the top. Verify with the command of 1.1, 5 runs (3 plain, 2 under load).
 
 ## Task 2: land.mjs and after-merge.mjs refuse an old copy
 
