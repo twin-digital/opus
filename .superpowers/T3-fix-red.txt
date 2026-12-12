@@ -1,0 +1,9 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/CodeEditor.test.tsx > CodeEditor > does not call onChange for the problems and the marks that the owner gives
+Received:
+Number of calls: 20
+    157|     expect(onChange).not.toHaveBeenCalled()
+ FAIL  src/components/CodeEditor.test.tsx > CodeEditor > colors the lint marker of the gutter with a token
+Expected: "var(--color-danger-text)"
+Received: "rgba(0, 0, 0, 0)"
+      Tests  2 failed | 11 passed (13)
