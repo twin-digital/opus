@@ -93,15 +93,16 @@ const readDependencies = (packageJson: string): string[] | undefined => {
 }
 
 /**
- * The nearest `node_modules` folder that holds `folder`, or `undefined`.
+ * Each `node_modules` folder that holds `folder`, the nearest first.
  */
-const enclosingNodeModules = (folder: string): string | undefined => {
+const enclosingNodeModules = (folder: string): string[] => {
+  const found: string[] = []
   for (let current = dirname(folder); current !== dirname(current); current = dirname(current)) {
     if (basename(current) === 'node_modules') {
-      return current
+      found.push(current)
     }
   }
-  return undefined
+  return found
 }
 
 /**
@@ -117,7 +118,7 @@ const realPathOf = (path: string): string => {
 
 /**
  * The real folders of this package and of each package of the closure of its `dependencies`. The walk ignores other dependency fields.
- * A package in a `node_modules` folder with no `dependencies` field (the installed workbench, or a third-party package of the checkout) adds that folder.
+ * A package in a `node_modules` folder with no `dependencies` field (the installed workbench, or a third-party package of the checkout) adds each `node_modules` folder that holds it, so a hoisted dependency is readable.
  */
 const packageFolders = (packageJson: string | undefined): string[] => {
   const own = packageJson ?? findPackageJSON('..', import.meta.url)
@@ -134,10 +135,7 @@ const packageFolders = (packageJson: string | undefined): string[] => {
     folders.add(folder)
     const names = readDependencies(current)
     if (names === undefined) {
-      const nodeModules = enclosingNodeModules(folder)
-      if (nodeModules !== undefined) {
-        folders.add(nodeModules)
-      }
+      enclosingNodeModules(folder).forEach((nodeModules) => folders.add(nodeModules))
       continue
     }
     for (const name of names) {
