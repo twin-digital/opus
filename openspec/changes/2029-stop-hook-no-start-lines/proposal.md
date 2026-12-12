@@ -9,6 +9,8 @@ milestone: https://github.com/twin-digital/opus/milestone/49
 
 When an implementation slot is free and no work can start, the lead agent must write one line in `lead.md` for each released milestone, with the reason. The Stop hook `lead-slot-hook.mjs` asks for these lines, but a second stop in a row always passes. The rules review (`reports/rules-review.md` section 7 item 2, concierge mail c469) and the retrospective of 2026-12-11 13:42Z found 8 faults: the lead agent wrote one combined line, or no line.
 
+The change relaxes the Done-when of #2029 in two places. The third stop with missing lines passes (row `passed-no-lines`), because a hook that always blocks makes a loop. A line counts when its time is not before the minute of the block, because `HH:MMZ` has no seconds.
+
 ## What Changes
 
 - The Stop hook reads `lead.md` of the state folder and the list `released` of `control/milestones.json`.

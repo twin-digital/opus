@@ -27,7 +27,7 @@ A no-start line SHALL be one line of `lead.md` in the form `- M<number>: <time> 
 
 ### Requirement: A stop after a block passes only with a line for each released milestone
 
-When the hook input has `stop_hook_active` and an implementation slot is free, the hook SHALL pass only when each milestone of `released` in `control/milestones.json` has a no-start line with a time not before the minute of the last block. The last block is the last row with the result `blocked` in `lead-stops.csv`. Otherwise the hook SHALL block, and the reason SHALL name each released milestone with no such line, in the order of `released`.
+When the hook input has `stop_hook_active` and an implementation slot is free, the hook SHALL pass only when each milestone of `released` has a no-start line with a time not before the minute of the last block (the last `blocked` row of `lead-stops.csv`). Otherwise the hook SHALL block and name each released milestone with no such line, in the order of `released`. The bound of the requirement "The check of the lines blocks at most two times" is the one exception.
 
 #### Scenario: All lines are present
 

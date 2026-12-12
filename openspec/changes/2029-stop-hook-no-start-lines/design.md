@@ -40,7 +40,7 @@ Alternative: the modification time of `lead.md`. Rejected: one write of one line
 
 ### D2: The time of the block
 
-The time of the block is the `time` of the last row of `lead-stops.csv` with the result `blocked`. A line passes when its time is not before the block time cut down to the minute (`floor(block, 60 s)`). The cut is necessary because `HH:MMZ` has no seconds. A line in the same minute as the block, but before it, also passes. This is an accepted gap (see "Risks / Trade-offs").
+The time of the block is the `time` of the last row of `lead-stops.csv` with the result `blocked`. A line passes when its time is not before the block time cut down to the minute (`floor(block, 60 s)`). The cut is necessary because `HH:MMZ` has no seconds. A line in the same minute as the block, but before it, also passes. This is an accepted gap (see "Risks / Trade-offs"). This cut relaxes "newer than the block" of #2029 by at most 59 s.
 
 Alternative: a time that the hook writes in a separate file. Rejected: `lead-stops.csv` already holds it.
 
@@ -50,7 +50,7 @@ The hook checks each number of `released`, in the order of `released`. It does n
 
 ### D4: The bound of the line blocks
 
-The hook counts the `lines-missing` rows after the last `blocked` row. With fewer than 2, a stop with missing lines blocks (`lines-missing`). With 2, it passes (`passed-no-lines`). So the hook blocks at most 3 times in a row: one `blocked` and two `lines-missing`. Each block adds one `stop` row to `hook-faults.csv`. A `passed-no-lines` row adds no fault row. The row shows the fault in `lead-stops.csv`.
+The hook counts the `lines-missing` rows after the last `blocked` row. With fewer than 2, a stop with missing lines blocks (`lines-missing`). With 2, it passes (`passed-no-lines`). So the hook blocks at most 3 times in a row: one `blocked` and two `lines-missing`. Each block adds one `stop` row to `hook-faults.csv`. A `passed-no-lines` row adds no fault row. The row shows the fault in `lead-stops.csv`. This bound relaxes the Done-when of #2029. The lead agent decided it, because the loop risk is real and a change of the bound is a change of one constant.
 
 ### D5: The results of a stop with `stop_hook_active` and a free slot
 
@@ -155,7 +155,7 @@ Run the steps from the root of the worktree, in one shell. Results are the resul
 2. Run `echo '{}' | WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/lead-slot-hook.mjs`. Result: a block whose reason holds `- M<number>: <HH:MM>Z <reason>`. `tail -1 $S/lead-stops.csv` ends with `,blocked,2,0,2`.
 3. Run `echo "- M45: $(date -u +%H:%M)Z x" > $S/lead.md` and `echo '{"stop_hook_active":true}' | WISHEM_STATE_DIR=$S node nodejs/wishem/docs/flow-scripts/lead-slot-hook.mjs`. Result: a block whose reason names `M51` and not `M45`. The last row of `lead-stops.csv` has `lines-missing`.
 4. Run the command of step 3 again two times. Result: the first run blocks (`lines-missing`). The second run prints nothing, and the last row has `passed-no-lines`.
-5. Run step 2, then `echo "- M51: $(date -u +%H:%M)Z y" >> $S/lead.md`, then the stop of step 3. Result: no output, and the last row has `passed`.
+5. Run step 2, then `T=$(date -u +%H:%M); printf -- '- M45: %sZ x\n- M51: %sZ y\n' $T $T > $S/lead.md`, then the stop of step 3. Result: no output, and the last row has `passed`. Both lines have the minute of the new block, so both pass.
 6. Run step 2, then `rm $S/lead.md`, then the stop of step 3. Result: no output, the last row has `passed`, and `$S/control/hook-errors.log` has one new line with `lead-slot-hook:`.
 
 ## Tests and fixtures
