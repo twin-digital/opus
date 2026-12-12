@@ -8,22 +8,22 @@
 
 #### Scenario: One edit of a script
 
-- **WHEN** the state has `Count.ts` with the line `context.self.count += 1`, and a wish calls `editScript` with the name `Count` and `edits: [{ "old": "count += 1", "new": "count += 5" }]`
-- **THEN** the wish sends one input with the source of the wish, `Count.ts` holds `context.self.count += 5`, each other line of `Count.ts` stays, and the result is `{ ok, seq, files, props, warnings }`
+- **WHEN** the state has the `Count.ts` of the sample product, which holds `{ count: count + 1 }` one time, and a wish calls `editScript` with the name `Count` and `edits: [{ "old": "count + 1", "new": "count + 5" }]`
+- **THEN** the wish sends one input with the source of the wish, `Count.ts` holds `{ count: count + 5 }`, each other line of `Count.ts` stays, and the result is `{ ok, seq, files, props, warnings }`
 
 #### Scenario: Two edits in order
 
-- **WHEN** a wish calls `editView` for `AppBar` with `edits: [{ "old": "<p>", "new": "<h1>" }, { "old": "</p>", "new": "</h1>" }]`, and `AppBar.tsx` has `<p>` and `</p>` one time each
+- **WHEN** a wish calls `editView` for `AppBar` with `edits: [{ "old": "<p>", "new": "<h1>" }, { "old": "</p>", "new": "</h1>" }]`, and the code of `AppBar.tsx` is `const AppBarView = ({ title }: Props) => <p>{title}</p>`, with `<p>` and `</p>` one time each
 - **THEN** `AppBar.tsx` holds `<h1>{title}</h1>`, and the input holds the code file and no other change of the view
 
 #### Scenario: A hand edit outside the edit stays
 
-- **WHEN** a person changed a comment of `Count.ts` by hand, and the wish then calls `editScript` with an `old` text in a different line
-- **THEN** the written `Count.ts` holds the hand-edited comment and the new text
+- **WHEN** a person added the line `// hand edit` to the end of `Count.ts` by hand, and the wish then calls `editScript` with the edit `{ "old": "count + 1", "new": "count + 5" }`
+- **THEN** the written `Count.ts` holds the line `// hand edit` and `count + 5`
 
 #### Scenario: Edits that give the code of the state
 
-- **WHEN** a wish calls `editScript` for `Count` with `edits: [{ "old": "count += 1", "new": "count += 1" }]`, and the sidecar does not change
+- **WHEN** a wish calls `editScript` for `Count` with `edits: [{ "old": "count + 1", "new": "count + 1" }]`, and the sidecar does not change
 - **THEN** the result is `{ ok, unchanged: true, props, warnings }`, and the tool sends no input
 
 ### Requirement: An edit that does not name one part of the code is refused
@@ -42,12 +42,12 @@ The tool SHALL send no input and SHALL give an error result when the state has n
 
 #### Scenario: Text that occurs two times
 
-- **WHEN** `Count.ts` has `count` in two places, and a wish calls `editScript` for `Count` with `edits: [{ "old": "count", "new": "total" }]`
+- **WHEN** the `Count.ts` of the sample product has `count` in four places, and a wish calls `editScript` for `Count` with `edits: [{ "old": "count", "new": "total" }]`
 - **THEN** the result is an error result with the text `Edit 1: the text of old occurs more than one time in the code of the script Count, so the script Count was not written. Give more text around it.`, and the record holds no new input
 
 #### Scenario: Text that an earlier edit removed
 
-- **WHEN** a wish calls `editScript` with `edits: [{ "old": "count += 1", "new": "count += 5" }, { "old": "count += 1", "new": "count += 2" }]`
+- **WHEN** a wish calls `editScript` with `edits: [{ "old": "count + 1", "new": "count + 5" }, { "old": "count + 1", "new": "count + 2" }]`, and `Count.ts` has `count + 1` one time
 - **THEN** the result is an error result with the text that starts `Edit 2: the text of old is not in the code`, and the record holds no new input
 
 ### Requirement: An edit has the refusals, the check, and the stored wish rules of a write
@@ -56,7 +56,7 @@ Each refusal of a write before the check, the check, the problems result, the si
 
 #### Scenario: Edited code that does not pass the check
 
-- **WHEN** a wish calls `editScript` for `Count` with an edit that gives a type error
+- **WHEN** a wish calls `editScript` for `Count` with the edit `{ "old": "count + 1", "new": "count + 'a'" }`, which gives a type error
 - **THEN** the result is the error result of a write with the text `The check found problems, so the script Count was not written.` and the problems, and the record holds no new input
 
 #### Scenario: A hand edit while the check runs

@@ -32,6 +32,7 @@ None.
 ## Impact
 
 - `@thrashplay/wishem-agent` (private): `src/tools/write-code.ts`, `src/tools/schemas.ts`, `src/mcp.ts`, `prompt/system.md`, `guide/script-api.md`, `guide/view-api.md`, `guide/sidecars.md`, `guide/workbench-and-product.md`, `README.md`, and their tests.
+- `nodejs/wishem/docs/architecture/README.md`: the sentence of the tool server names the edit tools.
 - `@thrashplay/wishem-workbench-app` (private): a new end-to-end test. Its agent serves the new tools.
 - `@thrashplay/wishem-workbench-archive` (private): it ships the agent, so its agent serves the new tools.
 - No new dependency. No change of the state, the hub, or the editor.

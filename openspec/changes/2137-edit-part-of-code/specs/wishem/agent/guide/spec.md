@@ -11,6 +11,11 @@ The topics `script-api`, `view-api`, and `sidecars` and the system prompt SHALL 
 - **WHEN** an agent reads `script-api`, `view-api`, `sidecars`, and the system prompt
 - **THEN** each one names `editScript` and `editView`, and says that an edit writes nothing when the check finds a problem
 
+#### Scenario: The argument wish of an edit
+
+- **WHEN** an agent reads the system prompt and the topic `workbench-and-product`
+- **THEN** each one says to give the argument `wish` for each script that the agent writes or edits for a component type that has no stored wish of the designer
+
 #### Scenario: The rule of an edit
 
 - **WHEN** an agent reads `script-api`, `view-api`, and the system prompt

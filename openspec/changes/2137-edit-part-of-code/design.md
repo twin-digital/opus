@@ -11,6 +11,11 @@ See proposal.md, "Why". The tool server of `@thrashplay/wishem-agent` registers 
 
 `code` (the full text) is an input of steps 2 to 4. No other step reads it. The arguments of `writeScript` are `writeScriptSchema` of `src/tools/schemas.ts`. The arguments of `writeView` are `writeViewSchema`.
 
+## Deviations from the outline of #1432 (part B)
+
+- The outline keeps the stored wish rules with `writeScript`. Here `editScript` has the same stored wish rules and takes `sidecar` and `wish`, so an edit and a write of a script give the same result.
+- The outline plans a scripted-adapter test that a small change uses an edit. Here an end-to-end test calls `editView` through the MCP client of the start script (task 2.3), because a scripted adapter does not show the tool server.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -74,13 +79,17 @@ When `first[codePath]` is `undefined`, `codeOf` gives the refusal `The <kind> <n
 
 ### D4: The rule of use in the prompt and the guide
 
+`prompt/system.md`, the rule of the stored wish (the line that says "give the argument `wish` of `writeScript` for each script that you write"): change it to "give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit". An edit of a script with a stored wish of the agent needs `wish` (spec `wishem/agent/code-write`, scenario "A stored wish of the agent"), so the agent that follows the prompt gives it at the first call.
+
 `prompt/system.md`, the rule "Read the code first": add the sentence "For a small change of a file that the state has, use `editScript` or `editView`: give only the text that changes, with enough text around it to occur one time. Use `writeScript` or `writeView` for a new file or a large change."
 
 `guide/script-api.md` (after the sentence of `writeScript`) and `guide/view-api.md` (after the sentence of `writeView`): "Use `editScript` (`editView`) for a small change of a script (view) of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeScript` (`writeView`) for a new script (view) or a large change." Each topic names both edit tools.
 
 `guide/sidecars.md`, the paragraph "`writeScript` and `writeView` write the sidecar with the code": add "`editScript` and `editView` write the sidecar in the same way, and write nothing when the check finds a problem."
 
-`guide/workbench-and-product.md`, the list item of `writeScript` and `writeView`: add "`editScript` and `editView` change parts of the code, and the same rules apply."
+`guide/workbench-and-product.md`, the list item of `writeScript` and `writeView`: add "`editScript` and `editView` change parts of the code, and the same rules apply." In the same file, the paragraph that gives the argument `wish` of `writeScript` names `editScript` also.
+
+`docs/architecture/README.md`: the sentence "`writeScript` and `writeView` send one `set-files` input of the wish" names `editScript` and `editView` also.
 
 ## Interfaces
 
@@ -123,7 +132,7 @@ A call of `editScript` and its result:
 {
   "target": "product",
   "name": "Count",
-  "edits": [{ "old": "context.self.count += 1", "new": "context.self.count += 5" }]
+  "edits": [{ "old": "count + 1", "new": "count + 5" }]
 }
 ```
 
@@ -131,13 +140,13 @@ A call of `editScript` and its result:
 {
   "ok": true,
   "seq": 41,
-  "files": ["scripts/Count.ts", "scripts/Count.script.json"],
-  "props": { "count": "f_count" },
+  "files": ["scripts/Count.ts"],
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
   "warnings": []
 }
 ```
 
-The sidecar is in `files` when the `wishCode` changes (a script with a stored wish). An error result:
+The call edits the `Count.ts` of the sample product (`{ count: count + 1 }`, one time). The sidecar is in `files` when the `wishCode` changes (a script with a stored wish). An error result:
 
 ```text
 Edit 1: the text of old occurs more than one time in the code of the script Count, so the script Count was not written. Give more text around it.
@@ -162,6 +171,8 @@ Edit 1: the text of old occurs more than one time in the code of the script Coun
 | `@thrashplay/wishem-workbench-app`     | private              | patch | Its tool server serves the new tools.                        |
 | `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the agent, so its tool server serves the new tools. |
 
+The file `docs/architecture/README.md` has no package and no changeset.
+
 Changesets: `2137-01-agent-edit-tools.md` (agent minor), `2137-02-edit-tools-dependents.md` (workbench-app and workbench-archive patch), `2137-03-agent-edit-guide.md` (agent patch).
 
 ## Rules of the tests
@@ -181,7 +192,7 @@ The expected results are the results after the change. Each step uses the reposi
 3. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/system-prompt.test.ts src/guide-check.test.ts`. Result: each test passes.
 4. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.edit-tools.test.ts`. Result: the test "editView changes one part of a view, and keeps a hand edit" passes.
 
-The tests of steps 1 and 4 start a checker or a workbench. Their limits follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure. Expected time: about 2 s for a check, and about 1 s for the start of the workbench (limits as in `write-code.test.ts` and `start.write-tools.test.ts`). Run each new test file 5 times: 3 plain, 2 under load.
+The test of step 1 uses the `Count.ts` of `sample-product/scripts` and the `<p>{title}</p>` view code of `start.write-tools.test.ts`. The test of step 4 first writes that view code, with the line `// hand edit`, into `views/AppBar.tsx`, because the `AppBar.tsx` of the workbench has no `<p>`. The tests of steps 1 and 4 start a checker or a workbench. Their limits follow the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure. Expected time: about 2 s for a check, and about 1 s for the start of the workbench (limits as in `write-code.test.ts` and `start.write-tools.test.ts`). Run each new test file 5 times: 3 plain, 2 under load.
 
 ## Risks / Trade-offs
 
