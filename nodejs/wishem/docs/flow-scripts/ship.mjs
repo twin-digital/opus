@@ -2,11 +2,12 @@
 // Paths after `--` can start with `--`.
 // Run from the root of a worktree. Stages, commits (--no-verify), runs finish-check.mjs, runs lint and the tests of the
 // changed packages (check-change.mjs run --lint-test), and pushes. A change with no package file runs no test.
+// A receipt of the same HEAD that verifies with lint and tests (finish-change, the gate) replaces the run.
 // --wip "<reason>" skips lint and tests and adds one line to <state>/ship-wip.log (time, branch, commit, reason).
 // --no-push runs no lint and no test.
 // Exit code: 0 shipped, 1 refused, finish-check failed, or lint or tests failed (the commit stays), 2 token found in the git config.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { STATE_DIR } from './state-dir.mjs'
@@ -27,7 +28,7 @@ const paths = [
   ...(separator === -1 ? [] : rest.slice(separator + 1)),
 ]
 if (message === undefined || message.trim() === '') {
-  console.error('usage: node ship.mjs "<message>" [--all | <path>...] [--no-push]')
+  console.error('usage: node ship.mjs "<message>" [--all | <path>...] [--no-push] [--wip "<reason>"]')
   process.exit(1)
 }
 
@@ -77,6 +78,16 @@ if (check.status !== 0 || fails.length > 0) {
   process.exit(1)
 }
 
+/** True when a receipt of this HEAD verifies with lint and tests: a run of check-change that just ended. */
+const hasReceipt = (run) => {
+  const head = git('rev-parse', 'HEAD').stdout.trim().slice(0, 8)
+  const dir = process.env.WISHEM_RECEIPTS_DIR ?? join(STATE_DIR, 'receipts')
+  if (head === '' || !existsSync(dir)) return false
+  return readdirSync(dir)
+    .filter((name) => name.startsWith(`${head}-`) && name.endsWith('.json'))
+    .some((name) => run('verify', join(dir, name), '--need', 'lint,test').status === 0)
+}
+
 let wipState = 'none'
 if (wip) {
   const sha = git('rev-parse', '--short', 'HEAD').stdout.trim()
@@ -84,14 +95,17 @@ if (wip) {
   appendFileSync(join(STATE_DIR, 'ship-wip.log'), `${new Date().toISOString()}\t${branch}\t${sha}\t${wipReason}\n`)
   wipState = 'logged'
 } else if (!noPush) {
-  const tests = spawnSync(
-    process.execPath,
-    [process.env.SHIP_CHECK_CHANGE ?? join(here, 'check-change.mjs'), 'run', '--lint-test'],
-    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: process.env },
-  )
+  const checkChange = process.env.SHIP_CHECK_CHANGE ?? join(here, 'check-change.mjs')
+  const run = (...args) =>
+    spawnSync(process.execPath, [checkChange, ...args], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: process.env,
+    })
+  const tests = hasReceipt(run) ? { status: 0 } : run('run', '--lint-test')
   if (tests.status !== 0) {
     const lines = `${tests.stdout}${tests.stderr}`.split('\n').filter((line) => line.trim() !== '')
-    for (const line of lines.slice(-15)) console.log(line)
+    for (const line of lines.slice(-8)) console.log(line)
     if (tests.status === 3) refuse('lint and tests stopped before the end: run ship.mjs again')
     refuse(`checks failed (exit ${tests.status}): fix them, or push with --wip "<reason>"`)
   }

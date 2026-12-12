@@ -19,10 +19,10 @@ const fakeScript = (path, body) => {
 }
 
 /** Makes a repository on a branch with a bare remote and fake scripts. `checkExit` is the exit code of the fake check-change. */
-const world = (checkExit) => {
+const world = (checkExit, verifyExit = 1) => {
   const root = mkdtempSync(join(tmpdir(), 'ship-test-'))
   roots.push(root)
-  const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+  const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 30_000 })
   const remote = join(root, 'remote.git')
   const work = join(root, 'work')
   const state = join(root, 'state')
@@ -43,13 +43,14 @@ const world = (checkExit) => {
   fakeScript(finish, `#!${process.execPath}\nconsole.log('PASS fake')`)
   fakeScript(
     check,
-    `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(join(root, 'calls.log'))}, process.argv.slice(2).join(' ') + '\\n')\nconsole.log('CHECK fake')\nprocess.exit(${checkExit})`,
+    `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(join(root, 'calls.log'))}, process.argv.slice(2).join(' ') + '\\n')\nconsole.log('CHECK fake')\nprocess.exit(process.argv[2] === \x27verify\x27 ? ${verifyExit} : ${checkExit})`,
   )
   const ship = (...args) => {
     writeFileSync(join(work, 'a.txt'), `${Math.random()}\n`)
     const result = spawnSync(process.execPath, [script, ...args], {
       cwd: work,
       encoding: 'utf8',
+      timeout: 30_000,
       env: {
         ...process.env,
         SHIP_FINISH_CHECK: finish,
@@ -59,11 +60,26 @@ const world = (checkExit) => {
     })
     return { ...result, text: `${result.stdout}${result.stderr}` }
   }
+  const shipCommitted = (...args) => {
+    writeFileSync(join(work, 'a.txt'), 'committed\n')
+    git(work, 'commit', '-q', '-am', 'committed')
+    const head = git(work, 'rev-parse', 'HEAD').stdout.trim()
+    mkdirSync(join(state, 'receipts'), { recursive: true })
+    const receipt = join(state, 'receipts', `${head.slice(0, 8)}-aaaaaaaaaaaa.json`)
+    writeFileSync(receipt, '{}')
+    const result = spawnSync(process.execPath, [script, ...args], {
+      cwd: work,
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: { ...process.env, SHIP_FINISH_CHECK: finish, SHIP_CHECK_CHANGE: check, WISHEM_STATE_DIR: state },
+    })
+    return { ...result, text: `${result.stdout}${result.stderr}`, receipt }
+  }
   const pushed = () => git(remote, 'branch', '--list', 'topic').stdout.trim() !== ''
   const calls = () => (existsSync(join(root, 'calls.log')) ? readFileSync(join(root, 'calls.log'), 'utf8') : '')
   const wipLog = () =>
     existsSync(join(state, 'ship-wip.log')) ? readFileSync(join(state, 'ship-wip.log'), 'utf8') : ''
-  return { ship, pushed, calls, wipLog }
+  return { ship, shipCommitted, pushed, calls, wipLog }
 }
 
 test('a push runs lint and tests of the changed packages first', () => {
@@ -114,4 +130,20 @@ test('--no-push runs no check', () => {
   const result = w.ship('change', '--all', '--no-push')
   assert.equal(result.status, 0, result.text)
   assert.equal(w.calls(), '')
+})
+
+test('a valid receipt of the same HEAD with lint and tests skips the second run', () => {
+  const w = world(0, 0)
+  const result = w.shipCommitted('change')
+  assert.equal(result.status, 0, result.text)
+  assert.match(w.calls(), /^verify \S+ --need lint,test\n$/)
+  assert.doesNotMatch(w.calls(), /run --lint-test/)
+  assert.ok(w.pushed())
+})
+
+test('a receipt that does not verify runs lint and tests', () => {
+  const w = world(0, 1)
+  const result = w.shipCommitted('change')
+  assert.equal(result.status, 0, result.text)
+  assert.match(w.calls(), /run --lint-test/)
 })
