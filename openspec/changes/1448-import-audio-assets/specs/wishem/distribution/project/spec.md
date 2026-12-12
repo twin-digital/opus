@@ -34,7 +34,17 @@ The product of a new project SHALL have three component types and no entity. `pr
 - **WHEN** the designer runs `wishem build` with `--product-views product/views/react` in a new project
 - **THEN** the command prints `wishem: the folder <absolute path>/product/views/react holds no React view`, writes no file, and ends with exit code 1
 
-#### Scenario: The types of a new project are ordinary definitions
+#### Scenario: The type Image is an ordinary definition
 
-- **WHEN** the designer or the agent changes or removes the type `Image`, the type `Sound`, or the type `Position` of a new project
+- **WHEN** the designer or the agent changes or removes the type `Image` of a new project
+- **THEN** the change is an ordinary change of a definition file, and `wishem workbench` does not write the type again at the next start
+
+#### Scenario: The type Sound is an ordinary definition
+
+- **WHEN** the designer or the agent changes or removes the type `Sound` of a new project
+- **THEN** the change is an ordinary change of a definition file, and `wishem workbench` does not write the type again at the next start
+
+#### Scenario: The type Position is an ordinary definition
+
+- **WHEN** the designer or the agent changes or removes the type `Position` of a new project
 - **THEN** the change is an ordinary change of a definition file, and `wishem workbench` does not write the type again at the next start
