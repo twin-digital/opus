@@ -109,6 +109,16 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
            "timeout": 10
          }
        ]
+     },
+     {
+       "matcher": "Bash",
+       "hooks": [
+         {
+           "type": "command",
+           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/bash-hook.mjs",
+           "timeout": 10
+         }
+       ]
      }
    ],
    "PostToolUse": [
@@ -136,7 +146,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    ]
    ```
 
-   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)). The `PostToolUse` entry writes the agent id in the work event `dispatched`. The `SubagentStop` entry writes the work event `returned`.
+   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)). The third entry is for the Bash hook, which refuses the forbidden commands of a subagent and checks no command of the lead agent (see [The Bash hook](briefs-and-reviews.md#the-bash-hook)). The `PostToolUse` entry writes the agent id in the work event `dispatched`. The `SubagentStop` entry writes the work event `returned`.
 
    The `SubagentStop` field `agent_id` is not verified. The `SubagentStop` field `tool_use_id` is not verified. After the settings change, run one dispatch and read the file `work/events-<UTC date>.jsonl`. The `returned` line must have the agent id of the agent. If the field has another name, the hook writes no event. It logs the fault in `control/hook-errors.log`.
 
