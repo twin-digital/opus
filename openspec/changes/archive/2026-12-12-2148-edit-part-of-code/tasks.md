@@ -25,7 +25,7 @@ Interfaces: consumes the tools `editScript` and `editView` of Task 1
 - [x] 2.3 In `workbench-app/src/start.edit-tools.test.ts`, with the pattern of `start.write-tools.test.ts` (base workbench, `writeViews` on), write the test "editView changes one part of a view, and keeps a hand edit": write the code `CODE` of `start.write-tools.test.ts` (`<p>{title}</p>`) plus the last line `// hand edit` into `views/AppBar.tsx` by hand on the disk, wait until the part holds it (the `AppBar.tsx` of the workbench has no `<p>`), call `editView` with the target `workbench`, the name `AppBar`, and `edits: [{ "old": "<p>", "new": "<h1>" }, { "old": "</p>", "new": "</h1>" }]`, and expect an ok result and a file that holds `// hand edit` and `<h1>{title}</h1>`. Also write the test "editView refuses a view that the state does not have" (name `Missing`, the text of D2). Show the failing run with the tool not registered (stash the line of `editView` in `agent/src/mcp.ts` for the run, and restore it).
 - [x] 2.4 Add the changeset `2148-03-agent-edit-guide.md` (patch of `@thrashplay/wishem-agent`: the system prompt and the guide tell the agent to use `editScript` or `editView` for a small change, and a write for a new file or a large change). Run Prettier on the changed files. Run lint and test of `@thrashplay/wishem-agent`, and typecheck and lint of `@thrashplay/wishem-workbench-app`, one command in each slot. Run `start.edit-tools.test.ts` 5 times: 3 plain, 2 under load.
 
-## Task 3: A wish with an edit, and the measurement of its time
+## Task 3: A wish with an edit
 
 Read: design.md "The measurement", "Package Impact", "Rules of the tests", "The test guide"; spec `wishem/agent/code-write` requirement "An edit is one change of the wish"; spec `wishem/agent/code-write` requirement "A small edit has a small call"
 
@@ -33,4 +33,5 @@ Files: `agent`: `src/runner/attach.test.ts`, `src/runner/undo.test.ts`, `src/tes
 Interfaces: consumes the tool `editScript` of Task 1
 
 - [x] 3.1 In `src/runner/attach.test.ts`, with the scripted adapter, add the test "a wish with one editScript call has the tool editScript and one change": the entry holds `tools: ['editScript']`, `changes: 1`, and the reply. In `src/runner/undo.test.ts`, add the test "the undo of a wish with an editScript call restores the code, and keeps a hand edit made before the wish". Use the call `EDIT_COUNT` (`{ tool: 'editScript', arguments: { target: 'product', name: 'Count', edits: [{ old: 'count + 1', new: 'count + 5' }] } }`). Show the failing run with the tool not registered. Run `attach.test.ts` and `undo.test.ts` 5 times: 3 plain, 2 under load. Run lint and typecheck of `@thrashplay/wishem-agent`, one command in each slot.
-      3.2 Moved to #1432 part A: the credentials of the real model stalled. The measurement of criterion 10 is not a code behavior.
+
+Step 3.2 moved to #1432 part A: the credentials of the real model stalled. The measurement of criterion 10 is not a code behavior.

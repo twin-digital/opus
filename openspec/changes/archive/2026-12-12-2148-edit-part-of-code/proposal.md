@@ -50,4 +50,5 @@ None.
 - `nodejs/wishem/docs/architecture/README.md`: the sentence of the tool server names the edit tools.
 - `@thrashplay/wishem-workbench-app` (private): a new end-to-end test. Its agent serves the new tools.
 - `@thrashplay/wishem-workbench-archive` (private): it ships the agent, so its agent serves the new tools.
+- `@thrashplay/wishem-docs-check` (private) and `@thrashplay/wishem-three-renderers` (private): they depend on the agent, so their tool server serves the new tools.
 - No new dependency. No change of the state, the hub, or the editor.

@@ -164,16 +164,18 @@ Edit 1: the text of old occurs more than one time in the code of the script Coun
 
 ## Package Impact
 
-| Package                                | Published or private | Bump  | Why                                                          |
-| -------------------------------------- | -------------------- | ----- | ------------------------------------------------------------ |
-| `@thrashplay/wishem-agent`             | private              | minor | D1 to D3: the new tools `editScript` and `editView`.         |
-| `@thrashplay/wishem-agent`             | private              | patch | D4: the prompt and the guide give the rule of an edit.       |
-| `@thrashplay/wishem-workbench-app`     | private              | patch | Its tool server serves the new tools.                        |
-| `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the agent, so its tool server serves the new tools. |
+| Package                                | Published or private | Bump  | Why                                                               |
+| -------------------------------------- | -------------------- | ----- | ----------------------------------------------------------------- |
+| `@thrashplay/wishem-agent`             | private              | minor | D1 to D3: the new tools `editScript` and `editView`.              |
+| `@thrashplay/wishem-agent`             | private              | patch | D4: the prompt and the guide give the rule of an edit.            |
+| `@thrashplay/wishem-workbench-app`     | private              | patch | Its tool server serves the new tools.                             |
+| `@thrashplay/wishem-workbench-archive` | private              | patch | It ships the agent, so its tool server serves the new tools.      |
+| `@thrashplay/wishem-docs-check`        | private              | patch | It depends on the agent, so its tool server serves the new tools. |
+| `@thrashplay/wishem-three-renderers`   | private              | patch | It depends on the agent, so its tool server serves the new tools. |
 
 The file `docs/architecture/README.md` has no package and no changeset.
 
-Changesets: `2148-01-agent-edit-tools.md` (agent minor), `2148-02-edit-tools-dependents.md` (workbench-app and workbench-archive patch), `2148-03-agent-edit-guide.md` (agent patch).
+Changesets: `2148-01-agent-edit-tools.md` (agent minor), `2148-02-edit-tools-dependents.md` (workbench-app, workbench-archive, docs-check, and three-renderers patch), `2148-03-agent-edit-guide.md` (agent patch).
 
 ## The measurement
 
