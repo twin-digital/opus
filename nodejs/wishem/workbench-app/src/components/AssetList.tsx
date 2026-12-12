@@ -6,6 +6,8 @@ import { ListFilter } from './ListFilter.js'
 import { matchesFilter } from './list-filter.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
 import { LongListLine } from './LongListLine.js'
+import { AssetNameForm } from './AssetNameForm.js'
+import type { ChangeOutcome } from './FieldRow.js'
 
 export interface AssetListProps {
   items: readonly AssetItem[]
@@ -34,6 +36,18 @@ export interface AssetListProps {
    * Called with the ID of the option that Delete acts on. With no function, Delete does nothing.
    */
   onRemove?: (id: Id) => void
+  /**
+   * Saves the name of the asset. F2 and a double click on an option open the name form. With no function, they do nothing.
+   */
+  onRename?: (id: Id, name: string) => Promise<ChangeOutcome>
+  /**
+   * The current name of each asset, by ID, for the first text of the name form. An asset with no name has its label.
+   */
+  names?: Readonly<Record<Id, string>>
+  /**
+   * The asset whose name form is open at first, for the style guide and the tests.
+   */
+  renaming?: Id
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
@@ -54,6 +68,9 @@ export const AssetList = ({
   onSelect,
   initialFilter = '',
   onRemove,
+  onRename,
+  names,
+  renaming,
 }: AssetListProps) => {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -61,6 +78,9 @@ export const AssetList = ({
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
   const [active, setActive] = useState<Id | undefined>(undefined)
   const optionFocus = useRef<Id | undefined>(undefined)
+  const [editing, setEditing] = useState<Id | undefined>(renaming)
+  const [place, setPlace] = useState<{ top: number; left: number; height: number }>()
+  const refocus = useRef<Id | undefined>(undefined)
   const [filter, setFilter] = useState(initialFilter)
   const filtering = filter.trim() !== ''
   const matched = filtering ? items.filter((item) => matchesFilter(filter, item.terms ?? [item.label, item.id])) : items
@@ -73,10 +93,40 @@ export const AssetList = ({
     : isShown(active) ? active
     : shown[0]?.id
 
+  // A model change or a long list that hides the asset closes the form.
+  if (editing !== undefined && !isShown(editing)) {
+    setEditing(undefined)
+  }
+
   // A list that falls to the limit or below shows the last items when it grows again.
   if (showAll && items.length <= LIST_LIMIT) {
     setShowAll(false)
   }
+
+  // The form is over the row of its option: read the place of the option after each render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (editing === undefined || !isShown(editing)) {
+      setPlace(undefined)
+      return
+    }
+    const option = optionOf(editing)
+    const column = option?.querySelector<HTMLElement>('[data-asset-text]')
+    if (option && column) {
+      const next = { top: option.offsetTop, left: column.offsetLeft, height: option.offsetHeight }
+      setPlace((last) =>
+        last?.top === next.top && last.left === next.left && last.height === next.height ? last : next,
+      )
+    }
+  })
+
+  useLayoutEffect(() => {
+    if (editing === undefined && refocus.current !== undefined) {
+      const target = optionOf(refocus.current)
+      refocus.current = undefined
+      target?.focus()
+    }
+  })
 
   useLayoutEffect(() => {
     if (focusLost.current) {
@@ -127,6 +177,12 @@ export const AssetList = ({
       case ' ':
         onSelect?.(from as Id)
         break
+      case 'F2':
+        if (!onRename) {
+          return
+        }
+        setEditing(from)
+        break
       case 'Delete':
         if (!onRemove) {
           return
@@ -140,7 +196,7 @@ export const AssetList = ({
   }
 
   return (
-    <div ref={root} tabIndex={-1} className='min-w-0 outline-none'>
+    <div ref={root} tabIndex={-1} className='relative min-w-0 outline-none'>
       {items.length === 0 ?
         <>
           {controls}
@@ -208,9 +264,19 @@ export const AssetList = ({
                     onSelect?.(item.id)
                     optionOf(item.id)?.focus()
                   }}
+                  onDoubleClick={
+                    onRename &&
+                    (() => {
+                      setEditing(item.id)
+                    })
+                  }
                 >
                   <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />
-                  <div className='grid min-w-0 flex-1 content-start gap-0.5'>
+                  <div
+                    data-asset-text
+                    aria-hidden={item.id === editing ? true : undefined}
+                    className='grid min-w-0 flex-1 content-start gap-0.5'
+                  >
                     <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
                       <span
                         data-asset-label
@@ -233,6 +299,22 @@ export const AssetList = ({
           }
         </>
       }
+      {onRename && editing !== undefined && (
+        <div
+          className='absolute end-0 z-10'
+          style={{ top: place?.top ?? 0, left: place?.left ?? 0, minHeight: place?.height }}
+        >
+          <AssetNameForm
+            key={editing}
+            text={names?.[editing] ?? items.find((item) => item.id === editing)?.label ?? ''}
+            onSave={(name) => onRename(editing, name)}
+            onClose={() => {
+              refocus.current = editing
+              setEditing(undefined)
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 }

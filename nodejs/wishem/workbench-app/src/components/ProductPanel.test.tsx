@@ -2143,6 +2143,121 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('the rename of an asset', () => {
+    const SPRITE = 'fld_sprite'
+    const PIC = 'fld_pic'
+    const USER = 'ct_user'
+    const IMAGE = 'ct_image'
+    const NAME_TYPE = 'ct_name'
+    const NAME_FIELD = 'fld_name'
+    const HERO = 'a_5f0e1d2c-0001'
+    const PLAYER = 'e_1a2b3c4d-0001'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const base: Model = {
+      definitions: [
+        { id: USER, label: 'User', fields: [{ id: SPRITE, label: 'sprite', type: 'asset' }] },
+        { id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      entities: [{ id: PLAYER, enabled: true, components: [comp(PLAYER, USER, { [SPRITE]: HERO })] }],
+      assets: [{ id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] }],
+    }
+    const named: Model = {
+      ...base,
+      definitions: [
+        ...base.definitions,
+        { id: NAME_TYPE, label: 'Name', fields: [{ id: NAME_FIELD, label: 'Name', type: 'string' }] },
+      ],
+      assets: [
+        {
+          id: HERO,
+          enabled: true,
+          components: [comp(HERO, IMAGE, { [PIC]: HASH }), comp('c_name', NAME_TYPE, { [NAME_FIELD]: 'Hero' })],
+        },
+      ],
+    }
+    const ok = () => Promise.resolve({ saved: true as const })
+    const drawA = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: base,
+        scope: [{ store: 'product', model: base }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        ...props,
+      })
+    }
+    const optionOf = (id: string) => container.querySelector<HTMLElement>(`[data-asset-option="${id}"]`)
+    const nameInput = () => container.querySelector<HTMLInputElement>('[data-asset-name-form] input')
+    const key = (element: Element | null | undefined, name: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      })
+    }
+    const type = (text: string) => {
+      act(() => {
+        const input = nameInput()
+        if (input) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+    }
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    const open = () => {
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'F2')
+    }
+
+    it('sends one set-asset-name with the name and three IDs of makeId on Enter', async () => {
+      const onChange = vi.fn(ok)
+      const makeId = vi.fn((prefix: string) => `${prefix}_new`)
+      drawA({ onChange, makeId })
+      open()
+      expect(nameInput()?.value).toBe('Image')
+      type('Hero')
+      key(nameInput(), 'Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'set-asset-name',
+        payload: { asset: HERO, name: 'Hero', ids: { componentType: 'ct_new', field: 'fld_new', component: 'c_new' } },
+      })
+      expect(makeId.mock.calls.map(([prefix]) => prefix).sort()).toEqual(['c', 'ct', 'fld'])
+    })
+
+    it('opens the form with the name of the asset, and sends nothing for an unchanged text', () => {
+      const onChange = vi.fn(ok)
+      drawA({ model: named, scope: [{ store: 'product', model: named }], onChange })
+      open()
+      expect(nameInput()?.value).toBe('Hero')
+      key(nameInput(), 'Enter')
+      expect(onChange).not.toHaveBeenCalled()
+      expect(nameInput()).toBeNull()
+    })
+
+    it('does nothing on F2 with no onChange', () => {
+      drawA()
+      open()
+      expect(nameInput()).toBeNull()
+    })
+
+    it('shows the new name in the row, the heading, and the select and options of an asset field', () => {
+      draw({ model: base, scope: [{ store: 'product', model: base }], selectedAsset: HERO })
+      expect(container.querySelector('[data-asset-label]')?.textContent).toBe('Image')
+      draw({ model: named, scope: [{ store: 'product', model: named }], selectedAsset: HERO })
+      expect(container.querySelector('[data-asset-label]')?.textContent).toBe('Hero')
+      expect(container.querySelector('h2')?.textContent).toBe('Hero')
+      draw({ model: named, scope: [{ store: 'product', model: named }], selected: PLAYER })
+      const select = container.querySelector('select')
+      expect(select?.selectedOptions[0]?.textContent).toBe('Hero · a_5f0e1d2c')
+      expect(Array.from(select?.options ?? []).map((option) => option.textContent)).toEqual(['Hero · a_5f0e1d2c'])
+    })
+  })
+
   describe('the entity filter', () => {
     const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
     const type = (text: string) => {

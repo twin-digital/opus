@@ -26,7 +26,7 @@ import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetF
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityTerms } from './list-filter.js'
-import { entityName, shortId } from './entity-name.js'
+import { entityName, nameOf, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
@@ -491,6 +491,24 @@ export const ProductPanel = ({
                 onSelectAsset?.(id)
                 pressAsset('row', id)
               })
+            }
+            names={Object.fromEntries(
+              model.assets.flatMap((candidate): [Id, string][] => {
+                const name = nameOf(candidate, model.definitions)
+                return name === undefined ? [] : [[candidate.id, name]]
+              }),
+            )}
+            onRename={
+              onChange &&
+              ((id, name) =>
+                onChange({
+                  operation: 'set-asset-name',
+                  payload: {
+                    asset: id,
+                    name,
+                    ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
+                  },
+                }))
             }
           />
         </section>

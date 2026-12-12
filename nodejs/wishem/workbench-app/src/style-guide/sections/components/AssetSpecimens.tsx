@@ -1,6 +1,7 @@
 import { DropOverlay } from '../../../components/DropOverlay.js'
 import { ImportControls, type ImportControlsProps, type ImportResult } from '../../../components/ImportControls.js'
 import { AssetList } from '../../../components/AssetList.js'
+import { AssetNameForm } from '../../../components/AssetNameForm.js'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
 import type { ChangeOutcome } from '../../../components/FieldRow.js'
 import type { AssetItem } from '../../../components/assets.js'
@@ -176,6 +177,32 @@ export const AssetSpecimens = () => (
     <Specimen label='Asset list, filter, no match'>
       <div className='w-72' data-testid='asset-list-filter-none'>
         <AssetList items={filterItems} bytesUrl={specimenBytesUrl} initialFilter='zzz' />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, name form'>
+      <div className='w-72' data-testid='asset-list-name-form'>
+        <AssetList
+          items={specimenItems}
+          bytesUrl={specimenBytesUrl}
+          selected={specimenItems[0]?.id}
+          onRename={keep}
+          renaming={specimenItems[0]?.id}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Asset name form, sending'>
+      <div className='w-72' data-testid='asset-name-form-sending'>
+        <AssetNameForm text='Image' onSave={keep} onClose={noop} initial={{ text: 'Hero', phase: 'sending' }} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset name form, refused'>
+      <div className='w-72' data-testid='asset-name-form-refused'>
+        <AssetNameForm
+          text='Image'
+          onSave={keep}
+          onClose={noop}
+          initial={{ text: 'Hero', phase: 'refused', reason: 'The workbench refused the name.' }}
+        />
       </div>
     </Specimen>
     <Specimen label='Inspector, an asset'>

@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssetItem } from './assets.js'
 import { AssetList, type AssetListProps } from './AssetList.js'
+import type { ChangeOutcome } from './FieldRow.js'
 
 const HASH = `sha256-${'1'.repeat(64)}`
 const urlOf = (hash: string) => `/bytes/${hash}`
@@ -654,6 +655,150 @@ describe('AssetList', () => {
       draw({ initialFilter: 'sound' })
       expect(box()?.value).toBe('sound')
       expect(labels()).toEqual(['Image, Sound'])
+    })
+  })
+  describe('rename', () => {
+    const third: AssetItem = { ...first, id: 'a_3c9d-cccc', shortId: 'a_3c9d', label: 'Third' }
+    const three = [first, second, third]
+    const saved: ChangeOutcome = { saved: true }
+    const press = (key: string, target: Element | null = document.activeElement) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      act(() => {
+        target?.dispatchEvent(event)
+      })
+      return event
+    }
+    const focusOption = (index: number) => {
+      act(() => {
+        options()[index]?.focus()
+      })
+    }
+    const form = () => container.querySelector<HTMLElement>('[data-asset-name-form]')
+    const field = () => container.querySelector<HTMLInputElement>('input[type="text"]:not([aria-label])')
+    const type = (text: string) => {
+      act(() => {
+        const input = field()
+        if (input) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+    }
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    const many = (count: number): AssetItem[] =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `a_${String(index + 1).padStart(2, '0')}`,
+        label: 'Tile',
+        shortId: `a_${String(index + 1).padStart(2, '0')}`,
+        enabled: true,
+        uses: 0,
+      }))
+    const onRename = () => vi.fn<NonNullable<AssetListProps['onRename']>>(() => Promise.resolve(saved))
+
+    it('opens the form over the row on F2, as a sibling of the listbox and not inside an option', () => {
+      draw({ items: three, onRename: onRename() })
+      focusOption(1)
+      expect(press('F2').defaultPrevented).toBe(true)
+      expect(form()).not.toBeNull()
+      expect(container.querySelector('ul')?.contains(form())).toBe(false)
+      expect(options().some((option) => option.contains(form()))).toBe(false)
+      expect(field()?.labels?.[0]?.textContent).toBe('Asset name')
+      expect(field()?.value).toBe('Image, Sound')
+      expect(document.activeElement).toBe(field())
+      expect(options()).toHaveLength(3)
+    })
+
+    it('hides the content of the option under the form from a screen reader', () => {
+      draw({ items: three, onRename: onRename() })
+      focusOption(1)
+      press('F2')
+      expect(options()[1]?.querySelector('[data-asset-text]')?.getAttribute('aria-hidden')).toBe('true')
+      expect(options()[0]?.querySelector('[data-asset-text]')?.getAttribute('aria-hidden')).toBeNull()
+    })
+
+    it('opens the form on a double click, and selects on the first click', () => {
+      const onSelect = vi.fn()
+      draw({ items: three, onRename: onRename(), onSelect })
+      act(() => {
+        options()[2]?.click()
+        options()[2]?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      })
+      expect(onSelect).toHaveBeenCalledWith(third.id)
+      expect(field()?.value).toBe('Third')
+    })
+
+    it('uses the name of names as the first text, else the label', () => {
+      draw({ items: three, onRename: onRename(), names: { [second.id]: 'Hero' } })
+      focusOption(1)
+      press('F2')
+      expect(field()?.value).toBe('Hero')
+    })
+
+    it('does nothing on F2 and a double click with no onRename', () => {
+      draw({ items: three })
+      focusOption(1)
+      expect(press('F2').defaultPrevented).toBe(false)
+      act(() => {
+        options()[1]?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      })
+      expect(form()).toBeNull()
+    })
+
+    it('calls onRename with the ID and the trimmed text, closes, and gives the focus to the option', async () => {
+      const rename = onRename()
+      draw({ items: three, onRename: rename })
+      focusOption(1)
+      press('F2')
+      type(' Hero ')
+      press('Enter', field())
+      expect(rename).toHaveBeenCalledExactlyOnceWith(second.id, 'Hero')
+      await flush()
+      expect(form()).toBeNull()
+      expect(document.activeElement).toBe(options()[1])
+    })
+
+    it('closes on Escape with no call, and gives the focus to the option', () => {
+      const rename = onRename()
+      draw({ items: three, onRename: rename })
+      focusOption(2)
+      press('F2')
+      type('Other')
+      press('Escape', field())
+      expect(rename).not.toHaveBeenCalled()
+      expect(form()).toBeNull()
+      expect(document.activeElement).toBe(options()[2])
+    })
+
+    it('keeps the arrow keys of the listbox out of the form', () => {
+      draw({ items: three, onRename: onRename() })
+      focusOption(0)
+      press('F2')
+      press('ArrowDown', field())
+      expect(form()).not.toBeNull()
+      expect(document.activeElement).toBe(field())
+    })
+
+    it('opens the form at first for the prop renaming', () => {
+      draw({ items: three, onRename: onRename(), renaming: second.id })
+      expect(field()?.value).toBe('Image, Sound')
+    })
+
+    it('closes the form when the asset goes away', () => {
+      const rename = onRename()
+      draw({ items: three, onRename: rename, renaming: second.id })
+      expect(form()).not.toBeNull()
+      draw({ items: [first, third], onRename: rename, renaming: second.id })
+      expect(form()).toBeNull()
+    })
+
+    it('closes the form when the long list hides the asset', () => {
+      const long = many(23)
+      draw({ items: long, onRename: onRename(), renaming: long[0]?.id })
+      expect(form()).toBeNull()
     })
   })
 })

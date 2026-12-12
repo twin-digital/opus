@@ -484,4 +484,74 @@ describe('ProductTool, the selection of an asset', () => {
       expect(options()).toHaveLength(2)
     })
   })
+  describe('the rename of an asset', () => {
+    const key = (element: Element | null | undefined, name: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      })
+    }
+    const nameInput = () => container.querySelector<HTMLInputElement>('[data-asset-name-form] input')
+    const type = (text: string) => {
+      act(() => {
+        const input = nameInput()
+        if (input) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+    }
+    const rename = async (text: string) => {
+      pressElement(options()[0])
+      act(() => {
+        options()[0]?.focus()
+      })
+      key(options()[0], 'F2')
+      type(text)
+      await act(async () => {
+        key(nameInput(), 'Enter')
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+
+    it('sends one product/set-asset-name input with the name and three new IDs', async () => {
+      const { hub, output, input } = setup()
+      draw(output, input)
+      await rename('Hero')
+      expect(hub.record()).toHaveLength(1)
+      const record = hub.record()[0]
+      expect(record).toMatchObject({
+        type: 'product/set-asset-name',
+        source: 'screen-input',
+        payload: { asset: ASSET_1, name: 'Hero' },
+      })
+      const ids = (record.payload as { ids: Record<string, string> }).ids
+      expect(Object.keys(ids).sort()).toEqual(['component', 'componentType', 'field'])
+      expect(ids.componentType).toMatch(/^ct_/)
+      expect(ids.field).toMatch(/^fld_/)
+      expect(ids.component).toMatch(/^c_/)
+      expect(nameInput()).toBeNull()
+    })
+
+    it('shows Hero in the row, the heading, and the closed select and the options of an asset field', async () => {
+      const { output, input } = setup()
+      draw(output, input)
+      await rename('Hero')
+      expect(options()[0]?.querySelector('[data-asset-label]')?.textContent).toBe('Hero')
+      expect(container.querySelector('h2')?.textContent).toBe('Hero')
+      pressElement(entityItems()[0])
+      const select = container.querySelector('select')
+      expect(select?.selectedOptions[0]?.textContent).toBe('Hero · a_5f0e1d2c')
+      expect(Array.from(select?.options ?? []).map((option) => option.textContent)).toContain('Hero · a_5f0e1d2c')
+    })
+
+    it('shows the refusal of the store in the form', async () => {
+      const { output } = setup()
+      draw(output, { submit: () => Promise.reject(new LinkClosedError()) } as unknown as Port)
+      await rename('Hero')
+      expect(nameInput()?.value).toBe('Hero')
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The name is not saved. The connection ended before an answer. Look at the name after it connects.',
+      )
+    })
+  })
 })
