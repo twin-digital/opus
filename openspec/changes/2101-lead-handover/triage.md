@@ -11,3 +11,7 @@ T3-M3 | M | title of a drain end test does not match its check | deferred | foll
 T8-I1 | I | report lacks failing runs and 5 run results | fixed | fixer gave the evidence, no code change
 T8-M1 | M | stale lock removal is not atomic | deferred | follow-up, logged by the reviewer
 T8-M2 | M | only add is tested under the lock | deferred | follow-up, logged by the reviewer
+T4-M1 | M | report gives a summary of the five runs only | deferred | follow-up, logged by the reviewer
+T4-M2 | M | drainRule reads claims itself, not through ownedIssues | deferred | follow-up, logged by the reviewer
+T5-M1 | M | no test of the past-limit state for the counts | deferred | follow-up, logged by the reviewer
+T5-M2 | M | the drain line says added when no count option is given | deferred | follow-up, logged by the reviewer
