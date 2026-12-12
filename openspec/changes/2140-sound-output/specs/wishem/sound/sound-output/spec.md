@@ -31,12 +31,17 @@ The audio bytes of an asset SHALL be the value of the first `bytes` field of an 
 
 ### Requirement: The music of the state
 
-The music of a state SHALL be the track of the first enabled music component of an enabled entity, in the order of the entities and of their components, that has a track value with audio bytes. The sound output SHALL play the music in a loop.
+The music of a state SHALL be the track of the first enabled music component of an enabled entity, in the order of the entities and of their components, that has a track value with audio bytes. The sound output SHALL play the music in a loop. It SHALL start a track only while the audio runs; a track that becomes the music while the audio does not run SHALL start when the audio runs, if it is still the music.
 
 #### Scenario: One music component
 
 - **WHEN** the state has one entity with a music component whose track is the asset `theme`, and the time runs
 - **THEN** the sound output starts the bytes of `theme` one time, in a loop
+
+#### Scenario: Music before the audio runs
+
+- **WHEN** the state has music and the audio does not run yet, and the audio then runs after a gesture
+- **THEN** the sound output resumes the audio, and then starts the track one time
 
 #### Scenario: Two music components
 
@@ -107,6 +112,11 @@ The first state that the sound output reads, and each state whose `ticks` is sma
 #### Scenario: Step back
 
 - **WHEN** a handler asked for `coin` at tick 5, the designer pauses at tick 6 and selects `Step back` two times
+- **THEN** the sound output starts no effect
+
+#### Scenario: Step back across a request while paused
+
+- **WHEN** a handler asked for `coin` at tick 90, the time is paused at tick 100, the designer selects `Step back` until tick 89, and then `Step` one time
 - **THEN** the sound output starts no effect
 
 #### Scenario: A rewind changes the music

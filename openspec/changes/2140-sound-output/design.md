@@ -99,7 +99,7 @@ The `requires` of the type `Sound` makes the inspector offer only sound assets, 
 - `.`: `observeSound`, `soundProblems`, `attachSoundOutput`, and their types.
 - `./testing`: `FakeAudioContext`, `fakeAudioLog`, `FAKE_AUDIO_SCRIPT`, and the type `AudioCall`.
 
-`pnpm sync` gives the package its config. The repo-kit entry and the README list follow. The render script of the package dependency view runs, because the change adds a package and the edges `sound-web → core`, `sound-web → hub`, `workbench-app → sound-web`, and `product-build → sound-web`.
+`pnpm sync` gives the package its config. The repo-kit entry and the README list follow. The tests of `docs-check` need more for each Wishem package: the devDependency `@thrashplay/wishem-lint-rules: workspace:*`, `eslint.config.d/20-wishem-rules.js` and a `turbo.json` with the lint inputs (as in `renderer-react`; `wishem-lint.test.ts`), and the dependency `@thrashplay/wishem-sound-web: workspace:*` in `workbench-archive/package.json` (`wishem-dependencies.test.ts`). `nodejs/wishem/CLAUDE.md` ("Packages") gets the line of the package. The render script of the package dependency view runs, because the change adds a package and the edges `sound-web → core`, `sound-web → hub`, `workbench-app → sound-web`, and `product-build → sound-web`.
 
 ### D4: The rules: `observeSound`
 
@@ -120,15 +120,15 @@ The `requires` of the type `Sound` makes the inspector offer only sound assets, 
 
 - **Context.** One context from `options.createContext` (default `() => new AudioContext()`), made at attach. When the global has no `AudioContext`, the output does nothing and writes no line.
 - **Bytes.** One cache for each hash: `load(url)` (default `fetch(url).then(r => r.arrayBuffer())`), then `context.decodeAudioData`. A failure writes `wishem: the sound of the asset <id> did not load: <message>` with `console.warn` one time for each hash, and the hash stays failed. Each new state preloads the hashes of all sound entries.
-- **Music.** When `plan.music.hash` is not the hash that plays: stop the source of the old track, and start a new `AudioBufferSourceNode` with `loop = true` when the buffer is ready. When the music changes again before the buffer is ready, the late buffer starts nothing.
+- **Music.** When `plan.music.hash` is not the hash that plays: stop the source of the old track at once. Start a new `AudioBufferSourceNode` with `loop = true` only when the buffer is ready and the context state is `running`. When the context does not run, the start waits for the event `statechange` to `running`. When the music changes again before the start, the waiting track starts nothing. So each log has `resume` before the first `start` of a track, and a slow load delays a start but does not remove it while the track stays the music.
 - **Effects.** When the context state is `running` and `time.running` is true: for each effect hash, start a source with `loop = false` when its buffer is ready. When the buffer is not ready, start it when it is ready, unless a newer state came with `forward` false, or the output detached. When the context does not run, drop the effect.
-- **Time.** `time.running` false: `context.suspend()`. True: `context.resume()`. Each promise is caught with no line.
+- **Time.** When `time.running` changes to false and the context runs: `context.suspend()`. When it changes to true and the context does not run: `context.resume()`. Each promise is caught with no line.
 - **Gesture.** At attach and at each `pointerdown` and `keydown` of `options.target` (default `window`, capture phase), while the context state is not `running` and `time.running` is true: `context.resume()`, caught with no line. The listeners go at `detach`.
 - **Detach.** Stop each source, `context.close()` (caught), remove the listeners and the subscription. A second call does nothing.
 
 ### D6: The fake audio interface
 
-`FakeAudioContext` (in `./testing`) has the shape of the part of `AudioContext` that D5 uses. It writes each call into a log:
+`FakeAudioContext` (in `./testing`) has the shape of the part of `AudioContext` that D5 uses. It writes into a log only the calls that change something: a `resume` that changes `state` from `suspended` to `running`, a `suspend` that changes it from `running` to `suspended`, the first `close`, each `start` of a source, and each `stop` of a started source. A refused `resume`, and a `resume` or `suspend` with no change of `state`, write no entry. The log entries:
 
 ```ts
 type AudioCall =
@@ -141,7 +141,7 @@ type AudioCall =
 
 ### D7: The mount points
 
-- **Stage.** `RunTool` attaches the output in an effect while the status is `Running` or `Paused` and `stagePortOf(stage)` has a port, with that port. The effect detaches it at a change of the port, at another status, and at unmount.
+- **Stage.** `RunTool` attaches the output in an effect while the status is `Running` or `Paused` and `stage.state` is `connected`, with the port of the stage link. (`stagePortOf` also gives a port in the state `down`; the output does not use it then.) The effect detaches it at a change of the port, at another status, and at unmount.
 - **Problems.** `workbench-app` adds `soundProblems(product model)` as a page list of `useProblems`, where the view problems are added. The list comes from the part `product` of the workbench link, so it shows also while `play` is stopped.
 - **Build.** `ProductPage` attaches the output to `state.ports.output` while `state.status` is `linked`, and detaches it at `down` and at unmount. It writes each text of `soundProblems` of the state with `console.warn`, one time for each text, as `Renderer` writes the view warnings.
 
@@ -149,10 +149,31 @@ type AudioCall =
 
 No audio file is committed. Each one is made at test time.
 
-- `sample-product/fixtures/sound/`: a product model and its scripts for the record tests. The types are `Sound` (D2 of #1448), `Level music` (`sound` `music`; fields `song`: asset, `tick`: number), and `Pickup` (`sound` `effect`; fields `clip`: asset, `plays`: number, `tick`: number). The labels are not the labels of the starter types, so the tests prove D1. The assets are `theme`, `battle`, and `coin`, with `assets/theme.wav`, `assets/battle.wav`, `assets/coin.wav`. The script `Level music` sets `song` to `battle` at tick 30 and to `battle` again at tick 45. The script `Pickup` adds 2 to `plays` at tick 20 and 1 at tick 60. Each script increases its own `tick` at each `time/advance`.
+- `sample-product/fixtures/sound/`: a product model and its scripts for the record tests. The types are `Sound` (D2 of #1448), `Level music` (`sound` `music`; fields `song`: asset, `tick`: number), and `Pickup` (`sound` `effect`; fields `clip`: asset, `plays`: number, `tick`: number). The labels are not the labels of the starter types, so the tests prove D1. The assets are `theme`, `battle`, and `coin`, with `assets/theme.wav`, `assets/battle.wav`, `assets/coin.wav`. The script `Level music` sets `song` to `battle` at tick 30 and to `battle` again at tick 45. The script `Pickup` adds 2 to `plays` at tick 20 and 1 at tick 90. Each script increases its own `tick` at each `time/advance`.
 - `sample-product/fixtures/sound/write-audio.mjs`: a plain Node.js script that writes the three WAV files (16-bit PCM, 8000 Hz, a sine of 440, 660, and 880 Hz, of 0.50 s, 0.75 s, and 0.10 s). The bytes are the same at each run, so the hashes in the model are fixed. A test of `sample-product` writes the files and checks the hashes.
-- `sample-product/fixtures/sound/expected-calls.json`: the call list of a run to tick 70, after the gesture: start `theme` (loop), start `coin`, stop `theme`, start `battle` (loop), start `coin`.
+- `sample-product/fixtures/sound/expected-calls.json`: the call list of the shared run (D9), steps R1–R3. `sample-product/fixtures/sound/expected-stage-tail.json`: the entries that steps S1–S4 of D9 add on the stage.
 - `sample-product/fixtures/sound-new/`: the four definition files of a new project (D2), the asset `theme` (an asset `Sound` with `assets/theme.wav` of D8), and one entity `Level` with no component. The by-wish test uses it.
+
+### D9: The shared run of the fixture `sound`
+
+The stage test and the build test do the same steps R1–R3 with the clock running (`stepMs` 50), and compare the log with `expected-calls.json`. So the two lists are the same by construction (acceptance criterion 8). Each step waits for the log to have its entries (a hold point with its own limit), and then the test does the next step. The order of the entries comes from the ticks, not from the time of the test: the requests are at least 10 ticks apart, and D5 starts a late buffer when it is ready.
+
+| Step | Stage                               | Page of a build                                                  | Entries that the log gets                                                                    |
+| ---- | ----------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| R1   | `Run`, then a key press on the page | `Start` (the build started with `--paused`), then a key press    | `resume`; `start` theme, loop                                                                |
+| R2   | wait                                | wait                                                             | `start` coin (tick 20); `stop` theme, `start` battle, loop (tick 30); `start` coin (tick 90) |
+| R3   | `Pause`                             | `time/set-running` false through the input port of a link client | `suspend`                                                                                    |
+
+The stage test then does S1–S4 (`expected-stage-tail.json`). The time is paused, so each `Step back` and each `Step` waits for the tick readout of the run bar before the next press:
+
+| Step | Action                                                                          | Entries that the log gets                                                                 |
+| ---- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| S1   | `Step back` until the readout shows tick 89 (the counter of `Pickup` goes down) | none: a step back plays no effect                                                         |
+| S2   | `Step` one time (tick 90: the script asks for coin again, in a paused state)    | none: a step while paused plays no effect                                                 |
+| S3   | `Step back` until the readout shows tick 29 (the track of that state is theme)  | `stop` battle; the start of theme waits for the context                                   |
+| S4   | `Resume`, wait for the entry `start` battle, then `Stop`                        | `resume`; `start` theme, loop; `stop` theme, `start` battle, loop; `stop` battle; `close` |
+
+The tick 90 of S2 and the restored counter of S1 make a history in which the values of the past differ from the values of the present, so an output that plays an effect at a step back or at a paused step fails S1 or S2. The stage has no rewind control of more than one tick: S3 is a sequence of `Step back` presses (`constructs/rewind`). In S4 the test presses `Stop` after it sees `start` battle and before tick 90.
 
 ## Interfaces
 
@@ -319,7 +340,7 @@ A console line of a build:
 wishem: the sound of the asset ast_5d0c… did not load: Unable to decode audio data
 ```
 
-The fake log of a run of the fixture `sound` to tick 70 (`expected-calls.json`; the byte lengths are the lengths of the three WAV files):
+The fake log of steps R1–R3 of D9 (`expected-calls.json`; the byte lengths are the lengths of the three WAV files):
 
 ```json
 [
@@ -328,7 +349,8 @@ The fake log of a run of the fixture `sound` to tick 70 (`expected-calls.json`; 
   { "op": "start", "bytes": 1644, "loop": false },
   { "op": "stop", "bytes": 8044 },
   { "op": "start", "bytes": 12044, "loop": true },
-  { "op": "start", "bytes": 1644, "loop": false }
+  { "op": "start", "bytes": 1644, "loop": false },
+  { "op": "suspend" }
 ]
 ```
 
@@ -338,22 +360,22 @@ No visible change. The sound output has no element, no control, and no new compo
 
 ## Package Impact
 
-| Package             | Published | Bump  | Why                                                           |
-| ------------------- | --------- | ----- | ------------------------------------------------------------- |
-| `core`              | private   | minor | The mark `sound` and its validation.                          |
-| `agent`             | private   | minor | `addComponentType` takes `sound`.                             |
-| `host-nodejs`       | private   | none  | A test only (the round trip of the mark).                     |
-| `workbench-archive` | private   | minor | A new project has `Music` and `Sound effect`.                 |
-| `sound-web` (new)   | private   | minor | The sound output and the fake audio interface.                |
-| `sample-product`    | private   | minor | The fixtures `sound` and `sound-new`.                         |
-| `workbench-app`     | private   | minor | The stage plays the sound; the sound problems; two e2e modes. |
-| `product-build`     | private   | minor | The page of a build plays the sound.                          |
+| Package             | Published | Bump  | Why                                                                                                                    |
+| ------------------- | --------- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
+| `core`              | private   | minor | The mark `sound` and its validation.                                                                                   |
+| `agent`             | private   | minor | `addComponentType` takes `sound`.                                                                                      |
+| `host-nodejs`       | private   | none  | A test only (the round trip of the mark).                                                                              |
+| `workbench-archive` | private   | minor | A new project has `Music` and `Sound effect`; the dependency `sound-web` (the command depends on each Wishem package). |
+| `sound-web` (new)   | private   | minor | The sound output and the fake audio interface.                                                                         |
+| `sample-product`    | private   | minor | The fixtures `sound` and `sound-new`.                                                                                  |
+| `workbench-app`     | private   | minor | The stage plays the sound; the sound problems; two e2e modes.                                                          |
+| `product-build`     | private   | minor | The page of a build plays the sound.                                                                                   |
 
 The gate runner adds each dependent that `check-change.mjs` names. No breaking change: a definition with no `sound` is as before.
 
 ## Architecture
 
-No new container, process, or store. The sound output runs in the page of the workbench and in the page of a build, which are the existing containers. The C4 levels do not change. The change adds the package `sound-web` and four edges, so the task that adds the package runs the render script of the package dependency view, and `render.mjs --check` passes. `docs/architecture/README.md` changes in three places, which the test `architecture.test.ts` of `docs-check` reads: the table of the package view gets the row `sound-web` (layer 3, "The sound output. It plays the music and the sound effects of the joined state of a port in a browser."); the rows of the workbench page and of the product page of the container table name `sound-web`; and "Component diagram: the page of the workbench" gets the component "Sound output" (`sound-web`), which reads the stage link, with its diagram files made again by the render script. The implementer looks at each changed diagram in each theme (the `diagrams` skill). `docs/concepts.md` ("Subsystems": sound is an output subsystem in the browser, with the mark), `docs/glossary.md` (`sound mark`, `music component`, `sound effect component`, `sound output`), and `docs/designer-guide.md` (a section "Sound" with the two ways) describe it.
+No new container, process, or store. The sound output runs in the page of the workbench and in the page of a build, which are the existing containers. The C4 levels do not change. The change adds the package `sound-web` and five edges (also `workbench-archive → sound-web`), so the task that adds the package runs the render script of the package dependency view, and `render.mjs --check` passes. `docs/architecture/README.md` changes in three places, which the test `architecture.test.ts` of `docs-check` reads: the table of the package view gets the row `sound-web` (layer 3, "The sound output. It plays the music and the sound effects of the joined state of a port in a browser."); the rows of the workbench page and of the product page of the container table name `sound-web`; and "Component diagram: the page of the workbench" gets the component "Sound output" (`sound-web`), which reads the stage link, with its diagram files made again by the render script. The implementer looks at each changed diagram in each theme (the `diagrams` skill). `docs/concepts.md` ("Subsystems": sound is an output subsystem in the browser, with the mark), `docs/glossary.md` (`sound mark`, `music component`, `sound effect component`, `sound output`), and `docs/designer-guide.md` (a section "Sound" with the two ways) describe it.
 
 ## Tests and fixtures
 
@@ -363,8 +385,8 @@ Each test with a browser or a real process keeps the margin rule: each wait has 
 - `agent/src/tools/definitions.test.ts`: the two scenarios of `addComponentType`.
 - `workbench-archive`: the unit tests of `new-project.ts` and `tests/project.guide.test.ts`: four files, the line `4 component types`, and the files equal to `sample-product/fixtures/sound-new/`.
 - `sound-web/src/observe-sound.test.ts`: each scenario of the rules (D4) with hand-made joined states; `sound-problems.test.ts`; `attach-sound-output.test.ts` with `createFakeAudio` and a port over a real hub with `core` stores and the clock (pause, step, rewind by `hub/rewind`, a replay with the hub option `record`, a refused resume, detach, decode failure, two constructs with and without the output and equal states).
-- `workbench-app/src/tools/RunTool.sound.test.tsx`: attach and detach by status, with a fake port. `tests/sound-stage.guide.spec.ts`: the e2e mode `--sound` (the fixture `sound`), `FAKE_AUDIO_SCRIPT`, `Run`, a key press, the run to tick 70 by `Pause` and `Step`, the log equal to `expected-calls.json`; then `Step back` two times (no new start), a rewind to tick 10 (stop `battle`, start `theme`), and `Stop` (stop, close). `tests/sound-by-hand.guide.spec.ts`: a new project (the pattern of `import-audio.guide.spec.ts` of #1448), the import of `theme.wav` of D8, the entity, the component `Music`, the asset, `Run`, a key: the log is resume and one start with loop. Then the field `track` holds an image asset of the project: the problem row of the Examples.
-- `product-build/tests/sound.page.ui.test.ts`: a build of the fixture `sound` with `--paused`, the page with `FAKE_AUDIO_SCRIPT`, no console error before `Start`, `Start`, the run to tick 70 by `time/advance` through the link, and the log equal to `expected-calls.json`.
+- `workbench-app/src/tools/RunTool.sound.test.tsx`: attach and detach by status, with a fake port. `tests/sound-stage.guide.spec.ts`: the e2e mode `--sound` (the fixture `sound`), `FAKE_AUDIO_SCRIPT`, steps R1–R3 of D9 with the log equal to `expected-calls.json`, then S1–S4 with the new entries equal to `expected-stage-tail.json`. `tests/sound-by-hand.guide.spec.ts`: a new project (the pattern of `import-audio.guide.spec.ts` of #1448), the import of `theme.wav` of D8, the entity, the component `Music`, the asset, `Run`, a key: the log is resume and one start with loop. Then the image case: the spec imports a PNG file (asset `x`), writes the definition file `ct_492f929a-9168-483c-9c3c-f175743e87d1.json` with no key `requires` in the running workbench, and waits for the change with a poll that has its own limit. It selects `x` in the field `track` in the inspector, and reads the problem row of the Examples. Then it restores the state in this order: it clears the field `track` (the button of the field), writes the definition file again with `requires`, and waits with a poll for the problem list with no sound problem. The store refuses `requires` while the track names `x`, so the order is necessary.
+- `product-build/tests/sound.page.ui.test.ts`: a build of the fixture `sound` with `--paused`, the page with `FAKE_AUDIO_SCRIPT`, no console error before `Start`, then steps R1–R3 of D9 (the pause of R3 through a link client with an input port), and the log equal to `expected-calls.json`. The test sends no `time/advance`.
 - `workbench-app/tests/sound-by-wish.guide.spec.ts`: the e2e mode `--sound-wish` (the fixture `sound-new` and a scripted adapter with `tests/fixtures/sound-wish/scripts.json`: `addComponent` of `Music` to `Level`, `setField` of `track` to the asset `theme`), a wish, `Run`, a key: the log is equal to the log of `sound-by-hand.guide.spec.ts`. The two specs read the expected log from one file, `tests/fixtures/sound-wish/expected-calls.json`.
 
 ## The test guide
@@ -373,11 +395,11 @@ The file `nodejs/wishem/docs/milestones/sound-and-music.md` (new, and a row in `
 
 1. `node nodejs/wishem/sample-product/fixtures/sound/write-audio.mjs "$WORK/audio"`. Result: `theme.wav`, `battle.wav`, and `coin.wav` in `$WORK/audio`.
 2. `$WISHEM new "$WORK/game"`, then `cd "$WORK/game" && $WISHEM workbench --port 4797 --hub-port 0`. Result: the line `wishem: product: 4 component types, 0 entities`.
-3. Open the address. Import `theme.wav` with `Import files`. Add an entity. Add the component `Music`. In the field `track`, select `theme`. Press `Run`. Result: after the first click or key on the page, you hear the tone of `theme.wav` in a loop. You wrote no script and no view.
+3. Open the address. Import `theme.wav` with `Import files`. Add an entity. Add the component `Music`. In the field `track`, select `theme`. Press `Run`. Result: after the first click or key on the page, you hear the tone of `theme.wav` in a loop. You wrote no script and no view. The stage shows the message of a product with no view (open Bug #1673); this is correct for this step.
 4. Press `Pause`. Result: the sound stops. Press `Resume`. Result: the sound comes back.
 5. Import `coin.wav`. Add the component `Sound effect` to the entity, and select `coin` in the field `sound`. Run the game. In the inspector, change `plays` from 0 to 1. Result: you hear `coin` one time. Change `plays` to 1 again. Result: no sound.
 6. Press `Stop`. Result: each sound stops.
-7. Import a PNG file. In a text editor, open the definition file `ct_492f929a-9168-483c-9c3c-f175743e87d1.json`, remove the key `requires`, and save. Select the PNG asset in the field `track`. Result: the problem list shows the warning of the Examples with the name of the PNG asset. Run the game. Result: no music, no error. Restore the file.
+7. Import a PNG file. In a text editor, open the definition file `ct_492f929a-9168-483c-9c3c-f175743e87d1.json`, remove the key `requires`, and save. Select the PNG asset in the field `track`. Result: the problem list shows the warning of the Examples with the name of the PNG asset. Run the game. Result: no music, no error. Stop the game. Clear the field `track`, then restore the file.
 8. Build: `$WISHEM build --product product/model --product-scripts product/scripts --name game --out "$WORK/out/game"`. Start `node "$WORK/out/game/run.mjs" --port 4798 --paused`, and open `http://127.0.0.1:4798/`. Result: no error on the page. Press `Start`. Result: you hear the music of step 3.
 9. Programs: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-core --filter @thrashplay/wishem-agent --filter @thrashplay/wishem-sound-web --filter @thrashplay/wishem-sample-product --filter @thrashplay/wishem-workbench-archive`; then the same for `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem-product-build`; then the three Playwright specs of `workbench-app` and `tests/sound.page.ui.test.ts` of `product-build`. Result: each run ends with exit code 0 and no failed test.
 
@@ -387,10 +409,12 @@ Steps 3–6 are the automatic tests of Task 5 with the fake audio. Step 8 is the
 
 - #1448 changes `new-project.ts`, `project.guide.test.ts`, the designer guide, and the spec `wishem/distribution/project`. The delta of this change renames the requirement of #1448, so the archive of this change needs the archive of #1448 first. Each task merges `main` before it starts and reports each conflict.
 - #2141 (mute and volume) and #2143 (listen in the workbench) will change `sound-web`. They are not started.
+- Open Bug #1673 (the stage message of a product with no view gives no next step): the by-hand product of Task 5 has no view, so the stage shows `NO_VIEWS_MESSAGE` while the music plays. This change does not fix it. The specs of Task 5 do not read that message, and step 3 of the test guide names it.
+- Open Bug #1761 (the lint of `workbench-archive` fails before its own build): Task 2 and Task 3 change `workbench-archive`. Build `workbench-archive` before its lint, and report the bug when the lint fails for this reason. This change does not fix it.
 
 ## Risks / Trade-offs
 
-- [The link can give two ticks in one state] → An effect then plays one time for both requests, and the stage and the page can differ. The fixture puts requests at least 10 ticks apart, and the tests step the time.
+- [The link can give two ticks in one state] → An effect then plays one time for both requests, and the stage and the page can differ. The fixture puts requests at least 10 ticks apart (the clock gives at most 5 ticks in one call), and D9 waits for each entry.
 - [A browser can suspend a context by itself] → The gesture listeners stay until the context runs again.
 - [Music restarts from its start after a rewind or a change] → A Non-Goal; a later change can keep the position.
 - [The archive of the delta of `wishem/distribution/project` fails before #1448 archives] → The apply starts after the merge of #1448, and #1448 archives in its own change.

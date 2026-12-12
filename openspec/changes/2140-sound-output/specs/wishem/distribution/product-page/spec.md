@@ -6,8 +6,8 @@ The page of a build SHALL attach the sound output to its output port while the l
 
 #### Scenario: The same record on the stage and on the page
 
-- **WHEN** the sound fixture product runs on the stage and in a build, and each runs to the same tick
-- **THEN** the sound output gives the same list of starts and stops on the stage and on the page
+- **WHEN** the sound fixture product runs on the stage and in a build with the same steps: start the time, one key press, the run past tick 90, and a pause
+- **THEN** the sound output gives the same list of audio calls on the stage and on the page
 
 #### Scenario: Start is the gesture
 
