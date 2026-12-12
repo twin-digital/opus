@@ -245,7 +245,7 @@ const config = defineConfig({
     },
     {
       name: 'input-map',
-      testMatch: 'input-map.guide.spec.ts',
+      testMatch: ['gamepad.guide.spec.ts', 'input-map.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),
