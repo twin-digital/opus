@@ -40,6 +40,10 @@ export interface RunBuildOptions {
    */
   entityHash?: string
   /**
+   * Writes the product folder in place of the sample model. The build holds `bytes.json`.
+   */
+  writeProduct?: (folder: string) => Promise<unknown>
+  /**
    * The build gets the product page of the sample views.
    */
   page?: boolean
@@ -82,6 +86,10 @@ export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBu
         ...options.assetOptions,
         ...(options.entityHash === undefined ? {} : { entityHash: options.entityHash }),
       })
+    }
+    if (options.writeProduct !== undefined) {
+      product = join(root, 'product-folder')
+      await options.writeProduct(product)
     }
     await buildProduct({
       product,

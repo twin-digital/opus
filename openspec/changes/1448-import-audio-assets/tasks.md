@@ -60,8 +60,8 @@ Read: design.md D6, D8, "Tests and fixtures"; spec `wishem/workbench/import` "An
 Files: `product-build`: `package.json` (dev dependency `wasm-media-encoders: catalog:`), `src/build/build-product.audio.test.ts` (new), `src/run/main.serve-audio.test.ts` (new); a changeset only when `check-change.mjs` asks for one
 Interfaces: consumes the audio entry of `describeBytes` (Task 1).
 
-- [ ] 5.1 Write the tests: a product model with a type `Sound`, an asset with `assets/theme.ogg`, and an asset with `assets/coin.wav` builds; the build folder holds the bytes of the two files; `run.mjs` on port 0 answers `/bytes/<hash>` of each with 200, `Content-Type: audio/ogg` or `audio/wav`, and the same bytes. Change the audio branch of `describeBytes` for a moment so that it gives `application/octet-stream`, show the failing run, and restore it. Verify: the tests pass 5 times (3 plain, 2 with `under-load.mjs`).
-- [ ] 5.2 Verify: build, typecheck, lint, and test of `@thrashplay/wishem-product-build` pass.
+- [x] 5.1 Write the tests: a product model with a type `Sound`, an asset with `assets/theme.ogg`, and an asset with `assets/coin.wav` builds; the build folder holds the bytes of the two files; `run.mjs` on port 0 answers `/bytes/<hash>` of each with 200, `Content-Type: audio/ogg` or `audio/wav`, and the same bytes. Change the audio branch of `describeBytes` for a moment so that it gives `application/octet-stream`, show the failing run, and restore it. Verify: the tests pass 5 times (3 plain, 2 with `under-load.mjs`).
+- [x] 5.2 Verify: build, typecheck, lint, and test of `@thrashplay/wishem-product-build` pass.
 
 ## Task 6: The agent knows the import types
 
