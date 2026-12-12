@@ -551,8 +551,8 @@ describe('AssetList', () => {
       act(() => {
         options()[1]?.focus()
       })
-      press(options()[1] as HTMLElement, 'Enter')
-      press(options()[1] as HTMLElement, ' ')
+      press(options()[1], 'Enter')
+      press(options()[1], ' ')
       expect(calls).toEqual([])
     })
 
@@ -561,7 +561,7 @@ describe('AssetList', () => {
       act(() => {
         options()[0]?.focus()
       })
-      press(options()[0] as HTMLElement, 'ArrowDown')
+      press(options()[0], 'ArrowDown')
       expect(document.activeElement).toBe(options()[1])
     })
 
