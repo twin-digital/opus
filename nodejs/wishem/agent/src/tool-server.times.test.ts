@@ -69,7 +69,7 @@ describe('the rows of the calls of a session', () => {
     }
   }, 60_000)
 
-  it('gives 16 code bytes for a read of the code with a two-byte character', async () => {
+  it('gives 15 code bytes for a read of the code with a two-byte character', async () => {
     const scripts = wishemPath('sample-product/scripts')
     const sidecar = await readFile(join(scripts, 'Count.script.json'), 'utf8')
     fixture = await startFixture({
