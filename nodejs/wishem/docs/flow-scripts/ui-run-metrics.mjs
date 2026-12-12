@@ -43,3 +43,46 @@ export const dailyRates = (runs) => {
       }
     })
 }
+
+const HOUR_MS = 3_600_000
+const oneDecimal = (value) => Math.round(value * 10) / 10
+
+/** Returns the distinct bug numbers of the `fail` rows with a digits-only bug cell, in row order. */
+export const bugNumbers = (rows) => [
+  ...new Set(rows.filter((row) => row.result === 'fail' && /^\d+$/.test(row.bug ?? '')).map((row) => Number(row.bug))),
+]
+
+/** Returns the `Bug` of `GET issues/<n>` and `GET issues/<n>/timeline`. The fix is the earliest merge at or after `created_at`. */
+export const fixOf = (issue, timeline) => {
+  const created = Date.parse(issue.created_at)
+  let fix = null
+  for (const event of timeline) {
+    if (event.event !== 'cross-referenced') continue
+    const source = event.source?.issue
+    const mergedAt = source?.pull_request?.merged_at
+    if (!mergedAt || Date.parse(mergedAt) < created) continue
+    if (fix === null || Date.parse(mergedAt) < Date.parse(fix.mergedAt)) fix = { pr: source.number, mergedAt }
+  }
+  return {
+    bug: issue.number,
+    createdAt: issue.created_at,
+    state: issue.state,
+    closedAt: issue.closed_at ?? null,
+    pr: fix?.pr ?? null,
+    mergedAt: fix?.mergedAt ?? null,
+  }
+}
+
+/** Returns one `Fix` for each bug. `changeUnits` are the rows of `token-log.mjs --by change`. `now` is in ms. */
+export const fixCosts = (bugs, changeUnits, now) =>
+  bugs.map((bug) => {
+    const created = bug.createdAt === null ? NaN : Date.parse(bug.createdAt)
+    const hours =
+      bug.mergedAt === null || Number.isNaN(created) ? null : oneDecimal((Date.parse(bug.mergedAt) - created) / HOUR_MS)
+    const openHours =
+      bug.state === 'open' && bug.mergedAt === null && !Number.isNaN(created) ?
+        oneDecimal((now - created) / HOUR_MS)
+      : null
+    const row = changeUnits.find((unit) => unit.key === String(bug.bug))
+    return { ...bug, hours, openHours, units: row ? Math.round(row.weighted * 100) / 100 : 0 }
+  })
