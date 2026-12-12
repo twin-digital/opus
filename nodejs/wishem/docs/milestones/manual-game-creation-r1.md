@@ -84,7 +84,7 @@ Stop the workbench with Ctrl+C.
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
    ```
 
-   Result: `8 passed`.
+   Result: not run: UI run. The project `stage-fit` also runs `tests/layout.guide.spec.ts`, so the number of tests is larger than 8.
 
 ## The limits of the closed area
 
@@ -96,7 +96,7 @@ Stop the workbench with Ctrl+C.
 
 ## The problems panel
 
-The tab `Problems` of the dock shows each problem of the model files of the product, with the file, the line, and the thing. The count of the errors and of the warnings shows on the tab. The terminal shows the same problems as before.
+The tab `Problems` of the dock shows each problem of the model files of the product, with the file, the line, and the thing. The count of the errors and of the warnings shows on the tab. The terminal shows the same problems, each with the file, the line, and the column.
 
 7. Make copies of the fixture and of the workbench model, and start the workbench on them:
 
@@ -123,7 +123,7 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
     sed -i '0,/^    },$/s//    }/' "$D/product/state.json"
     ```
 
-    Result: in 5 seconds, with no reload, the panel shows two rows. The first row is `ERROR`, `the text is not valid JSON`, `state.json`, and `18:5`. The second row is `MESSAGE` and `The last correct model stays.` The tab shows `1 ERROR` and `0 WARNINGS`. The first terminal shows `wishem: problem in <folder>/product/state.json: the text is not valid JSON (line 18)` and `wishem: product: the last correct model stays`.
+    Result: in 5 seconds, with no reload, the panel shows two rows. The first row is `ERROR`, `the text is not valid JSON`, `state.json`, and `18:5`. The second row is `MESSAGE` and `The last correct model stays.` The tab shows `1 ERROR` and `0 WARNINGS`. The first terminal shows `wishem: problem in <folder>/product/state.json:18:5: the text is not valid JSON` and `wishem: product: the last correct model stays`.
 
 12. Reload the page, and select `Problems`. Result: the panel shows the same two rows, and the tab shows `1 ERROR`.
 
@@ -134,7 +134,7 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
     sed -i 's/"fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": 10/"fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": "ten"/' "$D/product/state.json"
     ```
 
-    Result: the first row is `ERROR`, the message `Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has the value "ten" for the field "Max" of "Health", but the type of the field is "number"`, `state.json`, `12:57`, and the thing `Entity e_1a2b3c4d · Health · Max`. The row `MESSAGE` is below it. The tab shows `1 ERROR`.
+    Result: the first row is `ERROR`, the message `Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has the value "ten" for the field "Max" of "Health", but the type of the field is "number"`, `state.json`, `12:57`, and the thing `Entity e_1a2b3c4d · Health · Max`. The row `MESSAGE` is below it. The tab shows `1 ERROR`. The first terminal shows `wishem: problem in <folder>/product/state.json:12:57: ` and the message of the row, and then `wishem: product: the last correct model stays`.
 
 14. Save the correct `state.json`, and give the field of `definitions/coin.json` a type that does not exist:
 
@@ -143,7 +143,7 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
     sed -i 's/"number"/"money"/' "$D/product/definitions/coin.json"
     ```
 
-    Result: two rows of `ERROR` and the row `MESSAGE`. The first row has the file `definitions/coin.json`, the line `4:92`, and the thing `Coin · Value`. The second row has the file `state.json`, the line `27:57`, and the thing `Entity e_2a2b3c4d · Coin · Value`. The tab shows `2 ERRORS`.
+    Result: two rows of `ERROR` and the row `MESSAGE`. The first row has the file `definitions/coin.json`, the line `4:92`, and the thing `Coin · Value`. The second row has the file `state.json`, the line `27:57`, and the thing `Entity e_2a2b3c4d · Coin · Value`. The tab shows `2 ERRORS`. The first terminal shows `wishem: problem in <folder>/product/definitions/coin.json:4:92: ` and the message of the first row, `wishem: problem in <folder>/product/state.json:27:57: ` and the message of the second row, and then `wishem: product: the last correct model stays`.
 
 15. Restore the file of the coin, and add a second component type with the label `Health`:
 
@@ -164,7 +164,16 @@ The tab `Problems` of the dock shows each problem of the model files of the prod
 
     Result: the panel shows `No problems.` and no table. The tab shows `0 ERRORS` and `0 WARNINGS`.
 
-17. Make a problem again, and read the dock:
+17. Give the second entity of `state.json` the ID of the first entity:
+
+    ```bash
+    cp "$F/state.json" "$D/product/state.json"
+    sed -i 's/"id": "e_2a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"/"id": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"/' "$D/product/state.json"
+    ```
+
+    Result: the first row is `ERROR`, the message `Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has an ID that another entity has`, `state.json`, `18:5`, and the thing `Entity e_1a2b3c4d`. Line 18, column 5 is the `{` of the second entity in the fixture. The row `MESSAGE` is below it. The tab shows `1 ERROR`. The first terminal shows `wishem: problem in <folder>/product/state.json:18:5: Entity e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d has an ID that another entity has`. Restore the file with `cp "$F/state.json" "$D/product/state.json"`.
+
+18. Make a problem again, and read the dock:
 
     ```bash
     sed -i 's/"number"/"money"/' "$D/product/definitions/coin.json"
@@ -176,13 +185,22 @@ Stop the workbench with Ctrl+C.
 
 ### The problems panel as a program
 
-18. Run:
+19. Run:
 
     ```bash
     pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problems
     ```
 
     Result: `1 passed`.
+
+20. Run the storage tests of the line, and the timing test with the limit 1.6:
+
+    ```bash
+    pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/model-folder-storage.problems.test.ts
+    WISHEM_TIMING=1 pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/read-model-folder.timing.test.ts
+    ```
+
+    Result: `Tests  18 passed (18)` for the first command, and `Tests  1 passed (1)` for the second command.
 
 ## Keys of the run controls
 
@@ -255,6 +273,45 @@ Stop the server with Ctrl+C.
     ```
 
     Result: `10 passed`.
+
+## The layout of the page
+
+The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below is not run: UI run. A later run of the project `stage-fit` gives the real results.
+
+Start the e2e server on a free port, and open it in a window of 1440 by 900 pixels.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-fit --port 4798
+```
+
+8. Type `abc` in the prompt box. Press `Fold dock`. Result: not run: UI run. Expected: the dock is one line with `Wishes` and `Problems`, the button is `Open dock`, no panel of the dock shows, and the main area is higher.
+9. Click the tab `Wishes`. Result: not run: UI run. Expected: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
+10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then drag it down by 2000 pixels. Then double click it. Result: not run: UI run. Expected: the dock is 100 pixels higher, then 630 pixels high, then 256 pixels high with the full prompt box in view, then back to its first height.
+11. Focus `Dock height` with Tab, and press ArrowUp. Result: not run: UI run. Expected: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
+12. Set `Dock height` to 300 (drag), set `Panel width` to 500 (drag), fold `Packages`, fold `Settings`, press `Larger stage`, and fold the dock. Reload the page. Result: not run: UI run. Expected: the dock is folded, `Larger stage` is pressed, the dock is 300 pixels high after `Open dock`, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded.
+13. Open the page in a window of 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: not run: UI run. Expected: the run area is 400 pixels wider, and the stage factor grows.
+14. Press End on `Panel width`, then Home. Result: not run: UI run. Expected: the left column is the width of `main` less 360 pixels, then 320 pixels.
+15. From the last control of the left column, press Tab. Press ArrowRight. Press Tab. Result: not run: UI run. Expected: the focus is on `Panel width`, `aria-valuenow` grows by 16, and the focus goes to `Larger stage`.
+16. Select an entity. Press `Larger stage`. Fold the dock. Result: not run: UI run. Expected: the left column is hidden, `aria-pressed` is true, the run area is as wide as `main`, and the stage shows the view at the factor 1 and does not scroll.
+17. Press `Larger stage` again. Result: not run: UI run. Expected: the left column shows with the same entity selected.
+18. Set the window to 1024 by 700 pixels. Result: not run: UI run. Expected: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
+19. At 1024 by 700 pixels with the dock folded and an entity selected, scroll the main area to the entity list. Result: not run: UI run. Expected: the entity list and the inspector take at least 400 pixels of the viewport together.
+
+Stop the server with Ctrl+C.
+
+### The page at the sizes of the review
+
+20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: not run: UI run. The 12 baselines are in `tests/__screenshots__`.
+
+### The layout as a program
+
+21. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
+    ```
+
+    Result: not run: UI run.
 
 ## The stage takes the keys with no input map
 

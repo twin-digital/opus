@@ -152,7 +152,7 @@ export interface Problem {
    */
   source?: string
   /**
-   * From 1. `formatProblem` does not use it.
+   * From 1. `formatProblem` prints it after the file.
    */
   line?: number
   /**

@@ -137,6 +137,38 @@ describe('the descriptions of the asset-list tools', () => {
   })
 })
 
+describe('the argument clear of removeAsset', () => {
+  it('A clear that is not a boolean', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const before = fixture.hub.record().length
+      const result = await connection.client.callTool({
+        name: 'removeAsset',
+        arguments: { target: 'product', asset: 'a_dddddddd-1111-4111-8111-dddddddddddd', clear: 'yes' },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toContain('clear')
+      expect(fixture.hub.record()).toHaveLength(before)
+    } finally {
+      await connection.close()
+    }
+  })
+
+  it('The description names clear', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const { tools } = await connection.client.listTools()
+      const tool = tools.find((candidate) => candidate.name === 'removeAsset')
+      expect(tool?.description).toContain('clear: true')
+      const schema = tool?.inputSchema as { properties: Record<string, { type?: string }>; required?: string[] }
+      expect(schema.properties.clear.type).toBe('boolean')
+      expect(schema.required ?? []).not.toContain('clear')
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
 describe('putImage through the transport', () => {
   it('calls the byte storage of the option, and sends no input of the wish', async () => {
     await fixture.stop()

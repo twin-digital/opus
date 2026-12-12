@@ -45,6 +45,8 @@ The writes of a task result differ from the writes of a pure handler:
 
 When a write breaks a rule, no write applies and the task is `failed` with the text of the problem. A task that returns no value, or `undefined`, writes nothing.
 
+A value `undefined` of an own prop, or of a name of `through`, in a task result clears the field, as in the result of a pure handler. This holds also through a reference. A `null` at these places fails the task with `The value of the prop "<name>" is not a prop value.` for an own prop, or `The value of "through.<prop>.<name>" is not a prop value.` for a name of `through`.
+
 ## The run of a task
 
 The part `tasks` of the model holds one entry for each component that had a task. The `status` of an entry is one of these:

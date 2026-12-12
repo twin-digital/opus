@@ -4158,6 +4158,13 @@ describe('set-asset-name', () => {
     expect(ringOf(next).components.map((component) => component.fields)).toEqual([{}, {}])
   })
 
+  it('clears a Name value of spaces and gives a new part', () => {
+    const store = createStore({ model: labeled('   ') })
+    const next = send(store, store.initial, 'store/set-asset-name', { asset: RING, name: '' })
+    expect(next).not.toBe(store.initial)
+    expect(ringOf(next).components[1]?.fields).toEqual({})
+  })
+
   it('gives the same part when there is no name to clear', () => {
     const store = createStore({ model: build([comp(CI, IMG)]) })
     expect(send(store, store.initial, 'store/set-asset-name', { asset: RING, name: '' })).toBe(store.initial)
@@ -4241,9 +4248,25 @@ describe('set-asset-name', () => {
 
   it('refuses an ID of a type that exists', () => {
     const model = build([comp(CI, IMG)], { definitions: [imageDef] })
-    expect(
-      refusedBy(model, { asset: RING, name: 'x', ids: { ...ALL_IDS, componentType: IMG } }).length,
-    ).toBeGreaterThan(0)
+    const store = createStore({ model })
+    const refused = refusal(() =>
+      send(store, store.initial, 'store/set-asset-name', {
+        asset: RING,
+        name: 'x',
+        ids: { ...ALL_IDS, componentType: IMG },
+      }),
+    )
+    expect(refused.problems).toEqual([
+      { message: `A component type has the ID "${IMG}"`, path: ['payload', 'ids', 'componentType'] },
+    ])
+    expect(store.initial).toEqual(model)
+  })
+
+  it('refuses a missing component ID before the check of a type ID that exists', () => {
+    const model = build([comp(CI, IMG)], { definitions: [imageDef] })
+    expect(refusedBy(model, { asset: RING, name: 'x', ids: { componentType: IMG, field: NEW_F } })).toEqual([
+      { message: 'The payload has no string "component" key in "ids"', path: ['payload', 'ids', 'component'] },
+    ])
   })
 })
 

@@ -43,11 +43,18 @@ describe('PackagesTool', () => {
   }
   type Setup = ReturnType<typeof setup>
 
-  const draw = (s: Setup, input: InputPort | null = s.page) => {
+  const draw = (
+    s: Setup,
+    input: InputPort | null = s.page,
+    folded = false,
+    onFold: (folded: boolean) => void = () => undefined,
+  ) => {
     view.draw(
       <PackagesTool
         port={{ read: s.output.read, subscribe: s.output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
         input={input ?? undefined}
+        folded={folded}
+        onFold={onFold}
       />,
     )
   }
@@ -82,6 +89,16 @@ describe('PackagesTool', () => {
   }
   const part = (s: Setup) => s.hub.read()[PACKAGES_ID] as PackagesPart
   const sent = (s: Setup, type: string) => s.hub.record().filter((entry) => entry.type === type)
+
+  it('passes folded and onFold to the panel', () => {
+    const s = setup()
+    const onFold = vi.fn()
+    draw(s, s.page, true, onFold)
+    const open = button('Open Packages')
+    expect(open).toBeDefined()
+    pressElement(open as HTMLElement)
+    expect(onFold).toHaveBeenCalledWith(false)
+  })
 
   it('shows the rows of the part with the installed versions', () => {
     const s = setup()

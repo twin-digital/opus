@@ -2,7 +2,7 @@
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--product-tests <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
 //   [--sessions <folder>]
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect, type AddressInfo, type Socket } from 'node:net'
@@ -12,12 +12,15 @@ import { parseArgs } from 'node:util'
 import {
   AGENT_RUNNER_ID,
   attachAgent,
+  attachChangeUndo,
+  createChangeList,
   createClaudeAdapter,
   createWishList,
   isWishId,
   startToolServer,
   type AgentAdapter,
   type AgentRunner,
+  type ChangeUndoRunner,
   type CodeCheckerOptions,
   type PackageView,
   type ToolServer,
@@ -703,24 +706,31 @@ interface KeeperOptions {
   server: ViteDevServer
   views: string
   log: (line: string) => void
+  part: 'store' | 'product'
+  types: boolean
 }
 
 /**
  * Runs the generator at the start, after a change to the definitions, and after a change to a sidecar.
- * The definitions come from the store: the storage subsystem writes each change of them to the files.
+ * The definitions come from `part` of the hub: the storage subsystem writes each change of them to the files.
+ * With `types: false`, the generator writes only the prop maps of the sidecars.
  */
-const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
+const keepViewTypesCurrent = ({ hub, server, views, log, part, types }: KeeperOptions) => {
   const state: { running?: Promise<void>; again: boolean } = { again: false }
-  const port = hub.attach({ id: 'view-types', kind: 'output' })
-  const definitionsOf = () => (port.read().store as Model).definitions
+  const port = hub.attach({ id: part === 'store' ? 'view-types' : 'product-view-types', kind: 'output' })
+  const definitionsOf = () => (port.read()[part] as Partial<Model> | undefined)?.definitions
   let lastArray = definitionsOf()
   let lastDefinitions = JSON.stringify(lastArray)
 
   const hasRequest = () => state.again
 
   const runOnce = async () => {
+    const definitions = definitionsOf()
+    if (!Array.isArray(definitions)) {
+      return
+    }
     try {
-      const result = await generateViewTypes({ definitions: definitionsOf(), views })
+      const result = await generateViewTypes({ definitions, views, types })
       viewTypesLines(result).forEach(log)
     } catch (error) {
       log(`wishem: error: the generator failed (${error instanceof Error ? error.message : String(error)})`)
@@ -1162,6 +1172,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       subsystems: [
         ...(product === undefined ? [] : [createConstructList()]),
         createWishList(),
+        createChangeList(),
         ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
       ],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
@@ -1213,13 +1224,25 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   started.packageStorage = construct.packageStorage
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
-  // The task storage writes its last facts before the hub stops.
+  let changeUndo: ChangeUndoRunner | undefined
+  // The change runner ends first, then the task storage writes its last facts, then the hub stops.
   const closeConstruct = async () => {
     try {
-      await taskStorage?.close()
+      try {
+        await changeUndo?.close()
+      } finally {
+        await taskStorage?.close()
+      }
     } finally {
       await construct.close()
     }
+  }
+  try {
+    changeUndo = attachChangeUndo({ hub: construct.hub, log })
+  } catch (error) {
+    await closeConstruct()
+    await closeScripts().catch(() => undefined)
+    throw error
   }
 
   if (product !== undefined) {
@@ -1422,6 +1445,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await manager?.close().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
+    if (sessionState.log !== undefined) {
+      rmSync(sessionState.log.file, { force: true })
+    }
     if (isPortInUse(error)) {
       log(`wishem: port ${port} is in use`)
       throw new StartError('the port of the page is in use')
@@ -1437,7 +1463,19 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   sessionState.printed = true
   attachSessionWhenReady()
 
-  const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log }) : undefined
+  const keeper =
+    viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log, part: 'store', types: true }) : undefined
+  const productKeeper =
+    product !== undefined && productViews !== undefined ?
+      keepViewTypesCurrent({
+        hub: construct.hub,
+        server,
+        views: resolve(productViews),
+        log: productLog,
+        part: 'product',
+        types: false,
+      })
+    : undefined
 
   return {
     pageUrl,
@@ -1449,7 +1487,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       sessionState.detach?.()
       try {
         try {
-          await keeper?.stop()
+          try {
+            await productKeeper?.stop()
+          } finally {
+            await keeper?.stop()
+          }
         } finally {
           try {
             await agent.close()

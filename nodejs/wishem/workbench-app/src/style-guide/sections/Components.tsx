@@ -5,6 +5,7 @@ import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
 import { Content } from './components/Content.js'
 import { Controls } from './components/Controls.js'
+import { LayoutSpecimens } from './components/LayoutSpecimens.js'
 import { LongListSpecimens } from './components/LongListSpecimens.js'
 import { Narrow } from './components/Narrow.js'
 import { Panels } from './components/Panels.js'
@@ -21,6 +22,7 @@ import { TableSpecimens } from './components/TableSpecimens.js'
 import { MenuSpecimens } from './components/MenuSpecimens.js'
 import { TabsSpecimens } from './components/TabsSpecimens.js'
 import { TaskSpecimens } from './components/TaskSpecimens.js'
+import { UndoBarSpecimens } from './components/UndoBarSpecimens.js'
 import { ViewSpecimens } from './components/ViewSpecimens.js'
 import { WishBoxSpecimens } from './components/WishBoxSpecimens.js'
 import { WorkbenchScriptFault } from './components/WorkbenchScriptFault.js'
@@ -85,6 +87,12 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='views'>
       <ViewSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='undo-bar'>
+      <UndoBarSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='layout'>
+      <LayoutSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='tasks'>
       <TaskSpecimens />

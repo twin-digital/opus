@@ -23,6 +23,8 @@ const groups = [
   'wish-box',
   'views',
   'tasks',
+  'undo-bar',
+  'layout',
 ] as const
 const themes = ['light', 'dark'] as const
 
@@ -1705,6 +1707,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, no line and no thing',
     'Problems, more than the limit',
     'Dock, problems tab',
+    'Dock, folded with problems',
     'Dock, narrow',
   ] as const
 
@@ -1712,7 +1715,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the seven specimens show`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1967,7 +1970,7 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the seven specimens show`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2784,6 +2787,37 @@ test.describe('views group', only('components-views'), () => {
       const box = specimen(page, 'View error, narrow').getByTestId('view-error-narrow')
       expect(await box.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(320)
       expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    })
+  }
+})
+
+test.describe('undo bar group', only('components-undo-bar'), () => {
+  for (const theme of themes) {
+    const specimen = (page: Page, label: string) =>
+      page.getByTestId(`components-undo-bar-${theme}`).getByRole('region', { name: label, exact: true })
+
+    test(`${theme}: the states of the undo bar`, async ({ page }) => {
+      const step = specimen(page, 'Undo bar').getByRole('region', { name: 'Changes' })
+      await expect(step).toContainText('Last change: the model of the product.')
+      await expect(step.getByRole('button', { name: 'Undo last change' })).toBeEnabled()
+      const none = specimen(page, 'Undo bar, no step')
+      await expect(none).toContainText('No change to undo.')
+      await expect(none.getByRole('button', { name: 'Undo last change' })).toBeDisabled()
+      const runs = specimen(page, 'Undo bar, a wish runs')
+      await expect(runs).toContainText('A wish runs.')
+      await expect(runs.getByRole('button', { name: 'Undo last change' })).toBeDisabled()
+      await expect(specimen(page, 'Undo bar, busy').getByRole('button')).toHaveAttribute('aria-busy', 'true')
+      await expect(specimen(page, 'Undo bar, refused')).toContainText(
+        'Not undone. The last change is not the same now.',
+      )
+    })
+
+    test(`${theme}: five items wrap below the button and need no horizontal scroll`, async ({ page }) => {
+      const box = specimen(page, 'Undo bar, five items, narrow').getByTestId('undo-bar-narrow')
+      expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+      const button = await box.getByRole('button').boundingBox()
+      const line = await box.locator('[aria-live="polite"]').boundingBox()
+      expect(line?.y ?? 0).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0))
     })
   }
 })
