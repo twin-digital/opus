@@ -351,6 +351,9 @@ const stageFitFolders = {
   scripts: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-scripts-'))) : '',
   views: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-views-'))) : '',
 }
+if (withStageFit) {
+  await mkdir(resolve(stageFitFolders.product, 'definitions'))
+}
 const typeEditFolders = {
   model: withTypeEdit ? owned(await mkdtemp(resolve(root, '.e2e-type-edit-model-'))) : '',
   product: withTypeEdit ? owned(await mkdtemp(resolve(root, '.e2e-type-edit-product-'))) : '',
