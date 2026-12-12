@@ -114,13 +114,15 @@ export const sentenceFor = (
   failedRules: readonly string[],
   damage: boolean,
 ): string => {
-  const keys = [...(damage ? ['damage'] : []), ...failedRules, 'default']
-  for (const key of keys) {
+  const find = (key: string): string | undefined => {
     for (const table of [request.sentences, file.sentences]) {
       if (Object.hasOwn(table, key)) {
         return table[key]
       }
     }
+    return undefined
   }
-  return DEFAULT_SENTENCE
+  const found = [...(damage ? ['damage'] : []), ...failedRules].flatMap((key) => find(key) ?? [])
+  const first = damage && find('damage') !== undefined ? found.slice(0, 1) : [...new Set(found)]
+  return first.length > 0 ? first.join(' ') : (find('default') ?? DEFAULT_SENTENCE)
 }

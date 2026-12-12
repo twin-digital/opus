@@ -85,6 +85,7 @@ Each reply that `wait-reply` prints adds one JSON line (a question adds none, so
 {
   "at": "<ISO time>",
   "text": "<the last wish>",
+  "wishAt": "<ISO time of the last wish>",
   "seconds": 38,
   "waitedSeconds": 0,
   "timedOut": false,
@@ -92,7 +93,7 @@ Each reply that `wait-reply` prints adds one JSON line (a question adds none, so
 }
 ```
 
-`text` is empty when the session has sent no wish. `seconds` is the time of work: the time from the return of a question to the next call of `wait-reply` is not in it. `waitedSeconds` is that time.
+`text` is empty when the session has sent no wish. `wishAt` is the time at which the session sent the last wish, and it is absent when the session has sent no wish. Each reply of one wish has the same `wishAt`, so a count of the different `wishAt` values is the count of wishes. `seconds` is the time of work: the time from the return of a question to the next call of `wait-reply` is not in it. `waitedSeconds` is that time.
 
 ### Click
 

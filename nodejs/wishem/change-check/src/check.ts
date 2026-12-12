@@ -52,7 +52,11 @@ export const checkRequest = (input: CheckInput): CheckResult => {
     }
     try {
       for (const problem of rule(context, new Spec(spec))) {
-        failures.push({ rule: spec.rule, message: problem.message })
+        failures.push({
+          rule: spec.rule,
+          ...(problem.key === undefined ? {} : { key: problem.key }),
+          message: problem.message,
+        })
         damage ||= problem.damage === true
       }
     } catch (error) {
