@@ -10,3 +10,4 @@
 - d06766f4f: T4-M2 fixed (architecture render.mjs and its SVGs). The overlay text "Drop PNG files to add assets to the product" is not in the plan: reported, not changed.
 - 44a00e023: the audio guide spec names its link function openGuideLink (the check e2e-link-ids.test.ts forbids openLink in a spec).
 - T5 reviewed: bb8ae5504. The gate run needs --test-groups 2 (a shard of 6 gives vitest-config a group with only an excluded fixture and 0 tests).
+- Ruling: (LEAD-3, opus a8cb3f4cd3b64b786) the gate of #1448 stays fail at b9bb2aa23: no waiver, no edit of receipts or gate.json. It waits for a flow-change PR that adds 'fixtures' to SKIP_DIRS in check-change.mjs. After it merges: rebase #1448, run check-change run --ui --test-groups 3 at the new HEAD, then review-gate.
