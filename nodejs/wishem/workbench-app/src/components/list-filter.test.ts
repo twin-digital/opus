@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Asset, ComponentTypeDefinition, Entity } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
-import { assetTerms, entityTerms, matchesFilter } from './list-filter.js'
+import { assetTerms } from './assets.js'
+import { entityTerms, matchesFilter } from './list-filter.js'
 import { comp } from '../test/components.js'
 
 const definitions: ComponentTypeDefinition[] = [

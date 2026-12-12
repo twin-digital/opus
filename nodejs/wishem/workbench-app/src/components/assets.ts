@@ -9,7 +9,7 @@ import {
   type ImageItem,
   type Model,
 } from '@thrashplay/wishem-core'
-import { assetTerms } from './list-filter.js'
+import { componentLabels } from './list-filter.js'
 import { fileStem, nameOf, shortId, typeLabels } from './entity-name.js'
 
 /**
@@ -189,3 +189,17 @@ export const assetItems = (model: Model, files?: AssetFilesPart): AssetItem[] =>
     }
   })
 }
+
+/**
+ * The label of the asset, the label of each of its component types, its ID, and the file name of each path.
+ */
+export const assetTerms = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+  paths?: readonly string[],
+): readonly string[] => [
+  assetLabel(asset, definitions, paths),
+  ...componentLabels(asset, definitions),
+  asset.id,
+  ...(paths ?? []).map((path) => path.slice(path.lastIndexOf('/') + 1)),
+]
