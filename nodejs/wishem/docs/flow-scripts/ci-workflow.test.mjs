@@ -76,11 +76,13 @@ test('test-slow runs the 4 slow packages, and test-other runs each other package
   assert.ok(flags(parts.get('test-other').args, 'filter').every((name) => name.startsWith('!')))
 })
 
-test('the part lint builds and lints, and each other part runs only the tests with 2 tasks at a time', () => {
+test('each part builds first with its filters, only the part lint lints, and each other part tests with 2 tasks at a time', () => {
   const text = job('check-part')
   const lint = text.indexOf('turbo run lint --affected')
   const test_ = text.indexOf('turbo run test --affected')
-  assert.ok(text.indexOf('turbo run build --affected') < lint)
+  const build = text.indexOf('turbo run build --affected $PART_ARGS')
+  assert.ok(build !== -1 && build < lint && build < test_)
+  assert.doesNotMatch(text.slice(text.lastIndexOf('- name', build), build), /if:/)
   assert.equal(text.match(/turbo run lint/g).length, 1)
   assert.equal(text.match(/turbo run build/g).length, 1)
   assert.equal(text.match(/turbo run test /g).length, 1)

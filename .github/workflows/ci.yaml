@@ -109,16 +109,18 @@ jobs:
       - name: Test the affected base script
         if: ${{ matrix.part == 'lint' }}
         run: node --test .github/scripts/affected-base.test.mjs
+      # Some tests start the built packages, so each part builds first. The build replays from the cache.
+      # The shell splits PART_ARGS into words.
       - name: Build
-        if: ${{ matrix.part == 'lint' }}
-        run: pnpm exec turbo run build --affected
+        run: pnpm exec turbo run build --affected $PART_ARGS
+        env:
+          PART_ARGS: ${{ matrix.args }}
       - name: Lint
         if: ${{ matrix.part == 'lint' }}
         run: pnpm exec turbo run lint --affected
 
       # Two test tasks at a time: each Vitest run has several workers, measures coverage, and starts
       # real processes. Four at a time on the 4-core runner makes tests with real-time limits fail.
-      # The shell splits PART_ARGS into words.
       - name: Test
         if: ${{ matrix.part != 'lint' }}
         run: pnpm exec turbo run test --affected $PART_ARGS
