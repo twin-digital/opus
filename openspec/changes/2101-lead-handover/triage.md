@@ -21,3 +21,6 @@ T7-I1 | I | mail rule misses forms that read mail as lead | fixed | fixer widene
 T7-M1 | M | cat lead.md 2>&1 is refused as a write | deferred | follow-up, logged by the reviewer
 T7-M2 | M | no test of past-limit and done states | deferred | follow-up, logged by the reviewer
 T7-M3 | M | mail rule refuses a send that quotes the read command | deferred | follow-up, logged by the re-reviewer
+T9-I1 | I | rollback text omits the heartbeat cron after drain cancel | fixed | text-only fix, step added
+T9-M1 | M | faults row 4 says log line, code uses transcript mtime | deferred | follow-up, logged by the reviewer
+T9-M2 | M | faults row 4 omits who runs cancel and the owner-less agents | deferred | follow-up, logged by the reviewer

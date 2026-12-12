@@ -4,7 +4,7 @@ This file is for the owner. A name of the table [The facts of the machine](../au
 
 ## The start
 
-1. Make sure that no other lead session runs: `pgrep -af 'claude .*lead-settings.json'` prints nothing.
+1. Make sure that no other lead session runs, except the session of the drain file (`control.mjs drain status`; see [lead-handover](lead-handover.md)): `pgrep -af 'claude .*lead-settings.json'` prints nothing, or only that session.
 2. Make sure that Node.js 26 is at the path of the command below: `<node-bin>/node --version` prints `v26.13.1`. The Dockerfile installs it there. Node.js 24 is not installed in the container.
 3. Make the copy of the flow scripts and of the agent files (see [The dispatch hook and the custom agents](#the-dispatch-hook-and-the-custom-agents), step 1).
 4. Run these commands in a terminal of the devcontainer.

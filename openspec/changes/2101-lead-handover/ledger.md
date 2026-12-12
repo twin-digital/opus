@@ -8,3 +8,4 @@
 - T5 done: counts of the outgoing lead in dispatchCheck. Review clean.
 - T6 done: drain card, Stop hook, resume text. Review clean.
 - T7 done: drain-guard.mjs. One Important fixed, re-review clean. 5 runs of drain-guard and sheet tests all pass. Next: Task 9.
+- T9 done: flow documents. One Important fixed (text only). T8 re-review clean. Plan fault: design.md test guide step 1 needs a full limits.json (caps, stops, pace).
