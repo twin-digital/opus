@@ -40,5 +40,58 @@
       }
     ],
     "reply": "The runner takes the arrow keys and Space."
+  },
+  "add the gamepad to the runner": {
+    "calls": [
+      {
+        "tool": "writeInputMap",
+        "arguments": {
+          "target": "product",
+          "name": "Runner",
+          "inputMap": {
+            "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+            "event": "player-input",
+            "actions": {
+              "move": {
+                "direction": {
+                  "left": ["ArrowLeft"],
+                  "right": ["ArrowRight"],
+                  "up": ["ArrowUp"],
+                  "down": ["ArrowDown"]
+                },
+                "gamepad": {
+                  "left": ["DpadLeft"],
+                  "right": ["DpadRight"],
+                  "up": ["DpadUp"],
+                  "down": ["DpadDown"],
+                  "stick": "Left",
+                  "deadZone": 0.25
+                }
+              },
+              "sword": {
+                "button": ["Space"],
+                "gamepad": {
+                  "buttons": ["FaceDown", "FaceLeft"]
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "The runner takes the gamepad.",
+          "changes": [
+            {
+              "target": "product",
+              "text": "The input map Runner gives the gamepad of the runner."
+            }
+          ],
+          "assumptions": []
+        }
+      }
+    ],
+    "reply": "The runner takes the gamepad."
   }
 }

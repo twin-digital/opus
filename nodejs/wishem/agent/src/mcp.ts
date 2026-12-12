@@ -46,6 +46,8 @@ import {
   setFieldSchema,
   writeScriptSchema,
   writeViewSchema,
+  editScriptSchema,
+  editViewSchema,
   readInputMapSchema,
   checkInputMapSchema,
   writeInputMapSchema,
@@ -61,7 +63,7 @@ import { readScript, readView } from './tools/read-code.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
-import { writeScript, writeView } from './tools/write-code.js'
+import { editScript, editView, writeScript, writeView } from './tools/write-code.js'
 
 interface ToolDefinition<S extends z.ZodObject> {
   readonly name: string
@@ -137,6 +139,20 @@ const TOOLS = [
     schema: writeViewSchema,
     run: writeView,
     idempotent: true,
+  }),
+  defineTool({
+    name: 'editScript',
+    description:
+      'Changes parts of the code of a script of the workbench or of the product that the state has, then does what writeScript does with the new code. Each edit is { old, new }: old must occur exactly one time in the code, and the edits apply in order. Use it for a small change. Use writeScript for a new script or a large change. Takes sidecar, secrets, and wish as writeScript does.',
+    schema: editScriptSchema,
+    run: editScript,
+  }),
+  defineTool({
+    name: 'editView',
+    description:
+      'Changes parts of the code of a React view of the workbench or of the product that the state has, then does what writeView does with the new code. Each edit is { old, new }: old must occur exactly one time in the code, and the edits apply in order. Use it for a small change. Use writeView for a new view or a large change.',
+    schema: editViewSchema,
+    run: editView,
   }),
   defineTool({
     name: 'readInputMap',

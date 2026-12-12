@@ -50,6 +50,7 @@ const servers = [
   server('asset-list'),
   server('image-list'),
   server('stage-fit'),
+  server('type-edit'),
   server('input-map'),
   server('run-keys'),
   server('stage-keys'),
@@ -236,7 +237,7 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts'],
+      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts', 'position.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
@@ -244,8 +245,28 @@ const config = defineConfig({
       },
     },
     {
+      name: 'type-edit',
+      testMatch: 'type-edit.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('type-edit'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'input-map',
       testMatch: 'input-map.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      // Runs on the server of `input-map` after its project, with the input map that the project left.
+      name: 'input-map-gamepad',
+      testMatch: 'gamepad.guide.spec.ts',
+      dependencies: ['input-map'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),

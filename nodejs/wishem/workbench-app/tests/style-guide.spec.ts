@@ -110,6 +110,12 @@ const IN_TEST = 'in the test'
 const open = async (page: Page, ...ids: string[]) => {
   await page.goto(ids.length === 0 ? '/style-guide.html' : `/style-guide.html?only=${ids.join(',')}`)
   await page.evaluate(async () => document.fonts.ready)
+  // The driven specimens move the focus and the scroll until their steps end.
+  await page.waitForFunction(
+    () =>
+      (document.getElementById('root')?.childElementCount ?? 0) > 0 &&
+      document.querySelector('[data-drive="running"]') === null,
+  )
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -714,18 +720,35 @@ test.describe('components section', only(IN_TEST), () => {
       const long = select('Field row, asset, long name')
       await expect(long).toHaveCSS('text-overflow', 'ellipsis')
       await expect(long.locator('option:checked')).toHaveText(longText)
-      const wrapper = await specimen(page, id, 'Field row, asset, long name').locator('div.w-48').boundingBox()
+      const row = specimen(page, id, 'Field row, asset, long name')
+      const wrapper = await row.locator('div.w-96').boundingBox()
+      expect(wrapper?.width).toBe(384)
       const box = await long.boundingBox()
       expect(box?.width).toBeLessThanOrEqual(wrapper?.width ?? 0)
-      const cut = await long.evaluate((element: HTMLSelectElement) => {
-        const context = document.createElement('canvas').getContext('2d')
-        if (!context) {
-          return false
-        }
-        context.font = getComputedStyle(element).font
-        return context.measureText(element.selectedOptions[0].text).width > element.clientWidth
-      })
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(240)
+      const layer = row.locator('[data-closed-text]')
+      await expect(layer).toBeVisible()
+      await expect(layer).toHaveAttribute('aria-hidden', 'true')
+      const name = layer.locator(':scope > span').nth(0)
+      const short = layer.locator(':scope > span').nth(1)
+      await expect(name).toContainText('Portrait of the')
+      await expect(short).toHaveText('a_5f0e1d2c')
+      await expect(name).toHaveCSS('text-overflow', 'ellipsis')
+      const cut = await name.evaluate((element) => element.scrollWidth > element.clientWidth)
       expect(cut).toBe(true)
+      const shortBox = await short.boundingBox()
+      expect(shortBox?.x ?? 0).toBeGreaterThanOrEqual(box?.x ?? 0)
+      expect((shortBox?.x ?? 0) + (shortBox?.width ?? 0)).toBeLessThanOrEqual((box?.x ?? 0) + (box?.width ?? 0) - 16)
+      await expect(long).toHaveCSS('-webkit-text-fill-color', 'rgba(0, 0, 0, 0)')
+      const colors = await long.evaluate((element: HTMLSelectElement) => ({
+        color: getComputedStyle(element).color,
+        option: getComputedStyle(element.selectedOptions[0]).getPropertyValue('-webkit-text-fill-color'),
+      }))
+      expect(colors.color).not.toBe('rgba(0, 0, 0, 0)')
+      expect(colors.option).not.toBe('rgba(0, 0, 0, 0)')
+      await expect(specimen(page, id, 'Field row, asset').locator('[data-closed-text]')).toBeVisible()
+      await expect(specimen(page, id, 'Field row, asset, no value').locator('[data-closed-text]')).toHaveCount(0)
+      await expect(specimen(page, id, 'Field row, asset, not an option').locator('[data-closed-text]')).toHaveCount(0)
       await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
       await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
       const stray = select('Field row, asset, not an option').locator('option:checked')
@@ -1578,8 +1601,28 @@ test.describe('prompt box', only('components-forms', 'components-panels'), () =>
   }
 })
 
-test('the page is at the top after it loads, although the open menus take focus', async ({ page }) => {
-  await expect(page.locator('[role="option"]:focus, [role="menu"]:focus')).toHaveCount(1)
+test('the page is at the top after it loads, although the open menus take focus', only(IN_TEST), async ({ page }) => {
+  // The driven specimens give the focus back when their steps end, so the test records the focus events from the start.
+  await page.addInitScript(() => {
+    const seen = { menus: 0, scrolled: 0 }
+    Object.assign(window, { seen })
+    document.addEventListener(
+      'focusin',
+      (event) => {
+        if (event.target instanceof Element && event.target.matches('[role="option"], [role="menu"]')) {
+          seen.menus += 1
+        }
+        setTimeout(() => {
+          seen.scrolled = Math.max(seen.scrolled, window.scrollY)
+        }, 0)
+      },
+      true,
+    )
+  })
+  await open(page)
+  const seen = await page.evaluate(() => (window as unknown as { seen: { menus: number; scrolled: number } }).seen)
+  expect(seen.menus).toBeGreaterThan(0)
+  expect(seen.scrolled).toBe(0)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   const highest = await page.evaluate(
     async () =>

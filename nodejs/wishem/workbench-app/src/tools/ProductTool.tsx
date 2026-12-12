@@ -3,6 +3,7 @@ import {
   ASSET_FILES_ID,
   PRODUCT_ASSET_FILES_ID,
   readAssetFilesPart,
+  storeInputs,
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
@@ -20,7 +21,9 @@ import {
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { assetImageHash } from '../components/assets.js'
+import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
+import { newId } from './new-id.js'
 import { outcomeText } from '../outcome-text.js'
 import type { IdPrefix } from './new-id.js'
 import type { PagePort } from './page-port.js'
@@ -69,9 +72,10 @@ export interface ProductToolProps {
    */
   onSelection?: (selection: readonly string[]) => void
   /**
-   * Gets the model, the component type, and the component when the designer presses the label of a type.
+   * Gets the model, the component type, and the origin. The origin `component` has the component: the designer
+   * pressed the label of a type. The origin `new` has none: the designer made the type with `New component type`.
    */
-  onOpenType?: (open: { target: PanelModel; type: Id; component: Id }) => void
+  onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' }) => void
   /**
    * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
    */
@@ -279,8 +283,25 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
         onOpenType={
           onOpenType &&
           ((component, type) => {
-            onOpenType({ target: source, type, component })
+            onOpenType({ target: source, type, component, origin: 'component' })
           })
+        }
+        newType={
+          input && {
+            create: async (label) => {
+              const type = newId('ct')
+              const outcome = await sendInput(
+                input,
+                storeInputs(store).addComponentType({ componentType: { id: type, label, fields: [] } }),
+              )
+              if (!outcome.ok) {
+                return { ok: false, reason: outcomeText(outcome, 'the component types') }
+              }
+              onOpenType?.({ target: source, type, origin: 'new' })
+              return { ok: true }
+            },
+            labelError: (label) => typeLabelError(label, model),
+          }
         }
         onChange={
           input &&

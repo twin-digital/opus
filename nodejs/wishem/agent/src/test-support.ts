@@ -93,6 +93,35 @@ export const codeSubsystems = (folders: ToolContext['folders']) =>
 /**
  * A tool context for a hub, with a new input port.
  */
+export interface SharedChecker {
+  /**
+   * The checker of the file. It starts its process at the first check.
+   */
+  get: () => CodeChecker
+  /**
+   * The process ID of each check that started.
+   */
+  started: number[]
+  close: () => Promise<void>
+}
+
+/**
+ * One checker for all tests of a file, with the IDs of its processes. A test that checks a start or an end of the process
+ * makes its own checker.
+ */
+export const sharedChecker = (): SharedChecker => {
+  let checker: CodeChecker | undefined
+  const started: number[] = []
+  return {
+    get: () => (checker ??= createCodeChecker({ onStarted: (pid) => started.push(pid) })),
+    started,
+    close: async () => {
+      await checker?.close()
+      checker = undefined
+    },
+  }
+}
+
 export const toolContext = (
   hub: Hub,
   folders: ToolContext['folders'] = {},
@@ -213,6 +242,14 @@ export const HOLD =
  * The call of the tool `writeScript` for the script `Count` of the product.
  */
 export const WRITE_COUNT = { tool: 'writeScript', arguments: { target: 'product', name: 'Count', code: COUNT_TEN } }
+
+/**
+ * The call of the tool `editScript` that changes `count + 1` to `count + 5` in the script `Count` of the product.
+ */
+export const EDIT_COUNT = {
+  tool: 'editScript',
+  arguments: { target: 'product', name: 'Count', edits: [{ old: 'count + 1', new: 'count + 5' }] },
+}
 
 /**
  * The call of the tool `writeScript` for the new script `Hold` of the product.

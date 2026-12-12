@@ -1131,7 +1131,7 @@ The style guide SHALL show the run bar with the line of a fault of a write throu
 
 ### Requirement: The field row of an asset field
 
-The field row of an `asset` field SHALL use the select of the field row of a `component` field, with one option for each asset that it gets and no group label. The states SHALL be those of a select of the field row.
+The field row of an `asset` field SHALL use the select of the field row of a `component` field, with one option for each asset that it gets and no group label. The states SHALL be those of a select of the field row. The closed select SHALL show the label, cut with an ellipsis, and then the short ID as a mono label in `fg-muted`. The short ID SHALL be cut in no select of 128 pixels or more. A disabled select SHALL show the label in `fg-muted`.
 
 #### Scenario: An asset
 
@@ -1147,6 +1147,11 @@ The field row of an `asset` field SHALL use the select of the field row of a `co
 
 - **WHEN** the change function gives a refusal
 - **THEN** the line below the select shows `The value is not saved.` and the reason in `danger-text`, in an element with the role `alert`
+
+#### Scenario: A long label in the style guide
+
+- **WHEN** the style guide shows the specimen "Field row, asset, long name" in a box of 384 pixels (a select of about 278 pixels), in light mode and in dark mode
+- **THEN** the closed select shows the start of the label `Portrait of the old king of the northern ring` (cut with an ellipsis), and the short ID `a_5f0e1d2c` as a mono label inside the select, the native arrow of the select stays visible, and the axe check of the section finds no violation
 
 ### Requirement: The asset list
 
@@ -2171,3 +2176,26 @@ With a reason to disable, the line SHALL be the reason and the button SHALL be d
 
 - **WHEN** the undo bar gets five items in a narrow page
 - **THEN** the line wraps below the button and nothing scrolls sideways
+
+### Requirement: The style guide shows the edit controls of a component type
+
+The components section SHALL show the edit controls of the component type panel and the section `Component types` of the product panel in each state, in light mode and in dark mode. They SHALL use the catalog components `Button`, `Callout`, `Field`, `TextInput`, and `Select`, no raw colour, and no new token.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** the group `type-panel` also shows "Component type panel, fields", "Component type panel, add field", "Component type panel, add bytes field", "Component type panel, add asset field", "Component type panel, add field error", "Component type panel, rename field", "Component type panel, remove field check", "Component type panel, rename type", "Component type panel, remove type check", "Component type panel, remove type refused", "Component type panel, saving", and "Component type panel, edit disabled", and the group `product` also shows "Component types", "Component types, new type form", "Component types, label error", "Component types, creating", and "Component types, disabled"
+
+#### Scenario: The screenshot and the axe check
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** the screenshots of the groups `type-panel` and `product` in both themes match the baselines, and the axe check of the section finds no violation
+
+### Requirement: The roles of the edit controls
+
+`Add field`, `Add`, `Create`, `New component type`, and `Save` SHALL use the maker role. `Remove` of a check SHALL use the danger variant. A check SHALL be a warning `Callout`, and a refused removal of a type a danger `Callout`.
+
+#### Scenario: The roles
+
+- **WHEN** a person looks at the specimens
+- **THEN** `Add field` uses the maker role, `Remove` of the check "Component type panel, remove field check" uses the danger variant, and "Component type panel, remove type refused" is a danger callout

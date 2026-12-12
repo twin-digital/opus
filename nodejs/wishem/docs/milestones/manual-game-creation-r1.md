@@ -81,10 +81,55 @@ Stop the workbench with Ctrl+C.
 6. Run:
 
    ```bash
-   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit stage-fit.guide.spec.ts
    ```
 
    Result: not run: UI run. The project `stage-fit` also runs `tests/layout.guide.spec.ts`, so the number of tests is larger than 8.
+
+## An entity has a position
+
+A component of the type `Position` gives an entity a place in the picture of the stage. This section needs a new project with the type `Coin` and its view. Each Result line below is the result after this change (no run on `main` is possible).
+
+1. Get the type `Coin` and its view. Send the wish `Make a component type Coin with a view of a yellow box of 40 by 40 px`. Or copy `model/definitions/ct_c9d52fe8-2109-4560-9dc8-815d7672417a.json` of `nodejs/wishem/product-build/tests/fixtures/position/` to `product/model/definitions/`, and `views/Coin.tsx` and `views/Coin.view.json` of the same folder to `product/views/react/`.
+
+   Result: the type `Coin` is in the model, and the view draws a box of 40 by 40 px.
+
+2. Add the components `Position` and `Coin` to an entity. Set `x` to 200 and `y` to 120.
+
+   Result: the coin is at 200, 120 from the top left corner of the picture. The code of `Coin.tsx` has no `position` style.
+
+3. Add a second entity with `Position` at 210, 130 and a `Coin`.
+
+   Result: the second coin is at 210, 130 and is on top of the first coin.
+
+4. Add a third entity with a `Coin` and no `Position`.
+
+   Result: the coin of the third entity is in the flow at the top left corner of the picture.
+
+5. Change `x` of the first entity to 260 in the state file.
+
+   Result: the first coin moves to 260, 120 within 2 seconds.
+
+6. Set `x` of the first entity to 1500.
+
+   Result: the stage shows the picture at a smaller size, and a click on the coin reads a position in game pixels.
+
+7. Disable the `Position` component of the second entity.
+
+   Result: the view of the second entity goes to the flow at the top left corner of the picture.
+
+Stop the workbench with Ctrl+C.
+
+### The same steps as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit position.guide.spec.ts
+   pnpm --dir nodejs/wishem/product-build run test:ui position.page.ui.test.ts
+   ```
+
+   Result: 4 passed for `position.guide.spec.ts`, and the page test `position.page.ui.test.ts` passed (receipt of the gate run).
 
 ## The limits of the closed area
 
@@ -338,6 +383,49 @@ Stop the server with Ctrl+C.
    ```
 
    Result: `2 passed`.
+
+## Make and change a component type
+
+The component type panel makes, changes, and removes component types and their fields. Each step has its result. The automated test is `nodejs/wishem/workbench-app/tests/type-edit.guide.spec.ts`.
+
+1. Make a copy of the sample product, and start the workbench:
+
+   ```bash
+   D=$(mktemp -d) && cp -r nodejs/wishem/sample-product/{model,scripts,views} "$D"/
+   pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views"
+   ```
+
+   Open the page address that the command prints.
+
+2. Press `New component type`, type `Player`, press `Create`. Result: the panel of `Player` shows `No fields` and `No entity`. `ls "$D/model/definitions"` shows a fifth file, and it holds `"label": "Player"`.
+3. Press `Add field`, type `x`, select `number`, press `Add`. Add `title` of the type `string`. Result: the rows `x · number` and `title · string`; the definition file holds both fields.
+4. Add `target` of the type `reference`, and `sprite` of the type `asset` with the asset type `Image`. Result: two more rows.
+5. Add two entities with a `Player` component and the values `x` 10 and 20. Run this command (when the issue #713 is merged, use `Create entity` and `Add component`):
+
+   ```bash
+   node -e "const fs=require('fs'),p=process.argv[1],t=fs.readdirSync(p+'/definitions').map(f=>JSON.parse(fs.readFileSync(p+'/definitions/'+f,'utf8'))).find(d=>d.label==='Player'),x=t.fields.find(f=>f.label==='x').id,s=JSON.parse(fs.readFileSync(p+'/state.json','utf8'));for(const n of [1,2])s.entities.push({id:'e_0000000'+n+'-0000-4000-8000-000000000000',enabled:true,components:[{id:'c_0000000'+n+'-0000-4000-8000-000000000000',type:t.id,enabled:true,fields:{[x]:n*10}}]});fs.writeFileSync(p+'/state.json',JSON.stringify(s,null,2))" "$D/model"
+   ```
+
+   Result: the entity list has two `Player` entities. Select one: the inspector shows `x` (10), `title`, `target` (a select of the entities), and `sprite` (a select of the image assets only).
+
+6. Press `Player` in the inspector, then press `Remove field x`. Result: the check says `2 entities have a value for x. The values are removed with the field.` Press `Remove`. Result: no row `x` in the panel or in the inspector; the definition file and `state.json` have no `x`.
+7. Press `Rename`, type `Hero`, press Enter. Result: the heading, the entity list, and the inspector show `Hero`. The file name of the definition does not change.
+8. Press `Remove component type`. Result: `Hero cannot be removed. 2 entities have a Hero component. Remove these components first.` The definition file stays.
+9. Press Run. Open the panel of `Color`. Press `Remove field color`, then `Remove` of the check. Result: the run state stays `Running`; the entity of `Color` shows the badge `Script waits`; the page stays usable (`Back to the product panel` responds).
+10. While the product runs, make the type `Enemy`, add the field `speed` of the type `number`, then press `Remove component type` and `Remove`. Result: the run state stays `Running`; the panel closes, the focus is on `New component type`, and the definition file of `Enemy` is gone.
+11. Make a type with the label `Color2`, then rename it to `Sprite`. Result: `A component type has the label Sprite.` and no change of the file.
+
+Stop the server with Ctrl+C.
+
+### The same steps as a program
+
+12. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-edit
+    ```
+
+    Result: `10 passed`.
 
 ## Import a JPEG file and a WebP file
 

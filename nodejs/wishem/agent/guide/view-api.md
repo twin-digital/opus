@@ -11,7 +11,7 @@ A view is two files in the folder of the React views of the product:
 
 The renderer draws one picture for each enabled component of the component type. It draws the pictures in the order of the entities, and for one entity in the order of its components. It draws nothing for a disabled component or a disabled entity. A file that ends with `.test.tsx` is not a view. Use `readView` to read both files of a view.
 
-Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
+Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Use `editView` for a small change of a view of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeView` for a new view or a large change. `editScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
 
 ## What a view imports
 
@@ -420,6 +420,19 @@ const List = ({ items }: Props) => (
 
 export default List
 ```
+
+## The position of an entity
+
+A component of the type `Position` places an entity. The type has the ID `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`, and the label does not matter. It has two `number` fields, `x` and `y`. A value that is not a finite number counts as 0.
+
+When a top-level entity has an enabled `Position` component, the renderer draws the views of the entity in one box. The box is at `x`, `y` px from the top left corner of the containing block. A view needs no `position` style. Do not give a view a `position` style to place the entity.
+
+- The renderer draws the placed entities in the order of the entities. The later entity is on top where two entities overlap. The box has no `z-index`. A placed entity paints above the entities in the flow.
+- An entity with no enabled `Position` draws in the flow. An entity with a `Position` and no view has no box.
+- A held entity (a `reference` field or a `reference-list` field names it) ignores its `Position`. It draws in the picture of its holder.
+- An `absolute` element of a view in a box takes the box as its containing block.
+- A `smooth` field does not blend the box. The box moves at each tick, not between two ticks.
+- When a `Position` is added, removed, enabled, or disabled, the renderer mounts the views of the entity again. A view loses its local state and its focus.
 
 ## The rules of a view
 

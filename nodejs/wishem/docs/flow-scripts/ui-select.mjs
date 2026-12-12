@@ -96,11 +96,12 @@ export const UI_MAP = [
     specs: ['tests/write-tools.guide.spec.ts'],
   },
   { package: APP, name: 'wish-box', sources: [SAMPLE], specs: ['tests/wish-box.guide.spec.ts'] },
+  { package: APP, name: 'type-edit', sources: [SAMPLE], specs: ['tests/type-edit.guide.spec.ts'] },
   {
     package: APP,
     name: 'stage-fit',
     sources: [REACT],
-    specs: ['tests/stage-fit.guide.spec.ts', 'tests/layout.guide.spec.ts'],
+    specs: ['tests/stage-fit.guide.spec.ts', 'tests/layout.guide.spec.ts', 'tests/position.guide.spec.ts'],
   },
   { package: APP, name: 'input-map', sources: [SAMPLE, INPUT_MAP], specs: ['tests/input-map.guide.spec.ts'] },
   { package: APP, name: 'run-keys', sources: [SAMPLE, INPUT_MAP], specs: ['tests/run-keys.guide.spec.ts'] },

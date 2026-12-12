@@ -139,6 +139,11 @@ const controlClass =
   'min-w-0 rounded-sm border border-control-border bg-surface px-2 py-1 text-control text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:text-fg-muted'
 
 /**
+ * The class of a short ID such as `e_2a3b4c5d`.
+ */
+const shortIdClass = 'font-mono text-label font-medium text-fg-muted uppercase'
+
+/**
  * The address of a row with no `bytesUrl`: the thumbnail shows `not shown`.
  */
 const noBytes = (): string => {
@@ -593,11 +598,7 @@ export const FieldRow = ({
                           <span className='text-ui text-fg-muted'>no candidate</span>
                         : <>
                             <span className='min-w-0 text-ui break-words text-fg'>{candidate.name}</span>
-                            {candidate.short !== '' && (
-                              <span className='font-mono text-label font-medium text-fg-muted uppercase'>
-                                {candidate.short}
-                              </span>
-                            )}
+                            {candidate.short !== '' && <span className={shortIdClass}>{candidate.short}</span>}
                           </>
                         }
                       </span>
@@ -676,9 +677,7 @@ export const FieldRow = ({
                     )}
                     <span className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
                       <span className='min-w-0 text-ui break-words text-fg'>{name}</span>
-                      {short !== '' && (
-                        <span className='font-mono text-label font-medium text-fg-muted uppercase'>{short}</span>
-                      )}
+                      {short !== '' && <span className={shortIdClass}>{short}</span>}
                     </span>
                   </span>
                   <span className='shrink-0'>
@@ -748,7 +747,15 @@ export const FieldRow = ({
     const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
     const invalid = reference?.problem !== undefined && known === value
     const selected = known !== '' && (listed || reference !== undefined || isAsset) ? known : ''
-    control = (
+    const closedText =
+      selected === '' ? ''
+      : listed ? (groups.flatMap(({ options: items }) => items).find((option) => option.id === selected)?.text ?? '')
+      : reference && known === value ? reference.text
+      : shortId(selected)
+    const closed = splitText(closedText)
+    const layered = isAsset && selected !== '' && !invalid && closed.short !== ''
+    const optionClass = layered ? '[-webkit-text-fill-color:currentcolor]' : undefined
+    const choice = (
       <select
         id={id}
         ref={choiceControl}
@@ -760,7 +767,7 @@ export const FieldRow = ({
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
-        className={`${controlClass} w-full aria-invalid:border-danger-text${isAsset ? ' truncate' : ''}`}
+        className={`${controlClass} w-full aria-invalid:border-danger-text${isAsset ? ' truncate' : ''}${layered ? ' [-webkit-text-fill-color:transparent] forced-colors:[-webkit-text-fill-color:initial]' : ''}`}
       >
         {selected === '' && (
           <option value='' disabled>
@@ -768,7 +775,7 @@ export const FieldRow = ({
           </option>
         )}
         {isAsset && selected !== '' && !listed && (
-          <option value={selected} disabled>
+          <option value={selected} disabled className={optionClass}>
             {reference && known === value ? reference.text : shortId(selected)}
           </option>
         )}
@@ -780,19 +787,40 @@ export const FieldRow = ({
         )}
         {groups.map(({ label, options: items }) => {
           const entries = items.map((option) => (
-            <option key={option.id} value={option.id} disabled={invalid && option.id === selected}>
+            <option
+              key={option.id}
+              value={option.id}
+              disabled={invalid && option.id === selected}
+              className={optionClass}
+            >
               {option.text}
               {invalid && option.id === selected ? ' (not valid)' : ''}
             </option>
           ))
           return label === undefined ? entries : (
-              <optgroup key={label} label={label}>
+              <optgroup key={label} label={label} className={optionClass}>
                 {entries}
               </optgroup>
             )
         })}
       </select>
     )
+    control =
+      isAsset ?
+        <div className='relative w-full min-w-0'>
+          {choice}
+          {layered && (
+            <span
+              aria-hidden='true'
+              data-closed-text
+              className='pointer-events-none absolute inset-y-px right-6 left-px flex min-w-0 items-center gap-2 overflow-hidden pl-2 text-control forced-colors:hidden'
+            >
+              <span className={`min-w-0 truncate ${disabled ? 'text-fg-muted' : 'text-fg'}`}>{closed.name}</span>
+              <span className={`shrink-0 ${shortIdClass}`}>{closed.short}</span>
+            </span>
+          )}
+        </div>
+      : choice
   } else if (field.type === 'reference') {
     const known =
       typeof draft === 'string' ? draft

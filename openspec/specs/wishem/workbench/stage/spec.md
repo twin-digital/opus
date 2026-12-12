@@ -492,3 +492,41 @@ A view file of the product that the page server cannot transform, or that the pa
 
 - **WHEN** the stage shows the error state of `Count` for a syntax error, and a person saves the original `Count.tsx`
 - **THEN** the stage draws the view `Count` with no action of the person
+
+### Requirement: The stage reads the gamepad of the input maps
+
+While the stage frame has the focus and an input map of the product has a gamepad source, the stage SHALL read the gamepad with the player input subsystem and send each change of a value as `update/send` to `play`. A write of the agent or a hand edit of a map that adds or changes gamepad sources SHALL apply with no reload of the page.
+
+#### Scenario: The stick on the stage
+
+- **WHEN** the agent writes the input map of the fixture with gamepad sources, the person clicks the stage, and a gamepad pushes the left stick to `(0.6, 0)`
+- **THEN** the stage shows `move 0.5,0` and `Controller ready`
+
+#### Scenario: A hand edit of the dead zone
+
+- **WHEN** the person changes the dead zone of `move` to `0.7` in the file of the input map, and the stick stays at `(0.6, 0)`
+- **THEN** the stage shows `move 0,0` with no reload of the page
+
+#### Scenario: The focus leaves the stage
+
+- **WHEN** the stick is at `(1, 0)`, and the person clicks the wish box
+- **THEN** the record gets one `update/send` with the released values, and a later move of the stick sends nothing
+
+### Requirement: The stage places an entity that has a position
+
+The stage SHALL draw the box of each entity with a `Position` in the coordinate space of the picture. A placed view SHALL count for the size of the picture in "The stage keeps the full game reachable". In a scaled picture, a pointer position that a view reads SHALL be in game pixels.
+
+#### Scenario: Two placed entities on the stage
+
+- **WHEN** two entities have a `Position`, at 200, 120 and at 210, 130, and each has a view of 80 by 80 px with no `position` style
+- **THEN** each view is at its position from the top left corner of the picture, and the view of the second entity is on top
+
+#### Scenario: A placed entity and an entity in the flow
+
+- **WHEN** one entity has a `Position` and one entity has none
+- **THEN** the entity with no `Position` draws in the flow at the top left corner of the picture, and the placed entity is at its position
+
+#### Scenario: A placed entity past the width of the stage
+
+- **WHEN** an entity with a `Position` has a view whose right edge is past the free width of the stage
+- **THEN** the stage scales the picture down, and a click at a game position of the view reads that position in game pixels, within 2 px

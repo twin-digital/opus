@@ -1114,3 +1114,41 @@ The topic `model-contract` SHALL say that a requirement item matches the first f
 
 - **WHEN** a client lists the tools of the tool server
 - **THEN** the descriptions of `addField` and `addComponentType` say that a `name` of `requires` matches a label or the prop name of a label, for example `tileSize` for `Tile size`
+
+### Requirement: The topic sidecars gives the gamepad sources
+
+The topic `sidecars` SHALL give the member `gamepad` of each kind of action, the list of button names with the Xbox and the PlayStation label of each, the sticks, the dead zone and its default, the rule of the stick value (scale and steps of 1/8), the order of the sources, the value `gamepad`, and the rules of the check. It SHALL say that a browser gives a gamepad to the page only after the player presses a button of it.
+
+#### Scenario: The example of the topic
+
+- **WHEN** a test reads the topic `sidecars`
+- **THEN** it holds an input map example with gamepad sources for a direction and a button, and the example passes the rules of an input map
+
+#### Scenario: The button names
+
+- **WHEN** a test reads the topic `sidecars`
+- **THEN** the text holds each of the 16 button names, the default dead zone `0.25`, and the value `gamepad`
+
+#### Scenario: The send step with a gamepad
+
+- **WHEN** a test reads the topic `sidecars`
+- **THEN** it holds `{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 0.5, "moveY": 0, "sword": false, "gamepad": true } } }`
+
+### Requirement: The guide and the system prompt give the edit tools
+
+The topics `script-api`, `view-api`, and `sidecars` and the system prompt SHALL name `editScript` and `editView`, and SHALL say that an edit checks the code first and writes nothing when the check finds a problem. The system prompt and the topics `script-api` and `view-api` SHALL tell the agent to use an edit for a small change of a file of the state, and a write for a new file or a large change.
+
+#### Scenario: The topics and the prompt name the edit tools
+
+- **WHEN** an agent reads `script-api`, `view-api`, `sidecars`, and the system prompt
+- **THEN** each one names `editScript` and `editView`, and says that an edit writes nothing when the check finds a problem
+
+#### Scenario: The argument wish of an edit
+
+- **WHEN** an agent reads the system prompt and the topic `workbench-and-product`
+- **THEN** each one says to give the argument `wish` for each script that the agent writes or edits for a component type that has no stored wish of the designer
+
+#### Scenario: The rule of an edit
+
+- **WHEN** an agent reads `script-api`, `view-api`, and the system prompt
+- **THEN** each one says to use `editScript` or `editView` for a small change of a file of the state, and `writeScript` or `writeView` for a new file or a large change
