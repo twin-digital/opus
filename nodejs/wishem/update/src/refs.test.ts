@@ -29,10 +29,10 @@ const ids = {
 } as const
 type Key = keyof typeof ids
 
-const entityOf = (key: Key, image: string | undefined) => {
+const entityOf = (key: Key, image: string | number | undefined) => {
   const [entity, component] = ids[key]
   const target = ids.s[1]
-  const fields: Record<string, string> =
+  const fields: Record<string, string | number> =
     key === 'g' || key === 'g2' ? { [TARGET]: target }
     : key === 'l' ? { [SELF]: component }
     : image === undefined ? {}
@@ -44,18 +44,28 @@ const entityOf = (key: Key, image: string | undefined) => {
   return { id: entity, enabled: true, components: [{ id: component, type, enabled: true, fields }] }
 }
 
-const model = (order: readonly Key[], image: string | undefined): Model => ({
+const TILE_ITEM = { name: 'tileSize', type: 'number' } as const
+
+const model = (order: readonly Key[], image: string | undefined, tile?: number): Model => ({
   assets: [],
   definitions: [
     {
       id: GENERATOR,
       label: 'Generator',
       fields: [
-        { id: TARGET, label: 'target', type: 'component', requires: [IMAGE_ITEM] },
+        { id: TARGET, label: 'target', type: 'component', requires: [tile === undefined ? IMAGE_ITEM : TILE_ITEM] },
         { id: PROMPT, label: 'prompt', type: 'string' },
       ],
     },
-    { id: SPRITE, label: 'Sprite', fields: [{ id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }] },
+    {
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [
+        tile === undefined ?
+          { id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }
+        : { id: IMAGE, label: 'Tile size', type: 'number' },
+      ],
+    },
     {
       id: LOOPER,
       label: 'Looper',
@@ -65,7 +75,7 @@ const model = (order: readonly Key[], image: string | undefined): Model => ({
       ],
     },
   ],
-  entities: order.map((key) => entityOf(key, image)),
+  entities: order.map((key) => entityOf(key, tile ?? image)),
 })
 
 const generator = (handlers: LoadedScript['handlers'], name = 'Generator'): LoadedScript => ({
@@ -98,11 +108,12 @@ const flush = async () => {
 interface Options {
   order?: readonly Key[]
   image?: string | undefined
+  tile?: number
 }
 
 const setup = (scripts: LoadedScript[], options: Options = {}) => {
   const store = createStore({
-    model: model(options.order ?? ['g', 's'], 'image' in options ? options.image : H1),
+    model: model(options.order ?? ['g', 's'], 'image' in options ? options.image : H1, options.tile),
     byteIndex: 'bytes',
   })
   const subsystems: ModelSubsystem[] = [
@@ -123,6 +134,15 @@ const setup = (scripts: LoadedScript[], options: Options = {}) => {
 const update = (hub: Hub) => hub.read()[UPDATE_ID] as UpdatePart
 
 describe('a read through a reference', () => {
+  it('gives the props of a target whose label has a space by the prop name', async () => {
+    const { input, field } = setup(
+      [generator({ start: (_props, { ref }) => ({ prompt: JSON.stringify(ref('target')?.tileSize) }) })],
+      { tile: 32 },
+    )
+    await input.submit({ type: 'update/start' })
+    expect(field('g', PROMPT)).toBe('32')
+  })
+
   it('gives the props of the target to the handler', async () => {
     const { input, field } = setup([generator({ start: (_props, { ref }) => ({ prompt: ref('target')?.image }) })])
     await input.submit({ type: 'update/start' })
