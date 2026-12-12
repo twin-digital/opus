@@ -5,12 +5,11 @@ import { createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core
 import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
-import { afterEach, expect } from 'vitest'
-import { createCodeChecker } from '../check/checker.js'
+import { afterAll, afterEach, expect } from 'vitest'
 import type { CodeChecker } from '../check/checker.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
 import type { WishPlace } from '../wishes/wish-list.js'
-import { MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
+import { MODEL, sampleProductModel, sharedChecker, toolContext, wishemPath } from '../test-support.js'
 import type { ToolContext, ToolResult } from './types.js'
 
 export const TEST_TIMEOUT = 60_000
@@ -57,6 +56,11 @@ export const COUNT_VIEW_WRONG =
 export const hubs: Hub[] = []
 export const checkers: CodeChecker[] = []
 export const dirs: string[] = []
+export const shared = sharedChecker()
+
+afterAll(async () => {
+  await shared.close()
+})
 
 afterEach(async () => {
   for (const hub of hubs.splice(0)) {
@@ -134,11 +138,7 @@ export const rig = async (setup: Setup = {}): Promise<Rig> => {
   })
   hub.start()
   hubs.push(hub)
-  let checker = setup.checker
-  if (checker === undefined) {
-    checker = createCodeChecker()
-    checkers.push(checker)
-  }
+  const checker = setup.checker ?? shared.get()
   const base = toolContext(
     hub,
     setup.folders ?? {
@@ -166,8 +166,7 @@ export const rig = async (setup: Setup = {}): Promise<Rig> => {
  * A checker that records its calls and uses the real checker.
  */
 export const recording = () => {
-  const real = createCodeChecker()
-  checkers.push(real)
+  const real = shared.get()
   const calls: Parameters<CodeChecker['checkCode']>[] = []
   const checker: CodeChecker = {
     checkCode: (...args) => {
