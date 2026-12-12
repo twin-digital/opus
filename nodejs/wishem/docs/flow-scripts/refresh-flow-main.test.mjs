@@ -179,3 +179,16 @@ test('no state folder: exit 1', T, () => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /^refresh-flow-main: the state folder .* does not exist/)
 })
+
+test('a refresh uses its own tmp and tar names and keeps those of another refresh', T, () => {
+  put(state, 'flow-main.tmp', 'other')
+  put(state, 'flow-main.tar', 'other')
+  const { code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0)
+  assert.equal(readFileSync(join(state, 'flow-main.tmp'), 'utf8'), 'other')
+  assert.equal(readFileSync(join(state, 'flow-main.tar'), 'utf8'), 'other')
+  assert.deepEqual(
+    readdirSync(state).filter((n) => /^flow-main-\d.*\.(tmp|tar)$/.test(n)),
+    [],
+  )
+})
