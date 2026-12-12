@@ -10,3 +10,4 @@ Note of the plan review (not a finding, no issue unless the owner asks): the cov
 
 Task 1: done (5690df6fd), review T1-M1 deferred.
 Task 2: done (616ca2efb), review T2-M1..M3 deferred.
+Task 3: done (c97174d33), T3-I1 escalated to the gate runner (UI run of input-map.page.ui.test.ts), T3-M1 deferred.
