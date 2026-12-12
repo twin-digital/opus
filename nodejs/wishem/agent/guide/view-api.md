@@ -17,7 +17,7 @@ Use `checkView` to check the code of a view. `checkView` writes nothing. Use `wr
 
 Put code that two or more views use in one helper file. A helper file is a file of the views folder that is not the code file or the sidecar of a view, for example `picture-rules.ts`. It has no sidecar, no component type, and no stored wish. A view imports it with a relative path, for example `import { pictureSize } from './picture-rules.ts'`.
 
-Use `readHelper` to read a helper file. Use `writeHelper` to write it: it checks the helper file and `writeHelper` checks each file that imports it, with the new code. It writes nothing when one check finds a problem. Use `removeHelper` to remove a helper file. It removes nothing while a view or another helper file imports it. Use `writeView` or `editView` for the code file of a view. Read a helper file with `readHelper` before you write it, and keep each hand edit that the wish does not change. The topic `script-api` gives an example of a helper file.
+Use `readHelper` to read a helper file. Use `writeHelper` to write it. It checks the helper file and each file that imports it, with the new code. It writes nothing when one check finds a problem. Use `removeHelper` to remove a helper file. It removes nothing while a view or another helper file imports it. Use `writeView` or `editView` for the code file of a view. Read a helper file with `readHelper` before you write it, and keep each hand edit that the wish does not change. The topic `script-api` gives an example of a helper file.
 
 ## What a view imports
 

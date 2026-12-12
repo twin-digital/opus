@@ -144,7 +144,7 @@ describe('the section Helper files', () => {
     for (const name of ['readHelper', 'writeHelper', 'removeHelper']) {
       expect(body, name).toContain(`\`${name}\``)
     }
-    expect(body).toContain('`writeHelper` checks each file that imports')
+    expect(body).toContain('and each file that imports it')
     expect(body).toContain('keep each hand edit')
   })
 
