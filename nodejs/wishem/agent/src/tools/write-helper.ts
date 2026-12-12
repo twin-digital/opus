@@ -14,7 +14,7 @@ import {
 } from './code-refusals.js'
 import { codeTexts } from './code-state.js'
 import { FolderError } from './folders.js'
-import { importersOf, isHelperFile, isWritableHelperName, reachingCodeFiles } from './helper-files.js'
+import { importGraph, importersOf, isHelperFile, isWritableHelperName, reachingCodeFiles } from './helper-files.js'
 import type { ReadHelperArgs, RemoveHelperArgs, WriteHelperArgs } from './schemas.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
 import type { Tool, ToolContext, ToolResult } from './types.js'
@@ -140,8 +140,12 @@ export const removeHelper: Tool<RemoveHelperArgs> = async (context, args) => {
   if (!Object.hasOwn(first, path)) {
     return refusal(`The ${folder} folder of the ${target} has no helper file ${file}.`)
   }
+  const graph = await importGraph(first, folder)
   const users = [
-    ...new Set([...(await importersOf(first, folder, file)), ...(await reachingCodeFiles(first, folder, file))]),
+    ...new Set([
+      ...(await importersOf(first, folder, file, graph)),
+      ...(await reachingCodeFiles(first, folder, file, graph)),
+    ]),
   ].sort()
   if (users.length > 0) {
     return refusal(`The helper file ${file} was not removed, because these files import it: ${users.join(', ')}.`)
@@ -181,7 +185,8 @@ export const writeHelper: Tool<WriteHelperArgs> = async (context, args) => {
     checkSizes(code)
     const options = { isWanted: context.isOpen }
     checks.push(await context.checker.checkHelper(kind, file, code, files({ [file]: code }), options))
-    for (const importer of await reachingCodeFiles(first, folder, file)) {
+    const graph = await importGraph(first, folder)
+    for (const importer of await reachingCodeFiles(first, folder, file, graph)) {
       const importerName = importer.replace(CODE_SUFFIX, '')
       checks.push(
         await context.checker.checkCode(

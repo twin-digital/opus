@@ -801,7 +801,7 @@ describe('the import graphs', () => {
   const INDEX = fileURLToPath(new URL('../../dist/index.js', import.meta.url))
   const PROCESS = fileURLToPath(new URL('../../dist/check/process.js', import.meta.url))
 
-  it('does not load typescript in the main thread of the workbench', async () => {
+  it('does not load typescript in the main thread of the workbench at the start', async () => {
     const program = [
       "import { registerHooks } from 'node:module'",
       'const seen = new Set()',

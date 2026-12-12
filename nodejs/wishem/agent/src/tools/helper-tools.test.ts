@@ -711,3 +711,24 @@ describe('removeHelper', () => {
     )
   })
 })
+
+describe('a folder with a file that TypeScript cannot parse', () => {
+  const deep = { 'scripts/deep.js': `export const deep = ${'['.repeat(1500)}\n` }
+
+  it(
+    'still reads, writes, and removes a helper file',
+    async () => {
+      const r = await rig({ productFiles: { ...files, ...deep, 'scripts/old.ts': OVERLAPS } })
+      expect(await readHelper(r.context, { target: 'product', folder: 'scripts', file: 'rules.ts' })).toMatchObject({
+        ok: true,
+      })
+      expect(
+        await writeHelper(r.context, { target: 'product', folder: 'scripts', file: 'rules.ts', code: EDITED }),
+      ).toMatchObject({ ok: true })
+      expect(await removeHelper(r.context, { target: 'product', folder: 'scripts', file: 'old.ts' })).toMatchObject({
+        ok: true,
+      })
+    },
+    TEST_TIMEOUT,
+  )
+})

@@ -227,6 +227,8 @@ No flag of `claude --help` removes the `CLAUDE.md` and rules files of the home f
 
 `createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, the text of the generated types, and, for a script, `handlers` (the keys of the default export, in the order of the code). The keys come from the object literal of the default export or of its variable, not from a declared or asserted type. A value with no object literal gives only the properties that its type requires. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
 
+The tools of a helper file parse the files of the folder with TypeScript in the main thread of the workbench process, to find the imports. They load TypeScript at their first use, and they parse a file again only when its text changes.
+
 `files` has these fields:
 
 - `folder`: the absolute path of the scripts folder or the views folder. A folder that does not exist is an empty folder.

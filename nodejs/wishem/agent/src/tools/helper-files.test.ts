@@ -1,6 +1,22 @@
 import type { CodePart } from '@thrashplay/wishem-core'
-import { describe, expect, it } from 'vitest'
-import { helperFiles, importersOf, isHelperFile, isWritableHelperName, reachingCodeFiles } from './helper-files.js'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  helperFiles,
+  importGraph,
+  importersOf,
+  isHelperFile,
+  isWritableHelperName,
+  reachingCodeFiles,
+} from './helper-files.js'
+
+const { parse } = vi.hoisted(() => ({ parse: vi.fn() }))
+
+vi.mock('typescript', async (importOriginal) => {
+  const original = await importOriginal<typeof import('typescript')>()
+  const real = original.default
+  parse.mockImplementation((...args: Parameters<typeof real.createSourceFile>) => real.createSourceFile(...args))
+  return { ...original, default: { ...real, createSourceFile: parse } }
+})
 
 const partOf = (files: Record<string, string>): CodePart => files
 
@@ -132,5 +148,44 @@ describe('reachingCodeFiles', () => {
       'scripts/Move.script.json': '{}',
     })
     expect(await reachingCodeFiles(part, 'scripts', 'b.ts')).toEqual(['Move.ts'])
+  })
+})
+
+const DEEP = `export const deep = ${'['.repeat(1500)}\n`
+
+describe('importGraph', () => {
+  it('parses each source file one time in a call of reachingCodeFiles', async () => {
+    const part = partOf({
+      'scripts/a.ts': "import './b.js'\n// graph-once\n",
+      'scripts/b.ts': "import './c.js'\n// graph-once\n",
+      'scripts/c.ts': 'export {}\n// graph-once\n',
+      'scripts/Move.ts': "import './a.js'\n// graph-once\n",
+      'scripts/Move.script.json': '{}',
+    })
+    parse.mockClear()
+    expect(await reachingCodeFiles(part, 'scripts', 'c.ts')).toEqual(['Move.ts'])
+    expect(parse).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not parse a file again while its text is the same', async () => {
+    const part = partOf({
+      'scripts/a.ts': "import './b.js'\n// graph-cache\n",
+      'scripts/b.ts': 'export {}\n// graph-cache\n',
+    })
+    await importGraph(part, 'scripts')
+    parse.mockClear()
+    expect(await importersOf(part, 'scripts', 'b.ts')).toEqual(['a.ts'])
+    expect(parse).not.toHaveBeenCalled()
+  })
+
+  it('gives no import for a file that TypeScript cannot parse', async () => {
+    const part = partOf({
+      'scripts/deep.js': DEEP,
+      'scripts/rules.ts': 'export const a = 1\n',
+      'scripts/Move.ts': "import './rules.js'\n",
+      'scripts/Move.script.json': '{}',
+    })
+    expect(await importersOf(part, 'scripts', 'rules.ts')).toEqual(['Move.ts'])
+    expect(await reachingCodeFiles(part, 'scripts', 'rules.ts')).toEqual(['Move.ts'])
   })
 })

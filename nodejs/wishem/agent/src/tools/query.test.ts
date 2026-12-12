@@ -183,6 +183,17 @@ describe('query for the product', () => {
     })
   })
 
+  it('lists the helper files of a folder that holds a file that TypeScript cannot parse', async () => {
+    const product: CodePart = {
+      'scripts/deep.js': `export const deep = ${'['.repeat(1500)}\n`,
+      'scripts/rules.ts': 'export const step = 1\n',
+      'scripts/Move.ts': "import { step } from './rules.js'\nexport default {}\n",
+      'scripts/Move.script.json': '{}',
+    }
+    const result = await value(contextOf(await sampleProductModel(), true, MODEL, { product }), { target: 'product' })
+    expect(result.helpers.scripts).toContainEqual({ file: 'rules.ts', importedBy: ['Move.ts'] })
+  })
+
   it('gives an empty list of the views folder that holds only views and sidecars', async () => {
     const product: CodePart = { 'views/A.tsx': 'export default () => null\n', 'views/A.view.json': '{}' }
     const result = await value(contextOf(await sampleProductModel(), true, MODEL, { product }), { target: 'product' })

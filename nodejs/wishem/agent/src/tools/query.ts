@@ -2,7 +2,7 @@ import { nameOf, validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, CodePart, ComponentOwner, Model } from '@thrashplay/wishem-core'
 import { readCodeSidecars } from './code-state.js'
 import type { FolderContents } from './folders.js'
-import { helperFiles, importersOf } from './helper-files.js'
+import { helperFiles, importGraph, importersOf } from './helper-files.js'
 import type { HelperFolder } from './helper-files.js'
 import type { QueryArgs } from './schemas.js'
 import { resolveTarget } from './target.js'
@@ -40,8 +40,13 @@ const referenceWarnings = (
 const helpersOf = (part: CodePart | undefined, folder: HelperFolder) =>
   part === undefined ?
     Promise.resolve([])
-  : Promise.all(
-      helperFiles(part, folder).map(async (file) => ({ file, importedBy: await importersOf(part, folder, file) })),
+  : importGraph(part, folder).then((graph) =>
+      Promise.all(
+        helperFiles(part, folder).map(async (file) => ({
+          file,
+          importedBy: await importersOf(part, folder, file, graph),
+        })),
+      ),
     )
 
 const run = async (context: ToolContext, args: QueryArgs): Promise<ToolResult> => {

@@ -141,7 +141,7 @@ Tool results:
 helpers: { scripts: { file: string; importedBy: string[] }[]; views: { file: string; importedBy: string[] }[] }
 ```
 
-Package `@thrashplay/wishem-scripts`, `src/read-sources.ts` (internal): `faultPlace(folder: string, codeFile: string, error: unknown): { file: string; line: number } | undefined`.
+Package `@thrashplay/wishem-scripts`, `src/read-sources.ts` (internal): `faultPlace(folder: string, codeFile: string, error: unknown): string | undefined`.
 
 Package `@thrashplay/wishem-workbench-app`, `src/tools/reload-problems.ts`:
 
@@ -195,16 +195,17 @@ Error | <message above> | rules.ts | 4
 
 ## Package Impact
 
-| Package                                | Published or private | Bump  | Why                                                                                                                                    |
-| -------------------------------------- | -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-agent`             | private              | minor | D1 to D6: `checkHelper`, the tools `readHelper`, `writeHelper`, `removeHelper`, the helper list of `query`, the guide, and the prompt. |
-| `@thrashplay/wishem-scripts`           | private              | patch | D7: the load error names the helper file at fault.                                                                                     |
-| `@thrashplay/wishem-workbench-app`     | private              | minor | D8: the Problems row of a failed reload; its tool server serves the new tools.                                                         |
-| `@thrashplay/wishem` | private              | patch | It ships the agent and the page, so it serves the new tools and the row.                                                               |
+| Package                                                | Published or private | Bump  | Why                                                                                                                                    |
+| ------------------------------------------------------ | -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-agent`                             | private              | minor | D1 to D6: `checkHelper`, the tools `readHelper`, `writeHelper`, `removeHelper`, the helper list of `query`, the guide, and the prompt. |
+| `@thrashplay/wishem-scripts`                           | private              | patch | D7: the load error names the helper file at fault.                                                                                     |
+| `@thrashplay/wishem-workbench-app`                     | private              | minor | D8: the Problems row of a failed reload; its tool server serves the new tools.                                                         |
+| `@thrashplay/wishem`                                   | private              | patch | It ships the agent and the page, so it serves the new tools and the row.                                                               |
+| The 16 dependents of agent, scripts, and workbench-app | private              | patch | They depend on the changed packages.                                                                                                   |
 
 The READMEs and the architecture text change in the task of each part: `agent/README.md` (a section "The helper tools", and the code checker), `docs/architecture/README.md` (the tools that read and write code name `readHelper`, `writeHelper`, `removeHelper`, and the helper list of `query`), `scripts/README.md` (the load error form with `<helper file>:<line>:`), and `workbench-app/README.md` (the failed-reload row and `reload-problems.ts` in the Problems sources).
 
-Changesets: `2147-01-agent-helper-tools.md` (agent minor, workbench-app patch, `@thrashplay/wishem` patch), `2147-02-load-error-helper.md` (scripts patch), `2147-03-reload-problem-row.md` (workbench-app minor, `@thrashplay/wishem` patch).
+Changesets: `2147-01-agent-helper-tools.md`, `2147-04-query-helper-list.md`, `2147-05-helper-guide-prompt.md` (agent minor), `2147-02-load-error-helper.md` (scripts patch), `2147-03-reload-problem-row.md` (workbench-app minor), `2147-06-dependents.md` (the 16 dependents patch).
 
 ## UI
 
