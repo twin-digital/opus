@@ -34,6 +34,7 @@ export const E2E_SERVERS = [
   'stage-restart',
   'import-types',
   'asset-select',
+  'list-filter',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]
