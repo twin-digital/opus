@@ -166,6 +166,27 @@ describe('scriptProcessOptions installed layout', () => {
     expect(paths.filter((path) => path.startsWith(root)).sort()).toEqual([packageFolder, nodeModules].sort())
   })
 
+  it('holds each enclosing node_modules folder of a nested package with no dependencies field, so a hoisted dependency is readable', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-nested-')))
+    roots.push(root)
+    const outer = join(root, 'install', 'node_modules')
+    const inner = join(outer, '@thrashplay', 'wishem', 'node_modules')
+    const packageFolder = join(inner, '@thrashplay', 'wishem-construct-manager')
+    await mkdir(packageFolder, { recursive: true })
+    await mkdir(join(outer, 'ws'), { recursive: true })
+    await writeFile(
+      join(packageFolder, 'package.json'),
+      JSON.stringify({ name: '@thrashplay/wishem-construct-manager', version: '1.0.0' }),
+    )
+    const paths = readPaths(
+      scriptProcessOptions(SAMPLE_SCRIPTS, { link: true, packageJson: join(packageFolder, 'package.json') }).execArgv,
+    )
+    expect(paths).toContain(inner)
+    expect(paths).toContain(outer)
+    expect(paths).not.toContain(join(root, 'install'))
+    expect(paths.filter((path) => path.startsWith(root)).sort()).toEqual([packageFolder, inner, outer].sort())
+  })
+
   it('holds no node_modules folder for a package of the checkout', () => {
     const paths = readPaths(scriptProcessOptions(SAMPLE_SCRIPTS, { link: true }).execArgv)
     expect(paths).not.toContain(join(PACKAGE_FOLDER, 'node_modules'))

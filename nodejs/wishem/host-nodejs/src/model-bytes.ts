@@ -138,7 +138,14 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
   let map: AssetFileEntry[] = []
   let rawList: Partial<AssetFileEntry>[] = []
   if (mapText !== undefined) {
-    const parsed = parseAssetFileMap(mapText, assetValues(model))
+    const parsed = parseAssetFileMap(mapText, assetValues(model), (refused) => {
+      warnings.push({
+        severity: 'warning',
+        message: `the path "${refused}" is not a path "assets/<name>", so its entry is ignored`,
+        path: [],
+        source: MAP_FILE,
+      })
+    })
     if (parsed === undefined) {
       warnings.push({
         severity: 'warning',

@@ -86,6 +86,9 @@ const health = () =>
     judgeVersion: 'h2-test',
   })
 
+// The test takes 6 s locally and up to 23 s on a CI runner under load.
+const HEAVY_TEST_LIMIT = 90_000
+
 describe('runHealth', () => {
   it('throws PairwiseFailedError when a level has no valid pairwise answer', async () => {
     const pairGarbage: ModelRunner = ({ prompt }) =>
@@ -109,43 +112,51 @@ describe('runHealth', () => {
     await expect(failure).rejects.toThrow('level 0, repeat 1')
   })
 
-  it('gives the spread of each level, a rank stability of 1, and the smallest differences of D12', async () => {
-    const result = await health()
-    expect(result.judgeVersion).toBe('h2-test')
-    expect(result.repeats).toBe(2)
-    expect(result.levels.map((level) => level.level)).toEqual([0, 2, 4])
-    expect(result.rankStability).toBe(1)
-    expect(result.hSpread).toBe(0)
-    // The set total of each level is one level lower in one of the two repeats: 2.5 on the S total.
-    expect(result.levels[0]?.s).toEqual({ mean: 73.75, sd: 1.25 })
-    expect(result.levels.map((level) => level.s.sd)).toEqual([1.25, 1.25, 1.25])
-    expect(result.levels[0].s.mean).toBeGreaterThan(result.levels[1].s.mean)
-    expect(result.levels[1].s.mean).toBeGreaterThan(result.levels[2].s.mean)
-    expect(result.minDiff).toBe(2.5)
-    const pooled = Math.sqrt(result.levels.reduce((sum, level) => sum + level.rating.sd ** 2, 0) / 3)
-    expect(pooled).toBeGreaterThan(0)
-    expect(result.ratingMinDiff).toBeCloseTo(2 * pooled, 3)
-  })
+  it(
+    'gives the spread of each level, a rank stability of 1, and the smallest differences of D12',
+    async () => {
+      const result = await health()
+      expect(result.judgeVersion).toBe('h2-test')
+      expect(result.repeats).toBe(2)
+      expect(result.levels.map((level) => level.level)).toEqual([0, 2, 4])
+      expect(result.rankStability).toBe(1)
+      expect(result.hSpread).toBe(0)
+      // The set total of each level is one level lower in one of the two repeats: 2.5 on the S total.
+      expect(result.levels[0]?.s).toEqual({ mean: 73.75, sd: 1.25 })
+      expect(result.levels.map((level) => level.s.sd)).toEqual([1.25, 1.25, 1.25])
+      expect(result.levels[0].s.mean).toBeGreaterThan(result.levels[1].s.mean)
+      expect(result.levels[1].s.mean).toBeGreaterThan(result.levels[2].s.mean)
+      expect(result.minDiff).toBe(2.5)
+      const pooled = Math.sqrt(result.levels.reduce((sum, level) => sum + level.rating.sd ** 2, 0) / 3)
+      expect(pooled).toBeGreaterThan(0)
+      expect(result.ratingMinDiff).toBeCloseTo(2 * pooled, 3)
+    },
+    HEAVY_TEST_LIMIT,
+  )
 
-  it('gives a rank stability of 0 when the model scores each level equal', async () => {
-    const flat: ModelRunner = ({ prompt }) =>
-      Promise.resolve(
-        prompt.includes('"better"') ? '{"better":"a"}' : (
-          JSON.stringify(Object.fromEntries(CRITERIA.map((name) => [name, 2])))
-        ),
-      )
-    const result = await runHealth({
-      runner: flat,
-      pack,
-      rubric: 'rubric',
-      brief,
-      slots,
-      ladder,
-      levels: [0, 2, 4],
-      repeats: 2,
-      judgeVersion: 'h2-test',
-    })
-    expect(result.rankStability).toBe(0)
-    expect(result.minDiff).toBe(0)
-  })
+  it(
+    'gives a rank stability of 0 when the model scores each level equal',
+    async () => {
+      const flat: ModelRunner = ({ prompt }) =>
+        Promise.resolve(
+          prompt.includes('"better"') ? '{"better":"a"}' : (
+            JSON.stringify(Object.fromEntries(CRITERIA.map((name) => [name, 2])))
+          ),
+        )
+      const result = await runHealth({
+        runner: flat,
+        pack,
+        rubric: 'rubric',
+        brief,
+        slots,
+        ladder,
+        levels: [0, 2, 4],
+        repeats: 2,
+        judgeVersion: 'h2-test',
+      })
+      expect(result.rankStability).toBe(0)
+      expect(result.minDiff).toBe(0)
+    },
+    HEAVY_TEST_LIMIT,
+  )
 })

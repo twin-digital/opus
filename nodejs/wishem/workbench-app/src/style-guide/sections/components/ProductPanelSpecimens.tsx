@@ -19,7 +19,10 @@ import {
   type ComponentOptionGroup,
   type ReferenceOption,
 } from '../../../components/FieldRow.js'
-import { ProductPanel } from '../../../components/ProductPanel.js'
+import { ComponentTypesSection, ProductPanel } from '../../../components/ProductPanel.js'
+import type { NewType } from '../../../components/NewTypeForm.js'
+import { typeLabelError } from '../../../components/type-edit.js'
+import { Drive, type DriveSteps } from '../../Drive.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 import { idleImports, RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
@@ -220,6 +223,19 @@ const imageListProps = { field: imageListField, assets: listAssets, bytesUrl: sp
 const assetListProps = { field: assetListField, assets: listAssets, bytesUrl: specimenBytesUrl }
 const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
+const newType: NewType = {
+  create: () => Promise.resolve({ ok: true }),
+  labelError: (label) => typeLabelError(label, model),
+}
+const creating: NewType = { ...newType, create: () => new Promise(() => undefined) }
+const typesSection = (props: { newType?: NewType; drive?: (steps: DriveSteps) => Promise<void> }) => {
+  const section = (
+    <div className='w-[288px] max-w-full bg-surface'>
+      <ComponentTypesSection newType={props.newType} />
+    </div>
+  )
+  return props.drive === undefined ? section : <Drive drive={props.drive}>{section}</Drive>
+}
 
 /**
  * The entity list, the field row, the inspector, and the product panel.
@@ -762,6 +778,36 @@ export const ProductPanelSpecimens = () => (
         initialFlag={{ state: 'not-saved', reason: reject }}
       />
     </Specimen>
+    <Specimen label='Component types'>{typesSection({ newType })}</Specimen>
+    <Specimen label='Component types, new type form'>
+      {typesSection({
+        newType,
+        drive: async ({ press }) => {
+          await press('New component type')
+        },
+      })}
+    </Specimen>
+    <Specimen label='Component types, label error'>
+      {typesSection({
+        newType,
+        drive: async ({ press, type }) => {
+          await press('New component type')
+          await type('Label', 'Color')
+          await press('Create')
+        },
+      })}
+    </Specimen>
+    <Specimen label='Component types, creating'>
+      {typesSection({
+        newType: creating,
+        drive: async ({ press, type }) => {
+          await press('New component type')
+          await type('Label', 'Player')
+          await press('Create')
+        },
+      })}
+    </Specimen>
+    <Specimen label='Component types, disabled'>{typesSection({})}</Specimen>
     <Specimen label='Product panel'>
       <div className='w-[720px] max-w-full'>
         <ProductPanel
@@ -775,6 +821,7 @@ export const ProductPanelSpecimens = () => (
           onSelect={select}
           onChange={keep}
           onClear={keep}
+          newType={newType}
         />
       </div>
     </Specimen>

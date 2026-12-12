@@ -96,6 +96,7 @@ export const UI_MAP = [
     specs: ['tests/write-tools.guide.spec.ts'],
   },
   { package: APP, name: 'wish-box', sources: [SAMPLE], specs: ['tests/wish-box.guide.spec.ts'] },
+  { package: APP, name: 'type-edit', sources: [SAMPLE], specs: ['tests/type-edit.guide.spec.ts'] },
   {
     package: APP,
     name: 'stage-fit',
