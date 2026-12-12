@@ -1,2 +1,6 @@
 T1-I1 | I | two new tool-server tests written after code, no failing run | fixed | broke the port and showed a failing run, then 2 under-load runs pass; the closed-refusal test stays weak (save-code.test.ts covers it)
 T1-M1 | M | design.md D3 order of refusals is stale | deferred | follow-up: D3 text in the final change review
+T2-I1 | I | start test runs and failing route run not evidenced | fixed | 5 runs listed and failing run of the route test shown in T2-fix.txt
+T2-M1 | M | non-digit Content-Length answers 413 and has no test | deferred | follow-up: logged by the reviewer, final review
+T2-M2 | M | 200 body cast to SaveCodeOutcome with no shape check | deferred | follow-up: logged by the reviewer
+T2-M3 | M | order of 405 and 403 untested | deferred | follow-up: logged by the reviewer

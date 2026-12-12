@@ -183,6 +183,20 @@ The page address serves the bytes of a hash at two paths. `GET /bytes/<hash>` re
 
 The option `plugins` of `startWorkbench` adds Vite plugins to the page server. The option `onAssetScan` gives a test the scans of the asset files. The option `onAssetWrite` gives it the writes of the asset files and the byte files.
 
+### Route of a save of code
+
+The plugin `codePlugin` in `scripts/code-routes.ts` answers `POST /@wishem/code/save` at the page address. It is in `startWorkbench` after the plugin of the secrets. The pathname must be exactly `/@wishem/code/save`. Each other path goes to the next handler. The plugin calls `ToolServer.saveCode` (`Workbench.tools`). The page side is `saveCode` in `src/tools/save-code.ts`.
+
+| Request                                                                            | Answer                                                                                       |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `POST` with `{ "target": "product" or "workbench", "path", "code", "base" }`, JSON | `200` with the outcome of `saveCode` as JSON (`saved`, `unchanged`, `changed`, or `refused`) |
+| A `Host` or an `Origin` that is not the page                                       | `403 { "error": ... }`                                                                       |
+| A method that is not `POST`                                                        | `405` with `Allow: POST`                                                                     |
+| A body that is not JSON of this shape                                              | `400`                                                                                        |
+| A body above 2 MiB                                                                 | `413`                                                                                        |
+
+A refusal saves nothing. The `Origin` is required. The page gets `{ "status": "refused", "text": "The workbench did not answer." }` for a network fault and for a status that is not 200.
+
 ### Import of an image file
 
 The plugin in `scripts/import-bytes.ts` answers `POST /import?name=<file name>` at the page address. It is in `startWorkbench` after the plugin of the product bytes. The pathname must be exactly `/import`. Each other path goes to the next handler. The plugin keeps the body with `put` of `Construct.bytes.product` and answers `200` with `{ "hash", "entry" }`. It sends no other input.
