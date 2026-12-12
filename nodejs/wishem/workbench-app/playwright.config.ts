@@ -419,6 +419,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'live-values',
+      testMatch: 'live-values.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'scripts',
       testMatch: 'scripts.guide.spec.ts',
       use: {
