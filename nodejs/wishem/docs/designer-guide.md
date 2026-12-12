@@ -862,11 +862,15 @@ Each run of `wishem workbench` writes one session log: `<project>/.wishem/sessio
 | `generation`   | The first result of a generator. The line holds the generator and the number of new images.          |
 | `regeneration` | A later result of the same generator in the session, with its number of new images.                  |
 | `import`       | An asset that you add to the product from the page.                                                  |
-| `asset-change` | An asset of the product that you add, remove, or change from the page, or with a file in `assets/`.  |
+| `asset-change` | An asset of the product that changes. The line has `by`: who made the change (see below).            |
 | `select`       | A generated image that you pick with the field of a generator.                                       |
+| `picture`      | A new image in the bytes of an asset. The line has `by`, the hash, and the model (see below).        |
+| `image-call`   | An image that the agent keeps with a tool in a wish: the wish, the tool, and the hash.               |
 | `error`        | An error that the page shows (an alert, a red callout, a failed task, or the error text of a field). |
 
-The log holds no change that the agent makes in a wish, and no change that the start makes before it prints `workbench at`. It holds no click that changes no state.
+The field `by` of a change and of a picture names its source: `agent` (the agent in a wish, with the wish ID in `wish`), `script`, `task`, `page`, `storage` (a file in `assets/`), or `unknown`. A picture in the product that has the hash of a workbench asset has that asset in `from`. This shows a select step of a task.
+
+The log holds no other change that the agent makes in a wish, and no change that the start makes before it prints `workbench at`. It holds no click that changes no state.
 
 The page reports each error in each open tab. An error that two places of the page show, for example a failed task and its row in the list of problems, is two lines. Two tabs give two lines for one error. Use one tab when you count the errors.
 
@@ -888,8 +892,11 @@ regeneration   2   (2 images)
 import         1
 asset-change   2
 select         1
+picture        3   (agent 1, task 2)
+image-call     1
 undo           1
 error          2
+wish wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73: 1 image call
 time: 12m 31s (09:14:40 to 09:27:11 UTC)
 errors:
   09:20:03 The wish failed. The agent ended with no answer.
