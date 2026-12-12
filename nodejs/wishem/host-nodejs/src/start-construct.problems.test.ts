@@ -1,12 +1,14 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { problemsInputs } from '@thrashplay/wishem-core'
+import { ModelError, problemsInputs, validateModel } from '@thrashplay/wishem-core'
 import type { ProblemsPart } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { RemoteLink, WebSocketLike } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
+import { formatProblem } from './format.js'
+import { readModelFolder } from './read-model-folder.js'
 import { startConstruct } from './start-construct.js'
 import type { Construct } from './start-construct.js'
 import { comp } from './test/components.js'
@@ -125,7 +127,9 @@ describe('startConstruct with the option problems', () => {
       })
       expect(
         lines.some((line) =>
-          line.startsWith(`wishem: problem in ${path.join(product, 'state.json')}: the text is not valid JSON`),
+          line.startsWith(
+            `wishem: problem in ${path.join(product, 'state.json')}:${String(secondLine)}:5: the text is not valid JSON`,
+          ),
         ),
       ).toBe(true)
       expect(lines).toContain('wishem: product: the last correct model stays')
@@ -197,6 +201,47 @@ describe('startConstruct with the option problems', () => {
       const result = await link.ports['page-input'].submit(problemsInputs.set({ key: 'model', problems: [] }))
       expect(result).toMatchObject({ ok: false, reason: 'not-permitted' })
       expect(construct.hub.record()).toHaveLength(length)
+    },
+    TEST_MS,
+  )
+
+  const placeOf = (text: string, needle: string) => {
+    const rows = text.slice(0, text.indexOf(needle)).split('\n')
+    return `${String(rows.length)}:${String((rows[rows.length - 1] ?? '').length + 1)}`
+  }
+
+  it(
+    'names the line and the column of a problem at the start',
+    async () => {
+      const text = pretty(stateOf('ten'))
+      await put(base, 'state.json', text)
+      const error = await startConstruct({ folder: base, port: 0, log: (line) => lines.push(line) }).catch(
+        (caught: unknown) => caught,
+      )
+      expect(error).toBeInstanceOf(ModelError)
+      const checked = validateModel((await readModelFolder(base)).data)
+      const message = checked.ok ? undefined : checked.problems[0]?.message
+      expect(message).toBeDefined()
+      const lines_ = (error as ModelError).problems.map(formatProblem)
+      expect(lines_).toEqual([`wishem: problem in state.json:${placeOf(text, '"ten"')}: ${message ?? ''}`])
+    },
+    TEST_MS,
+  )
+
+  it(
+    'names the line and the column of a warning at the start',
+    async () => {
+      const copy = { ...coin, id: 'ct_3a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', fields: [] }
+      const text = pretty(copy)
+      await put(base, 'definitions/zz-copy.json', text)
+      const read = await readModelFolder(base)
+      const checked = validateModel(read.data)
+      const message = checked.ok ? checked.warnings[0]?.message : undefined
+      expect(message).toBeDefined()
+      construct = await startConstruct({ folder: base, port: 0, log: (line) => lines.push(line) })
+      expect(lines.filter((line) => line.includes('warning'))).toEqual([
+        `wishem: warning in definitions/zz-copy.json:${placeOf(text, '"Coin"')}: ${message ?? ''}`,
+      ])
     },
     TEST_MS,
   )

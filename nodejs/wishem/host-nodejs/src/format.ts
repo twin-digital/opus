@@ -9,9 +9,13 @@ export const describeCounts = ({ definitions, entities, assets }: Snapshot): str
   (assets.length === 0 ? '' : `, ${assets.length} ${assets.length === 1 ? 'asset' : 'assets'}`)
 
 /**
- * For example `wishem: problem in state.json: the text is not valid JSON`.
+ * For example `wishem: problem in state.json:1:2: the text is not valid JSON`. The line and the column follow the file when the problem has them.
  */
 export const formatProblem = (problem: Problem): string => {
   const kind = problem.severity === 'error' ? 'problem' : 'warning'
-  return `wishem: ${kind}${problem.source === undefined ? '' : ` in ${problem.source}`}: ${problem.message}`
+  const place =
+    problem.line === undefined ? ''
+    : problem.column === undefined ? `:${String(problem.line)}`
+    : `:${String(problem.line)}:${String(problem.column)}`
+  return `wishem: ${kind}${problem.source === undefined ? '' : ` in ${problem.source}${place}`}: ${problem.message}`
 }

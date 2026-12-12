@@ -36,6 +36,7 @@ const PARTS = [
   'agent',
   'asset-files',
   'bytes',
+  'changes',
   'code',
   'constructs',
   'problems',
@@ -205,6 +206,11 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       )
       expect(read(appBar)).toBe(broken)
       const Q = await mark(workbench)
+      // The change runner records its report of the mark right after it.
+      await until(
+        () => workbench.applied.some((input) => input.type === 'changes/report' && input.seq === Q + 1),
+        'the report of the change runner',
+      )
       const renamesAtQ = renamesOf()
 
       // The replaced file of a line has the text that the rewind took from the disk.
@@ -256,7 +262,7 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       expect(productLine).toMatch(/hand edits of scripts\/Count\.ts, views\/Count\.tsx\. They are in /)
       expect(productLine).toContain(join(folders.model, '.wishem', 'replaced'))
       expect(productLine.endsWith(`A rewind to ${String(rewindSeq)} restores them.`)).toBe(true)
-      expect(rewindSeq).toBe(Q)
+      expect(rewindSeq).toBe(Q + 1)
       expect(entryStatus(workbench)).toBe('running')
       expect(countOf(play)).toBe(countBeforeRewind)
       expect(await advance()).toBe(1)

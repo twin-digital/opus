@@ -179,6 +179,7 @@ The option: a bar of its own below the views of the app bar, so that the control
 
 - Components: `Button` of `ui` (default variant, `size` of the run controls). Text: `text-small`, `text-fg-muted` for the line, `text-danger-text` for `Not undone.`. Border: `border-b border-line`, padding `px-4 py-2`. No new token.
 - States: a step (enabled, line `Last change: <items>.`); no step (disabled, line `No change to undo.`); a wish runs (disabled, line `A wish runs.`); not connected (disabled, line `Not connected.`); busy (loading); refused (enabled or disabled as above, plus the danger line). Light and dark.
+- Height: the bar takes height from the stage, and the stage keeps at least 212 px.
 - Narrow (below 640 px): the line goes below the button (`flex-wrap`). The line wraps with `break-words`.
 - Keyboard and focus: the button is in the tab order. After a done undo, the focus stays on the button when it is still enabled. Else the focus goes to the section (`tabIndex` -1). The lines are in an `aria-live='polite'` element.
 - The tool renders nothing when the port reads no part `changes`.
@@ -201,25 +202,11 @@ The option: a bar of its own below the views of the app bar, so that the control
 
 Each step is an automated test, except step 4. The results are the results after the change.
 
-### Step 1: the rule of a step
-
-`lastStep.test.ts`: each rule of D2 gives the expected step or no step.
-
-### Step 2: the runner
-
-`change-undo.test.ts`: with an in-process hub, a hand change gives `last`, `changes/undo` rewinds to `first - 1`, and each refusal of D3 and D4 shows.
-
-### Step 3: the workbench
-
-`start.change-undo.guide.test.ts`: a real workbench; a saved image, a code file, and a field of the page each undo to the old content.
-
-### Step 4: the test guide of the milestone
-
-`nodejs/wishem/docs/milestones/assets.md` section 4 uses the button `Undo last change` in place of the raw rewind, and has no known fault.
-
-### Step 5: the style guide
-
-`test:ui --project=style-guide --grep "undo-bar"`: the screenshots and axe in light and dark.
+1. The rule of a step. `nodejs/wishem/agent/src/changes/last-step.test.ts`: each rule of D2 gives the expected step or no step.
+2. The runner. `nodejs/wishem/agent/src/changes/attach.test.ts` and `nodejs/wishem/agent/src/changes/change-list.test.ts`: with an in-process hub, a hand change gives `last`, `changes/undo` rewinds to `first - 1`, and each refusal of D3 and D4 shows.
+3. The workbench. `nodejs/wishem/workbench-app/src/start.change-undo.guide.test.ts`: a real workbench; a saved image, a code file, and a field of the page each undo to the old content.
+4. The test guide of the milestone. `nodejs/wishem/docs/milestones/assets.md` section 4 uses the button `Undo last change` in place of the raw rewind, and has no known fault.
+5. The style guide. `test:ui --project=style-guide --grep "undo-bar"` in `nodejs/wishem/workbench-app`: the screenshots and axe in light and dark.
 
 ## Risks / Trade-offs
 

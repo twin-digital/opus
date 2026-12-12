@@ -151,19 +151,19 @@ echo '{ nope' > /tmp/a1-model/definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d3
 pnpm --filter @thrashplay/wishem-workbench exec wishem start /tmp/a1-model
 ```
 
-Result (exit code 1):
+Result (exit code 1).
 
 ```text
 wishem: model /tmp/a1-model
-wishem: problem in definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34.json: the text is not valid JSON (line 1)
+wishem: problem in definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34.json:1:3: the text is not valid JSON
 wishem: the model is not correct, so the hub did not start
 ```
 
 The writer did a similar check with a `state.json` that has an entity of a component type that does not exist. The result was two problem lines for `state.json` and the same last line. The exact lines were:
 
 ```text
-wishem: problem in state.json: Entity e_1 has the ID "e_1", which is not "e_" and a UUID in lowercase
-wishem: problem in state.json: Entity e_1 has a component of the type ct_unknown, which is not defined
+wishem: problem in state.json:<line>:<column>: Entity e_1 has the ID "e_1", which is not "e_" and a UUID in lowercase
+wishem: problem in state.json:<line>:<column>: Entity e_1 has a component of the type ct_unknown, which is not defined
 ```
 
 Put the copy back before the next section.
@@ -232,10 +232,10 @@ In terminal 3, add a comma after the value. The JSON is then not valid:
 sed -i 's/"Hello"/"Hello",/' /tmp/a1-model/state.json
 ```
 
-Result in terminal 1:
+Result in terminal 1.
 
 ```text
-wishem: problem in state.json: the text is not valid JSON (line 6)
+wishem: problem in state.json:13:11: the text is not valid JSON
 wishem: the last correct model stays
 ```
 
