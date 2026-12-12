@@ -9,3 +9,4 @@ Ruling: R1 of `1573-plan-rulings2.txt`: a key event uses the snapshot and the st
 Note of the plan review (not a finding, no issue unless the owner asks): the cover of a build needs a key or a click on `Start`. A player with only a gamepad cannot press `Start`.
 
 Task 1: done (5690df6fd), review T1-M1 deferred.
+Task 2: done (616ca2efb), review T2-M1..M3 deferred.
