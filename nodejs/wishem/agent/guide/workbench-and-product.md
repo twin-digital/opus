@@ -30,7 +30,7 @@ Each target has its own model, its own folder of views, and its own folder of sc
 - `query` reads the component types and the entities of the target.
 - `readView` reads a view of the target. `readScript` reads a script of the target.
 - `checkView` checks the code of a view of the target. `checkScript` checks the code of a script of the target. Neither tool writes a file.
-- `writeScript` and `writeView` write the code and the sidecar of a script or a view of the target, after a check. A write is live. One undo of the wish restores the code. A view of the installed workbench cannot be written.
+- `writeScript` and `writeView` write the code and the sidecar of a script or a view of the target, after a check. A write is live. One undo of the wish restores the code. `editScript` and `editView` change parts of the code, and the same rules apply. A view of the installed workbench cannot be written.
 - A target with no scripts folder gives the error `The workbench has no scripts folder.` or `The product has no scripts folder.`, for `readScript` and for `checkScript`.
 
 The IDs of one target are not the IDs of the other. Never use an ID of the workbench with the target `product`.
@@ -85,7 +85,7 @@ The workbench writes the stored wish as a change of the wish. So the reply of a 
 
 ## The stored wish of a type
 
-In a wish from the wish box, give the argument `wish` of `writeScript` for each script that you write for a component type that has no stored wish of the designer. The argument is the whole description of what the script does after the write, in the words of the designer. The write stores it with `by: "agent"`, and it replaces the earlier stored wish of the agent.
+In a wish from the wish box, give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit for a component type that has no stored wish of the designer. The argument is the whole description of what the script does after the write, in the words of the designer. The write stores it with `by: "agent"`, and it replaces the earlier stored wish of the agent.
 
 The call fails when the code changes and the argument is missing, for a new script, for a type that the same wish added, or for a type with a stored wish of the agent. A call with the argument for a script whose stored wish has `by: "designer"` fails.
 

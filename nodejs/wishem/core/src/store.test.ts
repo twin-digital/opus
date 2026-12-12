@@ -142,7 +142,7 @@ const sameType = (): Model => ({
 const validateModelOk = (model: Model): boolean => validateModel(model).ok
 
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and twenty-one input types', () => {
+  it('is a model subsystem with the ID store and twenty-three input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -163,6 +163,8 @@ describe('createStore', () => {
       'store/remove-component-type',
       'store/add-field',
       'store/remove-field',
+      'store/set-component-type-label',
+      'store/set-field-label',
       'store/add-component',
       'store/remove-component',
       'store/replace-definitions',
@@ -2914,6 +2916,191 @@ describe('the inputs of the component types, fields, and components', () => {
           path: ['entities', 0, 'components', 0, 'type'],
         },
       ])
+    })
+  })
+
+  describe('set-component-type-label', () => {
+    it('gives the type the new label and keeps the fields, the entities, and the assets', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Tint' })
+      expect(next.definitions[0]).toEqual({ ...colorType(), label: 'Tint' })
+      expect(next.definitions[0]?.fields).toEqual(part.definitions[0]?.fields)
+      expect(next.definitions[1]).toBe(part.definitions[1])
+      expect(next.entities).toBe(part.entities)
+      expect(next.assets).toBe(part.assets)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('keeps the part for the same label', () => {
+      const { store, part } = start(sample())
+      expect(send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Color' })).toBe(part)
+    })
+
+    it('applies a label that another type has, and the validation warns', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Counter' })
+      expect(next.definitions[0]?.label).toBe('Counter')
+      const result = validateModel(next)
+      expect(result.ok).toBe(true)
+      expect(result.ok ? result.warnings : []).toEqual([
+        {
+          severity: 'warning',
+          message: `Component types ${COLOR} and ${COUNTER} have the same label "Counter"`,
+          path: ['definitions', 1, 'label'],
+        },
+      ])
+    })
+
+    it('refuses an empty label', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: '' })),
+      ).not.toEqual([])
+    })
+
+    it('refuses a type that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/set-component-type-label', { componentType: FLICKER, label: 'x' })),
+      ).toEqual([{ message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] }])
+    })
+
+    it('refuses a label that is not a string', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 5 })),
+      ).toEqual([{ message: 'The payload has no string "label" key', path: ['payload', 'label'] }])
+    })
+  })
+
+  describe('set-field-label', () => {
+    it('gives the field the new label and keeps the value', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: 'tint' })
+      expect(next.definitions[0]?.fields).toEqual([{ id: F_COLOR, label: 'tint', type: 'string' }])
+      expect(next.definitions[0]?.label).toBe('Color')
+      expect(next.definitions[1]).toBe(part.definitions[1])
+      expect(next.entities).toBe(part.entities)
+      expect(next.entities[0]?.components[0]?.fields).toEqual({ [F_COLOR]: '#1d4ed8' })
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('keeps the position and the other keys of the field', () => {
+      const { store, part } = start({
+        definitions: [imageType(), colorType()],
+        entities: [],
+        assets: [],
+      })
+      const next = send(store, part, 'store/set-field-label', { componentType: IMAGE, field: F_BYTES, label: 'pixels' })
+      expect(next.definitions[0]?.fields[0]).toEqual({ ...imageType().fields[0], label: 'pixels' })
+      const added = send(store, part, 'store/add-field', {
+        componentType: COLOR,
+        field: { id: F_ALPHA, label: 'alpha', type: 'number' },
+        index: 0,
+      })
+      const renamed = send(store, added, 'store/set-field-label', {
+        componentType: COLOR,
+        field: F_COLOR,
+        label: 'tint',
+      })
+      expect(renamed.definitions[1]?.fields.map((field) => field.id)).toEqual([F_ALPHA, F_COLOR])
+    })
+
+    it('keeps the part for the same label', () => {
+      const { store, part } = start(sample())
+      expect(send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: 'color' })).toBe(
+        part,
+      )
+    })
+
+    it('refuses a field that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_ALPHA, label: 'x' }),
+        ),
+      ).toEqual([
+        { message: `The component type "Color" has no field with the ID "${F_ALPHA}"`, path: ['payload', 'field'] },
+      ])
+    })
+
+    it('refuses a type that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: FLICKER, field: F_COLOR, label: 'x' }),
+        ),
+      ).toEqual([{ message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] }])
+    })
+
+    it('refuses a label that is not a string', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: null }),
+        ),
+      ).toEqual([{ message: 'The payload has no string "label" key', path: ['payload', 'label'] }])
+    })
+
+    it('refuses an empty label', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: '' }),
+        ),
+      ).not.toEqual([])
+    })
+
+    it('applies a label that a requirement names, and the validation warns', () => {
+      const GEN = 'ct_20000000-0000-4000-8000-000000000001'
+      const SPRITE = 'ct_20000000-0000-4000-8000-000000000002'
+      const TARGET = 'fld_20000000-0000-4000-8000-000000000001'
+      const TINT = 'fld_20000000-0000-4000-8000-000000000002'
+      const HOLDER = 'c_20000000-0000-4000-8000-000000000001'
+      const TARGET_C = 'c_20000000-0000-4000-8000-000000000002'
+      const { store, part } = start({
+        definitions: [
+          {
+            id: GEN,
+            label: 'Generator',
+            fields: [{ id: TARGET, label: 'target', type: 'component', requires: [{ name: 'tint', type: 'string' }] }],
+          },
+          { id: SPRITE, label: 'Sprite', fields: [{ id: TINT, label: 'tint', type: 'string' }] },
+        ],
+        entities: [
+          {
+            id: E1,
+            enabled: true,
+            components: [
+              { id: HOLDER, type: GEN, enabled: true, fields: { [TARGET]: TARGET_C } },
+              { id: TARGET_C, type: SPRITE, enabled: true, fields: {} },
+            ],
+          },
+        ],
+        assets: [],
+      })
+      expect(validateModel(part)).toMatchObject({ ok: true, warnings: [] })
+      const next = send(store, part, 'store/set-field-label', { componentType: SPRITE, field: TINT, label: 'hue' })
+      expect(next.definitions[1]?.fields[0]?.label).toBe('hue')
+      const result = validateModel(next)
+      expect(result.ok).toBe(true)
+      expect(result.ok ? result.warnings.map((warning) => warning.message) : []).toEqual([
+        expect.stringContaining('which has no field'),
+      ])
+    })
+  })
+
+  describe('storeInputs', () => {
+    it('makes the label inputs', () => {
+      const inputs = storeInputs('product')
+      expect(inputs.setComponentTypeLabel({ componentType: COLOR, label: 'Tint' })).toEqual({
+        type: 'product/set-component-type-label',
+        payload: { componentType: COLOR, label: 'Tint' },
+      })
+      expect(inputs.setFieldLabel({ componentType: COLOR, field: F_COLOR, label: 'tint' })).toEqual({
+        type: 'product/set-field-label',
+        payload: { componentType: COLOR, field: F_COLOR, label: 'tint' },
+      })
     })
   })
 

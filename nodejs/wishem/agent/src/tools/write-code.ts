@@ -8,7 +8,7 @@ import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
 import { codeEntryExists, FolderError, isCodeName } from './folders.js'
-import type { WriteScriptArgs, WriteViewArgs } from './schemas.js'
+import type { EditScriptArgs, EditViewArgs, WriteScriptArgs, WriteViewArgs } from './schemas.js'
 import { storedWishOf } from './stored-wish.js'
 import type { StoredWishChoice } from './stored-wish.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
@@ -24,7 +24,63 @@ interface Kind {
 const SCRIPT: Kind = { kind: 'script', role: 'scripts', codeSuffix: '.ts', sidecarSuffix: '.script.json' }
 const VIEW: Kind = { kind: 'view', role: 'views', codeSuffix: '.tsx', sidecarSuffix: '.view.json' }
 
-type Args = WriteScriptArgs
+type Args = Omit<WriteScriptArgs, 'code'>
+
+export interface CodeEdit {
+  readonly old: string
+  readonly new: string
+}
+
+type CodeSource =
+  { readonly code: string } | { readonly edits: readonly CodeEdit[]; readonly writeTool: 'writeScript' | 'writeView' }
+
+/**
+ * Applies the edits in order. Each `old` occurs one time in the text that the edits before it gave.
+ */
+export const applyEdits = (
+  code: string,
+  edits: readonly CodeEdit[],
+  kind: CodeKind,
+  name: string,
+): { ok: true; code: string } | { ok: false; text: string } => {
+  let text = code
+  for (const [index, edit] of edits.entries()) {
+    const number = index + 1
+    const at = text.indexOf(edit.old)
+    if (at === -1) {
+      return {
+        ok: false,
+        text: `Edit ${String(number)}: the text of old is not in the code of the ${kind} ${name}, so the ${kind} ${name} was not written. Read it again.`,
+      }
+    }
+    if (text.includes(edit.old, at + 1)) {
+      return {
+        ok: false,
+        text: `Edit ${String(number)}: the text of old occurs more than one time in the code of the ${kind} ${name}, so the ${kind} ${name} was not written. Give more text around it.`,
+      }
+    }
+    text = `${text.slice(0, at)}${edit.new}${text.slice(at + edit.old.length)}`
+  }
+  return { ok: true, code: text }
+}
+
+const codeOf = (
+  source: CodeSource,
+  kind: CodeKind,
+  name: string,
+  state: string | undefined,
+): { ok: true; code: string } | { ok: false; text: string } => {
+  if ('code' in source) {
+    return { ok: true, code: source.code }
+  }
+  if (state === undefined) {
+    return {
+      ok: false,
+      text: `The ${kind} ${name} has no code in the state, so it was not changed. Use ${source.writeTool} for a new ${kind}.`,
+    }
+  }
+  return applyEdits(state, source.edits, kind, name)
+}
 
 const NAME_SUFFIXES = ['.script.json', '.view.json', '.tsx', '.ts']
 
@@ -129,8 +185,14 @@ const storedWishChoice = (
   )
 }
 
-const write = async (context: ToolContext, tool: string, args: Args, kind: Kind): Promise<ToolResult> => {
-  const { target, name, code } = args
+const write = async (
+  context: ToolContext,
+  tool: string,
+  args: Args,
+  kind: Kind,
+  source: CodeSource,
+): Promise<ToolResult> => {
+  const { target, name } = args
   if (!isCodeName(name)) {
     return refusal(`The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
   }
@@ -189,6 +251,11 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
     }
   }
 
+  const edited = codeOf(source, kind.kind, name, first[codePath])
+  if (!edited.ok) {
+    return refusal(edited.text)
+  }
+  const { code } = edited
   const checkText = checkSidecar(kind.kind, first[sidecarPath], args.sidecar)
   if (checkText === undefined) {
     return refusal(
@@ -283,9 +350,23 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
 /**
  * Writes the code of the script `<name>.ts` after a check. One input holds the code and the sidecar.
  */
-export const writeScript: Tool<WriteScriptArgs> = (context, args) => write(context, 'writeScript', args, SCRIPT)
+export const writeScript: Tool<WriteScriptArgs> = (context, args) =>
+  write(context, 'writeScript', args, SCRIPT, { code: args.code })
 
 /**
  * Writes the code of the view `<name>.tsx` after a check. One input holds the code and the sidecar.
  */
-export const writeView: Tool<WriteViewArgs> = (context, args) => write(context, 'writeView', args, VIEW)
+export const writeView: Tool<WriteViewArgs> = (context, args) =>
+  write(context, 'writeView', args, VIEW, { code: args.code })
+
+/**
+ * Changes parts of the code of the script `<name>.ts` with `{ old, new }` edits, then does what `writeScript` does.
+ */
+export const editScript: Tool<EditScriptArgs> = (context, args) =>
+  write(context, 'editScript', args, SCRIPT, { edits: args.edits, writeTool: 'writeScript' })
+
+/**
+ * Changes parts of the code of the view `<name>.tsx` with `{ old, new }` edits, then does what `writeView` does.
+ */
+export const editView: Tool<EditViewArgs> = (context, args) =>
+  write(context, 'editView', args, VIEW, { edits: args.edits, writeTool: 'writeView' })

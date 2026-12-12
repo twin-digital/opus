@@ -6,7 +6,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScriptedAdapter } from '../adapters/scripted.js'
 import type { AgentScript } from '../adapters/scripted.js'
 import type { AdapterResult, AgentAdapter, WishRequest } from '../adapters/types.js'
-import { SET_COUNT, WRITE_COUNT, WRITE_HOLD, startAgentFixture, waitFor, wishemPath, within } from '../test-support.js'
+import {
+  EDIT_COUNT,
+  SET_COUNT,
+  WRITE_COUNT,
+  WRITE_HOLD,
+  startAgentFixture,
+  waitFor,
+  wishemPath,
+  within,
+} from '../test-support.js'
 import type { AgentFixture } from '../test-support.js'
 import { SYSTEM_PROMPT_FILE } from '../system-prompt.js'
 import type { ToolServer } from '../tool-server.js'
@@ -221,6 +230,22 @@ describe('a wish with changes', () => {
       expect(f.entry(wish)).toMatchObject({ status: 'running', tools: ['writeScript'], changes: 1 })
       await f.page.submit(agentInputs.stop(wish))
       await f.ended(wish)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'a wish with one editScript call has the tool editScript and one change',
+    async () => {
+      const { f } = await start({ calls: [EDIT_COUNT], reply: 'Count adds 5.' })
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect(f.entry(wish)).toMatchObject({
+        status: 'done',
+        tools: ['editScript'],
+        changes: 1,
+        reply: 'Count adds 5.',
+      })
     },
     TEST_TIMEOUT,
   )
