@@ -3,7 +3,7 @@
 //        node check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>]
 //          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
-// Build, type check, and lint run as one group for all packages. Each test runs for one package.
+// Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages. Each test runs for one package.
 // --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
 // 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
@@ -59,13 +59,15 @@ const SCRIPT_OF = {
   ui: 'test:ui',
 }
 const GROUPED = ['build', 'typecheck', 'lint']
+/** A lint part holds at most this many packages: a longer lint run is cut at 140 s by heavy.mjs. */
+export const LINT_PACKAGES_PER_PART = 2
 const GROUP = '(group)'
 const SCRIPTS_PACKAGE = '(flow-scripts)'
 const SCRIPTS_DIR = 'nodejs/wishem/docs/flow-scripts'
 const VITEST_CONFIG = '@twin-digital/vitest-config'
 const NO_CACHE = ['--only', '--cache=local:,remote:']
 const LTS_MAJOR = { iron: 20, jod: 22, krypton: 24, lithium: 26 }
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage'])
+const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage', 'fixtures'])
 // Files that a test of another package reads. The packages run their tests when the file changes.
 export const READERS = [
   [/^nodejs\/wishem\/docs\/architecture\//, ['@thrashplay/wishem-docs-check']],
@@ -78,7 +80,7 @@ export const READERS = [
   [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
   [/^nodejs\/wishem\/workbench-app\/tests\/fixtures\/refs\//, ['@thrashplay/wishem-command']],
 ]
-// A `test:ui` that is longer than one slot of heavy.mjs: Playwright selections that together hold each test.
+// A `test:ui` that is longer than one slot of heavy.mjs: selections (Playwright shards, or parts that a variable selects) that together hold each test.
 const UI_SPLITS = {
   '@thrashplay/wishem-workbench-app': [
     // The tests of the style guide are independent and use no server of the computer.
@@ -86,6 +88,13 @@ const UI_SPLITS = {
     // Each other file stays whole in one shard.
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],
+  // The 8 tests of one file take 135 to 150 s, in 4 parts. `skipPart` of tests/support.ts reads the variable.
+  // The longest part (the start limit test) takes about 45 s: the margin to the 140 s cut of heavy.mjs is 3x.
+  '@thrashplay/wishem-designer-driver': [1, 2, 3, 4].map((part) => ({
+    shards: 1,
+    args: [],
+    env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
+  })),
 }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
@@ -248,9 +257,9 @@ const uiCommands = (name) =>
       ...(env ? ['env', ...env] : []),
       ...commandFor('ui', name),
       ...(env ? ['--env-mode=loose'] : []),
-      '--',
+      ...(args.length > 0 || shards > 1 ? ['--'] : []),
       ...args,
-      `--shard=${at + 1}/${shards}`,
+      ...(shards > 1 ? [`--shard=${at + 1}/${shards}`] : []),
     ]),
   )
 
@@ -269,8 +278,8 @@ export const uiParts = (name, selection) => {
       return { id: partId({ kind: 'ui', group }), kind: 'ui', group, command }
     })
   }
-  const split = UI_SPLITS[name]
-  const shards = split && selection.includes(STYLE_GUIDE_SPEC) ? uiCommands(name).slice(0, split[0].shards) : []
+  const guide = UI_SPLITS[name]?.find(({ args }) => args.includes('--project=style-guide'))
+  const shards = guide && selection.includes(STYLE_GUIDE_SPEC) ? uiCommands(name).slice(0, guide.shards) : []
   const specs = selection.filter((file) => shards.length === 0 || file !== STYLE_GUIDE_SPEC).sort()
   const parts = shards.map((command, at) => ({
     id: `ui-guide:g${at + 1}of${shards.length}`,
@@ -350,7 +359,10 @@ const planParts = (root, packages, names, options) => {
       !group.includes(VITEST_CONFIG)
     )
       group = [...group, VITEST_CONFIG]
-    if (group.length > 0) plan.push(groupPart(kind, group, true))
+    if (kind === 'lint') {
+      for (let at = 0; at < group.length; at += LINT_PACKAGES_PER_PART)
+        plan.push(groupPart(kind, group.slice(at, at + LINT_PACKAGES_PER_PART), false))
+    } else if (group.length > 0) plan.push(groupPart(kind, group, true))
   }
   const uiExtra = uiNames(packages, names, options.selection ?? new Map()).filter((name) => !active.includes(name))
   for (const name of [...active, ...uiExtra]) {
@@ -846,12 +858,19 @@ const summarize = (raw) => {
   }
 }
 
-/** Counts the tests that passed or failed from the summary of Playwright. */
-const countUiTests = (raw) =>
-  [...plain(raw).matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
+/** Counts the tests that passed or failed from the summary of Playwright or of node --test. */
+const countUiTests = (raw) => {
+  const text = plain(raw)
+  const playwright = [...text.matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
     (sum, found) => sum + Number(found[1]),
     0,
   )
+  const node = [...text.matchAll(/^(?:\S+:test:ui:)?\s*ℹ (?:pass|fail) (\d+)\s*$/gm)].reduce(
+    (sum, found) => sum + Number(found[1]),
+    0,
+  )
+  return playwright + node
+}
 
 /** Returns the packages of the names that have a turbo ERROR line. */
 const erroredPackages = (raw, names) => {
@@ -1175,6 +1194,8 @@ const checkFull = (io, pkg, item, passed, needed) => {
       : []
     if (base.join(' ') !== expected.join(' ') || (part.packages && !part.packages.includes(pkg.name)))
       return `command of part ${item.label} differs from the expected command`
+    if (item.kind === 'lint' && (part.packages?.length ?? 1) > LINT_PACKAGES_PER_PART)
+      return `part ${item.label} holds more than ${LINT_PACKAGES_PER_PART} packages`
   }
   if (isTestKind(item.kind) && !whole) {
     const files = used.flatMap((part) => part.files ?? []).sort()

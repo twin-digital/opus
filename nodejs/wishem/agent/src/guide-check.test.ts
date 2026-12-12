@@ -605,4 +605,21 @@ describe('the text of the guide', () => {
     expect(prompt).not.toMatch(/No tool writes/i)
     expect(prompt).toContain('Correct each problem of a check')
   })
+
+  it('names editScript and editView, and the rule of an edit', async () => {
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('`editScript`')
+      expect(text, file).toContain('`editView`')
+    }
+    for (const file of ['script-api.md', 'view-api.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('for a small change')
+      expect(text, file).toContain('for a new')
+    }
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('writes nothing when the check finds a problem')
+    }
+  })
 })

@@ -50,6 +50,7 @@ const servers = [
   server('asset-list'),
   server('image-list'),
   server('stage-fit'),
+  server('type-edit'),
   server('input-map'),
   server('run-keys'),
   server('stage-keys'),
@@ -240,6 +241,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'type-edit',
+      testMatch: 'type-edit.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('type-edit'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

@@ -10,6 +10,7 @@ import type { AgentAdapter } from '../adapters/types.js'
 import {
   COUNTER_COMPONENT,
   COUNT_FIELD,
+  EDIT_COUNT,
   SET_COUNT,
   WRITE_COUNT,
   WRITE_HOLD,
@@ -103,6 +104,25 @@ describe('an undo of a wish', () => {
       expect(productCount(f)).toBe(0)
       expect(f.entry(wish)).toEqual({ ...ended, undone: result.rewind })
       expect(f.entry(wish)).toMatchObject({ status: 'done', reply: 'Three changes.', changes: 3 })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'the undo of a wish with an editScript call restores the code, and keeps a hand edit made before the wish',
+    async () => {
+      const f = await start([{ calls: [EDIT_COUNT], reply: 'Count adds 5.' }])
+      const handCode = `// hand edit\n${await original('scripts/Count.ts')}`
+      const handResult = await f.person.submit(codeInputs('product-code').setFiles({ 'scripts/Count.ts': handCode }))
+      expect(handResult.ok).toBe(true)
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect(productCode(f)['scripts/Count.ts']).toBe(handCode.replace('count + 1', 'count + 5'))
+      expect(f.entry(wish)).toMatchObject({ status: 'done', tools: ['editScript'], changes: 1 })
+      const result = await undo(f)
+      expect(result).toMatchObject({ status: 'done', wish })
+      expect(result.later).toBeUndefined()
+      expect(productCode(f)['scripts/Count.ts']).toBe(handCode)
     },
     TEST_TIMEOUT,
   )

@@ -207,7 +207,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(code, 0)
   assert.match(
     world.out.find((line) => line.startsWith('CHECK ')),
-    /^CHECK passed: 6 parts/,
+    /^CHECK passed: 7 parts/,
   )
   const { path, json } = lastReceipt(world)
   assert.equal(json.commit, HEAD)
@@ -219,7 +219,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(result.code, 0)
   assert.equal(
     result.text,
-    'RECEIPT valid: 6 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
+    'RECEIPT valid: 7 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
   )
   cleanup(world)
 })
@@ -594,6 +594,18 @@ test('no changed package gives a short answer and no receipt', async () => {
   assert.equal(await main(['run'], world.io), 0)
   assert.match(world.out.join('\n'), /not needed/)
   assert.equal(world.execCalls.length, 0)
+  cleanup(world)
+})
+
+test('--test-groups gives no test group to a test-like file under fixtures', async () => {
+  const world = makeWorld()
+  mkdirSync(join(world.root, 'tools/one/tests/fixtures/deep'), { recursive: true })
+  writeFileSync(join(world.root, 'tools/one/tests/fixtures/a.test.ts'), '')
+  writeFileSync(join(world.root, 'tools/one/tests/fixtures/deep/b.test.ts'), '')
+  await main(['run', '--packages', '@t/d', '--test-groups', '2'], world.io)
+  const tests = world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
+  const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1)).sort()
+  assert.deepEqual(files, ['src/x.test.ts', 'src/y.test.ts', 'src/z.test.ts'])
   cleanup(world)
 })
 
@@ -986,16 +998,34 @@ test('the ui part runs with no cache', async () => {
   cleanup(world)
 })
 
-test('build, typecheck, and lint are one group for all packages', async () => {
+test('build and typecheck are one group for all packages, and lint runs 2 packages in each part', async () => {
   const world = makeWorld()
   await main(['run'], world.io)
-  assert.deepEqual(ran(world).slice(0, 3), [
+  assert.deepEqual(ran(world).slice(0, 4), [
     'pnpm exec turbo run build --filter @t/a --filter @t/b --filter @t/c',
     'pnpm exec turbo run typecheck --filter @t/a --filter @t/b --filter @t/c',
-    'pnpm exec turbo run lint --filter @t/a --filter @t/b --filter @t/c',
+    'pnpm exec turbo run lint --filter @t/a --filter @t/b',
+    'pnpm exec turbo run lint --filter @t/c',
   ])
   const { json } = lastReceipt(world)
   assert.deepEqual(json.parts[0].packages, ['@t/a', '@t/b', '@t/c'])
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'lint').map((part) => part.packages),
+    [['@t/a', '@t/b'], ['@t/c']],
+  )
+  cleanup(world)
+})
+
+test('verify refuses a lint part of more than 2 packages', async () => {
+  const world = makeWorld()
+  await main(['run'], world.io)
+  const { path, json } = lastReceipt(world)
+  const [first, second] = json.parts.filter((part) => part.kind === 'lint')
+  first.packages = [...first.packages, ...second.packages]
+  first.command = ['pnpm', 'exec', 'turbo', 'run', 'lint', ...first.packages.flatMap((name) => ['--filter', name])]
+  json.parts = json.parts.filter((part) => part !== second)
+  writeFileSync(path, JSON.stringify(json))
+  assert.equal(verify(world, path).code, 1)
   cleanup(world)
 })
 
@@ -1533,6 +1563,21 @@ test('the tests of a ui shard are counted in the colored output of turbo', async
   cleanup(world)
 })
 
+test('the tests of a ui shard that runs node --test are counted from its summary', async () => {
+  const lines = (pass, skipped) =>
+    ['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo']
+      .map((key, i) => `@t/w:test:ui: \x1b[34mℹ ${key} ${[pass + skipped, 0, pass, 0, 0, skipped, 0][i]}\x1b[39m\n`)
+      .join('')
+  const world = makeWorld({ withWorkbench: true, output: lines(5, 1) })
+  await main(UI_RUN, world.io)
+  assert.equal(lastReceipt(world).json.parts.find((part) => part.id === 'ui:g1of12').tests, 5)
+  cleanup(world)
+  const none = makeWorld({ withWorkbench: true, output: lines(0, 2) })
+  assert.equal(await main(UI_RUN, none.io), 1)
+  assert.equal(lastReceipt(none).json.parts.find((part) => part.id === 'ui:g1of12').result, 'zero')
+  cleanup(none)
+})
+
 test('verify rejects one unsplit ui part for a package with a split', async () => {
   const world = makeWorld({ withWorkbench: true })
   await main(UI_RUN, world.io)
@@ -1752,6 +1797,20 @@ test('uiParts of all gives the full parts: shards for workbench-app, one part fo
   assert.equal(shards[0].command.at(-1), '--shard=1/4')
   const [whole] = uiParts('@t/c', 'all')
   assert.deepEqual(whole, { id: 'ui', kind: 'ui', command: commandFor('ui', '@t/c') })
+})
+
+test('uiParts of all splits the designer driver into 4 parts, each with its own variable and no shard flag', () => {
+  const parts = uiParts('@thrashplay/wishem-designer-driver', 'all')
+  assert.deepEqual(
+    parts.map((part) => part.id),
+    ['ui:g1of4', 'ui:g2of4', 'ui:g3of4', 'ui:g4of4'],
+  )
+  parts.forEach((part, at) => {
+    assert.deepEqual(part.command.slice(0, 2), ['env', `WISHEM_DRIVER_UI_PART=${at + 1}`])
+    assert.ok(part.command.includes('--env-mode=loose'))
+    assert.ok(!part.command.some((word) => word.startsWith('--shard') || word === '--'))
+  })
+  assert.deepEqual(uiParts('@thrashplay/wishem-designer-driver', ['tests/x.ui.test.ts']).length, 1)
 })
 
 test('uiParts of a list of 9 specs gives parts of 7 and 2 files after --', () => {

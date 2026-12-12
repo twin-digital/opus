@@ -1,0 +1,87 @@
+// Usage: node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs   (run from the repository)
+// Fetches origin/main, extracts the flow scripts and agent files into <state>/flow-main-<UTC time>,
+// checks them with agents.mjs, and switches the link <state>/flow-main to the new folder (one rename).
+// It does not run the copy check. On a fault it removes the new folder and leaves flow-main as it was.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { isMain } from './main-guard.mjs'
+import { STATE_DIR, requireStateDir } from './state-dir.mjs'
+
+const SCRIPTS = 'nodejs/wishem/docs/flow-scripts'
+const PATHS = [SCRIPTS, 'nodejs/wishem/docs/flow/agents']
+const KEEP_OLDER = 3
+const STAMP_NAME = /^flow-main-\d{8}T\d{15}Z$/
+
+const run = (cmd, args, cwd) =>
+  execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 })
+
+/** Name of a folder: flow-main-YYYYMMDDTHHMMSS + 9 digits of nanoseconds + Z (UTC). */
+const folderName = () => {
+  const now = new Date()
+  const stamp = now.toISOString().slice(0, 19).replace(/[-:]/g, '')
+  const nanos = String(now.getUTCMilliseconds() * 1_000_000 + Number(process.hrtime.bigint() % 1_000_000n)).padStart(
+    9,
+    '0',
+  )
+  return `flow-main-${stamp}${nanos}Z`
+}
+
+const firstLine = (error) => {
+  const text = String(error.stderr || error.message || error).trim()
+  return text.split('\n')[0] || 'unknown fault'
+}
+
+/**
+ * Refreshes `<stateDir>/flow-main` from `origin/main` of the repository of `cwd`.
+ * Returns `{ output, code }`: one line, and 0 or 1.
+ */
+export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = {}) => {
+  const name = folderName()
+  const dir = join(stateDir, name)
+  const tmpLink = join(stateDir, `${name}.tmp`)
+  const tar = join(stateDir, `${name}.tar`)
+  let previous
+  try {
+    previous = readlinkSync(join(stateDir, 'flow-main'))
+  } catch {
+    previous = undefined
+  }
+  try {
+    const repo = run('git', ['rev-parse', '--show-toplevel'], cwd).trim()
+    mkdirSync(dir)
+    run('git', ['fetch', '-q', 'origin', 'main'], repo)
+    run('git', ['archive', '-o', tar, 'origin/main', ...PATHS], repo)
+    run('tar', ['-x', '-f', tar, '-C', dir], repo)
+    run('node', [join(dir, SCRIPTS, 'agents.mjs')], repo)
+    rmSync(tmpLink, { force: true })
+    symlinkSync(name, tmpLink)
+    renameSync(tmpLink, join(stateDir, 'flow-main'))
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(tmpLink, { force: true })
+    rmSync(tar, { force: true })
+    return { output: `refresh-flow-main: FAILED: ${firstLine(error)}; flow-main is not changed`, code: 1 }
+  }
+  // Only a real folder with a stamp name below the new name is a candidate. Keep the previous target and the 3 newest.
+  const candidates = readdirSync(stateDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && STAMP_NAME.test(e.name) && e.name < name)
+    .map((e) => e.name)
+    .sort()
+  const keep = new Set([previous === undefined ? undefined : basename(previous), ...candidates.slice(-KEEP_OLDER)])
+  let removed = 0
+  for (const n of candidates) {
+    if (keep.has(n)) continue
+    rmSync(join(stateDir, n), { recursive: true, force: true })
+    removed += 1
+  }
+  rmSync(tar, { force: true })
+  return { output: `refresh-flow-main: flow-main -> ${name} (removed ${removed})`, code: 0 }
+}
+
+if (isMain(import.meta.url)) {
+  requireStateDir('refresh-flow-main')
+  const { output, code } = refreshFlowMain()
+  console.log(output)
+  process.exitCode = code
+}
