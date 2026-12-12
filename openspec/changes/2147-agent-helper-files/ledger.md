@@ -7,3 +7,4 @@ Plan check: read-pack.mjs exit 0 for tasks 1 to 8.
 - T2 done, review: 0 C/I, 2 M deferred. system-prompt.test fails until T8 (accepted).
 - T3 done (6525590b6), review: 0 findings.
 - T4 done (4b475173a), review: 0 C/I, 2 M deferred. 4 tasks done; stop. Next: T5.
+- T5 done, review: 0 C/I, 1 M deferred.
