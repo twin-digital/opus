@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createChangeList } from '@thrashplay/wishem-agent/changes/change-list'
 import { createWishList } from '@thrashplay/wishem-agent/wishes'
 import { attachProblemList, createPackages, createProblems, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
@@ -379,6 +380,41 @@ describe('Page', () => {
       })
       expect(tab().textContent).toBe('Problems0 errors0 warnings')
       expect(container.textContent).not.toContain('Cannot read properties')
+    })
+  })
+
+  describe('with the part changes', () => {
+    const changesHub = (withPart: boolean): Hub => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          ...(withPart ? [createChangeList()] : []),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+    const bar = () => container.querySelector('section[aria-label="Changes"]')
+
+    it('shows the section Changes between the app bar and the main element', () => {
+      draw({ port: changesHub(true).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const main = container.querySelector('main') as Node
+      expect(bar()).not.toBeNull()
+      expect(main.contains(bar())).toBe(false)
+      expect(container.querySelector('header')?.compareDocumentPosition(bar() as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(bar()?.compareDocumentPosition(main)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('shows no section Changes with no part changes', () => {
+      draw({ port: changesHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      expect(bar()).toBeNull()
+    })
+
+    it('shows no section Changes with no port', () => {
+      draw({ port: undefined, input: undefined, views })
+      expect(bar()).toBeNull()
     })
   })
 

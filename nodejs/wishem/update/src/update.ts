@@ -591,7 +591,10 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
     const session = createWriteSession({ store, stores, targets, start: model, input, context })
     try {
-      writeResult(session, result, script, component, current, definition, entry.path, { newAssets: true })
+      writeResult(session, result, script, component, current, definition, entry.path, {
+        newAssets: true,
+        clearNull: true,
+      })
     } catch (problem) {
       if (problem instanceof TaskCycleError) {
         return done(problem.message, [], NO_MARKS, problem.cycle)

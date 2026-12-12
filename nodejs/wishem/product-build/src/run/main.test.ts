@@ -172,7 +172,7 @@ describe('run.mjs of a real build', () => {
     const started = runProduct(folder, ['--port', '0'], { exitMs: FAST_MS })
 
     expect(await started.exit).toBe(1)
-    expect(started.output()).toContain('wishem: problem in state.json: the text is not valid JSON')
+    expect(started.output()).toContain('wishem: problem in state.json:1:2: the text is not valid JSON')
     expect(started.output()).toContain('wishem: the model is not correct, so the product did not start')
     expect(linkOf(started.output())).toBeUndefined()
   })

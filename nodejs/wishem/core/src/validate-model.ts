@@ -429,7 +429,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
       const idOk = checkId(raw.id, prefix, thing, [...path, 'id'])
       if (idOk) {
         if (ownerIds.has(raw.id as Id)) {
-          error([...path, 'id'], `${thing} has an ID that another ${kind.toLowerCase()} has`)
+          error(path, `${thing} has an ID that another ${kind.toLowerCase()} has`)
         }
         ownerIds.add(raw.id as Id)
       }

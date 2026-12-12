@@ -9,8 +9,8 @@ interface Props {
   wishem: ViewTools
 }
 
-// The art slot enemy-a, enemy-b, or enemy-c: 16 by 16 pixels. A removed enemy draws nothing.
+// The art slot enemy-a, enemy-b, or enemy-c: 48 by 48 pixels. A removed enemy draws nothing.
 const Enemy = ({ x, y, alive, image, wishem }: Props) =>
-  alive === true ? <Picture image={image} x={x} y={y} width={16} height={16} wishem={wishem} /> : null
+  alive === true ? <Picture image={image} x={x} y={y} width={48} height={48} wishem={wishem} /> : null
 
 export default Enemy

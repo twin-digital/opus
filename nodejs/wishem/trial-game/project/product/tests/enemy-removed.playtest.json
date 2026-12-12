@@ -12,14 +12,14 @@
       "set": {
         "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
         "field": "fld_0fade169-6dab-4575-8a4a-9e7645d10c5b",
-        "value": 111
+        "value": 222
       }
     },
     {
       "set": {
         "component": "c_4d17cd15-5a37-44aa-8155-4073be06d40c",
         "field": "fld_b4090f74-5fa8-42cf-8d4e-e764be1093fb",
-        "value": 112
+        "value": 224
       }
     },
     {
@@ -97,13 +97,13 @@
       "step": 5,
       "component": "c_9f80ebda-1e5f-4203-8ca1-14440c98c901",
       "field": "fld_07af1d5b-25f2-4854-8513-9d5e05206b69",
-      "value": 104
+      "value": 200
     },
     {
       "step": 5,
       "component": "c_9f80ebda-1e5f-4203-8ca1-14440c98c901",
       "field": "fld_e9f49a82-49fd-4b2d-8312-f5c613122725",
-      "value": 88
+      "value": 160
     },
     {
       "step": 6,

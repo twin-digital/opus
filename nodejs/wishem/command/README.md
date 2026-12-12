@@ -35,7 +35,7 @@ wishem: link at ws://127.0.0.1:4747/link
 
 When a model has one asset or more, its count line ends with the number of the assets, for example `wishem: product: 4 component types, 1 entity, 1 asset`. A model with no asset gives the line with no asset count.
 
-A `component` value that names no component, or a component that does not meet the requirement of the field, gives one warning line, for example `wishem: warning in state.json: Entity e_... has the field "target" of "Generator", which refers to the component "c_...", and no component has that ID`. With `--product`, a `component` value of the workbench that names a component of the product gives no warning when the component meets the requirement. A value of the product that names a component of the workbench gives a warning that names the product file.
+A `component` value that names no component, or a component that does not meet the requirement of the field, gives one warning line, for example `wishem: warning in state.json:<line>:<column>: Entity e_... has the field "target" of "Generator", which refers to the component "c_...", and no component has that ID`. With `--product`, a `component` value of the workbench that names a component of the product gives no warning when the component meets the requirement. A value of the product that names a component of the workbench gives a warning that names the product file.
 
 ## The folders of a model folder
 
