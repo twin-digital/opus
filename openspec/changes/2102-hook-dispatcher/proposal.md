@@ -32,4 +32,5 @@ None.
 - Code: two new files in `nodejs/wishem/docs/flow-scripts/` and their test. No hook script changes.
 - Settings: after the merge, the owner or the concierge replaces the object `hooks` of `<state>/lead-settings.json` with the seven entries of the dispatcher, and starts the lead again one time. Then a new rule needs only a table row, a merge, and a refresh of `flow-main`.
 - Behavior: `bash-hook.mjs` and gate G4 become active in the lead, as `starting-the-lead.md` step 2 says.
+- Bug #2128: no change. The rule `resume` gets the same input, with `transcript_path`, and starts the lead-fault scan as before.
 - Packages: none (the files are in `nodejs/wishem/docs/`, which is not a package). An empty changeset.
