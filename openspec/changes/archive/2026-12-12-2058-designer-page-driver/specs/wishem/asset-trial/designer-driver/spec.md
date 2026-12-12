@@ -74,7 +74,7 @@ Each command other than `open` SHALL find the session from `--project <folder>`,
 
 ### Requirement: Wait-reply prints the reply of the agent
 
-`wishem-driver wait-reply [--timeout <s>]` SHALL wait until the in-app agent is not busy for 4 seconds, then print the text of the last turn of the conversation and the line `wait-reply: <n> s`, and end with exit code 0. The default limit SHALL be 900 seconds.
+`wishem-driver wait-reply [--timeout <s>]` SHALL wait until the in-app agent is not busy at 4 polls in a row, 1 second apart, then print the text of the last turn of the conversation and the line `wait-reply: <n> s`, and end with exit code 0. The default limit SHALL be 900 seconds.
 
 #### Scenario: The reply of a fake agent
 
