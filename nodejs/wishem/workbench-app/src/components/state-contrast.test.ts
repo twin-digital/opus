@@ -75,6 +75,7 @@ const rows: StateRow[] = [
   { state: 'prompt box hint', foreground: 'fg-muted', background: 'ground' },
   { state: 'prompt box working text', foreground: 'fg-muted', background: 'ground' },
   { state: 'prompt box working status', foreground: 'spirit-text', background: 'ground' },
+  { state: 'prompt box waiting status', foreground: 'warning-text', background: 'ground' },
   { state: 'disabled prompt box reason', foreground: 'fg-muted', background: 'ground' },
   { state: 'undo bar line, on ground', foreground: 'fg-muted', background: 'ground' },
   { state: 'undo bar disabled reason, on ground', foreground: 'fg-muted', background: 'ground' },

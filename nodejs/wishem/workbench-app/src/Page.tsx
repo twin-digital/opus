@@ -8,7 +8,7 @@ import { countProblems } from './components/problem-order.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
-import { Splitter, ZeroState } from '@thrashplay/wishem-ui'
+import { Badge, Splitter, ZeroState } from '@thrashplay/wishem-ui'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { PackagesTool } from './tools/PackagesTool.js'
@@ -23,6 +23,7 @@ import { useViewProblems } from './tools/view-problems.js'
 import type { ViewFailures } from './view-failures.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
+import { useQuestionWaiting } from './tools/use-question-waiting.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
 import { clampDockHeight, clampPanelWidth, RUN_AREA_DEFAULT, type PageLayout } from './layout-store.js'
 import { usePageLayout } from './use-page-layout.js'
@@ -317,10 +318,29 @@ const useMeasuredHeight = (ref: RefObject<HTMLElement | null>, active: boolean):
   return height
 }
 
+const QUESTION_TITLE = 'Question waits - '
+
+/**
+ * Puts `Question waits - ` before the title of the browser tab while `active`.
+ */
+const useQuestionTitle = (active: boolean) => {
+  useEffect(() => {
+    if (!active) {
+      return
+    }
+    const base = document.title
+    document.title = `${QUESTION_TITLE}${base}`
+    return () => {
+      document.title = base
+    }
+  }, [active])
+}
+
 /**
  * The dock: the tab `Wishes` when the port reads a part `agent`, and the tab `Problems` when it reads a part
  * `problems`. With neither part, no dock. The selected tab is state of the page; the first tab is selected at the load.
- * While the dock is open, the handle `Dock height` is above it.
+ * While the dock is open, the handle `Dock height` is above it. While a question waits, the tab `Wishes` shows the
+ * badge `Question waits` and the title of the browser tab starts with `Question waits - `.
  */
 const BottomDock = ({
   port,
@@ -337,6 +357,8 @@ const BottomDock = ({
   const windowHeight = useWindowHeight()
 
   const hasAgent = usePart(port, 'agent') !== undefined
+  const questionWaits = useQuestionWaiting(port)
+  useQuestionTitle(questionWaits)
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
   const viewRows = useViewProblems(port, productViews, viewFailures)
   const problems = useProblems(
@@ -346,7 +368,14 @@ const BottomDock = ({
   const [tab, setTab] = useState('wishes')
   const tabs: DockTab[] = [
     ...(hasAgent ?
-      [{ id: 'wishes', label: 'Wishes', panel: <WishTool port={port} input={input} selection={selection} /> }]
+      [
+        {
+          id: 'wishes',
+          label: 'Wishes',
+          ...(questionWaits && { after: <Badge variant='warning'>Question waits</Badge> }),
+          panel: <WishTool port={port} input={input} selection={selection} />,
+        },
+      ]
     : []),
     ...(hasProblems ?
       [

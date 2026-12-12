@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createChangeList } from '@thrashplay/wishem-agent/changes/change-list'
-import { createWishList } from '@thrashplay/wishem-agent/wishes'
+import { AGENT_ID, agentInputs, createWishList, type AgentPart } from '@thrashplay/wishem-agent/wishes'
 import { attachProblemList, createPackages, createProblems, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
@@ -26,6 +26,16 @@ const state = readJson('state.json') as { entities: unknown[] }
 const definition = readJson('definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34.json')
 
 const typeId = (definition as { id: string }).id
+const WISH = 'wish-3b9f1d2e-6a4c-4e7b-8d05-000000000001'
+const ASK = {
+  name: 'noise',
+  range: '^1.0.0',
+  side: 'product',
+  version: '1.0.0',
+  size: 120,
+  dependencies: 0,
+  installScript: false,
+} as const
 const views = collectAppViews()
 const appBar = views.get(typeId)
 
@@ -564,6 +574,29 @@ describe('Page', () => {
           items.set(key, value)
         },
       })
+    })
+
+    it('shows a waiting question on the tab Wishes of a folded dock and in the title, and clears both after the answer', async () => {
+      store({ dockFolded: true })
+      const hub = bothHub()
+      const input = hub.attach({ id: 'page-input', kind: 'input' })
+      const asker = hub.attach({ id: WISH, kind: 'input' })
+      document.title = 'Wishem workbench'
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      expect(tab('Wishes')?.textContent).not.toContain('Question waits')
+      await act(async () => {
+        await input.submit(agentInputs.wish({ wish: WISH, text: 'add noise' }))
+        await asker.submit(agentInputs.ask({ wish: WISH, ...ASK }))
+      })
+      expect(foldButton()?.textContent).toBe('Open dock')
+      expect(tab('Wishes')?.textContent).toContain('Question waits')
+      expect(document.title).toBe('Question waits - Wishem workbench')
+      await act(async () => {
+        const seq = (hub.read()[AGENT_ID] as AgentPart).wishes[0]?.requests?.[0]?.seq ?? 0
+        await input.submit(agentInputs.approve({ wish: WISH, seq, answer: 'deny' }))
+      })
+      expect(tab('Wishes')?.textContent).not.toContain('Question waits')
+      expect(document.title).toBe('Wishem workbench')
     })
 
     it('writes dockFolded true when Fold dock is pressed', () => {
