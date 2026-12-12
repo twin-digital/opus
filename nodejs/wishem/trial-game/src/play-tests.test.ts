@@ -23,12 +23,15 @@ const RULES = [
   'move',
   'fire',
   'enemy-removed',
+  'shield-block-hit',
   'shield-block-removed',
+  'shield-block-enemy-touch',
   'life-lost',
   'game-ends-with-no-lives',
   'game-ends-when-the-formation-lands',
   'next-wave',
   'formation-steps',
+  'enemy-picture-alternates',
 ]
 
 let model: Model
