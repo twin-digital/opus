@@ -64,6 +64,7 @@ describe('tools/list', () => {
         'editView',
         'readHelper',
         'writeHelper',
+        'removeHelper',
         'readInputMap',
         'checkInputMap',
         'writeInputMap',

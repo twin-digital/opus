@@ -22,16 +22,16 @@ export const nameOf = (file: string): string => {
 /**
  * The error result for a write to a folder that is only read. `subject` is for example `script Count`.
  */
-export const readOnlyRefusal = (target: string, role: string, subject: string): ToolResult => {
+export const readOnlyRefusal = (target: string, role: string, subject: string, done = 'written'): ToolResult => {
   const reason = target === 'workbench' && role === 'views' ? ' (the views of the installed workbench)' : ''
-  return refusal(`The ${role} folder of the ${target} is only read${reason}, so the ${subject} was not written.`)
+  return refusal(`The ${role} folder of the ${target} is only read${reason}, so the ${subject} was not ${done}.`)
 }
 
 /**
  * The error result for a target with no code part.
  */
-export const noCodePartRefusal = (target: string, subject: string): ToolResult =>
-  refusal(`The ${target} has no code part, so the ${subject} was not written.`)
+export const noCodePartRefusal = (target: string, subject: string, done = 'written'): ToolResult =>
+  refusal(`The ${target} has no code part, so the ${subject} was not ${done}.`)
 
 /**
  * The error result for a name that differs only in case from the file `other` of the state. `other` is a file name,

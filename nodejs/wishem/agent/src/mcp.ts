@@ -39,6 +39,7 @@ import {
   readViewSchema,
   readHelperSchema,
   writeHelperSchema,
+  removeHelperSchema,
   removeAssetSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
@@ -63,7 +64,7 @@ import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import { readHelper } from './tools/read-helper.js'
-import { writeHelper } from './tools/write-helper.js'
+import { removeHelper, writeHelper } from './tools/write-helper.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
@@ -173,6 +174,14 @@ const TOOLS = [
     schema: writeHelperSchema,
     run: writeHelper,
     idempotent: true,
+  }),
+  defineTool({
+    name: 'removeHelper',
+    description:
+      'Removes a helper file of the scripts folder or of the views folder of the workbench or of the product. It removes nothing when a script, a view, or a helper file imports the helper file, and names each file that imports it. Give the target, the folder, and the file.',
+    schema: removeHelperSchema,
+    run: removeHelper,
+    destructive: true,
   }),
   defineTool({
     name: 'readInputMap',

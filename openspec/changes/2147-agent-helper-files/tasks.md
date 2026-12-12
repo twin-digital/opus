@@ -41,8 +41,8 @@ Read: design.md "Context", D2, D5, D6, "Examples", "Package Impact", "Rules of t
 Files: `nodejs/wishem/agent/src/tools/write-helper.ts`, `nodejs/wishem/agent/src/tools/helper-tools.test.ts`, `nodejs/wishem/agent/src/tools/schemas.ts`, `nodejs/wishem/agent/src/mcp.ts`, `nodejs/wishem/agent/src/tool-server.test.ts`, `nodejs/wishem/agent/README.md`, `nodejs/wishem/docs/architecture/README.md`
 Interfaces: consumes `importersOf`, `reachingCodeFiles` (Task 2) and `code-refusals.ts` (Task 3); produces the tool `removeHelper`
 
-- [ ] 4.1 Write the `removeHelper` tests (each scenario of the requirement, a helper file that another helper file imports, and a hand edit during the call); show the failing run
-- [ ] 4.2 Implement `removeHelper` (D5, D6) and register it after `writeHelper`; add it to "The helper tools" of `agent/README.md` and to `docs/architecture/README.md`; verify step 2 and step 3 of the test guide pass
+- [x] 4.1 Write the `removeHelper` tests (each scenario of the requirement, a helper file that another helper file imports, and a hand edit during the call); show the failing run
+- [x] 4.2 Implement `removeHelper` (D5, D6) and register it after `writeHelper`; add it to "The helper tools" of `agent/README.md` and to `docs/architecture/README.md`; verify step 2 and step 3 of the test guide pass
 
 ## Task 5: The load error names the helper file at fault
 

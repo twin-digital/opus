@@ -22,7 +22,7 @@ import {
   wishInputs,
   within,
 } from './write-code-test-support.js'
-import { writeHelper } from './write-helper.js'
+import { removeHelper, writeHelper } from './write-helper.js'
 
 const RULES = 'export const step = 10\n'
 const EDITED = 'export const step = 11\n'
@@ -476,6 +476,216 @@ describe('writeHelper', () => {
         )
         expect(errorText(result)).toBe(
           'The helper file rules.ts changed while the check ran, so it was not written. Read it again, and keep each hand edit.',
+        )
+        expect(wishInputs(r)).toEqual([])
+        expect(r.productCode()['scripts/rules.ts']).toBe('// by hand\n')
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'gives The wish session is closed. for a close before the input',
+      async () => {
+        let open = true
+        const { r, result } = await held(
+          () => open,
+          () => {
+            open = false
+            return Promise.resolve()
+          },
+        )
+        expect(errorText(result)).toBe(SESSION_CLOSED)
+        expect(NO_SET_FILES(r)).toEqual([])
+      },
+      TEST_TIMEOUT,
+    )
+  })
+})
+
+describe('removeHelper', () => {
+  const remove = (r: Awaited<ReturnType<typeof rig>>, file: string, folder: 'scripts' | 'views' = 'scripts') =>
+    removeHelper(r.context, { target: 'product', folder, file })
+
+  it(
+    'removes a helper file that no file imports as one input that holds only that file',
+    async () => {
+      const r = await rig({ productFiles: { 'scripts/old.ts': OVERLAPS, 'scripts/Count.ts': COUNT_IMPORT } })
+      const result = await remove(r, 'old.ts')
+      const seq = (result as unknown as { value: { seq: number } }).value.seq
+      expect(result).toEqual({ ok: true, value: { ok: true, seq, files: ['scripts/old.ts'], warnings: [] } })
+      const inputs = r.hub.record()
+      expect(inputs).toHaveLength(1)
+      expect(inputs[0]).toMatchObject({
+        type: 'product-code/set-files',
+        seq,
+        payload: { files: { 'scripts/old.ts': null } },
+      })
+      expect(inputs[0]?.source).toMatch(WISH_SOURCE)
+      expect(Object.hasOwn(r.productCode(), 'scripts/old.ts')).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'removes a helper file of the views folder',
+    async () => {
+      const r = await rig({ productFiles: { 'views/picture.tsx': PICTURE } })
+      expect(await remove(r, 'picture.tsx', 'views')).toMatchObject({
+        ok: true,
+        value: { files: ['views/picture.tsx'] },
+      })
+      expect(Object.hasOwn(r.productCode(), 'views/picture.tsx')).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names each script that imports the helper file, and sends no input',
+    async () => {
+      const r = await rig({ productFiles: imports })
+      expect(errorText(await remove(r, 'rules.ts'))).toBe(
+        'The helper file rules.ts was not removed, because these files import it: Color.ts, Count.ts.',
+      )
+      expect(r.hub.record()).toEqual([])
+      expect(r.productCode()['scripts/rules.ts']).toBe(OVERLAPS)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names the view that imports a helper file of the views folder',
+    async () => {
+      const r = await rig({ productFiles: imports })
+      expect(errorText(await remove(r, 'picture.tsx', 'views'))).toBe(
+        'The helper file picture.tsx was not removed, because these files import it: Count.tsx.',
+      )
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names the helper file that imports it, and the script that reaches it through that file',
+    async () => {
+      const r = await rig({
+        productFiles: {
+          'scripts/rules.ts': OVERLAPS,
+          'scripts/a.ts': "import { overlaps as o } from './rules.ts'\nexport const overlaps = o\n",
+          'scripts/Color.ts': COLOR_IMPORT.replace("'./rules.ts'", "'./a.ts'"),
+        },
+      })
+      expect(errorText(await remove(r, 'rules.ts'))).toBe(
+        'The helper file rules.ts was not removed, because these files import it: Color.ts, a.ts.',
+      )
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names the file in the error for a file that the folder does not hold, and sends no input',
+    async () => {
+      const r = await rig({ productFiles: imports })
+      expect(errorText(await remove(r, 'gone.ts'))).toBe(
+        'The scripts folder of the product has no helper file gone.ts.',
+      )
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses a name with a path, a name of the wrong suffix, and the code file of a script',
+    async () => {
+      const r = await rig({ productFiles: imports })
+      for (const [folder, file] of [
+        ['scripts', '../rules.ts'],
+        ['scripts', 'rules.js'],
+        ['scripts', 'picture.tsx'],
+      ] as const) {
+        expect(errorText(await remove(r, file, folder))).toMatch(
+          /^The file name ".*" is not correct\. A helper file name/,
+        )
+      }
+      expect(errorText(await remove(r, 'Color.ts'))).toBe(
+        'The file Color.ts is the code file of the script Color, so the helper file was not removed.',
+      )
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses a name that differs only in case from a file of the folder',
+    async () => {
+      const r = await rig({ productFiles: imports })
+      expect(errorText(await remove(r, 'Rules.ts'))).toBe(
+        'The name Rules.ts differs only in case from the helper file rules.ts. Use the name rules.ts, or a different name.',
+      )
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses a folder that is only read, and a target with no product',
+    async () => {
+      const r = await rig({
+        folders: { workbench: { views: WB_VIEWS, scripts: WB_SCRIPTS, readOnly: ['views', 'scripts'] } },
+      })
+      expect(
+        errorText(await removeHelper(r.context, { target: 'workbench', folder: 'views', file: 'picture.tsx' })),
+      ).toBe(
+        'The views folder of the workbench is only read (the views of the installed workbench), so the helper file picture.tsx was not removed.',
+      )
+      const none = await rig({ noProduct: true })
+      expect(errorText(await remove(none, 'rules.ts'))).toBe('The workbench has no product.')
+      expect(r.hub.record()).toEqual([])
+      expect(none.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  describe('at the hold before the input', () => {
+    const held = async (isOpen: () => boolean, during: (r: Awaited<ReturnType<typeof rig>>) => Promise<void>) => {
+      let reached: () => void = () => undefined
+      const holding = new Promise<void>((resolve) => {
+        reached = resolve
+      })
+      let release: () => void = () => undefined
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const r = await rig({
+        isOpen,
+        productFiles: { 'scripts/rules.ts': OVERLAPS },
+        holdBeforeSubmit: async () => {
+          reached()
+          await released
+        },
+      })
+      const call = remove(r, 'rules.ts')
+      await within(holding, HOLD_LIMIT_MS)
+      await during(r)
+      release()
+      return { r, result: await call }
+    }
+
+    it(
+      'refuses the removal when a person saves the helper file, and keeps the text of the person',
+      async () => {
+        const { r, result } = await held(
+          () => true,
+          async (rigged) => {
+            const person = rigged.hub.attach({ id: 'person', kind: 'input' })
+            const accepted = await person.submit(
+              codeInputs('product-code').setFiles({ 'scripts/rules.ts': '// by hand\n' }),
+            )
+            expect(accepted.ok).toBe(true)
+          },
+        )
+        expect(errorText(result)).toBe(
+          'The helper file rules.ts changed while the check ran, so it was not removed. Read it again, and keep each hand edit.',
         )
         expect(wishInputs(r)).toEqual([])
         expect(r.productCode()['scripts/rules.ts']).toBe('// by hand\n')

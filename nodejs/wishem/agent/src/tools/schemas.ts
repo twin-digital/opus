@@ -49,6 +49,10 @@ export const writeHelperSchema = readHelperSchema.extend({
 
 export type WriteHelperArgs = z.infer<typeof writeHelperSchema>
 
+export const removeHelperSchema = readHelperSchema
+
+export type RemoveHelperArgs = z.infer<typeof removeHelperSchema>
+
 const sidecarSchema = z
   .object({
     componentType: z.string().describe('The ID of the component type of the code.'),
