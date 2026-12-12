@@ -1,4 +1,4 @@
-import { normalizeMediaType } from '@thrashplay/wishem-core'
+import { audioMediaTypeOf, normalizeMediaType } from '@thrashplay/wishem-core'
 import type { ByteEntry } from '@thrashplay/wishem-core'
 import { imageSize } from 'image-size'
 import { SVG } from 'image-size/types/svg'
@@ -36,8 +36,8 @@ const withSize = (mediaType: string, size: number, width: unknown, height: unkno
   isPositiveInteger(width) && isPositiveInteger(height) ? { mediaType, size, width, height } : { mediaType, size }
 
 /**
- * Finds the entry of bytes. A media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes.
- * Other bytes get the media type of the writer, then of the extension, then `application/octet-stream`.
+ * Finds the entry of bytes. A media type of a PNG, JPEG, GIF, WebP, or SVG image, or of an OGG, MP3, or WAV file, comes
+ * only from the bytes. Other bytes get the media type of the writer, then of the extension, then `application/octet-stream`.
  */
 export const describeBytes = (data: Uint8Array, hint: { mediaType?: string; extension?: string } = {}): ByteEntry => {
   const size = data.length
@@ -49,6 +49,11 @@ export const describeBytes = (data: Uint8Array, hint: { mediaType?: string; exte
     }
   } catch {
     // the bytes are not an image that the library reads
+  }
+
+  const audio = audioMediaTypeOf(data.subarray(0, 12))
+  if (audio !== undefined) {
+    return { mediaType: audio, size }
   }
 
   try {

@@ -6,6 +6,8 @@ import type { Problem } from '@thrashplay/wishem-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createByteStore } from './byte-store.js'
+import { contentHash } from './content-hash.js'
+import { makeMp3, makeOgg, makeWav } from './test/audio.js'
 import { RING, RING2, RING2_HASH, RING_HASH } from './test/bytes.js'
 
 const renames = vi.hoisted(() => [] as { from: string; to: string }[])
@@ -76,6 +78,15 @@ describe('the hidden store', () => {
     expect(writes).toEqual([])
     expect(renames).toEqual([])
     expect((await stat(path.join(blobs(), RING_HASH))).mtimeMs).toBe(before.mtimeMs)
+  })
+
+  it('keeps the bytes of an OGG file, an MP3 file, and a WAV file under their hashes', async () => {
+    const store = open()
+    for (const data of [await makeOgg(), await makeMp3(), makeWav()]) {
+      const hash = await store.write(data)
+      expect(hash).toBe(contentHash(data))
+      expect(await store.read(hash)).toEqual(data)
+    }
   })
 
   it('tells whether the store has a hash', async () => {

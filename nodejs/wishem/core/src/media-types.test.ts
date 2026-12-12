@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { acceptsMediaType, coversMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
+import {
+  acceptsMediaType,
+  AUDIO_MEDIA_TYPES,
+  audioMediaTypeOf,
+  coversMediaType,
+  isBytesHash,
+  isMediaTypePattern,
+} from './media-types.js'
 
 const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
@@ -141,5 +148,65 @@ describe('coversMediaType', () => {
 
   it('covers nothing with an empty list', () => {
     expect(coversMediaType([], 'image/png')).toBe(false)
+  })
+})
+
+const ascii = (text: string) => Array.from(text, (char) => char.charCodeAt(0))
+const head = (...bytes: number[]) => Uint8Array.from(bytes)
+const riff = (kind: string) => head(...ascii('RIFF'), 1, 2, 3, 4, ...ascii(kind))
+
+describe('AUDIO_MEDIA_TYPES', () => {
+  it('lists the three audio media types', () => {
+    expect(AUDIO_MEDIA_TYPES).toEqual(['audio/ogg', 'audio/mpeg', 'audio/wav'])
+  })
+})
+
+describe('audioMediaTypeOf', () => {
+  it('gives audio/ogg for OggS', () => {
+    expect(audioMediaTypeOf(head(...ascii('OggS'), 0, 2))).toBe('audio/ogg')
+  })
+
+  it('gives audio/wav for RIFF, 4 bytes, and WAVE', () => {
+    expect(audioMediaTypeOf(riff('WAVE'))).toBe('audio/wav')
+  })
+
+  it('gives audio/mpeg for ID3', () => {
+    expect(audioMediaTypeOf(head(...ascii('ID3'), 4, 0))).toBe('audio/mpeg')
+  })
+
+  it.each([
+    [0xfb, 'MPEG 1 layer III'],
+    [0xf3, 'MPEG 2 layer III'],
+    [0xe3, 'MPEG 2.5 layer III'],
+    [0xfa, 'MPEG 1 layer III with the protection bit'],
+  ])('gives audio/mpeg for FF %s (%s)', (second) => {
+    expect(audioMediaTypeOf(head(0xff, second, 0x90, 0x00))).toBe('audio/mpeg')
+  })
+
+  it.each([
+    ['RIFF, 4 bytes, and AVI ', riff('AVI ')],
+    ['FF FE (layer I)', head(0xff, 0xfe)],
+    ['FF EA (the reserved version 01)', head(0xff, 0xea)],
+    ['Ogg', head(...ascii('Ogg'))],
+    ['FF F9 (layer 00)', head(0xff, 0xf9)],
+    ['FF 7B (no frame sync)', head(0xff, 0x7b)],
+    ['ID', head(...ascii('ID'))],
+    ['RIFF and WAVE at byte 4', head(...ascii('RIFFWAVE'), 0, 0, 0, 0)],
+    ['a short RIFF', head(...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WAV'))],
+    ['FF alone', head(0xff)],
+  ])('gives undefined for %s', (_name, bytes) => {
+    expect(audioMediaTypeOf(bytes)).toBeUndefined()
+  })
+
+  it('gives undefined for the head of a JPEG', () => {
+    expect(audioMediaTypeOf(head(0xff, 0xd8, 0xff, 0xe0, 0, 0x10, ...ascii('JFIF')))).toBeUndefined()
+  })
+
+  it('gives undefined for an empty head', () => {
+    expect(audioMediaTypeOf(new Uint8Array())).toBeUndefined()
+  })
+
+  it('reads only the first 12 bytes', () => {
+    expect(audioMediaTypeOf(head(...ascii('OggS'), ...new Array<number>(100).fill(7)))).toBe('audio/ogg')
   })
 })

@@ -213,6 +213,8 @@ An entry has the keys `mediaType` (`<type>/<subtype>` in lowercase with no param
 
 `normalizeMediaType(text)` removes each parameter, removes the spaces at the two ends, and changes the text to lowercase. It gives `undefined` when the result is not `<type>/<subtype>`. Each writer of an entry normalizes the media type before the `add` input.
 
+`audioMediaTypeOf(head)` gives the audio media type of the first bytes of a file (12 bytes are enough), or `undefined`. `AUDIO_MEDIA_TYPES` is `['audio/ogg', 'audio/mpeg', 'audio/wav']`, and `AudioMediaType` is its member type. The signatures: `audio/ogg` for `OggS` at byte 0; `audio/wav` for `RIFF` at byte 0 and `WAVE` at byte 8; `audio/mpeg` for `ID3` at byte 0, or for byte 0 `FF` and byte 1 with the bits `111vv01p`, where `vv` is not `01` (an MPEG frame of layer III). A JPEG head (`FF D8`) gives `undefined`.
+
 `bytesProblems(model, index, indexId, before?)` gives the problems of each `bytes` value and of each item image of the entities and the assets whose hash has no entry in `index`, or whose media type the field does not accept. An item image accepts only `image/*`. The path of an item problem ends with the index of the item and `image`. An item image that an item of `before`, the part before the input, holds gives no problem for a missing entry.
 
 `modelHashes(model)` gives a `ModelHash` for each `bytes` value and for each item image, in the order of the owners (entities, then assets), the components, the fields, and the items. A `ModelHash` has `list`, `ownerIndex`, `ownerId`, `componentIndex`, `componentId`, `fieldId`, `fieldLabel`, `typeLabel`, and `hash`. An item image also has `item`, the index of the item.

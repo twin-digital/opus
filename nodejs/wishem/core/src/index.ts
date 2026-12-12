@@ -31,7 +31,15 @@ export {
 export type { ComponentTarget, ReferenceCheck, ReferenceScope, RequirementResult, ScopeModel } from './references.js'
 export { isEqual } from './equality.js'
 export { assetComponent, enabledComponents } from './enabled.js'
-export { acceptsMediaType, coversMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
+export {
+  acceptsMediaType,
+  AUDIO_MEDIA_TYPES,
+  audioMediaTypeOf,
+  coversMediaType,
+  isBytesHash,
+  isMediaTypePattern,
+} from './media-types.js'
+export type { AudioMediaType } from './media-types.js'
 export { byteIndexInputs, bytesProblems, createByteIndex, modelHashes, normalizeMediaType } from './byte-index.js'
 export type {
   AddBytesPayload,

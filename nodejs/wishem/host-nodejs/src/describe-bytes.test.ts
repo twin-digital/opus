@@ -3,6 +3,7 @@ import { SVG } from 'image-size/types/svg'
 import { describe, expect, it } from 'vitest'
 
 import { contentHash } from './content-hash.js'
+import { makeMp3, makeOgg, makeWav } from './test/audio.js'
 import { describeBytes } from './describe-bytes.js'
 import {
   BMP_WIDTH_0,
@@ -151,5 +152,53 @@ describe('describeBytes of other bytes', () => {
 
   it('prefers the media type of the writer over the extension', () => {
     expect(describeBytes(text('hello'), { mediaType: 'audio/flac', extension: '.ogg' }).mediaType).toBe('audio/flac')
+  })
+})
+
+describe('describeBytes of audio bytes', () => {
+  it.each([
+    ['OggS', 'audio/ogg'],
+    ['ID3', 'audio/mpeg'],
+  ])('gives the entry of %s with no width and no height', (start, mediaType) => {
+    expect(describeBytes(text(`${start}hello`))).toEqual({ mediaType, size: start.length + 5 })
+  })
+
+  it('gives audio/mpeg for an MPEG frame of layer III', () => {
+    expect(describeBytes(Uint8Array.from([0xff, 0xfb, 0x90, 0x00]))).toEqual({ mediaType: 'audio/mpeg', size: 4 })
+  })
+
+  it('gives audio/wav for RIFF, 4 bytes, and WAVE', () => {
+    expect(describeBytes(text('RIFF....WAVE'))).toEqual({ mediaType: 'audio/wav', size: 12 })
+  })
+
+  it('gives the type of each real file and its size', async () => {
+    const files = { 'audio/ogg': await makeOgg(), 'audio/mpeg': await makeMp3(), 'audio/wav': makeWav() }
+    for (const [mediaType, data] of Object.entries(files)) {
+      expect(describeBytes(data)).toEqual({ mediaType, size: data.length })
+    }
+  })
+
+  it('takes the type of the bytes before the media type of the writer', () => {
+    expect(describeBytes(makeWav(), { mediaType: 'audio/ogg' })).toMatchObject({ mediaType: 'audio/wav' })
+  })
+
+  it('takes the type of the bytes before the extension', async () => {
+    expect(describeBytes(await makeOgg(), { extension: '.wav' })).toMatchObject({ mediaType: 'audio/ogg' })
+  })
+
+  it.each([
+    ['RIFF....AVI ', 'application/octet-stream'],
+    ['Ogg', 'application/octet-stream'],
+  ])('does not give an audio type from the bytes of %s', (start, mediaType) => {
+    expect(describeBytes(text(start)).mediaType).toBe(mediaType)
+  })
+
+  it('does not give an audio type for FF FE and FF EA', () => {
+    expect(describeBytes(Uint8Array.from([0xff, 0xfe])).mediaType).toBe('application/octet-stream')
+    expect(describeBytes(Uint8Array.from([0xff, 0xea])).mediaType).toBe('application/octet-stream')
+  })
+
+  it('keeps the extension for bytes that are almost a signature', () => {
+    expect(describeBytes(text('Ogg'), { extension: '.ogg' }).mediaType).toBe('audio/ogg')
   })
 })

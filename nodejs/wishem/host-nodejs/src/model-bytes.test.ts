@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 import { readModelBytes } from './model-bytes.js'
+import { makeOgg } from './test/audio.js'
 import { gif, RING, RING2, RING2_HASH, RING_HASH } from './test/bytes.js'
 import { cid, comp } from './test/components.js'
 
@@ -546,6 +547,16 @@ describe('readModelBytes', () => {
     )
 
     expect(result.entries[contentHash(data)]).toEqual({ mediaType: 'audio/wav', size: 5 })
+  })
+
+  it('describes the bytes of assets/theme.wav with OGG bytes as audio/ogg', async () => {
+    const data = await makeOgg()
+    await put('assets/theme.wav', data)
+    await writeMap([mapEntry(A1, 'assets/theme.wav')])
+
+    const result = await readModelBytes(folder, modelOf([[A1, contentHash(data)]]))
+
+    expect(result.entries[contentHash(data)]).toEqual({ mediaType: 'audio/ogg', size: data.length })
   })
 
   it('works for a model with no bytes value and no assets folder', async () => {
