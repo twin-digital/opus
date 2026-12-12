@@ -660,7 +660,9 @@ const lockText = (sections) =>
       return [
         `${key}:`,
         '',
-        ...Object.entries(value).flatMap(([entry, body]) => [`  ${entry}:`, ...body.map((line) => `    ${line}`), '']),
+        ...Object.entries(value).flatMap(([entry, body]) =>
+          body === '{}' ? [`  ${entry}: {}`, ''] : [`  ${entry}:`, ...body.map((line) => `    ${line}`), ''],
+        ),
       ]
     }),
   ].join('\n')
@@ -727,6 +729,24 @@ test('lockScope: a changed entry of packages or snapshots selects all packages',
     assert.equal(found.all, true)
     assert.match(found.reason, /entry x@1\.0\.0 of /)
   }
+})
+
+test('lockScope: an added entry that is written as {} adds nothing and hides no change', () => {
+  const body = ['resolution: {integrity: sha512-a}']
+  const found = scopeOf(
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') }, snapshots: { 'old@1.0.0': body } }),
+    lockText({ importers: { 'nodejs/g/a': dep('x', '2.0.0') }, snapshots: { 'old@1.0.0': body, 'x@1.0.0': '{}' } }),
+  )
+  assert.deepEqual(found.names, ['@t/a'])
+})
+
+test('lockScope: a changed entry with a quoted key names the key without quotes', () => {
+  const found = scopeOf(
+    lockText({ snapshots: { "'@s/x@1.0.0'": ['resolution: {integrity: sha512-a}'] } }),
+    lockText({ snapshots: { "'@s/x@1.0.0'": ['resolution: {integrity: sha512-b}'] } }),
+  )
+  assert.equal(found.all, true)
+  assert.match(found.reason, /entry @s\/x@1\.0\.0 of snapshots changed/)
 })
 
 test('lockScope: a changed catalogs section selects all packages and names catalogs', () => {

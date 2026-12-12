@@ -45,7 +45,7 @@ Alternative: a YAML parser from the workspace. Rejected, because the flow script
 
 ### D2: The seam in classify
 
-`needFor` passes `commit` to `classify`. In `classify`, the file `pnpm-lock.yaml` goes to `lockScope` before the branch of a file that no package owns. Its names go into `direct`, its `all` sets `all`, and its reason goes into `reasons`. `classify` puts the reason of `pnpm-lock.yaml`, and each reason that selects all packages, before the other reasons. The line `CHECK scope` of `scopeLine` shows only the first 3 reasons, so the lock file reason is always shown. `withDependents` of `classify` adds the dependents of the current workspace. Because `verify` calls the same `needFor` with the commit of the receipt, the scope of `verify` is the same.
+`needFor` passes `commit` to `classify`. In `classify`, the file `pnpm-lock.yaml` goes to `lockScope` before the branch of a file that no package owns. Its names go into `direct`, its `all` sets `all`, and its reason goes into `reasons`. `classify` puts the reason of `pnpm-lock.yaml` before the other reasons. The line `CHECK scope` of `scopeLine` shows only the first 3 reasons, so the lock file reason is always shown. `withDependents` of `classify` adds the dependents of the current workspace. Because `verify` calls the same `needFor` with the commit of the receipt, the scope of `verify` is the same.
 
 ### D3: The flow text
 

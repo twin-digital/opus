@@ -394,10 +394,14 @@ const parseLock = (text) => {
       sections.set(key, section)
       if (!ENTRY_SECTIONS.has(key)) section.lines.push(line)
     } else if (section) {
-      if (/^ {2}\S/.test(line) && line.trimEnd().endsWith(':') && ENTRY_SECTIONS.has([...sections.keys()].at(-1))) {
+      if (
+        /^ {2}\S/.test(line) &&
+        /:( \{\})?$/.test(line.trimEnd()) &&
+        ENTRY_SECTIONS.has([...sections.keys()].at(-1))
+      ) {
         const key = line
           .trim()
-          .slice(0, -1)
+          .replace(/:( \{\})?$/, '')
           .replaceAll(/^['"]|['"]$/g, '')
         entry = []
         section.entries.set(key, entry)
