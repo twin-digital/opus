@@ -12,6 +12,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
+import { connect, startFixture } from './test-support.js'
+import { newWishId } from './wish-id.js'
 import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
@@ -1457,5 +1459,48 @@ describe('the requirement name of a label with a space', () => {
     const section = body.slice(at).split(/\n## /, 2)[0] ?? ''
     expect(section).toContain("ref('room')?.tileSize")
     expect(section).toContain('needs no script and no sidecar')
+  })
+})
+
+describe('a workbench image of putImage and the held fault of a tool result', () => {
+  it('has in the section `The tool putImage` of assets that a workbench image goes into the product', () => {
+    const section = sectionOf(text('assets'), 'The tool putImage')
+    expect(section).toContain(
+      'With the target `workbench`, `putImage` also keeps the bytes in the byte storage of the product.',
+    )
+    expect(section).toContain('Thus a script of the workbench can write the hash into a product asset.')
+  })
+
+  it('gives in script-api the key fault of a tool result, the reload, Resume, and the reply', () => {
+    const section = sectionOf(text('script-api'), 'A fault')
+    for (const sentence of [
+      'A tool result whose key `fault` is not `null` means that a script is stopped.',
+      'A reload of the script does not clear the fault.',
+      'Only the designer clears the fault, with the button Resume.',
+      'Name the fault and the button Resume in your reply.',
+    ]) {
+      expect(section).toContain(sentence)
+    }
+  })
+
+  it('has the sentences of putImage and reply in the descriptions of the tools', async () => {
+    const fixture = await startFixture()
+    try {
+      const connection = await connect(fixture.server.openSession(newWishId()))
+      try {
+        const { tools } = await connection.client.listTools()
+        const description = (name: string) => tools.find((tool) => tool.name === name)?.description ?? ''
+        expect(description('putImage')).toContain(
+          'With the target workbench, the bytes also go into the byte storage of the product, so a workbench script can write the hash into a product asset.',
+        )
+        expect(description('reply')).toContain(
+          'When the result holds `fault`, a script is stopped: correct the script if the wish caused it, call `reply` again, and name the fault and the button Resume in the text.',
+        )
+      } finally {
+        await connection.close()
+      }
+    } finally {
+      await fixture.stop()
+    }
   })
 })

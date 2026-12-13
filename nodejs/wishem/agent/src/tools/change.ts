@@ -30,6 +30,30 @@ const notePaths = (
   }
 }
 
+/**
+ * A fault that the part `update` holds.
+ */
+export interface HeldFault {
+  readonly script: string
+  readonly event: string
+  readonly entity: string
+  readonly component: string
+  readonly message: string
+  readonly seq: number
+}
+
+/**
+ * The fault that the part `update` of the hub holds, or `undefined`.
+ */
+export const heldFault = (port: ToolContext['port']): HeldFault | undefined => {
+  const { fault } = (port.read().update ?? {}) as { fault?: HeldFault | null }
+  if (fault === undefined || fault === null) {
+    return undefined
+  }
+  const { script, event, entity, component, message, seq } = fault
+  return { script, event, entity, component, message, seq }
+}
+
 export interface SubmitOptions {
   /**
    * Runs after the hold and the check of the session, before the input. An error result sends no input.
@@ -72,9 +96,16 @@ export const submit = async (
       notePaths(context.session, partId, files, before ?? {})
     }
     const lines = (await warnings?.()) ?? []
+    const fault = heldFault(context.port)
     return {
       ok: true,
-      value: { ok: true, seq: result.seq, ...extra, ...(lines.length === 0 ? {} : { warnings: lines }) },
+      value: {
+        ok: true,
+        seq: result.seq,
+        ...extra,
+        ...(lines.length === 0 ? {} : { warnings: lines }),
+        ...(fault === undefined ? {} : { fault }),
+      },
     }
   }
   switch (result.reason) {

@@ -11,6 +11,7 @@ export default {
       return undefined
     }
     console.log(`target image before: ${context.ref('target')?.image ?? 'no value'}`)
-    return { through: { target: { image: prompt === undefined ? undefined : IMAGES[prompt] } } }
+    const image = prompt?.startsWith('sha256-') ? prompt : IMAGES[prompt ?? '']
+    return { through: { target: { image } } }
   },
 } satisfies Handlers

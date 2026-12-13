@@ -283,7 +283,7 @@ const TOOLS = [
   defineTool({
     name: 'putImage',
     description:
-      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField.',
+      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField. With the target workbench, the bytes also go into the byte storage of the product, so a workbench script can write the hash into a product asset.',
     schema: putImageSchema,
     run: putImage,
     idempotent: true,
@@ -389,7 +389,7 @@ const TOOLS = [
   defineTool({
     name: 'reply',
     description:
-      'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project.',
+      'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project. When the result holds `fault`, a script is stopped: correct the script if the wish caused it, call `reply` again, and name the fault and the button Resume in the text.',
     schema: replySchema,
     run: reply,
     readOnly: true,

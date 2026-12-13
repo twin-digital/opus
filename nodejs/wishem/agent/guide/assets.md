@@ -39,6 +39,8 @@ The import of the workbench accepts only PNG files. No tool reads a file of the 
 
 `putImage` keeps an image in the byte storage of the target and gives its hash. It changes no model. Use the hash as the value of a `bytes` field.
 
+With the target `workbench`, `putImage` also keeps the bytes in the byte storage of the product. Thus a script of the workbench can write the hash into a product asset.
+
 Give exactly one of two forms.
 
 - `pixels` is `{ palette, rows, scale? }`. It gives a PNG.
