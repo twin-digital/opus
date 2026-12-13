@@ -35,7 +35,7 @@ For each picture of `make`, the handler SHALL put new bytes with `bytes.put`, or
 
 ### Requirement: A run replaces the output or adds to it
 
-A run with the event value `add` `true` SHALL write `output` as the old output and then the new pictures of the run. Each other run of a stage with no `each` SHALL give `make` the full input and SHALL replace `output`. Each successful run SHALL write `taken` with its full input.
+A run of a stage with no `each` and the event value `add` `true` SHALL write `output` as the old output and then the new pictures of the run. Each other run of a stage with no `each` SHALL give `make` the full input and SHALL replace `output`. Each successful run SHALL write `taken` with its full input, less each hash of `failed`.
 
 #### Scenario: One more batch of a source stage
 
@@ -44,7 +44,7 @@ A run with the event value `add` `true` SHALL write `output` as the old output a
 
 ### Requirement: A stage that works on each picture gets only the new pictures
 
-A run of a stage whose sidecar has `each` `true` SHALL add when the settings part of `made` is the settings part of its mark and `input` holds each picture of `taken`. `make` SHALL then get only the pictures of `input` that `taken` does not hold, with `add` `true`, and `output` SHALL be the old output and then the new pictures. Each other run of the stage SHALL replace.
+A run of a stage whose sidecar has `each` `true` SHALL add when the settings part of `made` is the settings part of its mark and `input` holds each picture of `taken`. `make` SHALL then get only the pictures of `input` that `taken` does not hold, with `add` `true`, and `output` SHALL be the old output and then the new pictures. Each other run of the stage SHALL replace. The event value `add` SHALL NOT change a run of a stage with `each`.
 
 #### Scenario: A filter gets only the new pictures
 
@@ -53,7 +53,7 @@ A run of a stage whose sidecar has `each` `true` SHALL add when the settings par
 
 #### Scenario: A changed setting of a filter
 
-- **WHEN** a setting of the stage with `each` changes, and the stage runs
+- **WHEN** a setting of the stage with `each` changes, and the stage runs, also with `add` `true`
 - **THEN** `make` gets each picture of the input, and `output` holds only the pictures of this run
 
 #### Scenario: A picture that leaves the input
@@ -96,7 +96,7 @@ For each item of `dropped` of the result of `make`, with the hash of an input pi
 
 ### Requirement: The outcomes of make
 
-The handler SHALL accept a result of `make` with no picture, and a result with a part of the pictures and a problem. A note of `PIPELINE_NOTES` and an error of `make` SHALL fail the run with no write.
+The handler SHALL accept a result of `make` with no picture, and a result with a part of the pictures and a problem. A note of `PIPELINE_NOTES` and an error of `make` SHALL fail the run with no write. A hash of `failed` that is not in the request `input` SHALL fail the run with `The picture <hash> is not a picture of this stage.` and no write.
 
 #### Scenario: No picture
 
@@ -107,6 +107,11 @@ The handler SHALL accept a result of `make` with no picture, and a result with a
 
 - **WHEN** `make` gives one picture and `problem` `1 of 2 pictures was made: The service answered 500.`
 - **THEN** the task is `idle`, `output` has one item, and the field `problem` holds the text
+
+#### Scenario: A filter retries the pictures that failed
+
+- **WHEN** a stage with `each` gets the pictures a and b, and `make` passes a, gives `failed` [b] and a problem
+- **THEN** `taken` holds only a, and the next run gives `make` only b, with `add` `true`, and `output` keeps a
 
 #### Scenario: A reserved note
 

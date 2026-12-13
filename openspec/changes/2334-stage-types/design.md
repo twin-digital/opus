@@ -67,7 +67,7 @@ A write of a stage script reloads the scripts, and the part `code` gets the side
 
 ### D7. The guide
 
-- New topic `stage-types`: when a wish needs a stage type; the two tool calls; `stage()` with the request and the context; the standard fields and the reserved notes; automatic and manual; a stage that costs money; a stage that works on each picture alone (`each`), and a filter that gives the reason of a dropped picture in the note `dropped` of a picture that it keeps out of its output; a view of a stage type; a derived stage type; and the complete example `Flip`.
+- New topic `stage-types`: when a wish needs a stage type; the two tool calls; `stage()` with the request and the context; the standard fields and the reserved notes; automatic and manual; a stage that costs money; a stage that works on each picture alone (`each`), and a filter that gives the reason of a dropped picture in the note `dropped` of a picture that it keeps out of its output; the outcome key `failed`, next to `dropped`, for the input pictures that the run did not handle; a view of a stage type; a derived stage type; and the complete example `Flip`.
 - The system prompt: a wish for a step, a filter, or a stage of an image makes a stage type of the topic `stage-types`, and the agent does not use the topics `generators` and `image-filters` for an image asset.
 
 ## Interfaces

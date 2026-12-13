@@ -93,7 +93,7 @@ The mark of a stage has two parts with `/` between them: the mark of its setting
 1. Gives `make` the request: `input`, `settings`, `values` (the values of the event), `runs`, and `run`. Each picture of `runs` has its label. `readPipeline` gives the labels of each list to a view.
 2. Puts each picture that `make` gives as bytes (`bytes.put`). A picture can also be the hash of a picture that the stage got.
 3. Gives a new item to each hash that `runs` does not hold, with the notes of `make` and the notes `run` and `number`. A hash that `runs` holds keeps its item and its label. The run clears the note `dropped` of a held item that it puts into `output`, and sets it on a held item that it drops.
-4. Returns the writes: `output` (the items of this run, in order, each hash one time, at its first place, after the old output for a run that adds, see D14), `runs`, `run`, `made`, `taken`, `problem` (cleared with no problem), `spent` (when `make` gives a price), `write` (settings and state that `make` gives), and `through`.
+4. Returns the writes: `output` (the items of this run, in order, each hash one time, at its first place, after the old output for a run that adds, see D14), `runs`, `run`, `made`, `taken` (the full input, less `failed`), `problem` (cleared with no problem), `spent` (when `make` gives a price), `write` (settings and state that `make` gives), and `through`.
 
 The handler reads the prop names and the key `stage` of the sidecar from `context.sidecar`. `runTask` of `@thrashplay/wishem-update` sets it from the loaded script. A run with no `context.sidecar.stage` fails with `The script has no key stage in its sidecar.` and writes nothing. The handler computes `made` with the prop names and `state` of the sidecar, and applies the rule `each` of D14.
 
@@ -103,10 +103,10 @@ A stage script has no handler for `changed`. Only the event `run` starts a run.
 
 The owner added this rule on 2026-12-13 for filtered generation ("generate until"). A run **replaces** or **adds**:
 
-- A run with the event value `add: true` adds: `output` is the old output and then the new pictures of the run. A source stage, such as `Generate`, thus makes one more batch.
-- A run of a stage whose sidecar has `each: true` adds when the settings part of `made` is the settings part of its mark and each picture of `taken` is still in `input`. `make` then gets only the pictures of `input` that `taken` does not hold, and `request.add` is `true`. `output` is the old output and then the new pictures.
+- A run of a stage with no `each` and the event value `add: true` adds: `output` is the old output and then the new pictures of the run. A source stage, such as `Generate`, thus makes one more batch.
+- A run of a stage whose sidecar has `each: true` adds when the settings part of `made` is the settings part of its mark and each picture of `taken` is still in `input`. `make` then gets only the pictures of `input` that `taken` does not hold, and `request.add` is `true`. `output` is the old output and then the new pictures. The event value `add` does not change a run of a stage with `each`.
 - Each other run replaces: `make` gets the full input, and `output` is the pictures of the run.
-- Each successful run writes `taken` with its full input.
+- Each successful run writes `taken` with its full input, less each hash of `failed`.
 
 A filter gives each picture that it drops in `dropped` of its result, with a reason. The run keeps such a picture in `runs` with the note `dropped`, so a view can show why it did not pass.
 
@@ -246,6 +246,8 @@ export interface StageOutcome<S, R extends object = ScriptRefs> {
   readonly pictures: readonly MadePicture[]
   /** Input pictures that the stage keeps out of its output, each with the reason. */
   readonly dropped?: readonly { readonly image: string; readonly reason: string }[]
+  /** Input pictures that this run did not handle. The next run gives them to `make` again. */
+  readonly failed?: readonly string[]
   readonly problem?: string
   /** The price of this run in US dollars. */
   readonly spent?: number
