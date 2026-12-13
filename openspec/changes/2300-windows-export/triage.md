@@ -27,3 +27,8 @@ T4-M3 | M | no test that close waits for export | deferred | follow-up, in the m
 T4-M4 | M | export can start during a stop | deferred | follow-up, in the minor log
 T4-M5 | M | no Reads arrow to product build | deferred | follow-up, in the minor log
 T4-M6 | M | component view omits export runner | deferred | follow-up, in the minor log
+T5-C1 | C | project-export is in no CI UI part | escalated | ci.yaml needs owner permission, stop for the lead
+T5-I1 | I | UI_MAP has no project-export entry | escalated | depends on the T5-C1 ruling, in flow-scripts
+T5-I2 | I | design step 3.3 broken.ts cannot fail | escalated | a design change, needs a ruling
+T5-M1 | M | yauzl pinned a third time | deferred | follow-up, in the minor log
+T5-M2 | M | some guide spec waits lack a limit | deferred | follow-up, in the minor log
