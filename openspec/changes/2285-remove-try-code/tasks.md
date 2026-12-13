@@ -13,7 +13,7 @@ Interfaces: produces `removeScriptSchema`, `removeViewSchema`, `RemoveCodeArgs`,
 - [x] 1.3 Add to `remove-code.test.ts` the scenarios "The change list shows a removal" and "Undo of the wish" with `startAgentFixture` and `createScriptedAdapter`; show the failing run
 - [x] 1.4 Implement `remove-code.ts` (D2, D4), the schemas, and the registration in `mcp.ts` after `editView` with `destructive: true` and the descriptions of D6; verify the tests of 1.2 and 1.3 and the tool-list test of `tool-server.test.ts` pass, with `removeScript` and `removeView` after `editView`
 - [x] 1.5 Write the section "The remove tools" of `agent/README.md` (arguments, result, each refusal text, the importer rule, the undo), and name `removeScript` and `removeView` with the tools that send one `set-files` input in `docs/architecture/README.md`; verify that each README names both tools
-- [x] 1.6 Add the changesets `2285-01-remove-code-tools.md` (agent minor) and `2285-04-dependents.md` (workbench-app patch, workbench-archive patch), and verify steps 1 and 2 of the test guide pass
+- [x] 1.6 Add the changesets `2285-01-remove-code-tools.md` (agent minor) and `2285-04-dependents.md` (workbench-app, workbench-archive, designer-driver, docs-check, three-renderers: patch), and verify steps 1 and 2 of the test guide pass
 
 ## Task 2: A try file is no change of its target for reply
 
