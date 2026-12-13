@@ -39,6 +39,6 @@ None.
 - `@thrashplay/wishem-host-nodejs` (private): `src/asset-files.ts` (the file table), `src/model-bytes.ts` (the start), `src/model-folder-storage.ts` (the scan of the watch), and their tests.
 - `nodejs/wishem/docs`: `concepts.md`, `glossary.md`, `architecture/README.md`, `architecture/render.mjs` and the two SVG files of the entity diagram, `designer-guide.md`. Also `command/README.md` and `agent/guide/assets.md`.
 - `@thrashplay/wishem-workbench-app` (private): the UI guide test `tests/import-files.guide.spec.ts` expects one shared file after two imports. The test changes to one file for each import. No source file of the package changes.
-- Bug #2272 concerns `readModelBytes` (the requirement "A file that changed while no construct ran is a new version"). This change does not fix it. D2 and D3 keep the path of a changed file (its hash differs from `state.json`) as the file of its entry. The change that lands second rebases on the start code of the first.
+- Bug #2272 (closed) concerns `readModelBytes`. Its fix is on main. D2 and D3 keep the path of a changed file (its hash differs from `state.json`) as the file of its entry.
 - No public API changes. No new package and no new dependency.
 - A project folder with shared files gets one file for each value at its first write job. No file of a value is lost.

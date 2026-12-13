@@ -32,8 +32,9 @@ The hidden store (`.wishem/blobs/`) and the byte files (`bytes/`) keep one file 
 
 Pass 1, a value with a path in `valuePaths` (from the map, the restores, or the last commit):
 
+0. When the path exists in `assets/` but the file table does not hold it, the value goes to pass 2.
 1. When an earlier value of this plan already took that path, the value goes to pass 2 (an old map with one path in two entries: the first entry in model order keeps the path).
-2. Else the value keeps the stem of the path (rule c). The extension is `extensionOf(mediaTypeOf(hash))`. When the extension is the same, the path is the old path. When it differs, the path is `assets/<stem><new extension>`, or the next free `-2`, `-3` path when another file or value holds it (`uniquePath`). The old path is then named by no entry, so rule d removes it.
+2. Else the value keeps the stem of the path (rule c). The extension is `extensionOf(mediaTypeOf(hash))`. When the extension is the same, the path is the old path. When the media type is `application/octet-stream` and the file holds the hash of the value, the path stays. When it differs, the path is `assets/<stem><new extension>`, or the next free `-2`, `-3` path when another file or value holds it (`uniquePath`). The old path is then named by no entry, so rule d removes it.
 
 Pass 2, a value with no usable path, in model order:
 
@@ -41,7 +42,7 @@ Pass 2, a value with no usable path, in model order:
 2. Else the first file of the file table (`files`) with the hash of the value that no value of this plan took (pass 1 runs first, so it took each kept path) (rule f: the first value in model order takes the file with its hash, each other value takes another unused file with the hash).
 3. Else a new path by `assetFileName` with the name of `put` for the hash (`names`), else the stem of an old path of the value, and the `taken` set (rule b).
 
-`taken` is the union of the paths of `files`, `existing`, and the paths that this plan gave. A path is given to one value only.
+`taken` is the union of the paths of `files`, `existing`, `valuePaths`, and the paths that this plan gave. A path is given to one value only.
 
 Results:
 
@@ -59,6 +60,8 @@ In `readModelBytes`:
 - The search by hash keeps each file of a hash, in name order (`Map<hash, path[]>`), not only the first.
 - A value with no entry takes, by `findFile`, the first file with its hash that no other value claimed in this read. When no such file exists and a claimed file has the hash, the value gets no file here: the plan gives it a new file by rule b, with the bytes from the hidden store (`keepFiles` of `start-construct.ts` writes the bytes of each claimed file to the hidden store).
 - `findFile` claims a file for one value only. A file that an entry of the map names is never claimed for a different value.
+- An entry whose path an earlier value in model order holds is no entry of its value.
+- `readModelBytes` returns `held`: for each value, the file of its entry, the moved file, the file that `findFile` claimed, or the path of a restore.
 
 ### D3: A missing entry file
 
@@ -72,7 +75,7 @@ The search by hash of D2 does the step 1 search. It already leaves out the paths
 
 ### D4: A save changes only the values of its file
 
-In `scan`, the holders of a save of `file` are the values `v` with `table.pathOf(v.asset, v.component, v.field) === file`. `submitSave` then sends one `set-field` for each holder (rule e). After the change of D1, a file has at most one holder. The check `missing` for a file that does not exist uses the same test: a value whose entry names the file.
+In `scan`, the holders of a save of `file` are the values `v` with `table.pathOf(v.asset, v.component, v.field) === file`. `submitSave` then sends one `set-field` for each holder (rule e). After the change of D1, a file has at most one holder. The check `missing` for a file that does not exist uses the same test: a value whose entry names the file. Before the first commit, `pathOf` gives the paths of `held`, so a value that the start found by its hash follows its file from the first scan.
 
 ### D5: The docs and the entity diagram
 
@@ -100,7 +103,7 @@ export interface AssetPlan {
 }
 ```
 
-No other signature changes. `FileTable`, `PlanOptions`, `FileTableStart`, and `ModelBytes` keep their shapes.
+No other signature changes. `FileTable` and `PlanOptions` keep their shapes. `FileTableStart` gets `held?: readonly AssetFileEntry[]`: the file that each value holds at the start. `pathOf` gives these paths until the first commit, and then the paths of the committed entries. `ModelBytes` gets `held: AssetFileEntry[]`: the file that each `bytes` value of an asset holds, in model order, also a missing file that a restore writes.
 
 ## Data Model
 
@@ -132,9 +135,12 @@ Modified: the cardinality at `FieldValue` is exactly one (it was one or more).
 
 ## Package Impact
 
-| Package                          | Published | Bump  | Why                                                               |
-| -------------------------------- | --------- | ----- | ----------------------------------------------------------------- |
-| `@thrashplay/wishem-host-nodejs` | private   | minor | One asset file for each value; the start and the watch follow it. |
+| Package                                                  | Published | Bump  | Why                                                               |
+| -------------------------------------------------------- | --------- | ----- | ----------------------------------------------------------------- |
+| `@thrashplay/wishem-host-nodejs`                         | private   | minor | One asset file for each value; the start and the watch follow it. |
+| `@thrashplay/wishem-host-nodejs`                         | private   | patch | A save of an asset file changes only the values of that file.     |
+| Each dependent package of `host-nodejs`                  | private   | patch | The package uses the changed storage subsystem.                   |
+| `@thrashplay/wishem-agent`, `@thrashplay/wishem-command` | private   | patch | The agent guide and the README of the command state the rules.    |
 
 `nodejs/wishem/docs` is not a package of a changeset. No dependent package changes its behavior through an API.
 
