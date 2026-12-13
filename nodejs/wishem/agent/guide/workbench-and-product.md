@@ -35,6 +35,28 @@ Each target has its own model, its own folder of views, and its own folder of sc
 
 The IDs of one target are not the IDs of the other. Never use an ID of the workbench with the target `product`.
 
+## The files of the project
+
+Two tools read the files of the project folder. Neither tool has the argument `target`.
+
+- `listProjectFiles` lists the files and the folders of the project folder, or of one folder of it, with the size of each file.
+- `readProjectFile` reads the current text of one text file of the project folder, from the disk.
+
+When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file.
+
+The two tools write nothing. They refuse:
+
+- a path outside the project folder, and a link that leads out of it
+- a file that can hold a secret
+- a file that git ignores
+- a file that is not UTF-8 text, and a file that is too large
+
+Read each part of the model with the tool for that part:
+
+- Read the model with `query`, not from its files.
+- Read a script with `readScript` and a view with `readView`.
+- `readProjectFile` is not the tool for code of the model. Use it for a data file of the project, or for a file that the designer edits by hand.
+
 ## What a change does
 
 A change is live. The store checks the model after the change. A change that makes the model not correct fails, and the result lists the problems. The change is not in the record.

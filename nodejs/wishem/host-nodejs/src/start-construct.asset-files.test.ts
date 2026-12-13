@@ -241,15 +241,20 @@ describe('startConstruct publishes the paths of the asset files', () => {
       expect(state).toContain(A1)
     })
 
-    it('gets a new path for the asset that cannot keep a shared file', async () => {
-      await makeModel(product, [
-        [A1, RING_HASH],
-        [A2, RING_HASH],
-      ])
+    it('keeps the path of each of two equal files for a new version of one', async () => {
+      await makeModel(
+        product,
+        [
+          [A1, RING_HASH],
+          [A2, RING_HASH],
+        ],
+        [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-2.png')],
+      )
       await put(product, 'assets/ring.png', RING)
+      await put(product, 'assets/ring-2.png', RING)
       const started = await start()
       await firstWrite()
-      expect(part(started)).toEqual({ [A1]: ['assets/ring.png'], [A2]: ['assets/ring.png'] })
+      expect(part(started)).toEqual({ [A1]: ['assets/ring.png'], [A2]: ['assets/ring-2.png'] })
 
       await putBytes(started, RING2)
       await sender(started).submit(
@@ -258,7 +263,43 @@ describe('startConstruct publishes the paths of the asset files', () => {
       await written('assets/ring-2.png')
 
       expect(part(started)).toEqual({ [A1]: ['assets/ring.png'], [A2]: ['assets/ring-2.png'] })
-      expect(sets(started)).toHaveLength(1)
+    })
+
+    it('lists two paths for one asset with the same hash in two fields', async () => {
+      const CT_PAIR = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+      const FLD_TWO = 'fld_4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80'
+      const pairType = {
+        id: CT_PAIR,
+        label: 'Pair',
+        fields: [
+          { id: FLD_BYTES, label: 'one', type: 'bytes', accept: ['image/*'] },
+          { id: FLD_TWO, label: 'two', type: 'bytes', accept: ['image/*'] },
+        ],
+      }
+      await put(product, `definitions/${CT_PAIR}.json`, JSON.stringify(pairType))
+      await put(
+        product,
+        'state.json',
+        JSON.stringify({
+          entities: [],
+          assets: [
+            {
+              id: A1,
+              enabled: true,
+              components: [comp(A1, CT_PAIR, { [FLD_BYTES]: RING_HASH, [FLD_TWO]: RING_HASH })],
+            },
+          ],
+        }),
+      )
+      await put(product, 'assets/ring.png', RING)
+      const started = await start()
+      await firstWrite()
+      await until(() => (part(started) as Record<string, unknown>)[A1] !== undefined, 'the paths of the asset')
+
+      const paths = (part(started) as Record<string, string[]>)[A1]
+      expect(paths).toHaveLength(2)
+      expect(paths[0]).toBe('assets/ring.png')
+      expect(new Set(paths).size).toBe(2)
     })
 
     it('gets no set for a new version that keeps the name', async () => {

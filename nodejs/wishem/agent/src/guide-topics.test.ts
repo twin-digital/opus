@@ -373,6 +373,35 @@ describe('workbench-and-product', () => {
     expect(body).toContain('A view of the installed workbench cannot be written.')
   })
 
+  it('has the section `The files of the project` with the two tools and the rule', () => {
+    const body = text('workbench-and-product')
+    expect(body).toContain('## The files of the project')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`listProjectFiles`')
+    expect(section).toContain('`readProjectFile`')
+    expect(section).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content.',
+    )
+  })
+
+  it('says that the project file tools write nothing and which files they refuse', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('write nothing')
+    expect(section).toContain('a path outside the project folder')
+    expect(section).toContain('a file that can hold a secret')
+    expect(section).toContain('a file that git ignores')
+  })
+
+  it('says which tool reads which file, and to read the model with `query`', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`readScript`')
+    expect(section).toContain('`readView`')
+    expect(section).toContain('`query`')
+    expect(section).toContain('not the tool for code of the model')
+  })
+
   it('says to call reply after the last change and again after a later change', () => {
     const body = text('workbench-and-product')
     expect(body).toMatch(/Call `reply` after your last change/)

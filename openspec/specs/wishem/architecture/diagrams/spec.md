@@ -139,8 +139,8 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 #### Scenario: An asset file holds the current bytes of a value
 
-- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and values with the same hash share one file
-- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties a file to each value, and that the start compares the hash of its bytes with the value in `state.json`
+- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and each such value has its own file, also when two values have the same hash
+- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "exactly one" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties each value to its own file, that two values with the same hash have two files with equal bytes, and that the start compares the hash of its bytes with the value in `state.json`
 
 #### Scenario: A field value names a component
 
