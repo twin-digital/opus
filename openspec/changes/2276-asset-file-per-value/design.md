@@ -144,9 +144,9 @@ The expected results are the results after the change. Each step uses the root o
 
 1. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/model-folder-storage.assets.test.ts -t "copies the picture"`. Result: the test passes. After the copy of the hash of asset A to asset B, `assets/` holds the file of A with its old bytes and the file of B with its old name and the bytes of A, and no `-2` file.
 2. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/model-folder-storage.assets.test.ts -t "two imports"`. Result: the test passes, and `assets/` holds `iron-ring.png` and `iron-ring-2.png` with equal bytes.
-3. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/model-folder-storage.watch-assets.test.ts -t "one of two equal files"`. Result: the test passes, and the record holds one `product/set-field`, for the value of the saved file only.
+3. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/model-folder-storage.watch-assets.test.ts -t "of two equal files"`. Result: the test passes, and the scan of the saved file sends one `bytes/add` and one `store/set-field`, for the value of the saved file only.
 4. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "two values with the same hash"`. Result: the test passes. A project with no map, two values of `H1`, and one file gets a second file with the bytes of `H1` after the first write job.
-5. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "two asset files with the same bytes"`. Result: the test passes, and `ring.png` and `ring-copy.png` both stay.
+5. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.bytes.test.ts -t "two files with the same bytes"`. Result: the test passes, and `ring.png` and `ring-copy.png` both stay.
 
 6. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui tests/import-files.guide.spec.ts`. Result: the test passes. After round 1, `assets/` holds `button-<STAMP>.png`. After round 2, it holds `button-<STAMP>.png` and `button-<STAMP>-2.png`.
 
