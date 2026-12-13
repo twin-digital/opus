@@ -233,7 +233,7 @@ export const UI_MAP = [
   {
     package: APP,
     name: 'pixel-view',
-    sources: [`${APP_FIXTURES}/pixel-view/`],
+    sources: [SAMPLE, `${APP_FIXTURES}/asset-list/`, `${APP_FIXTURES}/pixel-view/`],
     specs: ['tests/pixel-view.guide.spec.ts'],
   },
   {
