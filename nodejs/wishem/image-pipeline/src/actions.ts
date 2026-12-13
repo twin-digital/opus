@@ -6,6 +6,7 @@ import {
   TASKS_STOP,
   type Component,
   type Entity,
+  type FieldType,
   type FieldValue,
   type FieldWrite,
   type Id,
@@ -143,6 +144,17 @@ const atStage = (
   }
   const component = found.entity.components.find(({ id }) => id === view.component) as Component
   return plan({ ...found, view, component, isResult: found.stages.indexOf(view) === found.resultAt })
+}
+
+/**
+ * The hashes of a setting value. A value of a wrong shape gives none, and the store refuses its write.
+ */
+const hashesOf = (type: FieldType, value: FieldValue | null): string[] => {
+  const images: readonly unknown[] =
+    type === 'bytes' ? [value]
+    : type === 'image-list' ? itemsOf(value ?? undefined).map((item) => (item as ImageItem | null)?.image)
+    : []
+  return images.filter((image) => typeof image === 'string')
 }
 
 const componentIndex = (components: readonly Component[], stage: StageView): number =>
@@ -385,9 +397,7 @@ const setStage: Actions['setStage'] = (state, args) =>
         return refuse(`The stage type ${view.typeLabel} has no setting "${key}".`)
       }
       write(setting.field, value)
-      if (setting.type === 'bytes' && typeof value === 'string') {
-        copy.push(value)
-      }
+      copy.push(...hashesOf(setting.type, value))
     }
     const values = storeInputs().writeFields({ writes })
     const flag =

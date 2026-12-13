@@ -82,7 +82,7 @@ const FLIP_DEFINITION: ComponentTypeDefinition = {
 const GENERATE_DEFINITION: ComponentTypeDefinition = {
   id: GENERATE_TYPE,
   label: 'Generate',
-  fields: [...standard(), field('prompt', 'string')],
+  fields: [...standard(), field('prompt', 'string'), field('references', 'image-list')],
 }
 const OTHER_DEFINITION: ComponentTypeDefinition = { id: OTHER_TYPE, label: 'Note', fields: [field('text', 'string')] }
 
@@ -677,6 +677,29 @@ describe('the actions of the stages: setStage', () => {
 
     expect(actions.setStage(state(), { asset: SHIP, stage: 'File', settings: { file: H2 } }, ids())).toMatchObject({
       copy: [H2],
+    })
+  })
+
+  it('copies each picture of an image-list setting', () => {
+    const { state } = world({ stages: [file(), generate(), result()] })
+    const references = [item(H1), item(H2, 1, 2)]
+
+    expect(
+      actions.setStage(state(), { asset: SHIP, stage: 'Generate', settings: { references } }, ids()),
+    ).toMatchObject({ copy: [H1, H2] })
+  })
+
+  it.each([
+    ['null', null],
+    ['an item with no picture', ['text']],
+    ['an item that is null', [null]],
+  ])('copies nothing for an image-list setting with the value %s', (_, references) => {
+    const { state } = world({ stages: [file(), generate(), result()] })
+    const settings = { references: references as FieldValue | null }
+
+    expect(actions.setStage(state(), { asset: SHIP, stage: 'Generate', settings }, ids())).toMatchObject({
+      ok: true,
+      copy: [],
     })
   })
 
