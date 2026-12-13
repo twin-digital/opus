@@ -452,36 +452,38 @@ The option chosen: (A) the item `Export to Windows` in the menu `Project` of #16
 
 ## The test guide
 
-The results below are the results after the change. Steps 4 to 6 need Windows; the gate runner marks them `person` and the owner does them.
+The results below are the results after the change. The gate runner does steps 1 to 3. Steps 4 to 6 need Windows; they are person steps, and the owner does them.
 
 ### Step 1: the package
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-windows-export test` passes.
+1. `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-windows-export test` passes.
 
 ### Step 2: the command on Linux
 
-1. In a project `my-game` with a React view, run the `wishem build` and `wishem export` commands of "Examples" with `PATH` that has no `zip` and no `unzip`. The output is as in "Examples". The first export downloads 158 514 720 bytes to `~/.cache/wishem/electron/`.
-2. `unzip -l build/my-game-windows.zip` (with the tool, after the export) lists `my-game/my-game.exe` and `my-game/resources/app/build/run.mjs`, and no `electron.exe`.
-3. Run the export again with `--replace`: no download (the cache), and the zip is replaced.
-4. Set `WISHEM_ELECTRON_CACHE=cache`: the line `wishem: WISHEM_ELECTRON_CACHE must be an absolute path`, exit code 1.
+2. Do the four checks:
+   - In a project `my-game` with a React view (`wishem new my-game`, then the folder `product/` of the fixture `workbench-app/tests/fixtures/project-build/my-game`), run the `wishem build` and `wishem export` commands of "Examples" with `PATH` that has no `zip` and no `unzip`. The export commands print the lines of "Examples". The build prints the `wishem: build at` line among its other lines. The first export downloads 158 514 720 bytes to `~/.cache/wishem/electron/`.
+   - `unzip -l build/my-game-windows.zip` (with the tool, after the export) lists `my-game/my-game.exe` and `my-game/resources/app/build/run.mjs`, and no `electron.exe`.
+   - Run the export again with `--replace`: no download (the cache), and the zip is replaced.
+   - Set `WISHEM_ELECTRON_CACHE=cache`: the line `wishem: WISHEM_ELECTRON_CACHE must be an absolute path`, exit code 1.
 
 ### Step 3: the export from the page
 
-1. `wishem workbench --port 5199 --hub-port 5198` in `my-game`. Press `Run`. Open `Project`, select `Export to Windows`. The bar shows `Exporting` with `Building the game`, then `Writing the zip`. `Export to Windows` is disabled. The stage still runs.
-2. The line shows `Exported: build/my-game-windows.zip`. Select `Download`: the browser saves `my-game-windows.zip`. `build/my-game` does not change.
-3. Replace the content of `product/scripts/Roll.ts` (a script with the sidecar `Roll.script.json`) with `throw new Error('broken at load')`, then export again: the alert `The export failed.` with the line `wishem: the product scripts are not correct: Roll.ts: the code file cannot be loaded: broken at load`, and no absolute path.
-4. `pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-export` passes.
+3. Do the four checks:
+   - `wishem workbench --port 5199 --hub-port 5198` in `my-game`. Press `Run`. Open `Project`, select `Export to Windows`. The bar shows `Exporting` with `Building the game`, then `Writing the zip`. `Export to Windows` is disabled. The stage still runs.
+   - The line shows `Exported: build/my-game-windows.zip`. Select `Download`: the browser saves `my-game-windows.zip`. `build/my-game` does not change.
+   - Replace the content of `product/scripts/Roll.ts` (a script with the sidecar `Roll.script.json`) with `throw new Error('broken at load')`, then export again: the alert `The export failed.` with the line `wishem: the product scripts are not correct: Roll.ts: the code file cannot be loaded: broken at load`, and no absolute path.
+   - `pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=project-export` passes.
 
 ### Step 4 (person, Windows): the game
 
-1. Copy the zip of step 3 to Windows 10 or 11 with no Node.js. Extract it. Start `my-game.exe`. SmartScreen can warn ("Windows protected your PC"): select "More info", "Run anyway".
-2. One window `my-game` opens with the page. Press `Start`. The game plays with the same art, sound, and scripts as the stage of the workbench (AC3).
-3. Task Manager: `my-game.exe` processes; its "Details" show `my-game` as the description.
+- Copy the zip of step 3 to Windows 10 or 11 with no Node.js. Extract it. Start `my-game.exe`. SmartScreen can warn ("Windows protected your PC"): select "More info", "Run anyway".
+- One window `my-game` opens with the page. Press `Start`. The game plays with the same art, sound, and scripts as the stage of the workbench (AC3).
+- Task Manager: `my-game.exe` processes; its "Details" show `my-game` as the description.
 
 ### Step 5 (person, Windows): one instance and the close
 
-1. Start `my-game.exe` again: the first window comes to the front, no second window, no port message.
-2. Close the window. In 10 seconds, Task Manager shows no `my-game.exe` process.
+- Start `my-game.exe` again: the first window comes to the front, no second window, no port message.
+- Close the window. In 10 seconds, Task Manager shows no `my-game.exe` process.
 
 ### Step 6 (person, Windows): a fault
 
