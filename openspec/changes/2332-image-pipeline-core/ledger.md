@@ -63,3 +63,4 @@ The scan found no conflict.
   - T5-I2: Node.js does not load a `.ts` file under `node_modules`, so an installed workbench cannot start with `stagesFolder`. Design D7 needs an amendment for step 7.1 or 7.2.
   - T5-I3: with `builtInScripts`, the set digest holds the built-in scripts and `codeDigests` does not. The undo of code by a rewind and the replay of a record stop working when task 7 passes the option. Compare the two in one kind, with a test (a fix of task 5, or a step of task 7).
 - Next: the rulings, then tasks 6 and 7.
+- Sublead 5: rulings R21 to R23 applied to the plan (59c942e63). Task 5 fix round 836fffb8e (R22, R23), re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T5-r22-rereview-review.txt`). Task 5 is complete. R21 is step 6.0 of Task 6.
