@@ -584,7 +584,7 @@ Each removal has `destructiveHint: true`.
 
 `putImage` keeps an image in the byte storage of the target and gives its hash. It has the arguments `target`, `name?`, and exactly one of `pixels` and `svg`. `pixels` is `{ palette, rows, scale? }`: `palette` maps one character to a color, `rows` is a list of strings, and `scale` repeats each pixel (1 to 16). `pixels` gives a PNG. `svg` is SVG text, which the tool checks against an allow list. `name` is the name of the asset file of the first asset that uses the image.
 
-The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. `putImage` sends no input of the wish. After a kept image it calls the option `onImageCall` of `startToolServer` with `{ wish, tool: 'putImage', hash }`. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
+The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. With the target `workbench`, when `bytes` also has a writer for the product, the tool then calls `put` of the product writer with the same data, media type, and name. So a workbench script can write the hash into a product asset. The result gives the hash and the entry of the workbench `put`. `putImage` sends no input of the wish. After a kept image it calls the option `onImageCall` of `startToolServer` with `{ wish, tool: 'putImage', hash }`. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
 
 Error results:
 
@@ -592,6 +592,8 @@ Error results:
 - `The call needs exactly one of the arguments "pixels" and "svg".`
 - A text that names the argument (and for a pixel, its row and column) for an image that is not correct.
 - `The byte storage could not keep the image: <message>` when `put` throws.
+- The error result of the product `put` when that `put` refuses the image or throws. The bytes of the workbench `put` stay.
+- `The byte storages gave different hashes for the same image.` when the two `put` calls give different hashes.
 - `The wish session is closed.` when the session closes before `put`.
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
