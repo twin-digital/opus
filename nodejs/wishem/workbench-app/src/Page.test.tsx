@@ -1242,6 +1242,13 @@ describe('Page', () => {
       expect(selected()).toBe('Mirror')
     })
 
+    it('keeps Game when the view of a tool of the first model shows late in a new session', () => {
+      const { port } = open([mirror], {}, views)
+      draw({ port, input: undefined, views: toolViews })
+      expect(names()).toContain('Mirror')
+      expect(selected()).toBe('Game')
+    })
+
     it.each(['game', 'e_mirror'])('selects a new tool at the load in place of the stored tab %s', (stored) => {
       storeLayout({ tab: stored })
       sessionStorage.setItem(SEEN_TOOLS_KEY, JSON.stringify([...stateIds, 'e_mirror']))
