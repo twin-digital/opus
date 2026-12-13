@@ -317,7 +317,7 @@ The guide has twelve topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
-| `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
+| `assets`                | The assets, the three layers, `putImage`, an example, and the versions.   |
 | `generators`            | The pattern of a generator, and a complete image generator.               |
 | `image-filters`         | A step of a chain of images, `eachImage`, PNG files, and three examples.  |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
@@ -515,21 +515,22 @@ Each change tool has the argument `target`: `workbench` or `product`. The tool c
 
 Each call sends at most one input to the hub, through the port of the wish session. The source of the input is the wish ID. The tool makes each new ID (`ct_`, `fld_`, `e_`, `a_`, `c_`). The caller never gives a new ID.
 
-| Tool                  | Arguments                                                          | Result                                             |
-| --------------------- | ------------------------------------------------------------------ | -------------------------------------------------- |
-| `addComponentType`    | `label`, `fields?`, `index?`                                       | `componentType`, `fields` (the IDs in their order) |
-| `removeComponentType` | `componentType`                                                    | `warnings?`                                        |
-| `addField`            | `componentType`, `label`, `type`, `accept?`, `requires?`, `index?` | `field`                                            |
-| `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
-| `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
-| `removeEntity`        | `entity`                                                           |                                                    |
-| `addComponent`        | `entity?`, `asset?`, `type`, `fields?`, `enabled?`, `index?`       | `component`                                        |
-| `removeComponent`     | `component`                                                        |                                                    |
-| `setField`            | `component`, `field`, `value`                                      |                                                    |
-| `clearField`          | `component`, `field`                                               |                                                    |
-| `setEnabled`          | `id` (`e_`, `a_`, or `c_`), `enabled`                              |                                                    |
-| `addAsset`            | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
-| `removeAsset`         | `asset`, `clear?`                                                  |                                                    |
+| Tool                    | Arguments                                                          | Result                                             |
+| ----------------------- | ------------------------------------------------------------------ | -------------------------------------------------- |
+| `addComponentType`      | `label`, `fields?`, `index?`                                       | `componentType`, `fields` (the IDs in their order) |
+| `removeComponentType`   | `componentType`                                                    | `warnings?`                                        |
+| `addField`              | `componentType`, `label`, `type`, `accept?`, `requires?`, `index?` | `field`                                            |
+| `removeField`           | `componentType`, `field`                                           | `warnings?`                                        |
+| `addEntity`             | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
+| `removeEntity`          | `entity`                                                           |                                                    |
+| `addComponent`          | `entity?`, `asset?`, `type`, `fields?`, `enabled?`, `index?`       | `component`                                        |
+| `removeComponent`       | `component`                                                        |                                                    |
+| `setField`              | `component`, `field`, `value`                                      |                                                    |
+| `clearField`            | `component`, `field`                                               |                                                    |
+| `setEnabled`            | `id` (`e_`, `a_`, or `c_`), `enabled`                              |                                                    |
+| `addAsset`              | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
+| `removeAsset`           | `asset`, `clear?`                                                  |                                                    |
+| `restorePictureVersion` | `asset`, `hash`, `component?`, `field?`                            |                                                    |
 
 A field is `{ label, type, accept?, requires? }`. `type` is one of the ten field types. `accept` is for `bytes` only. `requires` is the ID of a component type for an `asset` field and for an `asset-list` field, and a list of `{ name, type, accept? }` for a `component` field (`accept` of an item is one media type). A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values. The value of an `image-list` field is a list of items `{ image, candidate?, notes }`: `image` is a content hash, `candidate` is the optional ID of an asset of the same model, and `notes` is an object of strings, numbers, and booleans (`{}` is correct).
 
@@ -562,6 +563,23 @@ Error results:
 - `The wish session is closed.` when the session closes before `put`.
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
+
+## The tools of the picture versions
+
+`listPictureVersions` and `restorePictureVersion` read the earlier versions of a `bytes` value of an asset, with `versions` of the `ByteWriter` of the target. Each takes `target`, `asset`, and optional `component` and `field`: give both or neither. With neither, the value is the picture of the asset: the first `bytes` value, in the order of the components and of their fields, in a field that accepts an image.
+
+`listPictureVersions` gives `{ component, field, versions }`, newest first. Each version has `hash`, `at`, `current`, and `mediaType` with `width?` and `height?`, or `missing: true`. It sends no input of the wish and has `readOnlyHint: true`. The read can add byte index entries of versions.
+
+`restorePictureVersion` also takes `hash`. It sends one `<store>/set-field` input of the wish with that hash, so the undo of the wish removes the restore. It has `destructiveHint: false` and `idempotentHint: true`.
+
+Error results, each with no input of the wish:
+
+- `The argument "<name>" is missing: give both "component" and "field", or neither.`
+- `The argument "asset" is not correct: the asset has no picture.`
+- `The <target> has no byte storage.`
+- `hash: This hash is not a version of the picture. Call listPictureVersions.`
+- `This version is the picture now.`
+- `hash: The bytes of this version are missing.`
 
 ## The package tools
 

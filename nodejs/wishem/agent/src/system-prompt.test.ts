@@ -163,6 +163,15 @@ describe('the system prompt', () => {
     )
   })
 
+  it('names the tools of the picture versions with the asset tools, and points to the topic assets', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('listPictureVersions')).toContain('See the topic `assets`.')
+    expect(line('restorePictureVersion')).toContain('See the topic `assets`.')
+    expect(prompt.indexOf('- `listPictureVersions`')).toBeGreaterThan(prompt.indexOf('- `removeAsset`'))
+    expect(prompt.indexOf('- `restorePictureVersion`')).toBeLessThan(prompt.indexOf('- `addPackage`'))
+  })
+
   it('tells the agent to read the topic assets before it makes an asset', async () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })

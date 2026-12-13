@@ -284,6 +284,23 @@ describe('assets: the files of the designer', () => {
   })
 })
 
+describe('assets: the earlier versions of a picture', () => {
+  it('gives the two tools, the local history, and the restore in place of a new picture', () => {
+    const body = text('assets')
+    const at = body.indexOf('## Earlier versions of a picture')
+    expect(at).toBeGreaterThan(-1)
+    const section = body.slice(at).split(/\n## /)[0] ?? ''
+    expect(section).toContain('`listPictureVersions`')
+    expect(section).toContain('`restorePictureVersion`')
+    expect(section).toContain('The workbench keeps the earlier hashes of each `bytes` value of an asset')
+    expect(section).toContain('at most 50 for each value')
+    expect(section).toContain('The history is local to the computer.')
+    expect(section).toContain(
+      'For a wish that asks for an earlier picture, restore the version. Do not make the picture again.',
+    )
+  })
+})
+
 describe('assets field names', () => {
   it('names the real field labels of the sample product', async () => {
     const dir = new URL('../../sample-product/model/definitions/', import.meta.url)

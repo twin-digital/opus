@@ -480,6 +480,7 @@ describe('the assets', () => {
    * A byte writer that has the asset file `assets/hero.png` for the first component of `RING`.
    */
   const named: ByteWriter = {
+    versions: () => Promise.resolve([]),
     put: () => Promise.reject(new Error('no put')),
     fileOf: (asset, component, field) =>
       asset === RING && component === imageComponent('20', HASH).id && field === BYTES_FIELD ?

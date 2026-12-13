@@ -1,6 +1,6 @@
 # Assets
 
-An asset is a thing that an entity uses, such as an image. This topic gives the collection `assets`, the field types, the three layers, the tool `putImage`, and an example of the calls that make an image and use it.
+An asset is a thing that an entity uses, such as an image. This topic gives the collection `assets`, the field types, the three layers, the tool `putImage`, an example of the calls that make an image and use it, and the earlier versions of a picture.
 
 ## The collection and the field types
 
@@ -99,6 +99,17 @@ The calls below show the three tools. A call cannot hold the result of an earlie
   }
 ]
 ```
+
+## Earlier versions of a picture
+
+The workbench keeps the earlier hashes of each `bytes` value of an asset, at most 50 for each value. The history is local to the computer. A copy of the project on a different computer does not have the earlier versions.
+
+- `listPictureVersions` gives the versions of the picture of an asset, newest first. Each version has `hash`, `at`, `current`, and the media type and the size, or `missing: true` when the bytes are gone.
+- `restorePictureVersion` sets the picture to a `hash` of that list. The undo of the wish removes the restore.
+
+The picture of an asset is its first `bytes` value in a field that accepts an image. For a different `bytes` value, give both `component` and `field`.
+
+For a wish that asks for an earlier picture, restore the version. Do not make the picture again.
 
 ## Remove an asset
 

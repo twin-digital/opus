@@ -80,6 +80,8 @@ describe('tools/list', () => {
         'putImage',
         'addAsset',
         'removeAsset',
+        'listPictureVersions',
+        'restorePictureVersion',
         'addPackage',
         'removePackage',
         'playTest',
@@ -106,6 +108,7 @@ describe('tools/list', () => {
           [
             'readInputMap',
             'checkInputMap',
+            'listPictureVersions',
             'playTest',
             'listPlayTests',
             'readPlayTest',
@@ -120,7 +123,7 @@ describe('tools/list', () => {
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          [...writes, 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
+          [...writes, 'setField', 'clearField', 'setEnabled', 'putImage', 'restorePictureVersion'].includes(tool.name),
         )
       }
     } finally {
@@ -207,6 +210,7 @@ describe('putImage through the transport', () => {
       bytes: {
         product: {
           fileOf: () => undefined,
+          versions: () => Promise.resolve([]),
           put: (_data, options) => {
             puts.push(options?.name ?? '')
             return Promise.resolve({ ok: true, hash: `sha256-${'0'.repeat(64)}`, entry })

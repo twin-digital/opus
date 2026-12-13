@@ -414,6 +414,10 @@ export interface AgentFixtureOptions {
    */
   productTests?: string
   /**
+   * The byte storage of the tool server, made for the hub of the fixture. Default: none.
+   */
+  bytes?: (hub: Hub) => ToolServerOptions['bytes']
+  /**
    * The options of the tool `playTest`. Default: none.
    */
   playTest?: PlayTestOptions
@@ -457,6 +461,7 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
   const server = await startToolServer({
     hub,
     folders,
+    ...(options.bytes === undefined ? {} : { bytes: options.bytes(hub) }),
     ...(options.playTest === undefined ? {} : { playTest: options.playTest }),
   })
   const logs: string[] = []

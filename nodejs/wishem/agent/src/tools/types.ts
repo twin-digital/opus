@@ -49,6 +49,29 @@ export type PutBytesResult =
   { ok: true; hash: string; entry: ByteEntry } | { ok: false; reason: string; problems: readonly InputProblem[] }
 
 /**
+ * One version of a `bytes` value of an asset.
+ */
+export interface PictureVersion {
+  hash: string
+  /**
+   * The ISO 8601 time of the last change to this hash.
+   */
+  at: string
+  /**
+   * Whether the value has this hash now.
+   */
+  current: boolean
+  /**
+   * The byte index entry. Absent with `missing`.
+   */
+  entry?: ByteEntry
+  /**
+   * The version has no byte index entry, so no tool can restore it.
+   */
+  missing?: true
+}
+
+/**
  * Keeps bytes in the byte storage of a target and gives their hash.
  * `StoredBytes` of `host-nodejs` meets this type.
  */
@@ -58,6 +81,11 @@ export interface ByteWriter {
    * The asset file of a `bytes` value of an asset, or `undefined` when the value has none.
    */
   fileOf(asset: string, component: string, field: string): string | undefined
+  /**
+   * The versions of a `bytes` value of an asset, newest first. Adds the missing byte index entry of each version with
+   * bytes.
+   */
+  versions(asset: string, component: string, field: string): Promise<PictureVersion[]>
 }
 
 /**

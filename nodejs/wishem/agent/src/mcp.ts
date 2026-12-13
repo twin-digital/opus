@@ -26,7 +26,9 @@ import {
   clearFieldSchema,
   guideSchema,
   keepPlayTestSchema,
+  listPictureVersionsSchema,
   listPlayTestsSchema,
+  restorePictureVersionSchema,
   playTestSchema,
   readPlayTestSchema,
   removePlayTestSchema,
@@ -59,6 +61,7 @@ import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
 import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests } from './tools/kept-play-tests.js'
+import { listPictureVersions, restorePictureVersion } from './tools/picture-versions.js'
 import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
@@ -282,6 +285,22 @@ const TOOLS = [
     schema: removeAssetSchema,
     run: removeAsset,
     destructive: true,
+  }),
+  defineTool({
+    name: 'listPictureVersions',
+    description:
+      'Lists the versions of the picture of an asset, newest first: the hash, the time, current, and the media type and the size, or missing when the bytes are gone. Give component and field for a different bytes value of the asset, or neither. Changes no value of the model.',
+    schema: listPictureVersionsSchema,
+    run: listPictureVersions,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'restorePictureVersion',
+    description:
+      'Sets the picture of an asset to an earlier version. Give the asset and a hash that listPictureVersions gave. Give the same component and field as in that call, or neither. It refuses the current hash, a hash that is not in the list, and a version with missing bytes. The undo of the wish removes the restore.',
+    schema: restorePictureVersionSchema,
+    run: restorePictureVersion,
+    idempotent: true,
   }),
   defineTool({
     name: 'addPackage',

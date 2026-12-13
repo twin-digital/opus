@@ -257,6 +257,21 @@ export const removeAssetSchema = z.object({
 
 export type RemoveAssetArgs = z.infer<typeof removeAssetSchema>
 
+export const listPictureVersionsSchema = z.object({
+  target: targetSchema,
+  asset: idSchema('the asset'),
+  component: idSchema('the component').optional(),
+  field: idSchema('the field').optional(),
+})
+
+export type ListPictureVersionsArgs = z.infer<typeof listPictureVersionsSchema>
+
+export const restorePictureVersionSchema = listPictureVersionsSchema.extend({
+  hash: z.string().describe('A hash that listPictureVersions gave for the same value.'),
+})
+
+export type RestorePictureVersionArgs = z.infer<typeof restorePictureVersionSchema>
+
 export const removeEntitySchema = z.object({ target: targetSchema, entity: idSchema('the entity') })
 
 export type RemoveEntityArgs = z.infer<typeof removeEntitySchema>
