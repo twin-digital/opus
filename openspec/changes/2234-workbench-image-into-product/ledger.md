@@ -16,3 +16,4 @@
 
 - Task 1: complete (commits 5b2f321a5..de79b331f, review clean, 2 Minor deferred).
 - Note: the T1 reviewer got exit code 124 from `heavy.mjs` (full agent suite before a build of dependencies) and continued, against R-004.
+- Task 2: complete (commits 5604bba85..8c80e9b86, review clean, 2 Minor deferred).
