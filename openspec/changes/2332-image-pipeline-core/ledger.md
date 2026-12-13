@@ -31,3 +31,5 @@ The scan found no conflict.
 - Task review: 0 Critical, 1 Important, 4 Minor (`.superpowers/T1-review.txt`, `triage.md`). No fix round.
 - STOP (plan gap, lead rules), T1-I1: a run of an `each` stage with a `problem` writes `taken` with the full input, so the next run does not retry the failed pictures and clears `problem`. No stage of #2332 has `each`. T1-M1 is a second conflict of the `each` rules (`add: true` after a changed setting).
 - Next: after the ruling, fix T1-I1 and re-review it, then Task 2.
+- Sublead 2: rulings R14 and R15 applied (941535e12), fix 10c1b21e7, re-review 0 Critical, 0 Important, 1 Minor (`.superpowers/T1-rereview-review.txt`). Task 1 is complete.
+- Outside this change (#2333): design.md:51 shows no run button for an automatic `each` stage with `failed` pictures and a problem.
