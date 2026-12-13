@@ -1193,6 +1193,23 @@ describe('view-api: the keys of the player', () => {
   })
 })
 
+describe('view-api: the tab of a workbench tool', () => {
+  it('gives the tab of a tool, its Name field, the other entities, the scroll, and the hidden panel', () => {
+    const section = sectionOf(text('view-api'), 'The tab of a workbench tool')
+    for (const sentence of [
+      'The page shows each top-level entity of the workbench that draws a view in its own tab.',
+      'A tool is one top-level entity.',
+      'Give the entity of a tool a `Name` field with the name of the tool.',
+      'Put the other entities of the tool under that entity through `reference` fields and `reference-list` fields of its view.',
+      'The panel of a tool can be as tall as it needs, because its tab scrolls.',
+      'While its tab is not selected, a panel is hidden, and a view that measures itself gets 0 pixels.',
+      'The entity of the app bar has no tab.',
+    ]) {
+      expect(section, sentence).toContain(sentence)
+    }
+  })
+})
+
 const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
 
 describe('image-filters', () => {

@@ -9,6 +9,8 @@ The package is private. React is a peer dependency. The package uses `@thrashpla
 ## What the package does
 
 - `Renderer` gets a port, a table of views, and an optional input port `input`. It reads the parts `store` and `tasks` of the joined state, and it draws one picture for each enabled component that has a view. The order is the order of the entities, and for one entity the order of its components. Two components of one type in one entity get two pictures. Each picture uses the view and the prop map of the component type, and the field values of its own component.
+- With the prop `entities` (a list of entity IDs), `Renderer` draws at the top level only the entities of the list that it draws with no list, in the order of the entities of the part `store`. A held entity draws in the picture of its holder. A list with only a held entity draws nothing. With no prop, `Renderer` draws each top-level entity.
+- `drawnEntities(views, model)` gives the IDs of the top-level entities that `Renderer` draws with no `entities`: each entity that is not held and has at least one enabled component with a view, in the order of the entities.
 - `Renderer` draws nothing for a component with `enabled: false`, and nothing for each component of an entity with `enabled: false`. A held entity with `enabled: false` is drawn nowhere. A holder holds its entities also when the holder is disabled, so a disabled holder does not move its held entities to the top level.
 - `Renderer` calls only `read` and `subscribe` of `port`. It calls `submit` of `input` only when a view calls its tools. It sends no input when it draws. It attaches no subsystem. It does not close a port.
 - `Renderer` draws again only when the part `store` or the part `tasks` is a different object, and at each frame while a smooth value moves.
@@ -78,7 +80,7 @@ const ListView = ({ first }: Props) => <section>{first}</section>
 
 An entity is held when a `reference` field or a `reference-list` field of a component of a different entity names it, and the component type of that component has a view. The renderer draws a held entity only in the picture of its holder, and not at the top level. An entity with two holders is drawn in the place of each holder. A reference or list in a component type that has no view holds nothing. The `wishem` of a held view sends its inputs for the held entity.
 
-A cycle of references draws each entity one time on its path. When a reference or an item of a list names an entity that is already on the path from the top level, the renderer draws nothing for it. An entity that names itself is a cycle. `holdWarnings` gives one `reference-cycle` warning for each such reference, and `Renderer` writes it to the console with the other warnings. The renderer writes the warnings again only when the set of warnings changes.
+A cycle of references draws each entity one time on its path. When a reference or an item of a list names an entity that is already on the path from the top level, the renderer draws nothing for it. An entity that names itself is a cycle. `holdWarnings` gives one `reference-cycle` warning for each such reference, and `Renderer` writes it to the console with the other warnings. The renderer writes the warnings again only when the set of warnings changes. The renderers of one port write one set of warnings one time, also a renderer that mounts later.
 
 ## The prop wishem
 

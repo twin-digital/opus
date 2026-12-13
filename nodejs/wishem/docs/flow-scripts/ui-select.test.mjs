@@ -139,6 +139,11 @@ test('the pixel view specs run for each folder that their server reads', () => {
     )
 })
 
+test('the tool tab specs run for the React renderer', () => {
+  const { sources } = UI_MAP.find(({ name }) => name === 'tool-tabs')
+  assert.ok(sources.some((source) => source.endsWith('renderer-react/')))
+})
+
 test('a source in a package with no test:ui selects through the map', () => {
   assert.equal(select(['pk/lib/src/link.ts']).get(LIB), undefined)
   assert.deepEqual(select(['pk/lib/src/link.ts']).get(APP), ['tests/b.spec.ts'])

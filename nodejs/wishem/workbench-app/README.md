@@ -106,7 +106,7 @@ When the reference is not valid (no target, or a target that lacks a field of th
 
 #### The callout of a fault
 
-While the part `update` of the workbench link holds a fault, the page shows a callout (`ScriptFault` in `src/tools/ScriptFault.tsx`) between the pictures of the views and the main area. It uses the catalog `Callout` (variant `danger`, title `Script error`), has the role `alert`, and goes when the part holds no fault. It shows the line `faultLine(fault, update)` of `src/tools/script-fault.ts` (for a fault with `reference`, also at `start`, the second sentence is `Select a different component, or repair the target, then press Resume.`), the name of the component (for example `AppBar C_5D1F8A3E`), and the button `Resume`. The button sends `update/resume` and shows its loading state until the outcome. When the hub refuses the input, the callout stays and a line under the button shows the first problem. For a fault of the script process (the script `workbench scripts`), the callout says `The workbench scripts stopped: <message>` and has no button.
+While the part `update` of the workbench link holds a fault, the page shows a callout (`ScriptFault` in `src/tools/ScriptFault.tsx`) between the app bar line and the main area. It uses the catalog `Callout` (variant `danger`, title `Script error`), has the role `alert`, and goes when the part holds no fault. It shows the line `faultLine(fault, update)` of `src/tools/script-fault.ts` (for a fault with `reference`, also at `start`, the second sentence is `Select a different component, or repair the target, then press Resume.`), the name of the component (for example `AppBar C_5D1F8A3E`), and the button `Resume`. The button sends `update/resume` and shows its loading state until the outcome. When the hub refuses the input, the callout stays and a line under the button shows the first problem. For a fault of the script process (the script `workbench scripts`), the callout says `The workbench scripts stopped: <message>` and has no button.
 
 #### The button Reset title
 
@@ -210,7 +210,7 @@ A client that sends bytes but no `product/add-asset` leaves the blob in `.wishem
 
 ### Run controls and stage
 
-With a part `constructs`, the page shows the run area: an `aside` named `Run` with the run controls and the stage. From 1200 pixels of width, the run area is at the right of the product panel. Below 1200 pixels, it is above the product panel.
+With a part `constructs`, the page shows the run area: an `aside` named `Run` with the run controls and the stage. From 1200 pixels of width, the run area is at the right of the left column. Below 1200 pixels, it is above the left column.
 
 The run controls control the product construct `play`. The toolbar `Product controls` has these buttons:
 
@@ -564,7 +564,7 @@ The file `src/outcome-text.ts` makes the text of the reason:
 
 ## The product panel
 
-With the part `product` in the joined state of the link, the page shows the product panel below the pictures of the views. Without that part, the page shows the zero state. `ProductTool` in `src/tools/` reads the part with `usePart` and gives it to `ProductPanel` of the catalog. It also reads the parts `asset-files` and `product-asset-files` with `usePart` and `readAssetFilesPart`, and gives them to `ProductPanel` as `files` (a part for each store ID). A part that is missing or not valid gives no path. With no prop `files`, no asset has a path. The tool is not a view. The `Renderer` still reads only the part `store`.
+With the part `product` in the joined state of the link, the page shows the product panel in the tab `Game`. Without that part, the page shows the zero state. `ProductTool` in `src/tools/` reads the part with `usePart` and gives it to `ProductPanel` of the catalog. It also reads the parts `asset-files` and `product-asset-files` with `usePart` and `readAssetFilesPart`, and gives them to `ProductPanel` as `files` (a part for each store ID). A part that is missing or not valid gives no path. With no prop `files`, no asset has a path. The tool is not a view. The `Renderer` still reads only the part `store`.
 
 - The select `Model` is above the list, in the column of the list. Its options are `Game` (the first value, also after a reload) and `Workbench (tools)`. With `Game`, the panel shows the part `product` and sends `product/<operation>` inputs. With `Workbench (tools)`, the panel shows a warning callout (`WorkbenchModelCallout`) at its top, shows the part `store`, and sends `store/<operation>` inputs, where `<operation>` is `set-field`, `clear-field`, `add-reference`, `remove-reference`, `set-entity-enabled`, `set-component-enabled`, `add-entity`, `add-component`, `remove-entity`, `remove-component`, or `set-asset-enabled`. A change of the select clears the selection. With `Workbench (tools)`, the panel shows no script fault. The select is state of the page. `ProductTool` reads the parts `product` and `store`, and holds the value of the select. `ProductPanel` gets the model of the panel (`model`), the models that a `component` field can name (`scope`, with the name of the store of each), and the select (`source`, `onSource`).
 
@@ -634,7 +634,7 @@ The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product
 
 ## The undo of the last change
 
-`ChangeUndoTool` (`src/tools/ChangeUndoTool.tsx`) is the tool of the bar `Changes`. `Page` draws it after `ScriptFault`, below the views and above the main area. It reads the parts `changes` and `agent` and draws nothing when the port reads no part `changes`. The bar gets the items of `last`. It is disabled with `Not connected.` when the page has no input port, and with `A wish runs.` while an entry of the part `agent` is `running` or `stopping`. The button sends `changes/undo` with the `seq` of `last` (`changesInputs.undo`, imported from `@thrashplay/wishem-agent/changes/change-list`). The bar is busy from the press until the part `changes` shows `undo` with the `seq` of that input and a status other than `pending`. A second press while busy sends no input. A refusal of the input, or `undo.status` `refused` for the own input, shows `Not undone. <problem>`. The `undo` of another page shows nothing. After a done undo, the focus stays on the button when it is enabled, else it goes to the section. The start script runs the runner of the undo (`attachChangeUndo`).
+`ChangeUndoTool` (`src/tools/ChangeUndoTool.tsx`) is the tool of the bar `Changes`. `Page` draws it after `ScriptFault`, below the app bar line and above the main area. It reads the parts `changes` and `agent` and draws nothing when the port reads no part `changes`. The bar gets the items of `last`. It is disabled with `Not connected.` when the page has no input port, and with `A wish runs.` while an entry of the part `agent` is `running` or `stopping`. The button sends `changes/undo` with the `seq` of `last` (`changesInputs.undo`, imported from `@thrashplay/wishem-agent/changes/change-list`). The bar is busy from the press until the part `changes` shows `undo` with the `seq` of that input and a status other than `pending`. A second press while busy sends no input. A refusal of the input, or `undo.status` `refused` for the own input, shows `Not undone. <problem>`. The `undo` of another page shows nothing. After a done undo, the focus stays on the button when it is enabled, else it goes to the section. The start script runs the runner of the undo (`attachChangeUndo`).
 
 ## The undo bar
 
@@ -689,32 +689,49 @@ The test guide of the panel is in `tests/type-panel.guide.spec.ts` (mode `--type
 
 ## The layout of the page
 
+From top to bottom, the page has the app bar line, the callout of a fault, the bar `Changes`, the main area, and the dock. The main area holds the left column and the run area.
+
+### The app bar line and the tabs
+
+`workbenchTabs` (`src/workbench-tabs.ts`) splits the top-level entities that the renderer draws (`drawnEntities`) of the workbench model:
+
+- An entity with a drawn component of a built-in type (today `AppBar`) draws in the app bar line, across the full width. A project view of that type keeps the entity in the line. The line is at most 30 percent of the window height, scrolls by itself, and contains each fixed element of its views. With no such entity, the line takes no room.
+- Each other entity is a tool with one tab. The label of the tab is the value of the field `Name`, else the label of the component type of its first drawn component. The tab panel draws only that entity, with the entities that it holds. The panel is the containing block of the `fixed` and `absolute` elements of its views.
+
+The left column is the tab list `Workbench` (`Tabs` of the toolkit with `fill` and `more`): `Game` (the product panel and the component type panel), one tab for each tool in the order of the entities, `Packages`, and `Settings`. Each panel stays mounted, so a change of tab keeps the selection, the open component type panel, and each typed value. A view that fails shows its error in the panel of its tab. When the tabs do not fit, the menu `More` holds tool tabs. `Game`, `Packages`, `Settings`, and the selected tab stay in the tab list.
+
+From 1200 pixels of width, the tab list stays at the top of the column, and the panel of the selected tab scrolls by itself. Below 1200 pixels, the panel takes its own height and the main area scrolls.
+
+The page shows the stored tab while that tab exists, else `Game`. It keeps a stored tab that did not show in this load of the page. A selected tool tab that goes away gives `Game`.
+
+A new tool selects its tab. The key `wishem.workbench.tools` of the `sessionStorage` holds a JSON array of entity IDs: each entity of the first model that the browser tab read, and each later tool. `src/seen-tools.ts` reads and writes it (`nextSeenTools`). A tool whose ID is not in the list is new, and the page selects the last new tool and stores it as the tab. An ID that leaves the model leaves the list, so a tool that comes back is new.
+
+### The stored layout
+
 The page keeps its layout in one record of the `localStorage` of the browser. The key is `wishem.workbench.layout`. The record is for the address of the workbench (its origin), so two projects at one address share it. `src/layout-store.ts` reads and writes it. `usePageLayout()` in `src/use-page-layout.ts` reads it one time at the first draw and writes the full record after each change that alters its JSON text.
 
-| Field            | Type             | Default                                     |
-| ---------------- | ---------------- | ------------------------------------------- |
-| `version`        | `1`              | `1`                                         |
-| `dockHeight`     | number of pixels | not set: the dock keeps `--dock-max-height` |
-| `dockFolded`     | boolean          | `false`                                     |
-| `panelWidth`     | number of pixels | not set: the run area is 672 pixels wide    |
-| `largerStage`    | boolean          | `false`                                     |
-| `packagesFolded` | boolean          | `false`                                     |
-| `settingsFolded` | boolean          | `false`                                     |
+| Field         | Type             | Default                                     |
+| ------------- | ---------------- | ------------------------------------------- |
+| `version`     | `1`              | `1`                                         |
+| `dockHeight`  | number of pixels | not set: the dock keeps `--dock-max-height` |
+| `dockFolded`  | boolean          | `false`                                     |
+| `panelWidth`  | number of pixels | not set: the run area is 672 pixels wide    |
+| `largerStage` | boolean          | `false`                                     |
+| `tab`         | text             | not set: the tab `Game` shows               |
 
-- `readLayout` never throws. A storage that is not there, a `getItem` that throws, text that is not JSON, a record that is not an object, or a `version` other than 1 gives `DEFAULT_LAYOUT`. A field of the wrong type gives the default of that field. A size is correct when it is a finite number above 0.
+- `readLayout` never throws. A storage that is not there, a `getItem` that throws, text that is not JSON, a record that is not an object, or a `version` other than 1 gives `DEFAULT_LAYOUT`. A field of the wrong type gives the default of that field. A size is correct when it is a finite number above 0. A `tab` is correct when it is a text that is not empty: `game`, `packages`, `settings`, or an entity ID.
 - `writeLayout` never throws. When `setItem` throws, the layout stays in memory and the page shows no error.
 - The page clamps a stored size when it uses it, not when it reads it. The record keeps the stored value, so a larger window gives the value again.
 - The dock height is in the range 256 pixels to `floor(0.7 × window height)` (`clampDockHeight`). The width of the left column is in the range 320 pixels to the width of the main area less 360 pixels (`clampPanelWidth`). When the range is empty, the least value wins.
 - The dock: `Fold dock` writes `dockFolded`. The handle `Dock height` (`Splitter`, horizontal) is above an open dock and is not drawn for a folded dock. ArrowUp and a drag up make the dock higher, ArrowDown and a drag down make it lower (16 pixels a step, 64 with Shift), and a double click or Enter removes `dockHeight`. With no `dockHeight`, the value of the handle is the measured height of the dock (`ResizeObserver`). The page reads the window height on each `resize` event, so a set height stays in the range of the window.
-- The left column (the product panel, `Packages`, and `Settings`): from 1200 pixels of width, the handle `Panel width` (`Splitter`, vertical) is between the left column and the run area, and its value is the width of the left column. ArrowLeft and a drag to the left make the column narrower, ArrowRight and a drag to the right make it wider (16 pixels a step, 64 with Shift), Home gives 320 pixels, End gives the width of the main area less 360 pixels, and a double click or Enter removes `panelWidth`. With no `panelWidth`, the run area is 672 pixels wide and the value of the handle is the width of the main area less 672 less 8 (the handle). With a `panelWidth`, the run area takes the rest of the width. The page measures the main area with a `ResizeObserver` and the `resize` event of the window.
-- `Larger stage` (`LargerStageButton`): from 1200 pixels of width, the run area starts with this toggle button (`aria-pressed`). While it is pressed, the left column has `hidden` (it stays mounted, so the selection and an open component type panel stay), the handle `Panel width` is not drawn, and the run area takes the full width. `largerStage` in the record keeps the state.
+- The left column (the tab list `Workbench` and its panel): from 1200 pixels of width, the handle `Panel width` (`Splitter`, vertical) is between the left column and the run area, and its value is the width of the left column. ArrowLeft and a drag to the left make the column narrower, ArrowRight and a drag to the right make it wider (16 pixels a step, 64 with Shift), Home gives 320 pixels, End gives the width of the main area less 360 pixels, and a double click or Enter removes `panelWidth`. With no `panelWidth`, the run area is 672 pixels wide and the value of the handle is the width of the main area less 672 less 8 (the handle). With a `panelWidth`, the run area takes the rest of the width. The page measures the main area with a `ResizeObserver` and the `resize` event of the window.
+- `Larger stage` (`LargerStageButton`): from 1200 pixels of width, the run area starts with this toggle button (`aria-pressed`). While it is pressed, the left column has `hidden` (it stays mounted, so the selected tab, the selection, and an open component type panel stay), the handle `Panel width` is not drawn, and the run area takes the full width. `largerStage` in the record keeps the state.
 - Below 1200 pixels the page has one column, with no handle `Panel width` and no `Larger stage`. It ignores a stored `panelWidth` and `largerStage`.
-- The folds: `Fold Packages` and `Fold Settings` (and `Open ...`) write `packagesFolded` and `settingsFolded`. `Page` passes `folded` and `onFold` through `PackagesTool` and `SettingsTool` to the panels. A folded panel shows only its header and keeps its state, for example the text of a form.
 - A change with the value `undefined` for `dockHeight` or `panelWidth` removes the field from the layout and the record.
 
 ## The panel Packages
 
-The panel `Packages` shows in the scrolling column of the main area, after the product panel, when the page reads a part `packages`. `PackagesTool` in `src/tools/` reads the parts `packages`, `code`, and `product-code`, and gives them to `PackagesPanel` of the catalog. It keeps the page state: the form, the problem of each field, the send in flight, the outcome line, the open remove check, and the remove in flight. It sends `packages/add`, `packages/remove`, and `packages/install` with `sendInput`. The scripts of a check are the paths `scripts/<file>` of the part `code` (workbench) or `product-code` (product) for which `packageImports` of `@thrashplay/wishem-scripts` gives the name of the package. The check closes when its row goes away.
+The panel `Packages` is the panel of the tab `Packages`. It shows when the page reads a part `packages`. `PackagesTool` in `src/tools/` reads the parts `packages`, `code`, and `product-code`, and gives them to `PackagesPanel` of the catalog. It keeps the page state: the form, the problem of each field, the send in flight, the outcome line, the open remove check, and the remove in flight. It sends `packages/add`, `packages/remove`, and `packages/install` with `sendInput`. The scripts of a check are the paths `scripts/<file>` of the part `code` (workbench) or `product-code` (product) for which `packageImports` of `@thrashplay/wishem-scripts` gives the name of the package. The check closes when its row goes away.
 
 The test guide of the panel is in `tests/packages.guide.spec.ts` (mode `--packages`, with the folders `.e2e-packages-{model,product,scripts,views,project}-<id>/`). The mode `--packages` runs a fake install: it links the packages that the two `package.json` files list, writes `pnpm-lock.yaml`, and fails for the name `missing`. The path `/__packages-hold` makes each next install wait, `/__packages-release` ends the wait, and `/__packages-info` answers the folders and the `force` flag of each install. The server removes its five folders when it stops.
 
@@ -722,7 +739,7 @@ The test guide of the package tools of the agent is in `tests/agent-packages.gui
 
 ## The panel Settings and the row Secrets
 
-The panel `Settings` shows in the scrolling column of the main area, after the panel `Packages`. `SettingsTool` in `src/tools/` reads `useSecrets()` and draws `SettingsPanel` with `SecretList`, `SecretKeyForm`, and `RemoveSecretCheck`. `useSecrets()` is one store of the page: `{ status, file, names, error }` with the status `loading`, `ready`, or `error`. It reads `GET /@wishem/secrets` at the first use, on the `focus` event of the window, and after each `PUT` and `DELETE`. `save(name, value)` and `remove(name)` give `{ ok: true }` or `{ ok: false, error }`. It keeps no value after a request, and no element or attribute of the page holds a value after a save.
+The panel `Settings` is the panel of the tab `Settings`. `SettingsTool` in `src/tools/` reads `useSecrets()` and draws `SettingsPanel` with `SecretList`, `SecretKeyForm`, and `RemoveSecretCheck`. `useSecrets()` is one store of the page: `{ status, file, names, error }` with the status `loading`, `ready`, or `error`. It reads `GET /@wishem/secrets` at the first use, on the `focus` event of the window, and after each `PUT` and `DELETE`. `save(name, value)` and `remove(name)` give `{ ok: true }` or `{ ok: false, error }`. It keeps no value after a request, and no element or attribute of the page holds a value after a save.
 
 `ComponentTypeTool` gives `ComponentTypePanel` the declared names (`scriptStatus` calls `parseSecretNames`), the stored names, and `onSaveKey`. The row `Secrets` shows the badge `Stored` or `Needs a key` for each declared name, and a form for each missing name. While the store loads or gives an error, it shows no badge and no form. The header shows `Needs a key` when a declared name is missing.
 
@@ -924,7 +941,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has thirty-eight projects:
+`playwright.config.ts` has thirty-nine projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench of the server `workbench`.
@@ -967,6 +984,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `code` runs `tests/code.guide.spec.ts` on the same server `--run` (no new server). The test runs `play` and takes a `MARK` through a client of the link. It then edits `Count.ts` and the text of `Count.tsx`, removes the view `ClearColor`, and adds the view `Swatch` with its sidecar for the type that has no view. The page shows each edit. A rewind to the first `MARK` gives the first views and the first code with no reload by the test, and the count does not go back and advances by 1. A rewind forward gives the edited views and code. The test restores the view files in a `finally` block.
 - `order` runs `tests/order-enabled.guide.spec.ts` on the same server `--run`. The tests write a `state.json` with a second `Color` component, and check the order of the pictures of the stage (`data-wishem-component`), a disabled component, a disabled entity, a hand edit of the flag of the entity, a stop and a start of `play`, and a rewind of the workbench before the change of a flag. Each test restores the original `state.json` and stops `play`.
 - `structure` runs `tests/structure.guide.spec.ts` on the same server `--run`. One test follows steps 1 to 8 of the test guide of the change: `Create entity`, `Add component`, a run with a changed count, `Remove` of a component with the check and Escape, a removal that a `reference` field blocks, a removal of each entity, and a rewind of the hub to the number before step 1. The test reads the page and `state.json` at each step. In a `finally`, it rewinds the hub, stops `play`, and writes the original `state.json` again. Run it with `WISHEM_E2E_SERVERS=run pnpm run test:ui --project=structure`.
+- `tool-tabs` runs `tests/tabs.guide.spec.ts` on the server `scripts/e2e-server.ts --tool-tabs` (with the folders `.e2e-tool-tabs-{model,product,scripts,views}-<id>/`, as for `--wish-box`). The workbench model is the base model with `tests/fixtures/tool-tabs/model`: the app bar, `Mirror` (it holds `Preview`), `Tall`, `Float`, `Broken`, a `Generator` with no name, and six small tools. The workbench views are `tests/fixtures/tool-tabs/views` in `.e2e-tool-tabs-wb-views/`. The one wish of `tests/fixtures/tool-tabs/scripts.json` (`make a lens`) adds the workbench entity `Lens` and writes the view `Lens`. The test has step 4 of the test guide of the change `2314-workbench-tabs`. `src/e2e-server.tool-tabs.test.ts` starts the server and runs the wish with no browser.
 
 Each server of `scripts/e2e-server.ts` gives the workbench its own empty folder of views in `.e2e-<mode>-wb-views/`. The server removes the folder and makes it again at each start. So a rewind in a browser test never writes a file of `src/views/`, and no page test shows a rewind of a view of the workbench. The test guide of the code in the state is in `src/start.code.guide.test.ts`, `src/start.code-faults.guide.test.ts`, and `src/start.code-child.guide.test.ts`. They use the folder `.e2e-code-guide/`. The test `src/start.live-values.guide.test.ts` also uses that folder. It runs the wish of the fixture `tests/fixtures/agent/live-values.json` and an undo, and checks that the count of `play` stays.
 

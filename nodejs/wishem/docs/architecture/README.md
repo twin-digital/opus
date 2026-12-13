@@ -214,7 +214,7 @@ A `ByteFile` is a file in `bytes/`, named `<hash><extension>`. Its key `hash` is
 
 The sidecars are source files of `workbench-app`. Each sidecar sits beside the view that it describes. Each sidecar holds a prop map. `src/views/AppBar.view.gen.ts` has the type `Props` of the view, with one member for each entry of the prop map. The `generate` script of `workbench-app` writes it from the definition file and the sidecar. The type check reads it. The page does not.
 
-The `Page` shows the product panel in the space below the pictures when the output port reads a part `product`. In each other case, it shows the zero state (`ZeroState`) of the catalog in that space. The diagram does not show the `Page` module.
+The `Page` shows the product panel in the tab `Game` when the output port reads a part `product`. In each other case, it shows the zero state (`ZeroState`) of the catalog in that tab. The diagram does not show the `Page` module.
 
 The `Page` shows the run area when the output port reads a part `constructs`. The run area has the run controls (`RunTool`) and the stage. `runState` gives the status, the enabled controls, and the readout of the run controls from the construct list and from the part `time` of the stage. The run controls send the inputs of the controls through the input port, and they draw `RunBar` of the catalog. They control the product construct `play`.
 

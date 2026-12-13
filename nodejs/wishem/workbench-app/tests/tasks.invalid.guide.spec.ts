@@ -1,6 +1,6 @@
 /**
  * Step 8 of "The test guide" of the change 951-task-status: a file of facts that is not valid.
- * Limits (see `tasks-support.ts`): the sum of the waits is 136 s; the timeout of the test is 300 s.
+ * Limits (see `tasks-support.ts`): the sum of the waits is 142 s, with the changes of the tab; the timeout of the test is 300 s.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
