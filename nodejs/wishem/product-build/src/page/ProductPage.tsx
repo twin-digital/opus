@@ -43,7 +43,13 @@ const STATUS_TEXT = {
 
 const NO_MAPS: readonly InputMap[] = []
 
-const FAULT_TEXT = 'The game stopped because a script failed. See the terminal of run.mjs.'
+/**
+ * The text of a fault. The query parameter `log` of the page address names the log of the game window.
+ */
+const faultText = () => {
+  const log = new URLSearchParams(location.search).get('log')
+  return `The game stopped because a script failed. See ${log ? `the log: ${log}` : 'the terminal of run.mjs.'}`
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
@@ -94,6 +100,7 @@ export const ProductPage = ({
   const startButton = useRef<HTMLButtonElement>(null)
   const [rootViews, setRootViews] = useState<HTMLDivElement | null>(null)
   const covered = useRef(false)
+  const [faultMessage] = useState(faultText)
 
   useEffect(() => {
     const client = connectLink({
@@ -176,7 +183,7 @@ export const ProductPage = ({
 
   let statusText: string = STATUS_TEXT[state.status]
   if (state.status === 'linked') {
-    statusText = fault ? FAULT_TEXT : refusal
+    statusText = fault ? faultMessage : refusal
   }
 
   return (
