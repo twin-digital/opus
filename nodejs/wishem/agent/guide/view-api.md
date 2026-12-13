@@ -436,6 +436,15 @@ When a top-level entity has an enabled `Position` component, the renderer draws 
 - A `smooth` field does not blend the box. The box moves at each tick, not between two ticks.
 - When a `Position` is added, removed, enabled, or disabled, the renderer mounts the views of the entity again. A view loses its local state and its focus.
 
+## The tab of a workbench tool
+
+The page shows each top-level entity of the workbench that draws a view in its own tab. A tool is one top-level entity. The tab draws only that entity and the entities that it holds. The entity of the app bar has no tab. It draws in a line above the main area.
+
+- Give the entity of a tool a `Name` field with the name of the tool. The tab has that name. With no `Name` field, the tab has the label of the component type.
+- Put the other entities of the tool under that entity through `reference` fields and `reference-list` fields of its view. See "A nested entity". An entity that no view holds gets its own tab.
+- The panel of a tool can be as tall as it needs, because its tab scrolls.
+- While its tab is not selected, a panel is hidden, and a view that measures itself gets 0 pixels. Measure again when the size changes, for example with a `ResizeObserver`.
+
 ## The rules of a view
 
 - A view draws from its props. The model holds the data of the product, not the view.

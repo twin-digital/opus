@@ -232,6 +232,12 @@ export const UI_MAP = [
     specs: ['tests/pixel-view.guide.spec.ts'],
   },
   {
+    package: APP,
+    name: 'tool-tabs',
+    sources: [SAMPLE, `${APP_FIXTURES}/tool-tabs/`],
+    specs: ['tests/tabs.guide.spec.ts'],
+  },
+  {
     package: PIXI,
     name: 'pixi-page',
     sources: [`${W}/renderer-pixi/`, SAMPLE, HOST, `${W}/scripts/`],

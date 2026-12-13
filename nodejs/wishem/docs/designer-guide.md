@@ -153,7 +153,7 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 ## The panels of the workbench
 
-The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
+The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. Each tool of the workbench has its own tab. The app bar is in one line above the main area, with no tab. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
 ## The layout of the page
 

@@ -61,6 +61,7 @@ const servers = [
   server('project-views'),
   server('view-problems'),
   server('problems'),
+  server('tool-tabs'),
 ]
 
 // The servers that a project uses in addition to the server of its `baseURL`.
@@ -546,6 +547,15 @@ const config = defineConfig({
         ...devices['Desktop Chrome'],
         // The spec starts its own server on this port.
         baseURL: e2eUrl('list-filter'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'tool-tabs',
+      testMatch: 'tabs.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('tool-tabs'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
