@@ -250,15 +250,15 @@ Error paths: the route answers `400` for a bad argument and `404` with no byte s
 
 ## Failure Modes
 
-| Failure                                               | Behavior                                                                                         | Recovery                                                    |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| The history file is not JSON or not the form          | One warning in the log. The writer starts with an empty history and records the current values.  | The next write replaces the file.                           |
-| A write of the history file fails                     | One warning. The hub applies the next input. The list in memory stays correct.                   | The next change writes the whole file again.                |
-| Two changes in a short time                           | The writes go in one queue. Each write writes the whole file from memory in one step (temp, rename). | None needed. The last write holds each change.           |
-| A file of the hidden store is gone                    | `versions` gives `missing: true`. `Restore` is disabled. `restorePictureVersion` refuses.        | The designer imports the picture again.                     |
-| The hub refuses the `add` input of a version          | `versions` gives the version with no entry and `missing: true`.                                   | None. The version cannot be restored.                       |
-| The hub refuses the restore                           | The row shows `Not saved` and the problem. The tool gives the error result of the store.         | The designer or the agent tries again.                      |
-| Two workbenches on one model folder                   | Not supported now (the storage subsystem has the same limit). The last write wins.               | None.                                                       |
+| Failure                                      | Behavior                                                                                             | Recovery                                       |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| The history file is not JSON or not the form | One warning in the log. The writer starts with an empty history and records the current values.      | The next write replaces the file.              |
+| A write of the history file fails            | One warning. The hub applies the next input. The list in memory stays correct.                       | The next change writes the whole file again.   |
+| Two changes in a short time                  | The writes go in one queue. Each write writes the whole file from memory in one step (temp, rename). | None needed. The last write holds each change. |
+| A file of the hidden store is gone           | `versions` gives `missing: true`. `Restore` is disabled. `restorePictureVersion` refuses.            | The designer imports the picture again.        |
+| The hub refuses the `add` input of a version | `versions` gives the version with no entry and `missing: true`.                                      | None. The version cannot be restored.          |
+| The hub refuses the restore                  | The row shows `Not saved` and the problem. The tool gives the error result of the store.             | The designer or the agent tries again.         |
+| Two workbenches on one model folder          | Not supported now (the storage subsystem has the same limit). The last write wins.                   | None.                                          |
 
 Idempotence: a read of the versions is idempotent (an `add` for a hash that has an entry is not sent). A restore of the current hash sends an input that changes nothing. The page hides `Restore` on the current version, and the tool refuses the current hash with the text `This version is the picture now.`.
 
@@ -307,13 +307,13 @@ Tool calls of a wish ("give the ship the picture from before the last change"):
 
 ## Package Impact
 
-| Package                              | Published or private | Bump  | Why                                                                                         |
-| ------------------------------------ | -------------------- | ----- | ------------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-host-nodejs`     | private              | minor | The picture history writer and file, `StoredBytes.versions`, the type `PictureVersion`.      |
-| `@thrashplay/wishem-agent`           | private              | minor | The tools `listPictureVersions` and `restorePictureVersion`, `ByteWriter.versions`, guide, system prompt. |
-| `@thrashplay/wishem-workbench-app`   | private              | minor | The route, the section `Earlier versions`, the component `PictureVersions`, the style guide. |
+| Package                            | Published or private | Bump  | Why                                                                                                       |
+| ---------------------------------- | -------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-host-nodejs`   | private              | minor | The picture history writer and file, `StoredBytes.versions`, the type `PictureVersion`.                   |
+| `@thrashplay/wishem-agent`         | private              | minor | The tools `listPictureVersions` and `restorePictureVersion`, `ByteWriter.versions`, guide, system prompt. |
+| `@thrashplay/wishem-workbench-app` | private              | minor | The route, the section `Earlier versions`, the component `PictureVersions`, the style guide.              |
 
-| Dependents (one changeset, patch)    | private              | patch | `@thrashplay/wishem` (the archive), `-command`, `-construct-manager`, `-docs-check`, `-pixi-page`, `-product-build`, `-renderer-godot`, `-three-renderers`, `-trial-game`, `-workbench`: each depends on a changed package. A model folder of `startConstruct` also gets the history file. |
+| Dependents (one changeset, patch) | private | patch | `@thrashplay/wishem` (the archive), `-command`, `-construct-manager`, `-docs-check`, `-pixi-page`, `-product-build`, `-renderer-godot`, `-three-renderers`, `-trial-game`, `-workbench`: each depends on a changed package. A model folder of `startConstruct` also gets the history file. |
 
 No published package changes. No package and no dependency between packages is added, so the package dependency view does not change. The architecture document and the designer guide are in `nodejs/wishem/docs/`.
 
@@ -353,16 +353,16 @@ No published package changes. No package and no dependency between packages is a
 
 ### States
 
-| State         | Look                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| loading       | The label and a `Spinner` with the text `Reading versions`.                                            |
-| ready         | One row for each earlier version.                                                                      |
-| empty         | The text `No earlier versions. Each new picture of this asset adds one.` in `fg-muted`.                |
-| error         | `Callout` error `The earlier versions could not be read.` and a secondary button `Try again`.          |
-| bytes missing | Thumbnail `not shown`, the text `Bytes missing` in place of the size, and a disabled `Restore`.        |
-| restoring     | `Restore` of the row in the loading state. Each other `Restore` is disabled.                           |
-| not saved     | The row shows `Not saved` and the problem in the danger role, as a field row does.                     |
-| disabled      | No input port: each `Restore` is disabled.                                                             |
+| State         | Look                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| loading       | The label and a `Spinner` with the text `Reading versions`.                                     |
+| ready         | One row for each earlier version.                                                               |
+| empty         | The text `No earlier versions. Each new picture of this asset adds one.` in `fg-muted`.         |
+| error         | `Callout` error `The earlier versions could not be read.` and a secondary button `Try again`.   |
+| bytes missing | Thumbnail `not shown`, the text `Bytes missing` in place of the size, and a disabled `Restore`. |
+| restoring     | `Restore` of the row in the loading state. Each other `Restore` is disabled.                    |
+| not saved     | The row shows `Not saved` and the problem in the danger role, as a field row does.              |
+| disabled      | No input port: each `Restore` is disabled.                                                      |
 
 Light and dark use the roles of the theme. No raw colour.
 
@@ -399,7 +399,7 @@ The expected results are the results after the change. Each step uses the root o
 2. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.picture-history.test.ts -t "restore after a restart"`. Result: the test passes. After a restart, `versions` adds one `product-bytes/add` for the old hash, `/bytes/<old hash>` answers `200`, and a `product/set-field` with the old hash is applied, and `assets/hero.png` holds the old bytes.
 3. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tools/picture-versions.test.ts src/tool-server.test.ts src/guide-topics.test.ts src/system-prompt.test.ts`. Result: each test passes. The tool list has `listPictureVersions` and `restorePictureVersion`. A restore is one `product/set-field` input with the source of the wish, and the undo of the wish gives back the hash before the wish.
 4. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/picture-versions-routes.test.ts src/components/PictureVersions.test.tsx src/tools/ProductTool.assets.test.tsx`. Result: each test passes.
-5. Copy the sample product to `D=$(mktemp -d)` and start the workbench on the copy, as in step 3 of "Import a JPEG file and a WebP file" of `docs/milestones/manual-game-creation-r1.md`. Drop `nodejs/wishem/workbench-app/tests/fixtures/import/drop/hero.png`, select the asset `hero`. Result: the section `Earlier versions` shows `No earlier versions. Each new picture of this asset adds one.`.
+5. Copy the sample product to `D=$(mktemp -d)` and start the workbench on the copy, as in "Step 3: the stage and a build", item 1, of "Import a JPEG file and a WebP file" of `docs/milestones/manual-game-creation-r1.md`. Drop `nodejs/wishem/workbench-app/tests/fixtures/import/drop/hero.png`, select the asset `hero`. Result: the section `Earlier versions` shows `No earlier versions. Each new picture of this asset adds one.`.
 6. Copy `nodejs/wishem/workbench-app/tests/fixtures/import/drop/Gold Ring.png` over `$D/model/assets/hero.png` (a hand edit). Result: with no reload, the header shows the ring, and the section shows one row with the picture of `hero.png`.
 7. Press `Restore` on that row. Result: the header shows `hero.png` again, `$D/model/assets/hero.png` holds the bytes of `hero.png`, and the section shows one row with the ring.
 8. Press `Undo last change`. Result: the header shows the ring again.
