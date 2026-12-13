@@ -16,3 +16,13 @@ Review files: `.superpowers/T<n>-review.txt`. Triage: `triage.md`.
 | each task | its own tests against its own code and files | agrees |
 
 The scan found no conflict.
+
+## Task 1
+
+- Implementer: commit b185e4d54, status NEEDS_CONTEXT. No task review yet. Report `.superpowers/T1-report.md`.
+- STOP (plan gap, lead rules): `stage()` cannot read `each`, `state`, or the prop names of the sidecar at run time. So the `each` rule of D14 is not built, and `made` holds the state props and omits unset settings.
+  - Option A (recommended by the implementer and the sublead): `update/src/run-task.ts` puts `script.stage` and the prop names in the task context. The signature of `stage()` does not change. It changes `nodejs/wishem/update`, which no task names.
+  - Option B: `stage(make, { each, state })`. It changes "Interfaces" and repeats the sidecar.
+- Open for Task 2: the task IPC drops unset settings, so `componentMark` and the run must agree on unset props (spec: `null` for no value).
+- Open for Task 7 or the gate: `product-build/src/build/module-check.ts` can reject `fast-png` in a built product (not verified).
+- Outside this change (#2335): `Generate` gives the notes `prompt`, `references`, `from`, `price`, which are reserved.
