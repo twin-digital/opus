@@ -19,3 +19,4 @@
 ## Tasks
 
 - Task 1: done. Commits ad9c2d86d, fix aca37bbdf. Review T1-review (2 I fixed, 5 M), re-review clean (1 M). `menuItemClass`/`menuPopupClass` are in `popup.ts`. Draft PR 2319. UI: not run: UI run (style-guide.spec.ts cases, axe, screenshots; "Tabs, more open" must show open in both themes).
+- Task 2: done. Commits 83b4285c5, fix 4974fb06f. Review T2-review (1 I fixed), re-review clean (1 M). Renderers of one port write each warning one time. For Task 3: keep the app bar `Renderer` mounted also with an empty list, else a model with no tool and no app bar gets no warnings.

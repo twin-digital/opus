@@ -8,3 +8,5 @@ T1-M3 | M | specimen More open keeps focus, not checked in a browser | deferred 
 T1-M4 | M | scenario A tall panel has no browser test | deferred | follow-up in the Minor log
 T1-M5 | M | one wait in the new beforeEach has no own limit | deferred | follow-up in the Minor log
 T1-M6 | M | resize that removes a focused More sends focus to body | deferred | follow-up in the Minor log
+T2-I1 | I | several renderers of a port repeat each warning | fixed | commit 4974fb06f, re-review clean
+T2-M1 | M | no test fails if the record is set only on write | deferred | follow-up in the Minor log
