@@ -19,7 +19,7 @@ The game window SHALL start the game processes as child processes of the Node.js
 
 #### Scenario: A read outside the build
 
-- **WHEN** a script of the exported game reads a file outside `resources/app/build/`
+- **WHEN** a script of the exported game reads a file outside `resources/app/build/` with `node:fs`
 - **THEN** the read fails with `ERR_ACCESS_DENIED`
 
 ### Requirement: The window shows only the page of the game
