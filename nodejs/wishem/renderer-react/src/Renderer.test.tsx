@@ -1,4 +1,13 @@
-import { createStore, storeInputs, type Component, type Entity, type Model } from '@thrashplay/wishem-core'
+import {
+  createStore,
+  POSITION_TYPE_ID,
+  POSITION_X_FIELD_ID,
+  POSITION_Y_FIELD_ID,
+  storeInputs,
+  type Component,
+  type Entity,
+  type Model,
+} from '@thrashplay/wishem-core'
 import {
   createChannelPair,
   createHub,
@@ -172,9 +181,9 @@ describe('Renderer', () => {
     vi.restoreAllMocks()
   })
 
-  const draw = (port: PortReader, views = tableOf(sourceA)) => {
+  const draw = (port: PortReader, views = tableOf(sourceA), entities?: readonly string[]) => {
     act(() => {
-      root.render(<Renderer port={port} views={views} />)
+      root.render(<Renderer port={port} views={views} entities={entities} />)
     })
   }
 
@@ -1351,6 +1360,61 @@ describe('Renderer', () => {
       Array.from(parent.querySelectorAll('[data-wishem-entity]')).map(
         (wrapper) => `${wrapper.getAttribute('data-wishem-entity') ?? ''}:${wrapper.textContent}`,
       )
+
+    describe('with a list of top-level entities', () => {
+      it('draws only the entities of the list', () => {
+        draw(startWorld(nested([task(E1, 'a'), task(E2, 'b')])).output, tableOf(sourceA), [E2])
+        expect(entityTexts(container)).toEqual([`${E2}:title:b`])
+      })
+
+      it('draws the entities of the list in the order of the entities', () => {
+        draw(startWorld(nested([task(E1, 'a'), task(E2, 'b'), task(E3, 'c')])).output, tableOf(sourceA), [E3, E1])
+        expect(topLevel()).toEqual([E1, E3])
+      })
+
+      it('draws a held entity in the picture of its holder in the list', () => {
+        const model = nested([task(E1, 'Task'), list(E2, E1), task(E3, 'Other')])
+        draw(startWorld(model).output, tableOf(sourceA, listSource), [E2])
+        expect(topLevel()).toEqual([E2])
+        const held = container.querySelector(`[data-wishem-entity="${E2}"] [data-wishem-entity="${E1}"]`)
+        expect(held?.textContent).toBe('title:Task')
+      })
+
+      it('draws nothing for a list of a held entity', () => {
+        draw(startWorld(nested([task(E1, 'Task'), list(E2, E1)])).output, tableOf(sourceA, listSource), [E1])
+        expect(container.innerHTML).toBe('')
+      })
+
+      it('draws a placed entity of the list in its box', () => {
+        const model = nested([
+          {
+            id: E1,
+            enabled: true,
+            components: [
+              comp(E1, POSITION_TYPE_ID, { [POSITION_X_FIELD_ID]: 30, [POSITION_Y_FIELD_ID]: 40 }),
+              comp(E1, CT_A, { [FLD_TITLE]: 'placed' }),
+            ],
+          },
+          task(E2, 'other'),
+        ])
+        const position = {
+          id: POSITION_TYPE_ID,
+          label: 'Position',
+          fields: [
+            { id: POSITION_X_FIELD_ID, label: 'x', type: 'number' as const },
+            { id: POSITION_Y_FIELD_ID, label: 'y', type: 'number' as const },
+          ],
+        }
+        draw(startWorld({ ...model, definitions: [position, ...model.definitions] }).output, tableOf(sourceA), [E1])
+        expect(container.children).toHaveLength(1)
+        const box = container.firstElementChild as HTMLElement
+        expect(box.getAttribute('data-wishem-position')).toBe(E1)
+        expect(box.style.position).toBe('absolute')
+        expect(box.style.left).toBe('30px')
+        expect(box.style.top).toBe('40px')
+        expect(box.textContent).toBe('title:placed')
+      })
+    })
 
     it('draws a held entity in the picture of its holder, and not at the top level', () => {
       draw(startWorld(nested([task(E1, 'Task'), list(E2, E1)])).output, tableOf(sourceA, listSource))

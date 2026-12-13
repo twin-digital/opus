@@ -47,6 +47,10 @@ export interface RendererProps {
    * The source of the time and of the frames. With no value, `browserFrames`.
    */
   frames?: FrameSource
+  /**
+   * Draws only these top-level entities. With no value, each top-level entity.
+   */
+  entities?: readonly Id[]
 }
 
 interface ViewHostProps {
@@ -160,12 +164,13 @@ const blendsOf = (props: PropMap, component: Id, all: ReadonlyMap<string, Blend>
  * The wrappers of a top-level entity with an enabled `Position` component are in one box at `x`, `y` px (`data-wishem-position`).
  * An entity with no view has no box.
  * A held entity is drawn only in the picture of its holder, as the prop of a `reference` field.
+ * With `entities`, only the entities of the list are drawn at the top level, in the order of the part `store`.
  * A disabled entity, a disabled component, and a disabled held entity are drawn nowhere. A holder holds its entities whether or not it is enabled.
  * The renderer sends an input only when a view calls its tools, and only through `input`.
  * A smooth number value moves between two ticks: a view gets the blended value at each frame of `frames`.
  * It attaches no subsystem and closes no port.
  */
-export const Renderer = ({ port, views, input, frames = browserFrames }: RendererProps) => {
+export const Renderer = ({ port, views, input, frames = browserFrames, entities: only }: RendererProps) => {
   const subscribe = useCallback((listener: () => void) => port.subscribe(listener), [port])
   // A new `views` starts a new motion store.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,7 +275,7 @@ export const Renderer = ({ port, views, input, frames = browserFrames }: Rendere
   return (
     <>
       {model.entities
-        .filter(({ id }) => !holds.held.has(id))
+        .filter(({ id }) => !holds.held.has(id) && (only?.includes(id) ?? true))
         .flatMap((entity) => {
           const nodes = draw(entity, [])
           const position = nodes.length > 0 ? positionOf(entity, model.definitions) : undefined
