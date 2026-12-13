@@ -317,12 +317,47 @@ describe('the storage subsystem and the asset files', () => {
       expect(order).toEqual([PATH1, 'asset-files.json', 'state.json'])
     })
 
-    it('writes no new file for a second asset with the same hash, and two entries with one path', async () => {
-      await start({ withAsset: true })
-      const end = await send(inputs.addAsset(asset(A2, RING_HASH)))
-      expect(end).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
-      expect(await assetNames()).toEqual(['image-5f0e1d2c.png'])
-      expect(await mapOnDisk()).toEqual({ files: [mapEntry(A1), mapEntry(A2)] })
+    it('copies the picture of asset A to asset B', async () => {
+      await start()
+      await storage.bytes?.put(RING, { name: 'shield-block' })
+      await storage.bytes?.put(RING2, { name: 'shield-block' })
+      await send(inputs.addAsset(asset(A1, RING_HASH)))
+      await send(inputs.addAsset(asset(A2, RING2_HASH)))
+      const pathB = storage.bytes?.fileOf(A2, cid(A2, CT_IMG), FLD_BYTES)
+      expect(storage.bytes?.fileOf(A1, cid(A1, CT_IMG), FLD_BYTES)).toBe('assets/shield-block.png')
+      expect(pathB).toMatch(/^assets\/shield-block-\d+\.png$/)
+      const before = await assetNames()
+      expect(await bytes(pathB ?? '')).toEqual(RING2)
+      await send(setImage(A2, RING_HASH))
+      expect(await bytes(pathB ?? '')).toEqual(RING)
+      expect(await bytes('assets/shield-block.png')).toEqual(RING)
+      expect(await assetNames()).toEqual(before)
+      const map = (await mapOnDisk()).files
+      expect(map).toContainEqual(mapEntry(A2, pathB))
+    })
+
+    it('two imports with equal bytes give two files', async () => {
+      await start()
+      await storage.bytes?.put(RING, { name: 'Iron Ring' })
+      await send(inputs.addAsset(asset(A1, RING_HASH)))
+      await send(inputs.addAsset(asset(A2, RING_HASH)))
+      expect(await assetNames()).toEqual(['iron-ring-2.png', 'iron-ring.png'])
+      expect(await bytes('assets/iron-ring.png')).toEqual(RING)
+      expect(await bytes('assets/iron-ring-2.png')).toEqual(RING)
+      expect(await mapOnDisk()).toEqual({
+        files: [mapEntry(A1, 'assets/iron-ring.png'), mapEntry(A2, 'assets/iron-ring-2.png')],
+      })
+    })
+
+    it('removes only the file of the removed asset of two assets with equal bytes', async () => {
+      await start()
+      await storage.bytes?.put(RING, { name: 'Iron Ring' })
+      await send(inputs.addAsset(asset(A1, RING_HASH)))
+      await send(inputs.addAsset(asset(A2, RING_HASH)))
+      const end = await send(inputs.removeAsset(A2))
+      expect(end.removed).toEqual(['assets/iron-ring-2.png'])
+      expect(await assetNames()).toEqual(['iron-ring.png'])
+      expect(await bytes('assets/iron-ring.png')).toEqual(RING)
     })
 
     it('writes no asset file for a bytes value of an entity', async () => {
