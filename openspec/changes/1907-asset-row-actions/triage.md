@@ -10,3 +10,6 @@ T4-M3 | M | no test of the no image field branch in ProductTool | deferred | fol
 T5-M1 | M | changeset text has a double comma | deferred | follow-up: logged in minor log
 T5-M2 | M | pickFor stays set if the asset is never selected | deferred | follow-up: logged in minor log
 T5-M3 | M | no failing run shown for the new specimen test | deferred | follow-up: logged in minor log
+T6-M1 | M | report gives no result line for the five runs | deferred | follow-up: logged in minor log
+T6-M2 | M | double comma in the Task 5 changeset | deferred | follow-up: logged in minor log
+T6-M3 | M | docs step 9 says steps 1 to 7, guide says 2 to 7 | deferred | follow-up: logged in minor log
