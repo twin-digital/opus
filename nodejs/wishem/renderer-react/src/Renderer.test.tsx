@@ -782,6 +782,151 @@ describe('Renderer', () => {
       expect(warn).not.toHaveBeenCalled()
     })
   })
+  describe('warnings of more than one renderer of a port', () => {
+    const missing: ViewSource = { name: 'Missing', componentType: CT_C, view: () => null }
+    const other: ViewSource = {
+      name: 'Other',
+      componentType: 'ct_dddddddd-0000-4000-8000-000000000004',
+      view: () => null,
+    }
+
+    const drawEach = (port: PortReader, renderers: readonly (readonly [string, ReturnType<typeof tableOf>])[]) => {
+      act(() => {
+        root.render(renderers.map(([key, views]) => <Renderer key={key} port={port} views={views} entities={[E1]} />))
+      })
+    }
+
+    const spyWarn = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const linesOf = (warn: ReturnType<typeof spyWarn>) =>
+      warn.mock.calls.map(([line]) => /sidecar (\S+?\.view\.json)/.exec(String(line))?.[1])
+
+    it('writes each warning one time, also at the mount of one more and after a change of the model', async () => {
+      const warn = spyWarn()
+      const { input, output } = startWorld(baseModel('One'))
+      const views = tableOf(sourceA, missing)
+
+      drawEach(output, [
+        ['a', views],
+        ['b', views],
+        ['c', views],
+      ])
+      drawEach(output, [
+        ['a', views],
+        ['b', views],
+        ['c', views],
+        ['d', views],
+      ])
+      await act(async () => {
+        await setTitle(input, E1, 'Two')
+      })
+
+      expect(linesOf(warn)).toEqual(['Missing.view.json'])
+    })
+
+    it('writes nothing for a new table with the same warnings, also when a new renderer is first', () => {
+      const warn = spyWarn()
+      const { output } = startWorld(baseModel())
+      const first = tableOf(sourceA, missing)
+      drawEach(output, [['b', first]])
+
+      const late = tableOf(sourceA, missing)
+      drawEach(output, [
+        ['a', late],
+        ['b', late],
+      ])
+
+      expect(linesOf(warn)).toEqual(['Missing.view.json'])
+    })
+
+    it('writes the warnings of a new table with a new warning one time, and not again at a later mount', () => {
+      const warn = spyWarn()
+      const { output } = startWorld(baseModel())
+      const first = tableOf(sourceA, missing)
+      drawEach(output, [
+        ['b', first],
+        ['c', first],
+      ])
+
+      const late = tableOf(sourceA, missing, other)
+      drawEach(output, [
+        ['a', late],
+        ['b', late],
+        ['c', late],
+      ])
+      drawEach(output, [
+        ['a', late],
+        ['b', late],
+        ['c', late],
+        ['d', late],
+      ])
+
+      expect(linesOf(warn)).toEqual(['Missing.view.json', 'Missing.view.json', 'Other.view.json'])
+    })
+
+    it('writes the warnings again, one time, when a corrected difference comes back', async () => {
+      const warn = spyWarn()
+      const model = baseModel()
+      const withoutA = { ...model, definitions: model.definitions.filter(({ id }) => id !== CT_A), entities: [] }
+      const { input, output } = startWorld(withoutA)
+      const views = tableOf(sourceA)
+      drawEach(output, [
+        ['a', views],
+        ['b', views],
+      ])
+
+      await act(async () => {
+        await input.submit(inputs.replaceModel(model))
+      })
+      await act(async () => {
+        await input.submit(inputs.replaceModel(withoutA))
+      })
+
+      expect(linesOf(warn)).toEqual(['A.view.json', 'A.view.json'])
+    })
+
+    it('does not repeat the warnings of a table when a renderer of a different table wrote after them', async () => {
+      const warn = spyWarn()
+      const { input, output } = startWorld(baseModel('One'))
+      const one = tableOf(sourceA, missing)
+      const two = tableOf(sourceA, other)
+      drawEach(output, [
+        ['a', one],
+        ['b', two],
+      ])
+      drawEach(output, [
+        ['a', one],
+        ['c', one],
+        ['b', two],
+      ])
+
+      // After a change of the model, the renderer `b` is the last to record its set.
+      await act(async () => {
+        await setTitle(input, E1, 'Two')
+      })
+      // A new table with the same warnings.
+      drawEach(output, [
+        ['a', tableOf(sourceA, missing)],
+        ['c', one],
+        ['b', two],
+      ])
+
+      expect(linesOf(warn)).toEqual(['Missing.view.json', 'Other.view.json'])
+    })
+
+    it('writes the warnings for each port', () => {
+      const warn = spyWarn()
+      const views = tableOf(sourceA, missing)
+
+      drawEach(startWorld(baseModel()).output, [['a', views]])
+      act(() => {
+        root.render(<Renderer key='b' port={startWorld(baseModel()).output} views={views} />)
+      })
+
+      expect(linesOf(warn)).toEqual(['Missing.view.json', 'Missing.view.json'])
+    })
+  })
+
   describe('the inputs of a view', () => {
     const SEEN_VIEW_SOURCE = (seen: ViewTools[]): ViewSource => ({
       name: 'A',

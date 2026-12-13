@@ -80,7 +80,7 @@ const ListView = ({ first }: Props) => <section>{first}</section>
 
 An entity is held when a `reference` field or a `reference-list` field of a component of a different entity names it, and the component type of that component has a view. The renderer draws a held entity only in the picture of its holder, and not at the top level. An entity with two holders is drawn in the place of each holder. A reference or list in a component type that has no view holds nothing. The `wishem` of a held view sends its inputs for the held entity.
 
-A cycle of references draws each entity one time on its path. When a reference or an item of a list names an entity that is already on the path from the top level, the renderer draws nothing for it. An entity that names itself is a cycle. `holdWarnings` gives one `reference-cycle` warning for each such reference, and `Renderer` writes it to the console with the other warnings. The renderer writes the warnings again only when the set of warnings changes.
+A cycle of references draws each entity one time on its path. When a reference or an item of a list names an entity that is already on the path from the top level, the renderer draws nothing for it. An entity that names itself is a cycle. `holdWarnings` gives one `reference-cycle` warning for each such reference, and `Renderer` writes it to the console with the other warnings. The renderer writes the warnings again only when the set of warnings changes. The renderers of one port write one set of warnings one time, also a renderer that mounts later.
 
 ## The prop wishem
 

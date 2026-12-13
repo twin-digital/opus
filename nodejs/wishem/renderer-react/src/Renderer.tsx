@@ -79,6 +79,16 @@ interface ViewHostProps {
   motion: MotionStore
 }
 
+interface WrittenWarnings {
+  last: string
+  byViews: WeakMap<ViewTable, string>
+}
+
+/**
+ * The warnings that the renderers of each port saw last: of all tables of views, and of each table.
+ */
+const writtenWarnings = new WeakMap<PortReader, WrittenWarnings>()
+
 const noFrames = (): (() => void) => () => undefined
 const noTime = (): number => 0
 
@@ -167,6 +177,7 @@ const blendsOf = (props: PropMap, component: Id, all: ReadonlyMap<string, Blend>
  * With `entities`, only the entities of the list are drawn at the top level, in the order of the part `store`.
  * A disabled entity, a disabled component, and a disabled held entity are drawn nowhere. A holder holds its entities whether or not it is enabled.
  * The renderer sends an input only when a view calls its tools, and only through `input`.
+ * The renderers of one port write a set of warnings to the console one time.
  * A smooth number value moves between two ticks: a view gets the blended value at each frame of `frames`.
  * It attaches no subsystem and closes no port.
  */
@@ -190,14 +201,19 @@ export const Renderer = ({ port, views, input, frames = browserFrames, entities:
   const lastWarned = useRef('')
   useEffect(() => {
     const text = warnings.join('\n')
-    if (text === lastWarned.current) {
-      return
-    }
+    const shared = writtenWarnings.get(port) ?? { last: '', byViews: new WeakMap<ViewTable, string>() }
+    writtenWarnings.set(port, shared)
+    const isWritten = text === lastWarned.current || text === shared.last || text === shared.byViews.get(views)
+    // Each renderer records its set, also when it writes nothing.
     lastWarned.current = text
-    warnings.forEach((line) => {
-      console.warn(line)
-    })
-  }, [warnings])
+    shared.last = text
+    shared.byViews.set(views, text)
+    if (!isWritten) {
+      warnings.forEach((line) => {
+        console.warn(line)
+      })
+    }
+  }, [port, views, warnings])
 
   if (!model || !holds) {
     return null
