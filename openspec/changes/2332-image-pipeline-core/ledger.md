@@ -39,3 +39,5 @@ The scan found no conflict.
 - Implementer: 606583b0a, report `.superpowers/T2-report.md`. Task review: 0 Critical, 2 Important, 4 Minor (`.superpowers/T2-review.txt`). No fix round. The task code has no finding of its own above Minor.
 - STOP (plan gaps, lead rules): T2-I1 (R6 never stops after a failed `Result` run; rule before Task 4) and T2-I2 (`docs-check` red until `@thrashplay/wishem` depends on `image-pipeline`; the review recommends to add the dependency now).
 - Next: after the ruling, fix T2-I2 (and re-review), then Task 3.
+- Sublead 3: rulings R16 to R18 applied (1323d82c8), re-review 0 Critical, 1 Important, 2 Minor (`.superpowers/T2-rereview-review.txt`). Task 2 is complete.
+- STOP before task 4 (plan gap, lead rules), T2-I3: the event `run` of R2 has no `size`, so a failed R2 run of `Result` leaves `settled` false while `sized` matches. The review recommends: `read.ts` needs the event `size` only when `sized` differs, and D6 and run-rules give the R2 wording. Task 3 does not depend on it.
