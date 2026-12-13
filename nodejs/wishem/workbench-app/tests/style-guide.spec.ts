@@ -204,12 +204,24 @@ test('the structure item Duplicate shows a highlight that Remove does not', asyn
   const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
   // The page scrolls to the top at each focus until the first input of a person. A key ends this.
   await page.keyboard.press('Shift')
+  await duplicate.scrollIntoViewIfNeeded(limit)
+  // Two frames let the page settle after the scroll, so the pointer lands on the item.
+  await page.evaluate(
+    async () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
   await duplicate.hover(limit)
-  const hovered = await duplicate.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
-  const remove = await specimen
-    .getByRole('menuitem', { name: /^Remove/ })
-    .evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
-  expect(hovered).not.toBe(remove)
+  const background = (item: Locator) =>
+    item.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
+  const remove = await background(specimen.getByRole('menuitem', { name: /^Remove/ }))
+  // Base UI sets the highlight after the pointer move.
+  await expect.poll(async () => background(duplicate), { timeout: SPECIMEN_MS }).not.toBe(remove)
   await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
 })
 
