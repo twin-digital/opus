@@ -17,4 +17,13 @@ T3-I2 | I | docs-check fails after the new container | fixed | cfe0bdaf3, re-rev
 T3-M1 | M | CLAUDE.md command line omits export | fixed | cfe0bdaf3, re-reviewed
 T3-M2 | M | interrupted download leaves partial in cache | deferred | follow-up, in the minor log
 T3-M3 | M | old zip inside build goes into new zip | deferred | follow-up, in the minor log
-T3-M4 | M | architecture README omits launcher export | deferred | follow-up, in the minor log
+T3-M4 | M | architecture README omits launcher export | fixed | bac2b0dd9, with T4-I3
+T4-I1 | I | containers view is false for an export | fixed | 05da5766f, re-reviewed
+T4-I2 | I | spec line of unloadable script is wrong | escalated | a spec change, needs a ruling before the archive
+T4-I3 | I | command process row omits export | fixed | bac2b0dd9, text-only fix
+T4-M1 | M | test timeout lacks the margin | deferred | follow-up, in the minor log
+T4-M2 | M | held stub can hang the afterEach | deferred | follow-up, in the minor log
+T4-M3 | M | no test that close waits for export | deferred | follow-up, in the minor log
+T4-M4 | M | export can start during a stop | deferred | follow-up, in the minor log
+T4-M5 | M | no Reads arrow to product build | deferred | follow-up, in the minor log
+T4-M6 | M | component view omits export runner | deferred | follow-up, in the minor log
