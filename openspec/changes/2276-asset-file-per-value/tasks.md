@@ -31,9 +31,9 @@ Read: design.md D4; spec `wishem/host-nodejs/byte-storage` "A save of an asset f
 Files: `host-nodejs/src/model-folder-storage.ts` (the function `scan`), `host-nodejs/src/model-folder-storage.watch-assets.test.ts`
 Interfaces: consumes `FileTable.pathOf`
 
-- [ ] 3.1 Replace the test "sends one set-field for each value of a shared file" with the scenario "A save of one of two equal files": two assets of `H1` in two files, a save of the second file with `H2` gives one `product-bytes/add` and one `product/set-field` for the value of that file, the other value keeps `H1`, and its file does not change. Verify that it fails.
-- [ ] 3.2 Implement D4. Verify that `model-folder-storage.watch-assets.test.ts`, `model-folder-storage.asset-races.test.ts`, and `model-folder-storage.races.test.ts` pass.
-- [ ] 3.3 Verify `pnpm --filter @thrashplay/wishem-host-nodejs typecheck` and `lint` pass.
+- [x] 3.1 Replace the test "sends one set-field for each value of a shared file" with the scenario "A save of one of two equal files": two assets of `H1` in two files, a save of the second file with `H2` gives one `product-bytes/add` and one `product/set-field` for the value of that file, the other value keeps `H1`, and its file does not change. Verify that it fails.
+- [x] 3.2 Implement D4. Verify that `model-folder-storage.watch-assets.test.ts`, `model-folder-storage.asset-races.test.ts`, and `model-folder-storage.races.test.ts` pass.
+- [x] 3.3 Verify `pnpm --filter @thrashplay/wishem-host-nodejs typecheck` and `lint` pass.
 
 ## Task 4: The tests of the issue in the storage subsystem
 

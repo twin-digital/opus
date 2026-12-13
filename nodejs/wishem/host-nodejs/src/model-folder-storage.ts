@@ -1439,11 +1439,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
       const values = assetValues(current())
       const saves: AssetSave[] = []
-      // A value with no known path follows its hash. A value with a path follows only its own file.
-      const onFile = (value: AssetValue, file: string) => {
-        const own = table.pathOf(value.asset, value.component, value.field)
-        return own === undefined || own === file
-      }
+      // A value follows only the file that its entry names.
+      const onFile = (value: AssetValue, file: string) =>
+        table.pathOf(value.asset, value.component, value.field) === file
       let missing = false
       for (const name of names) {
         const file = `${ASSETS_FOLDER}/${name}`
@@ -1453,7 +1451,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         )
         const known = table.files.get(file)
         if (data === undefined) {
-          missing ||= known !== undefined && values.some((value) => value.hash === known)
+          missing ||= known !== undefined && values.some((value) => value.hash === known && onFile(value, file))
           continue
         }
         scanned.read.push(file)
