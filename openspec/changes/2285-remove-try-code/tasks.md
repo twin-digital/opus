@@ -34,9 +34,9 @@ Read: design.md D1, D6, "Rules of the tests", "The test guide"; spec `wishem/age
 Files: `nodejs/wishem/agent/prompt/system.md`, `nodejs/wishem/agent/guide/script-api.md`, `nodejs/wishem/agent/guide/view-api.md`, `nodejs/wishem/agent/guide/workbench-and-product.md`, `nodejs/wishem/agent/src/system-prompt.test.ts`, `nodejs/wishem/agent/src/guide-topics.test.ts`, `.changeset/2285-03-try-rule.md`
 Interfaces: consumes the tool names `removeScript` and `removeView` (Task 1)
 
-- [ ] 3.1 Write the tests: `system-prompt.test.ts` checks the two tool lines and the rule of a try word for word; `guide-topics.test.ts` checks that `script-api`, `view-api`, and `workbench-and-product` name `removeScript` and `removeView`, and that `workbench-and-product` says that one undo of the wish brings a removed script or view back; show the failing run
-- [ ] 3.2 Write the text of D6 in the prompt and the three topics; verify the tests of 3.1 and the existing tests of `guide-topics.test.ts`, `guide-examples.test.ts`, and `system-prompt.test.ts` pass
-- [ ] 3.3 Add the changeset `2285-03-try-rule.md` (agent patch), and verify step 5 of the test guide passes
+- [x] 3.1 Write the tests: `system-prompt.test.ts` checks the two tool lines and the rule of a try word for word; `guide-topics.test.ts` checks that `script-api`, `view-api`, and `workbench-and-product` name `removeScript` and `removeView`, and that `workbench-and-product` says that one undo of the wish brings a removed script or view back; show the failing run
+- [x] 3.2 Write the text of D6 in the prompt and the three topics; verify the tests of 3.1 and the existing tests of `guide-topics.test.ts`, `guide-examples.test.ts`, and `system-prompt.test.ts` pass
+- [x] 3.3 Add the changeset `2285-03-try-rule.md` (agent patch), and verify step 5 of the test guide passes
 
 ## Workflow follow-up
 

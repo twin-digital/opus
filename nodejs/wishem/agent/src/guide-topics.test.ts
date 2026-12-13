@@ -461,6 +461,19 @@ describe('workbench-and-product', () => {
   })
 })
 
+describe('the tools that remove code', () => {
+  it.each(['script-api', 'view-api', 'workbench-and-product'])('%s names removeScript and removeView', (topic) => {
+    expect(text(topic)).toContain('`removeScript`')
+    expect(text(topic)).toContain('`removeView`')
+  })
+
+  it('workbench-and-product says that one undo brings a removed script or view back', () => {
+    expect(text('workbench-and-product')).toContain(
+      '`removeScript` and `removeView` remove a script or a view of the target. One undo of the wish brings it back. A view of the installed workbench cannot be removed.',
+    )
+  })
+})
+
 describe('sidecars', () => {
   it('shows a script sidecar with wish and wishCode that parses', () => {
     const blocks = blocksOf(text('sidecars')).filter((block) => block.language === 'json')
