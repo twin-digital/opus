@@ -229,6 +229,7 @@ describe('putImage through the transport', () => {
       bytes: {
         product: {
           fileOf: () => undefined,
+          read: () => Promise.resolve(undefined),
           put: (_data, options) => {
             puts.push(options?.name ?? '')
             return Promise.resolve({ ok: true, hash: `sha256-${'0'.repeat(64)}`, entry })

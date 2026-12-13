@@ -120,7 +120,7 @@ const WORKBENCH_DEFINITIONS = [...builtInDefinitions, flip.definition, paint.def
 const builtInType = async (name: 'File' | 'Result', componentType: Id): Promise<StageType> => {
   const file = `${name}.script.json`
   const sidecar = parseScriptSidecar(file, JSON.parse(await readFile(join(stagesFolder, file), 'utf8')))
-  return { componentType, label: name, builtIn: true, stage: sidecar.stage as StageSidecar, props: sidecar.props ?? {} }
+  return { componentType, label: name, builtIn: true, stage: sidecar.stage as StageSidecar, props: sidecar.props }
 }
 
 const STAGE_TYPES: readonly StageType[] = [
@@ -241,7 +241,7 @@ interface Harness {
   toolServer: () => Promise<ToolServer>
 }
 
-let cleanups: (() => Promise<unknown> | void)[] = []
+let cleanups: (() => unknown)[] = []
 
 afterEach(async () => {
   vi.useRealTimers()
@@ -567,7 +567,7 @@ describe('readPipeline', () => {
       expect(sound.ok).toBe(true)
       // The asset files have their paths after the write job of the storage.
       const written = () => h.construct.hub.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart
-      await waitFor(tester, () => (written()[one.asset] && written()[two.asset] ? true : undefined), WAIT)
+      await waitFor(tester, () => (one.asset in written() && two.asset in written() ? true : undefined), WAIT)
       const result = await readPipeline(h.context, {})
       const { assets } = values(result) as { assets: Record<string, unknown>[] }
       expect(assets).toEqual([
@@ -1025,17 +1025,16 @@ describe('runStage', () => {
       const { asset } = await h.importImage()
       await withStage(h, asset, 'Paint')
       h.holding.add(PAINT)
-      let close = () => undefined as void
-      const whenClosed = new Promise<void>((resolve) => {
-        close = resolve
-      })
+      const closed = Promise.withResolvers<undefined>()
       const reader = h.construct.hub.attach({ id: 'closer', kind: 'output' })
       reader.subscribe((event) => {
         if (event.type === 'applied' && event.input.type === SEND_INPUT && event.input.source === WISH) {
-          close()
+          closed.resolve(undefined)
         }
       })
-      expect(await within(runStage({ ...h.context, whenClosed }, { asset, stage: 'Paint' }), WAIT)).toEqual({
+      expect(
+        await within(runStage({ ...h.context, whenClosed: closed.promise }, { asset, stage: 'Paint' }), WAIT),
+      ).toEqual({
         ok: false,
         text: 'The wish session is closed.',
       })

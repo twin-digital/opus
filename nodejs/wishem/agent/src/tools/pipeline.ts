@@ -63,7 +63,7 @@ const stateOf = (context: ToolContext): PipelineState | undefined => {
     )
 }
 
-const entriesOf = (context: ToolContext, target: 'workbench' | 'product'): ByteIndexPart =>
+const entriesOf = (context: ToolContext, target: 'workbench' | 'product'): Partial<ByteIndexPart> =>
   (context.port.read()[context.byteIndexes[target]] as ByteIndexPart | undefined) ?? {}
 
 /**
@@ -324,7 +324,6 @@ const afterRun = (
 ): Promise<PipelineView | undefined | 'closed'> =>
   new Promise((resolve) => {
     let done = false
-    let unsubscribe: (() => void) | undefined
     const read = (): PipelineView | undefined => {
       const state = stateOf(context)
       return state === undefined ? undefined : pipelineView(state, asset)
@@ -333,7 +332,7 @@ const afterRun = (
       if (!done) {
         done = true
         clearTimeout(timer)
-        unsubscribe?.()
+        unsubscribe()
         resolve(value)
       }
     }
@@ -352,7 +351,7 @@ const afterRun = (
     const timer = setTimeout(() => {
       end(read())
     }, limitMs)
-    unsubscribe = context.port.subscribe((event) => {
+    const unsubscribe = context.port.subscribe((event) => {
       if (event.type === 'stopping') {
         end(read())
       } else {

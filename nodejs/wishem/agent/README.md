@@ -181,7 +181,7 @@ A live input is an input that the current position of the hub holds. An accepted
 
 For a pending undo, the subsystem finds the first live input of the wish (`F`). It refuses the undo with `The record no longer holds the start of the wish, so the wish cannot be undone.` when the `agent/wish` input is not after the start of the record, or when the wish has no live input.
 
-The later changes are the live inputs after `F` of another source whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`, `packages/add`, `packages/remove`, or `packages/set-files`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, `the asset bytes`, or `the product constructs`. A `packages/add` or `packages/remove` gives `the packages of the <side>`. A `packages/set-files` gives one item for each file that it sets (`workbench/package.json`, `product/package.json`, or `pnpm-lock.yaml`). A package file item is a path item, so it shows each time. `packages/lock`, `packages/report`, and `packages/install` are not later changes.
+The later changes are the live inputs after `F` of another source than the wish and than `reconciler` (`RECONCILER_SOURCE` of `@thrashplay/wishem-image-pipeline`) whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`, `packages/add`, `packages/remove`, or `packages/set-files`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, `the asset bytes`, or `the product constructs`. A `packages/add` or `packages/remove` gives `the packages of the <side>`. A `packages/set-files` gives one item for each file that it sets (`workbench/package.json`, `product/package.json`, or `pnpm-lock.yaml`). A package file item is a path item, so it shows each time. `packages/lock`, `packages/report`, and `packages/install` are not later changes.
 
 - With later changes and an empty `includeLater`, the undo is `refused` with the items and the `seq` of each later change (`later`, `laterSeqs`). The text ends with the notes of `copyNotes`.
 - With an `includeLater` that is not equal to the `seq` numbers of the later changes, the undo is `refused` again with the new list.
@@ -313,13 +313,14 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has twelve topics:
+The guide has thirteen topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
 | `generators`            | The pattern of a generator, and a complete image generator.               |
 | `image-filters`         | A step of a chain of images, `eachImage`, PNG files, and three examples.  |
+| `image-pipeline`        | The pipeline of an image asset, its terms, its tools, and its rules.      |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `packages`              | The package tools, the approval, the install script, and the types.       |
 | `pixellab`              | The PixelLab image API, its decisions, and its facts.                     |
@@ -595,6 +596,33 @@ Error results:
 - `The wish session is closed.` when the session closes before `put`.
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
+
+## The pipeline tools
+
+The tools of the image pipeline read and change the pipeline of an image asset of the product. They take no `target`. They use the actions of `@thrashplay/wishem-image-pipeline`, and each input has the wish ID as its source. The option `stageTypes` of `startToolServer` gives the stage types of the workbench at the time of a call. With no option, the workbench has no stage type.
+
+| Tool            | Arguments                                          | Result                               |
+| --------------- | -------------------------------------------------- | ------------------------------------ |
+| `readPipeline`  | `asset?`                                           | The pipeline, or `assets`            |
+| `addImageAsset` | `source` (`empty` or `file`), `file?`, `name?`     | `seq`, `asset`, `pipeline`           |
+| `addStage`      | `asset`, `type`, `position?`                       | `seq`, `component`                   |
+| `removeStage`   | `asset`, `stage`                                   | `seq`                                |
+| `moveStage`     | `asset`, `stage`, `position`                       | `seq`                                |
+| `setStage`      | `asset`, `stage`, `enabled?`, `name?`, `settings?` | `seq`                                |
+| `runStage`      | `asset`, `stage`, `values?`, `wait?`               | `seq`, `pipeline` (not with no wait) |
+| `stopStage`     | `asset`, `stage`                                   | `seq`                                |
+| `selectOutput`  | `asset`, `stage`, `pictures`                       | `seq`                                |
+| `setAssetSize`  | `asset`, `width?`, `height?`                       | `seq`                                |
+
+The pipeline of `readPipeline` is the `PipelineView` of the package, with the settings of each stage by name and each picture with the width and the height of the byte index. With no `asset`, the result has one line for each image asset.
+
+A problem of a plan is an error result that starts with the name of the argument, for example `stage: The result stage cannot be removed.`. The tool then sends no input.
+
+Before the inputs of a plan, a tool copies each picture of the plan into the workbench byte storage with `read` and `put` of the `ByteWriter`. The picture can be in the product byte storage or in the workbench byte storage.
+
+With `wait` (the default), `runStage` ends when the pipeline is settled, when a task of the pipeline fails, or at the time limit of the task and 30 seconds.
+
+The stage types `File` and `Result` are in the package of Wishem. In the target `workbench`, `writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` refuse them. `readScript` gives their code from the package.
 
 ## The package tools
 
