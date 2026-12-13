@@ -10,7 +10,7 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
-import type { Port } from '@thrashplay/wishem-hub'
+import { REWIND_INPUT_TYPE, type Port } from '@thrashplay/wishem-hub'
 import type { PropValue } from '@thrashplay/wishem-scripts'
 import { actions, imageOf, standardField, type NewId } from './actions.js'
 import { FILE_TYPE, RESULT_FIELDS, RESULT_TYPE } from './ids.js'
@@ -325,6 +325,9 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       return
     }
     stopped = false
+    if (event.type === 'applied' && event.input.type === REWIND_INPUT_TYPE) {
+      failures.clear()
+    }
     remember()
     schedule()
   })

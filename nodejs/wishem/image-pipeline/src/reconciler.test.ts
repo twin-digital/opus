@@ -202,17 +202,6 @@ describe('an automatic stage that is out of date runs', () => {
     expect(test.bytes()).toBe(picture('h2'))
   })
 
-  it('keeps the failed mark in memory through a rewind to before the failed run', async () => {
-    const test = await plain()
-    test.fail(FILE_TYPE)
-    const changed = await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
-
-    const seq = await test.submit({ type: REWIND_INPUT_TYPE, payload: { seq: changed } })
-
-    expect(test.view()?.stages[0].status).toBe('idle')
-    expect(test.runs(seq)).toEqual([])
-  })
-
   it('gives no other run to a result stage whose run failed at the current size', async () => {
     const test = await plain()
     test.fail(RESULT_TYPE)
@@ -474,6 +463,52 @@ describe('the rules hold after a rewind and an undo', () => {
     })
 
     expect(test.value(second, 'input')).toEqual(items)
+  })
+
+  it('runs a failed stage again after a rewind to before its failed result', async () => {
+    const test = await plain()
+    test.fail(FILE_TYPE)
+    const changed = await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
+    test.succeed(FILE_TYPE)
+
+    const seq = await test.submit({ type: REWIND_INPUT_TYPE, payload: { seq: changed } })
+
+    expect(test.runs(seq)).toEqual([
+      { component: first, name: 'run' },
+      { component: result, name: 'run', values: { size: '' } },
+    ])
+    expect(test.view()?.settled).toBe(true)
+
+    await test.submit(setPicture(picture('edit')))
+
+    expect(test.value(first, 'file')).toBe(picture('edit'))
+    expect(test.bytes()).toBe(picture('edit'))
+  })
+
+  it('runs a failed result stage again after a rewind to before its failed result', async () => {
+    const test = await plain()
+    test.fail(RESULT_TYPE)
+    const changed = await test.submit(setSize(8, 8))
+    test.succeed(RESULT_TYPE)
+
+    const seq = await test.submit({ type: REWIND_INPUT_TYPE, payload: { seq: changed } })
+
+    expect(test.runs(seq)).toEqual([{ component: result, name: 'run', values: { size: '8x8' } }])
+    expect(test.view()?.settled).toBe(true)
+  })
+
+  it('sends no new run after a rewind to after the failed result', async () => {
+    const test = await plain()
+    test.fail(FILE_TYPE)
+    await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
+    test.succeed(FILE_TYPE)
+    const later = await test.submit(unrelated())
+    await test.submit(unrelated(2))
+
+    const seq = await test.submit({ type: REWIND_INPUT_TYPE, payload: { seq: later } })
+
+    expect(test.runs(seq)).toEqual([])
+    expect(test.view()?.settled).toBe(true)
   })
 })
 
