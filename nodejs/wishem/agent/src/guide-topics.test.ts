@@ -1474,7 +1474,7 @@ describe('a workbench image of putImage and the held fault of a tool result', ()
   it('gives in script-api the key fault of a tool result, the reload, Resume, and the reply', () => {
     const section = sectionOf(text('script-api'), 'A fault')
     for (const sentence of [
-      'A tool result with the key `fault` means that a script is stopped.',
+      'A tool result whose key `fault` is not `null` means that a script is stopped.',
       'A reload of the script does not clear the fault.',
       'Only the designer clears the fault, with the button Resume.',
       'Name the fault and the button Resume in your reply.',
