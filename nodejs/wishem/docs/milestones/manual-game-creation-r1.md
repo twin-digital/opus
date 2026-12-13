@@ -450,6 +450,29 @@ The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/image-types/`.
 2. Drop `gold.jpg`. Select the new asset in the field `image` of the `Sprite` component of the new entity in the inspector. Press `Run`. Result: the stage draws a gold square.
 3. Build the copy with `wishem build`, run the build, and open its page. Result: the page draws the gold square, and `curl -sI <url of the bytes>` gives `Content-Type: image/jpeg`.
 
+## Rename, replace, and remove an asset
+
+Each step uses the repository root and Node.js 26. The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/import/drop/`.
+
+1. Copy the sample product to `D=$(mktemp -d)`. Add the entity of `nodejs/wishem/workbench-app/tests/fixtures/type-panel/entity.json` two times to `entities` of `model/state.json` in the copy, with two new entity IDs and component IDs. Start the workbench on the copy (as in "Import a JPEG file and a WebP file", step 3).
+2. Drop `hero.png`. Select the new asset in the field `image` of the `Sprite` component of each of the two entities. Result: the row of the asset shows `hero` and `2 uses`.
+3. Focus the row `hero` and press F2. Type `Hero` and press Enter. Result: the row shows `Hero`, and the closed select `image` of each entity shows `Hero` and the short ID.
+4. Press `Run`. Select the asset `Hero`, press `Replace image`, and select `Gold Ring.png` (a second PNG). Result: the header shows the new picture, and the stage draws the new picture for each of the two entities.
+5. Press `Pause`. Focus the row `Hero` and press Delete. Result: the check shows `Remove the asset Hero · <short ID>?`, `It clears 2 uses.`, and two lines. Press `Remove`. Result: the row is gone, and the field `image` of each entity has no value.
+6. Press `Undo last change`. Result: the row `Hero` is back with `2 uses`, and each field `image` names it again.
+7. Open the row menu of `Hero` with a right click. Result: the items `Rename`, `Replace image`, and `Remove`. Choose `Rename`. Result: the name form opens. Press Escape.
+8. Wish path: run `node nodejs/wishem/workbench-app/scripts/call-tools.ts` with a `setAssetName` call on a copy of the sample product (the form of the test guide of #2049). Result: the line of `setAssetName` is `ok`, and `query` gives the name.
+
+### The same steps as a program
+
+9. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=asset-actions
+   ```
+
+   Result: `1 passed`. The test runs the steps 1 to 7. The step 8 is in `nodejs/wishem/agent/src/tools/assets.test.ts`.
+
 ## The layout of the page
 
 The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below is not run: UI run. A later run of the project `stage-fit` gives the real results.

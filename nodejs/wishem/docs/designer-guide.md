@@ -327,13 +327,19 @@ A field of the type `asset-list` shows its assets as a list, each with a thumbna
 
 A field of the type `image-list` shows its images as a numbered list. Each item has a thumbnail, the asset that made the image (its name and short ID, or `no candidate`), and its notes as pairs of a name and a value (or `no notes`). The notes are in the order of their names. The list shows the last 8 images, and each image keeps its number. With more than 8 images, a line above the list shows a count text such as `8 of 20 shown` and the button `Show all 20`. Press the button to see each image. Then press `Show the last 8` to see the last 8 images again. The row shows `no value` when the field has no value, and `empty list` when the list has no item. Press `Clear` to remove the value of the field. The panel does not add, remove, or edit an item. The agent and the scripts of your product set the list.
 
-To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new image over its file in `assets/`. The thumbnail changes with no reload.
+To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, press `Replace image` (see below), or save a new image over its file in `assets/`. The thumbnail changes with no reload.
+
+Rename an asset. Focus its row and press F2, or double-click the row. Type the new name and press Enter. Press Escape to keep the old name. The row, the header, and each select of the asset show the new name. You can also use the row menu: right-click the row (or press Shift+F10) and choose `Rename`.
+
+Replace the image of an asset. Select the asset and press `Replace image` in its header, or choose `Replace image` in the row menu. Select one PNG, JPEG, or WebP file. Each use of the asset shows the new picture. `Replace image` is disabled for the model `Workbench (tools)` and for an asset that has no image field.
+
+Remove an asset. Focus its row and press Delete, press `Remove asset` in its header, or choose `Remove` in the row menu. A check shows the asset and the number of uses that the removal clears. Press `Remove` to remove the asset. Press `Cancel` or Escape to keep it. To get the asset back, press `Undo last change` in the bar `Changes`. The undo gives back the asset and each cleared use.
 
 Limits:
 
 - Wishem imports only PNG, JPEG, and WebP files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
-- You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
+- You cannot select the type of an asset.
 - The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
 
 ## Where each part of your product goes
