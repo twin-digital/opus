@@ -33,7 +33,15 @@ export { isEqual } from './equality.js'
 export { assetComponent, enabledComponents } from './enabled.js'
 export { POSITION_TYPE_ID, POSITION_X_FIELD_ID, POSITION_Y_FIELD_ID, positionOf } from './position.js'
 export type { EntityPosition } from './position.js'
-export { acceptsMediaType, coversMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
+export {
+  acceptsMediaType,
+  AUDIO_MEDIA_TYPES,
+  audioMediaTypeOf,
+  coversMediaType,
+  isBytesHash,
+  isMediaTypePattern,
+} from './media-types.js'
+export type { AudioMediaType } from './media-types.js'
 export { byteIndexInputs, bytesProblems, createByteIndex, modelHashes, normalizeMediaType } from './byte-index.js'
 export type {
   AddBytesPayload,

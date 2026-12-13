@@ -154,6 +154,16 @@ describe('the import route: the limits of the size', () => {
     expect(server.puts).toEqual([])
   })
 
+  it('5: refuses an OGG file with a Content-Length of 32 MiB and 1 byte with 413', async () => {
+    server = await startImportServer()
+    const sent = open({ 'Content-Type': 'audio/ogg', 'Content-Length': 33_554_433 })
+    sent.req.flushHeaders()
+    const answer = await within(sent.done, 'the answer')
+    expect(answer.status).toBe(413)
+    expect(JSON.parse(answer.body)).toEqual({ error: 'The body has more than 33554432 bytes' })
+    expect(server.puts).toEqual([])
+  })
+
   it('8: accepts a chunked body of the limit and refuses the limit and 1 byte, then closes the connection', async () => {
     server = await startImportServer({ limits: { maxBytes: PNG.length } })
     const exact = open()

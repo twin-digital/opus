@@ -275,7 +275,7 @@ The page SHALL find the media type of each file from its first 12 bytes, not fro
 #### Scenario: A PNG with the name x.ogg
 
 - **WHEN** the product has only the type `Sound`, and the designer drops a PNG file with the name `x.ogg`
-- **THEN** the result is `The product imports only audio/ogg, audio/mpeg, and audio/wav files.`, and the page sends no request
+- **THEN** the result is the message of no image type, and the page sends no request
 
 #### Scenario: The list of the text
 

@@ -236,7 +236,7 @@ if (result.ok) {
 
 A read of a value that is not a content hash gives no value and reads no file. A read of a file whose bytes do not agree with its name gives no bytes and the warning `the bytes do not agree with the hash, so they are ignored` for the path `.wishem/blobs/<hash>`.
 
-`describeBytes(data, hint)` gives the entry of bytes for the byte index. The media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes, with its `width` and `height` when both are positive integers. Other bytes get the normalized media type of the writer, else the media type of the extension (`.wav`, `.ogg`, `.mp3`), else `application/octet-stream`, and no size of a picture. `contentHash(data)` (module `content-hash`) gives `sha256-` and 64 lowercase hexadecimal digits. It imports no `image-size`. Both functions are internal: the root entry does not export them.
+`describeBytes(data, hint)` gives the entry of bytes for the byte index. The media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes, with its `width` and `height` when both are positive integers. The media type of an OGG, MP3, or WAV file (`audio/ogg`, `audio/mpeg`, `audio/wav`) also comes only from the bytes (`audioMediaTypeOf` of `core`), with the `size` and no `width` and no `height`. It comes before the media type of the writer and of the extension. Other bytes get the normalized media type of the writer, else the media type of the extension (`.wav`, `.ogg`, `.mp3`), else `application/octet-stream`, and no size of a picture. `contentHash(data)` (module `content-hash`) gives `sha256-` and 64 lowercase hexadecimal digits. It imports no `image-size`. Both functions are internal: the root entry does not export them.
 
 ## The bytes of a hash over HTTP
 

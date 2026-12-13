@@ -4,11 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { ImportControlsProps } from '../components/ImportControls.js'
 import { outcomeText } from '../outcome-text.js'
 import { createImportQueue, type ImportQueue, type ImportState } from './import-queue.js'
-import { importTarget, importTypes, mediaTypeOf, typesText, type ImportTarget } from './import-type.js'
-import { uploadImage } from './upload.js'
+import { importTarget, importTypes, mediaTypeOf, NO_TYPE_TEXT, refusalText, type ImportTarget } from './import-type.js'
+import { uploadFile } from './upload.js'
 
-const NO_TARGET =
-  'The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.'
 const GENERAL = 'The workbench did not import the file.'
 const IDLE: ImportState = { results: [], skipped: 0, running: false }
 
@@ -36,7 +34,7 @@ export const useImport = (
     const created = createImportQueue({
       precheck: () => {
         if (importTypes(definitionsRef.current).length === 0) {
-          return NO_TARGET
+          return NO_TYPE_TEXT
         }
         return inputRef.current ? undefined : outcomeText({ ok: false, reason: 'not-running', problems: [] })
       },
@@ -48,21 +46,19 @@ export const useImport = (
           return { ok: false, text: GENERAL }
         }
         const mediaType = mediaTypeOf(head)
+        const text = refusalText(definitionsRef.current, mediaType)
         const found = mediaType && importTarget(definitionsRef.current, mediaType)
-        if (!mediaType || !found) {
-          return {
-            ok: false,
-            text: `The product imports only ${typesText(importTypes(definitionsRef.current))} files.`,
-          }
+        if (text !== undefined || !mediaType || !found) {
+          return { ok: false, text: text ?? NO_TYPE_TEXT }
         }
         target.current = found
         return { ok: true, mediaType }
       },
-      upload: (file, mediaType, signal) => uploadImage(file, mediaType, { signal }),
+      upload: (file, mediaType, signal) => uploadFile(file, mediaType, { signal }),
       addAsset: async (hash) => {
         const found = target.current
         if (!found) {
-          return { ok: false, text: NO_TARGET }
+          return { ok: false, text: NO_TYPE_TEXT }
         }
         if (!inputRef.current) {
           return { ok: false, text: outcomeText({ ok: false, reason: 'not-running', problems: [] }) }

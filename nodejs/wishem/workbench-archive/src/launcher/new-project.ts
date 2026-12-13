@@ -45,6 +45,20 @@ const IMAGE_TYPE = `{
 }
 `
 
+const SOUND_TYPE_FILE = 'ct_3f09edcf-81a0-4b72-b545-db40349ef241.json'
+
+/**
+ * The text of the type `Sound` of a new project.
+ */
+const SOUND_TYPE = `{
+  "id": "ct_3f09edcf-81a0-4b72-b545-db40349ef241",
+  "label": "Sound",
+  "fields": [
+    { "id": "fld_9c718d76-616e-439c-bb2a-199e9b2bfef6", "label": "bytes", "type": "bytes", "accept": ["audio/*"] }
+  ]
+}
+`
+
 const POSITION_TYPE_FILE = 'ct_5994c154-8574-4b2e-a8ce-732c5d4c3159.json'
 
 /**
@@ -72,6 +86,7 @@ export const writeLayout = async (staging: string, root: string) => {
   await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true, filter: withoutStorageFiles })
   await cp(scriptsFolder, join(staging, 'workbench', 'scripts'), { recursive: true, filter: withoutStorageFiles })
   await writeFile(join(staging, 'product', 'model', 'definitions', IMAGE_TYPE_FILE), IMAGE_TYPE)
+  await writeFile(join(staging, 'product', 'model', 'definitions', SOUND_TYPE_FILE), SOUND_TYPE)
   await writeFile(join(staging, 'product', 'model', 'definitions', POSITION_TYPE_FILE), POSITION_TYPE)
   await writeFile(join(staging, 'product', 'model', 'state.json'), '{ "entities": [] }\n')
   await writeFile(join(staging, '.gitignore'), '.wishem/\nbuild/\nnode_modules/\n')
@@ -137,7 +152,7 @@ export const newProjectWith = async (
 }
 
 /**
- * Writes a new project with the component types `Image` and `Position` and no entity.
+ * Writes a new project with the component types `Image`, `Sound`, and `Position` and no entity.
  * Rejects with `exists` for a folder that is not empty or not a folder.
  */
 export const newProject = (folder: string): Promise<ProjectPaths> => newProjectWith(writeLayout, folder)

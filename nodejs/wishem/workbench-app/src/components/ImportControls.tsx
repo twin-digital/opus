@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { Button } from '@thrashplay/wishem-ui'
+import { IMPORT_TYPES } from '../tools/import-type.js'
 
 export interface ImportResult {
   id: number
@@ -40,7 +41,7 @@ const skippedText = (count: number) =>
   `${String(count)} ${count === 1 ? 'file was' : 'files were'} not imported. At most 20 files at a time.`
 
 /**
- * The button `Import images`, the results of the current import, and the button `Clear results`.
+ * The button `Import files`, the results of the current import, and the button `Clear results`.
  *
  * The results are one `status` element that is not atomic, so that a screen reader reads only the line that changed.
  * The file input is hidden and not in the tab order. The button opens it.
@@ -52,13 +53,13 @@ export const ImportControls = ({ results, skipped, note, onFiles, onClear }: Imp
     <div className='grid min-w-0 gap-2 px-4 py-2'>
       <div className='grid md:justify-items-start'>
         <Button ref={button} variant='maker' disabled={!onFiles} onClick={() => picker.current?.click()}>
-          Import images
+          Import files
         </Button>
       </div>
       <input
         ref={picker}
         type='file'
-        accept='image/png,image/jpeg,image/webp'
+        accept={IMPORT_TYPES.join(',')}
         multiple
         hidden
         tabIndex={-1}

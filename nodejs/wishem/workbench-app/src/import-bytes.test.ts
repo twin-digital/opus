@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { importPlugin } from '../scripts/import-bytes.js'
+import { makeAudioFile } from './test/audio-files.js'
 import {
   importHeaders,
   jpegHeader,
@@ -20,8 +21,9 @@ import {
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 5000 })
 
 const PNG = pngHeader(2, 2)
-const TYPES_TEXT = 'Use Content-Type image/png, image/jpeg, or image/webp'
+const TYPES_TEXT = 'Use Content-Type image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, or audio/wav'
 const WRONG_BODY = 'The body is not an image of the type of the request'
+const WRONG_AUDIO = 'The body is not an audio file of the type of the request'
 
 let server: ImportServer | undefined
 const start = async (options?: ImportServerOptions) => {
@@ -103,7 +105,15 @@ describe('the import route: the rows of the checks', () => {
 
   it('3: needs an import type, with no parameter and no case difference', async () => {
     await start()
-    for (const type of ['image/png; charset=binary', 'image/jpeg; q=1', 'Image/PNG', 'text/plain', 'image/gif']) {
+    for (const type of [
+      'image/png; charset=binary',
+      'image/jpeg; q=1',
+      'Image/PNG',
+      'text/plain',
+      'image/gif',
+      'audio/flac',
+      'audio/mp3',
+    ]) {
       const response = await post(undefined, { headers: importHeaders({ 'Content-Type': type }) })
       await refused(response, 415, TYPES_TEXT)
     }
@@ -349,5 +359,64 @@ describe('the import route: a failure of put', () => {
     fail = false
     expect((await post()).status).toBe(200)
     expect(server?.unhandled).toEqual([])
+  })
+})
+
+describe('the import route: audio files', () => {
+  const postAs = (type: string, body: Uint8Array, name: string) =>
+    post(`/import?name=${encodeURIComponent(name)}`, {
+      headers: importHeaders({ 'Content-Type': type }),
+      body: body as Uint8Array<ArrayBuffer>,
+    })
+
+  it('gives 200 for the OGG files of 1.6 MB and 3.5 MB, an MP3 file, and a WAV file', async () => {
+    await start()
+    const files: [string, string, Uint8Array][] = [
+      ['audio/ogg', 'theme.ogg', await makeAudioFile('ogg', 1_600_000)],
+      ['audio/ogg', 'battle.ogg', await makeAudioFile('ogg', 3_500_000)],
+      ['audio/mpeg', 'step.mp3', await makeAudioFile('mp3', 20_000)],
+      ['audio/wav', 'coin.wav', await makeAudioFile('wav', 8000)],
+    ]
+    for (const [type, name, body] of files) {
+      const response = await postAs(type, body, name)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('cache-control')).toBe('no-store')
+    }
+    expect(server?.puts.map((put) => put.options?.name)).toEqual(['theme', 'battle', 'step', 'coin'])
+    expect(server?.puts.map((put) => put.data.length)).toEqual(files.map(([, , body]) => body.length))
+  })
+
+  it.each([
+    ['Theme.OGG', 'audio/ogg', 'ogg', 'Theme'],
+    ['step.mp3', 'audio/mpeg', 'mp3', 'step'],
+    ['coin.wav.wav', 'audio/wav', 'wav', 'coin.wav'],
+    ['.ogg', 'audio/ogg', 'ogg', undefined],
+  ] as const)('%s gives the stem %s', async (name, type, kind, stem) => {
+    await start()
+    expect((await postAs(type, await makeAudioFile(kind, 2000), name)).status).toBe(200)
+    expect(server?.puts[0]?.options?.name).toBe(stem)
+    if (stem === undefined) {
+      expect(server?.puts[0]?.options).not.toHaveProperty('name')
+    }
+  })
+
+  it('refuses a body of a different type than the request with 415', async () => {
+    await start()
+    const cases: [string, Uint8Array, string][] = [
+      ['audio/ogg', PNG, 'x.ogg'],
+      ['audio/mpeg', await makeAudioFile('wav', 2000), 'x.mp3'],
+      ['audio/wav', new TextEncoder().encode('hello'), 'x.wav'],
+      ['audio/ogg', new Uint8Array(0), 'x.ogg'],
+      ['audio/ogg', await makeAudioFile('mp3', 2000), 'x.ogg'],
+    ]
+    for (const [type, body, name] of cases) {
+      await refused(await postAs(type, body, name), 415, WRONG_AUDIO)
+    }
+  })
+
+  it('refuses an audio file with an image type, and an image with an audio type', async () => {
+    await start()
+    await refused(await postAs('image/png', await makeAudioFile('ogg', 2000), 'x.png'), 415, WRONG_BODY)
+    await refused(await postAs('audio/wav', jpegHeader(8, 8), 'x.wav'), 415, WRONG_AUDIO)
   })
 })

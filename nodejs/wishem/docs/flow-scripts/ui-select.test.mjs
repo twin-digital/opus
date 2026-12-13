@@ -106,6 +106,13 @@ test('a source of a map entry selects the specs of that entry, sorted', () => {
   assert.deepEqual(result.get(APP), ['tests/a.spec.ts', 'tests/d.guide.spec.ts'])
 })
 
+test('a map source in a package-level package with test:ui selects its entry and all of the owner', () => {
+  const map = [{ package: APP, name: 'lv', sources: ['pk/level/src/'], specs: ['tests/b.spec.ts'] }]
+  const result = select(['pk/level/src/index.ts'], map)
+  assert.equal(result.get(LEVEL), 'all')
+  assert.deepEqual(result.get(APP), ['tests/b.spec.ts'])
+})
+
 test('a map source under the tests folder of a spec-level package selects the specs of its entry, not all', () => {
   const map = [
     {

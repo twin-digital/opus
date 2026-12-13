@@ -1,6 +1,17 @@
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { IMPORT_TYPES, importTarget, importTypes, mediaTypeOf, typesText } from './import-type.js'
+import {
+  IMPORT_TYPES,
+  importTarget,
+  importTypes,
+  isAudioImport,
+  mediaTypeOf,
+  NO_IMAGE_TEXT,
+  NO_SOUND_TEXT,
+  NO_TYPE_TEXT,
+  refusalText,
+  typesText,
+} from './import-type.js'
 
 const bytesType = (id: string, accept: string[], fieldId = `fld_${id}`): ComponentTypeDefinition => ({
   id,
@@ -29,8 +40,12 @@ const webp = (tag = 'WEBP'): number[] => [
 ]
 
 describe('IMPORT_TYPES', () => {
-  it('lists the three types in order', () => {
-    expect(IMPORT_TYPES).toEqual(['image/png', 'image/jpeg', 'image/webp'])
+  it('lists the six types in order', () => {
+    expect(IMPORT_TYPES).toEqual(['image/png', 'image/jpeg', 'image/webp', 'audio/ogg', 'audio/mpeg', 'audio/wav'])
+  })
+
+  it('isAudioImport is true for the audio types only', () => {
+    expect(IMPORT_TYPES.filter(isAudioImport)).toEqual(['audio/ogg', 'audio/mpeg', 'audio/wav'])
   })
 })
 
@@ -41,8 +56,21 @@ describe('mediaTypeOf', () => {
     expect(mediaTypeOf(bytes(...webp()))).toBe('image/webp')
   })
 
+  it('finds the OGG, MP3, and WAV signatures', () => {
+    const ascii = (text: string) => Array.from(text).map((char) => char.charCodeAt(0))
+    expect(mediaTypeOf(bytes(...ascii('OggS'), 0, 2, 0, 0, 0, 0, 0, 0))).toBe('audio/ogg')
+    expect(mediaTypeOf(bytes(...ascii('ID3'), 4, 0, 0, 0, 0, 0, 0, 0))).toBe('audio/mpeg')
+    expect(mediaTypeOf(bytes(0xff, 0xfb, 0x90, 0x64, 0, 0, 0, 0, 0, 0, 0, 0))).toBe('audio/mpeg')
+    expect(mediaTypeOf(bytes(...webp('WAVE')))).toBe('audio/wav')
+  })
+
+  it('finds a PNG by its bytes, whatever its name', () => {
+    expect(mediaTypeOf(bytes(...PNG, 0, 0, 0, 0))).toBe('image/png')
+  })
+
   it('gives no type for RIFF with another tag, for GIF, and for text', () => {
-    expect(mediaTypeOf(bytes(...webp('WAVE')))).toBeUndefined()
+    expect(mediaTypeOf(bytes(...webp('AVI ')))).toBeUndefined()
+    expect(mediaTypeOf(bytes(0xff, 0xfe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))).toBeUndefined()
     expect(mediaTypeOf(new TextEncoder().encode('GIF89a......'))).toBeUndefined()
     expect(mediaTypeOf(new TextEncoder().encode('hello world!'))).toBeUndefined()
   })
@@ -77,8 +105,13 @@ describe('importTypes', () => {
     ])
   })
 
-  it('gives no type for audio/*, for a field of another type, and for no definition', () => {
-    expect(importTypes([bytesType('ct_sound', ['audio/*']), textType])).toEqual([])
+  it('gives the audio types for audio/*, no type for a field of another type, and none for no definition', () => {
+    expect(importTypes([bytesType('ct_sound', ['audio/*']), textType])).toEqual([
+      'audio/ogg',
+      'audio/mpeg',
+      'audio/wav',
+    ])
+    expect(importTypes([textType])).toEqual([])
     expect(importTypes([])).toEqual([])
   })
 })
@@ -133,5 +166,58 @@ describe('typesText', () => {
     expect(typesText(['image/png'])).toBe('image/png')
     expect(typesText(['image/png', 'image/webp'])).toBe('image/png and image/webp')
     expect(typesText(['image/png', 'image/jpeg', 'image/webp'])).toBe('image/png, image/jpeg, and image/webp')
+  })
+})
+
+describe('refusalText', () => {
+  const image = bytesType('ct_image', ['image/*'])
+  const sound = bytesType('ct_sound', ['audio/*'])
+  const ALL = 'image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav'
+
+  it('gives the three texts of a missing type', () => {
+    expect(NO_TYPE_TEXT).toBe(
+      'The product has no component type for images or sounds. Make the wish "Add an image type for PNG, JPEG, and WebP files" or the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.',
+    )
+    expect(NO_IMAGE_TEXT).toBe(
+      'The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.',
+    )
+    expect(NO_SOUND_TEXT).toBe(
+      'The product has no component type for sounds. Make the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.',
+    )
+  })
+
+  it('gives the text of no type when no field accepts an import type', () => {
+    expect(refusalText([], 'image/png')).toBe(NO_TYPE_TEXT)
+    expect(refusalText([textType], 'audio/ogg')).toBe(NO_TYPE_TEXT)
+    expect(refusalText([bytesType('ct_svg', ['image/svg+xml'])], undefined)).toBe(NO_TYPE_TEXT)
+  })
+
+  it('gives the text of no sound type for an audio file in a product with only images', () => {
+    expect(refusalText([image], 'audio/ogg')).toBe(NO_SOUND_TEXT)
+    expect(refusalText([image], 'audio/wav')).toBe(NO_SOUND_TEXT)
+  })
+
+  it('gives the text of no image type for an image file in a product with only sounds', () => {
+    expect(refusalText([sound], 'image/png')).toBe(NO_IMAGE_TEXT)
+  })
+
+  it('gives the list of the types of the product for a file with no import type', () => {
+    expect(refusalText([image, sound], undefined)).toBe(`The product imports only ${ALL} files.`)
+    expect(refusalText([sound], undefined)).toBe('The product imports only audio/ogg, audio/mpeg, and audio/wav files.')
+  })
+
+  it('gives the list of all fields, not only of the kind of the file', () => {
+    const wav = bytesType('ct_wav', ['audio/wav'])
+    expect(refusalText([image, wav], 'audio/ogg')).toBe(
+      'The product imports only image/png, image/jpeg, image/webp, and audio/wav files.',
+    )
+    expect(refusalText([bytesType('ct_icon', ['image/png'])], 'image/jpeg')).toBe(
+      'The product imports only image/png files.',
+    )
+  })
+
+  it('gives undefined when a field accepts the media type', () => {
+    expect(refusalText([image, sound], 'image/webp')).toBeUndefined()
+    expect(refusalText([image, sound], 'audio/mpeg')).toBeUndefined()
   })
 })

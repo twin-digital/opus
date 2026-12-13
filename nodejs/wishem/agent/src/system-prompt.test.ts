@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { TOOL_NAMES } from './mcp.js'
 import { readSystemPrompt, SYSTEM_PROMPT_FILE } from './system-prompt.js'
 
+const IMPORT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'audio/ogg', 'audio/mpeg', 'audio/wav']
+
 let folder: string
 
 beforeEach(async () => {
@@ -166,11 +168,49 @@ describe('the system prompt', () => {
     expect(prompt).toContain('The toolkit of a workbench view')
   })
 
-  it('says that only a PNG file can be imported, and that no other file gets an instruction to import it', async () => {
-    const prompt = await readSystemPrompt()
-    expect(prompt).toContain('The designer can import only PNG files')
-    expect(prompt).toContain('an audio file, say in the reply that it cannot be imported')
-    expect(prompt).toContain('Do not tell the designer to import it, and do not add a component type for it.')
+  describe('the import line', () => {
+    const importLine = async (): Promise<string> => {
+      const prompt = await readSystemPrompt()
+      const line = prompt.split('\n').find((l) => l.includes('The designer can import'))
+      expect(line).toBeDefined()
+      return line ?? ''
+    }
+
+    it('names the six import types and the OGG, MP3, and WAV files', async () => {
+      const line = await importLine()
+      for (const type of IMPORT_TYPES) {
+        expect(line, type).toContain(`\`${type}\``)
+      }
+      for (const word of ['OGG', 'MP3', 'WAV']) {
+        expect(line, word).toContain(word)
+      }
+    })
+
+    it('names only the six import types and audio/*, and does not say only PNG', async () => {
+      const line = await importLine()
+      const found = line.match(/\b(?:image|audio|video)\/[a-z0-9*.+-]+/g) ?? []
+      expect(found.length).toBeGreaterThan(0)
+      for (const type of found) {
+        expect([...IMPORT_TYPES, 'audio/*'], type).toContain(type)
+      }
+      expect(line).not.toMatch(/only PNG/i)
+    })
+
+    it('names the FLAC file and the video file as files that the designer cannot import', async () => {
+      const line = await importLine()
+      expect(line).toContain('FLAC')
+      expect(line).toContain('video')
+      expect(line).toContain('Do not tell the designer to import them')
+      expect(line).toContain('add no component type for them')
+    })
+
+    it('gives the type of an imported file and the wish with no sound type', async () => {
+      const line = await importLine()
+      expect(line).toContain('first component type with a `bytes` field that accepts its media type')
+      expect(line).toContain('The type `Sound`')
+      expect(line).toContain('add a component type with a `bytes` field that accepts `audio/*`')
+      expect(line).toContain('the button `Import files`')
+    })
   })
 
   it('gives the rules of a task and of a secret', async () => {

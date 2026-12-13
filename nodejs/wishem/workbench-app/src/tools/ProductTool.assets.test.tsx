@@ -1,5 +1,13 @@
 import type { ByteEntry, Model } from '@thrashplay/wishem-core'
-import { byteIndexInputs, createByteIndex, createStore, storeInputs } from '@thrashplay/wishem-core'
+import {
+  assetFilesInputs,
+  byteIndexInputs,
+  createAssetFilesPart,
+  createByteIndex,
+  createStore,
+  PRODUCT_ASSET_FILES_ID,
+  storeInputs,
+} from '@thrashplay/wishem-core'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import {
   IMAGE_BYTES_FIELD,
@@ -147,6 +155,54 @@ describe('ProductTool, the assets section', () => {
     expect(entries()[0]?.querySelector('img')?.getAttribute('src')).toBe(urlOf(H2))
     choose('Game')
     expect(entries()[0]?.textContent).toContain('a_5f0e1d2c')
+  })
+
+  it('shows an asset of the type Sound with the label of its file, no image text, and no request for its bytes', async () => {
+    const SOUND_TYPE = 'ct_3f09edcf-81a0-4b72-b545-db40349ef241'
+    const SOUND_FIELD = 'fld_3f09edcf-81a0-4b72-b545-db40349ef242'
+    const SOUND_ASSET = 'a_3a3a12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const sound: Model = {
+      definitions: [
+        {
+          id: SOUND_TYPE,
+          label: 'Sound',
+          fields: [{ id: SOUND_FIELD, label: 'bytes', type: 'bytes', accept: ['audio/*'] }],
+        },
+      ],
+      assets: [
+        {
+          id: SOUND_ASSET,
+          enabled: true,
+          components: [
+            {
+              id: 'c_3a3a12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+              type: SOUND_TYPE,
+              enabled: true,
+              fields: { [SOUND_FIELD]: H1 },
+            },
+          ],
+        },
+      ],
+      entities: [],
+    }
+    const hub: Hub = createHub({
+      subsystems: [
+        createStore({ model: EMPTY }),
+        createStore({ id: 'product', model: sound }),
+        createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID }),
+      ],
+    })
+    hub.start()
+    const output = hub.attach({ id: 'screen', kind: 'output' })
+    const other = hub.attach({ id: 'other', kind: 'input' })
+    const bytesUrl = vi.fn(urlOf)
+    draw(portOf(output, bytesUrl))
+    await send(other, assetFilesInputs(PRODUCT_ASSET_FILES_ID).set({ [SOUND_ASSET]: ['assets/theme.ogg'] }))
+    expect(entries()).toHaveLength(1)
+    expect(entries()[0]?.querySelector('[data-asset-label]')?.textContent).toBe('theme')
+    expect(entries()[0]?.textContent).toContain('no image')
+    expect(entries()[0]?.querySelector('img')).toBeNull()
+    expect(bytesUrl).not.toHaveBeenCalled()
   })
 
   it('shows the zero state when the model has no asset', () => {

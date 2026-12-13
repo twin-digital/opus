@@ -164,7 +164,7 @@ jobs:
           - part: workbench-a
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
-              --project=tasks --project=task-wish --project=names --project=import-types
+              --project=tasks --project=task-wish --project=names --project=import-types --project=import-audio
               --project=stage-restart --project=asset-select --project=run --project=live-values
               --project=scripts --project=reload --project=reload-faults --project=script-waits
               --project=code --project=order --project=structure --project=workbench

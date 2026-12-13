@@ -1,4 +1,10 @@
-import { acceptsMediaType, type ComponentTypeDefinition, type Id } from '@thrashplay/wishem-core'
+import {
+  AUDIO_MEDIA_TYPES,
+  acceptsMediaType,
+  audioMediaTypeOf,
+  type ComponentTypeDefinition,
+  type Id,
+} from '@thrashplay/wishem-core'
 
 export interface ImportTarget {
   type: Id
@@ -8,9 +14,15 @@ export interface ImportTarget {
 /**
  * The media types that the workbench imports, in the order of the texts.
  */
-export const IMPORT_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
+export const IMPORT_TYPES = ['image/png', 'image/jpeg', 'image/webp', ...AUDIO_MEDIA_TYPES] as const
 
 export type ImportType = (typeof IMPORT_TYPES)[number]
+
+/**
+ * Whether an import type is an audio type.
+ */
+export const isAudioImport = (mediaType: ImportType): boolean =>
+  (AUDIO_MEDIA_TYPES as readonly string[]).includes(mediaType)
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 const JPEG = [0xff, 0xd8, 0xff]
@@ -33,7 +45,7 @@ export const mediaTypeOf = (head: Uint8Array): ImportType | undefined => {
   if (startsWith(head, RIFF) && startsWith(head, WEBP, 8)) {
     return 'image/webp'
   }
-  return undefined
+  return audioMediaTypeOf(head)
 }
 
 const accepting = (
@@ -77,4 +89,48 @@ export const typesText = (types: readonly ImportType[]): string => {
     return `${types[0]} and ${types[1]}`
   }
   return `${types.slice(0, -1).join(', ')}, and ${types[types.length - 1]}`
+}
+
+/**
+ * The text of a product with no `bytes` field for an import type.
+ */
+export const NO_TYPE_TEXT =
+  'The product has no component type for images or sounds. Make the wish "Add an image type for PNG, JPEG, and WebP files" or the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.'
+
+/**
+ * The text of a product with no `bytes` field for an image import type.
+ */
+export const NO_IMAGE_TEXT =
+  'The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.'
+
+/**
+ * The text of a product with no `bytes` field for an audio import type.
+ */
+export const NO_SOUND_TEXT =
+  'The product has no component type for sounds. Make the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.'
+
+/**
+ * The text of a file that no field accepts, or `undefined` when a field accepts it.
+ *
+ * The order: no import type at all, no type of the kind of the file (image or audio), and then the list of the import
+ * types of the product.
+ */
+export const refusalText = (
+  definitions: readonly ComponentTypeDefinition[],
+  mediaType: ImportType | undefined,
+): string | undefined => {
+  const types = importTypes(definitions)
+  if (types.length === 0) {
+    return NO_TYPE_TEXT
+  }
+  if (mediaType !== undefined) {
+    const audio = isAudioImport(mediaType)
+    if (!types.some((type) => isAudioImport(type) === audio)) {
+      return audio ? NO_SOUND_TEXT : NO_IMAGE_TEXT
+    }
+    if (types.includes(mediaType)) {
+      return undefined
+    }
+  }
+  return `The product imports only ${typesText(types)} files.`
 }

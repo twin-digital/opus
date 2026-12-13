@@ -14,6 +14,7 @@ import { describeBytes } from './describe-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
+import { makeMp3, makeOgg, makeWav } from './test/audio.js'
 import { gif, RING, RING2, RING2_HASH, RING_HASH } from './test/bytes.js'
 import { cid, comp } from './test/components.js'
 import { readFolderSync } from './test/model-folder.js'
@@ -654,6 +655,23 @@ describe('the storage subsystem and the asset files', () => {
       expect(first).toMatchObject({ ok: true, entry: { mediaType: 'text/plain' } })
       expect(second).toEqual(first)
       expect(filesInputs()).toHaveLength(1)
+    })
+
+    it('gives the entry of real audio files from their bytes with no media type', async () => {
+      await start()
+      const files = { 'audio/ogg': await makeOgg(), 'audio/mpeg': await makeMp3(), 'audio/wav': makeWav() }
+      for (const [mediaType, bytes] of Object.entries(files)) {
+        expect(await storage.bytes?.put(bytes)).toMatchObject({ ok: true, entry: { mediaType, size: bytes.length } })
+      }
+    })
+
+    it('gives audio/wav for WAV bytes with the media type audio/ogg', async () => {
+      await start()
+      const bytes = makeWav()
+      expect(await storage.bytes?.put(bytes, { mediaType: 'audio/ogg' })).toMatchObject({
+        ok: true,
+        entry: { mediaType: 'audio/wav', size: bytes.length },
+      })
     })
 
     it('runs the next put after a put that fails', async () => {

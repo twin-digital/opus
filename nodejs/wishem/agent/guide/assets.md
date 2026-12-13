@@ -33,7 +33,11 @@ The bytes hold only the data. The asset holds settings that are true in each use
 
 ## Files of the designer
 
-The import of the workbench accepts only PNG files. No tool reads a file of the designer. An audio file cannot be imported. When a wish needs a file of the designer that is not a PNG, say in the reply that it cannot be imported. Do not tell the designer to import it, and do not add a component type for it.
+The import of the workbench accepts these files: `image/png`, `image/jpeg`, `image/webp`, `audio/ogg`, `audio/mpeg`, and `audio/wav`.
+
+OGG, MP3, and WAV files are sound files that the designer can import. No tool of yours reads a file of the designer. Other files, for example a FLAC file or a video file, cannot be imported. When a wish needs such a file, say in the reply that it cannot be imported. Do not tell the designer to import them, and add no component type for them.
+
+An imported file becomes an asset of the first component type with a `bytes` field that accepts its media type. The type `Sound` of a new project has a `bytes` field that accepts `audio/*`. When the product has no such type and the wish needs a sound of the designer, add a component type with a `bytes` field that accepts `audio/*`. Then tell the designer to import the file with the drop or the button `Import files`.
 
 ## The tool putImage
 
