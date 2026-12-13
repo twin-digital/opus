@@ -535,6 +535,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'pixel-view',
+      testMatch: 'pixel-view.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('pixel-view'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'list-filter',
       testMatch: 'list-filter.guide.spec.ts',
       use: {

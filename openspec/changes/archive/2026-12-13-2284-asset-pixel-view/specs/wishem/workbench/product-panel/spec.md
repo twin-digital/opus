@@ -21,7 +21,7 @@ The inspector of an asset SHALL show a pixel view directly below the header of t
 
 ### Requirement: The zoom of the pixel view
 
-The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixels with no smoothing, with `z` an integer. `z` SHALL be the largest integer for which `z × width` fits in the width of the grid area and `z × height` is 512 or less, and at most 32. `z` SHALL be at least 4. When `4 × width` does not fit, the grid area SHALL scroll horizontally, and the page SHALL NOT.
+The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixels with no smoothing, with `z` an integer. `z` SHALL be the largest integer for which `z × width` fits in the room for the grid and `z × height` is 512 or less, and at most 32. `z` SHALL be at least 4. When `4 × width` does not fit in the room, the grid area SHALL scroll horizontally, and the page SHALL NOT.
 
 #### Scenario: A small image
 
@@ -48,9 +48,18 @@ The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixe
 - **WHEN** the grid area is 200 pixels wide, and the image is 64 by 8 pixels
 - **THEN** `z` is 4, the grid is 256 pixels wide, the grid area scrolls horizontally, and the page needs no horizontal scroll
 
+### Requirement: The room for the grid of the pixel view
+
+The room for the grid SHALL be the width of the grid area less 14 pixels, for the border of the grid and the outer numbers.
+
+#### Scenario: The room in a grid area
+
+- **WHEN** the grid area is 400 pixels wide
+- **THEN** the room for the grid is 386 pixels
+
 ### Requirement: The numbers and the lines of the pixel view
 
-The pixel view SHALL draw a line between adjacent columns and between adjacent rows. It SHALL number columns above the grid and rows at its start edge, from 0, each number centered. The step SHALL be 1 with `z` 20 or more, 4 with `z` 5 to 19, and 8 with `z` 4. The first and the last index SHALL have a number. A multiple of the step whose distance to the last index, times `z`, is less than 20 pixels SHALL have no number.
+The pixel view SHALL draw a line between adjacent columns and between adjacent rows. It SHALL number columns above the grid and rows at its start edge, from 0, each number centered on its column or row. The step SHALL be 1 with `z` 20 or more, 4 with `z` 5 to 19, and 8 with `z` 4. The first and the last index SHALL have a number. A multiple of the step other than the first and the last index SHALL have no number when its distance to the last index, times `z`, is less than 20 pixels.
 
 #### Scenario: A 48 by 48 image at zoom 8
 

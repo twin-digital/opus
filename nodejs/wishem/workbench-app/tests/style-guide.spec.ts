@@ -208,6 +208,39 @@ test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test(
+  'the narrow pixel view shows the first and the last column number and needs no horizontal scroll',
+  only('components-assets-light'),
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const column = page.getByTestId('components-assets-light').getByTestId('pixel-view-narrow')
+    const limit = { timeout: SPECIMEN_MS }
+    await expect(column.locator('[data-pixel-col="0"]')).toHaveText('0', limit)
+    await expect(column.locator('[data-pixel-col="47"]')).toHaveText('47', limit)
+    const boxOf = async (locator: Locator) => {
+      const box = await locator.boundingBox(limit)
+      if (!box) {
+        throw new Error('the element has no box')
+      }
+      return box
+    }
+    // The wrapper of the specimen clips its content.
+    const frame = await boxOf(column.locator('xpath=..'))
+    expect(frame.x + frame.width).toBeLessThanOrEqual(390)
+    for (const part of ['[data-pixel-zoom]', '[data-pixel-col="0"]', '[data-pixel-col="47"]']) {
+      const box = await boxOf(column.locator(part))
+      expect(box.x, part).toBeGreaterThanOrEqual(frame.x)
+      expect(box.y, part).toBeGreaterThanOrEqual(frame.y)
+      expect(box.x + box.width, part).toBeLessThanOrEqual(frame.x + frame.width)
+      expect(box.y + box.height, part).toBeLessThanOrEqual(frame.y + frame.height)
+    }
+    const area = column.locator('[data-pixel-zoom]').locator('xpath=../..')
+    expect(await area.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+    expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+    expect(await page.locator('html').evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+  },
+)
+
 test('the spinner of a working task does not turn with reduced motion', async ({ page }) => {
   const spinner = page
     .getByTestId('components-tasks-light')
@@ -930,7 +963,8 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
       await expect(inspector.locator('fieldset')).toHaveCount(1)
       const none = specimen(page, id, 'Inspector, an asset, no image')
-      await expect(none.getByText('no image', { exact: true })).toBeVisible()
+      // The first is the thumbnail of the header; the pixel view shows the same text.
+      await expect(none.getByText('no image', { exact: true }).first()).toBeVisible()
       await expect(none.locator('dd')).toHaveText(['none', 'none', '0 uses'])
     })
 
@@ -945,7 +979,7 @@ test.describe('components section', only(IN_TEST), () => {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       ).toBe(0)
-      const picture = await box.locator('img').boundingBox()
+      const picture = await box.locator('img').first().boundingBox()
       const list = await box.locator('dl').boundingBox()
       expect(list?.y ?? 0).toBeGreaterThanOrEqual((picture?.y ?? 0) + (picture?.height ?? 0))
     })

@@ -231,6 +231,12 @@ export const UI_MAP = [
   { package: APP, name: 'structure', sources: [SAMPLE], specs: ['tests/structure.guide.spec.ts'] },
   { package: APP, name: 'asset-select', sources: [], specs: ['tests/asset-select.guide.spec.ts'] },
   {
+    package: APP,
+    name: 'pixel-view',
+    sources: [SAMPLE, `${APP_FIXTURES}/asset-list/`, `${APP_FIXTURES}/pixel-view/`],
+    specs: ['tests/pixel-view.guide.spec.ts'],
+  },
+  {
     package: PIXI,
     name: 'pixi-page',
     sources: [`${W}/renderer-pixi/`, SAMPLE, HOST, `${W}/scripts/`],

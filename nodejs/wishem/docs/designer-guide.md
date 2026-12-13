@@ -338,6 +338,8 @@ The assets section is below the list of entities in the product panel. It shows 
 
 Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
 
+The pixel view below the header draws each pixel of the picture, with numbers for the columns and the rows. The numbers start at 0. They are the same as `x` and `y`. When the pixels show large, each column and row has a number. When they show small, only each 4th or 8th one has a number, and also the first and the last one. A 4th or 8th one that is too near the last one has no number. The pixel view shows images up to 64 × 64 pixels.
+
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
 Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.<extension>` in your product model folder. The extension is `png`, `jpg`, or `webp`, as the bytes give it. The name comes from the name of the file. If an asset file already holds the same bytes, the import still writes a new file for the new asset. If another file has the name, the new file gets `-2`, `-3`, and so on, before the extension.
