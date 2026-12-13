@@ -469,7 +469,7 @@ The results below are the results after the change. Steps 4 to 6 need Windows; t
 
 1. `wishem workbench --port 5199 --hub-port 5198` in `my-game`. Press `Run`. Open `Project`, select `Export to Windows`. The bar shows `Exporting` with `Building the game`, then `Writing the zip`. `Export to Windows` is disabled. The stage still runs.
 2. The line shows `Exported: build/my-game-windows.zip`. Select `Download`: the browser saves `my-game-windows.zip`. `build/my-game` does not change.
-3. Add `product/scripts/broken.ts` with `throw new Error('broken at load')`, export again: the alert `The export failed.` with `product/scripts/...` lines and no absolute path.
+3. Replace the content of `product/scripts/Roll.ts` (a script with the sidecar `Roll.script.json`) with `throw new Error('broken at load')`, then export again: the alert `The export failed.` with the line `wishem: the product scripts are not correct: Roll.ts: the code file cannot be loaded: broken at load`, and no absolute path.
 4. `pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-export` passes.
 
 ### Step 4 (person, Windows): the game

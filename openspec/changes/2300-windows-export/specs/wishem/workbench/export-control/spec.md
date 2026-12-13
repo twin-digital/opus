@@ -57,7 +57,7 @@ A failure of the build or of the export SHALL give `failed` with the lines of th
 #### Scenario: A script that cannot load
 
 - **WHEN** a product script throws at load and the person exports
-- **THEN** the part has `failed` with the line `wishem: the product scripts product/scripts cannot be loaded: <message>`, and no line holds the project root
+- **THEN** the part has `failed` with the line `wishem: the product scripts are not correct: <file>: the code file cannot be loaded: <message>`, and no line holds the project root
 
 #### Scenario: No network
 

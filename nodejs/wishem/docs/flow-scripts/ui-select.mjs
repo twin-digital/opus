@@ -220,6 +220,12 @@ export const UI_MAP = [
     sources: [`${APP_FIXTURES}/project-build/`, `${W}/product-build/`, `${W}/command/`],
     specs: ['tests/project-build.guide.spec.ts'],
   },
+  {
+    package: APP,
+    name: 'project-export',
+    sources: [`${APP_FIXTURES}/project-build/`, `${W}/product-build/`, `${W}/command/`, `${W}/windows-export/`],
+    specs: ['tests/project-export.guide.spec.ts'],
+  },
   { package: APP, name: 'stage-restart', sources: [SAMPLE], specs: ['tests/stage-restart.guide.spec.ts'] },
   { package: APP, name: 'run', sources: [SAMPLE], specs: ['tests/run.guide.spec.ts'] },
   { package: APP, name: 'live-values', sources: [SAMPLE], specs: ['tests/live-values.guide.spec.ts'] },
