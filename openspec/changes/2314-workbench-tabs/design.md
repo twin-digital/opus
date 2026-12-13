@@ -37,7 +37,7 @@ Alternative: no stored tab (rejected: a view write reloads the page, and the per
 
 ### D3: The app bar line
 
-A top-level entity with a drawn component whose type is a key of the built-in table goes in one line above `ScriptFault`, across the full width: `<Renderer entities={bar}/>` in a `div` with `empty:hidden`. The page gets the keys of the built-in table as the new prop `builtInTypes`. A project view of the `AppBar` type keeps the entity in the line.
+A top-level entity with a drawn component whose type is a key of the built-in table goes in one line above `ScriptFault`, across the full width: `<Renderer entities={bar}/>` in a `div` with `max-h-[30vh] overflow-auto [translate:0] empty:hidden`. The page gets the keys of the built-in table as the new prop `builtInTypes`. A project view of the `AppBar` type keeps the entity in the line.
 
 Alternative: the app bar in a tab (rejected: the title and the build control of #1664 belong to the whole page, and the issue lists `Game`, the tools, `Packages`, and `Settings` as the only tabs).
 

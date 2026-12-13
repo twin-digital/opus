@@ -37,12 +37,17 @@ Each top-level entity of the workbench model that draws at least one view, and t
 
 ### Requirement: A new tool selects its tab
 
-When a tool tab appears whose entity was not in the model at the first model read of the session and that the page did not show as a tab before in the same browser tab session, the page SHALL select that tab. When nextSeenTools selects a tab, that tab is selected and written as `tab` in the layout record, in place of the stored tab; the stored tab applies only when nextSeenTools selects no tab.
+When a tool tab appears whose ID is not in the seen list of the session (the IDs of the entities of the first model read and of each later tool tab, less each ID that left the model), the page SHALL select that tab. When nextSeenTools selects a tab, that tab is selected and written as `tab` in the layout record, in place of the stored tab; the stored tab applies only when nextSeenTools selects no tab.
 
 #### Scenario: A wish makes a tool
 
 - **WHEN** `Game` is selected, and a wish adds the workbench entity `Mirror` with a view, and the view write reloads the page
 - **THEN** the page has the tab `Mirror`, and `Mirror` is selected
+
+#### Scenario: A tool that comes back
+
+- **WHEN** an undo removes `Mirror` and a redo restores it
+- **THEN** `Mirror` is selected
 
 ### Requirement: The tool tabs over a reload and a removal
 
@@ -106,12 +111,17 @@ A view of a tool that throws or that cannot load SHALL show its view error in th
 
 ### Requirement: The app bar line
 
-The top-level entities that have a view of a component type with a built-in view of the workbench SHALL draw in one line above the main area, across the full width, with no tab. An entity in this line SHALL have no tab. With no such entity, the line SHALL take no room.
+The top-level entities that have a view of a component type with a built-in view of the workbench SHALL draw in one line above the main area, across the full width, with no tab. An entity in this line SHALL have no tab. With no such entity, the line SHALL take no room. The line SHALL be at most 30% of the viewport height, SHALL scroll by itself, and SHALL contain each fixed element of its views.
 
 #### Scenario: The app bar
 
 - **WHEN** the base workbench model opens at 1440 by 900 pixels
 - **THEN** the app bar shows the title above the main area, and no tab has the name of the app bar
+
+#### Scenario: A project view of the app bar that floats and is tall
+
+- **WHEN** a project view of `AppBar` has a fixed element and a 2000-pixel element, and the person opens the page
+- **THEN** the line is at most 30% of the viewport height and scrolls by itself, and the fixed element covers nothing outside the line
 
 ## MODIFIED Requirements
 
@@ -190,4 +200,4 @@ Tab SHALL reach each handle, the selected tab of the tab list `Workbench`, the b
 ### Requirement: The area of the workbench views is bounded
 
 **Reason**: Each tool has its own tab, and the app bar has its own line.
-**Migration**: A view of a tool draws in its tab ("The tab of a tool"); a view of a built-in type draws in the app bar line ("The app bar line").
+**Migration**: A view of a tool draws in its tab ("The tab of a tool"); a view of a built-in type draws in the app bar line, which keeps the height bound and the containment ("The app bar line").
