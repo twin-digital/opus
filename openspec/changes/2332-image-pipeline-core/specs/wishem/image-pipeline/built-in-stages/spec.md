@@ -40,7 +40,7 @@ The package `@thrashplay/wishem-image-pipeline` SHALL hold the definition, the s
 
 ### Requirement: The result stage gives one valid picture
 
-`Result` SHALL have `run` `automatic`, the settings `target` (`component`, which requires `bytes`, `width`, and `height`) and `pick` (`string`), and the state `pushed` and `sized` (`string`). With no input, its picture SHALL be opaque magenta (`#ff00ff`) of the size of the asset, or of 32 by 32 pixels with no size. With one input or more, its picture SHALL come from the input whose hash is `pick`, and from the first input when `pick` has no value or names no input.
+`Result` SHALL have `run` `automatic`, the field `target` (`component`, which requires `bytes`, `width`, and `height`), which is not a setting, the setting `pick` (`string`), and the state `pushed` and `sized` (`string`). With no input, its picture SHALL be opaque magenta (`#ff00ff`) of the size of the asset, or of 32 by 32 pixels with no size. With one input or more, its picture SHALL come from the input whose hash is `pick`, and from the first input when `pick` has no value or names no input.
 
 #### Scenario: No input
 

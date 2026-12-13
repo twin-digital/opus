@@ -16,7 +16,7 @@ A pipeline SHALL be an entity of the workbench model that has exactly one enable
 
 ### Requirement: Each stage type has the standard fields
 
-A stage type SHALL have the fields `name` (`string`), `input`, `output`, `runs`, and `taken` (`image-list`), `run` and `spent` (`number`), and `made` and `problem` (`string`), found by their labels. Each other field that the key `state` of the sidecar does not name SHALL be a setting. `readPipeline` SHALL give the problem `The stage type <label> has no field "<name>" of the type <type>.` for a stage type with a missing standard field.
+A stage type SHALL have the fields `name` (`string`), `input`, `output`, `runs`, and `taken` (`image-list`), `run` and `spent` (`number`), and `made` and `problem` (`string`), found by their labels. Each other field that the key `state` of the sidecar does not name SHALL be a setting, except the field `target` of the result stage. That field SHALL NOT be a setting, but the mark of the settings SHALL hold its value. `readPipeline` SHALL give the problem `The stage type <label> has no field "<name>" of the type <type>.` for a stage type with a missing standard field.
 
 #### Scenario: A type with a missing field
 
