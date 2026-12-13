@@ -80,6 +80,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-trial-game](./nodejs/wishem/trial-game): The fixture game of the asset designer trial of Wishem: a Wishem project of a fixed shooter with placeholder art, the manifest of its art slots, and the script that makes a fresh copy for a trial run.
 - [@thrashplay/wishem-ui](./nodejs/wishem/ui): The general components of the Wishem catalog, with the design tokens and the CSS of the workbench.
 - [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the handlers of the scripts. Runs with no Node.js API.
+- [@thrashplay/wishem-windows-export](./nodejs/wishem/windows-export): The export of a Wishem game as a Windows application: a zip of the Electron release and a product build.
 - [@thrashplay/wishem-workbench](./nodejs/wishem/workbench): The base workbench of Wishem. Holds the first model and a command to start it.
 - [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: the page and the style guide.
 - [@thrashplay/wishem](./nodejs/wishem/workbench-archive): The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.
