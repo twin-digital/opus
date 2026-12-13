@@ -1,10 +1,5 @@
 // @vitest-environment node
 // Steps 3 to 11 of "The test guide" of the change 2332-image-pipeline-core, with the real processes of the workbench.
-// The test waits for a settled pipeline before each `runStage`, because the tool refuses a stage whose task works.
-// Expected times (local): start 2 s, each call under 1 s, a settled pipeline 2 s, a build 2 s, close 1 s.
-// Limits: start 30 s (2 starts), call 40 s (10 calls, and 2 connects), settled 30 s (7 waits), file 15 s (3 waits),
-// build 60 s, close 20 s (2 closes in the test). The sum of the waits is 895 s, and the timeout is 1100 s. The hook
-// has 2 closes of 20 s and a wait of 10 s for no process, and its timeout is 75 s.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -106,6 +101,14 @@ const filesUnder = (folder: string): string[] =>
 
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as unknown
 
+/**
+ * The test waits for a settled pipeline before each `runStage`, because the tool refuses a stage whose task works.
+ *
+ * Expected times (local): start 2 s, each call under 1 s, a settled pipeline 2 s, a build 2 s, close 1 s. Limits:
+ * start 30 s (2 starts), call 40 s (10 calls, and 2 connects), settled 30 s (7 waits), file 15 s (3 waits), build
+ * 60 s, close 20 s (2 closes in the test). The sum of the waits is 895 s, and the timeout is 1100 s. The hook has 2
+ * closes of 20 s and a wait of 10 s for no process, and its timeout is 75 s.
+ */
 describe('the start of the workbench with the image pipeline', () => {
   let root = ''
   const workbenches: Workbench[] = []
@@ -249,16 +252,16 @@ describe('the start of the workbench with the image pipeline', () => {
         (line) => resultLines.push(line),
       )
       expect(
-        resultLines.filter((line) => / error: /.test(line)),
+        resultLines.filter((line) => line.includes(' error: ')),
         lines.join('\n'),
       ).toEqual([])
       expect(resultLines).toHaveLength(10)
       resultLines.forEach((line, index) => {
         expect(line).toMatch(new RegExp(`^wishem: call ${String(index + 1)} \\w+: ok `))
       })
-      const structured = <T>(number: number) => results[number - 1]?.structured as T
-      const first = structured<{ asset: string }>(2).asset
-      const second = structured<{ asset: string }>(6).asset
+      const structured = (number: number) => results[number - 1]?.structured
+      const first = (structured(2) as { asset: string }).asset
+      const second = (structured(6) as { asset: string }).asset
 
       const assetsFolder = join(project.productModel, 'assets')
       const assetFile = (asset: string) => {
@@ -283,7 +286,7 @@ describe('the start of the workbench with the image pipeline', () => {
         )
 
       // Step 5: the second run of the first asset.
-      const sized = structured<{ pipeline: View }>(5).pipeline
+      const sized = (structured(5) as { pipeline: View }).pipeline
       expect(sized.settled).toBe(true)
       expect(sized.stages.filter((stage) => stage.outOfDate)).toEqual([])
       expect(sized.size).toEqual({ width: 2, height: 2 })
@@ -302,19 +305,19 @@ describe('the start of the workbench with the image pipeline', () => {
       )
 
       // Step 6: the empty asset.
-      const empty = structured<{ pipeline: View }>(7).pipeline
+      const empty = (structured(7) as { pipeline: View }).pipeline
       expect(empty.stages.map((stage) => stage.typeLabel)).toEqual(['Result'])
       const magenta = await assetPicture(second, empty.active)
       expect(magenta).toMatchObject({ width: 32, height: 32 })
       expect([...magenta.data]).toEqual(Array.from({ length: 32 * 32 }, () => [255, 0, 255, 255]).flat())
 
       // Step 7: three lines, and the pipeline of the asset of `addAsset`.
-      const listed = structured<{ assets: Listed[] }>(10).assets
+      const listed = (structured(10) as { assets: Listed[] }).assets
       expect(results[9]?.text.split('\n')).toHaveLength(3)
       expect(listed).toHaveLength(3)
       const third = added
       expect(listed[2]).toMatchObject({ asset: third, stages: 2 })
-      const given = structured<{ hash: string }>(8).hash
+      const given = (structured(8) as { hash: string }).hash
       const adopted = await settled(call, third)
       expect(adopted.active).toBe(given)
 
