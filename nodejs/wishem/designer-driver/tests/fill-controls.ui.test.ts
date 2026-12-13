@@ -5,7 +5,7 @@ import { afterEach, test } from 'node:test'
 import { join } from 'node:path'
 
 /**
- * Runs tests/fill-controls.page.ts in the pinned browser container. The run takes about 20 s with the start of the
+ * Runs tests/fill-controls.page.ts in the pinned browser container. The run takes about 35 s with the start of the
  * container. STEP_MS is the limit of the run.
  */
 const STEP_MS = 120_000
@@ -62,6 +62,6 @@ await test(
     assert.equal(run.timedOut, false, 'the run ends in the limit')
     assert.equal(run.code, 0, run.out)
     assert.match(run.out, /ℹ fail 0\n/)
-    assert.match(run.out, /ℹ pass 22\n/)
+    assert.match(run.out, /ℹ pass 26\n/)
   },
 )
