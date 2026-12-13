@@ -312,7 +312,8 @@ Tool calls of a wish ("give the ship the picture from before the last change"):
 | `@thrashplay/wishem-host-nodejs`     | private              | minor | The picture history writer and file, `StoredBytes.versions`, the type `PictureVersion`.      |
 | `@thrashplay/wishem-agent`           | private              | minor | The tools `listPictureVersions` and `restorePictureVersion`, `ByteWriter.versions`, guide, system prompt. |
 | `@thrashplay/wishem-workbench-app`   | private              | minor | The route, the section `Earlier versions`, the component `PictureVersions`, the style guide. |
-| `@thrashplay/wishem-docs-check`      | private              | patch | The entity diagram of the hidden byte store changes (the check of the architecture document). |
+
+| Dependents (one changeset, patch)    | private              | patch | `@thrashplay/wishem` (the archive), `-command`, `-construct-manager`, `-docs-check`, `-pixi-page`, `-product-build`, `-renderer-godot`, `-three-renderers`, `-trial-game`, `-workbench`: each depends on a changed package. A model folder of `startConstruct` also gets the history file. |
 
 No published package changes. No package and no dependency between packages is added, so the package dependency view does not change. The architecture document and the designer guide are in `nodejs/wishem/docs/`.
 
@@ -379,3 +380,30 @@ The section is a `ul` with `aria-label="Earlier versions"`. Tab goes to each `Re
 - A history file and the model can disagree after a person edits `.wishem/` by hand. The start fills in the current values, and a version with no bytes shows as missing.
 - A read of the versions sends `add` inputs, which go in the record. They are entries of the byte index only and change no model value.
 - The writer compares the asset values at each applied input. The cost is one pass over the assets of the store for each input that changes the store part. The writer skips an input that does not change the store part.
+
+## Rules of the tests
+
+- Write each test first, and show its failing run in the report before the code.
+- A test of the picture history uses a real temporary model folder and a real construct of `startConstruct`, or the storage subsystem with a real hub, in the form of `host-nodejs/src/model-folder-storage.assets.test.ts`. It sets `now` for fixed times, and waits on `idle()`, never on a fixed time.
+- A test of an agent tool uses the fixture of `agent/src/tools/assets.test.ts` and checks the record: the type, the payload, and the source of each input.
+- A test of the route uses a real HTTP server and a fake `StoredBytes`, in the form of `workbench-app/src/secret-routes.test.ts`.
+- A component test of `workbench-app` uses Testing Library in the form of `AssetHeader.test.tsx` and `ProductTool.assets.test.tsx`, with a fake `fetch`. A test of a restore checks the type and the payload that `sendInput` gets.
+- Each new style guide specimen gets an entry in the axe test of its specimen file. Only CI compares screenshots. The task takes new baselines from the CI run of its pull request (`ci-baselines.mjs`).
+- The browser test `tests/picture-versions.guide.spec.ts` starts its own server (as `tests/asset-select.guide.spec.ts`) with the port name `picture-versions` in `tests/e2e-urls.ts` and the project `picture-versions` in `playwright.config.ts`. Each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure.
+
+## The test guide
+
+The expected results are the results after the change. Each step uses the root of the worktree as the working folder and Node.js 26. Run each lint, test, and build command in a slot (`node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`). The UI step runs only at the gate.
+
+1. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/picture-history.test.ts src/start-construct.picture-history.test.ts`. Result: each test passes. In the kept folder of the test "a change, a stop, a hand edit, and a start", `.wishem/picture-history.json` lists three hashes of the value of `hero`, newest first, and the time of the hand edit is the start time.
+2. Run `pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.picture-history.test.ts -t "restore after a restart"`. Result: the test passes. After a restart, `versions` adds one `product-bytes/add` for the old hash, `/bytes/<old hash>` answers `200`, and a `product/set-field` with the old hash is applied, and `assets/hero.png` holds the old bytes.
+3. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tools/picture-versions.test.ts src/tool-server.test.ts src/guide-topics.test.ts src/system-prompt.test.ts`. Result: each test passes. The tool list has `listPictureVersions` and `restorePictureVersion`. A restore is one `product/set-field` input with the source of the wish, and the undo of the wish gives back the hash before the wish.
+4. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/picture-versions-routes.test.ts src/components/PictureVersions.test.tsx src/tools/ProductTool.assets.test.tsx`. Result: each test passes.
+5. Copy the sample product to `D=$(mktemp -d)` and start the workbench on the copy, as in step 3 of "Import a JPEG file and a WebP file" of `docs/milestones/manual-game-creation-r1.md`. Drop `nodejs/wishem/workbench-app/tests/fixtures/import/drop/hero.png`, select the asset `hero`. Result: the section `Earlier versions` shows `No earlier versions. Each new picture of this asset adds one.`.
+6. Copy `nodejs/wishem/workbench-app/tests/fixtures/import/drop/Gold Ring.png` over `$D/model/assets/hero.png` (a hand edit). Result: with no reload, the header shows the ring, and the section shows one row with the picture of `hero.png`.
+7. Press `Restore` on that row. Result: the header shows `hero.png` again, `$D/model/assets/hero.png` holds the bytes of `hero.png`, and the section shows one row with the ring.
+8. Press `Undo last change`. Result: the header shows the ring again.
+9. Stop the workbench and start it again on `$D`. Select `hero`. Result: the section shows the row of `hero.png` with its thumbnail, and `Restore` on it works as in step 7.
+10. Remove `$D/model/.wishem/blobs/<hash of hero.png>` while the workbench is stopped, then start it and select `hero`. Result: the row shows `Bytes missing` and a disabled `Restore`.
+
+Steps 5 to 9 are the browser test `tests/picture-versions.guide.spec.ts`. Step 10 is a test of `src/start-construct.picture-history.test.ts` and of `PictureVersions.test.tsx`.
