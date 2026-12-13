@@ -181,6 +181,25 @@ A wish gives one of these problems in its entry. The changes that the wish made 
 
 The isolation of the agent has limits. The options `--restricted` and `--disable-slash-commands` stop the settings files of the user, of a project, and of a local source, and stop skills and commands. No option of the Claude command stops these, so they can still load: the `CLAUDE.md` and rules files of your home folder, the automatic memory, the managed settings, and the plugins. A process that the agent starts in its own session leaves the process group, and a stop of the workbench does not reach it. The agent has no built-in tool, so it starts no such process itself.
 
+## What the agent can read
+
+The agent reads each text file of your project that git does not ignore. It reads a file that you name in a wish, for example a data file. It also reads a file that you edit by hand. The agent only reads. It writes no file of the project with these tools.
+
+The Claude command sends the text that the agent reads to Anthropic over HTTPS.
+
+The agent does not read these files:
+
+- a file that git ignores
+- a file with a secret name, for example `.env` or a key file
+- the secret store file
+- a file outside the project folder, and a link that leads out of it
+
+To keep a file from the agent, do one of these:
+
+- Add the file to `.gitignore`.
+- Give the file a secret name.
+- Keep the value in the secret store.
+
 ## What you see
 
 The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product, each with its name and a short ID. A new project has none. To name your entities and assets, give a component type a field of the type `string` with the label `Name`, and set its value. An entity with no name shows the labels of its components. The run area has the run controls. The stage shows the views of your product.

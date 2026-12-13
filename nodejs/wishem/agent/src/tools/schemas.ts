@@ -450,6 +450,25 @@ export const readGameSchema = z.object({
 
 export type ReadGameArgs = z.infer<typeof readGameSchema>
 
+export const listProjectFilesSchema = z.object({
+  folder: z
+    .string()
+    .optional()
+    .describe(
+      'A folder of the project, relative to the project folder, for example "art". Default: the project folder.',
+    ),
+})
+
+export type ListProjectFilesArgs = z.infer<typeof listProjectFilesSchema>
+
+export const readProjectFileSchema = z.object({
+  path: z
+    .string()
+    .describe('A text file of the project, relative to the project folder, for example "asset-slots.json".'),
+})
+
+export type ReadProjectFileArgs = z.infer<typeof readProjectFileSchema>
+
 export const replySchema = z.object({
   text: z
     .string()
