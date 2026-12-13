@@ -458,6 +458,39 @@ An edit sends no input, and gives an error result, in three more cases:
 
 An edit is not idempotent: a second call with the same edits finds no `old` when `new` does not hold it.
 
+## The remove tools
+
+`removeScript` and `removeView` remove a script or a view of the target. Each has the arguments `target` and `name`.
+
+```json
+{ "target": "workbench", "name": "TryCompare" }
+```
+
+```json
+{ "ok": true, "seq": 412, "files": ["views/TryCompare.tsx", "views/TryCompare.view.json"] }
+```
+
+A removal is one `set-files` input of the code part of the target, with the wish ID as the source. The input sets to `null` the code file and the sidecar that the state has. A sidecar with no code file is removed alone. `files` holds the paths that the input removes.
+
+A removal sends no input, and gives an error result, in these cases:
+
+- The name is not correct: `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`
+- The workbench has no product: `The workbench has no product.`
+- The target has no folder: `The <target> has no <scripts or views> folder.`
+- The folder is only read: `The <scripts or views> folder of the <target> is only read, so the <script or view> <name> was not removed.` For the views of the installed workbench, the text has `(the views of the installed workbench)` after `only read`.
+- The target has no code part: `The <target> has no code part, so the <script or view> <name> was not removed.`
+- A name of the state differs only in case: `The name <name> differs only in case from the <script or view> <other name>. Use the name <other name>.` For a file whose suffix differs only in case: `The file <role>/<other> differs only in case from <role>/<file>. Rename the file <role>/<other> to <file>.`
+- The disk has an entry at a path that the state does not have: `The file <role>/<file> of the <target> is not in the state (for example a link, or a file that is not text or is too large), so the <script or view> <name> was not removed. Ask the designer to remove or rename the file.`
+- The name is a helper file (a code file with no sidecar): `The file <file> is a helper file (it has no sidecar), so the <script or view> <name> was not removed.`
+- The state has no file of the name: `The <target> has no <script or view> <name>.`
+- Files import the code file: `The <script or view> <name> was not removed, because these files import it: <list>.`
+- A hand edit changes the code file or the sidecar before the input: `The <script or view> <name> changed while the removal ran, so it was not removed. Read it again.`
+- The session closes before the input: `The wish session is closed.`
+
+The importer rule: a removal reads each code file of the same folder of the state. A file is an importer when a relative import of it (an `import`, an `export from`, or a dynamic import) resolves to the code file. The list is in code-point order. The rule does not read the disk, and it does not read other folders.
+
+The undo of the wish brings the removed files back. Each remove tool has `destructiveHint: true`.
+
 ## The input map tools
 
 An input map says which keys and gamepad sources of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`. The check knows the gamepad sources.
@@ -728,6 +761,13 @@ The tool checks the targets against the live inputs of the wish (`liveInputs`, w
 
 - `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
 - `The wish changed the target <target>, but the reply tags no change "<tag>".`
+
+A try input is not a change of its target. An input of a code part is a try input when each path that it sets is a try path. A try path is a path that meets both of these conditions:
+
+- The code part did not have the path before the first accepted input of the session that set it.
+- The last live input of the wish that sets the path sets `null`.
+
+For example, a wish writes a view only for a try and then calls `removeView`. The reply tags no change for that view.
 
 A call on a closed session gives `The wish session is closed.` and keeps no answer.
 

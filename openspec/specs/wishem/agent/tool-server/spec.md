@@ -23,7 +23,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `editScript`, `editView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` have the annotation `readOnlyHint` `true`
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `editScript`, `editView`, `removeScript`, `removeView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` have the annotation `readOnlyHint` `true`
 
 #### Scenario: A client of a 2025 revision
 
@@ -566,7 +566,7 @@ The tool `reply` SHALL take `text` (1 to 4000 characters), `changes` (at most 50
 
 ### Requirement: The tool reply checks the targets against the changes of the wish
 
-The check SHALL use the live inputs whose source is the wish. A change with a target on which the wish made no change SHALL give the error `The reply tags a change "<tag>", but the wish made no change of the target <target>.` A target on which the wish made a change and that no change of the answer names SHALL give the error `The wish changed the target <target>, but the reply tags no change "<tag>".` The tag of `product` is `game`, and the tag of `workbench` is `workbench`.
+The check SHALL use the live inputs whose source is the wish, except try inputs. A change with a target on which the wish made no change SHALL give the error `The reply tags a change "<tag>", but the wish made no change of the target <target>.` A target on which the wish made a change and that no change of the answer names SHALL give the error `The wish changed the target <target>, but the reply tags no change "<tag>".` The tag of `product` is `game`, and the tag of `workbench` is `workbench`.
 
 #### Scenario: A tag with no change
 
@@ -748,3 +748,22 @@ The check time of a tool call SHALL be the sum of the durations of each code che
 
 - **WHEN** a code check of a call of `writeScript` ends with a `CodeCheckError` after 100 ms
 - **THEN** the check time of its row is at least 100 ms
+
+### Requirement: A script or a view that the wish added and removed is no change of its target
+
+For the check of the targets of the tool `reply`, an input of a code part of the wish SHALL count as no change of its target when each path that it sets is a try path. Such an input is a try input. A try path is a path that the code part did not have before the first accepted input of the wish session that set it, and that the last live input of the wish that sets it sets to `null`.
+
+#### Scenario: A try view of the workbench
+
+- **WHEN** a wish writes the view `TryCompare` of the workbench, removes it with `removeView`, and writes the script `Count` of the product, and the agent calls `reply` with one change of the target `product`
+- **THEN** the result is not an error, and a `reply` with a change of the target `workbench` gives the error `The reply tags a change "workbench", but the wish made no change of the target workbench.`
+
+#### Scenario: The removal of a view that was there before the wish
+
+- **WHEN** the workbench has the view `Old` before the wish, a wish removes it with `removeView` and changes nothing else, and the agent calls `reply` with no change
+- **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`
+
+#### Scenario: A view that was there before the wish is removed two times
+
+- **WHEN** the workbench has the view `Old` before the wish, the wish removes `Old`, writes `Old` again, and removes it again, and the agent calls `reply` with no change
+- **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`

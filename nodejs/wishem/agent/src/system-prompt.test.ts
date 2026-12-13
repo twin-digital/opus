@@ -95,6 +95,27 @@ describe('the system prompt', () => {
     }
   })
 
+  it('gives the line of each remove tool after the line of editView', async () => {
+    const lines = (await readSystemPrompt()).split('\n')
+    const editView = lines.findIndex((line) => line.startsWith('- `editView`: '))
+    expect(editView).toBeGreaterThan(-1)
+    expect(lines.slice(editView + 1, editView + 3)).toEqual([
+      '- `removeScript`: removes the code and the sidecar of a script. The undo of the wish brings the files back.',
+      '- `removeView`: removes the code and the sidecar of a view. The undo of the wish brings the files back.',
+    ])
+  })
+
+  it('gives the rule for code of a try in the section Rules', async () => {
+    const prompt = await readSystemPrompt()
+    const rules = prompt.slice(prompt.indexOf('\n## Rules\n'), prompt.indexOf('\n## Your reply\n'))
+    const lines = rules.split('\n')
+    const problems = lines.findIndex((line) => line.startsWith('- Correct each problem of a check, and check again.'))
+    expect(problems).toBeGreaterThan(-1)
+    expect(lines[problems + 1]).toBe(
+      '- Try code with `checkScript`, `checkView`, and `playTest`. When you write a script or a view only for a try, remove it with `removeScript` or `removeView` before you call `reply`. The reply names only the files that stay.',
+    )
+  })
+
   it('names no tool that the tool server does not have', async () => {
     const prompt = await readSystemPrompt()
     const named = [...prompt.matchAll(/`((?:check|write|add|remove|set|clear|read)[A-Z][A-Za-z]*)`/g)].map(

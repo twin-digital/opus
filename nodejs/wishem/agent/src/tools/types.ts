@@ -140,6 +140,14 @@ export interface AskingRequest {
 export interface SessionState {
   openRequest?: OpenRequest
   asking?: AskingRequest
+  /**
+   * The code paths that an accepted input of the session set, as `<part id>:<path>`.
+   */
+  touched?: Set<string>
+  /**
+   * The touched paths that the part did not have before the first input of the session that set them.
+   */
+  added?: Set<string>
 }
 
 /**
