@@ -2189,7 +2189,8 @@ test.describe('menu', only('components-menu'), () => {
 
     test.beforeEach(async ({ page }) => {
       const specimens = scope(page).locator('[role="menu"]')
-      await expect(specimens).toHaveCount(3, { timeout: MENU_MS })
+      // The whole page also holds the menus of other groups, so count the menus of this group by name.
+      await expect(scope(page).getByRole('menu', { name: 'Actions of hero.png' })).toHaveCount(3, { timeout: MENU_MS })
       await specimens.evaluateAll((menus) => {
         for (const menu of menus) {
           menu.setAttribute('data-specimen', '')
@@ -2207,6 +2208,9 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: the page scrolls with the menus open`, only(), async ({ page }) => {
+      // The three menus of this group and the two row menus of the asset list.
+      await expect(scope(page).locator('[role="menu"]')).toHaveCount(5, { timeout: MENU_MS })
+      await expect(scope(page).getByRole('menu', { name: 'Asset actions' })).toHaveCount(2, { timeout: MENU_MS })
       await page.evaluate(() => {
         window.scrollTo(0, 200)
       })

@@ -213,6 +213,8 @@ test('steps 1 to 7: rename, replace, and remove an asset with two uses', async (
     // Step 7: the row menu has three items, and `Rename` opens the name form.
     await optionOf(page, 'Hero').click({ button: 'right', timeout: WAIT })
     await expect(page.getByRole('menuitem')).toHaveText([/^Rename/, /^Replace image/, /^Remove/])
+    // The open menu adds no element to the listbox (axe `aria-required-children`).
+    await expect(assets(page).locator('[role="listbox"] > :not([role="option"])')).toHaveCount(0)
     await page.getByRole('menuitem', { name: /^Rename/ }).click({ timeout: WAIT })
     await expect(name).toBeFocused()
     await page.keyboard.press('Escape')

@@ -926,6 +926,16 @@ describe('AssetList', () => {
       expect(menu()).not.toBeNull()
     })
 
+    it('holds only options in the listbox while a row menu is open', async () => {
+      draw({ ...actions(), canReplace: () => true, menuOpen: second.id })
+      await settle()
+      expect(menu()).not.toBeNull()
+      const list = document.querySelector('[role="listbox"]') as HTMLElement
+      expect(Array.from(list.children, (child) => child.getAttribute('role'))).toEqual(
+        Array.from(list.children, () => 'option'),
+      )
+    })
+
     it('keeps the arrow keys of the listbox while the menu is closed', () => {
       draw({ ...actions() })
       focusOption(0)
