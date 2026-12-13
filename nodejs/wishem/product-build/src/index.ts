@@ -1,6 +1,7 @@
 export { startProductProcess } from './run/product-process.js'
 export type { ProductProcess, ProductProcessOptions } from './run/product-process.js'
 export { buildProduct, BuildError } from './build/build-product.js'
+export { buildProductInChild } from './build/build-in-child.js'
 export type { BuildErrorReason, BuildProductOptions, ProductBuild } from './build/build-product.js'
 export { writeArchive } from './build/archive.js'
 export { writeNotices, type NoticeOptions } from './build/notices.js'

@@ -6,6 +6,9 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { parseSidecar, REACT_KIND, stubViewTools } from '@thrashplay/wishem-renderer-react'
+import { createHub } from '@thrashplay/wishem-hub'
+import { buildInputs, createBuildState } from '@thrashplay/wishem-product-build/part'
+import { PagePartsContext } from '../tools/page-parts.js'
 import { collectAppViews } from '../views.js'
 import view from './AppBar.js'
 import type { Values } from './AppBar.view.gen.js'
@@ -139,5 +142,90 @@ describe('the AppBar view', () => {
   it('tells that the workbench refused reset-title when no subsystem declares it (unknown-type)', async () => {
     const { alert } = await pressReset({ ok: false, reason: 'unknown-type', problems: [] })
     expect(alert).toBe('The title is not reset. The workbench refused the change.')
+  })
+
+  describe('with the part build', () => {
+    const drawWithPart = (project: string | undefined) => {
+      ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+      const hub = createHub({ subsystems: project === undefined ? [] : [createBuildState({ project })] })
+      hub.start()
+      const port = hub.attach({ id: 'screen', kind: 'output' })
+      const { tools, calls } = stubViewTools<Values>()
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      act(() => {
+        root.render(
+          createElement(
+            PagePartsContext,
+            { value: port },
+            createElement(view, { title: 'Wishem', renames: undefined, wishem: tools }),
+          ),
+        )
+      })
+      return {
+        container,
+        calls,
+        hub,
+        done: () => {
+          act(() => {
+            root.unmount()
+          })
+          container.remove()
+        },
+      }
+    }
+
+    const openAndBuild = async (container: HTMLElement) => {
+      const trigger = Array.from(container.querySelectorAll('button')).find((b) => b.textContent.startsWith('Project'))
+      act(() => {
+        trigger?.focus()
+      })
+      act(() => {
+        trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+      })
+      await act(async () => {
+        for (let frame = 0; frame < 6; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+      })
+      act(() => {
+        Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+          .find((item) => item.textContent === 'Build')
+          ?.click()
+      })
+    }
+
+    it('passes the project name and the menu', () => {
+      const { container, done } = drawWithPart('my-game')
+      expect(container.querySelector('header')?.textContent).toBe('Wishem./my-gameProject▾Reset title')
+      done()
+    })
+
+    it('submits build/start with Build', async () => {
+      const { container, calls, done } = drawWithPart('my-game')
+      await openAndBuild(container)
+      expect(calls).toEqual([{ kind: 'submit', input: buildInputs.start() }])
+      done()
+    })
+
+    it('passes the state of the part', async () => {
+      const { container, hub, done } = drawWithPart('my-game')
+      const input = hub.attach({ id: 'screen-input', kind: 'input' })
+      await act(async () => {
+        await input.submit(buildInputs.start())
+      })
+      expect(container.querySelector('[role="status"]')?.textContent).toContain('Building')
+      done()
+    })
+
+    it('shows no name and no menu with no part', () => {
+      const { container, done } = drawWithPart(undefined)
+      expect(container.querySelector('header')?.textContent).toBe('Wishem.Reset title')
+      expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent.startsWith('Project'))).toBe(
+        false,
+      )
+      done()
+    })
   })
 })

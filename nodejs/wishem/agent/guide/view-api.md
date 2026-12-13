@@ -65,6 +65,7 @@ A view of the target `workbench` draws with the components of `@thrashplay/wishe
 | `Table`      | Rows and columns                                 | `label`, `columns`, `rows`, `empty`               |
 | `Tabs`       | Parts of the view, one at a time                 | `label`, `items`, `selected`, `onSelect`          |
 | `Menu`       | A menu of actions on a right click or Shift+F10  | `label`, `items`, `onSelect(id)`, `children`      |
+| `MenuButton` | A button that opens a menu of actions            | `label`, `items`, `onSelect(id)`, `variant`       |
 | `Splitter`   | A handle that sets a size with a drag or keys    | `label`, `value`, `min`, `max`, `onChange(value)` |
 | `ZeroState`  | The text of a view with no data                  | `label`, `message`                                |
 | `Divider`    | A line between two parts                         | `variant`                                         |
