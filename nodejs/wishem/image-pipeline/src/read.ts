@@ -81,7 +81,7 @@ interface Stage {
   readonly problems: readonly string[]
 }
 
-const itemsOf = (value: FieldValue | undefined): readonly ImageItem[] =>
+export const itemsOf = (value: FieldValue | undefined): readonly ImageItem[] =>
   Array.isArray(value) ? (value as readonly ImageItem[]) : []
 
 const textOf = (value: FieldValue | undefined): string => (typeof value === 'string' ? value : '')
@@ -129,7 +129,7 @@ const settingsOf = ({ component, type, definition }: Stage): StageView['settings
 /**
  * The size of an asset as the result stage writes it into `sized`: empty with no value in one of the two fields.
  */
-const sizeText = ({ width, height }: PipelineView['size']): string =>
+export const sizeText = ({ width, height }: PipelineView['size']): string =>
   width === undefined || height === undefined ? '' : `${width}x${height}`
 
 const isOutOfDate = ({ component, type, values }: Stage, size: PipelineView['size']): boolean =>
@@ -180,7 +180,7 @@ const failedAtMark = (tasks: unknown, { component, type }: Stage, size: Pipeline
   )
 }
 
-const pipelineOf = (product: Model, workbench: Model, asset: Id) => {
+export const pipelineOf = (product: Model, workbench: Model, asset: Id) => {
   const owner = product.assets.find((candidate) => candidate.id === asset)
   for (const component of owner?.components ?? []) {
     const definition = product.definitions.find((candidate) => candidate.id === component.type)
