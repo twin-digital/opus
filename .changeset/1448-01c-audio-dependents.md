@@ -1,10 +1,9 @@
 ---
-'@thrashplay/wishem-core': minor
-'@thrashplay/wishem-host-nodejs': minor
 '@thrashplay/wishem': patch
 '@thrashplay/wishem-agent': patch
 '@thrashplay/wishem-art-judge': patch
 '@thrashplay/wishem-bench': patch
+'@thrashplay/wishem-change-check': patch
 '@thrashplay/wishem-clock': patch
 '@thrashplay/wishem-command': patch
 '@thrashplay/wishem-construct-manager': patch
@@ -25,4 +24,4 @@
 '@thrashplay/wishem-workbench-app': patch
 ---
 
-Give the entry of an OGG, MP3, or WAV file its audio media type from its bytes, with `audioMediaTypeOf` in `core` and the audio signatures in `describeBytes`.
+Update for the audio media types of `core` and `host-nodejs`.
