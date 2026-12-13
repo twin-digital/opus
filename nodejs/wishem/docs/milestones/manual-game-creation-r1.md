@@ -471,7 +471,7 @@ Each step uses the repository root and Node.js 26. The fixtures are in `nodejs/w
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=asset-actions
    ```
 
-   Result: `1 passed`. The test runs the steps 1 to 7. The step 8 is in `nodejs/wishem/agent/src/tools/assets.test.ts`.
+   Result: `1 passed`. The test runs the steps 2 to 7. The step 8 is in `nodejs/wishem/agent/src/tools/assets.test.ts`.
 
 ## The layout of the page
 
