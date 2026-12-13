@@ -76,3 +76,6 @@ The scan found no conflict.
 - STOP before task 7 (design choice, lead rules), T6-I4: with the reconciler attached, `lastStep` (`agent/src/changes/last-step.ts`) gives the write of the reconciler as the last change that no wish made. The undo of the change bar removes only that write, and the reconciler makes it again. Task 7 attaches the reconciler.
 - For Task 7 also: give `stageTypes` to `startToolServer`, and add the pipeline tools to `nodejs/wishem/CLAUDE.md`.
 - Next: the ruling for T6-I4, then Task 7.
+- Sublead 7: ruling R27 (T6-I4) applied to the plan: step 7.0 of Task 7, design D6, and the delta spec `change-undo`.
+
+## Task 7

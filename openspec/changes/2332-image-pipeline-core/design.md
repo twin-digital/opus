@@ -125,6 +125,7 @@ The mode "keep going until N pictures reach stage X, with a limit of tries or of
 The reconciler is idempotent. A rewind, a replay, an undo of a wish, and a hand edit of `state.json` leave a state that the same rules repair. It keeps the mark of the last failed run of each component in memory only, with the value `size` for a result stage, so a restart tries a failed automatic stage one more time. A rewind clears this memory, and the reconciler then fills it from the part `tasks` of the state after the rewind.
 
 - The reconciler attaches to the hub with the source `reconciler` (`RECONCILER_SOURCE`). The undo of a wish does not count an input of this source as a later change. After the rewind, the reconciler sends the inputs again from the state.
+- The change bar skips an input of this source too: its step is the change of the person before it.
 - The undo of a wish counts no `bytes/` input as a later change. A change of a person that uses bytes also changes a model, and the undo counts that change.
 
 - Alternative: each stage pushes through a field `next` that the actions keep. Rejected: the order would be in two places, and a hand edit breaks it.

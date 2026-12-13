@@ -38,6 +38,7 @@ An image asset of today is one picture: a `bytes` value. A designer who wants a 
 - `wishem/agent/tool-server`: the ten pipeline tools, and the refusal of a change of a stage type of Wishem.
 - `wishem/agent/guide`: the topic `image-pipeline` and the system prompt.
 - `wishem/scripts/script-contract`: the key `stage` of a sidecar, and the built-in scripts folder of a load.
+- `wishem/workbench/change-undo`: the change bar skips an input of the reconciler.
 
 ## Impact
 
