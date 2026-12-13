@@ -48,7 +48,7 @@ A control calls an action of `@thrashplay/wishem-image-pipeline` and gives the p
 The panel has four parts, in this order:
 
 1. The head: the name of the stage (a text field that renames it), the label of its type, and the badge of its state.
-2. The run line: `TaskStatus` with `Stop` while the task works; the run button when the type is manual, or when the last run failed, with the label `action` of the stage type or `Run again`; the problem of the stage in a warning callout.
+2. The run line: `TaskStatus` with `Stop` while the task works; the run button when the type is manual, when the last run failed, or when the stage has a problem, with the label `action` of a manual stage type that has one, else `Run again`; the problem of the stage in a warning callout.
 3. The body: the view of the stage type, when the view table has one. Else one field row for each setting. Else the zero state `This stage has no settings.`
 4. The pictures: the pictures of `runs`, newest first, each with its label and a check box `In the output`. The first 8 show, with `Show all <count>`.
 

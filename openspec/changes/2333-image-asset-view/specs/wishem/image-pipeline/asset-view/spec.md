@@ -87,7 +87,7 @@ The head of the image tab SHALL show the fields `Width` and `Height`, with the v
 
 ### Requirement: The panel of a stage shows its run
 
-The panel SHALL show the name of the stage in a text field that renames it, and the text `runs by itself` or `runs by hand`. While the task works, it SHALL show the status of the task with its progress and `Stop`. It SHALL show the run button when the stage is manual, and when its last run failed. The label of the button SHALL be `action` of the stage type, else `Run again`. It SHALL show the field `problem` of the stage in a warning callout, and the error of a failed task in an error callout.
+The panel SHALL show the name of the stage in a text field that renames it, and the text `runs by itself` or `runs by hand`. While the task works, it SHALL show the status of the task with its progress and `Stop`. It SHALL show the run button when the stage is manual, when its last run failed, and when the field `problem` of the stage has a text. The label of the button SHALL be `action` of a manual stage type, else `Run again`. It SHALL show the field `problem` of the stage in a warning callout, and the error of a failed task in an error callout.
 
 #### Scenario: A manual stage that is out of date
 
@@ -103,6 +103,11 @@ The panel SHALL show the name of the stage in a text field that renames it, and 
 
 - **WHEN** the run of an automatic stage failed with `The picture is not a PNG file.`
 - **THEN** the panel shows the error and `Run again`
+
+#### Scenario: A filter with pictures that failed
+
+- **WHEN** an automatic stage with `each` gave `failed` pictures and a problem, and the designer presses `Run again`
+- **THEN** the stage runs, and `make` gets only the failed pictures
 
 ### Requirement: The body of the panel
 

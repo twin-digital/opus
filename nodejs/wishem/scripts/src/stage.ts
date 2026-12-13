@@ -235,10 +235,13 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
     if (sidecar?.stage === undefined) {
       throw new Error('The script has no key stage in its sidecar.')
     }
-    const mark = stageMark(
-      { ...Object.fromEntries(sidecar.props.map((name) => [name, props[name]])), input: props.input },
-      sidecar.stage.state,
-    )
+    const { state } = sidecar.stage
+    const markOf = (values: Readonly<Record<string, PropValue>>): string =>
+      stageMark(
+        { ...Object.fromEntries(sidecar.props.map((name) => [name, values[name]])), input: values.input },
+        state,
+      )
+    const mark = markOf(props)
     const each = sidecar.stage.each === true
     const newInput = each ? newInputOf(props, mark) : undefined
     const request = requestOf<S>(props, context.event.values, each, newInput)
@@ -280,12 +283,14 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
 
     const failed = new Set(outcome.failed)
 
+    const written = outcome.write as Readonly<Record<string, PropValue>> | undefined
+
     return {
-      ...(outcome.write as Readonly<Record<string, PropValue>> | undefined),
+      ...written,
       output: [...old, ...added],
       runs: [...runs.values()],
       run: request.run,
-      made: mark,
+      made: markOf({ ...props, ...written }),
       taken: itemsOf(props.input).filter((item) => !failed.has(item.image)),
       problem: outcome.problem,
       ...(outcome.spent === undefined ? {} : { spent: numberOf(props.spent) + outcome.spent }),

@@ -320,7 +320,7 @@ A run replaces the output or adds to it:
 
 Each name of `RESERVED_NOTES` has one meaning for each stage type. The pipeline writes the names of `PIPELINE_NOTES`: `run`, `number`, `picked`, `dropped`, `name`, `asset`, and `source`. A note of `make` with one of these names fails the run: `The note "run" is reserved.` `make` can give the notes `prompt` (the text that made the picture), `references` (the names of the references, with commas), `from` (the labels of the pictures that it came from), and `price` (US dollars, a number). A failed run writes no field.
 
-`stageMark(props, state?)` gives the mark of a stage: the mark of its settings, `/`, and the mark of the hashes of `input`. The names of `state` are not settings. Each part is a `codeMark`. As `made`, the run writes `stageMark` of each prop name of the sidecar, with `null` for no value, with the `state` of the sidecar.
+`stageMark(props, state?)` gives the mark of a stage: the mark of its settings, `/`, and the mark of the hashes of `input`. The names of `state` are not settings. Each part is a `codeMark`. As `made`, the run writes `stageMark` of each prop name of the sidecar, with `null` for no value, with the `state` of the sidecar. The props are the props after the writes of `write`.
 
 ## The context
 

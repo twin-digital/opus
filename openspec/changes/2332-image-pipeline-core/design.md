@@ -93,7 +93,7 @@ The mark of a stage has two parts with `/` between them: the mark of its setting
 1. Gives `make` the request: `input`, `settings`, `values` (the values of the event), `runs`, and `run`. Each picture of `runs` has its label. `readPipeline` gives the labels of each list to a view.
 2. Puts each picture that `make` gives as bytes (`bytes.put`). A picture can also be the hash of a picture that the stage got.
 3. Gives a new item to each hash that `runs` does not hold, with the notes of `make` and the notes `run` and `number`. A hash that `runs` holds keeps its item and its label. The run clears the note `dropped` of a held item that it puts into `output`, and sets it on a held item that it drops.
-4. Returns the writes: `output` (the items of this run, in order, each hash one time, at its first place, after the old output for a run that adds, see D14), `runs`, `run`, `made`, `taken` (the full input, less `failed`), `problem` (cleared with no problem), `spent` (when `make` gives a price), `write` (settings and state that `make` gives), and `through`.
+4. Returns the writes: `output` (the items of this run, in order, each hash one time, at its first place, after the old output for a run that adds, see D14), `runs`, `run`, `made`, `taken` (the full input, less `failed`), `problem` (cleared with no problem), `spent` (when `make` gives a price), `write` (settings and state that `make` gives), and `through`. `made` is the mark of the props after `write`, so a run never puts its own stage out of date.
 
 The handler reads the prop names and the key `stage` of the sidecar from `context.sidecar`. `runTask` of `@thrashplay/wishem-update` sets it from the loaded script. A run with no `context.sidecar.stage` fails with `The script has no key stage in its sidecar.` and writes nothing. The handler computes `made` with the prop names and `state` of the sidecar, and applies the rule `each` of D14.
 
@@ -136,7 +136,7 @@ The reconciler has three more rules, which D9, D10, and D11 give: **R5** (each i
 `File` and `Result` (and `Generate` of `2335`) have fixed IDs. Their scripts, sidecars, and views are in `image-pipeline/stages/`.
 
 - Each process that loads the workbench scripts gets the option `builtInScripts`: a second folder that it loads with the scripts folder of the project. These are the workbench script process (the script host) and the task process, which runs each stage. A script of the project with the name or the component type of a built-in script is a load problem of the project script.
-- These processes run under the permission model of Node.js. `scriptProcessOptions` adds a read path (`--allow-fs-read`) for the built-in folder and for the folders of the dependency closure of the package `image-pipeline`, for each process that loads the folder. The folder gets no write path.
+- These processes run under the permission model of Node.js. `scriptProcessOptions` adds a read path (`--allow-fs-read`) for the built-in folder and for the folders of the dependency closure of the package `image-pipeline`, for each process that loads the folder. The folder gets no write path. `scriptProcessOptions` finds the dependency closure from the `package.json` above the built-in folder; `construct-manager` gets no dependency on `image-pipeline`.
 - The code check of the agent does not load the built-in folder: no tool writes a script of it.
 - At the start, the workbench adds each missing definition of a stage type of Wishem, and each missing field, to the store `store` (`store/add-component-type`, `store/add-field`). The definition files of a project are data. The code is not in the project.
 - `writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` refuse a stage type of Wishem with `The stage type <label> comes with Wishem and cannot be changed. Make a derived stage type.`
@@ -159,7 +159,7 @@ The size of an image asset is two fields of the asset: `width` and `height` (`nu
 - The run always puts the result, so that each byte storage has it. It writes `bytes` through `target`, and it writes `pushed` (the hash) and `sized` (the size that it read, as `<width>x<height>`, or the empty text).
 - A `target` that is not valid gives the problem `The asset of this pipeline is gone.` and no write through the reference.
 
-A change of a field of the product sends no event to the workbench. So the reconciler has the rule **R6**: an enabled result stage with no working task whose `sized` is not the size of its asset gets the event `run`. `readPipeline` gives the result stage as out of date in that case. The action `setAssetSize` writes the two fields of the asset.
+A change of a field of the product sends no event to the workbench. So the reconciler has the rule **R6**: an enabled result stage with no working task whose `sized` is not the size of its asset gets the event `run` with the value `size` (`<width>x<height>`, or the empty text), unless its last run failed at its current mark and with the value `size` of the current size. A task that a person stopped is a failed run. The reconciler keeps that pair in memory only, as the failed mark of R2. `readPipeline` gives the result stage as out of date while `sized` differs, and the pipeline as settled when its last run failed at that pair. `runStage` gives a result stage the value `size` too. The action `setAssetSize` writes the two fields of the asset.
 
 The actions never remove, disable, or move the result stage, and they add each stage before it.
 
@@ -175,7 +175,7 @@ The owner said on 2026-12-13 that no project of an earlier version must keep wor
 
 The pipeline is the source of the picture. The reconciler has the rule **R7**, for a settled pipeline whose asset has a picture that is not `pushed` of its result stage. It checks the rule after each applied input, at its start, and after each read of the product model folder that a watch started:
 
-- When the pipeline is exactly a `File` stage and the result stage, the reconciler copies the new picture into the workbench byte storage and sets `file` of the `File` stage to it. The pipeline runs, and the result is the new picture (cropped or padded when the asset has a size). So a designer can edit the asset file of a plain image in a paint program.
+- When the pipeline is exactly a `File` stage and the result stage, the reconciler copies the new picture into the workbench byte storage and sets `file` of the `File` stage to it. The pipeline runs, and the result is the new picture (cropped or padded when the asset has a size). So a designer can edit the asset file of a plain image in a paint program. When `file` already holds the picture of the asset, the reconciler sends nothing for R7.
 - Else the reconciler writes `pushed` into the asset again (`product/set-field`), and logs `wishem: the picture of <file> was changed outside its pipeline, and the result of the pipeline is written again`. The bytes of the other picture stay in the hidden store.
 
 The page has no control for this case. The topic `image-pipeline` tells the agent to change a picture only through the pipeline tools.

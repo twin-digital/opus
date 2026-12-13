@@ -363,14 +363,19 @@ describe('a pipeline is settled when no rule is open', () => {
     const source = made(file({ output: [item('h1')] }))
     return [source, made(result({ input: [item('h1')] }))]
   }
-  const settled = (stages: Component[], tasks?: unknown) => read(shipOf(stages, tasks)).settled
-  const failedEntry = (component: Component) => {
+  const settled = (stages: Component[], tasks?: unknown, size?: { width?: number; height?: number }) =>
+    read(shipOf(stages, tasks, size)).settled
+  // A task entry holds a JSON copy: its props have no key for an unset value.
+  const failedEntry = (component: Component, values: Record<string, string> = {}) => {
     const { props } = stageTypeOf(component.type)
-    return {
-      status: 'failed',
-      error: 'No.',
-      props: Object.fromEntries(Object.entries(props).map(([name, id]) => [name, component.fields[id]])),
-    }
+    return JSON.parse(
+      JSON.stringify({
+        status: 'failed',
+        error: 'No.',
+        event: { type: 'run', values },
+        props: Object.fromEntries(Object.entries(props).map(([name, id]) => [name, component.fields[id]])),
+      }),
+    ) as unknown
   }
 
   it('is settled when each stage is current', () => {
@@ -411,6 +416,65 @@ describe('a pipeline is settled when no rule is open', () => {
     const [source, last] = current()
 
     expect(settled([withValues(source, { file: 'h2' }), last], { c_file: failedEntry(source) })).toBe(false)
+  })
+
+  it('is not settled when the task of the mark was interrupted', () => {
+    const [source, last] = current()
+    const changed = withValues(source, { file: 'h2' })
+    const entry = { ...(failedEntry(changed) as object), status: 'interrupted' }
+
+    expect(settled([changed, last], { c_file: entry })).toBe(false)
+  })
+
+  it('is settled when the failed task props have no key for an unset setting', () => {
+    const [source, last] = current()
+    const unset = flip({ input: [item('h1')], output: [item('h1')] })
+
+    expect(settled([source, unset, last], { c_flip: failedEntry(unset) })).toBe(true)
+  })
+
+  it('is settled when an other stage than the result failed and the asset has a size', () => {
+    const [source, last] = current()
+    const changed = withValues(source, { file: 'h2' })
+    const sized = withValues(last, { sized: '8x9' })
+
+    expect(settled([changed, sized], { c_file: failedEntry(changed) }, { width: 8, height: 9 })).toBe(true)
+  })
+
+  describe('a result stage whose sized is not the size of the asset', () => {
+    const size = { width: 8, height: 9 }
+    const resized = () => {
+      const [source, last] = current()
+      return [source, withValues(last, { sized: '8x8' })] as const
+    }
+    const afterFailure = (values: Record<string, string>, assetSize: typeof size | undefined = size) => {
+      const [source, last] = resized()
+      return settled([source, last], { c_result: failedEntry(last, values) }, assetSize)
+    }
+
+    it('is not settled with no failed run', () => {
+      const [source, last] = resized()
+
+      expect(settled([source, last], {}, size)).toBe(false)
+    })
+
+    it('is settled when its run failed at the current size', () => {
+      expect(afterFailure({ size: '8x9' })).toBe(true)
+    })
+
+    it('is not settled when its run failed at an earlier size', () => {
+      expect(afterFailure({ size: '8x8' })).toBe(false)
+    })
+
+    it('is not settled when its failed run has no value size', () => {
+      expect(afterFailure({})).toBe(false)
+    })
+
+    it('counts a failed run with no value size as the empty size', () => {
+      const [source, last] = resized()
+
+      expect(settled([source, last], { c_result: failedEntry(last) })).toBe(true)
+    })
   })
 
   it('is settled when only a manual stage is out of date', () => {

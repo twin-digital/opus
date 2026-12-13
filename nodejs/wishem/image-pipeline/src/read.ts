@@ -63,6 +63,14 @@ export interface PipelineView {
 }
 
 /**
+ * The values that this module reads of a task entry of the part `tasks`.
+ */
+interface TaskEntry {
+  readonly props?: Readonly<Record<string, PropValue>>
+  readonly event?: { readonly values: Readonly<Record<string, PropValue>> } | null
+}
+
+/**
  * A stage component with its type and the values of its standard fields.
  */
 interface Stage {
@@ -156,13 +164,17 @@ const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined, o
 }
 
 /**
- * True when the task of the stage failed, and its props at that run give the mark that the component has now.
+ * True when the task of the stage failed, and its props at that run give the mark that the component has now. For the
+ * result stage, the value `size` of its event must also be the size of the asset.
  */
-const failedAtMark = (tasks: unknown, { component, type }: Stage): boolean => {
+const failedAtMark = (tasks: unknown, { component, type }: Stage, size: PipelineView['size']): boolean => {
   if (taskView(tasks, component.id).status !== 'failed') {
     return false
   }
-  const { props } = (tasks as Record<Id, { props?: Readonly<Record<string, PropValue>> }>)[component.id]
+  const { props, event } = (tasks as Record<Id, TaskEntry>)[component.id]
+  if (component.type === RESULT_TYPE && textOf(event?.values.size) !== sizeText(size)) {
+    return false
+  }
   return (
     props !== undefined && propsMark(props, type.stage, type.props) === componentMark(component, type.stage, type.props)
   )
@@ -227,7 +239,7 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
       if (!isEqual(itemsOf(stage.values.input), itemsOf(feed?.values.output))) {
         settled = false
       }
-      if (outOfDate && stage.type.stage.run === 'automatic' && !failedAtMark(state.tasks, stage)) {
+      if (outOfDate && stage.type.stage.run === 'automatic' && !failedAtMark(state.tasks, stage, size)) {
         settled = false
       }
       feed = stage

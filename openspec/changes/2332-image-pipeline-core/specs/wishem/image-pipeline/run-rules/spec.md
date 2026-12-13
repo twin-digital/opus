@@ -69,16 +69,21 @@ After each applied input, and at its start, the reconciler SHALL give a pipeline
 
 ### Requirement: The result stage runs when the size of the asset changes
 
-The reconciler SHALL send the event `run` to an enabled result stage with no working task whose `sized` is not the size of its asset. `readPipeline` SHALL give such a result stage as out of date.
+The reconciler SHALL send the event `run` to an enabled result stage with no working task whose `sized` is not the size of its asset. `readPipeline` SHALL give such a result stage as out of date. The event SHALL have the value `size`. The reconciler SHALL NOT send it when the last run of the stage failed at its current mark and with the value `size` of the current size.
 
 #### Scenario: A new size
 
 - **WHEN** an input sets `width` and `height` of the image component of `hero` to 8 and 8
 - **THEN** the result stage of `hero` runs, and the picture of `hero` is 8 by 8 pixels
 
+#### Scenario: A failed run of the result stage
+
+- **WHEN** the run of the result stage of `hero` fails after a new size, or a person stops it
+- **THEN** the reconciler sends no other `run` until the mark or the size changes, and `readPipeline` gives the pipeline as settled
+
 ### Requirement: A picture that changed outside its pipeline
 
-For a settled pipeline whose asset has a picture that is not `pushed` of its result stage, the reconciler SHALL act. When the pipeline is exactly a `File` stage and the result stage, it SHALL copy the picture into the workbench byte storage and SHALL set `file` of the `File` stage to it. Else it SHALL write `pushed` into the asset again and SHALL log one line that names the file of the asset.
+For a settled pipeline whose asset has a picture that is not `pushed` of its result stage, the reconciler SHALL act. When the pipeline is exactly a `File` stage and the result stage, it SHALL copy the picture into the workbench byte storage and SHALL set `file` of the `File` stage to it. Else it SHALL write `pushed` into the asset again and SHALL log one line that names the file of the asset. When `file` already holds the picture of the asset, the reconciler sends nothing for R7.
 
 #### Scenario: A hand edit of a plain image
 

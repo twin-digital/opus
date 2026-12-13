@@ -68,7 +68,7 @@ A run of a stage whose sidecar has `each` `true` SHALL add when the settings par
 
 ### Requirement: The other writes of a run
 
-The result of a run SHALL write `problem`, or SHALL clear it when `make` gives none. It SHALL add `spent` of `make` to the field `spent`. It SHALL write each prop of `write` and each write of `through`.
+The result of a run SHALL write `problem`, or SHALL clear it when `make` gives none. It SHALL add `spent` of `make` to the field `spent`. It SHALL write each prop of `write` and each write of `through`. `made` SHALL be the mark of the props after the writes of `write`.
 
 #### Scenario: A price
 

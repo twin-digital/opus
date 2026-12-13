@@ -63,7 +63,7 @@ Each action of `@thrashplay/wishem-image-pipeline` SHALL be a function of the st
 
 ### Requirement: The actions that run a stage and select its output
 
-`runStage` SHALL send the event `run` with the values. `stopStage` SHALL send `tasks/stop`. `selectOutput` SHALL write the named pictures of `runs` into `output`, in the order of `runs`. `runStage` SHALL refuse a working stage, and `selectOutput` SHALL refuse a picture that `runs` does not hold.
+`runStage` SHALL send the event `run` with the values. `stopStage` SHALL send `tasks/stop`. `selectOutput` SHALL write the named pictures of `runs` into `output`, in the order of `runs`. `runStage` SHALL refuse a working stage, and `selectOutput` SHALL refuse a picture that `runs` does not hold. For a result stage, `runStage` SHALL add the value `size`: the size of its asset as `<width>x<height>`, or the empty text.
 
 #### Scenario: A run of a working stage
 

@@ -371,6 +371,17 @@ describe('the other writes of a run', () => {
     expect(result.through).toEqual(through)
   })
 
+  it('gives made the mark of the props after the writes of write', async () => {
+    const input = [item('a')]
+    const { result } = await start(() => ({ pictures: [], write: { seed: 3, note: undefined } }), {
+      input,
+      seed: 2,
+      note: 'x',
+    })
+
+    expect(result.made).toBe(stageMark({ input, seed: 3, note: undefined }))
+  })
+
   it('writes no through with none', async () => {
     const { result } = await start(() => ({ pictures: [] }), {})
     expect('through' in result).toBe(false)

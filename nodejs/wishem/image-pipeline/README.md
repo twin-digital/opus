@@ -25,6 +25,6 @@ view?.stages.map((stage) => `${stage.name}: ${stage.outOfDate ? 'out of date' : 
 ## The view of a pipeline
 
 - A stage is out of date when its field `made` is not its mark. A result stage is also out of date when its field `sized` is not the size of the asset. The size is `<width>x<height>`, or the empty text when one of the two values is missing.
-- `settled` is `true` when no stage has a working task, the `input` of each enabled stage is the `output` of the enabled stage before it (`[]` for the first), and each enabled automatic stage that is out of date has a failed task for its current mark.
+- `settled` is `true` when no stage has a working task, the `input` of each enabled stage is the `output` of the enabled stage before it (`[]` for the first), and each enabled automatic stage that is out of date has a failed task for its current mark. For a result stage, the value `size` of the event of that task must also be the size of the asset.
 - A picture of `output` and of `runs` has the label `<name of the stage> <run>.<number>`. A picture of `input` has the name of the enabled stage before.
 - `problems` names each standard field that a stage type of the pipeline does not have.

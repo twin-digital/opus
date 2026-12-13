@@ -5562,6 +5562,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-image-pipeline':
+        specifier: workspace:*
+        version: link:../image-pipeline
       '@thrashplay/wishem-pixi-page':
         specifier: workspace:*
         version: link:../pixi-page
