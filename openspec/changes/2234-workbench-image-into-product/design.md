@@ -151,14 +151,16 @@ The automated tests of the steps:
    cp -r $F/scripts "$G/scripts"
    cp -r nodejs/wishem/sample-product/scripts "$G/product-scripts"; cp -r $F/product-scripts/. "$G/product-scripts/"
    C=c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a; P=fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d
+   T=fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f; A=c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a
    Z=sha256-0000000000000000000000000000000000000000000000000000000000000000
    cat > "$G/calls.json" <<EOF
    [
+     {"tool":"setField","arguments":{"target":"workbench","component":"$C","field":"$T","value":"$A"}},
      {"tool":"putImage","arguments":{"target":"workbench","pixels":{"palette":{".":"transparent","a":"#5b6068"},"rows":[".a","a."],"scale":2}}},
-     {"tool":"setField","arguments":{"target":"workbench","component":"$C","field":"$P","value":"\$1.hash"}},
+     {"tool":"setField","arguments":{"target":"workbench","component":"$C","field":"$P","value":"\$2.hash"}},
      {"tool":"setField","arguments":{"target":"workbench","component":"$C","field":"$P","value":"$Z"}},
      {"tool":"readScript","arguments":{"target":"workbench","name":"Generator"}},
-     {"tool":"writeScript","arguments":{"target":"workbench","name":"Generator","code":"{{\$4.code}}// Step 5.\\n"}},
+     {"tool":"writeScript","arguments":{"target":"workbench","name":"Generator","code":"{{\$5.code}}// Step 5.\\n"}},
      {"tool":"reply","arguments":{"text":"The script Generator is stopped. Press Resume.","changes":[{"target":"workbench","text":"The prompt and the script Generator changed."}],"assumptions":[]}}
    ]
    EOF
@@ -174,22 +176,22 @@ The automated tests of the steps:
      --calls "$G/calls.json" > "$G/run.log" 2>&1; echo $?; cat "$G/run.log"
    ```
 
-   Result: the log holds a line `ok` for each of the calls 1 to 6 and the line `wishem: the calls are done`. The workbench stays active until the time limit stops it, so the exit code is `124`.
+   Result: the log holds a line `ok` for each of the calls 1 to 7 and the line `wishem: the calls are done`. The workbench stays active until the time limit stops it, so the exit code is `124`.
 
-3. Read the result of the call 2 and the files of the product:
+3. Read the result of the call 3 and the files of the product:
 
    ```bash
-   H=$(grep 'call 1 putImage' "$G/run.log" | grep -o 'sha256-[0-9a-f]\{64\}' | head -1)
-   grep 'call 2 setField' "$G/run.log"; ls "$G/product/.wishem/blobs" | grep "$H"; grep -c "$H" "$G/product/state.json"
+   H=$(grep 'call 2 putImage' "$G/run.log" | grep -o 'sha256-[0-9a-f]\{64\}' | head -1)
+   grep 'call 3 setField' "$G/run.log"; ls "$G/product/.wishem/blobs" | grep "$H"; grep -c "$H" "$G/product/state.json"
    ```
 
-   Result: the line of the call 2 has no key `fault`. The blobs of the product hold the hash. The count is `1`.
+   Result: the line of the call 3 has no key `fault`. The blobs of the product hold the hash. The count is `1`: the product asset `a_5f0e1d2c` holds the hash.
 
-4. `grep 'call 3 setField' "$G/run.log"`. Result: the line holds `fault` with `"script":"Generator"`, a `message` with `the byte index "product-bytes" has no bytes with that hash`, and a `seq` equal to the `seq` of the result.
+4. `grep 'call 4 setField' "$G/run.log"`. Result: the line holds `fault` with `"script":"Generator"`, a `message` with `the byte index "product-bytes" has no bytes with that hash`, and a `seq` equal to the `seq` of the result.
 
-5. `grep 'call 5 writeScript' "$G/run.log"`. Result: the line holds the `fault` of step 4 with the `seq` of the call 3, and the `seq` of the result is greater.
+5. `grep 'call 6 writeScript' "$G/run.log"`. Result: the line holds the `fault` of step 4 with the `seq` of the call 4, and the `seq` of the result is greater.
 
-6. `grep 'call 6 reply' "$G/run.log"`. Result: the line holds `answer` and the `fault` of step 4.
+6. `grep 'call 7 reply' "$G/run.log"`. Result: the line holds `answer` and the `fault` of step 4.
 
 ## Owner decisions
 
