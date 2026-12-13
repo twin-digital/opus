@@ -1,0 +1,6 @@
+{
+  "compilerOptions": {
+    // The source of renderer-godot imports its files with the `.ts` extension.
+    "rewriteRelativeImportExtensions": true
+  }
+}

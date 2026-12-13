@@ -108,6 +108,35 @@ wishem: archive at /tmp/w/sample-product.tar.gz
 | A model, product scripts, or views that fail | The lines of the problems, and no file                                                       | 1         |
 | A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product`                           | 1         |
 
+## The command `export`
+
+```
+wishem export --build <folder> --out <file.zip> [--replace]
+```
+
+The command makes a Windows application from the product build in `--build`: the zip `--out`. The code is in [`@thrashplay/wishem-windows-export`](../windows-export/README.md). The command runs on Linux and needs no `zip` or `unzip` program.
+
+- `--build` is a product build with a page, so a build with `--product-views`.
+- `--out` ends with `.zip`. A failed export does not change an existing file.
+- `--replace` replaces an existing `--out`.
+
+The command takes the name of the game from `product.json` of the build. It takes the Electron release from a cache of the user, and downloads it when the cache does not have it (see [The Electron release](../windows-export/README.md#the-electron-release)).
+
+```
+wishem: getting Electron 45.7.0
+wishem: writing the zip
+wishem: Windows export at build/my-game-windows.zip
+```
+
+| Case                                              | Line                                                                        | Exit code |
+| ------------------------------------------------- | --------------------------------------------------------------------------- | --------- |
+| No `--build` or no `--out`                        | `wishem: an export needs --build and --out` and usage                       | 2         |
+| An option of a different subcommand               | `wishem: --<option> is not an option of wishem export` and usage            | 2         |
+| A failure of the export                           | The lines of the failure ([Failures](../windows-export/README.md#failures)) | 1         |
+| A failure with no lines, for example a read fault | `wishem: <message>`                                                         | 1         |
+
+The environment variable `WISHEM_TEST_ELECTRON_RELEASE` is for tests only.
+
 ## The command `test`
 
 ```

@@ -54,5 +54,5 @@ The outline has 5 tasks. Tasks 1 to 3 (the command line) can merge alone, but th
 - `@thrashplay/wishem-command` (private): the subcommand `export`.
 - `@thrashplay/wishem-workbench-app` (private): the export runner, the download route, the app bar, the style guide, and the tests.
 - `@thrashplay/wishem-workbench-archive` (private): the archive holds `windows-export` with `shell/`.
-- Network: the first export downloads 158 514 720 bytes (about 159 MB) from GitHub releases. Each zip is about 158 MB.
+- Network: the first export downloads 158 514 720 bytes (about 159 MB) from GitHub releases. Each zip is about 162 MB.
 - The test guide has steps on Windows that only a person can do (AC2, AC4, AC5 on Windows, AC9).

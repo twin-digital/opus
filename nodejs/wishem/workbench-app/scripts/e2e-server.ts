@@ -110,8 +110,9 @@
 // when the folder has no `product/model/state.json`, and the model of the base workbench to `workbench/model` when it
 // has no `state.json`. It overwrites no file and does not remove the folder of `--build-root`. The product has its
 // scripts and its views, the workbench runs no script, and the page has the part `build`. With `--hold-build <file>`,
-// each build waits until the file exists before it starts. `playwright.config.ts` starts no server of this mode: its
-// spec starts its own.
+// each build waits until the file exists before it starts. An export uses a fake Electron release and a cache of its own,
+// in a new folder `.e2e-project-build-electron-<id>/`. `playwright.config.ts` starts no server of this mode: each spec
+// starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -346,6 +347,15 @@ const projectBuildFolders = {
   product: resolve(projectBuildRoot, 'product', 'model'),
   productScripts: resolve(projectBuildRoot, 'product', 'scripts'),
   productViews: resolve(projectBuildRoot, 'product', 'views', 'react'),
+}
+// The export of `--project-build` uses a fake release and its own cache, so that no test downloads Electron.
+if (withProjectBuild) {
+  const folder = owned(await mkdtemp(resolve(root, '.e2e-project-build-electron-')))
+  const { writeFakeRelease } = await import('@thrashplay/wishem-windows-export/testing')
+  const file = resolve(folder, 'release.json')
+  await writeFile(file, JSON.stringify(await writeFakeRelease(folder)))
+  process.env.WISHEM_TEST_ELECTRON_RELEASE = file
+  process.env.WISHEM_ELECTRON_CACHE = resolve(folder, 'cache')
 }
 const wishBoxFolders = {
   model: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-model-'))) : '',
