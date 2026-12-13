@@ -12,7 +12,21 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
-import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
+import {
+  addAssetSchema,
+  addEntitySchema,
+  addImageAssetSchema,
+  addStageSchema,
+  moveStageSchema,
+  putImageSchema,
+  readPipelineSchema,
+  replySchema,
+  runStageSchema,
+  selectOutputSchema,
+  setAssetSizeSchema,
+  setStageSchema,
+  stageArgsSchema,
+} from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
 
@@ -20,6 +34,7 @@ const TOPICS = [
   'assets',
   'generators',
   'image-filters',
+  'image-pipeline',
   'model-contract',
   'packages',
   'pixellab',
@@ -183,6 +198,63 @@ describe('script-api: a write through a reference', () => {
   it('has a ts example of a handler that reads ref and returns through', () => {
     const blocks = blocksOf(text('script-api')).filter((block) => block.language === 'ts')
     expect(blocks.some((block) => block.text.includes("ref('target')") && block.text.includes('through:'))).toBe(true)
+  })
+})
+
+describe('image-pipeline', () => {
+  const SCHEMAS = {
+    readPipeline: readPipelineSchema,
+    addImageAsset: addImageAssetSchema,
+    addStage: addStageSchema,
+    removeStage: stageArgsSchema,
+    moveStage: moveStageSchema,
+    setStage: setStageSchema,
+    runStage: runStageSchema,
+    stopStage: stageArgsSchema,
+    selectOutput: selectOutputSchema,
+    setAssetSize: setAssetSizeSchema,
+  }
+
+  const calls = () =>
+    blocksOf(text('image-pipeline'))
+      .filter((block) => block.language === 'json')
+      .flatMap((block) => JSON.parse(block.text) as { tool: string; arguments: unknown }[])
+
+  it('The list of topics: has a description of one line', async () => {
+    const topic = (await listGuideTopics()).find(({ name }) => name === 'image-pipeline')
+    expect(topic?.summary).toBeDefined()
+    expect(topic?.summary).not.toContain('\n')
+  })
+
+  it('The terms: gives each term of the pipeline', () => {
+    const body = text('image-pipeline')
+    for (const term of ['pipeline', 'stage', 'stage type', 'result stage', 'active picture', 'label', 'out of date']) {
+      expect(body, term).toContain(`**${term}**`)
+    }
+    expect(body).toContain('Do not change the picture of an image asset with `setField` on the asset.')
+  })
+
+  it('says what the reconciler does with a picture that changes outside its pipeline', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('changes outside its pipeline')
+    expect(body).toContain('a `File` stage and the result stage')
+    expect(body).toContain('writes the result of the pipeline again')
+  })
+
+  it('says that the stage types of Wishem cannot be changed', () => {
+    expect(text('image-pipeline')).toContain('The stage types of Wishem cannot be changed')
+  })
+
+  it('The example calls: has one call of each tool of the pipeline, and each passes its schema', () => {
+    expect([...new Set(calls().map(({ tool }) => tool))].sort()).toEqual(Object.keys(SCHEMAS).sort())
+    for (const call of calls()) {
+      const result = SCHEMAS[call.tool as keyof typeof SCHEMAS].strict().safeParse(call.arguments)
+      expect(result.success, `${call.tool}: ${JSON.stringify(result.error?.issues)}`).toBe(true)
+    }
+  })
+
+  it('has a pointer from the topic assets', () => {
+    expect(text('assets')).toContain('the topic `image-pipeline`')
   })
 })
 

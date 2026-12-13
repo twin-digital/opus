@@ -68,7 +68,7 @@ describe('the system prompt', () => {
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
     expect(prompt).toContain(
-      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` needs the argument `target`.',
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and the tools of the image pipeline needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
     expect(line('runPlayTests')).toContain('notRun')
@@ -186,6 +186,13 @@ describe('the system prompt', () => {
 
   it('tells the agent to read the topic assets before it makes an asset', async () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
+  })
+
+  it('The prompt: says that an image asset is a pipeline, and names readPipeline and the topic image-pipeline', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('An image asset is a pipeline')
+    expect(prompt).toContain('`readPipeline`')
+    expect(prompt).toContain('Read the topic `image-pipeline` before you change the picture of an image asset.')
   })
 
   it('tells the agent to read the topic generators before it builds a generator', async () => {
