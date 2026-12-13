@@ -460,11 +460,12 @@ export const Page = ({ port, input, views, productViews, viewFailures }: PagePro
   return (
     <div ref={root} className='flex h-screen flex-col'>
       {port && (
+        // `translate` makes the area the containing block of `fixed` and `absolute` elements of a view.
         <div
           role='group'
           aria-label='Workbench views'
           tabIndex={0}
-          className='max-h-[30vh] min-h-0 shrink overflow-auto empty:hidden'
+          className='max-h-[30vh] min-h-0 shrink overflow-auto [translate:0] empty:hidden'
         >
           <Renderer port={port} input={input} views={views} />
         </div>
