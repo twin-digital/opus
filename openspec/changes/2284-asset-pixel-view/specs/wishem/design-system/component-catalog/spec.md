@@ -30,7 +30,7 @@ The states of the pixel view SHALL be loading, shown, no image, not shown, size 
 
 ### Requirement: The style guide shows the pixel view
 
-The components section SHALL show, in light mode and in dark mode, the specimens "Pixel view" (48 by 48 pixels), "Pixel view, two pixels", "Pixel view, large image", "Pixel view, no image", "Pixel view, not shown", "Pixel view, size unknown", and "Pixel view, narrow" (a column of 358 pixels), with images of `data:` URLs. The screenshot and accessibility tests of the section SHALL cover them, at the full width and at 390 pixels.
+The components section SHALL show, in light mode and in dark mode, the specimens "Pixel view" (48 by 48 pixels), "Pixel view, two pixels", "Pixel view, large image", "Pixel view, no image", "Pixel view, not shown", "Pixel view, size unknown", and "Pixel view, narrow" (a column of at most 358 pixels), with images of `data:` URLs. The screenshot and accessibility tests of the section SHALL cover them, at the full width and at 390 pixels.
 
 #### Scenario: The specimens
 

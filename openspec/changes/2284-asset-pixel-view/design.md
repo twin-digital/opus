@@ -43,9 +43,9 @@ R2 permits a view below the header or a quiet button `Pixel view`. The view is a
 
 ### D4: The zoom
 
-`z = min(32, floor(areaWidth / width), floor(512 / height))`, and `z = 4` when that is less than 4. The cap 32 keeps a 2 × 2 image at 64 pixels. The height limit 512 keeps a tall image short. The minimum 4 keeps each pixel and each line visible. When `4 × width` does not fit, the grid area scrolls in itself (`overflow-x: auto`), and the page does not. With the limit of D5 this is rare: at a viewport of 390 pixels the grid area is about 330 pixels, so a 64-pixel image gets `z` 5.
+`z = min(32, floor(room / width), floor(512 / height))`, and `z = 4` when that is less than 4. The cap 32 keeps a 2 × 2 image at 64 pixels. The height limit 512 keeps a tall image short. The minimum 4 keeps each pixel and each line visible. When `4 × width` does not fit in `room`, the grid area scrolls in itself (`overflow-x: auto`), and the page does not. With the limit of D5 this is rare: at a viewport of 390 pixels the grid area is about 330 pixels and `room` is about 316 pixels, so a 64-pixel image gets `z` 4.
 
-`areaWidth` is the width of the grid area: the inner width of the pixel view less the column of row numbers. The component measures it with a `ResizeObserver`. A test can give a fixed value with the prop `areaWidth`.
+The grid area is the inner width of the pixel view less the column of row numbers. `room`, the room for the grid, is the grid area less 14 pixels: 2 for the border of the grid, and 6 on each side for the outer numbers. The component measures the grid area with a `ResizeObserver`. A test can give a fixed `room` with the prop `areaWidth`.
 
 ### D5: The limit of 64 × 64 pixels
 
@@ -92,7 +92,7 @@ The look follows option A of D1. The pixel view is a new component of `workbench
 - **Narrow viewport:** at 390 pixels the view has the full width of the inspector; `z` falls to fit, at least 4; the page needs no horizontal scroll.
 - **Keyboard and focus:** the view has no control and is not in the Tab order. When the grid area scrolls (D4), the scroll area is a `region` with the name `Pixel view` and `tabindex` 0, so a keyboard can scroll it. A screen reader reads the label and the size text; the `img` has `alt=''`, and the SVG and the numbers are `aria-hidden`.
 
-Style guide additions (section `components-assets`, file `AssetSpecimens.tsx`): "Pixel view" (48 × 48), "Pixel view, two pixels" (2 × 2), "Pixel view, large image" (entry 128 × 64, no load), "Pixel view, no image", "Pixel view, not shown" (`initial` `not-shown`), "Pixel view, size unknown" (no entry), and "Pixel view, narrow" (48 × 48 in a box of 358 pixels with the test ID `pixel-view-narrow`). The specimens "Inspector, an asset" and "Inspector, an asset, no image" also show the pixel view, so their screenshots change.
+Style guide additions (section `components-assets`, file `AssetSpecimens.tsx`): "Pixel view" (48 × 48), "Pixel view, two pixels" (2 × 2), "Pixel view, large image" (entry 128 × 64, no load), "Pixel view, no image", "Pixel view, not shown" (`initial` `not-shown`), "Pixel view, size unknown" (no entry), and "Pixel view, narrow" (48 × 48 in a box of at most 358 pixels with the test ID `pixel-view-narrow`). The specimens "Inspector, an asset" and "Inspector, an asset, no image" also show the pixel view, so their screenshots change.
 
 ## Interfaces
 
@@ -115,7 +115,7 @@ export interface PixelViewProps {
   entry?: ByteEntry
   /** For a specimen, as for `Thumbnail`. Default: `loading`. */
   initial?: 'loading' | 'not-shown' | 'held'
-  /** A fixed width of the grid area in pixels. With none, the component measures it. */
+  /** A fixed room for the grid in pixels (D4). With none, the component measures the grid area. */
   areaWidth?: number
 }
 export const PixelView: (props: PixelViewProps) => JSX.Element

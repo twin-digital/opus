@@ -217,12 +217,27 @@ test(
     const limit = { timeout: SPECIMEN_MS }
     await expect(column.locator('[data-pixel-col="0"]')).toHaveText('0', limit)
     await expect(column.locator('[data-pixel-col="47"]')).toHaveText('47', limit)
+    const boxOf = async (locator: Locator) => {
+      const box = await locator.boundingBox(limit)
+      if (!box) {
+        throw new Error('the element has no box')
+      }
+      return box
+    }
+    // The wrapper of the specimen clips its content.
+    const frame = await boxOf(column.locator('xpath=..'))
+    expect(frame.x + frame.width).toBeLessThanOrEqual(390)
+    for (const part of ['[data-pixel-zoom]', '[data-pixel-col="0"]', '[data-pixel-col="47"]']) {
+      const box = await boxOf(column.locator(part))
+      expect(box.x, part).toBeGreaterThanOrEqual(frame.x)
+      expect(box.y, part).toBeGreaterThanOrEqual(frame.y)
+      expect(box.x + box.width, part).toBeLessThanOrEqual(frame.x + frame.width)
+      expect(box.y + box.height, part).toBeLessThanOrEqual(frame.y + frame.height)
+    }
     const area = column.locator('[data-pixel-zoom]').locator('xpath=../..')
     expect(await area.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
     expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
-      0,
-    )
+    expect(await page.locator('html').evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
   },
 )
 

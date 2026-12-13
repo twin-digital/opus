@@ -54,9 +54,10 @@ describe('the specimens of the pixel view', () => {
     }
   })
 
-  it('draws the narrow specimen in a column of 358 pixels', () => {
+  it('draws the narrow specimen in a column of at most 358 pixels', () => {
     const column = specimen('Pixel view, narrow')?.querySelector('[data-testid="pixel-view-narrow"]')
-    expect(column?.classList.contains('w-[358px]')).toBe(true)
+    expect(column?.classList.contains('w-full')).toBe(true)
+    expect(column?.classList.contains('max-w-[358px]')).toBe(true)
     expect(column?.querySelector('[data-pixel-view]')).not.toBeNull()
   })
 })

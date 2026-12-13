@@ -239,7 +239,7 @@ export const AssetSpecimens = () => (
       <PixelView hash={SPRITE_HASH} bytesUrl={specimenBytesUrl} />
     </Specimen>
     <Specimen label='Pixel view, narrow'>
-      <div className='w-[358px]' data-testid='pixel-view-narrow'>
+      <div className='w-full max-w-[358px]' data-testid='pixel-view-narrow'>
         <PixelView hash={SPRITE_HASH} bytesUrl={specimenBytesUrl} entry={pngEntry(48, 48)} />
       </div>
     </Specimen>

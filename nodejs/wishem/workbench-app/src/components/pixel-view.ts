@@ -11,7 +11,7 @@ const MIN_GAP = 20
 
 /**
  * The size in screen pixels of the square of one image pixel: the largest integer from 4 to 32 for which the image
- * fits in the width of the grid area and in a height of 512 pixels.
+ * fits in the room for the grid (`areaWidth`) and in a height of 512 pixels.
  */
 export const pixelZoom = (width: number, height: number, areaWidth: number): number =>
   Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.floor(areaWidth / width), Math.floor(MAX_HEIGHT / height)))

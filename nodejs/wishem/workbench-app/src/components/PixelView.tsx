@@ -17,7 +17,8 @@ export interface PixelViewProps {
    */
   initial?: 'loading' | 'not-shown' | 'held'
   /**
-   * A fixed width of the grid area in pixels. With none, the component measures it.
+   * A fixed room for the grid in pixels: the grid area less its border and the room for the outer numbers. With
+   * none, the component measures the grid area.
    */
   areaWidth?: number
 }
@@ -47,7 +48,7 @@ const addressOf = (hash: string, bytesUrl: PixelViewProps['bytesUrl']): string |
 }
 
 /**
- * The width of the grid area that the element gives. Follows the size of the element when the browser has
+ * The room for the grid in the element. Follows the size of the element when the browser has
  * `ResizeObserver`.
  */
 const useMeasuredWidth = (element: HTMLElement | null): number => {
