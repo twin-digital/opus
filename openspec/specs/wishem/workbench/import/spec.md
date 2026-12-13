@@ -20,14 +20,19 @@ The page server of the workbench process SHALL answer `POST /import?name=<file n
 - **WHEN** a client posts the bytes of an 8 by 8 JPEG with `name=gold.jpg` and `Content-Type: image/jpeg`, and then the bytes of an 8 by 8 WebP with `name=gold.webp` and `Content-Type: image/webp`
 - **THEN** each answer is 200 with an entry with `image/jpeg` or `image/webp`, 8 by 8, and the asset files of later assets with the two hashes are `assets/gold.jpg` and `assets/gold.webp`
 
+#### Scenario: Audio files
+
+- **WHEN** a client posts an OGG file of 1.6 MB with `name=theme.ogg` and `Content-Type: audio/ogg`, an OGG file of 3.5 MB with `name=battle.ogg`, an MP3 file with `name=step.mp3` and `Content-Type: audio/mpeg`, and a WAV file with `name=coin.wav` and `Content-Type: audio/wav`
+- **THEN** each answer is 200 with an entry with the media type `audio/ogg`, `audio/ogg`, `audio/mpeg`, or `audio/wav`, the size of the file, and no `width` and no `height`, and the asset files of later assets with the four hashes are `assets/theme.ogg`, `assets/battle.ogg`, `assets/step.mp3`, and `assets/coin.wav`
+
 #### Scenario: The stem of a file name
 
-- **WHEN** a client posts with the name `Gold Ring.png`, `C:\x\Gold Ring.PNG`, `ring.png.png`, `gold.JPEG`, or `gold.webp.jpg`
-- **THEN** `put` gets the name `Gold Ring`, `Gold Ring`, `ring.png`, `gold`, or `gold.webp`: the stem has no folder (each character up to the last `/` or `\`) and no last `.png`, `.jpg`, `.jpeg`, or `.webp`, removed one time in any case, and the asset file of a later asset with the hash of `Gold Ring.png` is `assets/gold-ring.png`
+- **WHEN** a client posts with the name `Gold Ring.png`, `C:\x\Gold Ring.PNG`, `ring.png.png`, `gold.JPEG`, `gold.webp.jpg`, `Theme.OGG`, `step.mp3`, or `coin.wav.wav`
+- **THEN** `put` gets the name `Gold Ring`, `Gold Ring`, `ring.png`, `gold`, `gold.webp`, `Theme`, `step`, or `coin.wav`: the stem has no folder (each character up to the last `/` or `\`) and no last `.png`, `.jpg`, `.jpeg`, `.webp`, `.ogg`, `.mp3`, or `.wav`, removed one time in any case, and the asset file of a later asset with the hash of `Gold Ring.png` is `assets/gold-ring.png`
 
 #### Scenario: A file name with no stem
 
-- **WHEN** a client posts with the name `.png`, `.jpg`, or `x/`
+- **WHEN** a client posts with the name `.png`, `.jpg`, `.ogg`, or `x/`
 - **THEN** the route calls `put` with no name, and the answer is 200
 
 #### Scenario: The same file again
@@ -56,8 +61,8 @@ Before the body, the route SHALL check in this order, and SHALL answer with the 
 
 #### Scenario: A type that needs no preflight
 
-- **WHEN** a client posts with `Content-Type: text/plain`, `image/gif`, or `image/jpeg; q=1` (the import types are `image/png`, `image/jpeg`, and `image/webp`)
-- **THEN** the answer is 415 with `Use Content-Type image/png, image/jpeg, or image/webp`
+- **WHEN** a client posts with `Content-Type: text/plain`, `image/gif`, `audio/flac`, `audio/mp3`, or `image/jpeg; q=1` (the import types are `image/png`, `image/jpeg`, `image/webp`, `audio/ogg`, `audio/mpeg`, and `audio/wav`)
+- **THEN** the answer is 415 with `Use Content-Type image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, or audio/wav`
 
 #### Scenario: A name that is not correct
 
@@ -76,12 +81,17 @@ Before the body, the route SHALL check in this order, and SHALL answer with the 
 
 ### Requirement: The import route checks the body
 
-A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seconds SHALL get 408. A body SHALL get 415 when the media type of the byte store for it is not the `Content-Type` of the request, or when its width or height is not from 1 to 16384, or when it has more than 67108864 pixels. A refused body SHALL write no byte to the disk and SHALL send no input.
+A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seconds SHALL get 408. A body SHALL get 415 when the media type of the byte store for it is not the `Content-Type` of the request, or when it is an image and its width or height is not from 1 to 16384, or when it has more than 67108864 pixels. A refused body SHALL write no byte to the disk and SHALL send no input.
 
 #### Scenario: A file that is not a PNG
 
 - **WHEN** a client posts an SVG, a JPEG, a text, or no byte with `Content-Type: image/png`, or a PNG with `Content-Type: image/webp`
 - **THEN** the answer is 415 with `The body is not an image of the type of the request`, and nothing is stored
+
+#### Scenario: A PNG with an audio name
+
+- **WHEN** a client posts the bytes of a PNG with `name=x.ogg` and `Content-Type: audio/ogg`, or the bytes of a WAV with `Content-Type: audio/mpeg`, or a text with `Content-Type: audio/wav`
+- **THEN** the answer is 415 with `The body is not an audio file of the type of the request`, and nothing is stored
 
 #### Scenario: A PNG with a size that is not correct
 
@@ -97,6 +107,11 @@ A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seco
 
 - **WHEN** a client sends a chunked body of 32 MiB and 1 byte
 - **THEN** the answer is 413, the server closes the connection, and the route holds no byte of the body
+
+#### Scenario: An audio file that is too large
+
+- **WHEN** a client posts an OGG file with `Content-Type: audio/ogg` and a `Content-Length` of 32 MiB and 1 byte
+- **THEN** the answer is 413 with `The body has more than 33554432 bytes`, and nothing is stored
 
 #### Scenario: A slow body
 
@@ -149,12 +164,12 @@ While the page shows the product panel, the designer SHALL be able to drop files
 #### Scenario: A file that is not a PNG
 
 - **WHEN** the designer drops `notes.txt` and `ring.gif`, and then `ring.png`, on the workbench of a new project
-- **THEN** the results show `The product imports only image/png, image/jpeg, and image/webp files.` for `notes.txt` and for `ring.gif`, the page sends no request for them, and `ring.png` is imported
+- **THEN** the results show `The product imports only image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav files.` for `notes.txt` and for `ring.gif`, the page sends no request for them, and `ring.png` is imported
 
 #### Scenario: A file that the route refuses with 415
 
 - **WHEN** the designer drops a PNG file whose image has more than 67108864 pixels
-- **THEN** the results show `The file is not a PNG, JPEG, or WebP image, or the image is too large.`, and the page sends no `product/add-asset` input
+- **THEN** the results show `The file is not a PNG, JPEG, WebP, OGG, MP3, or WAV file of its type, or the image is too large.`, and the page sends no `product/add-asset` input
 
 #### Scenario: A drag of text
 
@@ -178,17 +193,22 @@ While the page shows the product panel, the designer SHALL be able to drop files
 
 ### Requirement: The button Import selects files
 
-The assets section SHALL have a button `Import images` that opens the file dialog of the browser. The dialog SHALL offer the types `image/png`, `image/jpeg`, and `image/webp`, and SHALL permit more than one file. The import of selected files SHALL be the same as the import of dropped files. The designer SHALL be able to import with the keyboard only. With no input port, the button SHALL be disabled.
+The assets section SHALL have a button `Import files` that opens the file dialog of the browser. The dialog SHALL offer the types `image/png`, `image/jpeg`, `image/webp`, `audio/ogg`, `audio/mpeg`, and `audio/wav`, and SHALL permit more than one file. The import of selected files SHALL be the same as the import of dropped files. The designer SHALL be able to import with the keyboard only. With no input port, the button SHALL be disabled.
 
 #### Scenario: A selected file
 
-- **WHEN** the designer focuses `Import images`, presses Enter, and selects `ring.png`
+- **WHEN** the designer focuses `Import files`, presses Enter, and selects `ring.png`
 - **THEN** the asset is imported, and the focus stays on the button
 
 #### Scenario: The same file two times
 
 - **WHEN** the designer selects `ring.png`, waits for the result, and selects `ring.png` again
 - **THEN** the model has two new assets that share one asset file
+
+#### Scenario: A selected audio file
+
+- **WHEN** the designer presses `Import files` in a new project and selects `theme.ogg`
+- **THEN** the result is `Imported`, and the new asset has a component of the type `Sound` with the hash in its field `bytes`
 
 ### Requirement: The page limits an import
 
@@ -211,12 +231,12 @@ The page SHALL send one file at a time. At most 20 files SHALL wait or run; the 
 
 ### Requirement: The type of an imported asset
 
-The component of the new asset SHALL have the first type of the definitions of the product that has a `bytes` field that accepts the media type of the file. The hash SHALL be in the first such field of that type. When no `bytes` field accepts an import type, the result of each file SHALL be `The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.`, and the page SHALL send no request.
+The component of the new asset SHALL have the first type of the definitions of the product that has a `bytes` field that accepts the media type of the file. The hash SHALL be in the first such field of that type. When the product has no type for the file, the result SHALL be a message of a missing type, and the page SHALL send no request.
 
 #### Scenario: Two types
 
 - **WHEN** the product has the types `Sound` (accepts `audio/*`), `Image` (accepts `image/*`), and `Icon` (accepts `image/png`), in this order
-- **THEN** the component of the new asset of a PNG file and of a JPEG file has the type `Image`
+- **THEN** the component of the new asset of a PNG file and of a JPEG file has the type `Image`, and of an OGG file and of a WAV file the type `Sound`
 
 #### Scenario: A type for each media type
 
@@ -225,23 +245,23 @@ The component of the new asset SHALL have the first type of the definitions of t
 
 #### Scenario: A product that accepts only PNG
 
-- **WHEN** the only `bytes` field of the product that accepts an image accepts `image/png`, and the designer drops `gold.jpg`
-- **THEN** the result is `The product imports only image/png files.`, the page sends no request, and `.wishem/blobs/` has no new file
+- **WHEN** the product has one `bytes` field, it accepts `image/png`, and the designer drops `gold.jpg`
+- **THEN** the result is `The product imports only image/png files.` (the list holds each import type that a field of the product accepts, so with a field of `audio/*` it also holds the three audio types), the page sends no request, and `.wishem/blobs/` has no new file
 
 #### Scenario: No type
 
 - **WHEN** no definition of the product accepts an import type
-- **THEN** the designer sees the message of no component type, and `.wishem/blobs/` has no new file
+- **THEN** the designer sees the message of no type, and `.wishem/blobs/` has no new file
 
 #### Scenario: A new project
 
-- **WHEN** the designer drops two PNG files on the workbench of a new project
-- **THEN** the result of each file is `Imported`, and the component of each new asset has the type `Image` of the new project
+- **WHEN** the designer drops two PNG files and the OGG files of 1.6 MB and of 3.5 MB on the workbench of a new project
+- **THEN** the result of each file is `Imported`, the component of each new asset of a PNG file has the type `Image` of the new project, and of each OGG file the type `Sound`
 
 #### Scenario: A product with no definition
 
 - **WHEN** the product has no definition, and the designer drops two PNG files
-- **THEN** the result of each file is the message of no component type, and the page sends no request
+- **THEN** the result of each file is the message of no type, and the page sends no request
 
 ### Requirement: An import goes to the product
 
@@ -254,7 +274,7 @@ An import SHALL go to the product with each value of the select `Model`. With `W
 
 ### Requirement: The results of an import
 
-The assets section SHALL show a result for each file of the current import: `Waiting`, `Importing`, `Imported`, or the reason of the failure. A failed file SHALL NOT stop the files after it. A result of a refused `product/add-asset` SHALL say that the asset is not added and SHALL give the reason of the store. The results SHALL stay until the designer presses `Clear results` or starts an import with no file that waits or runs. After `Clear results`, the focus SHALL be on `Import images`.
+The assets section SHALL show a result for each file of the current import: `Waiting`, `Importing`, `Imported`, or the reason of the failure. A failed file SHALL NOT stop the files after it. A result of a refused `product/add-asset` SHALL say that the asset is not added and SHALL give the reason of the store. The results SHALL stay until the designer presses `Clear results` or starts an import with no file that waits or runs. After `Clear results`, the focus SHALL be on `Import files`.
 
 #### Scenario: A refused add-asset
 
@@ -317,17 +337,27 @@ A rewind of the workbench construct to the sequence number before `product/add-a
 
 ### Requirement: The media type of a file comes from its bytes
 
-The page SHALL find the media type of each file from its first 12 bytes, not from its name or from the type of the browser. The import types SHALL be `image/png`, `image/jpeg`, and `image/webp`. When a field accepts an import type, but the file has no import type or no field accepts its media type, the result SHALL be `The product imports only <list> files.`, with each import type that a field accepts, in the order `image/png`, `image/jpeg`, `image/webp`, and the page SHALL send no request.
+The page SHALL find the media type of each file from its first 12 bytes, not from its name or from the type of the browser. The import types SHALL be `image/png`, `image/jpeg`, `image/webp`, `audio/ogg`, `audio/mpeg`, and `audio/wav`. In each other case of a file that no field accepts, the result SHALL be `The product imports only <list> files.`, with each import type that a field accepts, in the order of the import types, and the page SHALL send no request.
 
 #### Scenario: The signatures
 
 - **WHEN** the first bytes of a file are the PNG signature, `FF D8 FF`, or `RIFF`, 4 bytes, and `WEBP`
-- **THEN** the media type is `image/png`, `image/jpeg`, or `image/webp`, and other bytes have no import type
+- **THEN** the media type is `image/png`, `image/jpeg`, or `image/webp`
+
+#### Scenario: The audio signatures
+
+- **WHEN** the first bytes of a file are the signature of an OGG, MP3, or WAV file (the specification `wishem/host-nodejs/byte-storage` gives them)
+- **THEN** the media type is `audio/ogg`, `audio/mpeg`, or `audio/wav`, and other bytes have no import type
+
+#### Scenario: A PNG with the name x.ogg
+
+- **WHEN** the product has only the type `Sound`, and the designer drops a PNG file with the name `x.ogg`
+- **THEN** the result is the message of no image type, and the page sends no request
 
 #### Scenario: The list of the text
 
 - **WHEN** the product accepts `image/*`, only `image/png`, or `image/webp` and `image/png` in two types
-- **THEN** the list is `image/png, image/jpeg, and image/webp`, `image/png`, or `image/png and image/webp`
+- **THEN** the list is `image/png, image/jpeg, and image/webp`, `image/png`, or `image/png and image/webp`, and for `image/*` and `audio/*` it is `image/png, image/jpeg, image/webp, audio/ogg, audio/mpeg, and audio/wav`
 
 ### Requirement: An imported JPEG or WebP image shows on the stage and in a build
 
@@ -342,3 +372,31 @@ An asset of an imported JPEG or WebP file SHALL be an ordinary asset: an entity 
 
 - **WHEN** a product has an asset with the bytes of a JPEG in `assets/gold.jpg`, and the build runs
 - **THEN** the bytes URL of its hash answers 200 with `Content-Type: image/jpeg` and the same bytes
+
+### Requirement: An imported audio file is an asset with no picture
+
+An asset of an imported OGG, MP3, or WAV file SHALL be an ordinary asset. The assets section SHALL show it with its name and with no thumbnail image. A build of the product SHALL copy its bytes and serve them at `/bytes/<hash>` with their media type.
+
+#### Scenario: The assets section
+
+- **WHEN** the designer imports `theme.ogg` into a new project
+- **THEN** the assets section shows the asset with the label `theme` and the thumbnail text `no image`, and the page requests no `/bytes/` URL for it
+
+#### Scenario: A build
+
+- **WHEN** a product has an asset of the type `Sound` with the bytes of an OGG file in `assets/theme.ogg` and of a WAV file in `assets/coin.wav`, and the build runs
+- **THEN** the build folder holds the bytes of the two files, and the bytes URL of each hash answers 200 with `Content-Type: audio/ogg` or `audio/wav` and the same bytes
+
+### Requirement: The messages of a missing type
+
+When no `bytes` field accepts an import type, the result of each file SHALL be the message of no type. When the file is an image and no `bytes` field accepts an image import type, the result SHALL be the message of no image type. When the file is audio and no `bytes` field accepts an audio import type, the result SHALL be the message of no sound type.
+
+#### Scenario: The three messages
+
+- **WHEN** the result is the message of no type, of no image type, or of no sound type
+- **THEN** the text is `The product has no component type for images or sounds. Make the wish "Add an image type for PNG, JPEG, and WebP files" or the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.`, `The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.`, or `The product has no component type for sounds. Make the wish "Add a sound type for OGG, MP3, and WAV files", and then import the file again.`
+
+#### Scenario: A product with images and no sound type
+
+- **WHEN** the product has only the type `Image` (accepts `image/*`), and the designer drops `theme.ogg`
+- **THEN** the result is the message of no sound type, and `.wishem/blobs/` has no new file
