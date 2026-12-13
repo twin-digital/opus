@@ -153,17 +153,25 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 ## The panels of the workbench
 
-The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
+The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. Each tool of the workbench has its own tab. The app bar is in one line above the main area, with no tab. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
 ## The layout of the page
 
-The page has these handles and buttons. The workbench keeps each setting in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
+The app bar is above the main area. The left column has tabs, and the run area is beside it. In a window that is narrower than 1200 pixels, the run area is above the tabs.
+
+- The tab `Game` holds the product panel and the component type panel.
+- Each tool of the workbench has one tab. A new tool selects its tab.
+- The tab `Packages` holds the panel `Packages`, and the tab `Settings` holds the panel `Settings`.
+- When the tabs do not fit, the button `More` lists the other tools.
+
+A change of tab keeps what you selected and what you typed in each tab.
+
+The page has these handles and buttons. The workbench keeps each setting and the selected tab in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
 
 - `Fold dock` folds the dock to one line with the tabs `Wishes` and `Problems`. The panels stay mounted, so the text of the prompt box stays. `Open dock` or a click on a tab opens the dock again.
 - `Dock height` is the handle above the dock. Drag it, or press the arrow keys (16 pixels, 64 with Shift), Home, or End. Enter or a double click removes the set height.
 - `Panel width` is the handle between the left column and the run area. It works in the same way. It shows only in a window that is at least 1200 pixels wide.
 - `Larger stage` hides the left column, so that the run area takes the width of the main area. Press it again to show the column. It shows only in a window that is at least 1200 pixels wide.
-- `Fold Packages` and `Fold Settings` fold these panels to their header.
 
 ## What the agent checks
 
@@ -180,6 +188,25 @@ A wish gives one of these problems in its entry. The changes that the wish made 
 - Usage limit: `The Claude command reached a usage limit. Send the wish again after the limit resets at <time>.` When the command gives no time, the text is `The Claude command reached a usage limit. Send the wish again when the limit resets.` When no credits are left, the text is `The Claude command has no credits left. Add credits, and send the wish again.`
 
 The isolation of the agent has limits. The options `--restricted` and `--disable-slash-commands` stop the settings files of the user, of a project, and of a local source, and stop skills and commands. No option of the Claude command stops these, so they can still load: the `CLAUDE.md` and rules files of your home folder, the automatic memory, the managed settings, and the plugins. A process that the agent starts in its own session leaves the process group, and a stop of the workbench does not reach it. The agent has no built-in tool, so it starts no such process itself.
+
+## What the agent can read
+
+The agent reads each text file of your project that git does not ignore. It reads a file that you name in a wish, for example a data file. It also reads a file that you edit by hand. The agent only reads. It writes no file of the project with these tools.
+
+The Claude command sends the text that the agent reads to Anthropic over HTTPS.
+
+The agent does not read these files:
+
+- a file that git ignores
+- a file with a secret name, for example `.env` or a key file
+- the secret store file
+- a file outside the project folder, and a link that leads out of it
+
+To keep a file from the agent, do one of these:
+
+- Add the file to `.gitignore`.
+- Give the file a secret name.
+- Keep the value in the secret store.
 
 ## What you see
 
@@ -233,7 +260,7 @@ Each wish carries the last 6 wishes of the conversation with their replies. It a
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
 
-The bar `Changes` is below the views and above the panels. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
+The bar `Changes` is below the app bar line and above the tabs. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
 
 ## A problem in a model file
 
@@ -319,9 +346,11 @@ The assets section is below the list of entities in the product panel. It shows 
 
 Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
 
+The pixel view below the header draws each pixel of the picture, with numbers for the columns and the rows. The numbers start at 0. They are the same as `x` and `y`. When the pixels show large, each column and row has a number. When they show small, only each 4th or 8th one has a number, and also the first and the last one. A 4th or 8th one that is too near the last one has no number. The pixel view shows images up to 64 × 64 pixels.
+
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
-Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.<extension>` in your product model folder. The extension is `png`, `jpg`, or `webp`, as the bytes give it. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
+Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.<extension>` in your product model folder. The extension is `png`, `jpg`, or `webp`, as the bytes give it. The name comes from the name of the file. If an asset file already holds the same bytes, the import still writes a new file for the new asset. If another file has the name, the new file gets `-2`, `-3`, and so on, before the extension.
 
 A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires. The list shows the last 8 items. With more than 8 items, a line above the list shows a count text such as `8 of 20 shown` and the button `Show all 20`. Press the button to see each item. Then press `Show the last 8` to see the last 8 items again.
 
@@ -533,7 +562,7 @@ A script declares the secrets that it needs in the key `secrets` of its sidecar,
 
 ### The panel Settings
 
-The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
+The panel `Settings` is in the tab `Settings`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
 
 - `Replace` opens a field `New value of <name>`. Type the new key, and press `Save key`.
 - `Remove` asks first. Press `Remove` in the check to remove the secret. A script that declares it then shows `Needs a key` again.
@@ -601,7 +630,7 @@ An import of a package of the other side fails with `Cannot find package '<name>
 
 ### The panel Packages
 
-The page shows the panel `Packages` after the product panel. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
+The panel `Packages` is in the tab `Packages`. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
 
 To add a package, type the name and the range in the form, select the side, and press `Add package`. The first range is `latest`, and the first side is `Product`. The page shows a problem of the name or the range under its field and sends nothing. The workbench changes the `package.json` of the side and installs the packages. The panel needs no approval. The badge in the header shows `Installing`, and then `Installed`. An add that the workbench refuses shows `Not added.` and the reason, and the form keeps its values.
 

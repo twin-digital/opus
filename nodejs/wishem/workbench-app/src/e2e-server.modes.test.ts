@@ -108,6 +108,18 @@ describe('e2e-server workbench views folders', () => {
     expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
   })
 
+  it('has a mode for the tool tabs with its folders, its fixture, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withToolTabs')?.name).toBe('tool-tabs')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-tool-tabs-${name}-'))`)
+      expect(ignored).toContain(`.e2e-tool-tabs-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'tool-tabs', 'model'")
+    expect(source).toContain("'fixtures', 'tool-tabs', 'views'), workbenchViewsCopy")
+    expect(playwrightConfig).toContain("server('tool-tabs'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('tool-tabs'),")
+  })
+
   it('has a mode for a list of assets with its folders, and no code of the product', () => {
     expect(modes.find((mode) => mode.flag === 'withAssetList')?.name).toBe('asset-list')
     for (const name of ['model', 'product']) {

@@ -12,6 +12,7 @@ import { FAKE_IMAGE_PATH, startFakeImageService } from '@thrashplay/wishem-fake-
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { freePorts } from './free-port.ts'
+import { selectedTab, selectTab } from './select-tab.ts'
 import { endServer, runEach, signalGroup } from './server-cleanup.ts'
 
 export const START_MS = 45_000
@@ -312,7 +313,8 @@ export const view = (page: Page, component: string) => page.locator(`[data-wishe
 
 export const open = async (page: Page, component = C) => {
   await page.goto('/', { timeout: PAGE_MS })
-  await expect(view(page, component).getByRole('status')).toBeVisible({ timeout: PAGE_MS })
+  await selectTab(page, component === T ? 'Trim' : 'Generator', PAGE_MS)
+  await quickExpect(view(page, component).getByRole('status')).toBeVisible()
 }
 
 /**
@@ -328,6 +330,16 @@ export const status = (page: Page) => generator(page).getByRole('status')
 export const generate = (page: Page) => generator(page).getByRole('button', { name: 'Generate' }).click()
 
 /**
+ * Runs the body on the tab `Game`, which holds the product panel, and selects the tab of before.
+ */
+const onGameTab = async (page: Page, body: () => Promise<void>) => {
+  const before = await selectedTab(page, QUICK_MS)
+  await selectTab(page, 'Game', QUICK_MS)
+  await body()
+  await selectTab(page, before, QUICK_MS)
+}
+
+/**
  * Selects the model and the one entity of a type in the product panel.
  */
 export const inspect = async (
@@ -335,17 +347,21 @@ export const inspect = async (
   model: 'Workbench (tools)' | 'Game',
   type: 'Ball' | 'Generator' | 'Shot' | 'Trim',
 ) => {
-  await page.getByRole('combobox', { name: 'Model' }).click()
-  await page.getByRole('option', { name: model, exact: true }).click()
-  await page.getByRole('button', { name: new RegExp(`^${type}`) }).click()
+  await onGameTab(page, async () => {
+    await page.getByRole('combobox', { name: 'Model' }).click()
+    await page.getByRole('option', { name: model, exact: true }).click()
+    await page.getByRole('button', { name: new RegExp(`^${type}`) }).click()
+  })
 }
 
 /**
  * Sets a string field in the inspector.
  */
 export const setField = async (page: Page, type: 'Generator' | 'Shot', field: string, value: string) => {
-  const box: Locator = page.getByRole('group', { name: type }).getByRole('textbox', { name: field })
-  await box.fill(value)
-  await box.press('Enter')
-  await quickExpect(box).toHaveValue(value)
+  await onGameTab(page, async () => {
+    const box: Locator = page.getByRole('group', { name: type }).getByRole('textbox', { name: field })
+    await box.fill(value)
+    await box.press('Enter')
+    await quickExpect(box).toHaveValue(value)
+  })
 }

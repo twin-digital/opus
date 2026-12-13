@@ -12,8 +12,8 @@ The runner `change-runner` SHALL keep `last` of the part `changes` equal to `las
 
 #### Scenario: A hand edit of an asset file
 
-- **WHEN** a different program saves an image over `assets/gem.png`, and the storage sends `bytes/add` and two `product/set-field` inputs
-- **THEN** `last` holds the three inputs, from the `seq` of `bytes/add` to the `seq` of the last `product/set-field`
+- **WHEN** a different program saves an image over `assets/gem.png`, and the storage sends `bytes/add` and one `product/set-field` input
+- **THEN** `last` holds the two inputs, from the `seq` of `bytes/add` to the `seq` of `product/set-field`
 
 #### Scenario: A wish made the last change
 
@@ -74,8 +74,8 @@ The input `changes/undo` SHALL carry the `seq` of `last`. The subsystem SHALL re
 
 #### Scenario: Undo of an asset with two holders
 
-- **WHEN** two entities hold the hash of `assets/gem.png`, a different program saves a green image over it, and a person sends `changes/undo` with the `seq` of `last`
-- **THEN** both entities hold the hash of the red image
+- **WHEN** two assets hold the same red image, in `assets/gem.png` and `assets/gem-2.png`, a different program saves a green image over `gem.png` (only the first asset gets the new hash), and a person sends `changes/undo` with the `seq` of `last`
+- **THEN** both assets hold the hash of the red image, and `gem.png` has the red content
 
 #### Scenario: Undo of a code file
 

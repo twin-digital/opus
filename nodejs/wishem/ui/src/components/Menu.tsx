@@ -1,6 +1,6 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { itemDisabledClass, itemHighlightClass, popupClass } from './popup.js'
+import { menuItemClass, menuPopupClass } from './popup.js'
 import { useThemeScopeElement } from './ThemeScope.js'
 
 export interface MenuItem {
@@ -55,13 +55,6 @@ const isTextControl = (element: EventTarget | null) =>
 const isMenuKey = (event: KeyboardEvent) =>
   event.key === 'ContextMenu' ||
   (event.key === 'F10' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey)
-
-const itemClass = [
-  'flex cursor-default items-baseline rounded-sm px-2 py-[5px] break-words outline-0 select-none',
-  itemHighlightClass,
-  'not-data-disabled:st-hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]',
-  itemDisabledClass,
-].join(' ')
 
 const TYPE_AHEAD_RESET_MS = 500
 
@@ -123,8 +116,6 @@ const findTypeAhead = (labels: readonly string[], current: number, typed: string
   }
   return -1
 }
-
-const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
 
 /**
  * A menu of actions for one target, such as a row of a list. A right click, Shift+F10, or the menu key on
@@ -293,7 +284,7 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
                   label={item.label}
                   disabled={item.disabled}
                   aria-keyshortcuts={item.shortcut}
-                  className={itemClass}
+                  className={menuItemClass}
                   onClick={() => {
                     pendingRef.current = item.id
                   }}

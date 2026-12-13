@@ -188,7 +188,7 @@ The assets section SHALL have a button `Import images` that opens the file dialo
 #### Scenario: The same file two times
 
 - **WHEN** the designer selects `ring.png`, waits for the result, and selects `ring.png` again
-- **THEN** the model has two new assets that share one asset file
+- **THEN** the model has two new assets, and each asset has its own asset file with the bytes of `ring.png`, for example `assets/ring.png` and `assets/ring-2.png`
 
 ### Requirement: The page limits an import
 

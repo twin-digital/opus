@@ -1331,6 +1331,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       ...(projectPackages === undefined ?
         {}
       : { packages: { root: projectPackages.root, view: projectPackages.view } }),
+      ...(projectPackages === undefined ? {} : { project: { root: projectPackages.root, hidden: [secretStore.file] } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
       ...(constructs === undefined ? {} : { game: { read: () => constructs.running.get('play')?.reader.read() } }),
       ...(launch === undefined ?

@@ -31,6 +31,7 @@ const root = document.getElementById('root')
 if (root) {
   watchShownErrors({ root: document.body, post: reportShownError })
   const builtIn = loadViews()
+  const builtInTypes = new Set(builtIn.keys())
   const notices: string[] = []
   let views = guardViews(builtIn)
   let failed: ReadonlySet<string> = new Set()
@@ -47,6 +48,7 @@ if (root) {
           port={ports?.output}
           input={ports?.input}
           views={views}
+          builtInTypes={builtInTypes}
           productViews={productViews}
           viewFailures={viewFailures}
         />

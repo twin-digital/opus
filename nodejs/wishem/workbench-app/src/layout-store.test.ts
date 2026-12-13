@@ -20,8 +20,6 @@ describe('constants', () => {
       version: 1,
       dockFolded: false,
       largerStage: false,
-      packagesFolded: false,
-      settingsFolded: false,
     })
   })
 })
@@ -34,8 +32,7 @@ describe('readLayout', () => {
       dockFolded: true,
       panelWidth: 520,
       largerStage: false,
-      packagesFolded: false,
-      settingsFolded: true,
+      tab: 'packages',
     }
     const storage = storageOf(JSON.stringify(full))
     expect(readLayout(storage)).toEqual(full)
@@ -85,21 +82,30 @@ describe('readLayout', () => {
   })
 
   it.each(['"true"', '1', '0', 'null', '[]'])('gives false for a flag that is %s', (value) => {
-    expect(
-      readLayout(
-        storageOf(
-          `{"version":1,"dockFolded":${value},"largerStage":${value},"packagesFolded":${value},"settingsFolded":${value}}`,
-        ),
-      ),
-    ).toEqual(DEFAULT_LAYOUT)
+    expect(readLayout(storageOf(`{"version":1,"dockFolded":${value},"largerStage":${value}}`))).toEqual(DEFAULT_LAYOUT)
   })
 
   it('reads a true flag of each field', () => {
-    expect(
-      readLayout(
-        storageOf('{"version":1,"dockFolded":true,"largerStage":true,"packagesFolded":true,"settingsFolded":true}'),
-      ),
-    ).toEqual({ ...DEFAULT_LAYOUT, dockFolded: true, largerStage: true, packagesFolded: true, settingsFolded: true })
+    expect(readLayout(storageOf('{"version":1,"dockFolded":true,"largerStage":true}'))).toEqual({
+      ...DEFAULT_LAYOUT,
+      dockFolded: true,
+      largerStage: true,
+    })
+  })
+
+  it('keeps the tab', () => {
+    expect(readLayout(storageOf('{"version":1,"tab":"e_mirror"}'))).toEqual({ ...DEFAULT_LAYOUT, tab: 'e_mirror' })
+  })
+
+  it.each(['""', '1', 'true', 'null', '[]', '{}'])('leaves out a tab that is %s', (value) => {
+    const layout = readLayout(storageOf(`{"version":1,"tab":${value}}`))
+    expect('tab' in layout).toBe(false)
+  })
+
+  it('reads a record with folds with no fold field', () => {
+    expect(readLayout(storageOf('{"version":1,"packagesFolded":true,"settingsFolded":true}'))).toStrictEqual(
+      DEFAULT_LAYOUT,
+    )
   })
 
   it('gives the default layout when getItem throws', () => {

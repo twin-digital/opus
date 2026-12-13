@@ -1152,3 +1152,26 @@ The topics `script-api`, `view-api`, and `sidecars` and the system prompt SHALL 
 
 - **WHEN** an agent reads `script-api`, `view-api`, and the system prompt
 - **THEN** each one says to use `editScript` or `editView` for a small change of a file of the state, and `writeScript` or `writeView` for a new file or a large change
+
+### Requirement: The guide and the system prompt tell the agent to read a file that the person names
+
+The system prompt SHALL name `listProjectFiles` and `readProjectFile` in its list of tools. The system prompt and the topic `workbench-and-product` SHALL tell the agent to read a file of the project that the wish names with `readProjectFile` before it uses the content, and not to guess the content. The topic SHALL say that the tools write nothing, and which files they refuse.
+
+#### Scenario: A wish names a data file
+
+- **WHEN** an agent reads the system prompt and `workbench-and-product`
+- **THEN** each one names `readProjectFile` and has the rule to read a file that the wish names and not to guess its content
+
+#### Scenario: The refusals in the topic
+
+- **WHEN** an agent reads `workbench-and-product`
+- **THEN** the topic says that the tools write nothing, and that they refuse a path outside the project folder, a file that can hold a secret, and a file that git ignores
+
+### Requirement: The topic view-api gives the tab of a workbench tool
+
+The topic `view-api` SHALL say that the page shows each top-level entity of the workbench that draws a view in its own tab, and that a tool is one top-level entity. It SHALL tell the agent to give the entity of a tool a `Name` field with the name of the tool, to put the other entities of the tool under that entity through reference fields of its view, and that a tool panel can be as tall as it needs because its tab scrolls.
+
+#### Scenario: The rule in the topic
+
+- **WHEN** a test reads the topic `view-api`
+- **THEN** the topic has a section "The tab of a workbench tool" that names the tab, the `Name` field, the reference fields, and the scroll of the tab

@@ -2,12 +2,13 @@ import { expect as baseExpect, test, type Locator, type Page } from '@playwright
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { e2eUrl } from './e2e-urls.js'
+import { selectTab } from './select-tab.js'
 
 // Steps 1 to 4 and 7 of "The test guide" of the change 971 (package tools of the agent). The server `--agent-packages`
 // runs a scripted adapter, a fake registry, and the fake install of `--packages`. The tests use the page for each
 // action and each result, and read the files of the project through the folders of the server. The expected time of
 // each wait is less than 1 second. Each wait has its own limit of WAIT_MS (20 seconds), and the limit of the test is
-// 300 seconds (at least 3 times its 30 waits).
+// 300 seconds (at least 3 times its 31 waits).
 test.describe.configure({ mode: 'serial' })
 const WAIT_MS = 20_000
 test.setTimeout(300_000)
@@ -77,6 +78,7 @@ test('steps 1 to 4 and 7: the package request through the page', async ({ page }
   await page.goto('/')
 
   // Step 1: the panel shows no packages.
+  await selectTab(page, 'Packages', WAIT_MS)
   await expect(panel(page)).toBeVisible()
   await expect(list(page, 'Workbench')).toContainText('No packages.')
   await expect(list(page, 'Product')).toContainText('No packages.')
