@@ -596,7 +596,7 @@ const GRID = { columns: 6, left: 124, cardW: 190, gutter: 48 }
 // The band holds each column and one gutter at its right.
 const BAND = { x: 24, w: GRID.left + GRID.columns * (GRID.cardW + GRID.gutter), top: 64, pad: 14, spacing: 14 }
 const ROUTE = {
-  portGap: 11,
+  portGap: 10,
   stagger: 5,
   trackGap: 12,
   trackClear: 6,
@@ -3942,7 +3942,7 @@ const entitiesWishTimes = {
 // The layers, from the lowest to the highest. A runtime dependency goes to the same layer or a lower layer.
 const packageLayers = [
   { name: 'Hub', packages: ['hub'] },
-  { name: 'Model and subsystems', packages: ['core', 'clock', 'scripts', 'update'] },
+  { name: 'Model and subsystems', packages: ['core', 'clock', 'scripts', 'update', 'image-pipeline'] },
   {
     name: 'Hosts, renderers, and products',
     packages: [
