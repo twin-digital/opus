@@ -8,3 +8,4 @@ T5-I1 | I | architecture README alt text still says one or more field values | f
 T6-I1 | I | import guide spec still expects one file for two drops | fixed | expectation now two files, re-reviewed with no new finding
 T6-M1 | M | step 5 checks only file names, not the bytes | deferred | follow-up: logged by the reviewer with minor-log.mjs
 RR-M7 | M | openspec validate fails when the MODIFIED block renames a scenario | dropped | R-006: the old scenario name is restored
+GATE-I1 | I | change-undo spec still expects one save to change two holders | fixed | spec delta for wishem/workbench/change-undo, matches start.change-undo.guide.test.ts

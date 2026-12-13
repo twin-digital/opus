@@ -31,6 +31,7 @@ None.
 
 - `wishem/host-nodejs/byte-storage`: one asset file for each `bytes` value of an asset; names, removal, the start, and the watch follow rules (a) to (f).
 - `wishem/workbench/import`: two imports of the same file give two assets with two asset files.
+- `wishem/workbench/change-undo`: one save of an asset file changes the value of that file only.
 - `wishem/architecture/diagrams`: in the entity diagram of the model folder, an `AssetFile` holds the bytes of exactly one `FieldValue`.
 
 ## Impact
