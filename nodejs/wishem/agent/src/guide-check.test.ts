@@ -601,6 +601,14 @@ describe('the text of the guide', () => {
     expect(text).toContain('The stage takes only `update/send` and `tasks/stop`.')
   })
 
+  it('view-api tells the agent to keep a choice in a field and to set it with wishem.setField', async () => {
+    const text = await guideText('view-api.md')
+    const part = sectionOf(text, 'The prop wishem')
+    expect(part).toContain('A choice that must stay after a reload goes in a field of the component.')
+    expect(part).toContain('The view reads it from its prop and changes it with `wishem.setField`.')
+    expect(part).toContain('Use view state only for a short display state.')
+  })
+
   it('view-api gives the status of a task in a view', async () => {
     const text = await guideText('view-api.md')
     const words = ['wishem.task', 'wishem.stopTask()', 'wishem.taskOf(component)', 'IDLE_TASK', 'outOfDate']
