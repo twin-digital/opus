@@ -27,7 +27,7 @@ import {
 } from '@thrashplay/wishem-agent'
 import { createBuildState } from '@thrashplay/wishem-product-build/part'
 import { attachBuildRunner, type BuildRunner, type BuildRunnerOptions } from './build-runner.ts'
-import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
+import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
   checkProductScripts,
