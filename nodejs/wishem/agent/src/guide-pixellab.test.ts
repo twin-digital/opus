@@ -14,6 +14,8 @@ const SOURCE_A = 'https://api.pixellab.ai/v2/openapi.json'
 const SOURCE_B = 'https://www.pixellab.ai/pixellab-api'
 const SOURCE_C = 'https://www.pixellab.ai/llms.txt'
 const CHECKED = '2026-12-05'
+const CALL = 'https://api.pixellab.ai/v2/create-image-pixen'
+const CALLED = '2026-12-13'
 const NOT_VERIFIED = 'not verified'
 
 /**
@@ -27,6 +29,7 @@ const FACT_ROWS: readonly (readonly [string, string])[] = [
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
+  [CALL, CALLED],
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
@@ -101,6 +104,14 @@ describe('the topic pixellab: the parts of the API', () => {
     expect(errors).toMatch(/`detail`[^.]*list/)
   })
 
+  it('gives the two forms of image.base64 and how to read each one', () => {
+    const body = section('The response')
+    expect(body).toContain('a `data:` URL')
+    expect(body).toMatch(/plain base64[^.]*`format` field/)
+    expect(body).toContain('For a `data:` URL, take the text after `base64,`.')
+    expect(body).toContain('For plain base64, take all of the text.')
+  })
+
   it('gives a time limit of some minutes and the price of one image', () => {
     expect(section('The request')).toMatch(/some minutes/)
     expect(section('Price')).toContain('$0.00718')
@@ -170,7 +181,7 @@ describe('the topic pixellab: the table of facts', () => {
     for (const row of rows()) {
       expect(row, row.join('|')).toHaveLength(3)
       expect(row[1]).toMatch(/^https:\/\/\S+$/)
-      expect(row[2]).toMatch(/^(2026-12-05|not verified)$/)
+      expect(row[2]).toMatch(/^(2026-12-05|2026-12-13|not verified)$/)
     }
   })
 
