@@ -15,7 +15,7 @@ The workbench draws all custom views in one strip above the main area, and the s
 - The left column of the page is a tab list with one tab panel: `Game` first, then one tab for each tool, then `Packages` and `Settings`.
 - `Game` holds the product panel (the entities, the inspector, the assets) and the component type panel, as they are now.
 - Each tool is one top-level entity of the workbench model that draws a view. Its tab has the name of the entity, else the label of the component type of its first view. An entity that a tool holds through a reference draws in the tab of its holder.
-- When a tool appears that the page did not show before, the page selects its tab, also after the reload that a view write causes.
+- When a tool appears that is new in the browser tab session, the page selects its tab, also after the reload that a view write causes.
 - `Packages` and `Settings` are tabs and do not fold. The layout record keeps the selected tab and drops the two folds.
 - Each tab panel stays mounted, so a change of tab keeps the selection and each value that a person did not send. Each tab panel scrolls by itself, and the stage stays in place.
 - Tabs that do not fit go into a menu `More`, which works with the keyboard.

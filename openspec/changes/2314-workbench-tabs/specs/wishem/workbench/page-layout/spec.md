@@ -37,12 +37,16 @@ Each top-level entity of the workbench model that draws at least one view, and t
 
 ### Requirement: A new tool selects its tab
 
-When a tool tab appears whose entity the page did not show as a tab before in the same browser tab session, the page SHALL select that tab. A reload SHALL keep the list of the shown tools of the session. At the first load of a session, the page SHALL select no tool for this reason. When the selected tool tab goes away, the page SHALL select `Game`.
+When a tool tab appears whose entity was not in the model at the first model read of the session and that the page did not show as a tab before in the same browser tab session, the page SHALL select that tab. When nextSeenTools selects a tab, that tab is selected and written as `tab` in the layout record, in place of the stored tab; the stored tab applies only when nextSeenTools selects no tab.
 
 #### Scenario: A wish makes a tool
 
 - **WHEN** `Game` is selected, and a wish adds the workbench entity `Mirror` with a view, and the view write reloads the page
 - **THEN** the page has the tab `Mirror`, and `Mirror` is selected
+
+### Requirement: The tool tabs over a reload and a removal
+
+A reload SHALL keep what "A new tool selects its tab" uses of the session. When the selected tool tab goes away, the page SHALL select `Game`.
 
 #### Scenario: An undo removes the tool
 
@@ -71,6 +75,11 @@ From 1200 pixels of width, the tab list SHALL stay at the top of the left column
 
 - **WHEN** the window is 1440 by 900 pixels, the tool `Tall` is 448 by 2400 pixels, `Tall` is selected, and the person scrolls its panel to the end
 - **THEN** the end of `Tall` shows, the tab list stays in view, the stage keeps its place and size, and a click reaches `Run`
+
+#### Scenario: A floating element of a tool
+
+- **WHEN** the view of the tool `Float` has an element with `position: fixed; inset: 0`, and `Float` is selected
+- **THEN** no point outside the tool panel is covered, and the tab list, `Run`, the field `Wish`, and `Open dock` take a click, with the dock open and folded
 
 ### Requirement: The menu More
 

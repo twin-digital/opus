@@ -29,7 +29,7 @@ Alternatives: one tab for each component type (rejected: two entities of one typ
 
 ### D2: The page keeps the selected tab after a reload
 
-`PageLayout` gets `tab?: string`. A tab change writes it. At the load, the page selects the stored tab when the tab exists; until then it shows `Game` and keeps the stored value (the project views load after the first draw). A person who selects a tab replaces the stored value. When the selected tab was in the tab list during this page load and leaves it (an undo, a removed entity), the page selects `Game` and writes `game`. A stored tab that never showed in this page load does not count as gone.
+`PageLayout` gets `tab?: string`. A tab change writes it. At the load, the page selects the stored tab when the tab exists; until then it shows `Game` and keeps the stored value (the project views load after the first draw). A person who selects a tab replaces the stored value. When nextSeenTools selects a tab, that tab is selected and written as `tab` in the layout record, in place of the stored tab; the stored tab applies only when nextSeenTools selects no tab. When the selected tab was in the tab list during this page load and leaves it (an undo, a removed entity), the page selects `Game` and writes `game`. A stored tab that never showed in this page load does not count as gone.
 
 `packagesFolded` and `settingsFolded` leave `PageLayout`. `readLayout` ignores them in a stored record. The record keeps `version` 1: an older page reads a record with no folds as "not folded".
 
@@ -43,7 +43,7 @@ Alternative: the app bar in a tab (rejected: the title and the build control of 
 
 ### D4: A new tool selects its tab
 
-The session storage key `wishem.workbench.tools` holds the IDs of the entities that the page showed as a tool tab in this browser tab session (JSON array). The session storage survives a reload and is new in a new browser tab.
+The session storage key `wishem.workbench.tools` holds the IDs of the entities of the first model read and of the later tool tabs of this browser tab session (JSON array). The session storage survives a reload and is new in a new browser tab.
 
 `nextSeenTools(tools, seen, entityIds)` is a pure function:
 
@@ -240,14 +240,14 @@ With more tools than fit (left column 520 pixels): `Game | Mirror | Recolor | Pa
 
 ## Package Impact
 
-| Package                                       | Published | Bump  | Why                                                                                                                                |
-| --------------------------------------------- | --------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-ui`                       | private   | minor | `Tabs` gets `fill` and the menu `More`.                                                                                            |
-| `@thrashplay/wishem-renderer-react`           | private   | minor | `Renderer` gets `entities`; new export `drawnEntities`.                                                                            |
-| `@thrashplay/wishem-workbench-app`            | private   | minor | The tabs of the left column, the app bar line, the stored tab; the strip is removed.                                               |
-| `@thrashplay/wishem-agent`                    | private   | patch | The guide topic `view-api` gives the tab of a workbench tool.                                                                      |
-| `@thrashplay/wishem`                          | private   | patch | The installed workbench has the tabs (it holds `workbench-app`).                                                                   |
-| other dependents of `ui` and `renderer-react` | private   | patch | No behavior change; named for the gate: `bench`, `product-build`, `three-renderers`, `sample-product`, `trial-game`, `docs-check`. |
+| Package                                       | Published | Bump  | Why                                                              |
+| --------------------------------------------- | --------- | ----- | ---------------------------------------------------------------- |
+| `@thrashplay/wishem-ui`                       | private   | minor | `Tabs` gets `fill` and the menu `More`.                          |
+| `@thrashplay/wishem-renderer-react`           | private   | minor | `Renderer` gets `entities`; new export `drawnEntities`.          |
+| `@thrashplay/wishem-workbench-app`            | private   | minor | Tabs, app bar line, stored tab; no strip.                        |
+| `@thrashplay/wishem-agent`                    | private   | patch | The guide topic `view-api` gives the tab of a workbench tool.    |
+| `@thrashplay/wishem`                          | private   | patch | The installed workbench has the tabs (it holds `workbench-app`). |
+| other dependents of `ui` and `renderer-react` | private   | patch | No behavior change; named for the gate (Task 4.4).               |
 
 No published package changes.
 
