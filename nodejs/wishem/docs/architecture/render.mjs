@@ -3638,7 +3638,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has nine entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset, asset-list, or image-list uses zero or more assets. The candidate of an item of an image-list value is one use. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A byte file holds the bytes of one or more field values that have no asset file, and each of these field values has zero or one byte file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
+    'The model folder has nine entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset, asset-list, or image-list uses zero or more assets. The candidate of an item of an image-list value is one use. A field value of the type component names zero or one component. An asset file holds the bytes of one field value, and each field value has zero or one asset file. A byte file holds the bytes of one or more field values that have no asset file, and each of these field values has zero or one byte file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
   width: ENTITY_WIDTH,
   height: 792,
   items: [
@@ -3663,7 +3663,7 @@ const entitiesModelFolder = {
     link(bottom(eField), 'one', top(eValue), 'many'),
     link(bottom(eValue, 590), 'many', right(eEntity, 504), 'many', { line: 'Refers to', at: [527, 378] }),
     link(bottom(eValue, 735), 'many', top(eAsset, 735), 'many', { line: 'Uses', at: [735, 470] }),
-    link(bottom(eValue, 617), 'one-or-many', top(eAssetFile, 617), 'zero-or-one', {
+    link(bottom(eValue, 617), 'one', top(eAssetFile, 617), 'zero-or-one', {
       line: 'Holds the bytes of',
       at: [617, 404],
     }),

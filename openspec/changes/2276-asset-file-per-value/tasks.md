@@ -52,9 +52,9 @@ Read: design.md D5, "Data Model"; spec `wishem/architecture/diagrams` "An asset 
 Files: `docs/concepts.md`, `docs/architecture/README.md`, `docs/architecture/render.mjs`, `docs/architecture/entities-model-folder-light.svg`, `docs/architecture/entities-model-folder-dark.svg`, `docs/designer-guide.md`, `docs/glossary.md`, `command/README.md`, `agent/guide/assets.md`, `host-nodejs/README.md`
 Interfaces: none
 
-- [ ] 5.1 Change the link from `FieldValue` to `AssetFile` in `render.mjs` to the mark `one` at `FieldValue`. Run `node nodejs/wishem/docs/architecture/render.mjs`, then `node nodejs/wishem/docs/architecture/render.mjs --check`. Look at both SVG files, per the `diagrams` skill.
-- [ ] 5.2 Change the text of D5 in `concepts.md`, `glossary.md` ("Asset file" and "Asset file map"), `architecture/README.md`, `designer-guide.md`, `command/README.md`, `agent/guide/assets.md` (the text of `name`), and `host-nodejs/README.md` (the asset file list, the watch, and the start steps). Use ASD-STE100. Verify with `grep -n "share one file\|uses that file\|holds the old hash\|one hash\|for each hash\|no new asset file"` that each remaining hit is about byte files only.
-- [ ] 5.3 Verify that the tests of `@thrashplay/wishem-docs-check` pass.
+- [x] 5.1 Change the link from `FieldValue` to `AssetFile` in `render.mjs` to the mark `one` at `FieldValue`. Run `node nodejs/wishem/docs/architecture/render.mjs`, then `node nodejs/wishem/docs/architecture/render.mjs --check`. Look at both SVG files, per the `diagrams` skill.
+- [x] 5.2 Change the text of D5 in `concepts.md`, `glossary.md` ("Asset file" and "Asset file map"), `architecture/README.md`, `designer-guide.md`, `command/README.md`, `agent/guide/assets.md` (the text of `name`), and `host-nodejs/README.md` (the asset file list, the watch, and the start steps). Use ASD-STE100. Verify with `grep -n "share one file\|uses that file\|holds the old hash\|one hash\|for each hash\|no new asset file"` that each remaining hit is about byte files only.
+- [x] 5.3 Verify that the tests of `@thrashplay/wishem-docs-check` pass.
 
 ## Task 6: The UI guide test of the import
 
