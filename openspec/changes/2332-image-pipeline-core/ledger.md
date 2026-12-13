@@ -33,3 +33,9 @@ The scan found no conflict.
 - Next: after the ruling, fix T1-I1 and re-review it, then Task 2.
 - Sublead 2: rulings R14 and R15 applied (941535e12), fix 10c1b21e7, re-review 0 Critical, 0 Important, 1 Minor (`.superpowers/T1-rereview-review.txt`). Task 1 is complete.
 - Outside this change (#2333): design.md:51 shows no run button for an automatic `each` stage with `failed` pictures and a problem.
+
+## Task 2
+
+- Implementer: 606583b0a, report `.superpowers/T2-report.md`. Task review: 0 Critical, 2 Important, 4 Minor (`.superpowers/T2-review.txt`). No fix round. The task code has no finding of its own above Minor.
+- STOP (plan gaps, lead rules): T2-I1 (R6 never stops after a failed `Result` run; rule before Task 4) and T2-I2 (`docs-check` red until `@thrashplay/wishem` depends on `image-pipeline`; the review recommends to add the dependency now).
+- Next: after the ruling, fix T2-I2 (and re-review), then Task 3.
