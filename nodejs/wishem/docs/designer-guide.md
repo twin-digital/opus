@@ -157,13 +157,21 @@ The agent writes the panels of the workbench as views in `workbench/views/react/
 
 ## The layout of the page
 
-The page has these handles and buttons. The workbench keeps each setting in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
+The app bar is above the main area. The left column has tabs, and the run area is beside it. In a window that is narrower than 1200 pixels, the run area is above the tabs.
+
+- The tab `Game` holds the product panel and the component type panel.
+- Each tool of the workbench has one tab. A new tool selects its tab.
+- The tab `Packages` holds the panel `Packages`, and the tab `Settings` holds the panel `Settings`.
+- When the tabs do not fit, the button `More` lists the other tools.
+
+A change of tab keeps what you selected and what you typed in each tab.
+
+The page has these handles and buttons. The workbench keeps each setting and the selected tab in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
 
 - `Fold dock` folds the dock to one line with the tabs `Wishes` and `Problems`. The panels stay mounted, so the text of the prompt box stays. `Open dock` or a click on a tab opens the dock again.
 - `Dock height` is the handle above the dock. Drag it, or press the arrow keys (16 pixels, 64 with Shift), Home, or End. Enter or a double click removes the set height.
 - `Panel width` is the handle between the left column and the run area. It works in the same way. It shows only in a window that is at least 1200 pixels wide.
 - `Larger stage` hides the left column, so that the run area takes the width of the main area. Press it again to show the column. It shows only in a window that is at least 1200 pixels wide.
-- `Fold Packages` and `Fold Settings` fold these panels to their header.
 
 ## What the agent checks
 
@@ -552,7 +560,7 @@ A script declares the secrets that it needs in the key `secrets` of its sidecar,
 
 ### The panel Settings
 
-The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
+The panel `Settings` is in the tab `Settings`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
 
 - `Replace` opens a field `New value of <name>`. Type the new key, and press `Save key`.
 - `Remove` asks first. Press `Remove` in the check to remove the secret. A script that declares it then shows `Needs a key` again.
@@ -620,7 +628,7 @@ An import of a package of the other side fails with `Cannot find package '<name>
 
 ### The panel Packages
 
-The page shows the panel `Packages` after the product panel. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
+The panel `Packages` is in the tab `Packages`. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
 
 To add a package, type the name and the range in the form, select the side, and press `Add package`. The first range is `latest`, and the first side is `Product`. The page shows a problem of the name or the range under its field and sends nothing. The workbench changes the `package.json` of the side and installs the packages. The panel needs no approval. The badge in the header shows `Installing`, and then `Installed`. An add that the workbench refuses shows `Not added.` and the reason, and the form keeps its values.
 

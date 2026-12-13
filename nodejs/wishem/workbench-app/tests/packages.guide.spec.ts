@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Locator, type Page } from '@playwright
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { e2eUrl } from './e2e-urls.js'
+import { selectTab } from './select-tab.js'
 
 // Steps 1, 2, 6, 7, and 14 of "The test guide" of the change 969 (package inputs), with the fake install of the
 // server `--packages`, the callout of a failed install, `Reinstall all`, a page of 800 pixels, and the axe check.
@@ -49,6 +50,7 @@ const manifestPath = (project: string) => join(project, 'product', 'package.json
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
+  await selectTab(page, 'Packages', STATE_MS)
   await expect(panel(page)).toBeVisible()
 })
 
@@ -175,17 +177,18 @@ test('`Reinstall all` sends an install with force and is disabled while it runs'
   expect(installs.at(-1)).toEqual({ force: true })
 })
 
-test('a page of 800 pixels has the panel after the product panel and no horizontal scroll', async ({ page }) => {
+test('a page of 800 pixels has the panel below the tab list and no horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 })
   await page.goto('/')
+  await selectTab(page, 'Packages', STATE_MS)
   await expect(panel(page)).toBeVisible()
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   expect(overflow).toBeLessThanOrEqual(0)
   const box = await panel(page).boundingBox()
-  const nav = await page.locator('nav[aria-label="Entities"]').boundingBox()
-  expect(box?.y ?? 0).toBeGreaterThan((nav?.y ?? 0) + (nav?.height ?? 0) - 1)
+  const tabs = await page.getByRole('tablist', { name: 'Workbench' }).boundingBox()
+  expect(box?.y ?? 0).toBeGreaterThan((tabs?.y ?? Infinity) + (tabs?.height ?? 0) - 1)
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(800)
 })
 

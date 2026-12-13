@@ -105,7 +105,6 @@ export const UI_MAP = [
       'tests/stage-fit.guide.spec.ts',
       'tests/layout.guide.spec.ts',
       'tests/position.guide.spec.ts',
-      'tests/dock-views.guide.spec.ts',
     ],
   },
   { package: APP, name: 'input-map', sources: [SAMPLE, INPUT_MAP], specs: ['tests/input-map.guide.spec.ts'] },

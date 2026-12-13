@@ -1058,7 +1058,7 @@ describe('Page', () => {
       { id: TOOL, label: 'Tool', fields: [{ id: 'fld_name', label: 'Name', type: 'string' as const }] },
       { id: BROKEN, label: 'Broken', fields: [] },
     ]
-    const Field = (props: ViewProps) => <input aria-label={`Value of ${String(props.title)}`} />
+    const Field = (props: ViewProps) => <input aria-label={`Value of ${props.title as string}`} />
     const Broken = (): never => {
       throw new Error('the tool throws')
     }
