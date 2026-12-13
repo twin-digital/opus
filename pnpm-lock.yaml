@@ -5441,6 +5441,9 @@ importers:
       '@thrashplay/wishem-update':
         specifier: workspace:*
         version: link:../update
+      '@thrashplay/wishem-windows-export':
+        specifier: workspace:*
+        version: link:../windows-export
       '@thrashplay/wishem-workbench':
         specifier: workspace:*
         version: link:../workbench

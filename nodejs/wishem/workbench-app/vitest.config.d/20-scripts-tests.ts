@@ -6,6 +6,8 @@ export default {
       'scripts/session/**/*.test.ts',
       'scripts/session-routes.test.ts',
       'scripts/build-runner.test.ts',
+      'scripts/export-routes.test.ts',
+      'scripts/export-runner.test.ts',
     ],
   },
 }

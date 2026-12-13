@@ -33,6 +33,7 @@
     "@thrashplay/wishem-scripts": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@twin-digital/vite-config": "workspace:*",
     "@vitejs/plugin-react": "^6.0.5",

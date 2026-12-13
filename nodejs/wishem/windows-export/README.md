@@ -22,6 +22,25 @@ The zip holds one folder `<name>/`. The name is `name` of `product.json` of the 
 
 The export writes `<out>.partial` and renames it to `<out>` at the end. A failure removes `<out>.partial` and does not change `<out>`. Without `replace`, an existing `<out>` stops the export. The option `onStep` gets `electron` before the export gets the release, and `zip` before it writes the zip.
 
+## The part export
+
+The subpath `./part` gives the model subsystem `export` of the workbench. It uses no API of Node.js, so that a page can import it. The part is `{ state }`:
+
+| `state.status` | Other fields                                    |
+| -------------- | ----------------------------------------------- |
+| `idle`         | None. This is the first state.                  |
+| `running`      | `startSeq`, `step` (`build`, `electron`, `zip`) |
+| `done`         | `file`                                          |
+| `failed`       | `lines`                                         |
+
+The functions of `exportInputs` make the inputs:
+
+- `start()` sets `running` with the step `build` and the sequence number of the input as `startSeq`. A running export refuses it with `An export runs. One export runs at a time.`
+- `step({ startSeq, step })` sets the step `electron` or `zip`.
+- `report({ startSeq, status, file | lines })` sets `done` or `failed`.
+
+Only the source `export-runner` (`EXPORT_RUNNER_ID`) can send `step` and `report`. The part does not change for a `startSeq` that is not the `startSeq` of the running export.
+
 ## The game window
 
 The files of `shell/` are the application of `<name>.exe`. They run with the Node.js of Electron and have no build step. `main.cjs` calls `startShell` of `shell.cjs`. `launch.mjs` runs `run.mjs` of the build and stops it as at `SIGTERM` when it gets a message on the IPC channel or when the channel closes.
