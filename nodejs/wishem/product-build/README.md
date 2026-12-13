@@ -106,13 +106,13 @@ The product page is a React application. The product process serves its files fr
 
 The element of the views (`#root-views`) runs the player input subsystem (`usePlayerInput`) with the input maps of the bundle. It sends each `update/send` through the input port of the link. It has the focus after `Start`, so the keys work with no click. The prop `inputMaps` of `ProductPage` gives the maps. With no map, the page takes no key. When the time pauses, `Start` takes the focus, and the page sends the released values one time. While the cover shows, the page takes no key of an input map.
 
-| State      | Status text                                                               |
-| ---------- | ------------------------------------------------------------------------- |
-| Connecting | `Connecting`                                                              |
-| Linked     | No text                                                                   |
-| Fault      | `The game stopped because a script failed. See the terminal of run.mjs.`  |
-| Refused    | `The game did not start: <message>`, with the first problem or the reason |
-| No link    | `No link. The page tries again.`                                          |
+| State      | Status text                                                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connecting | `Connecting`                                                                                                                                                                                       |
+| Linked     | No text                                                                                                                                                                                            |
+| Fault      | `The game stopped because a script failed. See the terminal of run.mjs.` With the query parameter `log` (the game window): `The game stopped because a script failed. See the log: <value of log>` |
+| Refused    | `The game did not start: <message>`, with the first problem or the reason                                                                                                                          |
+| No link    | `No link. The page tries again.`                                                                                                                                                                   |
 
 After a loss of the link, the page keeps the last picture and opens the link again. The page holds no hub.
 

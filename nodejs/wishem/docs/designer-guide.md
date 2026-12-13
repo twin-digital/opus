@@ -1030,7 +1030,7 @@ Open the address after `page at` in a web browser. Press Ctrl+C to stop the buil
 
 A build with a page waits for the player. The time does not run, and the terminal shows the line `wishem: the game waits for Start on the page`. The page shows the first picture of the game and a button `Start`. Press `Start`, or press Enter or Space. The button has the focus when the page opens. The cover goes away, and the game runs. The game gets no key and no click until it runs.
 
-If a script fails while the game runs, the game pauses and the page shows no cover. The page shows the text `The game stopped because a script failed. See the terminal of run.mjs.` Read the failure in the terminal of `run.mjs`. If the start is refused, the page shows `The game did not start: <message>`, and you can press the button again.
+If a script fails while the game runs, the game pauses and the page shows no cover. The page shows the text `The game stopped because a script failed. See the terminal of run.mjs.` Read the failure in the terminal of `run.mjs`. In the game window of a Windows export, the text is `The game stopped because a script failed. See the log: <path of game.log>`. If the start is refused, the page shows `The game did not start: <message>`, and you can press the button again.
 
 A build with no page, and a run with `--godot`, start at once when you do not give `--paused`. They print no start line.
 
@@ -1105,7 +1105,7 @@ The name of the game is the `--name` of the build. The export stops when Windows
 
 ### The first download
 
-The export puts your build into a copy of Electron 45.7.0 for Windows. The first export downloads Electron from GitHub, about 159 MB. The download stays in a cache of your user, and the next export uses it: `$XDG_CACHE_HOME/wishem/electron` or `~/.cache/wishem/electron` on Linux and macOS, and `%LOCALAPPDATA%\wishem\electron` on Windows. To use a different folder, set `WISHEM_ELECTRON_CACHE` to an absolute path. The zip of your game is also about 158 MB.
+The export puts your build into a copy of Electron 45.7.0 for Windows. The first export downloads Electron from GitHub, about 159 MB. The download stays in a cache of your user, and the next export uses it: `$XDG_CACHE_HOME/wishem/electron` or `~/.cache/wishem/electron` on Linux and macOS, and `%LOCALAPPDATA%\wishem\electron` on Windows. To use a different folder, set `WISHEM_ELECTRON_CACHE` to an absolute path. The zip of your game is about 162 MB.
 
 ### Give the game to a player
 

@@ -36,7 +36,7 @@ New private package `nodejs/wishem/windows-export` (`@thrashplay/wishem-windows-
 
 `windowsNameProblem(name): string | undefined` gives the reason text of the spec: `it is empty`, `it has more than 100 characters`, `it holds "<c>"` (a control character as `\u{<hex>}`), `it ends with a dot or a space`, `it is a reserved name of Windows`. The line is `wishem: the name "<name>" cannot be a Windows file name: <reason>`.
 
-The version text uses `resedit` as `pack.mjs` of the spike: `NtExecutable.from(bytes, { ignoreCert: true })`, `VersionInfo.fromEntries`, `setStringValues` for each language of the file, `setFileVersion(1, 0, 0, 0)`, `setProductVersion(1, 0, 0, 0)`. The icon does not change. The `.exe` bytes stay in memory (about 190 MB) for this step only.
+The version text uses `resedit` as `pack.mjs` of the spike: `NtExecutable.from(bytes, { ignoreCert: true })`, `VersionInfo.fromEntries`, `setStringValues` for each language of the file, `setFileVersion(1, 0, 0, 0)`, `setProductVersion(1, 0, 0, 0)`. The icon does not change. The `.exe` bytes stay in memory for this step only, with a peak RSS of about 1.3 GB (resedit on the 250 MB exe).
 
 ### D3: The Electron release and the cache
 
@@ -67,7 +67,7 @@ Three files in `windows-export/shell/`, plain CommonJS and ESM with no build ste
 
 - `main.cjs` (about 10 lines): `require('./shell.cjs').startShell({ electron: require('electron'), ... })`.
 - `shell.cjs`: `startShell(deps)` with the logic, so a vitest test drives it with a fake `electron`, a fake `spawn`, and a fake `fs`.
-- `launch.mjs`: the spike file: `process.on('message', stop)` and `process.on('disconnect', stop)`, where `stop` is `process.emit('SIGTERM')`, then `import(pathToFileURL(runFile))`.
+- `launch.mjs`: the spike file: `process.on('message', stop)` and `process.on('disconnect', stop)`, where `stop` is `process.emit('SIGTERM') || process.exit(0)` (with no listener yet, run.mjs has started nothing), then `import(pathToFileURL(runFile))`.
 
 `startShell`:
 
@@ -495,8 +495,8 @@ Export a product whose script calls `readFileSync('C:\\Windows\\win.ini')` at th
 - [Electron 45 has Node.js 24: no `--allow-net`, so the network of a script is not limited by flags] → The same as `node run.mjs` on Node.js 24, which `product-build` supports. Move to Electron 46 when it is stable (a new pin and SHA-256).
 - [The open bugs #1697 and #1698 (one fault): a product script can read and write a database file outside its permissions with `node:sqlite`] → This change does not correct them. The exported game runs the same processes, so treat it as open to the same fault: "A read outside the build" holds for `node:fs`, not for `node:sqlite`. The bugs report a test on Node.js 26.13.1; no test ran on the Node.js 24.23.0 of Electron.
 - [`runAsNode` stays on: a local program can use the game `.exe` as Node.js] → Accepted by the spike; the player runs the exe as their own user.
-- [The zip is about 158 MB, and the first export downloads about 159 MB] → The step text `Getting Electron` shows the cause. No trim of locales.
-- [The `.exe` in memory for `resedit`: about 190 MB] → One step, one file; the workbench process has room. A heap failure gives `failed` with the message.
+- [The zip is about 162 MB, and the first export downloads about 159 MB] → The step text `Getting Electron` shows the cause. No trim of locales.
+- [The `.exe` in memory for `resedit`: a peak RSS of about 1.3 GB (resedit on the 250 MB exe)] → One step, one file; the workbench process has room. A heap failure gives `failed` with the message.
 - [A game with a secret: the player has no way to set it] → Non-goal; the guide names the store path.
 - [No automated run on Windows in CI] → The steps 4 to 6 are person steps. A Windows CI job is outside the files that this change can change.
 
