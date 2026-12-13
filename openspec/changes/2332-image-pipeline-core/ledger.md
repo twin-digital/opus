@@ -27,3 +27,7 @@ The scan found no conflict.
 - Open for Task 7 or the gate: `product-build/src/build/module-check.ts` can reject `fast-png` in a built product (not verified).
 - Outside this change (#2335): `Generate` gives the notes `prompt`, `references`, `from`, `price`, which are reserved.
 - Ruling: R1 to R13 of the lead (`/workspace/.agent/wishem/reports/2332/ruling-t1.txt`) applied to `design.md`, the spec `stage-contract`, and `tasks.md` (steps 1.6 and 1.7). Task 1 goes back to a new implementer.
+- Implementer 2: `75d628a5a` (step 1.6), `bb9d1340a` (step 1.7). Report `.superpowers/T1-report2.md`.
+- Task review: 0 Critical, 1 Important, 4 Minor (`.superpowers/T1-review.txt`, `triage.md`). No fix round.
+- STOP (plan gap, lead rules), T1-I1: a run of an `each` stage with a `problem` writes `taken` with the full input, so the next run does not retry the failed pictures and clears `problem`. No stage of #2332 has `each`. T1-M1 is a second conflict of the `each` rules (`add: true` after a changed setting).
+- Next: after the ruling, fix T1-I1 and re-review it, then Task 2.
