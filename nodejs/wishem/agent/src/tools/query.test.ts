@@ -481,6 +481,7 @@ describe('the assets', () => {
    */
   const named: ByteWriter = {
     put: () => Promise.reject(new Error('no put')),
+    read: () => Promise.resolve(undefined),
     fileOf: (asset, component, field) =>
       asset === RING && component === imageComponent('20', HASH).id && field === BYTES_FIELD ?
         'assets/hero.png'

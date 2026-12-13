@@ -3290,6 +3290,9 @@ importers:
       '@thrashplay/wishem-fake-image-service':
         specifier: workspace:*
         version: link:../fake-image-service
+      '@thrashplay/wishem-host-nodejs':
+        specifier: workspace:*
+        version: link:../host-nodejs
       '@thrashplay/wishem-lint-rules':
         specifier: workspace:*
         version: link:../lint-rules

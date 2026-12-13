@@ -49,6 +49,7 @@ const fakeWriter = (override?: () => Promise<PutBytesResult>) => {
   const calls: Call[] = []
   const writer: ByteWriter = {
     fileOf: () => undefined,
+    read: () => Promise.resolve(undefined),
     put: (data, options) => {
       calls.push({ data, options })
       if (override !== undefined) {

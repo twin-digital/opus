@@ -506,3 +506,74 @@ export const replySchema = z.object({
 })
 
 export type ReplyArgs = z.infer<typeof replySchema>
+
+const assetSchema = z.string().describe('The ID of an image asset of the product.')
+const stageSchema = z.string().describe('The name or the component ID of a stage.')
+
+export const readPipelineSchema = z.object({
+  asset: assetSchema
+    .optional()
+    .describe('The ID of an image asset. Leave it out to get one line for each image asset.'),
+})
+
+export type ReadPipelineArgs = z.infer<typeof readPipelineSchema>
+
+export const addImageAssetSchema = z.object({
+  source: z.enum(['empty', 'file']).describe('empty: no picture yet. file: the picture of the argument file.'),
+  file: z.string().optional().describe('Only with source "file": the hash of a picture, for example from putImage.'),
+  name: z.string().optional().describe('The name of the asset.'),
+})
+
+export type AddImageAssetArgs = z.infer<typeof addImageAssetSchema>
+
+export const addStageSchema = z.object({
+  asset: assetSchema,
+  type: z.string().describe('The label or the ID of a stage type, for example "Flip".'),
+  position: z.number().int().optional().describe('The position, from 0. Leave it out to add before the result stage.'),
+})
+
+export type AddStageArgs = z.infer<typeof addStageSchema>
+
+export const stageArgsSchema = z.object({ asset: assetSchema, stage: stageSchema })
+
+export type StageArgs = z.infer<typeof stageArgsSchema>
+
+export const moveStageSchema = stageArgsSchema.extend({
+  position: z.number().int().describe('The new position, from 0.'),
+})
+
+export type MoveStageArgs = z.infer<typeof moveStageSchema>
+
+export const setStageSchema = stageArgsSchema.extend({
+  enabled: z.boolean().optional().describe('false: the pipeline does not use the stage.'),
+  name: z.string().optional().describe('The new name of the stage.'),
+  settings: z
+    .record(z.string(), z.union([valueSchema, z.null()]))
+    .optional()
+    .describe('The name of a setting to its value. null clears the setting.'),
+})
+
+export type SetStageArgs = z.infer<typeof setStageSchema>
+
+const eventValuesSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+
+export const runStageSchema = stageArgsSchema.extend({
+  values: eventValuesSchema.optional().describe('The values of the event run.'),
+  wait: z.boolean().optional().describe('Default true: wait until the pipeline is settled or a task failed.'),
+})
+
+export type RunStageArgs = z.infer<typeof runStageSchema>
+
+export const selectOutputSchema = stageArgsSchema.extend({
+  pictures: z.array(z.string()).describe('The labels or the hashes of pictures of the runs of the stage.'),
+})
+
+export type SelectOutputArgs = z.infer<typeof selectOutputSchema>
+
+export const setAssetSizeSchema = z.object({
+  asset: assetSchema,
+  width: z.number().optional().describe('The width in pixels, from 1 to 1024.'),
+  height: z.number().optional().describe('The height in pixels. Leave out width and height to clear the size.'),
+})
+
+export type SetAssetSizeArgs = z.infer<typeof setAssetSizeSchema>

@@ -3,6 +3,18 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import { guide } from './tools/guide.js'
 import { addAsset, removeAsset } from './tools/assets.js'
+import {
+  addImageAsset,
+  addStage,
+  moveStage,
+  readPipeline,
+  removeStage,
+  runStage,
+  selectOutput,
+  setAssetSize,
+  setStage,
+  stopStage,
+} from './tools/pipeline.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
 import {
   addComponent,
@@ -55,6 +67,15 @@ import {
   readInputMapSchema,
   checkInputMapSchema,
   writeInputMapSchema,
+  readPipelineSchema,
+  addImageAssetSchema,
+  addStageSchema,
+  stageArgsSchema,
+  moveStageSchema,
+  setStageSchema,
+  runStageSchema,
+  selectOutputSchema,
+  setAssetSizeSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
 import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
@@ -301,6 +322,78 @@ const TOOLS = [
     schema: removeAssetSchema,
     run: removeAsset,
     destructive: true,
+  }),
+  defineTool({
+    name: 'readPipeline',
+    description:
+      'Reads the image pipeline of an image asset of the product: the stages in their order, with their settings by name, their status, and their pictures with a label, a hash, a size, and notes. With no asset, gives one line for each image asset. Changes nothing.',
+    schema: readPipelineSchema,
+    run: readPipeline,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'addImageAsset',
+    description:
+      'Adds an image asset to the product, with its pipeline. source "file" takes the hash of a picture, for example from putImage. source "empty" makes an asset with no picture yet. Gives the ID of the asset and of the pipeline entity.',
+    schema: addImageAssetSchema,
+    run: addImageAsset,
+  }),
+  defineTool({
+    name: 'addStage',
+    description:
+      'Adds a stage of a stage type to the pipeline of an image asset, before the result stage or at position. Gives the component ID of the stage.',
+    schema: addStageSchema,
+    run: addStage,
+  }),
+  defineTool({
+    name: 'removeStage',
+    description: 'Removes a stage of the pipeline of an image asset. The result stage cannot be removed.',
+    schema: stageArgsSchema,
+    run: removeStage,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'moveStage',
+    description: 'Moves a stage of the pipeline of an image asset. The result stage is always the last stage.',
+    schema: moveStageSchema,
+    run: moveStage,
+  }),
+  defineTool({
+    name: 'setStage',
+    description:
+      'Changes a stage of the pipeline of an image asset: its settings by name (null clears a setting), its name, or enabled.',
+    schema: setStageSchema,
+    run: setStage,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'runStage',
+    description:
+      'Runs a stage of the pipeline of an image asset. A manual stage runs only with this tool. With wait (the default), gives the pipeline when it is settled or a task of it failed. Refused while the task of the stage works.',
+    schema: runStageSchema,
+    run: runStage,
+  }),
+  defineTool({
+    name: 'stopStage',
+    description: 'Stops the task of a stage of the pipeline of an image asset.',
+    schema: stageArgsSchema,
+    run: stopStage,
+  }),
+  defineTool({
+    name: 'selectOutput',
+    description:
+      'Selects the output of a stage from the pictures of its runs, by label (for example "Paint 1.1") or by hash. Starts no run.',
+    schema: selectOutputSchema,
+    run: selectOutput,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'setAssetSize',
+    description:
+      'Sets the size of an image asset: width and height in pixels. The result stage crops or pads the picture to this size, and scales nothing. With no width and no height, clears the size.',
+    schema: setAssetSizeSchema,
+    run: setAssetSize,
+    idempotent: true,
   }),
   defineTool({
     name: 'addPackage',

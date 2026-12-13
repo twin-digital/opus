@@ -82,6 +82,16 @@ describe('tools/list', () => {
         'putImage',
         'addAsset',
         'removeAsset',
+        'readPipeline',
+        'addImageAsset',
+        'addStage',
+        'removeStage',
+        'moveStage',
+        'setStage',
+        'runStage',
+        'stopStage',
+        'selectOutput',
+        'setAssetSize',
         'addPackage',
         'removePackage',
         'playTest',
@@ -106,6 +116,7 @@ describe('tools/list', () => {
         const reads =
           names.indexOf(tool.name) < 6 ||
           [
+            'readPipeline',
             'readInputMap',
             'checkInputMap',
             'playTest',
@@ -122,7 +133,16 @@ describe('tools/list', () => {
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          [...writes, 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
+          [
+            ...writes,
+            'setField',
+            'clearField',
+            'setEnabled',
+            'putImage',
+            'setStage',
+            'selectOutput',
+            'setAssetSize',
+          ].includes(tool.name),
         )
       }
     } finally {

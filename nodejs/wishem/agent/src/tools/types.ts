@@ -1,6 +1,7 @@
 import type { ByteEntry } from '@thrashplay/wishem-core'
 import type { InputProblem, JoinedState, Port, RecordedInput } from '@thrashplay/wishem-hub'
 import type { PlayTestLauncher, PlayTestValue } from '@thrashplay/wishem-construct-manager/node'
+import type { StageType } from '@thrashplay/wishem-image-pipeline'
 import type { CodeChecker } from '../check/checker.js'
 import type { WishAnswer } from '../wishes/answer.js'
 
@@ -54,6 +55,10 @@ export type PutBytesResult =
  */
 export interface ByteWriter {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
+  /**
+   * The bytes of a hash, or `undefined` when the storage does not have them.
+   */
+  read(hash: string): Promise<Uint8Array | undefined>
   /**
    * The asset file of a `bytes` value of an asset, or `undefined` when the value has none.
    */
@@ -343,6 +348,10 @@ export interface ToolContext {
    * The reader of `play`. Not set when the workbench cannot read the game.
    */
   readonly game?: GameReader
+  /**
+   * The stage types of the workbench now. Not set: the workbench has none.
+   */
+  readonly stageTypes?: () => readonly StageType[]
   /**
    * Gets the row of each tool call, also a call that throws.
    */
