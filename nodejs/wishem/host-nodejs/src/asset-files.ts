@@ -194,7 +194,7 @@ export interface AssetPlan {
    */
   removes: string[]
   /**
-   * The path of each hash of the values.
+   * The path of each value, keyed by the value key `<asset>|<component>|<field>`.
    */
   paths: ReadonlyMap<string, string>
 }
@@ -223,7 +223,7 @@ export interface FileTable {
   pathOf(asset: string, component: string, field: string): string | undefined
   plan(options: PlanOptions): AssetPlan
   /**
-   * Keeps the path of each value and of each hash for the next plan.
+   * Keeps the path of each value for the next plan.
    */
   commit(plan: AssetPlan): void
 }
@@ -247,69 +247,68 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
   }
 
   const plan = ({ values, existing, mediaTypeOf }: PlanOptions): AssetPlan => {
-    const held = new Set(values.map((item) => item.hash))
     const assigned = new Map<string, string>()
     const used = new Set<string>()
-    const taken = () => new Set([...files.keys(), ...existing, ...used])
+    const oldPaths = new Set(valuePaths.values())
+    const taken = () => new Set([...files.keys(), ...existing, ...used, ...oldPaths])
+    const claim = (item: AssetValue, path: string) => {
+      assigned.set(item.key, path)
+      used.add(path)
+    }
 
+    const later: AssetValue[] = []
     for (const item of values) {
-      const { hash } = item
-      if (assigned.has(hash)) {
+      const previous = valuePaths.get(item.key)
+      if (previous === undefined || used.has(previous) || (existing.has(previous) && !files.has(previous))) {
+        later.push(item)
         continue
       }
-      const extension = extensionOf(mediaTypeOf(hash))
-      const claim = (path: string) => {
-        assigned.set(hash, path)
-        used.add(path)
-        return path
+      const stem = stemOf(previous)
+      const extension = extensionOf(mediaTypeOf(item.hash))
+      const same = `${ASSETS_FOLDER}/${stem}${extension}`
+      if (same === previous) {
+        claim(item, previous)
+      } else if (!taken().has(same)) {
+        claim(item, same)
+      } else {
+        claim(item, uniquePath(stem, extension, taken()))
       }
-      const filed = [...files].find(([path, known]) => known === hash && !used.has(path))
-      if (filed !== undefined) {
-        claim(filed[0])
-        continue
-      }
-      const last = lastPaths.get(hash)
+    }
+
+    for (const item of later) {
+      const last = lastPaths.get(item.key)
       if (last !== undefined && !used.has(last) && !files.has(last) && !existing.has(last)) {
-        claim(last)
+        claim(item, last)
+        continue
+      }
+      const filed = [...files].find(([path, known]) => known === item.hash && !used.has(path))
+      if (filed !== undefined) {
+        claim(item, filed[0])
         continue
       }
       const previous = valuePaths.get(item.key)
-      const old = previous === undefined ? undefined : files.get(previous)
-      const free =
-        previous !== undefined &&
-        !used.has(previous) &&
-        (old === undefined ? !existing.has(previous) : old !== hash && !held.has(old))
-      if (free) {
-        const stem = stemOf(previous)
-        const same = `${ASSETS_FOLDER}/${stem}${extension}`
-        if (same === previous || !taken().has(same)) {
-          claim(same)
-        } else {
-          claim(uniquePath(stem, extension, taken()))
-        }
-        continue
-      }
-      const kept = previous === undefined ? undefined : stemOf(previous)
       claim(
+        item,
         assetFileName({
-          name: names.get(hash) ?? kept,
+          name: names.get(item.hash) ?? (previous === undefined ? undefined : stemOf(previous)),
           componentTypeLabel: item.typeLabel,
           assetId: item.asset,
-          mediaType: mediaTypeOf(hash),
+          mediaType: mediaTypeOf(item.hash),
           taken: taken(),
         }),
       )
     }
 
-    const entries = values.map(({ asset, component, field, hash }) => ({
-      path: assigned.get(hash) as string,
+    const entries = values.map(({ asset, component, field, key }) => ({
+      path: assigned.get(key) as string,
       asset,
       component,
       field,
     }))
-    const writes = [...assigned].flatMap(([hash, path]) =>
-      files.get(path) === hash && existing.has(path) ? [] : [{ path, hash }],
-    )
+    const writes = values.flatMap(({ key, hash }) => {
+      const path = assigned.get(key) as string
+      return files.get(path) === hash && existing.has(path) ? [] : [{ path, hash }]
+    })
     const removes = [...files.keys()].filter((path) => !used.has(path))
     return { entries, text: toAssetFileMap(entries), writes, removes, paths: assigned }
   }
@@ -322,8 +321,8 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
     pathOf: (asset, component, field) => valuePaths.get(valueKey(asset, component, field)),
     plan,
     commit: (result) => {
-      for (const [hash, path] of result.paths) {
-        lastPaths.set(hash, path)
+      for (const [key, path] of result.paths) {
+        lastPaths.set(key, path)
       }
       valuePaths.clear()
       for (const item of result.entries) {

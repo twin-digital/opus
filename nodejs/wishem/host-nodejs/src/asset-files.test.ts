@@ -204,12 +204,103 @@ describe('the file table', () => {
   const plan = (table: ReturnType<typeof createFileTable>, values: AssetValue[], existing: string[] = []) =>
     table.plan({ values, existing: new Set(existing), mediaTypeOf: png })
 
-  it('gives one path and two entries to two values with the same hash', () => {
+  it('gives two paths and two writes to two values with the same hash', () => {
     const table = createFileTable()
     table.setName(H1, 'Iron Ring')
     const result = plan(table, [value(H1), other(H1)])
-    expect(result.entries.map((item) => item.path)).toEqual(['assets/iron-ring.png', 'assets/iron-ring.png'])
-    expect(result.writes).toEqual([{ path: 'assets/iron-ring.png', hash: H1 }])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/iron-ring.png', 'assets/iron-ring-2.png'])
+    expect(result.writes).toEqual([
+      { path: 'assets/iron-ring.png', hash: H1 },
+      { path: 'assets/iron-ring-2.png', hash: H1 },
+    ])
+    expect([...result.paths]).toEqual([
+      [value(H1).key, 'assets/iron-ring.png'],
+      [other(H1).key, 'assets/iron-ring-2.png'],
+    ])
+  })
+
+  it('keeps the path of a value that gets the hash of a different value, and writes only that path', () => {
+    const table = createFileTable({
+      files: new Map([
+        ['assets/a.png', H1],
+        ['assets/b.png', H2],
+      ]),
+      map: [entry(A1, C1, 'assets/a.png'), entry(A2, C2, 'assets/b.png')],
+    })
+    const result = plan(table, [value(H1), other(H1)], ['assets/a.png', 'assets/b.png'])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/a.png', 'assets/b.png'])
+    expect(result.writes).toEqual([{ path: 'assets/b.png', hash: H1 }])
+    expect(result.removes).toEqual([])
+  })
+
+  it('keeps the path for a new hash also when a different value holds the old hash', () => {
+    const table = createFileTable({
+      files: new Map([
+        ['assets/a.png', H1],
+        ['assets/b.png', H1],
+      ]),
+      map: [entry(A1, C1, 'assets/a.png'), entry(A2, C2, 'assets/b.png')],
+    })
+    const result = plan(table, [value(H2), other(H1)], ['assets/a.png', 'assets/b.png'])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/a.png', 'assets/b.png'])
+    expect(result.writes).toEqual([{ path: 'assets/a.png', hash: H2 }])
+    expect(result.removes).toEqual([])
+  })
+
+  it('gives the first value in model order the path of a map with one path in two entries', () => {
+    const table = createFileTable({
+      files: new Map([['assets/ring.png', H1]]),
+      map: [entry(A1, C1, 'assets/ring.png'), entry(A2, C2, 'assets/ring.png')],
+    })
+    const result = plan(table, [value(H1), other(H1)], ['assets/ring.png'])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/ring.png', 'assets/ring-2.png'])
+    expect(result.writes).toEqual([{ path: 'assets/ring-2.png', hash: H1 }])
+    expect(result.removes).toEqual([])
+  })
+
+  it('takes one file of the hash for each value, in model order, with no map', () => {
+    const table = createFileTable({
+      files: new Map([
+        ['assets/a.png', H1],
+        ['assets/b.png', H1],
+      ]),
+    })
+    const result = plan(table, [value(H1), other(H1)], ['assets/a.png', 'assets/b.png'])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/a.png', 'assets/b.png'])
+    expect(result.writes).toEqual([])
+    expect(result.removes).toEqual([])
+  })
+
+  it('removes only the path that no entry names', () => {
+    const table = createFileTable({
+      files: new Map([
+        ['assets/a.png', H1],
+        ['assets/b.png', H1],
+      ]),
+      map: [entry(A1, C1, 'assets/a.png'), entry(A2, C2, 'assets/b.png')],
+    })
+    const result = plan(table, [value(H1)], ['assets/a.png', 'assets/b.png'])
+    expect(result.removes).toEqual(['assets/b.png'])
+    expect(result.writes).toEqual([])
+  })
+
+  it('gives a rewound value its old path when that path is not the path of the rule of a new name', () => {
+    const table = createFileTable({
+      files: new Map([
+        ['assets/ring.png', H1],
+        ['assets/b-art.png', H1],
+      ]),
+      map: [entry(A1, C1, 'assets/ring.png'), entry(A2, C2, 'assets/b-art.png')],
+    })
+    table.setName(H1, 'Ring')
+    const both = plan(table, [value(H1), other(H1)], ['assets/ring.png', 'assets/b-art.png'])
+    table.commit(both)
+    const removed = plan(table, [value(H1)], ['assets/ring.png', 'assets/b-art.png'])
+    expect(removed.removes).toEqual(['assets/b-art.png'])
+    table.commit(removed)
+    table.files.delete('assets/b-art.png')
+    const back = plan(table, [value(H1), other(H1)], ['assets/ring.png'])
+    expect(back.entries.map((item) => item.path)).toEqual(['assets/ring.png', 'assets/b-art.png'])
   })
 
   it('gives the entries in the order of the values and a different path to each hash', () => {
@@ -265,16 +356,6 @@ describe('the file table', () => {
     expect(result.entries[0].path).toBe('assets/iron-ring.gif')
     expect(result.writes).toEqual([{ path: 'assets/iron-ring.gif', hash: H2 }])
     expect(result.removes).toEqual(['assets/iron-ring.png'])
-  })
-
-  it('gives a new path to a new version whose old hash another value holds', () => {
-    const table = createFileTable({
-      files: new Map([['assets/iron-ring.png', H1]]),
-      map: [entry(A1, C1, 'assets/iron-ring.png'), entry(A2, C2, 'assets/iron-ring.png')],
-    })
-    const result = plan(table, [value(H2), other(H1)], ['assets/iron-ring.png'])
-    expect(result.entries.map((item) => item.path)).toEqual(['assets/iron-ring-2.png', 'assets/iron-ring.png'])
-    expect(result.removes).toEqual([])
   })
 
   it('removes the path of a hash that no value holds', () => {
@@ -359,6 +440,7 @@ describe('the file table', () => {
     const table = createFileTable()
     table.setName(H1, 'Iron Ring')
     table.commit(plan(table, [value(H1)]))
+    table.commit(plan(table, []))
     table.files.set('assets/iron-ring.png', H3)
     const result = plan(table, [value(H1), other(H3)])
     expect(result.entries.map((item) => item.path)).toEqual(['assets/iron-ring-2.png', 'assets/iron-ring.png'])
@@ -399,7 +481,7 @@ describe('the file table', () => {
       map: [entry(A1, C1, 'assets/iron-ring.png'), entry(A2, C2, 'assets/iron-ring.png')],
     })
     table.setName(H2, 'Gold Ring')
-    expect(plan(table, [value(H2), other(H1)], ['assets/iron-ring.png']).entries[0].path).toBe('assets/gold-ring.png')
+    expect(plan(table, [value(H1), other(H2)], ['assets/iron-ring.png']).entries[1].path).toBe('assets/gold-ring.png')
   })
 
   it('does not give a path of the file table to a new name', () => {
@@ -450,6 +532,14 @@ describe('groupPaths', () => {
 
   it('gives no key with no entry', () => {
     expect(groupPaths([])).toEqual({})
+  })
+})
+
+describe('groupPaths with two paths of one asset', () => {
+  it('gives both paths', () => {
+    const entries = [entry(A1, C1, 'assets/a.png'), entry(A1, C2, 'assets/b.png')]
+
+    expect(groupPaths(entries)).toEqual({ [A1]: ['assets/a.png', 'assets/b.png'] })
   })
 })
 
