@@ -1778,7 +1778,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: each specimen of the tabs shows`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2039,13 +2039,20 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     'Tabs, disabled tab',
     'Tabs, narrow',
     'Tabs, content after a label',
+    'Tabs, fill',
+    'Tabs, more',
+    'Tabs, more open',
+    'Tabs, more with the selected tab from the menu',
   ] as const
+  // Each wait of a test of the menu More (the menu opens or closes in about 100 ms).
+  const MORE_MS = 3000
+  const limit = { timeout: MORE_MS }
 
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: each specimen of the tabs shows`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2139,6 +2146,88 @@ test.describe('tabs specimens', only('components-tabs'), () => {
       await expect(box.getByRole('tabpanel', { includeHidden: true })).toHaveCount(2)
       await expect(tabs.nth(0)).toHaveAttribute('aria-controls', /.+/)
       await expect(tabs.nth(1)).toHaveAttribute('aria-controls', /.+/)
+    })
+
+    test.describe(`${theme}: the menu More`, () => {
+      // The menu that a test opens: the menu of the open specimen is marked at the start.
+      const opened = (page: Page) => scope(page).locator('[role="menu"]:not([data-specimen])')
+      const more = (page: Page) => specimen(page, 'Tabs, more').getByRole('button', { name: 'More' })
+      const tab = (page: Page, name: string) => specimen(page, 'Tabs, more').getByRole('tab', { name, exact: true })
+      const item = (page: Page, name: string) => opened(page).getByRole('menuitem', { name, exact: true })
+
+      test.beforeEach(async ({ page }) => {
+        const open = scope(page).locator('[role="menu"]')
+        await expect(open).toHaveCount(1, limit)
+        await open.evaluate((menu) => {
+          menu.setAttribute('data-specimen', '')
+        })
+      })
+
+      test('the specimen with the open menu lists the tabs that do not fit', async ({ page }) => {
+        const menu = scope(page).locator('[role="menu"][data-specimen]')
+        await expect(menu.getByRole('menuitem', { name: 'Six', exact: true })).toBeVisible(limit)
+        await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveCount(0, limit)
+      })
+
+      test('the button has a popup of the type menu, and a choice selects the tab and focuses it', async ({ page }) => {
+        await expect(more(page)).toHaveAttribute('aria-haspopup', 'menu', limit)
+        await expect(more(page)).toHaveAttribute('aria-expanded', 'false', limit)
+        await expect(tab(page, 'Six')).toHaveCount(0, limit)
+        await more(page).click(limit)
+        await expect(more(page)).toHaveAttribute('aria-expanded', 'true', limit)
+        await item(page, 'Six').click(limit)
+        await expect(opened(page)).toHaveCount(0, limit)
+        await expect(tab(page, 'Six')).toHaveAttribute('aria-selected', 'true', limit)
+        await expect(tab(page, 'Six')).toBeFocused(limit)
+        await expect(tab(page, 'Settings')).toBeVisible(limit)
+        await more(page).click(limit)
+        await expect(item(page, 'Five')).toBeVisible(limit)
+        await expect(item(page, 'Six')).toHaveCount(0, limit)
+      })
+
+      test('Escape closes the menu, gives the focus back to the button, and keeps the selection', async ({ page }) => {
+        await more(page).click(limit)
+        await expect(opened(page)).toHaveCount(1, limit)
+        await page.keyboard.press('Escape')
+        await expect(opened(page)).toHaveCount(0, limit)
+        await expect(more(page)).toBeFocused(limit)
+        await expect(tab(page, 'Game')).toHaveAttribute('aria-selected', 'true', limit)
+      })
+
+      for (const key of ['Enter', 'Space', 'ArrowDown']) {
+        test(`${key} on the button after the selected tab opens the menu, and Enter chooses`, async ({ page }) => {
+          await tab(page, 'Game').focus(limit)
+          await page.keyboard.press('Tab')
+          await expect(more(page)).toBeFocused(limit)
+          await page.keyboard.press(key)
+          const items = opened(page).getByRole('menuitem')
+          await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
+          await page.keyboard.press('ArrowDown')
+          await expect(items.nth(1)).toHaveAttribute('data-highlighted', '', limit)
+          await page.keyboard.press('ArrowUp')
+          await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
+          const name = await items.nth(0).innerText(limit)
+          await page.keyboard.press('Enter')
+          await expect(opened(page)).toHaveCount(0, limit)
+          await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true', limit)
+          await expect(tab(page, name)).toBeFocused(limit)
+        })
+      }
+
+      test('Left, Right, Home, and End move only among the tabs in the tab list', async ({ page }) => {
+        const tabs = specimen(page, 'Tabs, more').getByRole('tab')
+        await tab(page, 'Game').focus(limit)
+        await page.keyboard.press('End')
+        await expect(tab(page, 'Settings')).toBeFocused(limit)
+        await page.keyboard.press('ArrowRight')
+        await expect(tab(page, 'Game')).toBeFocused(limit)
+        await page.keyboard.press('ArrowLeft')
+        await expect(tab(page, 'Settings')).toBeFocused(limit)
+        await page.keyboard.press('ArrowLeft')
+        await expect(tabs.nth((await tabs.count()) - 2)).toBeFocused(limit)
+        await page.keyboard.press('Home')
+        await expect(tab(page, 'Game')).toBeFocused(limit)
+      })
     })
   }
 })
@@ -2698,7 +2787,7 @@ test.describe('package request specimens', only('components-wish-box'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: each specimen of the tabs shows`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }

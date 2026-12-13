@@ -1,4 +1,17 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { Menu as BaseMenu } from '@base-ui/react/menu'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { menuItemClass, menuPopupClass } from './popup.js'
+import { fitTabs } from './tabs-fit.js'
+import { useThemeScopeElement } from './ThemeScope.js'
 
 export interface TabItem {
   id: string
@@ -11,6 +24,10 @@ export interface TabItem {
    * Shows after the label, inside the tab. Its text is a part of the name of the tab.
    */
   after?: ReactNode
+  /**
+   * Stays in the tab list when tabs do not fit. Only with `more`.
+   */
+  keep?: boolean
 }
 
 export interface TabsProps {
@@ -32,6 +49,14 @@ export interface TabsProps {
    * One panel for each item. Each panel stays mounted, and each panel of a tab that is not selected is hidden.
    */
   panels?: Readonly<Record<string, ReactNode>>
+  /**
+   * Takes the height of the container. Each panel scrolls by itself. Only with `panels`.
+   */
+  fill?: boolean
+  /**
+   * The label of the menu button of the tabs that do not fit. With no value, each tab is in the tab list.
+   */
+  more?: string
 }
 
 const tabClass = [
@@ -39,21 +64,175 @@ const tabClass = [
   'st-focus-visible:outline-2 st-focus-visible:outline-offset-2 st-focus-visible:outline-maker-text',
 ].join(' ')
 
+const restClass = 'border-transparent text-fg-muted st-hover:text-fg'
+
+const contentOf = (item: TabItem) =>
+  item.after === undefined ?
+    item.label
+  : <span className='inline-flex flex-wrap items-center gap-1.5'>
+      {item.label}
+      {item.after}
+    </span>
+
+const moreContentOf = (label: string) => (
+  <span className='inline-flex items-center gap-1.5'>
+    {label}
+    <span aria-hidden='true' className='size-[6px] -translate-y-[2px] rotate-45 border-r-[1.5px] border-b-[1.5px]' />
+  </span>
+)
+
+interface Sizes {
+  available: number
+  moreWidth: number
+  /**
+   * The width of each item, in the order of the items. Each width holds one gap of the row.
+   */
+  widths: readonly number[]
+}
+
+const sameSizes = (a: Sizes | undefined, b: Sizes) =>
+  a?.available === b.available &&
+  a.moreWidth === b.moreWidth &&
+  a.widths.length === b.widths.length &&
+  a.widths.every((width, index) => width === b.widths[index])
+
+/**
+ * Measures the row and the copies of the buttons: one for each item, then the button of the menu.
+ */
+const useSizes = (enabled: boolean) => {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const copiesRef = useRef<HTMLDivElement>(null)
+  const [sizes, setSizes] = useState<Sizes>()
+
+  const measure = useCallback(() => {
+    const row = rowRef.current
+    const copies = copiesRef.current
+    if (!row || !copies) {
+      return
+    }
+    const width = row.getBoundingClientRect().width
+    // A hidden row has no width, so it gets no gaps: each tab then shows.
+    const gap = width > 0 ? Number.parseFloat(getComputedStyle(copies).columnGap) || 0 : 0
+    const widths = Array.from(copies.children, (copy) => copy.getBoundingClientRect().width + gap)
+    const moreWidth = widths.pop() ?? 0
+    const next = { available: width + gap, moreWidth, widths }
+    setSizes((previous) => (sameSizes(previous, next) ? previous : next))
+  }, [])
+
+  useLayoutEffect(measure)
+
+  useEffect(() => {
+    const row = rowRef.current
+    const copies = copiesRef.current
+    if (!enabled || !row || !copies || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    observer.observe(copies)
+    return () => {
+      observer.disconnect()
+    }
+  }, [enabled, measure])
+
+  return { rowRef, copiesRef, sizes }
+}
+
+interface MoreMenuProps {
+  label: string
+  items: readonly TabItem[]
+  onSelect: (id: string) => void
+  /**
+   * The tab of an ID, when it is in the tab list.
+   */
+  tabOf: (id: string) => HTMLElement | undefined
+}
+
+/**
+ * The button of the tabs that do not fit, and its menu. The menu is drawn in the nearest theme scope.
+ */
+const MoreMenu = ({ label, items, onSelect, tabOf }: MoreMenuProps) => {
+  const scope = useThemeScopeElement()
+  const chosenRef = useRef<string>(undefined)
+
+  return (
+    <BaseMenu.Root
+      modal={false}
+      onOpenChange={(open) => {
+        if (open) {
+          chosenRef.current = undefined
+        }
+      }}
+      onOpenChangeComplete={(open) => {
+        const chosen = chosenRef.current
+        if (!open && chosen !== undefined) {
+          requestAnimationFrame(() => {
+            tabOf(chosen)?.focus()
+          })
+        }
+      }}
+    >
+      <BaseMenu.Trigger className={`${tabClass} ${restClass} cursor-pointer`}>{moreContentOf(label)}</BaseMenu.Trigger>
+      <BaseMenu.Portal container={scope ?? undefined}>
+        <BaseMenu.Positioner side='bottom' align='end' sideOffset={4} className='z-10 outline-0'>
+          <BaseMenu.Popup className={menuPopupClass} finalFocus={() => chosenRef.current === undefined}>
+            {items.map((item) => (
+              <BaseMenu.Item
+                key={item.id}
+                label={item.label}
+                disabled={item.disabled}
+                className={menuItemClass}
+                onClick={() => {
+                  chosenRef.current = item.id
+                  onSelect(item.id)
+                }}
+              >
+                {contentOf(item)}
+              </BaseMenu.Item>
+            ))}
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.Root>
+  )
+}
+
 /**
  * A tab list and the panel of the selected tab. With no `panels`, only the panel of the selected tab renders. With
  * `panels`, each panel renders, and each tab has `aria-controls` of its own panel.
  *
  * Left and Right move the focus to the previous and the next enabled tab and select it. They wrap at the ends. Home and
  * End move to the first and the last enabled tab. Only the selected tab is in the focus order.
+ *
+ * With `more`, the tabs that do not fit in the width go into a menu button after the tab list, and the keys move only
+ * among the tabs in the tab list.
  */
-export const Tabs = ({ label, items, selected, onSelect, children, panels }: TabsProps) => {
+export const Tabs = ({ label, items, selected, onSelect, children, panels, fill, more }: TabsProps) => {
   const base = useId()
   const refs = useRef(new Map<string, HTMLButtonElement>())
   const tabId = (id: string) => `${base}-tab-${id}`
   const panelId = (id: string) => (panels ? `${base}-panel-${id}` : `${base}-panel`)
+  const hasMore = more !== undefined
+  const filled = fill === true && panels !== undefined
+  const { rowRef, copiesRef, sizes } = useSizes(hasMore)
+
+  const ids = items.map((item) => item.id)
+  const shownIds = new Set(
+    hasMore && sizes ?
+      fitTabs({
+        ids,
+        widths: new Map(ids.map((id, index) => [id, sizes.widths[index] ?? 0])),
+        moreWidth: sizes.moreWidth,
+        available: sizes.available,
+        keep: new Set([...items.filter((item) => item.keep).map((item) => item.id), selected]),
+      })
+    : ids,
+  )
+  const shown = items.filter((item) => shownIds.has(item.id))
+  const hidden = items.filter((item) => !shownIds.has(item.id))
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, from: string) => {
-    const enabled = items.filter((item) => !item.disabled)
+    const enabled = shown.filter((item) => !item.disabled)
     const index = enabled.findIndex((item) => item.id === from)
     let target: TabItem
     if (event.key === 'ArrowRight') {
@@ -72,51 +251,73 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels }: Tab
     onSelect(target.id)
   }
 
-  return (
-    <div>
-      <div role='tablist' aria-label={label} className='flex gap-1 border-b border-line'>
-        {items.map((item) => {
-          const isSelected = item.id === selected
-          return (
-            <button
-              key={item.id}
-              ref={(element) => {
-                if (element) {
-                  refs.current.set(item.id, element)
-                } else {
-                  refs.current.delete(item.id)
-                }
-              }}
-              type='button'
-              role='tab'
-              id={tabId(item.id)}
-              aria-selected={isSelected}
-              aria-controls={panels || isSelected ? panelId(item.id) : undefined}
-              tabIndex={isSelected ? 0 : -1}
-              disabled={item.disabled}
-              onClick={() => {
-                onSelect(item.id)
-              }}
-              onKeyDown={(event) => {
-                move(event, item.id)
-              }}
-              className={`${tabClass} ${
-                isSelected ? 'border-accent-text text-fg'
-                : item.disabled ? 'border-transparent text-fg-muted'
-                : 'border-transparent text-fg-muted st-hover:text-fg'
-              } ${item.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-            >
-              {item.after === undefined ?
-                item.label
-              : <span className='inline-flex flex-wrap items-center gap-1.5'>
-                  {item.label}
-                  {item.after}
-                </span>
+  const panelClass = filled ? 'min-h-0 flex-1 overflow-auto pt-3' : 'pt-3'
+  const rowClass = `flex gap-1 border-b border-line${filled ? ' shrink-0' : ''}`
+
+  const tabList = (
+    <div role='tablist' aria-label={label} className={hasMore ? 'flex gap-1' : rowClass}>
+      {shown.map((item) => {
+        const isSelected = item.id === selected
+        return (
+          <button
+            key={item.id}
+            ref={(element) => {
+              if (element) {
+                refs.current.set(item.id, element)
+              } else {
+                refs.current.delete(item.id)
               }
-            </button>
-          )
-        })}
-      </div>
+            }}
+            type='button'
+            role='tab'
+            id={tabId(item.id)}
+            aria-selected={isSelected}
+            aria-controls={panels || isSelected ? panelId(item.id) : undefined}
+            tabIndex={isSelected ? 0 : -1}
+            disabled={item.disabled}
+            onClick={() => {
+              onSelect(item.id)
+            }}
+            onKeyDown={(event) => {
+              move(event, item.id)
+            }}
+            className={`${tabClass} ${
+              isSelected ? 'border-accent-text text-fg'
+              : item.disabled ? 'border-transparent text-fg-muted'
+              : restClass
+            } ${item.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+          >
+            {contentOf(item)}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  return (
+    <div
+      className={[filled ? 'flex h-full min-h-0 flex-col' : '', hasMore ? 'min-w-0' : ''].join(' ').trim() || undefined}
+    >
+      {hasMore ?
+        <div ref={rowRef} className={`relative ${rowClass}`}>
+          {tabList}
+          {hidden.length > 0 && (
+            <MoreMenu label={more} items={hidden} onSelect={onSelect} tabOf={(id) => refs.current.get(id)} />
+          )}
+          <div aria-hidden='true' className='invisible absolute inset-x-0 top-0 h-0 overflow-hidden'>
+            <div ref={copiesRef} className='flex w-max gap-1'>
+              {items.map((item) => (
+                <button key={item.id} type='button' tabIndex={-1} className={`${tabClass} border-transparent`}>
+                  {contentOf(item)}
+                </button>
+              ))}
+              <button type='button' tabIndex={-1} className={`${tabClass} border-transparent`}>
+                {moreContentOf(more)}
+              </button>
+            </div>
+          </div>
+        </div>
+      : tabList}
       {panels ?
         items.map((item) => (
           <div
@@ -125,12 +326,12 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels }: Tab
             id={panelId(item.id)}
             aria-labelledby={tabId(item.id)}
             hidden={item.id !== selected}
-            className='pt-3'
+            className={panelClass}
           >
             {panels[item.id]}
           </div>
         ))
-      : <div role='tabpanel' id={panelId(selected)} aria-labelledby={tabId(selected)} className='pt-3'>
+      : <div role='tabpanel' id={panelId(selected)} aria-labelledby={tabId(selected)} className={panelClass}>
           {children}
         </div>
       }
