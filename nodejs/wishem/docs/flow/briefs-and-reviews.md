@@ -47,7 +47,7 @@ The final review starts only after `GATE pass`. The dispatch hook refuses the st
 
 The owner adopted these rules on 2026-11-30. The reasons are in [tokens](tokens.md#reasons-and-dates-of-the-rules).
 
-1. **Outline first.** The planner writes an outline of at most about 5 KB before any design text. The outline has the parts, the seams, the tasks with one line each, and the dependencies. When no condition of rule 2 is true, the same planner goes on to the full plan. Otherwise it stops and returns the outline to the lead agent.
+1. **Outline first.** The planner writes an outline of at most about 5 KB before any design text. The outline has the parts, the seams, the tasks with one line each, and the dependencies. When no condition of rule 2 is true, the same planner goes on to the full plan. Otherwise it stops and returns the outline to the lead agent. In a new milestone, the agent of the planning issue does not stop: it decides as rule 3 says, and it goes on.
 2. **Decompose at the outline.** Decompose when the outline has more than 9 tasks, or has an independent part that can merge alone. Do not decompose after a full plan, because most of the planning cost is then spent. A plan that was in work before 2026-11-30 (#911) is not decomposed.
 3. **The lead agent decides.** Each extra change repeats a final review stage (about 14 weighted units, an estimate from eight changes), a pull request, an archive, and CI. So the lead agent can keep a small outline with an independent part as one change. It records the reason. In a new milestone, the agent of the planning issue decides.
 4. **New issues replace the original issue.**
