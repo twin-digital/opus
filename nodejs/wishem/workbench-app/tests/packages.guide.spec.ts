@@ -182,10 +182,17 @@ test('a page of 800 pixels has the panel below the tab list and no horizontal sc
   await page.goto('/')
   await selectTab(page, 'Packages', STATE_MS)
   await expect(panel(page)).toBeVisible()
+  // The rows draw with the state.
+  await expect(header(page)).toContainText('Installed')
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   expect(overflow).toBeLessThanOrEqual(0)
+  // Below 1200 pixels `main` scrolls, so wide content does not widen the document.
+  const inMain = await page
+    .getByRole('main')
+    .evaluate((node) => node.scrollWidth - node.clientWidth, undefined, { timeout: STATE_MS })
+  expect(inMain).toBeLessThanOrEqual(0)
   const box = await panel(page).boundingBox()
   const tabs = await page.getByRole('tablist', { name: 'Workbench' }).boundingBox()
   expect(box?.y ?? 0).toBeGreaterThan((tabs?.y ?? Infinity) + (tabs?.height ?? 0) - 1)

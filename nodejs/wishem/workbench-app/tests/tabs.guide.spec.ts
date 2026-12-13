@@ -371,6 +371,11 @@ test('each tab is usable at 800 by 700', async ({ page }) => {
       }
       expect(Math.abs((await boxOf(area)).width - (await boxOf(column(page))).width)).toBeLessThanOrEqual(2)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(800)
+      // Below 1200 pixels `main` scrolls, so wide content does not widen the document.
+      const inMain = await page
+        .getByRole('main')
+        .evaluate((node) => node.scrollWidth - node.clientWidth, undefined, { timeout: WAIT_MS })
+      expect(inMain).toBeLessThanOrEqual(0)
       for (const role of CONTROLS) {
         for (const item of await area.getByRole(role).all()) {
           if (await item.isEnabled()) {
