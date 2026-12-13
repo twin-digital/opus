@@ -21,12 +21,16 @@ The workbench process SHALL answer `GET /@wishem/picture-versions?store=<product
 
 ### Requirement: The asset inspector shows the earlier versions of the picture
 
-When the selected asset has a picture, the asset inspector SHALL show the section `Earlier versions` below the header. The section SHALL list each version of the value of the picture (the first `bytes` field that accepts an image, as in the header) except the current one, newest first. Each row SHALL show a thumbnail, the time of the version, `<width> × <height> px`, and the button `Restore`. The section SHALL read the versions again when the hash of the picture changes. With no picture, the inspector SHALL show no section.
+When the selected asset has a picture, the asset inspector SHALL show the section `Earlier versions` below the header. The section SHALL list each version of the value of the picture (the first `bytes` field that accepts an image, as in the header) except the current one, newest first. Each row SHALL show a thumbnail, the time of the version, `<width> × <height> px`, and the button `Restore`. With no picture, the inspector SHALL show no section.
 
 #### Scenario: Two earlier versions
 
 - **WHEN** the selected asset `hero` has the hash `H3`, and its list holds `H3`, `H2`, and `H1`
 - **THEN** the section shows two rows, `H2` first, each with a thumbnail, a time, a size, and `Restore`
+
+### Requirement: The section Earlier versions follows the picture
+
+The section SHALL read the versions again when the hash of the picture changes, and when a different asset is selected.
 
 #### Scenario: A new picture
 

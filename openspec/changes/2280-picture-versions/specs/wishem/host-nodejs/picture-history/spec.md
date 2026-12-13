@@ -90,12 +90,21 @@ The storage subsystem SHALL write the file in one step, so that a reader never g
 
 ### Requirement: Construct.bytes gives the versions of a value
 
-`Construct.bytes` SHALL give `versions` for each store with a byte index. `versions(asset, component, field)` SHALL give the entries of the list of the value, newest first, each with its hash, its time, `current` (whether the value has the hash now), and either the byte index entry of the hash or `missing: true` when the hidden store does not hold its bytes. For a hash with bytes and with no entry in the byte index, `versions` SHALL first add the entry, as `put` does. A value with no list SHALL give an empty list.
+`Construct.bytes` SHALL give `versions` for each store with a byte index. `versions(asset, component, field)` SHALL give the entries of the list of the value, newest first, each with its hash, its time, `current` (whether the value has the hash now), and either the byte index entry of the hash or `missing: true` when the hidden store does not hold its bytes. A value with no list SHALL give an empty list.
 
 #### Scenario: Two versions
 
 - **WHEN** the list of the value of `hero` holds `H2` (the value now) and `H1`, and a program calls `versions` with the asset, the component, and the field of `hero`
 - **THEN** it gives `H2` with `current` `true` and `H1` with `current` `false`, each with its media type, width, and height
+
+#### Scenario: A value with no list
+
+- **WHEN** a program calls `versions` for a value that the history does not have
+- **THEN** it gives an empty list
+
+### Requirement: A read of the versions adds the entries of the byte index
+
+For a hash of the list with bytes in the hidden store and with no entry in the byte index, `versions` SHALL first add the entry, as `put` does, so that the bytes handler serves the hash and the store accepts it. It SHALL add no entry for a hash whose bytes are missing.
 
 #### Scenario: A version after a restart
 
