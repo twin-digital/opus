@@ -3,7 +3,14 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { POSITION_TYPE_ID, POSITION_X_FIELD_ID, POSITION_Y_FIELD_ID, validateModel } from '@thrashplay/wishem-core'
+import {
+  POSITION_TYPE_ID,
+  POSITION_X_FIELD_ID,
+  POSITION_Y_FIELD_ID,
+  validateModel,
+  type ComponentTypeDefinition,
+} from '@thrashplay/wishem-core'
+import { imageType } from '@thrashplay/wishem-image-pipeline'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { newProject, newProjectWith, writeLayout } from './new-project.js'
@@ -105,12 +112,22 @@ describe('newProject', () => {
     expect(paths.productTests).toBe(join(target, 'product', 'tests'))
   })
 
-  it('writes the type Image of the sample product, and it is valid', async () => {
+  it('writes the type Image of the sample product with the fields width and height, and it is valid', async () => {
     const target = join(await temp(), 'my-game')
     await newProject(target)
     const text = await readFile(join(target, 'product', 'model', 'definitions', IMAGE_FILE), 'utf8')
-    expect(text).toBe(await readFile(SAMPLE_IMAGE, 'utf8'))
-    const result = validateModel({ definitions: [JSON.parse(text)], entities: [] })
+    const written = JSON.parse(text) as ComponentTypeDefinition
+    const sample = JSON.parse(await readFile(SAMPLE_IMAGE, 'utf8')) as ComponentTypeDefinition
+    expect(written).toEqual({
+      ...sample,
+      fields: [
+        ...sample.fields,
+        { id: expect.stringMatching(/^fld_/) as string, label: 'width', type: 'number' },
+        { id: expect.stringMatching(/^fld_/) as string, label: 'height', type: 'number' },
+      ],
+    })
+    expect(imageType({ definitions: [written], entities: [], assets: [] })?.id).toBe(written.id)
+    const result = validateModel({ definitions: [written], entities: [] })
     expect(result).toMatchObject({ ok: true, warnings: [] })
   })
 
