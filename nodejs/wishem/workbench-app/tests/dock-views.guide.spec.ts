@@ -1,5 +1,6 @@
 /**
- * A project view that is taller and wider than the page, on the server `--stage-fit`; the longest test takes about 5 s.
+ * A project view that is larger than the page or floats over it, on the server `--stage-fit`; the longest test takes
+ * about 5 s.
  * Limits: the first load READY_MS (40 s, expected 5 s); each wait WAIT_MS (20 s, expected 2 s). The timeout of the test
  * is 120 s. The file name sorts before `stage-fit.guide.spec.ts`, whose last test leaves a product script that fails.
  */
@@ -44,6 +45,19 @@ const SIDE = `{
 }
 `
 
+// A view with elements as large as the window: one `fixed`, as a floating preview, and one `absolute`.
+const FLOATING = `const cover = { top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 2147483647 }
+
+const AppBar = () => (
+  <div style={{ height: 2400 }}>
+    <div data-cover style={{ ...cover, position: 'fixed' }} />
+    <div data-cover style={{ ...cover, position: 'absolute' }} />
+  </div>
+)
+
+export default AppBar
+`
+
 const run = (page: Page) => page.getByRole('complementary', { name: 'Run' })
 const control = (page: Page, name: string) =>
   run(page).getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
@@ -72,6 +86,39 @@ const restore = async () => {
 test.afterEach(restore)
 
 /**
+ * The number of the points of a grid outside the area of the views where an element `data-cover` is on top.
+ */
+const coveredOutside = (page: Page) =>
+  views(page).evaluate((area) => {
+    const rect = area.getBoundingClientRect()
+    let points = 0
+    for (let x = 5; x < window.innerWidth; x += 20) {
+      for (let y = 5; y < window.innerHeight; y += 20) {
+        const inside = x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
+        if (!inside && document.elementFromPoint(x, y)?.closest('[data-cover]')) {
+          points += 1
+        }
+      }
+    }
+    return points
+  })
+
+/**
+ * Loads the page with the default layout and the product stopped.
+ */
+const openStopped = async (page: Page) => {
+  await page.goto('/')
+  await clearLayout(page)
+  await page.reload()
+  await slow(control(page, 'Run').or(control(page, 'Stop'))).toBeVisible({ timeout: READY_MS })
+  // An earlier test of the server can leave the product running.
+  if ((await control(page, 'Stop').count()) > 0) {
+    await control(page, 'Stop').click()
+  }
+  await slow(control(page, 'Run')).toBeVisible()
+}
+
+/**
  * Presses `Run` and waits for `Stop`, then presses `Stop`: the click reaches the control.
  */
 const pressRun = async (page: Page) => {
@@ -88,15 +135,7 @@ for (const size of SIZES) {
     page,
   }) => {
     await page.setViewportSize(size)
-    await page.goto('/')
-    await clearLayout(page)
-    await page.reload()
-    await slow(control(page, 'Run').or(control(page, 'Stop'))).toBeVisible({ timeout: READY_MS })
-    // An earlier test of the server can leave the product running.
-    if ((await control(page, 'Stop').count()) > 0) {
-      await control(page, 'Stop').click()
-    }
-    await slow(control(page, 'Run')).toBeVisible()
+    await openStopped(page)
     await writeOnce(SIDECAR, SIDE)
     await writeOnce(VIEW, TALL)
     await slow(page.locator('[data-tall]')).toBeAttached()
@@ -134,3 +173,28 @@ for (const size of SIZES) {
     await clearLayout(page)
   })
 }
+
+test('a floating element of a view stays in the area of the views', async ({ page }) => {
+  await page.setViewportSize(SIZES[0])
+  await openStopped(page)
+  await writeOnce(SIDECAR, SIDE)
+  await writeOnce(VIEW, FLOATING)
+  await slow(page.locator('[data-cover]').first()).toBeAttached()
+  expect((await boxOf(views(page))).height).toBeGreaterThan(100)
+
+  // The dock open: no point outside the area has a cover, and the wish field takes a text.
+  expect(await coveredOutside(page)).toBe(0)
+  const wish = page.getByRole('textbox', { name: 'Wish' })
+  await wish.click()
+  await wish.fill('A blue door')
+  await pressRun(page)
+
+  // The dock folded: `Open dock` receives the click.
+  await dockButton(page, 'Fold dock').click()
+  await slow(dockButton(page, 'Open dock')).toBeVisible()
+  expect(await coveredOutside(page)).toBe(0)
+  await dockButton(page, 'Open dock').click()
+  await slow(dockButton(page, 'Fold dock')).toBeVisible()
+  await wish.fill('')
+  await clearLayout(page)
+})
