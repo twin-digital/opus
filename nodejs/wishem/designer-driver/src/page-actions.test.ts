@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -7,7 +7,8 @@ import {
   clickProblem,
   countShownErrors,
   createActions,
-  createWaitClock,
+  createWishClock,
+  questionResult,
   replyResult,
   scopeProblem,
   scopeSelector,
@@ -110,20 +111,37 @@ describe('scopeProblem', () => {
   })
 })
 
-describe('createWaitClock', () => {
-  it('counts only the time of the polls that see a question wait', () => {
-    const clock = createWaitClock(0)
-    clock.tick(1000, false)
-    clock.tick(2000, true)
-    clock.tick(5000, true)
-    clock.tick(6000, false)
-    expect(clock.waitedMs()).toBe(4000)
+describe('createWishClock', () => {
+  it('counts the time from a question to the next call as the wait', () => {
+    const clock = createWishClock()
+    clock.begin(0)
+    clock.question(10_000, 10_000)
+    clock.begin(70_000)
+    expect(clock.finish(5000)).toEqual({ seconds: 15, waitedSeconds: 60 })
   })
 
-  it('counts nothing when no poll sees a question', () => {
-    const clock = createWaitClock(0)
-    clock.tick(3000, false)
-    expect(clock.waitedMs()).toBe(0)
+  it('counts no wait when no question ended a call', () => {
+    const clock = createWishClock()
+    clock.begin(0)
+    expect(clock.finish(3000)).toEqual({ seconds: 3, waitedSeconds: 0 })
+  })
+
+  it('starts again after a finish or a reset', () => {
+    const clock = createWishClock()
+    clock.question(1000, 1000)
+    clock.reset()
+    clock.begin(9000)
+    expect(clock.finish(2000)).toEqual({ seconds: 2, waitedSeconds: 0 })
+    expect(clock.finish(0)).toEqual({ seconds: 0, waitedSeconds: 0 })
+  })
+})
+
+describe('questionResult', () => {
+  it('prints the question and the buttons with exit code 3', () => {
+    expect(questionResult({ question: 'Add widget to the product?', buttons: ['Allow', 'Deny'] })).toEqual({
+      exitCode: 3,
+      out: 'Add widget to the product?\nbuttons: Allow, Deny\nwait-reply: question\n',
+    })
   })
 })
 
@@ -149,7 +167,7 @@ const WAITING_TEXT = 'Wishem waits for your answer'
 const fakePage = (waitingPolls: number): Page => {
   let polls = 0
   let seen = false
-  const waiting = () => polls <= waitingPolls
+  const waiting = () => polls < waitingPolls
   const locator = {
     getByText: (text: string) => ({
       count: () => {
@@ -163,20 +181,53 @@ const fakePage = (waitingPolls: number): Page => {
     }),
     getByRole: () => ({ count: () => Promise.resolve(seen ? 1 : 0) }),
   }
+  const buttons = ['Allow', 'Deny']
+  const request = {
+    first: () => request,
+    count: () => Promise.resolve(1),
+    innerText: () => Promise.resolve('Add widget to the product?'),
+    getByRole: () => ({
+      count: () => Promise.resolve(buttons.length),
+      nth: (index: number) => ({ innerText: () => Promise.resolve(buttons[index] ?? '') }),
+    }),
+  }
   return {
     locator: (selector: string) =>
-      selector.includes('Conversation') ?
+      selector.includes('data-package-request') ? request
+      : selector.includes('Conversation') ?
         { count: () => Promise.resolve(1), nth: () => ({ innerText: () => Promise.resolve('Done.') }) }
       : locator,
   } as unknown as Page
 }
+
+const readLog = (project: string): { seconds: number; waitedSeconds: number; timedOut: boolean }[] =>
+  readFileSync(join(project, '.wishem', 'driver', 'wishes.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as { seconds: number; waitedSeconds: number; timedOut: boolean })
 
 describe('wait-reply with a question that waits', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('records the wait in waitedSeconds and takes it out of seconds', async () => {
+  it('returns at once with exit code 3, the question, and the buttons, and logs no line', async () => {
+    const project = mkdtempSync(join(tmpdir(), 'driver-wait-'))
+    try {
+      const waitReply = createActions(project)['wait-reply']
+      if (waitReply === undefined) {
+        throw new Error('no wait-reply action')
+      }
+      const result = await waitReply(fakePage(99), { timeout: 900 })
+      expect(result.exitCode).toBe(3)
+      expect(result.out).toBe('Add widget to the product?\nbuttons: Allow, Deny\nwait-reply: question\n')
+      expect(existsSync(join(project, '.wishem', 'driver', 'wishes.jsonl'))).toBe(false)
+    } finally {
+      rmSync(project, { recursive: true, force: true })
+    }
+  })
+
+  it('logs one line for the wish, with the work time and the wait time, after the answer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
     const project = mkdtempSync(join(tmpdir(), 'driver-wait-'))
     try {
@@ -184,15 +235,18 @@ describe('wait-reply with a question that waits', () => {
       if (waitReply === undefined) {
         throw new Error('no wait-reply action')
       }
-      const done = waitReply(fakePage(3), {})
+      const page = fakePage(1)
+      const first = waitReply(page, {})
+      await vi.advanceTimersByTimeAsync(0)
+      expect((await first).exitCode).toBe(3)
+      await vi.advanceTimersByTimeAsync(60_000)
+      const second = waitReply(page, {})
       await vi.advanceTimersByTimeAsync(20_000)
-      expect((await done).exitCode).toBe(0)
-      const line = JSON.parse(readFileSync(join(project, '.wishem', 'driver', 'wishes.jsonl'), 'utf8').trim()) as {
-        seconds: number
-        waitedSeconds: number
-      }
-      expect(line.waitedSeconds).toBe(3)
-      expect(line.seconds).toBe(4)
+      expect((await second).exitCode).toBe(0)
+      const lines = readLog(project)
+      expect(lines).toHaveLength(1)
+      expect(lines[0]?.waitedSeconds).toBe(60)
+      expect(lines[0]?.seconds).toBe(3)
     } finally {
       rmSync(project, { recursive: true, force: true })
     }

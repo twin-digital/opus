@@ -273,7 +273,7 @@ export const done = async (run: string, options: DoneOptions, clock: TrialClock)
   const sentence = sentenceFor(
     request,
     file,
-    failures.map((failure) => failure.rule),
+    failures.map((failure) => failure.key ?? failure.rule),
     result.damage,
   )
   if (tryNumber < MAX_TRIES) {

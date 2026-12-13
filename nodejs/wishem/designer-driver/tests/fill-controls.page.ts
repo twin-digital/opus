@@ -5,7 +5,7 @@ import { fillControl, listControls } from '../src/page-controls.ts'
 
 /**
  * Runs in the browser container, started by fill-controls.run.ts (WISHEM_BROWSER_WS_ENDPOINT is set).
- * Each action runs in about 0.2 s. The limit of each test is 30 s. The limit of the setup is 60 s.
+ * Each action runs in about 0.2 s, or in about 6 s when the value never comes. The limit of each test is 30 s. The limit of the setup is 60 s.
  */
 const TEST_MS = 30_000
 const SETUP_MS = 60_000
@@ -33,7 +33,36 @@ const HTML = `<!doctype html><html><body>
 </ul>
 <div id="vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="10" aria-valuenow="3"></div>
 <input id="find" role="combobox" aria-label="Find" type="text" value="">
+<div aria-label="Late panel">
+  <select id="l-kind" aria-label="Late kind"><option value="g">Goat</option><option value="s">Sheep</option></select>
+  <input id="l-name" type="text" aria-label="Late name" value="old">
+  <button id="l-mood" role="combobox" aria-label="Late mood">Calm</button>
+  <ul id="l-moods" role="listbox" hidden><li role="option">Eager</li></ul>
+  <div id="l-vol" role="slider" tabindex="0" aria-label="Late volume" aria-valuenow="3"></div>
+</div>
 <script>
+  // Like a view that holds the value in the model: the control keeps the old value until LATE_MS.
+  const LATE_MS = 500
+  const later = (apply) => setTimeout(apply, LATE_MS)
+  const controlled = (id) => {
+    const element = document.getElementById(id)
+    let held = element.value
+    element.addEventListener(element.tagName === 'SELECT' ? 'change' : 'input', () => {
+      const next = element.value
+      element.value = held
+      later(() => { element.value = held = next })
+    })
+  }
+  controlled('l-kind')
+  controlled('l-name')
+  const lateMood = document.getElementById('l-mood'), lateMoods = document.getElementById('l-moods')
+  lateMood.addEventListener('click', () => { lateMoods.hidden = false })
+  lateMoods.firstElementChild.addEventListener('click', () => { lateMoods.hidden = true; later(() => { lateMood.textContent = 'Eager' }) })
+  const lateVol = document.getElementById('l-vol')
+  lateVol.addEventListener('keydown', (e) => {
+    const next = Number(lateVol.getAttribute('aria-valuenow')) + (e.key === 'ArrowRight' ? 1 : -1)
+    later(() => lateVol.setAttribute('aria-valuenow', String(next)))
+  })
   document.getElementById('a-picky').addEventListener('blur', (e) => { if (!/^\\d+$/.test(e.target.value)) e.target.value = '1' })
   document.getElementById('a-saved').addEventListener('blur', (e) => { document.body.dataset.saved = e.target.value })
   document.getElementById('a-count').addEventListener('change', (e) => { document.body.dataset.count = e.target.value })
@@ -141,6 +170,18 @@ await test('refuses a control that is disabled', { timeout: TEST_MS }, async () 
   assert.deepEqual(await fill('Locked', 'y'), refusal('fill: the control "Locked" is not enabled'))
   assert.equal(await page.locator('#a-locked').inputValue(), 'x')
 })
+
+const LATE: [string, string, string][] = [
+  ['Late kind', 'Sheep', 'a select'],
+  ['Late name', 'new', 'a text field'],
+  ['Late mood', 'Eager', 'a combobox with a popup'],
+  ['Late volume', '5', 'a slider with a role'],
+]
+for (const [label, value, what] of LATE) {
+  await test(`waits for the value that the page applies late: ${what}`, { timeout: TEST_MS }, async () => {
+    assert.deepEqual(await fill(label, value), ok(`fill: ${label} = ${value}\n`))
+  })
+}
 
 const NOT_ACCEPTED: [string, string, string][] = [
   ['Count', 'abc', '7'],
