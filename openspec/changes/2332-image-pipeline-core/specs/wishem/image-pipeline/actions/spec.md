@@ -16,12 +16,17 @@ Each action of `@thrashplay/wishem-image-pipeline` SHALL be a function of the st
 
 ### Requirement: newImageAsset makes an asset and its pipeline
 
-`newImageAsset` SHALL give the inputs that add an asset to the product, with one component of the first image type of the product, and an entity to the workbench. With the source `empty`, the entity SHALL have only the result stage. With the source `file`, it SHALL have a `File` stage with the hash as `file`, and the result stage. The `target` of the result stage SHALL name the component of the new asset.
+`newImageAsset` SHALL give the inputs that add an asset to the product, with one component of the first image type of the product, and an entity to the workbench. With the source `empty`, the entity SHALL have only the result stage. With the source `file`, it SHALL have a `File` stage with the hash as `file`, and the result stage. The `target` of the result stage SHALL name the component of the new asset. With a name, the plan SHALL end with `product/set-asset-name`.
 
 #### Scenario: An empty image asset
 
 - **WHEN** a caller runs the plan of `newImageAsset` with the source `empty`
 - **THEN** the product has a new asset, the workbench has a new pipeline with one stage, and after the pipeline is settled the picture of the asset is the magenta picture of 32 by 32 pixels
+
+#### Scenario: A name on a new project
+
+- **WHEN** `newImageAsset` gets the name `hero`, and the product has only the types Image and Position
+- **THEN** the plan applies, and the asset has the name `hero`
 
 #### Scenario: No image type
 

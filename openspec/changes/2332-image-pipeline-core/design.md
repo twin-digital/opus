@@ -119,10 +119,10 @@ The mode "keep going until N pictures reach stage X, with a limit of tries or of
 `attachPipelines` subscribes to the applied inputs of the hub. After each input, for each pipeline, it sends at most one input for each broken rule. A read of the product model folder that a watch starts is also a trigger of R7: it sends a hand edit to the hub as an applied input, so a hand edit of an asset file acts while the workbench runs.
 
 - **R1, the feed.** The `input` of each enabled stage is the `output` of the enabled stage before it (`[]` for the first). The reconciler sends one `store/write-fields` for each pipeline with each `input` that is wrong.
-- **R2, the run.** An enabled stage with `run: automatic` that is out of date, that has no working task, and whose mark is not the mark of its last failed run, gets `update/send` with the event `run`.
+- **R2, the run.** An enabled stage with `run: automatic` that is out of date, that has no working task, and whose mark is not the mark of its last failed run, gets `update/send` with the event `run`. For a result stage, the event has the value `size` (D9), and the reconciler does not send it when the last run of the stage failed at its current mark and with the value `size` of the current size. R6 uses the same stop.
 - A stage with `cost: true` or `run: manual` never gets a run from the reconciler.
 
-The reconciler is idempotent. A rewind, a replay, an undo of a wish, and a hand edit of `state.json` leave a state that the same rules repair. It keeps the mark of the last failed run of each component in memory only, so a restart tries a failed automatic stage one more time.
+The reconciler is idempotent. A rewind, a replay, an undo of a wish, and a hand edit of `state.json` leave a state that the same rules repair. It keeps the mark of the last failed run of each component in memory only, with the value `size` for a result stage, so a restart tries a failed automatic stage one more time.
 
 - Alternative: each stage pushes through a field `next` that the actions keep. Rejected: the order would be in two places, and a hand edit breaks it.
 - Alternative: the update subsystem writes the input of the next stage in the same input. Rejected for now: it changes the core path of each handler result. The reconciler can move there later with no change of the model.
@@ -368,7 +368,7 @@ export type Plan =
     }
   | { readonly ok: false; readonly problem: string }
 
-export type NewId = (kind: 'asset' | 'entity' | 'component') => Id
+export type NewId = (kind: 'asset' | 'entity' | 'component' | 'componentType' | 'field') => Id
 
 export const actions: {
   newImageAsset(

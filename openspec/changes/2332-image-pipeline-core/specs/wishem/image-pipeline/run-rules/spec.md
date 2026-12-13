@@ -26,7 +26,7 @@ After each applied input, the reconciler SHALL make the field `input` of each en
 
 ### Requirement: An automatic stage that is out of date runs
 
-The reconciler SHALL send `update/send` with the event `run` to each enabled stage whose stage type has `run` `automatic`, that is out of date, and that has no working task. It SHALL NOT send the event for a mark for which the last run of that stage failed. It SHALL NOT send the event to a stage whose type has `run` `manual` or `cost` `true`.
+The reconciler SHALL send `update/send` with the event `run` to each enabled stage whose stage type has `run` `automatic`, that is out of date, and that has no working task. It SHALL NOT send the event for a mark for which the last run of that stage failed. It SHALL NOT send the event to a stage whose type has `run` `manual` or `cost` `true`. For a result stage, the event SHALL have the value `size`, and the reconciler SHALL NOT send it when the last run failed at its current mark and with the value `size` of the current size.
 
 #### Scenario: A setting of an automatic stage
 
@@ -120,7 +120,7 @@ The reconciler SHALL check the rules after a rewind, after the undo of a wish, a
 
 ### Requirement: A pipeline is settled when no rule is open
 
-`readPipeline` SHALL give `settled` `true` when no stage has a working task, each `input` agrees with the feed rule, and no enabled automatic stage is out of date with a mark that did not fail.
+`readPipeline` SHALL give `settled` `true` when no stage has a working task, each `input` agrees with the feed rule, and no enabled automatic stage is out of date, unless its last run failed at its mark (for a result stage: at its mark and at the current size).
 
 #### Scenario: During a run
 
