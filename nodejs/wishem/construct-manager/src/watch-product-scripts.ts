@@ -146,7 +146,8 @@ export const watchProductScripts = (
       return
     }
     const changed = changedScripts(versioned, set)
-    const next = changed.length === 0 ? version : version + 1
+    const differs = set.digest !== versioned.digest
+    const next = differs ? version + 1 : version
     const submitted = port.reload(set)
     options.onScan?.({ version: next, changed, submitted, digest })
     const result = await submitted.then(
@@ -161,7 +162,7 @@ export const watchProductScripts = (
     failed = false
     loaded = set
     version = result.version
-    if (changed.length > 0) {
+    if (differs) {
       versioned = set
     }
     log(

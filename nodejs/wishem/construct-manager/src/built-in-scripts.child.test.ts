@@ -197,4 +197,50 @@ describe('the script host with a built-in scripts folder', () => {
     clashingScript(folder, 'Result')
     await waitForLines(lines, RESULT_PROBLEM, 1)
   }, 90_000)
+
+  /**
+   * Starts the scripts, does `save`, and applies the reload of its scan. Gives the digest that the host then holds.
+   */
+  const digestAfter = async (host: ScriptHost, save: () => void): Promise<string> => {
+    const started = host.update.apply(host.update.initial, input('update/start'), context())
+    const scans: HostScanMessage[] = []
+    host.onScan((scan) => scans.push(scan))
+    save()
+    await vi.waitFor(
+      () => {
+        expect(scans).toHaveLength(1)
+      },
+      { timeout: 15_000 },
+    )
+    const [{ scan, version, digest, changed }] = scans
+    const reloaded = host.update.apply(started, input('update/reload', { version, digest, changed }), context())
+    host.scanned(scan, { ok: true, version, changed } as never)
+    return reloaded.digest
+  }
+
+  const expectBothRun = async (host: ScriptHost, folder: string, digest: string) => {
+    const run = async (script: string, type: string, props: Record<string, string>) => {
+      const request = await requestOf(folder, type, props, 1, script)
+      return execute(host.tasks, { ...request, mark: { ...request.mark, digest } })
+    }
+    expect(await run('File', 'run', { file: HASH })).toEqual(fileResult)
+    expect(await run('Widget', 'reset', {})).toEqual({ result: { title: 'reset' } })
+  }
+
+  it('runs each task after a save that adds a clashing script', async () => {
+    const { host, folder } = await open(false)
+    const digest = await digestAfter(host, () => {
+      clashingScript(folder, 'File')
+    })
+    await expectBothRun(host, folder, digest)
+  }, 120_000)
+
+  it('runs each task after a save that removes a clashing script', async () => {
+    const { host, folder } = await open(true)
+    const digest = await digestAfter(host, () => {
+      rmSync(join(folder, 'File.script.json'))
+      rmSync(join(folder, 'File.ts'))
+    })
+    await expectBothRun(host, folder, digest)
+  }, 120_000)
 })

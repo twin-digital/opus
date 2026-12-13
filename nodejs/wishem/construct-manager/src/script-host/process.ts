@@ -73,7 +73,8 @@ const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: numb
     onWait: () => () => undefined,
     reload: async (set: ScriptSet) => {
       const changed = changedScripts(current.set, set)
-      if (changed.length > 0) {
+      // The digest also changes with a script that a built-in script keeps out: `changed` is then empty.
+      if (set.digest !== current.set.digest) {
         current = { set, version: library.add(set) }
       }
       sendWarnings(set)
