@@ -1778,7 +1778,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: each specimen of the tabs shows`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2787,7 +2787,7 @@ test.describe('package request specimens', only('components-wish-box'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: each specimen of the tabs shows`, async ({ page }) => {
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }

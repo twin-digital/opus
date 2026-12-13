@@ -358,6 +358,53 @@ describe('Tabs', () => {
         expect(document.activeElement?.textContent).toBe('Three')
       })
 
+      it.each(['a click', 'Enter'])(
+        'focuses the chosen tab when %s on it leaves no tab for the menu and removes the button',
+        async (choice) => {
+          available = 270
+          view.draw(<MoreHarness list={many.filter((item) => item.keep === true || item.id === 'one')} />)
+          act(() => {
+            moreButton()?.focus()
+          })
+          click(moreButton())
+          await settle()
+          if (choice === 'Enter') {
+            act(() => {
+              menuItems()[0]?.focus()
+            })
+            press(menuItems()[0], 'Enter')
+          } else {
+            click(menuItems()[0])
+          }
+          await settle()
+          expect(labels()).toEqual(['Game', 'One', 'Settings'])
+          expect(selectedLabels()).toEqual(['One'])
+          expect(moreButton()).toBeNull()
+          expect(menu()).toBeNull()
+          expect(document.activeElement).toBe(tabs()[1])
+        },
+      )
+
+      it('does not move the focus back to an earlier choice when a resize removes the button', async () => {
+        view.draw(<MoreHarness />)
+        // The later callbacks are those of the popup.
+        const [resizeTabs] = resizes
+        click(moreButton())
+        await settle()
+        click(menuItems()[1])
+        await settle()
+        act(() => {
+          tabs()[0]?.focus()
+        })
+        available = 500
+        act(() => {
+          resizeTabs()
+        })
+        await settle()
+        expect(moreButton()).toBeNull()
+        expect(document.activeElement).toBe(tabs()[0])
+      })
+
       it('closes the menu with Escape, gives the focus back to the button, and keeps the selection', async () => {
         const onSelect = vi.fn()
         view.draw(<MoreHarness onSelect={onSelect} />)

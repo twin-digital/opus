@@ -155,6 +155,19 @@ const MoreMenu = ({ label, items, onSelect, tabOf }: MoreMenuProps) => {
   const scope = useThemeScopeElement()
   const chosenRef = useRef<string>(undefined)
 
+  const focusChosen = useCallback(() => {
+    requestAnimationFrame(() => {
+      const chosen = chosenRef.current
+      chosenRef.current = undefined
+      if (chosen !== undefined) {
+        tabOf(chosen)?.focus()
+      }
+    })
+  }, [tabOf])
+
+  // A choice that leaves no tab for the menu unmounts it before the menu closes.
+  useEffect(() => focusChosen, [focusChosen])
+
   return (
     <BaseMenu.Root
       modal={false}
@@ -164,11 +177,8 @@ const MoreMenu = ({ label, items, onSelect, tabOf }: MoreMenuProps) => {
         }
       }}
       onOpenChangeComplete={(open) => {
-        const chosen = chosenRef.current
-        if (!open && chosen !== undefined) {
-          requestAnimationFrame(() => {
-            tabOf(chosen)?.focus()
-          })
+        if (!open) {
+          focusChosen()
         }
       }}
     >
@@ -215,6 +225,7 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
   const hasMore = more !== undefined
   const filled = fill === true && panels !== undefined
   const { rowRef, copiesRef, sizes } = useSizes(hasMore)
+  const tabOf = useCallback((id: string) => refs.current.get(id), [])
 
   const ids = items.map((item) => item.id)
   const shownIds = new Set(
@@ -301,9 +312,7 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
       {hasMore ?
         <div ref={rowRef} className={`relative ${rowClass}`}>
           {tabList}
-          {hidden.length > 0 && (
-            <MoreMenu label={more} items={hidden} onSelect={onSelect} tabOf={(id) => refs.current.get(id)} />
-          )}
+          {hidden.length > 0 && <MoreMenu label={more} items={hidden} onSelect={onSelect} tabOf={tabOf} />}
           <div aria-hidden='true' className='invisible absolute inset-x-0 top-0 h-0 overflow-hidden'>
             <div ref={copiesRef} className='flex w-max gap-1'>
               {items.map((item) => (
