@@ -208,6 +208,24 @@ test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test(
+  'the narrow pixel view shows the first and the last column number and needs no horizontal scroll',
+  only('components-assets-light'),
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const column = page.getByTestId('components-assets-light').getByTestId('pixel-view-narrow')
+    const limit = { timeout: SPECIMEN_MS }
+    await expect(column.locator('[data-pixel-col="0"]')).toHaveText('0', limit)
+    await expect(column.locator('[data-pixel-col="47"]')).toHaveText('47', limit)
+    const area = column.locator('[data-pixel-zoom]').locator('xpath=../..')
+    expect(await area.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+    expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+      0,
+    )
+  },
+)
+
 test('the spinner of a working task does not turn with reduced motion', async ({ page }) => {
   const spinner = page
     .getByTestId('components-tasks-light')

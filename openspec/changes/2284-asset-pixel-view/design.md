@@ -53,7 +53,7 @@ An image with a width or a height above 64 shows the size text and `The pixel vi
 
 ### D6: The numbers
 
-Step: 1 for `z` ≥ 20, 4 for `z` 5 to 19, 8 for `z` 4. With these steps, two adjacent numbers are at least 20 pixels apart, and a number of 2 digits needs about 14 pixels. The first and the last index always get a number. A multiple of the step whose distance to the last index, times `z`, is less than 20 pixels has no number (example: 34 columns at `z` 4 give `0 8 16 24 33`). The numbers are 0-based, the same as the `x` and `y` of a pixel position in the image, and each number is centered on its column or row.
+Step: 1 for `z` ≥ 20, 4 for `z` 5 to 19, 8 for `z` 4. With these steps, two adjacent numbers are at least 20 pixels apart, and a number of 2 digits needs about 14 pixels. The first and the last index always get a number. A multiple of the step other than the first and the last index has no number when its distance to the last index, times `z`, is less than 20 pixels (example: 34 columns at `z` 4 give `0 8 16 24 33`). The numbers are 0-based, the same as the `x` and `y` of a pixel position in the image, and each number is centered on its column or row.
 
 ### D7: The grid draws an `img` and an SVG of lines
 

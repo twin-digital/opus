@@ -50,7 +50,7 @@ The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixe
 
 ### Requirement: The numbers and the lines of the pixel view
 
-The pixel view SHALL draw a line between adjacent columns and between adjacent rows. It SHALL number columns above the grid and rows at its start edge, from 0, each number centered. The step SHALL be 1 with `z` 20 or more, 4 with `z` 5 to 19, and 8 with `z` 4. The first and the last index SHALL have a number. A multiple of the step whose distance to the last index, times `z`, is less than 20 pixels SHALL have no number.
+The pixel view SHALL draw a line between adjacent columns and between adjacent rows. It SHALL number columns above the grid and rows at its start edge, from 0, each number centered on its column or row. The step SHALL be 1 with `z` 20 or more, 4 with `z` 5 to 19, and 8 with `z` 4. The first and the last index SHALL have a number. A multiple of the step other than the first and the last index SHALL have no number when its distance to the last index, times `z`, is less than 20 pixels.
 
 #### Scenario: A 48 by 48 image at zoom 8
 
