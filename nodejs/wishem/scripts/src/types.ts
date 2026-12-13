@@ -291,7 +291,8 @@ export interface ScriptSet {
    */
   readonly digests: Readonly<Record<string, string>>
   /**
-   * SHA-256 of the lines `<name>:<digest>`, in the order of the names. `""` for a set with no digests.
+   * The digest of the files of the scripts folder alone, the kind of `codeDigests`: SHA-256 of the lines
+   * `<name>:<digest>`, in the order of the names. A built-in script is not in it. `""` for a set with no digests.
    */
   readonly digest: string
   /**

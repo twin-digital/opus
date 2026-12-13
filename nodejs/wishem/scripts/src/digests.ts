@@ -87,8 +87,8 @@ export const clashProblem = (
 }
 
 /**
- * The digests of a load. `digests` holds the scripts that load. `digest` also holds each script that a built-in script
- * keeps out, so a change of the problems of a load changes it.
+ * The digests of a load. `digests` holds the scripts that load, the built-in scripts too.
+ * `digest` is the digest of the files of the scripts folder alone, the kind of `codeDigests`.
  */
 export const digestLoadFiles = (
   files: Readonly<Record<string, string | Uint8Array>>,
@@ -111,7 +111,7 @@ export const digestLoadFiles = (
   const loads = ([name, value]: [string, string]): boolean =>
     value === builtIn[name] ||
     clashProblem(builtIns, name, componentTypeOf(files[`${name}${SIDECAR_SUFFIX}`])) === undefined
-  return { digests: Object.fromEntries(entries.filter(loads)), digest: setDigest(entries) }
+  return { digests: Object.fromEntries(entries.filter(loads)), digest: own.digest }
 }
 
 /**

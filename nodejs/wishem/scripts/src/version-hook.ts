@@ -1,6 +1,7 @@
 /// <reference types="node" />
-import { registerHooks } from 'node:module'
-import { basename, dirname } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { registerHooks, stripTypeScriptTypes } from 'node:module'
+import { basename, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 let registered = false
@@ -32,6 +33,16 @@ const folderOf = (url: string): string | undefined => {
 }
 
 /**
+ * A `.ts` file of a load under `node_modules`, with its types stripped. Node.js strips no type there.
+ */
+const strippedLoad = (url: string) => {
+  const path = url.startsWith('file:') && url.includes('?load=') ? fileURLToPath(url) : ''
+  return path.endsWith('.ts') && path.split(sep).includes('node_modules') ?
+      { format: 'module' as const, source: stripTypeScriptTypes(readFileSync(path, 'utf8')), shortCircuit: true }
+    : undefined
+}
+
+/**
  * Registers, once for the process, a resolve hook that gives a file in the folder of its parent the query `load`
  * of the parent. Thus the helper files of a code file that a load imports are new modules for that load.
  * Its load hook serves `onLoadRead`.
@@ -55,7 +66,7 @@ export const registerVersionHook = (): void => {
       return { ...resolved, url: `${resolved.url}${query}` }
     },
     load: (url, context, next) => {
-      const loaded = next(url, context)
+      const loaded = strippedLoad(url) ?? next(url, context)
       const query = url.indexOf('?')
       const onRead = query === -1 ? undefined : listeners.get(url.slice(query))
       const { source } = loaded

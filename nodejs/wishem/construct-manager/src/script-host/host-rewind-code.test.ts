@@ -3,6 +3,7 @@ import { watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { codeInputs, createCode, createStore, storeInputs } from '@thrashplay/wishem-core'
 import type { CodePart, Model } from '@thrashplay/wishem-core'
 import { createTime } from '@thrashplay/wishem-clock'
@@ -27,10 +28,11 @@ import {
   startWorkbench,
   writeWhole,
 } from './attach-test-support.js'
-import type { Workbench } from './attach-test-support.js'
+import type { Workbench, WorkbenchOptions } from './attach-test-support.js'
 import type { HostScanMessage, ScriptHost, HostScan } from './host.js'
 import { untilNone } from './host-test-support.js'
 
+const STAGES = fileURLToPath(new URL('../../../image-pipeline/stages', import.meta.url))
 const WAIT_LIMIT_MS = 10_000
 const TEST_LIMIT_MS = 40_000
 const HOOK_LIMIT_MS = 15_000
@@ -78,7 +80,7 @@ describe('a rewind with the part code and a script process', () => {
   /**
    * Starts the workbench with the code `first`. The test writes the files of the part at each `applied` event of the code or of a rewind.
    */
-  const open = async (first: string) => {
+  const open = async (first: string, options: Partial<WorkbenchOptions> = {}) => {
     scripts = await makeScripts(first)
     const model = await makeModel()
     folders.push(scripts, model)
@@ -94,6 +96,7 @@ describe('a rewind with the part code and a script process', () => {
       model,
       code: filesOf(first),
       attach: { onScan: scans.push },
+      ...options,
       onHub: (hub) => {
         const watcher = hub.attach({ id: 'mirror', kind: 'output' })
         watcher.subscribe((event) => {
@@ -179,6 +182,38 @@ describe('a rewind with the part code and a script process', () => {
       const reloads = hub.record().filter((input: RecordedInput) => input.type === 'update/reload')
       expect(reloads.map((input) => (input.payload as { version: number }).version)).toEqual([2, 3])
       expect(part(client).version).toBe(3)
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
+    'sends no reload of undone code when its scan comes after the rewind, with a built-in scripts folder',
+    async () => {
+      let rewind: () => Promise<unknown> = () => Promise.resolve()
+      let rewound: Promise<unknown> | undefined
+      const { hub, client, written } = await open(code(1, 'r1'), {
+        host: { builtInScripts: STAGES },
+        attach: {
+          // The rewind applies before the port submits the reload of this scan.
+          onScan: (scan) => {
+            if (scan.version === 2) {
+              rewound ??= rewind()
+            }
+            scans.push(scan)
+          },
+        },
+      })
+      const before = hub.seq
+      rewind = () => client.submit(hubInputs.rewind(before))
+      await edit(client, code(1, 'from-reload'))
+      await nextScan(0, (scan) => scan.version === 2)
+      await rewound
+      await written()
+      await nextScan(1)
+      const reloads = hub.record().filter((input: RecordedInput) => input.type === 'update/reload')
+      expect(reloads.map((input) => (input.payload as { version: number }).version)).toEqual([3])
+      expect(field(client, TITLE)).toBe('T1')
+      expect(part(client).digest).toBe(codeDigests(filesOf(code(1, 'r1'))).digest)
     },
     TEST_LIMIT_MS,
   )

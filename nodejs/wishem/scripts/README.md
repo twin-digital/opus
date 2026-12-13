@@ -405,7 +405,9 @@ Else the message has `<errorText>`. Thus a read of a package of the other side, 
 - `<name>: the name is the name of a script that comes with Wishem`
 - `<name>: the component type has a script that comes with Wishem`
 
-`digests` of the set holds the scripts that load. `digest` also holds the scripts that a built-in script keeps out. With no `builtInScripts`, the load is the load of the scripts folder.
+`digests` of the set holds the scripts that load, the built-in scripts too. `digest` is the digest of the code files of the scripts folder alone, also of each script that a built-in script keeps out, so it equals the digest of `codeDigests`. With no `builtInScripts`, the load is the load of the scripts folder.
+
+Node.js strips no types under `node_modules`. The loader strips the types of each `.ts` file of a load there, for example of a built-in folder of an installed package.
 
 ### The packages of a project
 

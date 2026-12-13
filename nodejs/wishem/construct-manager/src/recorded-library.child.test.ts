@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
  */
 const RECORD = fileURLToPath(new URL('./fixtures/record-code.mjs', import.meta.url))
 const REPLAY = fileURLToPath(new URL('./fixtures/replay-record.mjs', import.meta.url))
+const STAGES = fileURLToPath(new URL('../../image-pipeline/stages', import.meta.url))
 
 // A child takes about 1 to 2 seconds in CI. The limit of a child is more than 3 times that, and shorter than the test limit.
 const CHILD_LIMIT_MS = 30_000
@@ -37,6 +38,7 @@ interface Recorded {
 interface Replayed {
   latest: number
   versions: Record<string, string | null>
+  scripts: Record<string, string[] | null>
   parts?: Parts
   error?: { seq: number; messages: string[] }
 }
@@ -134,6 +136,23 @@ describe('recordedLibrary in a new process', () => {
       expect(replayed.error).toBeUndefined()
       sameParts(replayed, first)
       expect(replayed.latest).toBe(2)
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
+    'gives the versions of a record of a process with a built-in scripts folder, with its scripts',
+    async () => {
+      const first = await record({
+        files: filesOf(1),
+        builtInScripts: STAGES,
+        steps: [{ op: 'tick' }, { op: 'edit', files: filesOf(10) }, { op: 'tick' }],
+      })
+      const replayed = await replay({ record: first.record, part: 'code', hubCode: 'code', builtInScripts: STAGES })
+      expect(replayed.error).toBeUndefined()
+      sameParts(replayed, first)
+      const names = ['File', 'Result', 'Thing']
+      expect(replayed.scripts).toEqual({ '1': names, '2': names })
     },
     TEST_LIMIT_MS,
   )

@@ -1,8 +1,7 @@
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +13,7 @@ import { startTaskProcess } from './task-process.js'
 import type { TaskProcess } from './task-process.js'
 
 const STAGES = realpathSync(fileURLToPath(new URL('../../image-pipeline/stages', import.meta.url)))
-const STAGES_PACKAGE = fileURLToPath(new URL('../../image-pipeline/package.json', import.meta.url))
+const WISHEM = fileURLToPath(new URL('../..', import.meta.url))
 const HASH = 'sha256-picture-of-the-file'
 const SECRET = 'secret-of-the-built-in-test-77d2'
 const FILE_PROBLEM = 'File: the name is the name of a script that comes with Wishem'
@@ -37,20 +36,6 @@ const memoryBytes = () => {
   return () => Promise.resolve(bytes)
 }
 
-/**
- * The request for an event of a script, with the digest of the scripts of the two folders.
- */
-const builtInRequest = async (
-  folder: string,
-  script: string,
-  type: string,
-  props: Record<string, string>,
-): Promise<TaskRequest> => {
-  const { digest } = await loadScriptSet(folder, { builtInScripts: STAGES })
-  const request = await requestOf(folder, type, props, 1, script)
-  return { ...request, mark: { ...request.mark, digest } }
-}
-
 const execute = async (tasks: TaskProcess, request: TaskRequest): Promise<TaskOutcome> =>
   within(
     tasks.execute(request, new AbortController().signal, () => undefined),
@@ -61,16 +46,38 @@ const fileResult = {
   result: expect.objectContaining({ output: [{ image: HASH, notes: { run: 1, number: 1 } }] }) as object,
 }
 
-describe('a task of a built-in script under the permission model', () => {
+/**
+ * Copies the package of the stage types to `node_modules` of `root`, with links to its dependencies.
+ */
+const installStages = (root: string): string => {
+  const scope = join(root, 'node_modules', '@thrashplay')
+  const installed = join(scope, 'wishem-image-pipeline')
+  mkdirSync(installed, { recursive: true })
+  cpSync(join(WISHEM, 'image-pipeline', 'package.json'), join(installed, 'package.json'))
+  cpSync(STAGES, join(installed, 'stages'), { recursive: true })
+  for (const name of ['core', 'hub', 'scripts']) {
+    symlinkSync(join(WISHEM, name), join(scope, `wishem-${name}`), 'junction')
+  }
+  return join(installed, 'stages')
+}
+
+describe.each([
+  ['in the checkout', () => STAGES],
+  ['in a node_modules folder', installStages],
+])('a task of a built-in script under the permission model, with the stages %s', (_place, stagesIn) => {
   let folder = ''
   let outside = ''
+  let install = ''
+  let stages = ''
   let tasks: TaskProcess
 
   beforeEach(() => {
     folder = copyTaskScripts()
     outside = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-built-in-outside-')))
     writeFileSync(join(outside, 'secret.txt'), SECRET)
-    tasks = startTaskProcess({ folder, builtInScripts: STAGES, bytes: memoryBytes(), onLine: () => undefined })
+    install = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-scripts-load-')))
+    stages = stagesIn(install)
+    tasks = startTaskProcess({ folder, builtInScripts: stages, bytes: memoryBytes(), onLine: () => undefined })
   })
 
   afterEach(async () => {
@@ -78,20 +85,21 @@ describe('a task of a built-in script under the permission model', () => {
     expect(await untilNone(folder, 9000)).toEqual([])
     rmSync(folder, { recursive: true, force: true })
     rmSync(outside, { recursive: true, force: true })
+    rmSync(install, { recursive: true, force: true })
   }, 30_000)
 
   it('loads the stage File and ends with a result', async () => {
-    expect(await execute(tasks, await builtInRequest(folder, 'File', 'run', { file: HASH }))).toEqual(fileResult)
+    expect(await execute(tasks, await requestOf(folder, 'run', { file: HASH }, 1, 'File'))).toEqual(fileResult)
   }, 60_000)
 
   it('loads the helper of the stage Result and the packages that it needs', async () => {
-    const outcome = await execute(tasks, await builtInRequest(folder, 'Result', 'run', {}))
+    const outcome = await execute(tasks, await requestOf(folder, 'run', {}, 1, 'Result'))
     expect(outcome).toEqual({ result: expect.objectContaining({ pushed: expect.any(String) as string }) as object })
   }, 60_000)
 
   it('reads the package folder of the built-in folder, and no file outside', async () => {
-    const read = async (path: string) => execute(tasks, await builtInRequest(folder, 'Widget', 'read', { path }))
-    expect(await read(STAGES_PACKAGE)).toEqual({
+    const read = async (path: string) => execute(tasks, await requestOf(folder, 'read', { path }))
+    expect(await read(join(stages, '..', 'package.json'))).toEqual({
       result: { text: expect.stringContaining('wishem-image-pipeline') as string },
     })
     const refused = await read(join(outside, 'secret.txt'))
@@ -100,9 +108,9 @@ describe('a task of a built-in script under the permission model', () => {
   }, 60_000)
 
   it('writes no file into the built-in folder', async () => {
-    const path = join(STAGES, 'written.txt')
+    const path = join(stages, 'written.txt')
     try {
-      const outcome = await execute(tasks, await builtInRequest(folder, 'Widget', 'write', { path }))
+      const outcome = await execute(tasks, await requestOf(folder, 'write', { path }))
       expect(outcome).toEqual({ error: expect.stringContaining('ERR_ACCESS_DENIED') as string })
       expect(existsSync(path)).toBe(false)
     } finally {
@@ -165,7 +173,7 @@ describe('the script host with a built-in scripts folder', () => {
   it('gives the problem of a script of the folder, and runs the script of Wishem', async () => {
     const { host, folder, lines } = await open(true)
     await waitForLines(lines, FILE_PROBLEM, 1)
-    expect(await execute(host.tasks, await builtInRequest(folder, 'File', 'run', { file: HASH }))).toEqual(fileResult)
+    expect(await execute(host.tasks, await requestOf(folder, 'run', { file: HASH }, 1, 'File'))).toEqual(fileResult)
   }, 90_000)
 
   it('keeps the built-in scripts in a new script process and a new task process', async () => {
@@ -178,7 +186,7 @@ describe('the script host with a built-in scripts folder', () => {
     host.update.apply(started, input('update/reload', { version, digest, changed }), context())
     restarted.commit()
     await waitForLines(lines, FILE_PROBLEM, 2)
-    expect(await execute(host.tasks, await builtInRequest(folder, 'File', 'run', { file: HASH }))).toEqual(fileResult)
+    expect(await execute(host.tasks, await requestOf(folder, 'run', { file: HASH }, 1, 'File'))).toEqual(fileResult)
   }, 120_000)
 
   it('keeps the built-in scripts in a scan of the watch, and gives a new problem', async () => {
