@@ -45,7 +45,7 @@ A sidecar with no code file (the state has only `<name>.script.json`) is removed
 
 ### D3: The files that import a code file
 
-If PR 2193 is merged when the apply starts, do not create this module or its test: use `importersOf(part, folder, file)` of `src/tools/helper-files.ts`. Else a new module `agent/src/tools/code-importers.ts` holds `codeImportersOf(texts, file, kind)`. `texts` is `codeTexts(part, role)`: the texts of the folder by their path in the folder. For each code text of the folder except `file` (`isCodePath` of `check/resolve.ts`), it reads each specifier with `importsOf`, keeps the relative ones (`isRelativeSpecifier`), and resolves each with `resolveRelative(specifier, from, kind, lookup)`. `lookup` gives the text of a path of `texts`, else `null`. A file is an importer when one specifier resolves to `file`. It reads no file of the disk, and it does not follow imports further. The result is in code-point order.
+If PR 2193 is merged when the apply starts, do not create this module or its test: use `importersOf(part, folder, file)` of `src/tools/helper-files.ts`. Else a new module `agent/src/tools/code-importers.ts` holds the async `codeImportersOf(texts, file, kind)`. It loads `check/resolve.ts` with a dynamic import at the call, so the import of the module loads no TypeScript (test `does not load typescript in the main thread of the workbench`). `texts` is `codeTexts(part, role)`: the texts of the folder by their path in the folder. For each code text of the folder except `file` (`isCodePath` of `check/resolve.ts`), it reads each specifier with `importsOf`, keeps the relative ones (`isRelativeSpecifier`), and resolves each with `resolveRelative(specifier, from, kind, lookup)`. `lookup` gives the text of a path of `texts`, else `null`. A file is an importer when one specifier resolves to `file`. It reads no file of the disk, and it does not follow imports further. The result is in code-point order.
 
 ### D4: A hand edit before the input
 
@@ -89,7 +89,11 @@ export const removeView: Tool<RemoveCodeArgs>
 // ok value: { ok: true; seq: number; files: string[] }
 
 // src/tools/code-importers.ts
-export const codeImportersOf: (texts: Readonly<Record<string, string>>, file: string, kind: CodeKind) => string[]
+export const codeImportersOf: (
+  texts: Readonly<Record<string, string>>,
+  file: string,
+  kind: CodeKind,
+) => Promise<string[]>
 
 // src/tools/types.ts
 export interface SessionState {
@@ -129,13 +133,16 @@ A removal (MCP `tools/call`):
 
 ## Package Impact
 
-| Package                                  | Published or private | Bump  | Why                                  |
-| ---------------------------------------- | -------------------- | ----- | ------------------------------------ |
-| `@thrashplay/wishem-agent`               | private              | minor | new tools, reply rule, guide, prompt |
-| `@thrashplay/wishem-workbench-app`       | private              | patch | serves the tool server               |
-| `@thrashplay/wishem` (workbench-archive) | private              | patch | ships the agent                      |
+| Package                                  | Published or private | Bump  | Why                                        |
+| ---------------------------------------- | -------------------- | ----- | ------------------------------------------ |
+| `@thrashplay/wishem-agent`               | private              | minor | new tools, reply rule, guide, prompt       |
+| `@thrashplay/wishem-workbench-app`       | private              | patch | serves the tool server                     |
+| `@thrashplay/wishem` (workbench-archive) | private              | patch | ships the agent                            |
+| `@thrashplay/wishem-designer-driver`     | private              | patch | depends on the workbench archive           |
+| `@thrashplay/wishem-docs-check`          | private              | patch | depends on the agent and the workbench app |
+| `@thrashplay/wishem-three-renderers`     | private              | patch | depends on the workbench app               |
 
-Changesets: `2285-01-remove-code-tools.md` (agent minor), `2285-02-reply-try-files.md` (agent patch), `2285-03-try-rule.md` (agent patch), `2285-04-dependents.md` (workbench-app patch, workbench-archive patch).
+Changesets: `2285-01-remove-code-tools.md` (agent minor), `2285-02-reply-try-files.md` (agent patch), `2285-03-try-rule.md` (agent patch), `2285-04-dependents.md` (workbench-app, workbench-archive, designer-driver, docs-check, three-renderers: patch).
 
 The READMEs change in Task 1: `agent/README.md` gets a section "The remove tools" after the section of `editScript` and `editView`, and `docs/architecture/README.md` names `removeScript` and `removeView` with the tools that send one `set-files` input of the wish.
 

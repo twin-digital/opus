@@ -93,7 +93,7 @@ const remove = async (context: ToolContext, tool: string, args: RemoveCodeArgs, 
   if (paths.length === 0) {
     return refusal(`The ${target} has no ${kind.kind} ${name}.`)
   }
-  const importers = codeImportersOf(texts, codeFile, kind.kind)
+  const importers = await codeImportersOf(texts, codeFile, kind.kind)
   if (importers.length > 0) {
     return refusal(`The ${kind.kind} ${name} was not removed, because these files import it: ${importers.join(', ')}.`)
   }
