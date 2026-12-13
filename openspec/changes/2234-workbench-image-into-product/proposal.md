@@ -37,6 +37,6 @@ None.
 ## Impact
 
 - `nodejs/wishem/agent`: `src/tools/image-tool.ts`, `src/tools/change.ts`, `src/tools/reply.ts`, `guide/assets.md`, `guide/script-api.md`, the tool descriptions in `src/mcp.ts`, and their tests.
-- `nodejs/wishem/workbench-app`: one test with the real construct (`src/start.put-image.test.ts` or a new `start.*.test.ts`), and the fixture `tests/fixtures/refs-write`.
-- Draft PR #2252 holds a first version of the `fault` result. Task 2 takes its code and its test. Close #2252 when the PR of this change opens.
+- `nodejs/wishem/workbench-app`: two new tests with the real construct (`src/start.workbench-image.test.ts` and `src/start.held-fault.test.ts`), and the fixture `tests/fixtures/refs-write`.
+- Draft PR #2252 holds a first version of the `fault` result. Task 2 takes its code and its test. Close #2252 when the implementation PR of this change opens, and keep the branch `2234-bug` until that PR is merged.
 - No new package, no new dependency, no change of a container or of a store schema.

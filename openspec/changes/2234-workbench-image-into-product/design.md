@@ -129,16 +129,76 @@ Both puts are idempotent. `submit` and `reply` read the state only.
 | Package                            | Published | Bump  | Why                                                                                                                                                                                                 |
 | ---------------------------------- | --------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@thrashplay/wishem-agent`         | private   | minor | `putImage` for the workbench keeps the bytes in the product (changeset `2234-01`); `fault` in each result of `submit` (`2234-02`); `fault` in the result of `reply` and the guide text (`2234-03`). |
-| `@thrashplay/wishem-workbench-app` | private   | patch | It runs the tool server of the agent, so its agent gets the new results (changeset `2234-04`, the dependent bump). Its new test and fixture change no code of `src/`.                               |
+| `@thrashplay/wishem-workbench-app` | private   | patch | It runs the tool server of the agent, so its agent gets the new results (changeset `2234-04`, the dependent bump). Its new tests and fixture change no code of `src/`.                              |
+
+## The test guide
+
+The steps run the real workbench, its script process, and its tool server with `scripts/call-tools.ts`. Run each command from the root of the worktree, in one shell. Each expected result is the result after the change.
+
+The automated tests of the steps:
+
+- Step 3: test A of `workbench-app/src/start.workbench-image.test.ts` (Task 1).
+- Steps 4 and 5: `workbench-app/src/start.held-fault.test.ts` (Task 2).
+- Step 6: the reply case of `workbench-app/src/start.held-fault.test.ts` (Task 3).
+
+1. Build the dependencies, make a copy of the fixture `refs-write`, and write the calls:
+
+   ```bash
+   node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build --filter '@thrashplay/wishem-workbench-app^...'
+   G=$(mktemp -d); F=nodejs/wishem/workbench-app/tests/fixtures/refs-write
+   cp -r nodejs/wishem/workbench/model "$G/model"; cp -r $F/model/. "$G/model/"
+   cp -r nodejs/wishem/sample-product/model "$G/product"; cp -r $F/product/. "$G/product/"
+   cp -r $F/scripts "$G/scripts"
+   cp -r nodejs/wishem/sample-product/scripts "$G/product-scripts"; cp -r $F/product-scripts/. "$G/product-scripts/"
+   C=c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a; P=fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d
+   Z=sha256-0000000000000000000000000000000000000000000000000000000000000000
+   cat > "$G/calls.json" <<EOF
+   [
+     {"tool":"putImage","arguments":{"target":"workbench","pixels":{"palette":{".":"transparent","a":"#5b6068"},"rows":[".a","a."],"scale":2}}},
+     {"tool":"setField","arguments":{"target":"workbench","component":"$C","field":"$P","value":"\$1.hash"}},
+     {"tool":"setField","arguments":{"target":"workbench","component":"$C","field":"$P","value":"$Z"}},
+     {"tool":"readScript","arguments":{"target":"workbench","name":"Generator"}},
+     {"tool":"writeScript","arguments":{"target":"workbench","name":"Generator","code":"{{\$4.code}}// Step 5.\\n"}},
+     {"tool":"reply","arguments":{"text":"The script Generator is stopped. Press Resume.","changes":[{"target":"workbench","text":"The prompt and the script Generator changed."}],"assumptions":[]}}
+   ]
+   EOF
+   ```
+
+   Result: each command ends with no error.
+
+2. Run the calls:
+
+   ```bash
+   timeout -s INT 90 node nodejs/wishem/workbench-app/scripts/call-tools.ts --model "$G/model" --product "$G/product" \
+     --scripts "$G/scripts" --product-scripts "$G/product-scripts" --no-view-types --port 0 --hub-port 0 \
+     --calls "$G/calls.json" > "$G/run.log" 2>&1; echo $?; cat "$G/run.log"
+   ```
+
+   Result: the log holds a line `ok` for each of the calls 1 to 6 and the line `wishem: the calls are done`. The workbench stays active until the time limit stops it, so the exit code is `124`.
+
+3. Read the result of the call 2 and the files of the product:
+
+   ```bash
+   H=$(grep 'call 1 putImage' "$G/run.log" | grep -o 'sha256-[0-9a-f]\{64\}' | head -1)
+   grep 'call 2 setField' "$G/run.log"; ls "$G/product/.wishem/blobs" | grep "$H"; grep -c "$H" "$G/product/state.json"
+   ```
+
+   Result: the line of the call 2 has no key `fault`. The blobs of the product hold the hash. The count is `1`.
+
+4. `grep 'call 3 setField' "$G/run.log"`. Result: the line holds `fault` with `"script":"Generator"`, a `message` with `the byte index "product-bytes" has no bytes with that hash`, and a `seq` equal to the `seq` of the result.
+
+5. `grep 'call 5 writeScript' "$G/run.log"`. Result: the line holds the `fault` of step 4 with the `seq` of the call 3, and the `seq` of the result is greater.
+
+6. `grep 'call 6 reply' "$G/run.log"`. Result: the line holds `answer` and the `fault` of step 4.
 
 ## Owner decisions
 
-Each decision is open. The plan uses the recommendation.
+The rulings of the plan review decide each one.
 
-- **O1: Done item 2 of #2234.** It says "The removal of an asset does not stop a script that reads the images of other assets". The trace shows that the removal is not the cause. Recommendation: change item 2 to "A pure handler of the workbench writes the hash of a `putImage` for the workbench into a product asset, and the script does not stop." Task 1 also keeps a test of the words of the current item 2, so the item as written is checked too.
-- **O2: A tool of the agent that resumes a script.** Recommendation: not in this change. With D2 and D3 the agent knows of the fault and tells the designer. Open a follow-up only when a trial shows that the designer loses time at Resume.
-- **O3: A hint in the fault text of the store** when the hash is in the other byte index of the construct. Recommendation: not in this change. D1 closes the path of the trial, and a hint needs a new option of the store.
-- **O4: Draft PR #2252.** Recommendation: close it when the PR of this change opens. Task 2 takes its code.
+- **O1: Done items 1 and 2 of #2234.** Decided (ruling 2234-plan R1). The trace shows that the removal of an asset is not the cause. Item 1 of the issue is "The cause is reproduced in a test: `putImage` for the workbench puts an image in the workbench byte index only, and a pure handler of the workbench writes its hash through a ref into a product asset." Item 2 is "A pure handler of the workbench writes the hash of a `putImage` for the workbench into a product asset, and the script does not stop." Task 1 keeps test B, which checks the old item 2.
+- **O2: A tool of the agent that resumes a script.** Decided (ruling 2234-plan R2): not in this change. With D2 and D3 the agent names the fault and the button Resume.
+- **O3: A hint in the fault text of the store** when the hash is in the other byte index of the construct. Decided (ruling 2234-plan R3): not in this change. D1 closes the path of the trial, and a hint needs a new option of the store.
+- **O4: Draft PR #2252.** Decided (ruling 2234-plan R4): close it when the implementation PR of #2234 opens, and keep the branch `2234-bug` until that PR is merged. Task 2 takes its code.
 
 ## Risks / Trade-offs
 
