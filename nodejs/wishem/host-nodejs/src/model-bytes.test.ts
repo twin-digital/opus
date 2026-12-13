@@ -110,9 +110,9 @@ describe('readModelBytes', () => {
     expect(result.restores).toEqual([])
   })
 
-  it('gives two values with one hash the same file', async () => {
-    await put('assets/ring.png', RING)
-    await put('assets/ring-copy.png', RING)
+  it('gives each of two values with one hash its own file', async () => {
+    await put('assets/a.png', RING)
+    await put('assets/b.png', RING)
 
     const result = await readModelBytes(
       folder,
@@ -122,7 +122,10 @@ describe('readModelBytes', () => {
       ]),
     )
 
-    expect([...result.files]).toEqual([['assets/ring-copy.png', RING_HASH]])
+    expect([...result.files]).toEqual([
+      ['assets/a.png', RING_HASH],
+      ['assets/b.png', RING_HASH],
+    ])
     expect(Object.keys(result.entries)).toEqual([RING_HASH])
     expect(result.problems).toEqual([])
   })
@@ -213,7 +216,7 @@ describe('readModelBytes', () => {
     expect(result.entries).toEqual({ [RING_HASH]: describeBytes(RING) })
   })
 
-  it('uses the file of an entry of another value for a missing file of the map', async () => {
+  it('restores a missing file of the map and claims no file of the entry of another value', async () => {
     await put('assets/ring-b.png', RING)
     await writeMap([mapEntry(A1, 'assets/ring-a.png'), mapEntry(A2, 'assets/ring-b.png')])
 
@@ -226,8 +229,36 @@ describe('readModelBytes', () => {
     )
 
     expect([...result.files]).toEqual([['assets/ring-b.png', RING_HASH]])
-    expect(result.restores).toEqual([])
+    expect(result.restores).toEqual([mapEntry(A1, 'assets/ring-a.png')])
+    expect(result.map.map((entry) => entry.path)).toEqual(['assets/ring-a.png', 'assets/ring-b.png'])
     expect(result.problems).toEqual([])
+  })
+
+  it('gives the path of an unnamed file of the hash for a missing file of the map', async () => {
+    await put('assets/moved.png', RING)
+    await writeMap([mapEntry(A1, 'assets/ring.png')])
+
+    const result = await readModelBytes(folder, modelOf([[A1, RING_HASH]]))
+
+    expect(result.map).toEqual([mapEntry(A1, 'assets/moved.png')])
+    expect(result.restores).toEqual([])
+  })
+
+  it('gives an unnamed file to the missing entry before a value with no entry', async () => {
+    await put('assets/other.png', RING)
+    await writeMap([mapEntry(A2, 'assets/ring.png')])
+
+    const result = await readModelBytes(
+      folder,
+      modelOf([
+        [A1, RING_HASH],
+        [A2, RING_HASH],
+      ]),
+    )
+
+    expect(result.map).toEqual([mapEntry(A2, 'assets/other.png')])
+    expect([...result.files]).toEqual([['assets/other.png', RING_HASH]])
+    expect(result.restores).toEqual([])
   })
 
   it('gives a problem for a missing file of the map whose bytes are nowhere', async () => {
