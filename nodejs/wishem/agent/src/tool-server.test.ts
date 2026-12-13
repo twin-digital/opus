@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Socket } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -299,6 +300,38 @@ describe('readScript through a session', () => {
       await connection.close()
     }
   }, 60_000)
+})
+
+describe('readProjectFile through a session', () => {
+  it('reads a project file through a session', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wishem-project-'))
+    try {
+      await writeFile(join(root, 'a.json'), '{"a": 1}\n')
+      await fixture.stop()
+      fixture = await startFixture({ project: { root, hidden: [] } })
+      const connection = await connect(fixture.server.openSession(newWishId()))
+      try {
+        const result = await connection.client.callTool({ name: 'readProjectFile', arguments: { path: 'a.json' } })
+        expect(result.isError).not.toBe(true)
+        expect(result.structuredContent).toMatchObject({ path: 'a.json', text: '{"a": 1}\n' })
+      } finally {
+        await connection.close()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('gives an error with no project folder', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const result = await connection.client.callTool({ name: 'readProjectFile', arguments: { path: 'a.json' } })
+      expect(result.isError).toBe(true)
+      expect(result.content).toEqual([{ type: 'text', text: 'The workbench has no project folder.' }])
+    } finally {
+      await connection.close()
+    }
+  })
 })
 
 describe('the tool guide through the transport', () => {

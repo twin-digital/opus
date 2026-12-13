@@ -63,7 +63,7 @@ Both tools are registered in `mcp.ts` with `readOnly: true`, after `readGame` an
 
 ### D4: The guide and the prompt
 
-The system prompt (`agent/prompt/system.md`) gets two lines in "Your tools", after `readGame`. The sentence at line 51 ("Each tool except `guide`, ... needs the argument `target`") also names `listProjectFiles` and `readProjectFile`, because neither tool has `target`. The prompt also gets one rule: "When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file." The topic `workbench-and-product` gets the section `## The files of the project` with the two tools, the rule, that the tools write nothing, the refusals, and that the model is read with `query`, not from its files. The topic also says which tool reads which file: a script with `readScript`, a view with `readView`, a helper file with `readHelper` (#2147), and a data file of the project with `readProjectFile`. `readProjectFile` is not the tool for code of the model.
+The system prompt (`agent/prompt/system.md`) gets two lines in "Your tools", after `readGame`. The sentence at line 51 ("Each tool except `guide`, ... needs the argument `target`") also names `listProjectFiles` and `readProjectFile`, because neither tool has `target`. The prompt also gets one rule: "When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file." The topic `workbench-and-product` gets the section `## The files of the project` with the two tools, the rule, that the tools write nothing, the refusals, and that the model is read with `query`, not from its files. The topic also says which tool reads which file: a script with `readScript`, a view with `readView`, and a data file of the project with `readProjectFile`. The change of #2147 adds `readHelper` to this list. `readProjectFile` is not the tool for code of the model.
 
 ## Interfaces
 
@@ -160,7 +160,7 @@ Both tools are idempotent and write nothing.
 | `@thrashplay/wishem-agent`         | private   | minor | New tools `listProjectFiles` and `readProjectFile`, the option `project`, the guide and the prompt text. |
 | `@thrashplay/wishem-workbench-app` | private   | minor | `start.ts` gives the option `project` to the tool server.                                                |
 
-The documents of the change: `agent/README.md`, `workbench-app/README.md`, `docs/architecture/README.md`, and `docs/designer-guide.md`. The change adds no container, so `render.mjs` needs no new element.
+The documents of the change: `agent/README.md`, `workbench-app/README.md`, `docs/architecture/README.md`, and `docs/designer-guide.md`. `render.mjs` has the store `Project files`, with an arrow from the workbench process in the container diagram and from the tool server in the component diagram of the workbench process.
 
 ## Rules of the tests
 
@@ -186,7 +186,7 @@ Before step 2, build the packages that the tool server tests start as processes:
 
 - [A secret file with a name that is not in the list] → The tool reads it. The list has the common names, and the person keeps secrets in the secret store of the workbench, which the tool refuses.
 - [The ignore rules of git have more sources (`.git/info/exclude`, the global file)] → The tools use only the `.gitignore` files of the project and the always-hidden folders. A file that only the global rules ignore can be read.
-- [#2147 (PR 2193) changes the same lines of `mcp.ts`, `schemas.ts`, `system.md`, the READMEs, and the tool list test] → PR 2193 merges first. The apply of #2235 starts from `main` after PR 2193 merges, and keeps both sets of tools.
+- [#2147 (PR 2193) changes the same lines of `mcp.ts`, `schemas.ts`, `system.md`, the READMEs, and the tool list test] → #2235 can merge before PR 2193. The branch that merges second keeps both sets of tools in `mcp.ts`, `schemas.ts`, `system.md`, the READMEs, and the tool list test.
 
 ## Migration Plan
 
