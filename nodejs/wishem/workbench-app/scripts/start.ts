@@ -88,6 +88,7 @@ import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
 import { secretsPlugin } from './secret-routes.ts'
+import { pictureVersionsPlugin } from './picture-versions-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { wishTimesWriter } from './wish-times.ts'
@@ -1475,6 +1476,15 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
+          pictureVersionsPlugin(
+            (store) =>
+              store === 'store' ? construct.bytes.store
+              : product === undefined ? undefined
+              : construct.bytes.product,
+            {
+              pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+            },
+          ),
           ...(sessionState.log === undefined ?
             []
           : [

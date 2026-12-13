@@ -309,6 +309,14 @@ The page server answers three routes. No route gives a value.
 - No answer and no line of the terminal holds a value, a part of a body, or the message of the JSON parser.
 - Code that runs in the page, also a project view or a product view, has the origin of the page. It can read the file and the names, and replace or remove a secret. It cannot read a value.
 
+### The route of the picture versions
+
+The plugin in `scripts/picture-versions-routes.ts` answers `GET /@wishem/picture-versions?store=<product|store>&asset=<id>&component=<id>&field=<id>` at the page address. The answer is `200 { "versions": [...] }`: the result of `versions` of `Construct.bytes` of that store, newest first. `store` is the store of the workbench, and `product` is the store of the product.
+
+- The route accepts only the `Host` of the page. An `Origin`, when present, must be the exact origin of the page. Else the answer is `403`.
+- An error gives `{ "error": "<fixed text>" }`: `400` (a missing argument, or an unknown store), `403`, `404` (the store has no byte storage), `405` with `Allow: GET`, and `500` (the read of the versions fails).
+- Each answer has `Cache-Control: no-store`.
+
 ### The route of shown errors and the observer
 
 When the start has a session log (the option `sessions`), the page server also answers one route. With no session log, the route does not exist and the answer is `404`.
