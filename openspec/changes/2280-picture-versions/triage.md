@@ -12,3 +12,5 @@ T2-M3 | M | guide says size but result has width and height | deferred | follow-
 T2-M4 | M | spec omits the refusal of the current hash | deferred | follow-up in the Minor log
 T2-M5 | M | no committed test over the real StoredBytes | deferred | follow-up in the Minor log
 T2-M6 | M | CLAUDE.md does not name the two new tools | deferred | follow-up in the Minor log
+T3-M1 | M | spec says unknown argument, code checks unknown store | deferred | follow-up in the Minor log, fix spec before archive
+T3-M2 | M | no test covers the route wiring in start.ts | deferred | follow-up in the Minor log

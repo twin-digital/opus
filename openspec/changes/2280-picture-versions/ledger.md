@@ -19,3 +19,4 @@
 - Task 1: done. Commits 5ff5acbe0, fix 0d430260e. Review T1-review (1 I fixed, 5 M), re-review clean. `PictureHistory` also has `close()`; the writer attaches the port `<storeId>-picture-history`. Open (T1-M1): an earlier sound on an `audio/*` field is refused after a restart.
 - Draft PR 2329.
 - Task 2: done. Commit 2a30edccd. Review T2-review (6 M, no fix). The committed test uses a stand-in for `versions` (no dependency of `agent` on `host-nodejs`, not "a real byte storage" of step 2.1).
+- Task 3: done. Commit 0d4e4c6d4. Review T3-review (2 M, no fix). Before the archive: the spec sentence "missing or unknown argument" is wider than the code (T3-M1). `workbench-app` test ran in 12 parts with coverage off.
