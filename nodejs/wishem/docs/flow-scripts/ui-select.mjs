@@ -344,6 +344,7 @@ export const selectUi = (packages, files, root, map = UI_MAP) => {
     const entries = map.filter((entry) => entry.sources.some((source) => matches(source, file)))
     if (entries.length > 0) {
       for (const entry of entries) add(entry.package, entry.specs)
+      if (hasUi && !specLevel) add(owner.name, 'all')
     } else if (hasUi) {
       add(owner.name, 'all')
     }
