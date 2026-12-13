@@ -53,13 +53,13 @@ describe('createClaudeStream: turns and totals', () => {
   it('gives a turn step for each assistant line of real-success.ndjson, and the usage of the result line', () => {
     const { steps } = play(fixture('real-success'))
     expect(steps.filter((step) => step.type === 'turn')).toEqual([
-      { type: 'turn', id: 'msg_fake01', outputTokens: 24 },
-      { type: 'turn', id: 'msg_fake01', outputTokens: 24 },
-      { type: 'turn', id: 'msg_fake02', outputTokens: 8 },
-      { type: 'turn', id: 'msg_fake02', outputTokens: 8 },
-      { type: 'turn', id: 'msg_fake03', outputTokens: 8 },
-      { type: 'turn', id: 'msg_fake03', outputTokens: 8 },
-      { type: 'turn', id: 'msg_fake04', outputTokens: 242 },
+      { type: 'turn', id: 'msg_fake01', outputTokens: 24, inputTokens: 10484, tools: ['guide'] },
+      { type: 'turn', id: 'msg_fake01', outputTokens: 24, inputTokens: 10484, tools: ['query'] },
+      { type: 'turn', id: 'msg_fake02', outputTokens: 8, inputTokens: 11270 },
+      { type: 'turn', id: 'msg_fake02', outputTokens: 8, inputTokens: 11270, tools: ['guide'] },
+      { type: 'turn', id: 'msg_fake03', outputTokens: 8, inputTokens: 14985 },
+      { type: 'turn', id: 'msg_fake03', outputTokens: 8, inputTokens: 14985, tools: ['addEntity'] },
+      { type: 'turn', id: 'msg_fake04', outputTokens: 242, inputTokens: 15375 },
     ])
     expect(steps.filter((step) => step.type === 'usage')).toEqual([
       { type: 'usage', apiMs: 9420, turns: 5, outputTokens: 734 },
@@ -71,11 +71,31 @@ describe('createClaudeStream: turns and totals', () => {
     expect(steps).toEqual([
       { type: 'turn', id: 'msg_1' },
       { type: 'turn', id: 'msg_1', outputTokens: 120 },
-      { type: 'turn', id: 'msg_2' },
+      { type: 'turn', id: 'msg_2', tools: ['readScript'] },
       { type: 'tool', name: 'readScript' },
       { type: 'usage', apiMs: 301200, turns: 31, outputTokens: 48210 },
     ])
     expect(outcome).toEqual({ ok: true, reply: 'Done.' })
+  })
+
+  it('gives the input tokens and the tools of a line, and no input tokens for a line with no usage', () => {
+    const { steps } = play(fixture('turn-tokens'))
+    expect(steps).toEqual([
+      { type: 'turn', id: 'msg_3', outputTokens: 60, inputTokens: 19204, tools: ['readScript', 'readView'] },
+      { type: 'tool', name: 'readScript' },
+      { type: 'tool', name: 'readView' },
+      { type: 'turn', id: 'msg_4' },
+      { type: 'usage', apiMs: 900, turns: 2, outputTokens: 70 },
+    ])
+  })
+
+  it('counts a missing part of the input tokens as 0', () => {
+    const line = (usage: Record<string, unknown>) =>
+      JSON.stringify({ type: 'assistant', message: { id: 'm', content: [], usage } })
+    expect(play([INIT, line({ cache_read_input_tokens: 7 })]).steps).toEqual([
+      { type: 'turn', id: 'm', inputTokens: 7 },
+    ])
+    expect(play([INIT, line({ output_tokens: 3 })]).steps).toEqual([{ type: 'turn', id: 'm', outputTokens: 3 }])
   })
 
   it('leaves out a value of the result line that is not a whole number of 0 or more', () => {

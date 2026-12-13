@@ -9,6 +9,8 @@ export interface TurnTime {
   id: string
   atMs: number
   outputTokens?: number
+  inputTokens?: number
+  tools?: string[]
 }
 
 /**
@@ -20,6 +22,7 @@ export interface CallTime {
   ms: number
   checkMs: number
   ok: boolean
+  codeBytes?: number
 }
 
 /**
@@ -72,13 +75,14 @@ export const wishTimes = (input: {
     wish,
     startedAt,
     totals,
-    turns: turns.map((turn) => ({ ...turn })),
+    turns: turns.map((turn) => ({ ...turn, ...(turn.tools === undefined ? {} : { tools: [...turn.tools] }) })),
     calls: calls.rows.map((row) => ({
       tool: row.tool,
       startMs: Math.max(0, Math.round(row.start - t0)),
       ms: Math.round(row.ms),
       checkMs: Math.round(row.checkMs),
       ok: row.ok,
+      ...(row.codeBytes === undefined ? {} : { codeBytes: row.codeBytes }),
     })),
     droppedCalls: calls.dropped,
   }

@@ -136,7 +136,7 @@ The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish 
 
 ### The time record
 
-For each wish that reaches the adapter, the subsystem makes one time record (`WishTimes`, `runner/times.ts`). It keeps `startedAt` and `performance.now()` before `adapter.run`. It adds one turn row (`{ id, atMs, outputTokens? }`) at the first `turn` event of an ID (at most 2000 rows), sets its `outputTokens` from each later event of the ID that gives them, and keeps the last `usage` event. After the adapter returns, for a `done`, `stopped`, or `failed` end, and before the session closes, `wishTimes()` makes the record from these and from `session.calls()`. A wish that fails before the adapter, or that a stop ends before the adapter starts, has no record.
+For each wish that reaches the adapter, the subsystem makes one time record (`WishTimes`, `runner/times.ts`). It keeps `startedAt` and `performance.now()` before `adapter.run`. It adds one turn row (`{ id, atMs, outputTokens?, inputTokens?, tools? }`) at the first `turn` event of an ID (at most 2000 rows), sets its `outputTokens` and `inputTokens` from each later event of the ID that gives them, appends the `tools` of each later event of the ID, and keeps the last `usage` event. `inputTokens` is the sum of the input, cache creation, and cache read tokens of the line. `tools` are the names of the tools that the line calls, with no prefix. A call row (`{ tool, startMs, ms, checkMs, ok, codeBytes? }`) has `codeBytes`, the UTF-8 byte length of the code, when the call succeeded and its result has a string `code`. The record stays version 1. After the adapter returns, for a `done`, `stopped`, or `failed` end, and before the session closes, `wishTimes()` makes the record from these and from `session.calls()`. A wish that fails before the adapter, or that a stop ends before the adapter starts, has no record.
 
 The end report carries the totals as `times` (`WishTimeTotals`). A report of a running wish has no `times`. The totals are whole numbers in ms, except the counts:
 
@@ -776,6 +776,15 @@ For example, a wish writes a view only for a try and then calls `removeView`. Th
 A call on a closed session gives `The wish session is closed.` and keeps no answer.
 
 `WishSession.answer()` gives the answer of the last successful call. It gives `undefined` when the session has no answer, when the wish made a change after the call, or when the live inputs of the wish no longer pass the check (for example after a rewind that removes a tagged change). A later call replaces the answer. The answer of a session does not depend on the answer of another session.
+
+## The large fixture game
+
+The subpath `@thrashplay/wishem-agent/fixtures/large-game` exports a fixture game for bench cases and tests. It has 20 component types (`LARGE_GAME_NAMES`), 20 scripts and 20 views of 140 to 160 lines each with a sidecar each, the helpers `product/scripts/math.ts` and `product/views/format.ts` that each script and each view imports, and the input map `product/views/Hero.input.json`. Two builds give equal files.
+
+- `largeGameFiles()` and `largeGameDefinitions()` give the files and the definitions.
+- `writeLargeGame(folder)` writes the files and the generated type file of each script.
+- `largeGameCalls()` gives the 41 calls of the wish `LARGE_GAME_WISH`: 20 `readScript`, 20 `readView`, and one `writeScript` of `Trap` with `largeGameAnswer()`.
+- `largeGameHandSave(k)` gives the script `Trap` with `damage` `1000 + k` in `time/advance`.
 
 ## Use in the workbench
 

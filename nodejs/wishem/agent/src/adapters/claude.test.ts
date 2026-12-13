@@ -395,7 +395,7 @@ describe('createClaudeAdapter: the command', () => {
       expect(run.events).toEqual([
         { type: 'turn', id: 'msg_1' },
         { type: 'turn', id: 'msg_1', outputTokens: 120 },
-        { type: 'turn', id: 'msg_2' },
+        { type: 'turn', id: 'msg_2', tools: ['readScript'] },
         { type: 'tool', name: 'readScript' },
         { type: 'usage', apiMs: 301200, turns: 31, outputTokens: 48210 },
       ])

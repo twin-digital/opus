@@ -69,6 +69,47 @@ describe('the rows of the calls of a session', () => {
     }
   }, 60_000)
 
+  it('gives 15 code bytes for a read of the code with a two-byte character', async () => {
+    const scripts = wishemPath('sample-product/scripts')
+    const sidecar = await readFile(join(scripts, 'Count.script.json'), 'utf8')
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      folders: { product: { scripts } },
+      code: { 'product-code': { 'scripts/Count.ts': "const a = 'é'\n", 'scripts/Count.script.json': sidecar } },
+    })
+    const session = fixture.server.openSession(newWishId())
+    const connection = await connect(session)
+    try {
+      await connection.client.callTool({ name: 'readScript', arguments: { target: 'product', name: 'Count' } })
+      expect(session.calls().rows[0]?.codeBytes).toBe(Buffer.byteLength("const a = 'é'\n", 'utf8'))
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
+
+  it('gives no code bytes for a refused read and for a write', async () => {
+    const { code, server } = await start()
+    const session = server.openSession(newWishId())
+    const connection = await connect(session)
+    try {
+      await connection.client.callTool({ name: 'readScript', arguments: { target: 'product', name: 'Nope' } })
+      const wrote = await connection.client.callTool({
+        name: 'writeScript',
+        arguments: { target: 'product', name: 'Count', code: code.replace('count + 1', 'count + 2') },
+      })
+      expect(wrote.isError).not.toBe(true)
+      const { rows } = session.calls()
+      expect(rows.map((row) => [row.tool, row.ok])).toEqual([
+        ['readScript', false],
+        ['writeScript', true],
+      ])
+      expect(rows[0]).not.toHaveProperty('codeBytes')
+      expect(rows[1]).not.toHaveProperty('codeBytes')
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
+
   it('gives an error row with the check time for a write that the check refuses', async () => {
     const { server } = await start()
     const session = server.openSession(newWishId())
