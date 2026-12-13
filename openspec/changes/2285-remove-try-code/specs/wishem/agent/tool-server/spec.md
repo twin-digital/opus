@@ -24,11 +24,30 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 - **WHEN** a client starts with the `initialize` request of the revision 2025-06-18, with the token of an open wish session, and then calls `guide`
 - **THEN** the tool server gives the result of `initialize` and the result of `guide`
 
+### Requirement: The tool reply checks the targets against the changes of the wish
+
+The check SHALL use the live inputs whose source is the wish, except try inputs. A change with a target on which the wish made no change SHALL give the error `The reply tags a change "<tag>", but the wish made no change of the target <target>.` A target on which the wish made a change and that no change of the answer names SHALL give the error `The wish changed the target <target>, but the reply tags no change "<tag>".` The tag of `product` is `game`, and the tag of `workbench` is `workbench`.
+
+#### Scenario: A tag with no change
+
+- **WHEN** a wish changed only the product, and the agent calls `reply` with a change of the target `workbench`
+- **THEN** the result is the error `The reply tags a change "workbench", but the wish made no change of the target workbench.`, and the session keeps no answer
+
+#### Scenario: A change with no tag
+
+- **WHEN** a wish wrote a script of the workbench and set a field of the product, and the agent calls `reply` with one change of the target `product`
+- **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`
+
+#### Scenario: A wish with no change
+
+- **WHEN** a wish made no change, and the agent calls `reply` with no change
+- **THEN** the result is not an error
+
 ## ADDED Requirements
 
 ### Requirement: A script or a view that the wish added and removed is no change of its target
 
-For the check of the targets of the tool `reply`, an input of a code part of the wish SHALL count as no change of its target when each path that it sets is a try path. A try path is a path that the code part did not have before an accepted input of the same wish session set it, and that the last live input of the wish that sets it sets to `null`.
+For the check of the targets of the tool `reply`, an input of a code part of the wish SHALL count as no change of its target when each path that it sets is a try path. Such an input is a try input. A try path is a path that the code part did not have before the first accepted input of the wish session that set it, and that the last live input of the wish that sets it sets to `null`.
 
 #### Scenario: A try view of the workbench
 
@@ -38,4 +57,9 @@ For the check of the targets of the tool `reply`, an input of a code part of the
 #### Scenario: The removal of a view that was there before the wish
 
 - **WHEN** the workbench has the view `Old` before the wish, a wish removes it with `removeView` and changes nothing else, and the agent calls `reply` with no change
+- **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`
+
+#### Scenario: A view that was there before the wish is removed two times
+
+- **WHEN** the workbench has the view `Old` before the wish, the wish removes `Old`, writes `Old` again, and removes it again, and the agent calls `reply` with no change
 - **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`

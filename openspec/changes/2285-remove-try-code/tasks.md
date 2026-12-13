@@ -7,6 +7,7 @@ Read: design.md "Context", D2, D3, D4, D6, "Interfaces", "Examples", "Failure Mo
 Files: `nodejs/wishem/agent/src/tools/remove-code.ts` (new), `nodejs/wishem/agent/src/tools/remove-code.test.ts` (new), `nodejs/wishem/agent/src/tools/code-importers.ts` (new), `nodejs/wishem/agent/src/tools/code-importers.test.ts` (new), `nodejs/wishem/agent/src/tools/schemas.ts`, `nodejs/wishem/agent/src/mcp.ts`, `nodejs/wishem/agent/src/tool-server.test.ts`, `nodejs/wishem/agent/README.md`, `nodejs/wishem/docs/architecture/README.md`, `.changeset/2285-01-remove-code-tools.md`, `.changeset/2285-04-dependents.md`
 Interfaces: produces `removeScriptSchema`, `removeViewSchema`, `RemoveCodeArgs`, `codeImportersOf`, and the tools `removeScript` and `removeView`
 
+- [ ] 1.0 Check PR 2193 (#2147). If it is merged, rebase on `main`, use `importersOf` of `helper-files.ts` and `readOnlyRefusal` and `noCodePartRefusal` of `code-refusals.ts` (`done = 'removed'`), do not create `code-importers.ts` or `code-importers.test.ts` (skip 1.1, and step 1 of the test guide runs only `remove-code.test.ts`), and make the helper refusal of D2 step 5 agree with the helper refusal of `write-code.ts` if that text changed. Else follow D2 and D3
 - [ ] 1.1 Write `code-importers.test.ts` (a static import, an `export from`, a `.js` path to a `.ts` file, a dynamic import, a file that imports nothing, the order of the result); show the failing run, then implement `codeImportersOf` (D3) and verify the tests pass
 - [ ] 1.2 Write `remove-code.test.ts` with each scenario of the requirement except "The change list shows a removal" and "Undo of the wish" (those need the agent subsystem and are in 1.3), plus a sidecar with no code file and a closed session; show the failing run
 - [ ] 1.3 Add to `remove-code.test.ts` the scenarios "The change list shows a removal" and "Undo of the wish" with `startAgentFixture` and `createScriptedAdapter`; show the failing run
@@ -19,10 +20,10 @@ Interfaces: produces `removeScriptSchema`, `removeViewSchema`, `RemoveCodeArgs`,
 Read: design.md "Context", D5, "Interfaces", "Rules of the tests", "The test guide"; spec `wishem/agent/tool-server` requirement "A script or a view that the wish added and removed is no change of its target"; spec `wishem/agent/tool-server` requirement "The tool reply checks the targets against the changes of the wish"; spec `wishem/agent/tool-server` requirement "A change after the reply removes the answer"
 
 Files: `nodejs/wishem/agent/src/tools/types.ts`, `nodejs/wishem/agent/src/tools/change.ts`, `nodejs/wishem/agent/src/tools/reply.ts`, `nodejs/wishem/agent/src/tools/reply.test.ts`, `nodejs/wishem/agent/src/sessions.ts`, `nodejs/wishem/agent/src/sessions.test.ts`, `nodejs/wishem/agent/src/tools/remove-code.wish.test.ts` (new), `nodejs/wishem/agent/README.md`, `.changeset/2285-02-reply-try-files.md`
-Interfaces: consumes `removeView` and `removeScript` (Task 1); produces `SessionState.added` and the `added` member of `AnswerContext`
+Interfaces: consumes `removeView` and `removeScript` (Task 1); produces `SessionState.touched`, `SessionState.added`, and the `added` member of `AnswerContext`
 
-- [ ] 2.1 Write the tests of the two scenarios of the new requirement in `reply.test.ts`, and a test in `sessions.test.ts` that the kept answer of a wish with a try view of the workbench and one change of the target `product` stays; show the failing run
-- [ ] 2.2 Implement D5 (`added` in the session state, the paths in `submit`, the try paths in `answerProblem`, `state.added` in `sessions.ts`); verify the tests of 2.1 and the existing tests of `reply.test.ts`, `sessions.test.ts`, and `change.test.ts` pass with no change of their expectations
+- [ ] 2.1 Write the tests of the three scenarios of the new requirement in `reply.test.ts`, and a test in `sessions.test.ts` that the kept answer of a wish with a try view of the workbench and one change of the target `product` stays; show the failing run
+- [ ] 2.2 Implement D5 (`touched` and `added` in the session state, the paths in `submit`, the try paths in `answerProblem`, `state.added` in `sessions.ts`); verify the tests of 2.1 and the existing tests of `reply.test.ts`, `sessions.test.ts`, and `change.test.ts` pass with no change of their expectations
 - [ ] 2.3 Write `remove-code.wish.test.ts`, the fixture test of a repair wish of "Rules of the tests"; show the failing run on the code before 2.2 (or with `added` not set), then verify that it passes, 5 runs (3 plain, 2 under load)
 - [ ] 2.4 Add the try-path rule to the section of the tool `reply` in `agent/README.md`, add the changeset `2285-02-reply-try-files.md` (agent patch), and verify steps 3 and 4 of the test guide pass
 
@@ -40,4 +41,5 @@ Interfaces: consumes the tool names `removeScript` and `removeView` (Task 1)
 ## Workflow follow-up
 
 - The lead adds one line for the rulings R1 and R2 to the review issue of the milestone [WSH] Design trial fixes.
+- If this change merges before PR 2193, the lead agent tells the apply of #2147 to keep one of `codeImportersOf` and `importersOf`, for both tools.
 - Archive the change after the review, and verify the archived specs.
