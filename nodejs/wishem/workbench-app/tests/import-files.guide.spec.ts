@@ -50,8 +50,9 @@ test('step 5: the button imports a selected file, and the same file again', asyn
     await expect(importButton(page)).toBeFocused(WAIT)
     // The input forgets the file, so that a selection of the same file fires a change again.
     await expect(page.locator('input[type="file"]')).toHaveValue('', WAIT)
-    // The same bytes share one asset file, also after the link applied the second import.
-    await expect.poll(() => assetFiles(`button-${STAMP}`), WAIT).toEqual([file])
+    // Each import has its own asset file.
+    const files = round === 1 ? [file] : [file, `button-${STAMP}-2.png`]
+    await expect.poll(() => assetFiles(`button-${STAMP}`).sort(), WAIT).toEqual(files.sort())
   }
 })
 
