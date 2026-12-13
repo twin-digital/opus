@@ -17,3 +17,4 @@
 ## Tasks
 
 - Task 1: done. Commits 5ff5acbe0, fix 0d430260e. Review T1-review (1 I fixed, 5 M), re-review clean. `PictureHistory` also has `close()`; the writer attaches the port `<storeId>-picture-history`. Open (T1-M1): an earlier sound on an `audio/*` field is refused after a restart.
+- Draft PR 2329.
