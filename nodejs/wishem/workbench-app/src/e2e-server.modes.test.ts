@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import { agentInputs, newWishId, type AgentPart } from '@thrashplay/wishem-agent'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
+import { FILE_TYPE, RESULT_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { buildInputs, type BuildPart } from '@thrashplay/wishem-product-build/part'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { endServer, FOLDER_LINE, runEach } from '../tests/server-cleanup.js'
@@ -396,7 +397,10 @@ describe('e2e-server --tasks-fixture', () => {
 
   it('copies the fixture of the milestone and the product of tasks-status', { timeout: 50_000 }, async () => {
     const lines = await startAndStop(['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder])
+    // The start adds the stage types of Wishem to the model.
     expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual([
+      `${RESULT_TYPE}.json`,
+      `${FILE_TYPE}.json`,
       'generator.json',
       'trim.json',
     ])
