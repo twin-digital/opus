@@ -570,6 +570,8 @@ A field is `{ label, type, accept?, requires? }`. `type` is one of the ten field
 
 Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
 
+While the part `update` holds a fault, an accepted result also holds `fault`. The keys of `fault` are `script`, `event`, `entity`, `component`, `message`, and `seq`. `seq` is the input that caused the fault, so it can be earlier than the `seq` of the result. A fault with no entity or no component holds the empty string there. The rule applies to each tool that sends one input, for example `writeScript` and `writeView`.
+
 A refused change is an error result. Its text is `The store refused the change.` and one line for each problem: `- <message> (at <path>)`. `structuredContent` is `{ "ok": false, "reason": "invalid", "problems": [...] }`. The store refuses a change that makes the model not correct, for example `removeComponentType` of a type that a component has, or `addField` of a `bytes` field with no `accept`. A refused change is not in the record.
 
 Other error results:
