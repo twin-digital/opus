@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { PALETTE, png } from './test-world.js'
+import { sentenceFor } from './trial-requests.js'
 import { cli, makeWorld, OTHER, startRun, START_P, useTrialWorlds } from './trial-world.js'
 
 useTrialWorlds()
@@ -73,6 +74,17 @@ describe('start', () => {
     const result = await startRun(world)
     expect(result.code).toBe(1)
     expect(result.err).toContain('is not empty')
+  })
+
+  it('starts in a run folder that holds only run.json and dispatch.md', async () => {
+    const world = makeWorld()
+    mkdirSync(world.run)
+    writeFileSync(join(world.run, 'run.json'), '{}')
+    writeFileSync(join(world.run, 'dispatch.md'), 'x')
+    const result = await startRun(world)
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('Request 1, try 1 of 3.')
+    expect(readFileSync(join(world.run, 'dispatch.md'), 'utf8')).toBe('x')
   })
 
   it('refuses a request without a reference folder', async () => {
@@ -273,6 +285,20 @@ describe('status', () => {
     expect(result.out).toBe('Request 1, try 1 of 3.\nMinutes left: 140. Wishes left: 38.\n')
   })
 
+  it('counts one wish when the driver logged several replies for it', async () => {
+    const world = makeWorld()
+    const clock = { now: () => 1_000_000, sleep: () => Promise.resolve() }
+    await startRun(world, { clock })
+    mkdirSync(join(world.project, '.wishem', 'driver'), { recursive: true })
+    const line = (wishAt: string) => JSON.stringify({ wishAt, text: 't' })
+    writeFileSync(
+      join(world.project, '.wishem', 'driver', 'wishes.jsonl'),
+      [line('a'), line('a'), line('a'), line('b'), line('b')].join('\n') + '\n',
+    )
+    const result = await cli(['status', world.run], { clock })
+    expect(result.out).toBe('Request 1, try 1 of 3.\nMinutes left: 150. Wishes left: 38.\n')
+  })
+
   it('refuses a folder that is not a run', async () => {
     const world = makeWorld()
     const result = await cli(['status', world.root])
@@ -396,5 +422,64 @@ describe('done and the state of the driver', () => {
     expect(result.out).toContain('cannot be read (state: no open session)')
     expect(existsSync(join(world.run, 'tries.jsonl'))).toBe(false)
     expect((await cli(['status', world.run])).out).toContain('try 1 of 3')
+  })
+})
+
+describe('sentenceFor', () => {
+  const file = {
+    sha: '',
+    limits: { minutes: 1, wishes: 1 },
+    requests: [],
+    sentences: { default: 'DEFAULT', damage: 'DAMAGE' },
+  }
+  const request = {
+    id: 'r',
+    text: '',
+    references: '',
+    rules: [],
+    sentences: { 'k-gone': 'GONE.', 'k-outline': 'OUTLINE.' },
+  }
+
+  it('gives only the sentences of the keys that apply', () => {
+    expect(sentenceFor(request, file, ['k-gone'], false)).toBe('GONE.')
+    expect(sentenceFor(request, file, ['k-outline'], false)).toBe('OUTLINE.')
+    expect(sentenceFor(request, file, ['k-gone', 'k-outline'], false)).toBe('GONE. OUTLINE.')
+  })
+
+  it('gives the sentence for damage alone, and the default for an unknown key', () => {
+    expect(sentenceFor(request, file, ['k-gone'], true)).toBe('DAMAGE')
+    expect(sentenceFor(request, file, ['other'], false)).toBe('DEFAULT')
+  })
+})
+
+describe('the sentence of a clear-area failure', () => {
+  const setup = async (rows: string[]) => {
+    const world = makeWorld()
+    writeFileSync(
+      world.requests,
+      JSON.stringify({
+        sentences: { default: 'DEFAULT' },
+        requests: [
+          {
+            id: 'one',
+            text: 'TEXT-ONE',
+            references: 'ref-1',
+            sentences: { 'clear-area-gone': 'GONE.', 'clear-area-outline': 'OUTLINE.' },
+            rules: [{ rule: 'clear-area', piece: 'p', areas: [{ x: 0, y: 0, w: 1, h: 1 }], join: 1, ink: '#222222' }],
+          },
+        ],
+      }),
+    )
+    await startRun(world)
+    world.save('p', rows)
+    return (await cli(['done', world.run])).out
+  }
+
+  it('says the part is not gone when the area is not clear', async () => {
+    expect(await setup(['tt', 'tt'])).toBe('GONE.\nRequest 1, try 2 of 3.\n')
+  })
+
+  it('says the outline is not closed when the edge has not the ink color', async () => {
+    expect(await setup(['.t', 'tt'])).toBe('OUTLINE.\nRequest 1, try 2 of 3.\n')
   })
 })

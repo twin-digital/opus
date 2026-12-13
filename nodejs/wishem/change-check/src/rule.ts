@@ -7,6 +7,10 @@ import type { Spec } from './spec.js'
 export interface Problem {
   message: string
   damage?: boolean
+  /**
+   * Key of the sentence for the designer. The default is the name of the rule.
+   */
+  key?: string
 }
 
 export type Rule = (context: Context, spec: Spec) => Problem[]

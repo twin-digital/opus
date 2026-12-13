@@ -125,13 +125,30 @@ export const appendTry = (run: string, line: TryLine): void => {
 }
 
 /**
- * The count of wishes that the driver logged for the project.
+ * The count of wishes that the driver logged for the project. Each reply of one wish has the same `wishAt`, and a line
+ * with no `wishAt` counts as one wish.
  */
 export const countWishes = (project: string): number => {
   try {
-    return readFileSync(join(project, '.wishem', 'driver', 'wishes.jsonl'), 'utf8')
+    const lines = readFileSync(join(project, '.wishem', 'driver', 'wishes.jsonl'), 'utf8')
       .split('\n')
-      .filter((line) => line.trim() !== '').length
+      .filter((line) => line.trim() !== '')
+    const sent = new Set<string>()
+    let alone = 0
+    for (const line of lines) {
+      let wishAt: unknown
+      try {
+        wishAt = (JSON.parse(line) as { wishAt?: unknown }).wishAt
+      } catch {
+        wishAt = undefined
+      }
+      if (typeof wishAt === 'string') {
+        sent.add(wishAt)
+      } else {
+        alone++
+      }
+    }
+    return sent.size + alone
   } catch {
     return 0
   }
