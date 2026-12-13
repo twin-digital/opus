@@ -10,5 +10,5 @@ T4-M3 | M | filechooser promise unhandled on failed click | deferred | follow-up
 T5-M1 | M | report gives one summary line for five runs | deferred | follow-up logged by reviewer
 T5-M2 | M | audio-product.ts built into dist imports dev dependency | deferred | follow-up logged by reviewer
 T5-M3 | M | writeProduct overwrites product of asset option | deferred | follow-up logged by reviewer
-T6-C1 | C | changeset names missing package wishem-workbench-archive | escalated | Critical stops the loop; fix is one name
-T6-I1 | I | changeset omits wishem-three-renderers dependent | escalated | same changeset; open at the stop
+T6-C1 | C | changeset names missing package wishem-workbench-archive | fixed | commit 9cc77c57f
+T6-I1 | I | changeset omits wishem-three-renderers dependent | fixed | commit 9cc77c57f
