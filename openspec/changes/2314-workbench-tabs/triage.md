@@ -10,3 +10,9 @@ T1-M5 | M | one wait in the new beforeEach has no own limit | deferred | follow-
 T1-M6 | M | resize that removes a focused More sends focus to body | deferred | follow-up in the Minor log
 T2-I1 | I | several renderers of a port repeat each warning | fixed | commit 4974fb06f, re-review clean
 T2-M1 | M | no test fails if the record is set only on write | deferred | follow-up in the Minor log
+T3-I1 | I | no test for the seen list seeded with each entity | fixed | commit a31d3f710, re-review clean
+T3-M1 | M | Packages tab is empty with no packages part | deferred | follow-up in the Minor log, the spec owner decides
+T3-M2 | M | README and product-panel spec still name the old strip | deferred | follow-up in the Minor log
+T3-M3 | M | no test for a new tool winning over a gone tab | deferred | follow-up in the Minor log
+T3-M4 | M | tabs probably overflow at 320 pixels of panel width | deferred | follow-up in the Minor log, not measured
+T3-M5 | M | one packages spec title names the old place | deferred | follow-up in the Minor log
