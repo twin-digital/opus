@@ -2,12 +2,12 @@
 
 ### Requirement: The tool readPipeline gives the pipeline of an image asset
 
-The tool `readPipeline` SHALL take the optional argument `asset`. With `asset`, it SHALL give the `PipelineView` of that asset of the product, with the settings of each stage by name, and with the label, the hash, the size, and the notes of each picture of `output` and of `runs`. With no `asset`, it SHALL give one line for each image asset: the asset, its file, `virtual`, the number of stages, and `settled`. It SHALL send no input. It is read only.
+The tool `readPipeline` SHALL take the optional argument `asset`. With `asset`, it SHALL give the `PipelineView` of that asset of the product, with the settings of each stage by name, and with the label, the hash, the size, and the notes of each picture of `output` and of `runs`. With no `asset`, it SHALL give one line for each image asset: the asset, its file, its size, the number of stages, and `settled`. It SHALL send no input. It is read only.
 
-#### Scenario: A virtual pipeline
+#### Scenario: An imported image
 
-- **WHEN** a client calls `readPipeline` for an image asset with no pipeline entity
-- **THEN** the result has `virtual` `true` and the stages `File` and `Result`, and the record holds no new input
+- **WHEN** a client calls `readPipeline` for an imported image asset
+- **THEN** the result has the stages `File` and `Result`, and the record holds no new input of the wish
 
 #### Scenario: The list
 
@@ -44,11 +44,11 @@ The tools `addStage`, `removeStage`, `moveStage`, `setStage`, `stopStage`, and `
 
 ### Requirement: The arguments of the tools of the stages
 
-`stage` SHALL be the name or the component ID of a stage. `type` of `addStage` SHALL be the label or the ID of a stage type. `settings` of `setStage` SHALL map the name of a setting to its value, and `null` SHALL clear the setting. `setStage` on the result stage with `width` and `height` SHALL set the size of the asset.
+`stage` SHALL be the name or the component ID of a stage. `type` of `addStage` SHALL be the label or the ID of a stage type. `settings` of `setStage` SHALL map the name of a setting to its value, and `null` SHALL clear the setting. The tool `setAssetSize` SHALL take `asset` and the optional `width` and `height`, and SHALL run the plan of the action `setAssetSize`.
 
 #### Scenario: The size of the asset
 
-- **WHEN** a client calls `setStage` with `stage` `Result` and `settings` `{ "width": 16, "height": 16 }`
+- **WHEN** a client calls `setAssetSize` with `width` 16 and `height` 16
 - **THEN** the size of the asset is 16 by 16, and the active picture has that size after the pipeline is settled
 
 ### Requirement: The tools of the stages change the pipeline
@@ -67,8 +67,8 @@ The tools of the stages SHALL change only the pipeline of `asset`, and one undo 
 
 #### Scenario: The undo of the wish
 
-- **WHEN** a wish added a stage to a virtual pipeline, and the designer undoes the wish
-- **THEN** the pipeline entity is gone, the asset has the picture from before the wish, and `readPipeline` gives a virtual pipeline
+- **WHEN** a wish added a stage to the pipeline of `hero`, and the designer undoes the wish
+- **THEN** the pipeline of `hero` has its stages from before the wish, and the asset has the picture from before the wish
 
 ### Requirement: The tool runStage runs a stage and waits
 

@@ -82,7 +82,7 @@ The action `collectGarbage` SHALL give one `store/write-fields` input for each p
 
 ### Requirement: promotePicture makes a picture its own asset
 
-The action `promotePicture` SHALL give a plan that copies the bytes of the picture into the product byte storage and adds an asset to the product with one component of the image type and the picture, with the name of the argument or the label of the picture. The new asset SHALL have no pipeline entity. The picture SHALL stay in its stage.
+The action `promotePicture` SHALL give a plan that copies the bytes of the picture into the product byte storage and adds an image asset with the picture, and its pipeline entity with a file stage and the result stage, as `newImageAsset` with the source `file` does. The name SHALL be the name of the argument or the label of the picture. The picture SHALL stay in its stage.
 
 #### Scenario: A promoted result
 

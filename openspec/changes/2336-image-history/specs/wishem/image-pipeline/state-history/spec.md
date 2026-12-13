@@ -21,17 +21,17 @@ The pipeline history SHALL keep its record in the file `.wishem/pipeline-history
 
 ### Requirement: What a state holds
 
-A state of an asset with a pipeline entity SHALL hold the ID of the entity, the active picture, and for each stage the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`. A state of an asset with no pipeline entity SHALL hold only the active picture. The key of a state SHALL be the mark of this content.
+A state SHALL hold the ID of the pipeline entity, the active picture, the size of the asset, and for each stage the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`. The key of a state SHALL be the mark of this content.
 
 #### Scenario: A new picture in runs
 
 - **WHEN** a run adds a picture to `runs` and changes no output
 - **THEN** the key of the state does not change
 
-#### Scenario: An image that is only a file
+#### Scenario: A new size
 
-- **WHEN** a person saves a new picture in the asset file of an asset with no pipeline entity
-- **THEN** the history gets a state with only the new active picture
+- **WHEN** a person changes the size of the asset, and the result stage ran
+- **THEN** the history gets a new state with the new size
 
 ### Requirement: The writer records a state when the pipeline is settled
 
@@ -86,51 +86,70 @@ The workbench process SHALL answer `GET /@wishem/pipeline-states?asset=<id>` wit
 
 ### Requirement: A restore gives back the pipeline and the picture of a state
 
-The action `restoreState` SHALL give a plan that calls `ensure` for each hash of the state, removes the pipeline entity of the asset, adds the entity of the state, and sets the picture of the asset to the active picture of the state. Each component SHALL keep `runs`, `run`, and `spent` of the current component with its ID. After the plan, no stage SHALL be out of date, no stage SHALL run, and the pipeline SHALL have no mismatch.
+The action `restoreState` SHALL give a plan that calls `ensure` for each hash of the state, sets `hold` of the result stage, writes the picture and the size of the state into the asset, makes the list of the stages the list of the state, and writes each field of each stage with `hold` cleared in one last `store/write-fields` input. After the plan, no stage SHALL be out of date, and the picture of the asset SHALL be the active picture of the state.
 
 #### Scenario: A restore of a state with one stage less
 
-- **WHEN** the pipeline of `hero` has the stages `File` (file `H2`), `Flip`, and `Result` (size 8 by 8), and a caller restores a state with `File` (file `H1`) and `Result` (no size) and the active picture `H1`
-- **THEN** the pipeline has the two stages, `file` is `H1`, the result stage has no size, the picture of `hero` is `H1`, and the record holds no `update/send` after the restore
+- **WHEN** the pipeline of `hero` has the stages `File` (file `H2`), `Flip`, and `Result`, and the size 8 by 8, and a caller restores a state with `File` (file `H1`) and `Result`, no size, and the active picture `H1`
+- **THEN** the pipeline has the two stages, `file` is `H1`, the asset has no size, the picture of `hero` is `H1`, and the record holds no `update/send` after the first input of the restore
 
-#### Scenario: A restore to an image that is only a file
+#### Scenario: A restore of a state with one stage more
 
-- **WHEN** a caller restores a state with no entity
-- **THEN** the workbench has no pipeline entity for the asset, and `readPipeline` gives a virtual pipeline with the picture of the state
+- **WHEN** a caller then restores the state with the stage `Flip`
+- **THEN** the pipeline has the three stages in the order of the state, the component of `Flip` has its ID of the state, and the picture of `hero` is the flipped picture of 8 by 8 pixels
+
+#### Scenario: The values that a restore keeps
+
+- **WHEN** a stage had run 5 and `spent` `0.40` before the restore of a state from the time of its run 2
+- **THEN** the stage has `run` 5, `spent` `0.40`, and each picture of `runs` after the restore, and no task started
 
 #### Scenario: A restore after a restart
 
 - **WHEN** the workbench starts again, and a caller restores the second state of `hero`
 - **THEN** the store accepts each hash of the state, and the asset file of `hero` holds the picture of the state
 
+### Requirement: The reconciler applies no rule to a pipeline with a hold
+
+The result stage SHALL have the state field `hold` (`boolean`). The reconciler SHALL apply no rule to a pipeline whose result stage has `hold` `true`. Each action but `restoreState` SHALL clear a hold of its pipeline in its first input. `readPipeline` SHALL give the problem `A restore did not end.` for a pipeline with a hold.
+
+#### Scenario: During a restore
+
+- **WHEN** the restore wrote the picture of the state into the asset, and did not yet send its last input
+- **THEN** the reconciler sends no input for the pipeline
+
+#### Scenario: A hold that stays
+
+- **WHEN** a pipeline has a hold of a restore that did not end, and a caller runs `runStage` for one of its stages
+- **THEN** the first input of the plan clears the hold
+
 ### Requirement: The refusals of a restore
 
-`restoreState` SHALL refuse the current state with `This state is the state now.`, a state with missing bytes with `The bytes of this state are missing.`, and a pipeline that is not settled with `A stage works. Try again after the run.` When the hub refuses the entity of the state, the plan SHALL add the entity from before the restore.
+`restoreState` SHALL refuse the current state with `This state is the state now.`, a state with missing bytes with `The bytes of this state are missing.`, and a pipeline that is not settled with `A stage works. Try again after the run.` When the hub refuses an input of the plan, `runPlan` SHALL clear the hold with one input and SHALL give the problem.
 
-#### Scenario: A refused entity
+#### Scenario: A refused input
 
-- **WHEN** the hub refuses the `store/add-entity` input of the state
-- **THEN** the pipeline has its stages from before the restore, and the result gives the problem
+- **WHEN** the hub refuses the input that adds a component of the state
+- **THEN** the hold is cleared, and the result gives the problem
 
-### Requirement: The section Earlier states of the asset view
+### Requirement: The item Earlier states of the image tab
 
-The asset view SHALL show the section `Earlier states` below the panel of the stage: one row for each state but the current one, with the active picture, the time, the changes, and the button `Restore the state of <time>`. It SHALL read the route when the asset or its current state changes. `Restore` SHALL run the plan of `restoreState`.
+The list at the left of an image tab SHALL have the item `Earlier states` below the stages, with the number of the earlier states. When the item is selected, the right side SHALL show the panel `Earlier states`: one row for each state but the current one, with the active picture, the time, the changes, and the button `Restore the state of <time>`. The page SHALL read the route when the asset or its current state changes. `Restore` SHALL run the plan of `restoreState`.
 
 #### Scenario: No earlier state
 
 - **WHEN** the asset has only its current state
-- **THEN** the section shows `No earlier states. Each change of this image adds one.`
+- **THEN** the panel shows `No earlier states. Each change of this image adds one.`
 
 #### Scenario: A restore
 
 - **WHEN** the designer presses `Restore` on a row
-- **THEN** the picture of the header is the picture of the row, and the row of the state from before the restore shows in the section
+- **THEN** the picture of the head of the tab is the picture of the row, and the row of the state from before the restore shows in the panel
 
-### Requirement: The states of the section Earlier states
+### Requirement: The states of the panel Earlier states
 
-The section SHALL show a spinner with `Reading states` while it reads, an error callout with `Try again` for a failed read, `Bytes missing` and a disabled `Restore` for a state with missing bytes, the loading state of `Restore` during a restore with each other `Restore` disabled, and `Not restored` with the problem for a refused restore. With no input port, each `Restore` SHALL be disabled.
+The panel SHALL show a spinner with `Reading states` while it reads, an error callout with `Try again` for a failed read, `Bytes missing` and a disabled `Restore` for a state with missing bytes, the loading state of `Restore` during a restore with each other `Restore` disabled, and `Not restored` with the problem for a refused restore. With no input port, each `Restore` SHALL be disabled.
 
 #### Scenario: A failed read
 
 - **WHEN** the route answers `500`
-- **THEN** the section shows `The earlier states could not be read.` and `Try again`
+- **THEN** the panel shows `The earlier states could not be read.` and `Try again`

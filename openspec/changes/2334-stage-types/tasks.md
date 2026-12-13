@@ -41,11 +41,11 @@ Interfaces: produces `readBuiltInStage` and `deriveStageType`. When `2335` adds 
 
 Read: design.md D7, "Examples", "Rules of the tests", "The test guide"; spec `wishem/agent/guide` (all); spec `wishem/image-pipeline/stage-types`, "A flipped picture".
 
-Files: `agent`: `guide/stage-types.md`, `guide/image-filters.md`, `guide/generators.md`, `guide/image-pipeline.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/system-prompt.test.ts`; `workbench-app`: `src/start.stage-type.test.ts`, `tests/fixtures/stage-type/` (`arrow.png`, `Flip.ts`, the calls of the scripted adapter); `nodejs/wishem/docs/designer-guide.md`; `.changeset/2334-04-guide-and-proof.md`
+Files: `agent`: `guide/stage-types.md`, `guide/image-pipeline.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/system-prompt.test.ts`; `workbench-app`: `src/start.stage-type.test.ts`, `tests/fixtures/stage-type/` (`arrow.png`, `Flip.ts`, the calls of the scripted adapter); `nodejs/wishem/docs/designer-guide.md`; `.changeset/2334-04-guide-and-proof.md`
 
 Interfaces: consumes Tasks 1 to 3, and the tools of `2332`.
 
-- [ ] 4.1 In `src/guide-topics.test.ts` and `src/system-prompt.test.ts`, write the tests of the two requirements of `wishem/agent/guide`. Show the failing run. Then write `guide/stage-types.md` in STE with the example of "Examples", the first section of the two old topics, one paragraph of `guide/image-pipeline.md` that names the new topic, and the text of the system prompt. Verify that each test passes.
+- [ ] 4.1 In `src/guide-topics.test.ts` and `src/system-prompt.test.ts`, write the tests of the two requirements of `wishem/agent/guide`. Show the failing run. Then write `guide/stage-types.md` in STE with the example of "Examples", one paragraph of `guide/image-pipeline.md` that names the new topic, and the text of the system prompt. Verify that each test passes.
 - [ ] 4.2 In `workbench-app/src/start.stage-type.test.ts`, write the test of "The proof of the wish" with real processes and the scripted adapter: `addStageType`, `writeScript` with the fixture `Flip.ts`, `putImage` or the import of `arrow.png`, `addImageAsset`, `addStage`, and `runStage` with `wait`. Compare the pixels. Write the test `derived` of step 3 of "The test guide". Show the failing run, or record that a test passed at the first run and why. Do the five runs.
 - [ ] 4.3 Describe a stage type of a wish and a derived stage type in `docs/designer-guide.md`.
 - [ ] 4.4 Add the changeset (minor of `-agent`, patch of `-workbench-app` and `@thrashplay/wishem`). Run Prettier. Run typecheck, lint, and test for `@thrashplay/wishem-agent` and `@thrashplay/wishem-workbench-app`, one package for each command, each in a slot.

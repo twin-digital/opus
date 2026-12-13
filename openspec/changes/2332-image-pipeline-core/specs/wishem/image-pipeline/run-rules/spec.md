@@ -48,6 +48,48 @@ The reconciler SHALL send `update/send` with the event `run` to each enabled sta
 - **WHEN** the run of an automatic stage failed, and a person changes one of its settings
 - **THEN** the stage runs again
 
+### Requirement: Each image asset gets a pipeline entity
+
+After each applied input, and at its start, the reconciler SHALL give a pipeline entity to each image asset of the product that no pipeline belongs to. For an asset with a picture, it SHALL copy the picture into the workbench byte storage and SHALL send one `store/add-entity` input with a `File` stage and a result stage that hold the picture and their marks, so that no stage is out of date and the picture does not change. For an asset with no picture, the entity SHALL have only the result stage.
+
+#### Scenario: An imported file
+
+- **WHEN** the designer imports `hero.png`
+- **THEN** the workbench gets one pipeline entity for `hero` with the stages `File` and `Result`, no stage runs, and the picture of `hero` is the picture of the file
+
+#### Scenario: An asset of addAsset
+
+- **WHEN** a wish calls `putImage` and `addAsset` with a component of an image type
+- **THEN** the new asset has a pipeline entity after the reconciler is idle
+
+#### Scenario: A second check
+
+- **WHEN** a different input is applied after the entity exists
+- **THEN** the reconciler sends no second entity for the asset
+
+### Requirement: The result stage runs when the size of the asset changes
+
+The reconciler SHALL send the event `run` to an enabled result stage with no working task whose `sized` is not the size of its asset. `readPipeline` SHALL give such a result stage as out of date.
+
+#### Scenario: A new size
+
+- **WHEN** an input sets `width` and `height` of the image component of `hero` to 8 and 8
+- **THEN** the result stage of `hero` runs, and the picture of `hero` is 8 by 8 pixels
+
+### Requirement: A picture that changed outside its pipeline
+
+For a settled pipeline whose asset has a picture that is not `pushed` of its result stage, the reconciler SHALL act. When the pipeline is exactly a `File` stage and the result stage, it SHALL copy the picture into the workbench byte storage and SHALL set `file` of the `File` stage to it. Else it SHALL write `pushed` into the asset again and SHALL log one line that names the file of the asset.
+
+#### Scenario: A hand edit of a plain image
+
+- **WHEN** a person saves a new picture in the asset file of `hero`, whose pipeline is a `File` stage and the result stage
+- **THEN** `file` of the `File` stage is the new picture, and the picture of `hero` is the new picture
+
+#### Scenario: A hand edit of an image with a step
+
+- **WHEN** a person saves a new picture in the asset file of `ship`, whose pipeline has a `Flip` stage
+- **THEN** the asset file of `ship` holds the result of the pipeline again, and the log names `ship`
+
 ### Requirement: The rules hold after a rewind and an undo
 
 The reconciler SHALL check the rules after a rewind, after the undo of a wish, and at its start. It SHALL be attached one time, by the start of the workbench.

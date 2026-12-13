@@ -111,3 +111,17 @@ For each reference setting of the selected stage, the panel SHALL show the contr
 
 - **WHEN** a stage type of the project names the setting `overlay` in `stage.references`
 - **THEN** the panel of a stage of that type shows the control for `overlay`
+
+### Requirement: The route that copies bytes for the page
+
+The workbench process SHALL answer `POST /@wishem/pipeline-bytes?hash=<hash>`. It SHALL put the bytes of the hash of the product byte storage into the workbench byte storage, and SHALL answer `200` with the hash. It SHALL answer `404` when the product has no bytes of the hash, `400` for a hash that is not valid, `403` for a foreign origin, and `405` for a different method, each with `Cache-Control: no-store`.
+
+#### Scenario: A copy for a reference
+
+- **WHEN** the page adds the asset `hero` as a reference, and sends the request for the hash of the picture of `hero`
+- **THEN** the answer is `200`, and the `store/write-fields` input of the reference is applied
+
+#### Scenario: A foreign origin
+
+- **WHEN** a request has an `Origin` that is not the origin of the page
+- **THEN** the answer is `403`, and no bytes are written

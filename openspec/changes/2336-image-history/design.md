@@ -6,7 +6,7 @@
 - The byte index is joined state. A start rebuilds it from the hashes of the model, so a hash that no value names has no entry after a restart: the bytes handler does not serve it, and the store refuses a value with it.
 - The record of the hub holds no time, and a rewind of the workbench rewinds the model.
 - The plan `2280-picture-versions` gave a local file with the earlier hashes of each `bytes` value of an asset. The owner cancelled it. Its decisions D1 (a local file), D2 (one entry for each content), D3 (the writer follows the applied inputs), D4 (the start fills in), and D5 (a read adds the byte index entries) are used here for the full state of a pipeline.
-- `2333-image-asset-view` gives the asset view and the list of the pictures of a stage. `2335-generate-stage` gives the note `from` and the references.
+- `2333-image-asset-view` gives the image tab, with the list of the stages at the left and the panel at the right, and the list of the pictures of a stage. `2335-generate-stage` gives the note `from` and the references.
 
 ## Goals / Non-Goals
 
@@ -15,7 +15,7 @@
 - Actions 11, 12, and 17 of #2330: make a result its own asset, delete a result, collect the garbage, see the earlier states, and restore one.
 - A restore gives back the pipeline and the picture of the state, with no run and no cost.
 - The garbage collect never removes a picture that a restore of a listed state needs.
-- An image with no pipeline entity also has earlier pictures and a restore (the need of #2280).
+- A plain image (a file stage and the result stage) has earlier pictures and a restore in the same way (the need of #2280).
 
 **Non-Goals:**
 
@@ -33,7 +33,7 @@
 
 ### D2. What a state holds
 
-A state of an asset with a pipeline entity holds the ID of the entity, the active picture, and each stage: the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`. A state of an asset with no pipeline entity holds only the active picture.
+A state holds the ID of the pipeline entity, the active picture, the size of the asset (`width` and `height` of its image component), and each stage: the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`.
 
 - `input` follows from the outputs. `runs` only grows, and a restore keeps the current value. `run` never goes back, so a label is never used two times. `spent` never goes back, so a total does not fall.
 - The key of a state is the mark of its content. The list of an asset holds each key one time, newest first, with the last time. At most 50 states for each asset. The write removes the oldest.
@@ -48,22 +48,26 @@ The writer follows the applied inputs. After an input, for each image asset of t
 
 A restore calls `ensure` for each picture of the state (the outputs, the fixed references, and the active picture), in the two byte storages, before its inputs.
 
-### D5. A restore replaces the entity
+### D5. A restore writes the pipeline of the state, under a hold
+
+A restore changes the product (the picture and the size) and the workbench (the stages). These are inputs of two stores, and the reconciler acts after each applied input. So the result stage gets the state field `hold` (`boolean`), and the reconciler applies no rule to a pipeline whose result stage has `hold`.
 
 The action `restoreState` gives this plan:
 
 1. `ensure` for each hash of the state.
-2. `store/remove-entity` for the pipeline entity of the asset, when it has one.
-3. `store/add-entity` with the entity of the state, when the state has one. Each component gets `runs`, `run`, and `spent` of the current component with the same ID. A component that the pipeline no longer has gets `runs` with the pictures of its output, with their notes.
-4. `product/set-field` with the active picture of the state.
+2. `store/set-field`: `hold` of the result stage is `true`.
+3. One `product/write-fields` with the active picture and the size of the state.
+4. The inputs that make the list of the stages the list of the state: a removal of each component that the state does not have, an add of each component that the pipeline does not have (with its ID of the state, at its place), a move for a wrong order, and a flag input for a wrong flag. The entity and the result stage stay.
+5. One `store/write-fields` with each field of each stage of the state, and with `hold` cleared. A component that the plan added gets `runs` with the pictures of its output, with their notes. Each other component keeps `runs`, `run`, and `spent`.
 
-After the plan, each `made` is the mark of the restored settings and of the input that the reconciler feeds from the restored outputs, so no stage is out of date and no stage runs. `pushed` is the active picture, so the pipeline has no mismatch.
+After input 5, each `made` is the mark of the restored settings and of the input that the reconciler feeds from the restored outputs, `sized` of the result stage is the restored size, and `pushed` is the active picture. So no stage is out of date, no stage runs, and no rule of the reconciler changes the picture.
 
-When input 3 is refused, the plan sends `store/add-entity` with the entity from before the restore, so the pipeline is as before.
+When an input of the plan is refused, `runPlan` sends one `store/set-field` that clears `hold`, and gives the problem. The reconciler then repairs the pipeline with its rules. Each other action on a pipeline with a hold clears the hold first, so a hold of a plan that did not end does not stay.
 
+- Alternative: remove the entity and add the entity of the state. Rejected: between the two inputs the asset has no pipeline entity, and the rule R5 of the reconciler gives it a new one.
 - Alternative: one `store/write-fields`. Rejected: it cannot bring back a removed stage or the order.
 
-This is the recommendation for question Q9 of the report (the form of the history and of the restore).
+The owner confirmed the local history with 50 states on 2026-12-13.
 
 ### D6. The note picked
 
@@ -91,7 +95,7 @@ The owner confirmed the keep rule and the confirmation with the count on 2026-12
 
 ### D9. Promote
 
-`promotePicture` gives the plan that copies the bytes into the product byte storage and adds an asset to the product with the picture, as `newImageAsset` adds one. The new asset has no pipeline entity: it reads as a pipeline with a file stage.
+`promotePicture` gives the plan of `newImageAsset` with the source `file` and the picture: it copies the bytes into the product byte storage, and adds an asset and its pipeline entity with a file stage and the result stage.
 
 ### D10. The routes and the tools read the history through one interface
 
@@ -116,8 +120,9 @@ export interface PipelineSnapshot {
   /** ISO 8601, the last time that the asset had this state. */
   readonly at: string
   readonly active?: string
-  readonly entity?: Id
-  readonly stages?: readonly StageSnapshot[]
+  readonly size: { readonly width?: number; readonly height?: number }
+  readonly entity: Id
+  readonly stages: readonly StageSnapshot[]
 }
 
 /** The form of `.wishem/pipeline-history.json`. */
@@ -181,7 +186,7 @@ export interface StoredBytes {
 }
 ```
 
-`workbench-app` (`scripts/pipeline-states-routes.ts`): `GET /@wishem/pipeline-states?asset=<id>`, `POST /@wishem/pipeline-bytes?hash=<hash>&ensure=1`, and `POST /@wishem/pipeline-bytes?hash=<hash>&to=product`.
+`workbench-app` (`scripts/pipeline-states-routes.ts`): `GET /@wishem/pipeline-states?asset=<id>`, and two queries of the copy route of `2335`: `POST /@wishem/pipeline-bytes?hash=<hash>&ensure=1` and `POST /@wishem/pipeline-bytes?hash=<hash>&to=product`.
 
 ## Data Model
 
@@ -228,13 +233,14 @@ sequenceDiagram
   Route-->>Page: 200 { states }
   Person->>Page: Restore (state K3)
   Page->>Route: POST /@wishem/pipeline-bytes?hash=…&ensure=1 (each hash of K3)
-  Page->>Hub: store/remove-entity
-  Page->>Hub: store/add-entity (the entity of K3)
-  alt the hub refuses the entity of K3
-    Page->>Hub: store/add-entity (the entity from before)
+  Page->>Hub: store/set-field hold = true
+  Page->>Hub: product/write-fields bytes and size of K3
+  Page->>Hub: the inputs of the list of the stages
+  alt the hub refuses an input
+    Page->>Hub: store/set-field hold cleared
     Page-->>Person: Not restored, with the problem
   else
-    Page->>Hub: product/set-field bytes = active of K3
+    Page->>Hub: store/write-fields each field of K3, hold cleared
     Hub-->>Hist: applied, settled: K3 moves to the top
     Page->>Route: GET again
   end
@@ -242,17 +248,17 @@ sequenceDiagram
 
 ## Failure Modes
 
-| Failure                                      | Behavior                                                                                                                                                                                                                                                          | Recovery                                                  |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| The history file is not JSON or not the form | One warning in the log. The writer starts with an empty history and records the current states.                                                                                                                                                                   | The next write replaces the file.                         |
-| A write of the history file fails            | One warning. The list in memory stays correct.                                                                                                                                                                                                                    | The next change writes the whole file again.              |
-| Two changes in a short time                  | The writes go in one queue. Each write is one step (a temporary file and a rename).                                                                                                                                                                               | None needed.                                              |
-| A file of the hidden store is gone           | The state has `missing: true`. `Restore` is disabled, and the tool refuses.                                                                                                                                                                                       | None. The state cannot be restored.                       |
-| The hub refuses the entity of the state      | The plan adds the entity from before. The result is `Not restored` with the problem.                                                                                                                                                                              | The designer tries a different state.                     |
-| The hub refuses the picture after the entity | The pipeline is the pipeline of the state, with a mismatch.                                                                                                                                                                                                       | `Use the result of the pipeline`.                         |
-| A stage type of the state is gone            | The restore applies. The stage has the problem of a stage with no stage type.                                                                                                                                                                                     | A wish makes the stage type again, or an undo.            |
-| The history of a different computer          | The file is local, so a clone has no earlier state. Its garbage collect does not know the states of the first computer.                                                                                                                                           | Collect the garbage on the computer that has the history. |
-| A garbage collect and a run at the same time | A write of `runs` replaces the value, so a picture of a run that ends during the collect could be lost. The page disables the garbage collect while a pipeline of its scope is not settled, and the action refuses with `A stage works. Try again after the run.` | Wait for the run.                                         |
+| Failure                                      | Behavior                                                                                                                                                                                                                                                          | Recovery                                                                                                          |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| The history file is not JSON or not the form | One warning in the log. The writer starts with an empty history and records the current states.                                                                                                                                                                   | The next write replaces the file.                                                                                 |
+| A write of the history file fails            | One warning. The list in memory stays correct.                                                                                                                                                                                                                    | The next change writes the whole file again.                                                                      |
+| Two changes in a short time                  | The writes go in one queue. Each write is one step (a temporary file and a rename).                                                                                                                                                                               | None needed.                                                                                                      |
+| A file of the hidden store is gone           | The state has `missing: true`. `Restore` is disabled, and the tool refuses.                                                                                                                                                                                       | None. The state cannot be restored.                                                                               |
+| The hub refuses an input of a restore        | The plan clears the hold. The result is `Not restored` with the problem. The reconciler repairs the pipeline with its rules, so the pipeline can be a mix of the two states.                                                                                      | The designer restores again, or uses `Undo last change`.                                                          |
+| The page closes during a restore             | The hold stays.                                                                                                                                                                                                                                                   | Each next action on the pipeline clears the hold first. `readPipeline` gives the problem `A restore did not end.` |
+| A stage type of the state is gone            | The restore applies. The stage has the problem of a stage with no stage type.                                                                                                                                                                                     | A wish makes the stage type again, or an undo.                                                                    |
+| The history of a different computer          | The file is local, so a clone has no earlier state. Its garbage collect does not know the states of the first computer.                                                                                                                                           | Collect the garbage on the computer that has the history.                                                         |
+| A garbage collect and a run at the same time | A write of `runs` replaces the value, so a picture of a run that ends during the collect could be lost. The page disables the garbage collect while a pipeline of its scope is not settled, and the action refuses with `A stage works. Try again after the run.` | Wait for the run.                                                                                                 |
 
 A read of the states is idempotent. A restore of the current state is refused (`This state is the state now.`). `collectGarbage` with an empty plan sends no input.
 
@@ -293,30 +299,33 @@ Cache-Control: no-store
 | `@thrashplay/wishem-image-pipeline` | private              | minor | The history, the snapshot, the restore, the garbage plan, the actions, R4.                                                                                                 |
 | `@thrashplay/wishem-host-nodejs`    | private              | minor | `StoredBytes.ensure`.                                                                                                                                                      |
 | `@thrashplay/wishem-agent`          | private              | minor | The five tools and the guide.                                                                                                                                              |
-| `@thrashplay/wishem-workbench-app`  | private              | minor | The routes, the section `Earlier states`, the dialogs, the picture menu.                                                                                                   |
+| `@thrashplay/wishem-workbench-app`  | private              | minor | The routes, the panel `Earlier states`, the dialogs, the picture menu.                                                                                                     |
 | Dependents (one changeset, patch)   | private              | patch | `@thrashplay/wishem`, `-command`, `-construct-manager`, `-docs-check`, `-pixi-page`, `-product-build`, `-renderer-godot`, `-three-renderers`, `-trial-game`, `-workbench`. |
 
 No published package changes. No package and no dependency is new.
 
 ## UI
 
-The look follows option A of `2333-image-asset-view`. See question Q6 of the report.
+The look follows the image tab of `2333-image-asset-view`, which the owner selected.
 
 ```
-┌ Inspector ────────────────────────────────────────────────┐
-│ … header, size, STAGES, the panel of the stage …          │
-│ │ PICTURES                                                │
-│ │ ┌──┐ Generate 2.1  PICKED  [x] In the output      [⋯]  │
-│ │ ┌──┐ Generate 1.2          [ ] In the output      [⋯]  │
-│ │        ⋯ menu: Make its own asset · Remove              │
-│ EARLIER STATES                       [Collect garbage...] │
-│ ┌──┐ 13 Dec, 13:47   Flip added                [Restore]  │
-│ ┌──┐ 12 Dec, 18:20   Bytes missing             [Restore]░ │
-│ [x] Asset enabled                                         │
-└───────────────────────────────────────────────────────────┘
+┌ ship ─────────────────────────────────────────────────────────────────────┐
+│ … the head: picture, size, cost …                                         │
+├───────────────────────────┬───────────────────────────────────────────────┤
+│ STAGES       [Add step ▾] │ Earlier states           [Collect garbage...] │
+│   Generate   4 pictures   │ ┌──┐ 13 Dec, 13:47   Flip added     [Restore] │
+│   Flip       1 picture    │ ┌──┐ 12 Dec, 18:20   Bytes missing  [Restore]░│
+│   Result     1 picture    │                                               │
+│ ───────────────────────── │                                               │
+│ ▸ Earlier states  (2)     │                                               │
+└───────────────────────────┴───────────────────────────────────────────────┘
+ the panel of a stage, PICTURES:
+   ┌──┐ Generate 2.1  PICKED  [x] In the output      [⋯]
+   ┌──┐ Generate 1.2          [ ] In the output      [⋯]     ⋯ menu: Make its own asset · Remove
  assets section, menu Add image:  … · Collect garbage of all images...
 ```
 
+- The list at the left gets the item `Earlier states` below the stages, with the number of the earlier states. When it is selected, the right side shows the panel `Earlier states` in the place of the panel of a stage.
 - New components in `workbench-app/src/components/`: `EarlierStates`, `PictureMenu`, `ConfirmDialog` (when the page has none of that form), and the badge `Picked` in `StagePictures`. They use `Thumbnail`, `Button`, `Menu`, `Spinner`, `Callout`, and `Badge`. No new token.
 - The time format is `D MMM, HH:mm` in the local time of the page, for example `13 Dec, 13:47`.
 
@@ -326,13 +335,13 @@ The look follows option A of `2333-image-asset-view`. See question Q6 of the rep
 | `PictureMenu`   | closed; open; `Remove` disabled with the reason (`In the output`, `A reference uses it`); promoting; not saved                                             |
 | `ConfirmDialog` | the removal of a picked picture; the garbage collect with a count; the garbage collect with nothing to remove (`Nothing to remove.`); working; failed      |
 
-- Narrow viewport: at 320 pixels a state row keeps the thumbnail at the left and `Restore` at the right, and the time and the changes wrap between them.
-- Keyboard and focus: the section is a list with the name `Earlier states`. Each `Restore` has the name `Restore the state of <time>`. After a restore, the focus goes to the first `Restore` of the new list, or to the heading of the inspector. A dialog holds the focus, Escape cancels it, and the focus goes back to its button. After a removal, the focus goes to the menu button of the next picture.
+- Narrow viewport: below 720 pixels the item `Earlier states` is the last row of the list above the panel. At 320 pixels a state row keeps the thumbnail at the left and `Restore` at the right, and the time and the changes wrap between them.
+- Keyboard and focus: the item `Earlier states` is an option of the list `Stages`. The panel is a list with the name `Earlier states`. Each `Restore` has the name `Restore the state of <time>`. After a restore, the focus goes to the first `Restore` of the new list, or to the item `Earlier states`. A dialog holds the focus, Escape cancels it, and the focus goes back to its button. After a removal, the focus goes to the menu button of the next picture.
 
 ## Risks / Trade-offs
 
-- The history is for each computer. A clone has no earlier state, and its garbage collect can remove a picture that a state of a different computer names. The designer guide says so.
-- A restore is three inputs. `Undo last change` of the page undoes them one at a time. An undo of a wish removes the three.
+- The history is for each computer. A clone has no earlier state, and its garbage collect can remove a picture that a state of a different computer names. The designer guide says so. Earlier states on a second computer are in the draft issue #2344 and not in this design.
+- A restore is several inputs. `Undo last change` of the page undoes them one at a time. An undo of a wish removes each of them.
 - The writer reads each image asset after each applied input. It skips an input that changes neither the store `store` nor the store `product`.
 - A state does not hold `runs`. A picture that a person removed with `force` is not in a restored stage, and a state that names it as an output gets it back only from the hidden store, through `ensure`.
 
@@ -342,7 +351,7 @@ The look follows option A of `2333-image-asset-view`. See question Q6 of the rep
 - A test of the history uses a real temporary model folder and a real construct of `startConstruct`, or a real hub, with a fixed `now`, and waits on `idle()`.
 - A test of the garbage plan uses plain model objects. A test covers each of the five rules of D8 with one picture that only that rule keeps.
 - A test of a restore after a restart stops the construct (`stop()` resolved) and starts it again on the same folder.
-- A test of a restore changes each value that the restore gives back, before the restore: the `file` of the file stage, the `width` and the `height` of the result stage, the list of the stages, and the active picture. The test checks each of these values after the restore, so a restore that does nothing fails.
+- A test of a restore changes each value that the restore gives back, before the restore: the `file` of the file stage, the size of the asset, the list of the stages, and the active picture. The test checks each of these values after the restore, so a restore that does nothing fails.
 - A test of a route uses a real HTTP server, in the form of `secret-routes.test.ts`.
 - A test of a tool checks the record: the type, the payload, and the source of each input.
 - Each new specimen is in the axe test of its file. Only CI compares screenshots.
@@ -351,17 +360,17 @@ The look follows option A of `2333-image-asset-view`. See question Q6 of the rep
 
 ## The test guide
 
-Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot. The UI steps run only at the gate.
+Each result is the result after this change. Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot. The UI steps run only at the gate.
 
 1. Run `pnpm --filter @thrashplay/wishem-image-pipeline exec vitest run src/history.test.ts src/garbage.test.ts src/restore.test.ts`. Result: each test passes.
 2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-history.test.ts`. Result: the test passes. Its kept folder has `workbench/model/.wishem/pipeline-history.json` with three states of the asset `hero`, newest first.
-3. Make a new project, start the workbench, and import `hero.png`. Select `hero`. Result: the section `Earlier states` shows `No earlier states. Each change of this image adds one.`
-4. Copy `Gold Ring.png` over the asset file of `hero` (a hand edit). Result: the section shows one row with the picture of `hero.png`.
-5. Add a stage of a stage type of the test fixture (`Flip`). Result: after the run, the section shows two rows, and the first has the text `Flip added` or names the ring.
-6. Press `Restore` on the row of `hero.png`. Result: the picture is `hero.png`, the list `Stages` shows `File` and `Result`, the workbench model has no pipeline entity for `hero`, and no stage ran.
-7. Stop the workbench and start it again. Select `hero`. Result: the rows show their thumbnails, and `Restore` on the row with `Flip` gives the flipped ring and the three stages.
+3. Make a new project, start the workbench, and import `hero.png`. Select `hero`, press `Edit image`, and select the item `Earlier states`. Result: the panel shows `No earlier states. Each change of this image adds one.`
+4. Copy `Gold Ring.png` over the asset file of `hero` (a hand edit). Result: the picture of the head is the ring, and the panel shows one row with the picture of `hero.png`.
+5. Add a stage of the stage type `Flip` of the fixture of this change, and set the size of the asset to 8 by 8. Result: after the runs, the panel shows three rows, and the first row has the text `Flip added`.
+6. Press `Restore` on the row of `hero.png`. Result: the picture is `hero.png`, the list `Stages` shows `File` and `Result`, the size of the asset is empty, and no stage ran.
+7. Stop the workbench and start it again. Open the tab of `hero`. Result: the rows show their thumbnails, and `Restore` on the newest row gives the flipped ring of 8 by 8 pixels and the three stages.
 8. Open the menu of a picture of `Flip` that is not in the output and select `Make its own asset`. Result: the assets section has a new asset with that picture.
-9. Press `Collect garbage...`. Result: the dialog gives a count. Confirm. Result: the pictures of the count are gone, each picture of a row of `Earlier states` still restores, and `Undo last change` brings the pictures back.
-10. Remove `workbench/model/.wishem/blobs/<hash of hero.png>` while the workbench is stopped, start it, and select `hero`. Result: the row shows `Bytes missing` and a disabled `Restore`.
+9. Press `Collect garbage...`. Result: the dialog gives a count. Confirm. Result: the pictures of the count are gone, each row of `Earlier states` still restores, and `Undo last change` brings the pictures back.
+10. Remove `workbench/model/.wishem/blobs/<hash of hero.png>` while the workbench is stopped, start it, and open the tab of `hero`. Result: the row shows `Bytes missing` and a disabled `Restore`.
 
 Steps 3 to 9 are the browser test `tests/image-history.guide.spec.ts`. Step 10 is a test of `src/start.image-history.test.ts` and of `EarlierStates.test.tsx`.

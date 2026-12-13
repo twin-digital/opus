@@ -16,7 +16,7 @@ Each action of `@thrashplay/wishem-image-pipeline` SHALL be a function of the st
 
 ### Requirement: newImageAsset makes an asset and its pipeline
 
-`newImageAsset` SHALL give the inputs that add an asset to the product, with one component of the import type for `image/png`, and an entity to the workbench. With the source `empty`, the entity SHALL have only the result stage. With the source `file`, it SHALL have a `File` stage with the hash as `file`, and the result stage. The `target` of the result stage SHALL name the component of the new asset.
+`newImageAsset` SHALL give the inputs that add an asset to the product, with one component of the first image type of the product, and an entity to the workbench. With the source `empty`, the entity SHALL have only the result stage. With the source `file`, it SHALL have a `File` stage with the hash as `file`, and the result stage. The `target` of the result stage SHALL name the component of the new asset.
 
 #### Scenario: An empty image asset
 
@@ -25,22 +25,27 @@ Each action of `@thrashplay/wishem-image-pipeline` SHALL be a function of the st
 
 #### Scenario: No image type
 
-- **WHEN** no definition of the product has a `bytes` field that accepts `image/png` (the rule of `wishem/workbench/import`, "The type of an imported asset")
-- **THEN** the plan is the problem `The product has no component type for images.`
+- **WHEN** no definition of the product is an image type
+- **THEN** the plan is the problem `The product has no image type: a component type with the fields bytes, width, and height.`
 
 #### Scenario: An image asset from a file
 
 - **WHEN** a caller runs the plan with the source `file` and the hash `H1`, a picture of 16 by 16 pixels
 - **THEN** after the pipeline is settled the picture of the new asset is 16 by 16 pixels and equal to `H1`
 
-### Requirement: An action on a virtual pipeline makes the entity first
+### Requirement: setAssetSize writes the size of the asset
 
-Each action that changes a pipeline SHALL, for a virtual pipeline, put the inputs of `materialize` first: one entity with a `File` stage and a result stage that hold the current picture and their marks, and the copy of the picture into the workbench byte storage. After these inputs, no stage SHALL be out of date, and the picture of the asset SHALL be the same.
+`setAssetSize` SHALL write `width` and `height` of the image component of the asset in one `product/write-fields` input, and SHALL clear the two fields with no values. It SHALL refuse one value of two, and a value that is not an integer from 1 to 1024, with `The size of the asset is not from 1 to 1024 pixels.`
 
-#### Scenario: The first change
+#### Scenario: A size
 
-- **WHEN** a caller runs `setStage` with `width` 8 and `height` 8 on the virtual pipeline of `hero`
-- **THEN** the workbench has one new entity for `hero`, the `File` stage did not run, and the result stage ran one time
+- **WHEN** a caller runs the plan of `setAssetSize` with 8 and 8 for `hero`
+- **THEN** the image component of `hero` has `width` 8 and `height` 8, the result stage runs one time, and the picture of `hero` is 8 by 8 pixels
+
+#### Scenario: One value
+
+- **WHEN** a caller gives `width` 8 and no `height`
+- **THEN** the plan is the problem of the size
 
 ### Requirement: The actions of the stages
 
@@ -92,12 +97,3 @@ A second stage of a type SHALL get a name that no stage of the pipeline has.
 
 - **WHEN** a caller adds the stage type `Flip` two times
 - **THEN** the stages have the names `Flip` and `Flip 2`
-
-### Requirement: The actions for a picture that changed outside the pipeline
-
-`useResult` SHALL send the event `run` to the result stage. `useAssetPicture` SHALL set `file` of the first stage to the picture of the asset when the first stage is a `File` stage, and SHALL else add a `File` stage with that picture as the first stage.
-
-#### Scenario: Use the result
-
-- **WHEN** the pipeline of `ship` has `mismatch` `true`, and a caller runs `useResult`
-- **THEN** the picture of `ship` is the output of the result stage again, and `mismatch` is `false`

@@ -35,7 +35,7 @@ The package `@thrashplay/wishem-image-pipeline` SHALL hold the definition, the s
 
 ### Requirement: The result stage gives one valid picture
 
-`Result` SHALL have `run` `automatic`, the settings `target` (`component`), `width` and `height` (`number`), and `pick` (`string`), and the state `pushed` (`string`). With no input, its picture SHALL be opaque magenta (`#ff00ff`) of the size, or of 32 by 32 pixels with no size. With one input or more, its picture SHALL come from the input whose hash is `pick`, and from the first input when `pick` has no value or names no input.
+`Result` SHALL have `run` `automatic`, the settings `target` (`component`, which requires `bytes`, `width`, and `height`) and `pick` (`string`), and the state `pushed` and `sized` (`string`). With no input, its picture SHALL be opaque magenta (`#ff00ff`) of the size of the asset, or of 32 by 32 pixels with no size. With one input or more, its picture SHALL come from the input whose hash is `pick`, and from the first input when `pick` has no value or names no input.
 
 #### Scenario: No input
 
@@ -54,7 +54,7 @@ The package `@thrashplay/wishem-image-pipeline` SHALL hold the definition, the s
 
 ### Requirement: The result stage crops or pads to the size of the asset
 
-With a value in `width` and in `height`, the picture of the result stage SHALL have that size. A larger picture SHALL be cropped about its centre. A smaller picture SHALL be padded about its centre with transparent pixels. With an odd difference, the extra pixel SHALL be at the right or at the bottom. The stage SHALL NOT scale a picture. With an empty `width` or `height`, the picture SHALL keep the size of the input.
+The result stage SHALL read `width` and `height` of the asset through `target`. With a value in each, its picture SHALL have that size. A larger picture SHALL be cropped about its centre. A smaller picture SHALL be padded about its centre with transparent pixels. With an odd difference, the extra pixel SHALL be at the right or at the bottom. The stage SHALL NOT scale a picture. With an empty `width` or `height`, the picture SHALL keep the size of the input.
 
 #### Scenario: A crop
 
@@ -78,7 +78,7 @@ With a value in `width` and in `height`, the picture of the result stage SHALL h
 
 ### Requirement: The result stage writes the active picture into the asset
 
-A successful run of the result stage SHALL put its picture in each byte storage, SHALL write the hash into the field `bytes` of its `target` through the reference, and SHALL write the hash into `pushed` and as its one `output`. With a `target` that is not valid, the run SHALL write no reference and SHALL give the problem `The asset of this pipeline is gone.`
+A successful run of the result stage SHALL put its picture in each byte storage, SHALL write the hash into the field `bytes` of its `target` through the reference, SHALL write the hash into `pushed` and as its one `output`, and SHALL write the size that it read into `sized`. With a `target` that is not valid, the run SHALL write no reference and SHALL give the problem `The asset of this pipeline is gone.`
 
 #### Scenario: The picture reaches the product
 

@@ -7,13 +7,13 @@ milestone: https://github.com/twin-digital/opus/milestone/60
 
 ## Why
 
-A designer who tries prompts, picks, and steps needs a way back. The owner decided that results stay until a person deletes them, that a garbage collect keeps each picture that was ever picked so that a rewind stays possible, and that an action makes a result its own asset (#2330). The owner cancelled the picture versions of #2280: this change takes their place, for an image with a pipeline and for an image that is only a file.
+A designer who tries prompts, picks, and steps needs a way back. The owner decided that results stay until a person deletes them, that a garbage collect keeps each picture that was ever picked so that a rewind stays possible, and that an action makes a result its own asset (#2330). The owner cancelled the picture versions of #2280: this change takes their place.
 
 ## What Changes
 
-- The workbench keeps the earlier states of each image asset in the local file `.wishem/pipeline-history.json` of the workbench model folder: the stages, their settings, their outputs, and the active picture, with the time. At most 50 states for each asset. An image asset with no pipeline entity has states that hold only its picture.
-- The asset view gets the section `Earlier states`: each state with its active picture, its time, and what changed, and `Restore`.
-- A restore replaces the pipeline entity with the entity of the state and sets the picture of the asset. No stage runs after it.
+- The workbench keeps the earlier states of each image asset in the local file `.wishem/pipeline-history.json` of the workbench model folder: the stages, their settings, their outputs, and the active picture, with the time. At most 50 states for each asset. The owner confirmed this form on 2026-12-13.
+- The image tab gets the item `Earlier states` in its list at the left, with a panel at the right: each state with its active picture, its time, and what changed, and `Restore`.
+- A restore replaces the pipeline entity with the entity of the state and sets the picture and the size of the asset. No stage runs after it.
 - A picture that a person selected for an output, and the input that gave a result, gets the note `picked`.
 - A person removes pictures of a stage. A removal of a picture that an output or a reference uses is refused. A removal of a picked picture, or of a picture of an earlier state, asks first.
 - The garbage collect gives the count of the pictures that nothing needs, and removes them after a confirmation, for one asset or for the project. It also removes each pipeline entity whose asset is gone.
@@ -28,7 +28,7 @@ This change is built after `2334-stage-types` and `2335-generate-stage`: its tes
 
 ### New Capabilities
 
-- `wishem/image-pipeline/state-history`: the record of the earlier states, its file, its route, the section `Earlier states`, and the restore.
+- `wishem/image-pipeline/state-history`: the record of the earlier states, its file, its route, the panel `Earlier states`, and the restore.
 - `wishem/image-pipeline/results`: the note `picked`, the removal of pictures, the garbage collect, and the promote.
 
 ### Modified Capabilities

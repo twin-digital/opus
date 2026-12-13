@@ -16,7 +16,7 @@ The owner decided that the stage types are in the project, that a wish can make 
 - The generator of the script types writes the type `Settings` of a stage script.
 - The agent gets the tool `deriveStageType`: it copies the definition, the script, and the view of a stage type of Wishem (not `Result`) into the project, as a new stage type that the agent can change.
 - `removeComponentType` refuses a stage type that a pipeline uses, and names the assets.
-- The guide gets the topic `stage-types`. The topics `image-filters` and `generators` say that a step of an image asset is a stage type. The system prompt says the same.
+- The guide gets the topic `stage-types`. The system prompt says that a step of an image asset is a stage type. `2335-generate-stage` removes the topics `image-filters` and `generators`.
 - A test with the scripted adapter covers the wish "a stage that flips the picture left to right". The test guide has the same wish with the real agent.
 
 ## Capabilities
@@ -28,7 +28,7 @@ The owner decided that the stage types are in the project, that a wish can make 
 ### Modified Capabilities
 
 - `wishem/agent/tool-server`: the tools `addStageType` and `deriveStageType`, the key `stage` of the sidecar argument, and the refusal of `removeComponentType`.
-- `wishem/agent/guide`: the topic `stage-types`, the pointers of the old topics, and the system prompt.
+- `wishem/agent/guide`: the topic `stage-types` and the system prompt.
 - `wishem/scripts/script-contract`: the generated type `Settings` of a stage script.
 
 ## Impact

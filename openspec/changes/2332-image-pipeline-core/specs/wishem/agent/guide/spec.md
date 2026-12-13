@@ -2,7 +2,7 @@
 
 ### Requirement: The topic image-pipeline gives the pipeline of an image asset
 
-The guide SHALL have the topic `image-pipeline`. It SHALL give the terms of the pipeline, the virtual pipeline, and the nine tools with one example call of each. It SHALL tell the agent to change the picture of an asset with a pipeline through the pipeline tools, and SHALL say what `mismatch` means and that the stage types of Wishem cannot be changed. Each example call SHALL pass the schema of its tool.
+The guide SHALL have the topic `image-pipeline`. It SHALL give the terms of the pipeline and the ten tools with one example call of each. It SHALL tell the agent to change the picture of an image asset only through the pipeline tools, and SHALL say what the reconciler does with a picture that changes outside its pipeline, and that the stage types of Wishem cannot be changed. Each example call SHALL pass the schema of its tool.
 
 #### Scenario: The list of topics
 
@@ -12,7 +12,7 @@ The guide SHALL have the topic `image-pipeline`. It SHALL give the terms of the 
 #### Scenario: The terms
 
 - **WHEN** a test reads the topic
-- **THEN** it holds the terms pipeline, stage, stage type, result stage, active picture, label, and out of date, and the sentence that the agent does not change the picture of an asset with a pipeline with `setField` on the asset
+- **THEN** it holds the terms pipeline, stage, stage type, result stage, active picture, label, and out of date, and the sentence that the agent does not change the picture of an image asset with `setField` on the asset
 
 #### Scenario: The example calls
 

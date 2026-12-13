@@ -16,7 +16,7 @@ Five changes make release 1 of the image pipeline. This design holds the model t
 | Change                     | Issue | What it gives                                                                                |
 | -------------------------- | ----- | -------------------------------------------------------------------------------------------- |
 | `2332-image-pipeline-core` | #2332 | The model, `stage()`, the reconciler, `File`, `Result`, the actions, the agent tools         |
-| `2333-image-asset-view`    | #2333 | The asset view, the menu `Add image`, the views of `File` and `Result`                       |
+| `2333-image-asset-view`    | #2333 | The image tab, the menu `Add image`, the views of `File` and `Result`                        |
 | `2334-stage-types`         | #2334 | A stage type from a wish, a derived stage type, the topic `stage-types`                      |
 | `2335-generate-stage`      | #2335 | `Generate`, references, refine, price, progress, stop, totals                                |
 | `2336-image-history`       | #2336 | Earlier states and restore, the mark `picked`, removal of a result, garbage collect, promote |
@@ -27,12 +27,12 @@ Five changes make release 1 of the image pipeline. This design holds the model t
 
 - One model of a pipeline that the page, the agent, a stage script, and the reconciler read in the same way.
 - A stage type is a thing that the agent can already write: a component type, a script, and a view.
-- A project of today opens and works. Its first start writes only the two definition files of `File` and `Result` into `workbench/model/definitions/`. No other file changes until a pipeline changes.
+- Each image asset has a pipeline entity. There is no second form of an image asset. The owner said on 2026-12-13 that no project of an earlier version must keep working, so the design has no path for an image with no pipeline.
 - The agent can do each action with a tool, and the page sends the same inputs.
 
 **Non-Goals:**
 
-- The asset view (`2333`), a stage type from a wish (`2334`), `Generate` (`2335`), the state history and the garbage collect (`2336`).
+- The image tab of the page (`2333`), a stage type from a wish (`2334`), `Generate` (`2335`), the state history and the garbage collect (`2336`).
 - A pipeline for a workbench asset, for a `bytes` value of an entity, and for a value that is not an image.
 - A change of the chain of targets. It keeps working, and a project can hold both.
 
@@ -125,7 +125,9 @@ The reconciler is idempotent. A rewind, a replay, an undo of a wish, and a hand 
 - Alternative: each stage pushes through a field `next` that the actions keep. Rejected: the order would be in two places, and a hand edit breaks it.
 - Alternative: the update subsystem writes the input of the next stage in the same input. Rejected for now: it changes the core path of each handler result. The reconciler can move there later with no change of the model.
 
-This is the recommendation for question Q5 of the report (out of date and automatic runs).
+The owner confirmed this rule of out of date and of automatic runs on 2026-12-13.
+
+The reconciler has three more rules, which D9, D10, and D11 give: **R5** (each image asset has a pipeline entity), **R6** (the result stage runs when the size of the asset changes), and **R7** (a picture that changed outside its pipeline). The numbers R3 and R4 are the rules of `2335` and `2336`.
 
 ### D7. The stage types of Wishem are in the package
 
@@ -137,40 +139,44 @@ This is the recommendation for question Q5 of the report (out of date and automa
 - At the start, the workbench adds each missing definition of a stage type of Wishem, and each missing field, to the store `store` (`store/add-component-type`, `store/add-field`). The definition files of a project are data. The code is not in the project.
 - `writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` refuse a stage type of Wishem with `The stage type <label> comes with Wishem and cannot be changed. Make a derived stage type.`
 
-This is the recommendation for question Q2 of the report (where the stage types of Wishem are).
+The owner confirmed on 2026-12-13 that the stage types of Wishem are in the package.
 
 ### D8. The stage type File
 
 `File` is automatic. Its setting `file` is a `bytes` field that accepts `image/*`. Its output is the picture of `file`, or no picture. It does not use its input.
 
-### D9. The stage type Result
+### D9. The stage type Result, and the size of the asset
 
-`Result` is automatic. Its fields are `target` (`component`, requires `bytes` that accepts `image/*`), `width`, `height` (`number`), `pick` (`string`, a hash), and the state `pushed` (`string`).
+The size of an image asset is two fields of the asset: `width` and `height` (`number`) of its image component in the product. The owner decided this on 2026-12-13. An **image type** is a component type of the product with a `bytes` field that accepts an image and the `number` fields `width` and `height`. An **image asset** is an asset with a component of an image type. The type `Image` of a new project (`wishem new`) has the two fields.
+
+`Result` is automatic. Its fields are `target` (`component`, requires `bytes` that accepts `image/*`, and `width` and `height` of the type `number`), `pick` (`string`, a hash), and the state `pushed` and `sized` (`string`). It has no setting for the size: it reads `width` and `height` of the asset through `target`.
 
 - No input: a magenta picture (`#ff00ff`, opaque) of the size, or 32 by 32.
 - One input or more: the input whose hash is `pick`, else the first.
 - A size with the two values: a larger picture is cropped and a smaller picture is padded with transparent pixels, each about its centre. No picture is scaled. An empty size keeps the size of the input.
-- The run always puts the result, so that each byte storage has it. It writes `bytes` through `target` and writes `pushed`.
+- The run always puts the result, so that each byte storage has it. It writes `bytes` through `target`, and it writes `pushed` (the hash) and `sized` (the size that it read, as `<width>x<height>`, or the empty text).
 - A `target` that is not valid gives the problem `The asset of this pipeline is gone.` and no write through the reference.
-- The size of the asset is `width` and `height` of the result stage. The asset view shows it as the size of the asset (`2333`).
+
+A change of a field of the product sends no event to the workbench. So the reconciler has the rule **R6**: an enabled result stage with no working task whose `sized` is not the size of its asset gets the event `run`. `readPipeline` gives the result stage as out of date in that case. The action `setAssetSize` writes the two fields of the asset.
 
 The actions never remove, disable, or move the result stage, and they add each stage before it.
 
-These are the recommendations for question Q3 of the report (where the size is, and crop and pad).
+### D10. Each image asset has a pipeline entity
 
-### D10. A virtual pipeline
+The reconciler has the rule **R5**: each image asset of the product that no pipeline belongs to gets a pipeline entity. The reconciler copies the picture into the workbench byte storage and sends one `store/add-entity`: a `File` stage with `file`, `output`, `runs`, `taken`, and `made` of the current picture, and a result stage with `target`, `output`, `made`, `pushed`, and `sized`. No stage is out of date after it, and the picture does not change. An asset with no picture gets only the result stage, which then runs.
 
-An image asset of the product with no pipeline entity whose `Result.target` names its image component reads as a pipeline with two stages: `File` with the picture of the asset, and `Result`. `readPipeline` gives it with `virtual: true`. An action that changes it first makes the entity (`materialize`): `File` with `file`, `output`, `runs`, and `made` of the current picture, and `Result` with `target`, `output`, `made`, and `pushed`. No stage is out of date after it, and the picture does not change.
+So each path that makes an image asset gives a pipeline: the import of the page, `putImage` with `addAsset`, a task that adds an asset, and a hand edit of `state.json`. The import does not change. The action `newImageAsset` makes the asset and the entity in one plan, so its result names the entity at once.
 
-A project of today thus has no new entity until a person or the agent changes a pipeline. Its first start adds only the two definition files of D7. The tools `putImage`, `addAsset`, and the import work as before.
-
-This is the recommendation for question Q1 of the report (existing images).
+The owner said on 2026-12-13 that no project of an earlier version must keep working. So the design has no read path for an image with no pipeline entity: until R5 ran, `readPipeline` gives no pipeline for the asset.
 
 ### D11. A picture that changed outside its pipeline
 
-When the picture of the asset is not `pushed` of its result stage, `readPipeline` gives `mismatch: true`. Two actions correct it: `useResult` sends the event `run` to the result stage, and `useAssetPicture` sets `file` of the first stage when that stage is a `File` stage, else it adds a `File` stage first. The reconciler does not correct a mismatch.
+The pipeline is the source of the picture. The reconciler has the rule **R7**, for a settled pipeline whose asset has a picture that is not `pushed` of its result stage:
 
-This is the recommendation for question Q4 of the report (a direct change of the picture).
+- When the pipeline is exactly a `File` stage and the result stage, the reconciler copies the new picture into the workbench byte storage and sets `file` of the `File` stage to it. The pipeline runs, and the result is the new picture (cropped or padded when the asset has a size). So a designer can edit the asset file of a plain image in a paint program.
+- Else the reconciler writes `pushed` into the asset again (`product/set-field`), and logs `wishem: the picture of <file> was changed outside its pipeline, and the result of the pipeline is written again`. The bytes of the other picture stay in the hidden store.
+
+The page has no control for this case. The topic `image-pipeline` tells the agent to change a picture only through the pipeline tools.
 
 ### D12. The actions are pure functions
 
@@ -303,8 +309,7 @@ export interface PipelineState {
 }
 
 export interface StageView {
-  /** No value for a stage of a virtual pipeline. */
-  readonly component?: Id
+  readonly component: Id
   readonly type: Id
   readonly typeLabel: string
   readonly name: string
@@ -328,16 +333,16 @@ export interface PipelineView {
   readonly asset: Id
   /** The image component of the asset. */
   readonly target: Id
-  readonly entity?: Id
-  readonly virtual: boolean
+  readonly entity: Id
   readonly active?: string
   readonly size: { readonly width?: number; readonly height?: number }
-  readonly mismatch: boolean
   readonly settled: boolean
   readonly stages: readonly StageView[]
   readonly problems: readonly string[]
 }
 
+/** The first image type of the definitions of the product, or no value. */
+export const imageType: (product: Model) => ComponentTypeDefinition | undefined
 export const readPipeline: (state: PipelineState, asset: Id) => PipelineView | undefined
 export const readPipelines: (state: PipelineState) => readonly PipelineView[]
 /** The mark of a stage component, with `stageMark` of `@thrashplay/wishem-scripts`. */
@@ -360,7 +365,9 @@ export const actions: {
     args: { source: 'empty' | 'file'; file?: string; name?: string },
     newId: NewId,
   ): Plan
-  materialize(state: PipelineState, asset: Id, newId: NewId): Plan
+  /** The inputs of the rule R5 for one asset. The reconciler uses it. */
+  adopt(state: PipelineState, asset: Id, newId: NewId): Plan
+  setAssetSize(state: PipelineState, args: { asset: Id; width?: number; height?: number }): Plan
   addStage(state: PipelineState, args: { asset: Id; type: Id; position?: number }, newId: NewId): Plan
   removeStage(state: PipelineState, args: { asset: Id; stage: string }, newId: NewId): Plan
   moveStage(state: PipelineState, args: { asset: Id; stage: string; position: number }, newId: NewId): Plan
@@ -382,8 +389,6 @@ export const actions: {
     args: { asset: Id; stage: string; pictures: readonly string[] },
     newId: NewId,
   ): Plan
-  useResult(state: PipelineState, asset: Id): Plan
-  useAssetPicture(state: PipelineState, asset: Id, newId: NewId): Plan
 }
 
 export interface PipelineHost {
@@ -400,6 +405,9 @@ export interface AttachPipelinesOptions {
   readonly reader: HubReader
   readonly input: InputPort
   readonly stageTypes: () => readonly StageType[]
+  /** Makes the workbench byte storage hold the bytes of a hash of the product. For R5 and R7. */
+  readonly copyBytes: (hash: string) => Promise<void>
+  readonly newId: NewId
   readonly log: (line: string) => void
 }
 export const attachPipelines: (options: AttachPipelinesOptions) => { close(): void; idle(): Promise<void> }
@@ -492,9 +500,10 @@ sequenceDiagram
 | The product asset is removed                         | The result stage gives the problem of D9. `readPipelines` does not list the pipeline.                       | An undo brings the asset and the pipeline back.             |
 | A copy of bytes of a plan fails                      | `runPlan` sends no input and gives the problem.                                                             | The caller tries again. A copy is idempotent.               |
 | An input of a plan is refused after an earlier input | `runPlan` stops and gives the problem with the number of applied inputs.                                    | The designer undoes, or the agent reads the pipeline again. |
+| The copy of the picture for R5 or R7 fails           | The reconciler sends no input for that asset and logs one line.                                             | The next applied input tries again.                         |
 | Two reconcilers on one hub                           | Not supported. `attachPipelines` is attached one time, by the start of the workbench.                       | None.                                                       |
 
-The feed, the run event for one mark, a copy of bytes, and `materialize` of a pipeline that exists are idempotent. `addStage` is not: a second call adds a second stage.
+The feed, the run event for one mark, a copy of bytes, and the rules R5, R6, and R7 are idempotent. `addStage` is not: a second call adds a second stage.
 
 ## Examples
 
@@ -503,12 +512,15 @@ The feed, the run event for one mark, a copy of bytes, and `materialize` of a pi
 → { "ok": true, "asset": "a_3f9c21d0-…", "pipeline": "e_77ab0e12-…" }
 
 { "tool": "readPipeline", "arguments": { "asset": "a_3f9c21d0-…" } }
-→ { "asset": "a_3f9c21d0-…", "virtual": false, "active": "sha256-9d1c…", "size": {}, "mismatch": false, "settled": true,
+→ { "asset": "a_3f9c21d0-…", "entity": "e_77ab0e12-…", "active": "sha256-9d1c…", "size": {}, "settled": true,
     "stages": [
       { "name": "File", "type": "File", "run": "automatic", "enabled": true, "outOfDate": false, "status": "idle",
         "settings": { "file": "sha256-41ae…" }, "output": [{ "label": "File 1.1", "image": "sha256-41ae…", "width": 32, "height": 32 }] },
       { "name": "Result", "type": "Result", "run": "automatic", "enabled": true, "outOfDate": false, "status": "idle",
-        "settings": { "pick": null, "width": null, "height": null }, "output": [{ "label": "Result 1.1", "image": "sha256-9d1c…" }] } ] }
+        "settings": { "pick": null }, "output": [{ "label": "Result 1.1", "image": "sha256-9d1c…" }] } ] }
+
+{ "tool": "setAssetSize", "arguments": { "asset": "a_3f9c21d0-…", "width": 16, "height": 16 } }
+→ { "ok": true, "seq": 431 }
 
 { "tool": "removeStage", "arguments": { "asset": "a_3f9c21d0-…", "stage": "Result" } }
 → error: "stage: The result stage cannot be removed."
@@ -524,9 +536,9 @@ The feed, the run event for one mark, a copy of bytes, and `materialize` of a pi
 | `@thrashplay/wishem-image-pipeline`    | private (new)        | minor | The model, the actions, the reconciler, the stage types `File` and `Result`.                                                                                               |
 | `@thrashplay/wishem-scripts`           | private              | minor | `stage()`, the key `stage` of a sidecar, the built-in folder of a load.                                                                                                    |
 | `@thrashplay/wishem-construct-manager` | private              | minor | The option `builtInScripts` of the script host, of the task process, and of the read paths.                                                                                |
-| `@thrashplay/wishem-agent`             | private              | minor | The nine tools, the refusals, the topic `image-pipeline`, the system prompt.                                                                                               |
+| `@thrashplay/wishem-agent`             | private              | minor | The ten tools, the refusals, the topic `image-pipeline`, the system prompt.                                                                                                |
 | `@thrashplay/wishem-workbench-app`     | private              | minor | The start: the definitions, the built-in scripts, and the reconciler.                                                                                                      |
-| `@thrashplay/wishem`                   | private              | minor | The archive holds the new package.                                                                                                                                         |
+| `@thrashplay/wishem`                   | private              | minor | The archive holds the new package. The type `Image` of a new project has `width` and `height`.                                                                             |
 | `@thrashplay/wishem-docs-check`        | private              | patch | The package dependency view has a new package.                                                                                                                             |
 | Dependents (one changeset, patch)      | private              | patch | Each package that depends on a changed package: `-command`, `-product-build`, `-three-renderers`, `-pixi-page`, `-renderer-godot`, `-trial-game`, `-workbench`, `-update`. |
 
@@ -553,16 +565,17 @@ No published package changes. The new package and its dependencies change the pa
 
 ## The test guide
 
-Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot (`node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`).
+Each result is the result after this change. Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot (`node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`).
 
 1. Run `pnpm --filter @thrashplay/wishem-image-pipeline exec vitest run`. Result: each test passes.
 2. Run `pnpm --filter @thrashplay/wishem-scripts exec vitest run src/stage.test.ts src/sidecar.test.ts`. Result: each test passes.
-3. Make a new project in a temporary folder with the launcher (`wishem new`), and write a file of calls for `nodejs/wishem/workbench-app/scripts/call-tools.ts`: `putImage` (target `workbench`, 4 by 2 pixels), `addImageAsset` with `source: "file"` and the hash, `readPipeline`, `runStage` of `Result` with `wait: true`, `setStage` of `Result` with `width` 2 and `height` 2, `runStage` of `Result` with `wait: true`, `addImageAsset` with `source: "empty"`, `runStage` of `Result` of the new asset with `wait: true`. Each `runStage` waits until the pipeline is settled, with its own limit below the limit of the test, so no step reads a pipeline that still runs.
+3. Make a new project in a temporary folder with the launcher (`wishem new`), and write a file of calls for `nodejs/wishem/workbench-app/scripts/call-tools.ts`: `putImage` (target `workbench`, 4 by 2 pixels), `addImageAsset` with `source: "file"` and the hash, `runStage` of `Result` with `wait: true`, `setAssetSize` with `width` 2 and `height` 2, `runStage` of `Result` with `wait: true`, `addImageAsset` with `source: "empty"`, `runStage` of `Result` of the new asset with `wait: true`, `putImage` (target `product`, 3 by 3 pixels), `addAsset` with one `Image` component and that hash, and `readPipeline` with no argument. Each `runStage` waits until the pipeline is settled, with its own limit below the limit of the test, so no step reads a pipeline that still runs.
 4. Run the calls with the model, the product, and the scripts of the project. Result: each call has a line `ok`.
-5. Read the pipeline in the result of the second `runStage`. Result: `settled` is `true`, no stage is out of date, and the active picture is 2 by 2 pixels. The asset file of the first asset in `product/model/assets/` is a PNG file of 2 by 2 pixels.
-6. Read the pipeline in the result of the third `runStage`. Result: the pipeline has only the stage `Result`, and the active picture is 32 by 32 pixels of `#ff00ff`. `product/model/assets/` holds two PNG files: the first asset (2 by 2) and the empty asset (32 by 32).
-7. Run `ls` on `workbench/scripts` of the project. Result: the folder holds no file `File.ts` and no file `Result.ts`.
-8. Build the product of the project (`wishem build`). Result: the build holds two image files, and no file of `workbench/model/bytes/`.
-9. Open a project of before this change (the fixture `trial-game/project`) with the same script and call `readPipeline` for one of its image assets. Result: `virtual` is `true`, the stages are `File` and `Result`, and `git status --porcelain` of the copy shows exactly two new files, the definitions of `File` and `Result` in `workbench/model/definitions/`, and no other new or changed file.
+5. Read the pipeline in the result of the second `runStage`. Result: `settled` is `true`, no stage is out of date, `size` is 2 by 2, and the active picture is 2 by 2 pixels. The asset file of the first asset in `product/model/assets/` is a PNG file of 2 by 2 pixels, and the image component of the asset in `product/model/state.json` has `width` 2 and `height` 2.
+6. Read the pipeline in the result of the third `runStage`. Result: the pipeline has only the stage `Result`, and the active picture is 32 by 32 pixels of `#ff00ff`.
+7. Read the result of the last `readPipeline`. Result: three lines. The third asset, which `addAsset` made, has a pipeline with two stages (the rule R5), and its picture is the picture of 3 by 3 pixels.
+8. Run `ls` on `workbench/scripts` of the project. Result: the folder holds no file `File.ts` and no file `Result.ts`.
+9. Build the product of the project (`wishem build`). Result: the build holds three image files, and no file of `workbench/model/bytes/`.
+10. Stop the workbench. Save a different PNG file over the asset file of the third asset, and start the workbench with one call `readPipeline` for that asset. Result: `file` of its `File` stage is the new picture, and the active picture is the new picture (the rule R7).
 
-Steps 3 to 9 are the test `workbench-app/src/start.image-pipeline.test.ts`.
+Steps 3 to 10 are the test `workbench-app/src/start.image-pipeline.test.ts`.

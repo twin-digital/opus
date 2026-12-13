@@ -7,7 +7,7 @@ A pipeline SHALL be an entity of the workbench model that has exactly one enable
 #### Scenario: A pipeline of two stages
 
 - **WHEN** an entity of the workbench has a `File` component and then a `Result` component whose `target` names the image component of the product asset `ship`
-- **THEN** `readPipeline` for `ship` gives a pipeline with the stages `File` and `Result`, in this order, and `virtual` is `false`
+- **THEN** `readPipeline` for `ship` gives a pipeline with the stages `File` and `Result`, in this order
 
 #### Scenario: A pipeline whose asset is gone
 
@@ -56,28 +56,28 @@ The mark of a stage SHALL be the mark of its settings, `/`, and the mark of its 
 - **WHEN** the result stage writes its field `pushed`, which the key `state` of its sidecar names
 - **THEN** its mark does not change
 
-### Requirement: An image asset with no pipeline entity reads as a virtual pipeline
+### Requirement: An image asset has an image type and a size
 
-For an asset of the product whose picture is a `bytes` value in a field that accepts an image, and that no pipeline belongs to, `readPipeline` SHALL give a pipeline with `virtual` `true` and two stages: `File` with the picture of the asset as `file` and as its output, and `Result` with that picture as its output. No stage of a virtual pipeline SHALL be out of date. A read SHALL send no input.
+An image type SHALL be a component type of the product with a `bytes` field that accepts an image and the `number` fields `width` and `height`. An image asset SHALL be an asset of the product with a component of an image type. The size of the asset SHALL be the values of `width` and `height` of that component. `readPipeline` SHALL give the size, and SHALL give no pipeline for an asset that is not an image asset.
 
-#### Scenario: A project of before the pipeline
+#### Scenario: A size
 
-- **WHEN** a project has the image asset `hero` and no pipeline entity, and a client calls `readPipeline` for `hero`
-- **THEN** the result has `virtual` `true`, the stages `File` and `Result`, the picture of `hero` as `active`, and the record holds no new input
+- **WHEN** the image component of `ship` has `width` 16 and `height` 16
+- **THEN** `readPipeline` gives `size` with `width` 16 and `height` 16
 
-#### Scenario: An asset with no picture
+#### Scenario: An asset with no image type
 
-- **WHEN** an asset has no `bytes` field that accepts an image
+- **WHEN** an asset has only a component of a type with no `bytes` field
 - **THEN** `readPipeline` gives no pipeline for it
 
-### Requirement: A pipeline says when its picture changed outside it
+### Requirement: The type Image of a new project is an image type
 
-`readPipeline` SHALL give `mismatch` `true` when the picture of the asset is not the value `pushed` of the result stage of its pipeline. A virtual pipeline SHALL have `mismatch` `false`.
+`wishem new` SHALL write the type `Image` of the product with the fields `bytes` (accepts `image/*`), `width`, and `height`.
 
-#### Scenario: A hand edit of the asset file
+#### Scenario: A new project
 
-- **WHEN** the pipeline of `ship` pushed `H2`, and a person saves a different picture in the asset file of `ship`
-- **THEN** `readPipeline` gives `mismatch` `true`, and no stage runs
+- **WHEN** a person makes a new project
+- **THEN** the definition of `Image` has the three fields, and an import of a PNG file gives an image asset
 
 ### Requirement: A build holds only the active picture
 

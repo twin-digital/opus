@@ -14,16 +14,11 @@ The guide SHALL have the topic `stage-types`. It SHALL give the two tool calls t
 - **WHEN** a client calls `guide` with no argument
 - **THEN** the list has `stage-types` with a description of one line
 
-### Requirement: The old topics and the system prompt point to the stage types
+### Requirement: The system prompt points to the stage types
 
-The topics `image-filters` and `generators` SHALL start with a section that says that a step or a generator of an image asset is a stage type of the topic `stage-types`. The system prompt SHALL say that a wish for a step, a filter, or a stage of an image makes a stage type, and SHALL name the topic.
-
-#### Scenario: The first section
-
-- **WHEN** a test reads the topic `image-filters` and the topic `generators`
-- **THEN** the first section of each has the heading `An image asset uses a stage type` and names `stage-types`
+The system prompt SHALL say that a wish for a step, a filter, or a stage of an image makes a stage type, SHALL name the topic `stage-types` and the tool `addStageType`, and SHALL tell the agent not to build a chain of targets for an image asset.
 
 #### Scenario: The prompt
 
 - **WHEN** a test reads the system prompt
-- **THEN** it holds `stage-types` and `addStageType`
+- **THEN** it holds `stage-types` and `addStageType`, in a rule about a step of an image

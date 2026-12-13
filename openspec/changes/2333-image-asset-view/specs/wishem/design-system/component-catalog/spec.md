@@ -2,14 +2,19 @@
 
 ### Requirement: The style guide shows the components of the asset view
 
-The style guide SHALL show `AssetView`, `AssetSize`, `StageList` with `StageRow`, `StagePanel`, `StagePictures`, `AddStepMenu`, `MismatchCallout`, `AddImageMenu`, and `NewImageDialog`, each in each state of the table "States" of the design of `2333-image-asset-view`, in light and dark, and one specimen of `AssetView` at 320 pixels of width. Each specimen SHALL be in the accessibility test of its file. The components SHALL use design tokens and semantic classes only.
+The style guide SHALL show `ImageTabPanel` with `ImageTabHead`, the image tab of the tab list, `AssetSize`, `StageList` with `StageRow`, `StagePanel`, `StagePictures`, `AddStepMenu`, `AddImageMenu`, and `NewImageDialog`, each in each state of the table "States" of the design of `2333-image-asset-view`, in light and dark. Each specimen SHALL be in the accessibility test of its file.
 
 #### Scenario: The states of a stage row
 
 - **WHEN** a person opens the specimens of `StageRow`
 - **THEN** the rows idle, selected, working, out of date, failed, off, and result stage show, each in light and in dark
 
+#### Scenario: A narrow specimen
+
+- **WHEN** a person opens the specimens of `ImageTabPanel`
+- **THEN** one specimen has a width of 320 pixels, with the list of the stages above the panel
+
 #### Scenario: The accessibility test
 
 - **WHEN** the accessibility test of the specimens runs
-- **THEN** it finds no violation in a specimen of the asset view
+- **THEN** it finds no violation in a specimen of the image tab

@@ -18,7 +18,7 @@
 **Non-Goals:**
 
 - Sharing of a stage type between projects, and an update of a derived type.
-- The removal of the topics `generators` and `image-filters`, and of the chain of targets. Question Q12 of the report of #2330 asks the owner.
+- The removal of the topics `generators` and `image-filters`. The owner decided on 2026-12-13 that this milestone removes them. `2335-generate-stage` does it (its Task 7), when `Generate` takes the place of the example generator. This change does not change the two topics.
 - The mechanical edit tools as stage types (release 2).
 
 ## Decisions
@@ -68,8 +68,7 @@ A write of a stage script reloads the scripts, and the part `code` gets the side
 ### D7. The guide
 
 - New topic `stage-types`: when a wish needs a stage type; the two tool calls; `stage()` with the request and the context; the standard fields and the reserved notes; automatic and manual; a stage that costs money; a stage that works on each picture alone (`each`), and a filter that gives the reason of a dropped picture in the note `dropped` of a picture that it keeps out of its output; a view of a stage type; a derived stage type; and the complete example `Flip`.
-- `image-filters` and `generators` get a first section `An image asset uses a stage type`: a step or a generator for an image asset is a stage type of the topic `stage-types`, and the chain of targets is only for a tool that is not an image asset.
-- The system prompt: a wish for a step, a filter, or a stage of an image makes a stage type.
+- The system prompt: a wish for a step, a filter, or a stage of an image makes a stage type of the topic `stage-types`, and the agent does not use the topics `generators` and `image-filters` for an image asset.
 
 ## Interfaces
 
@@ -218,7 +217,7 @@ No published package changes. No package and no dependency is new (`agent` depen
 ## Risks / Trade-offs
 
 - A stage type of the project does not get a later improvement of Wishem. The owner accepted this risk in #2330.
-- The agent can still build a chain of targets when a wish names one. The old topics stay until the owner decides Q12.
+- Until `2335` removes the two old topics, the guide holds them next to the topic `stage-types`. The system prompt tells the agent which one to use.
 - A wish that makes a stage type and uses it in one turn needs the reload of the scripts before `addStage`. `addStage` reads the stage types at the call, after the write.
 
 ## Rules of the tests
@@ -231,13 +230,13 @@ No published package changes. No package and no dependency is new (`agent` depen
 
 ## The test guide
 
-Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot.
+Each result is the result after this change. Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot.
 
 1. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tools/stage-types.test.ts src/guide-topics.test.ts src/system-prompt.test.ts`. Result: each test passes.
 2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.stage-type.test.ts`. Result: the test passes. In its kept folder, `workbench/scripts/Flip.ts` and `Flip.script.json` exist, the sidecar has `"stage": { "run": "automatic" }`, and the picture of the asset `arrow` is the mirror of `tests/fixtures/stage-type/arrow.png`.
 3. Run the same test with `-t "derived"`. Result: the project holds `MyFile.ts`, its sidecar has `"from": "File"`, and `git status` of `nodejs/wishem/image-pipeline/stages` shows no change.
 4. Only with a real agent run in the brief: make a new project, start the workbench, import `arrow.png`, and make the wish `Make a stage that flips the picture left to right`. Result: the reply names the stage type, and the dock shows no error.
-5. Select the asset `arrow`, and open `Add step`. Result: the menu lists `Flip`. Select it. Result: the row `Flip` shows `Working` and then no badge, and the picture of the header is the mirror of the file.
+5. Select the asset `arrow`, press `Edit image`, and open `Add step`. Result: the menu lists `Flip`. Select it. Result: the row `Flip` shows `Working` and then no badge, and the picture of the head of the tab is the mirror of the file.
 6. Press `Undo` on the wish. Result: `Add step` does not list `Flip`, and the row `Flip` of `arrow` shows the problem of a stage with no stage type.
 
 Step 4 to 6 without a real agent run: record them as "not run: no real agent run in the brief".

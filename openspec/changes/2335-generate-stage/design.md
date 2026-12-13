@@ -5,8 +5,8 @@
 - `2332-image-pipeline-core` gives `stage()`, the standard fields, the reconciler, and the actions. `2333-image-asset-view` gives the panel of a stage, with the run button of a manual stage (the label is `action` of the sidecar) and the list of the pictures with the output control.
 - A task has `fetch`, `secrets`, `progress`, and `signal`. A stop and the time limit end a task with no writes (`wishem/update/tasks`). A view cannot use the network.
 - The topic `pixellab` gives one endpoint, `create-image-pixen`. The visual proof test of the owner used `generate-image-v2` (with `reference_images` and `style_image`) and `edit-images-v2`, and answers that hold `image` or `images`, a `data:` URL or plain base64 with `format`, and a background job (`background_job_id`, then `GET background-jobs/<id>`).
-- #2318 reports that the topic gives the wrong form of `image.base64`.
-- #1931 (open) reports that the example generator of the topic `generators` does not follow two rules of the topic `pixellab`: it does not show `detail` of a refused request, and it does not check the size before the request. `Generate` follows the two rules (D2), each with a test. This change does not change the example generator, so #1931 stays open.
+- #2318 reports that the topic gives the wrong form of `image.base64`. The owner decided on 2026-12-13 that #2318 is done first, as its own fix. This change is built after it and extends the corrected topic.
+- #1931 (open) reports that the example generator of the topic `generators` does not follow two rules of the topic `pixellab`: it does not show `detail` of a refused request, and it does not check the size before the request. `Generate` follows the two rules (D2), each with a test. Task 7 removes the topic `generators` with its example generator, so this change closes #1931.
 - The fake image service answers `create-image-pixen` with known PNG files and logs each request.
 - The agent asks the designer a question in `addPackage`, and waits for the answer.
 
@@ -56,7 +56,7 @@ A run takes the values `refine` (labels of pictures of this stage, with commas) 
 - The stage calls `progress` before each request and at each read of a job: `Picture 2 of 4, 37 s`.
 - The time limit of the task is 900 seconds.
 
-The request form of `generate-image-v2` and of `edit-images-v2` is **Unverified**. Task 6 records one real answer of each endpoint in the topic `pixellab`, with the date, before the stage is done. A difference changes only `stages/generate-requests.ts`.
+The request form of `generate-image-v2` and of `edit-images-v2` is **Unverified** until Task 6 records one real answer of each endpoint in the topic `pixellab`, with the date. The owner permitted one real paid call of each endpoint, at the smallest size, on 2026-12-13. A difference changes only `stages/generate-requests.ts`.
 
 ### D3. A run keeps what it has
 
@@ -66,7 +66,7 @@ The request form of `generate-image-v2` and of `edit-images-v2` is **Unverified*
 
 `stage()` sets `partial` for each stage. A task with no `partial` is not changed.
 
-This is the recommendation for question Q8 of the report (a stop keeps the pictures).
+The owner confirmed the option `partial` on 2026-12-13.
 
 ### D4. A reference picture
 
@@ -85,7 +85,7 @@ The owner confirmed on 2026-12-13 that a picture of an earlier run is fixed, tha
 
 The reconciler gets a third rule:
 
-- **R3, the references.** The `image` of each item with the note `asset` is the picture of that asset. The reconciler copies the bytes into the workbench byte storage, and sends one `store/write-fields` for each pipeline with each item that is wrong.
+- **R3, the references.** The `image` of each item with the note `asset` is the picture of that asset. The reconciler copies the bytes into the workbench byte storage (with `copyBytes` of `2332`), and sends one `store/write-fields` for each pipeline with each item that is wrong.
 
 The write changes a setting, so the mark changes: a manual stage is out of date, and an automatic stage runs. An item whose asset is gone keeps its picture, and `readPipeline` gives the problem `The reference <name> names an asset that is gone.`
 
@@ -118,7 +118,7 @@ So a stage type of a wish with a reference setting gets the same control, and it
 
 `runStage` of a stage whose type has `cost` asks the designer before it sends the event: `Run <stage> of <file of the asset>? The estimated price is $0.03.` A refusal gives the error result `The designer did not approve the run.` and no input. Each run asks.
 
-This is the recommendation for question Q10 of the report (the agent and money).
+The owner decided this for the first version on 2026-12-13: the agent asks before each paid run, with the price.
 
 ### D12. Generate more, and "generate until"
 
@@ -134,9 +134,13 @@ The mode "keep going until N pictures reach stage X, with at most M tries or a c
 - `setReferences` refuses a loop (D6), also for this stage type.
 - `Add step` offers it. The menu actions do not change.
 
-### D11. The guide and #2318
+### D11. The guide, #2318, and the old topics
 
-The topic `pixellab` gets the two endpoints, the background job, the two forms of the picture data, and the price table, each with its source and its date. This meets the acceptance criteria of #2318. Question Q11 of the report asks the owner if #2318 is done first as its own small change, or closed by this change.
+- The topic `pixellab` gets the two endpoints, the background job, the price table, and one recorded real answer of each endpoint, each with its source and its date. #2318 corrects the form of `image.base64` before this change.
+- The owner decided on 2026-12-13 that this milestone removes the guide topics that the pipeline supersedes. Task 7 removes the topics `generators` and `image-filters`, their tests of the guide text, the system prompt rules that name them, and the option `--topic` of `call-tools.ts`, which only the topic `generators` used.
+- `eachImage` and its cache stay in the platform. Their text moves into the topic `tasks`.
+- The tests that prove platform behavior with the code of the two topics (the generator against the fake image service, and the chain of three steps with `fast-png`) keep their coverage: the code blocks become fixture files of the tests.
+- The chain of targets stays in the platform (a write through a reference, `image-list`, `newAssets`). Only the guide no longer teaches it.
 
 ## Interfaces
 
@@ -171,11 +175,6 @@ export const projectCost: (state: PipelineState) => number
 /** The loop that a reference from `asset` to `to` would close, as asset IDs, or no value. */
 export const referenceLoop: (state: PipelineState, asset: Id, to: Id) => readonly Id[] | undefined
 
-export interface AttachPipelinesOptions {
-  // … the options of 2332
-  /** Makes the workbench byte storage hold the bytes of a hash of the product. Needed for R3. */
-  readonly copyBytes: (hash: string) => Promise<void>
-}
 
 // stages/generate-price.ts (a helper file of the stage and of its view)
 export const generatePrice: (
@@ -183,6 +182,8 @@ export const generatePrice: (
   refine: boolean,
 ) => number | undefined
 ```
+
+`workbench-app` (`scripts/pipeline-bytes-routes.ts`): `POST /@wishem/pipeline-bytes?hash=<hash>` copies the bytes of a hash from the product byte storage into the workbench byte storage, for the plan of `setReferences` of the page. `pagePipelineHost` gets `copyBytes` on this route.
 
 `StageView` gets `references: readonly { setting: string; items: readonly StagePicture[] }[]`, and `PipelineView` gets `cost: number`.
 
@@ -284,7 +285,7 @@ No published package changes. No package and no dependency is new.
 
 ## UI
 
-The look follows option A of `2333-image-asset-view`. This change adds parts to its panel.
+The look follows the image tab of `2333-image-asset-view`. This change adds parts to the panel of a stage and to the head of the tab.
 
 ```
 ┌ Generate ───────────────────────────────────────────────┐
@@ -307,7 +308,7 @@ The look follows option A of `2333-image-asset-view`. This change adds parts to 
 │ ┌──┐ Generate 1.2 [ ] In the output                     │
 │      "a small red ship…" · references hero · $0.08      │
 └─────────────────────────────────────────────────────────┘
- header of the asset:   COST  $0.40
+ head of the image tab: COST  $0.40
  assets section:        Cost of all images: $1.92
 ```
 
@@ -330,8 +331,8 @@ The look follows option A of `2333-image-asset-view`. This change adds parts to 
 - The request forms of two endpoints rest on the proof test and not on a recorded answer. Task 6 closes this before the stage ships.
 - The estimate is a table in a file. The price of the service can change. The real price of each run comes from the answer.
 - The option `partial` changes a rule of each task that sets it. Only `stage()` sets it. A handler that does not read the signal behaves as before.
-- A long run is lost at a restart of the workbench, and the service charges it. A later change can keep the ID of a background job in a field and read the job again.
-- The agent asks before each paid run. A wish with many runs asks many times. Question Q10 can change this.
+- A long run is lost at a restart of the workbench, and the service charges it (#2344).
+- The agent asks before each paid run. A wish with many runs asks many times. A spend limit, and a run that survives a restart of the workbench, are in the draft issue #2344 and not in this design.
 
 ## Rules of the tests
 
@@ -341,17 +342,17 @@ The look follows option A of `2333-image-asset-view`. This change adds parts to 
 - A test of R3 uses the real hub of the reconciler tests and waits on `idle()`.
 - Each time limit of a test with real processes or a browser is at least 3 times the expected time. Each wait has its own limit below the limit of the test. No process stays after a pass or a failure.
 - Each new specimen of the style guide is in the axe test of its file. Only CI compares screenshots.
-- The real answers of the service are recorded by hand in Task 6, one call for each endpoint, with the key of the person who runs it. No key and no picture of the call goes into the repository. Only the keys of the JSON answer, the status, and the date go into the topic.
+- The real answers of the service are recorded in Task 6, one call for each endpoint at the smallest size (the owner permitted the two calls), with the key `pixellab` of the secret store of the machine. The task never prints or stores the key. No key and no picture of the call goes into the repository. Only the keys of the JSON answer, the status, and the date go into the topic.
 
 ## The test guide
 
-Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot. The UI steps run only at the gate.
+Each result is the result after this change. Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot. The UI steps run only at the gate.
 
 1. Run `pnpm --filter @thrashplay/wishem-update exec vitest run src/tasks.partial.test.ts`. Result: each test passes.
 2. Run `pnpm --filter @thrashplay/wishem-image-pipeline exec vitest run src/generate.test.ts src/references.test.ts src/cost.test.ts`. Result: each test passes.
 3. Start the fake image service in the mode `sequence` on a free port, and set the secret `pixellab` to a test value of 8 characters in a temporary secret store (`WISHEM_SECRETS_FILE`). Make a new project and start the workbench.
-4. Open `Add image` and select `Generate image...`. Result: a new asset shows, with the stages `Generate` and `Result`, and a magenta picture.
-5. In the panel of `Generate`, set `service` to the address of the fake service (the setting row below the view), type the prompt `a red ship`, set `Number of pictures` to 4, and press `Generate`. Result: the progress shows, then four pictures with the labels `Generate 1.1` to `Generate 1.4`, each in the output. The picture of the asset is the first. The header shows a cost.
+4. Open `Add image` and select `Generate image...`. Result: the image tab of a new asset opens, with the stages `Generate` and `Result`, and a magenta picture.
+5. In the panel of `Generate`, set `service` to the address of the fake service (the setting row below the view), type the prompt `a red ship`, set `Number of pictures` to 4, and press `Generate`. Result: the progress shows, then four pictures with the labels `Generate 1.1` to `Generate 1.4`, each in the output. The picture of the asset is the first. The head of the tab shows a cost.
 6. Clear three check boxes `In the output`. Select the row `Result`. Result: one input, and the picture of the asset is that picture.
 7. Import `hero.png`. In `Generate`, add the reference `An image asset...` > `hero` with the name `hero`. Press `Generate`. Result: the log of the fake service shows one request to `generate-image-v2` with one reference with `usage_description` `hero`.
 8. Replace the picture of the asset `hero` (drop a different file on its file stage). Result: the row `Generate` shows `Out of date`, and the reference shows the new picture.

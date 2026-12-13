@@ -1,18 +1,28 @@
 ## ADDED Requirements
 
-### Requirement: The asset view shows the pipeline of an image asset
+### Requirement: The image tab shows the pipeline of an image asset
 
-The asset view SHALL show, for the pipeline that `readPipeline` gives for the selected asset: the size of the asset, the list of the stages in their order, and the panel of the selected stage. At first, the result stage SHALL be selected. A virtual pipeline SHALL show its two stages, and a read SHALL send no input.
+The panel of an image tab SHALL show, for the pipeline that `readPipeline` gives for its asset: a head with the picture, the label and the ID of the asset, its media type, its picture size, its uses, the size of the asset, and the enlarged picture; the list of the stages in their order at the left; and the panel of the selected stage at the right. At first, the result stage SHALL be selected. While the asset has no pipeline entity, the panel SHALL show a spinner with `Reading the image`.
 
 #### Scenario: An imported picture
 
-- **WHEN** the designer imports `hero.png` and selects `hero`
-- **THEN** the list `Stages` shows `File` and `Result`, `Result` is selected, and the record holds no input after the import
+- **WHEN** the designer imports `hero.png`, selects `hero`, and presses `Edit image`
+- **THEN** the tab `hero` shows the picture, the list `Stages` shows `File` and `Result`, and `Result` is selected
 
 #### Scenario: A pipeline with only the result stage
 
-- **WHEN** the pipeline of the selected asset has only the result stage
+- **WHEN** the pipeline of the asset has only the result stage
 - **THEN** the list shows the one row `Result`
+
+#### Scenario: The list at the left
+
+- **WHEN** the left column is 900 pixels wide
+- **THEN** the list of the stages is at the left with a width of 240 pixels, and the panel of the stage is at its right
+
+#### Scenario: A narrow column
+
+- **WHEN** the left column is 520 pixels wide
+- **THEN** the list of the stages is above the panel of the stage
 
 ### Requirement: A row of the list of the stages
 
@@ -56,19 +66,19 @@ The menu button `Add step` SHALL list each stage type but `Result`: the types of
 - **WHEN** the workbench has the stage type `Flip`, and the designer opens `Add step`
 - **THEN** the menu lists `File` and `Flip`
 
-#### Scenario: A step for a virtual pipeline
+#### Scenario: A new step
 
-- **WHEN** the designer adds `Flip` to the virtual pipeline of `hero`
-- **THEN** the page copies the picture of `hero` with the copy route, the hub records the inputs of `materialize` and of the new stage, and the row `Flip` is selected
+- **WHEN** the designer adds `Flip` to the pipeline of `hero`
+- **THEN** the hub records the input that adds the component of `Flip` before the result stage, and the row `Flip` is selected
 
 ### Requirement: The size of the asset
 
-The asset view SHALL show the fields `Width` and `Height` with the label `Size of the asset`, with the values of the result stage. A commit of the two fields SHALL run the plan of `setStage` for the result stage. Two empty fields SHALL clear the size. A value that is not an integer from 1 to 1024, and one empty field of two, SHALL show `From 1 to 1024` and SHALL send no input.
+The head of the image tab SHALL show the fields `Width` and `Height`, with the values of the image component of the asset. A commit of the two fields SHALL run the plan of `setAssetSize`. Two empty fields SHALL clear the size. A value that is not an integer from 1 to 1024, and one empty field of two, SHALL show `From 1 to 1024` and SHALL send no input.
 
 #### Scenario: A size
 
 - **WHEN** the designer types `8` and `8` and presses Enter
-- **THEN** the hub records one `store/write-fields` input with `width` 8 and `height` 8, and the header shows `8 × 8 px` after the run
+- **THEN** the hub records one `product/write-fields` input with `width` 8 and `height` 8 for the image component of the asset, and the head shows `8 × 8 px` after the run
 
 #### Scenario: A value that is not valid
 
@@ -113,15 +123,6 @@ The body SHALL be the view of the stage type, with the `ViewTools` of the stage 
 - **WHEN** the stage type `Trim` has only the standard fields and no view
 - **THEN** the body shows `This stage has no settings.`
 
-### Requirement: The body of a stage of a virtual pipeline
-
-For a stage of a virtual pipeline, the body SHALL show the text `This picture comes from its asset file.` and the button `Edit this pipeline`. The button SHALL run the plan of `materialize`. After it, the panel SHALL show the view of the stage.
-
-#### Scenario: Edit this pipeline
-
-- **WHEN** the designer selects the row `File` of the virtual pipeline of `hero`, and presses `Edit this pipeline`
-- **THEN** the workbench has one new pipeline entity for `hero`, the picture of `hero` does not change, and the body shows `Choose a file...`
-
 ### Requirement: A view that fails stays in the body
 
 A view of a stage type that throws SHALL show its view error in the body of the panel. The head, the run line, and the pictures of the panel SHALL work.
@@ -163,18 +164,9 @@ The view of `Result` SHALL show one thumbnail for each input with its label. The
 - **WHEN** the result stage has three inputs, and the designer presses `Use Generate 1.3`
 - **THEN** `pick` gets the hash of that picture, the result stage runs, and the picture of the asset is that picture
 
-### Requirement: The asset view says when the picture changed outside the pipeline
-
-When the pipeline has `mismatch` `true`, the asset view SHALL show a warning callout with the text `The picture of this asset is not the result of its pipeline.` and the buttons `Use the result of the pipeline` and `Use this picture as the file`, which run the plans of `useResult` and `useAssetPicture`.
-
-#### Scenario: A hand edit
-
-- **WHEN** a person saves a different picture in the asset file of an asset with a pipeline entity, and presses `Use this picture as the file`
-- **THEN** the `file` of the file stage is the new picture, the pipeline runs, and the callout goes away
-
 ### Requirement: A control shows the state of its plan
 
-While a plan runs, its control SHALL be disabled. A plan that is refused, or whose copy fails, SHALL show its problem at the control in the danger role. With no input port, each control of the asset view SHALL be disabled.
+While a plan runs, its control SHALL be disabled. A plan that is refused, or whose copy fails, SHALL show its problem at the control in the danger role. With no input port, each control of the image tab SHALL be disabled.
 
 #### Scenario: A refused input
 
@@ -185,17 +177,3 @@ While a plan runs, its control SHALL be disabled. A plan that is refused, or who
 
 - **WHEN** the page has no input port
 - **THEN** `Add step`, each control of a row, the size fields, and `Run again` are disabled
-
-### Requirement: The route that copies bytes for the page
-
-The workbench process SHALL answer `POST /@wishem/pipeline-bytes?hash=<hash>`. It SHALL put the bytes of the hash of the product byte storage into the workbench byte storage, and SHALL answer `200` with the hash. It SHALL answer `404` when the product has no bytes of the hash, `400` for a hash that is not valid, `403` for a foreign origin, and `405` for a different method, each with `Cache-Control: no-store`.
-
-#### Scenario: A copy
-
-- **WHEN** the page sends the request for the hash of the picture of `hero`
-- **THEN** the answer is `200`, and a `store/set-field` input with that hash in a `bytes` field of the workbench is applied
-
-#### Scenario: A foreign origin
-
-- **WHEN** a request has an `Origin` that is not the origin of the page
-- **THEN** the answer is `403`, and no bytes are written
