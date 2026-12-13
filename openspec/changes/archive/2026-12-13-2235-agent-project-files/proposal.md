@@ -35,4 +35,4 @@ Work by hand: the person keeps a data file in an editor of their choice. The age
 - `@thrashplay/wishem-agent` (private): new tools, a new tool server option `project`, a new dependency `ignore` (catalog).
 - `@thrashplay/wishem-workbench-app` (private): `start.ts` gives the option `project`.
 - `pnpm-workspace.yaml` (catalog entry `ignore`) and `pnpm-lock.yaml`.
-- Related: #2147 also adds read tools to `mcp.ts`, `schemas.ts`, and the tool list test. PR 2193 (#2147) merges first. The apply of this change starts from `main` after PR 2193 merges.
+- Related: #2147 also adds read tools to `mcp.ts`, `schemas.ts`, and the tool list test. #2235 can merge before PR 2193 (#2147). The branch that merges second keeps both sets of tools in `mcp.ts`, `schemas.ts`, `system.md`, the READMEs, and the tool list test.

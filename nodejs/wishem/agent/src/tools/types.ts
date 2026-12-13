@@ -249,8 +249,26 @@ export interface CallRow {
   ok: boolean
 }
 
+/**
+ * The project folder of an installed workbench and the files in it that the tools never read.
+ */
+export interface ProjectFolder {
+  /**
+   * The absolute path of the project folder.
+   */
+  readonly root: string
+  /**
+   * The absolute paths of files that the tools never read, for example the secret store.
+   */
+  readonly hidden: readonly string[]
+}
+
 export interface ToolContext {
   readonly port: Port
+  /**
+   * The project folder. Only an installed workbench has it.
+   */
+  readonly project?: ProjectFolder
   /**
    * The wish ID: the source of each input of the session.
    */

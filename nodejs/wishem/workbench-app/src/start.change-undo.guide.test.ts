@@ -196,7 +196,7 @@ describe('the test guide: the undo of the last change in a real workbench', () =
   }
 
   it(
-    'undoes an image that a different program saved over gem.png, with two holders of the hash',
+    'undoes an image that a different program saved over gem.png, with two assets of the hash',
     { timeout: TEST_LIMIT_MS },
     async () => {
       const started = await start()
@@ -224,11 +224,14 @@ describe('the test guide: the undo of the last change in a real workbench', () =
       const temporary = join(model, 'assets', '.save-gem.png')
       writeFileSync(temporary, green)
       renameSync(temporary, gem)
-      await until(() => holders().length === 2 && holders().every((hash) => hash !== red), 'the save in state.json')
+      // The other asset has its own file, so it keeps the red hash.
+      await until(() => holders().length === 2 && holders()[0] !== red, 'the save in state.json')
+      expect(holders()[1]).toBe(red)
+      expect(readFileSync(join(model, 'assets', 'gem-2.png'))).toEqual(redBytes)
 
       await started.undoLast()
       await until(() => readFileSync(gem).equals(redBytes), 'the red bytes in gem.png')
-      await until(() => holders().every((hash) => hash === red), 'the red hash of both holders')
+      await until(() => holders().every((hash) => hash === red), 'the red hash of both assets')
       const replaced = readdirSync(join(model, '.wishem', 'replaced'), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
         .map((entry) => readFileSync(join(entry.parentPath, entry.name)))
