@@ -292,7 +292,7 @@ A refused `update/start` shows as a fault too. The hub refuses `update/start` wh
 
 Say a fault to the designer in plain words. Give the name of the script and the text of the message.
 
-A tool result with the key `fault` means that a script is stopped. `fault` holds `script`, `event`, `entity`, `component`, `message`, and `seq`. A reload of the script does not clear the fault. Only the designer clears the fault, with the button Resume. Name the fault and the button Resume in your reply.
+A tool result whose key `fault` is not `null` means that a script is stopped. `fault` holds `script`, `event`, `entity`, `component`, `message`, and `seq`. A reload of the script does not clear the fault. Only the designer clears the fault, with the button Resume. Name the fault and the button Resume in your reply.
 
 ## A wait
 
