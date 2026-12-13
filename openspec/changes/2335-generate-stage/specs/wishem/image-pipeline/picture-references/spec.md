@@ -2,21 +2,26 @@
 
 ### Requirement: A reference setting holds named pictures
 
-A reference setting SHALL be an `image-list` setting that the key `stage.references` of the sidecar names. Each item SHALL have the note `name`, 1 to 32 characters, unique in the setting, and SHALL have the note `asset` (the ID of an image asset of the product) or the note `source` (the label of a picture of this pipeline at the time of the choice). A stage script SHALL get each item as a picture with `image` and `notes.name`.
+A reference setting SHALL be an `image-list` setting that the key `stage.references` of the sidecar names. Each item SHALL have the note `name`, 1 to 32 characters, unique in the setting, and SHALL have the note `follows` (the ID of a pipeline component or of a stage component) or the note `source` (the label of a picture of this pipeline at the time of the choice). A stage script SHALL get each item as a picture with `image` and `notes.name`.
 
 #### Scenario: The two kinds in one form
 
-- **WHEN** a reference setting holds the asset `hero` with the name `hero` and the picture `Generate 1.2` with the name `first try`
+- **WHEN** a reference setting holds an item that follows the pipeline component of `hero`, with the name `hero`, and the picture `Generate 1.2` with the name `first try`
 - **THEN** `make` gets two pictures in `settings.references`, each with `image` and `notes.name`, and reads the bytes of each with `bytes.get`
 
 ### Requirement: setReferences writes a reference setting
 
-The action `setReferences` SHALL write the items of a reference setting in one `store/write-fields` input. For an item of an asset, the plan SHALL name the hash of the picture of the asset as a copy into the workbench byte storage. For an item of a picture, the argument SHALL be a label or a hash of a picture of the `runs` of a stage of this pipeline. With no `setting`, the action SHALL use the first reference setting of the stage type.
+The action `setReferences` SHALL write the items of a reference setting in one `store/write-fields` input. With `asset` and no `stage`, an item SHALL follow the pipeline component of that image asset. With `stage`, it SHALL follow that stage of the pipeline of the asset. For an item of a picture, the argument SHALL be a label or a hash of a picture of the `runs` of a stage of this pipeline. With no `setting`, the action SHALL use the first reference setting of the stage type.
 
 #### Scenario: A reference to an asset
 
 - **WHEN** a caller runs the plan of `setReferences` with the name `hero` and the asset `hero`
-- **THEN** the bytes of the picture of `hero` are in the workbench byte storage, and the setting holds one item with that hash and the notes `name` and `asset`
+- **THEN** the setting holds one item with the hash of the result of `hero`, the note `name`, and the note `follows` with the ID of the pipeline component of `hero`, and the plan names no copy
+
+#### Scenario: A reference to a stage
+
+- **WHEN** a caller gives the name `raw`, the asset `hero`, and the stage `Generate`
+- **THEN** the item has the note `follows` with the ID of that stage component, and its `image` is the first picture of the output of that stage
 
 #### Scenario: A picture of an earlier run
 
@@ -25,7 +30,7 @@ The action `setReferences` SHALL write the items of a reference setting in one `
 
 ### Requirement: The refusals of setReferences
 
-`setReferences` SHALL refuse, with no input: a stage type with no reference setting; a name that is empty, longer than 32 characters, or used two times; an item with both or neither of `asset` and `picture`; an asset that is not an image asset; the asset of the pipeline itself; and a picture that no stage of the pipeline holds.
+`setReferences` SHALL refuse, with no input: a stage type with no reference setting; a name that is empty, longer than 32 characters, or used two times; an item with both or neither of `asset` and `picture`; an asset that is not an image asset; a `stage` that the pipeline of the asset does not have; the asset of the pipeline itself with no `stage`; and a picture that no stage of the pipeline holds.
 
 #### Scenario: Two references with one name
 
@@ -35,21 +40,26 @@ The action `setReferences` SHALL write the items of a reference setting in one `
 #### Scenario: The own asset
 
 - **WHEN** a caller gives the asset of the pipeline as a reference
-- **THEN** the plan is the problem `An asset cannot refer to itself. Use a picture of this asset.`
+- **THEN** the plan is the problem `An asset cannot refer to its own result. Use a picture of this asset.`
 
-### Requirement: A reference to an asset follows the picture of that asset
+### Requirement: A reference that follows a component gets its picture
 
-After each applied input, the reconciler SHALL make the `image` of each item with the note `asset` equal to the picture of that asset. It SHALL copy the bytes into the workbench byte storage first, and SHALL send one `store/write-fields` input for each pipeline with a wrong item. An item with the note `source` SHALL never change.
+After each applied input, the reconciler SHALL make the `image` of each item with the note `follows` equal to the first picture of the `output` of that component, and SHALL keep the item when that output has no picture. It SHALL send one `store/write-fields` input for each pipeline with a wrong item. An item with the note `source` SHALL never change.
 
 #### Scenario: The referenced asset gets a new picture
 
 - **WHEN** the pipeline of `ship` refers to `hero`, and the picture of `hero` changes
 - **THEN** the item of `hero` has the new hash, and the `Generate` stage of `ship` is out of date and does not run
 
-#### Scenario: An automatic stage with a reference
+#### Scenario: A stage that does not cost money, with a reference
 
-- **WHEN** a stage type of the project is automatic and has a reference to `hero`, and the picture of `hero` changes
+- **WHEN** a stage type of the project has no secret and has a reference to `hero`, and the picture of `hero` changes
 - **THEN** the stage runs again
+
+#### Scenario: The source hash holds the reference
+
+- **WHEN** the reconciler writes the new picture of `hero` into the item
+- **THEN** the settings part of the source hash of the stage changes
 
 #### Scenario: A fixed picture
 
@@ -58,7 +68,7 @@ After each applied input, the reconciler SHALL make the `image` of each item wit
 
 ### Requirement: An asset that is gone
 
-For an item whose `asset` names no image asset of the product, the reconciler SHALL keep the item, and `readPipeline` SHALL give the problem `The reference <name> names an asset that is gone.`
+For an item whose `follows` names no component of a pipeline that `readPipelines` lists, the reconciler SHALL keep the item, and `readPipeline` SHALL give the problem `The reference <name> names an asset that is gone.`
 
 #### Scenario: A removed asset
 
@@ -67,12 +77,17 @@ For an item whose `asset` names no image asset of the product, the reconciler SH
 
 ### Requirement: A loop of references is refused
 
-`setReferences` SHALL refuse an item whose asset refers to the asset of the pipeline, directly or through other assets, with `The reference to <file> makes a loop: <files with arrows>.` For a loop that exists in the model, the reconciler SHALL NOT apply the follow rule to the items of the loop, and `readPipeline` of each asset of the loop SHALL give the problem of the loop.
+`setReferences` SHALL refuse an item whose followed component depends on the stage of the reference, through the feed of a list or through other references, with `The reference to <file> makes a loop: <files with arrows>.` For a loop that exists in the model, the reconciler SHALL NOT apply the follow rule to the items of the loop, and `readPipeline` of each asset of the loop SHALL give the problem of the loop.
 
 #### Scenario: A loop of two assets
 
 - **WHEN** the pipeline of `ship` refers to `hero`, and a caller adds a reference to `ship` in the pipeline of `hero`
 - **THEN** the plan is the problem `The reference to assets/ship.png makes a loop: assets/hero.png → assets/ship.png → assets/hero.png.`
+
+#### Scenario: A stage after this stage
+
+- **WHEN** a caller gives a reference of the first stage of `hero` that follows the second stage of `hero`
+- **THEN** the plan is the problem `The reference to assets/hero.png makes a loop: assets/hero.png → assets/hero.png.`
 
 #### Scenario: A loop from a hand edit
 
@@ -81,11 +96,11 @@ For an item whose `asset` names no image asset of the product, the reconciler SH
 
 ### Requirement: The stage type Asset gives the picture of a different asset
 
-The package SHALL hold the stage type `Asset` with a fixed ID, `run` `automatic`, no cost, and the one reference setting `asset`, which holds at most one item of the kind of a different asset. Its output SHALL be the picture of that item, or no picture with no item. It SHALL NOT use its input. `setReferences` SHALL refuse a second item and an item of the kind of a picture for this stage type.
+The package SHALL hold the stage type `Asset` with a fixed ID, no secret, and the one reference setting `asset`, which holds at most one item, which follows a pipeline component or a stage component. Its output SHALL be the picture of that item, or no picture with no item. It SHALL NOT use its input. `setReferences` SHALL refuse a second item and an item of the kind of a picture for this stage type.
 
 #### Scenario: The picture of hero
 
-- **WHEN** the pipeline of `banner` has an `Asset` stage whose setting names `hero`, and the result stage
+- **WHEN** the pipeline of `banner` has the one stage `Asset`, whose setting follows the pipeline component of `hero`
 - **THEN** the picture of `banner` is the picture of `hero`
 
 #### Scenario: The other asset changes
@@ -118,8 +133,8 @@ The workbench process SHALL answer `POST /@wishem/pipeline-bytes?hash=<hash>`. I
 
 #### Scenario: A copy for a reference
 
-- **WHEN** the page adds the asset `hero` as a reference, and sends the request for the hash of the picture of `hero`
-- **THEN** the answer is `200`, and the `store/write-fields` input of the reference is applied
+- **WHEN** the page runs a plan that names a hash of the product in `copy`, and sends the request for that hash
+- **THEN** the answer is `200`, the byte index `bytes` has the entry of the hash, and the inputs of the plan are applied
 
 #### Scenario: A foreign origin
 

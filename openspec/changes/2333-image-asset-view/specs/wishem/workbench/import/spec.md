@@ -22,7 +22,7 @@ The assets section SHALL have a menu button `Add image` with the items `Add imag
 #### Scenario: The pipeline of an imported asset
 
 - **WHEN** the designer imports `ring.png`, selects the new asset, and presses `Edit image`
-- **THEN** the image tab shows a pipeline with a file stage and the result stage
+- **THEN** the image tab shows a pipeline with one file stage and the row `Result`
 
 ## ADDED Requirements
 
@@ -34,6 +34,11 @@ The assets section SHALL have a menu button `Add image` with the items `Add imag
 
 - **WHEN** the designer types the name `block` and presses `Create`
 - **THEN** the product has the new asset `block`, its picture is magenta and 32 by 32 pixels, and its image tab is open and selected
+
+#### Scenario: A blank image asset with a size
+
+- **WHEN** the designer types `16` in `Width` and in `Height` and presses `Create`
+- **THEN** the pipeline component of the new asset has `width` 16 and `height` 16, and its picture is magenta and 16 by 16 pixels
 
 #### Scenario: A product with no image type
 

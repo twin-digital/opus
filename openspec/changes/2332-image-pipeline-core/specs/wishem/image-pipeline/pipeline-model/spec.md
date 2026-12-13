@@ -1,31 +1,83 @@
 ## ADDED Requirements
 
-### Requirement: A pipeline is an entity of the workbench model
+### Requirement: A pipeline is a component with an ordered list of stages
 
-A pipeline SHALL be an entity of the workbench model that has exactly one enabled component of the stage type `Result`. Each component of the entity whose component type is a stage type SHALL be a stage. The order of the stages SHALL be the order of the components. The pipeline SHALL belong to the product asset that has the component that the field `target` of its result stage names.
+A pipeline SHALL be an enabled component of the type `Pipeline` on an entity of the workbench model. The field `stages` of the component SHALL hold the IDs of its stage components, and the order of the stages SHALL be the order of that list. The order of the components of an entity SHALL have no meaning. The pipeline SHALL belong to the product asset that has the component that the field `target` of the pipeline component names. The pipeline component SHALL NOT be a stage.
 
 #### Scenario: A pipeline of two stages
 
-- **WHEN** an entity of the workbench has a `File` component and then a `Result` component whose `target` names the image component of the product asset `ship`
-- **THEN** `readPipeline` for `ship` gives a pipeline with the stages `File` and `Result`, in this order
+- **WHEN** an entity of the workbench has the components `Flip`, `Pipeline`, and `File`, in this order, the `stages` of the pipeline component names `File` and then `Flip`, and its `target` names the image component of the product asset `ship`
+- **THEN** `readPipeline` for `ship` gives a pipeline with the stages `File` and `Flip`, in this order
+
+#### Scenario: A changed order
+
+- **WHEN** an input writes `stages` with `Flip` and then `File`
+- **THEN** `readPipeline` gives the stages `Flip` and `File`, and no component of the entity moved
 
 #### Scenario: A pipeline whose asset is gone
 
-- **WHEN** the `target` of the result stage of an entity names no component of the product
-- **THEN** `readPipelines` does not list the entity, and the entity stays in the model
+- **WHEN** the `target` of a pipeline component names no component of the product
+- **THEN** `readPipelines` does not list the pipeline, and the entity stays in the model
 
-### Requirement: Each stage type has the standard fields
+### Requirement: The list skips an item that is gone or disabled
 
-A stage type SHALL have the fields `name` (`string`), `input`, `output`, `runs`, and `taken` (`image-list`), `run` and `spent` (`number`), and `made` and `problem` (`string`), found by their labels. Each other field that the key `state` of the sidecar does not name SHALL be a setting. `readPipeline` SHALL give the problem `The stage type <label> has no field "<name>" of the type <type>.` for a stage type with a missing standard field.
+`readPipeline` SHALL skip an item of `stages` that names no component of the workbench model, with no problem. A stage whose component is disabled SHALL be in `stages` of the view with `enabled` `false`, and the feed SHALL skip it.
+
+#### Scenario: A removed component
+
+- **WHEN** a person removes the component of the second stage of three, and `stages` still names it
+- **THEN** `readPipeline` gives two stages and no problem, and the third stage gets the output of the first
+
+#### Scenario: A disabled stage
+
+- **WHEN** a person disables the second stage of three
+- **THEN** `readPipeline` gives three stages, the second with `enabled` `false`, and the third stage gets the output of the first
+
+### Requirement: The list accepts only a stage component
+
+`readPipeline` SHALL skip an item of `stages` that names a component of the product, with the problem `The stage list names a component of the product.` It SHALL skip a component of the type `Pipeline`, also the pipeline component itself, with `The stage list names a pipeline.` It SHALL skip a component that a pipeline before this one, in the order of the entities of the model, has as a stage, with `The stage <name> is a stage of the pipeline of <file> too.`
+
+#### Scenario: A component of the product
+
+- **WHEN** `stages` names the image component of an asset of the product
+- **THEN** `readPipeline` gives no stage for the item, and the problem `The stage list names a component of the product.`
+
+#### Scenario: The pipeline itself
+
+- **WHEN** `stages` names the pipeline component that holds the list
+- **THEN** `readPipeline` gives no stage for the item, and the problem `The stage list names a pipeline.`
+
+#### Scenario: A stage in two pipelines
+
+- **WHEN** the pipelines of `hero` and of `ship` each name the stage component `Flip`, and the entity of `hero` is before the entity of `ship`
+- **THEN** the pipeline of `hero` has the stage, and the pipeline of `ship` skips it with the problem `The stage Flip is a stage of the pipeline of assets/hero.png too.`
+
+### Requirement: A stage is a component with the standard fields
+
+`readPipeline` SHALL skip an item of `stages` whose component type has no standard field of the correct type, with the problem `The stage type <label> has no field "<name>" of the type <type>.` A component whose type has each standard field SHALL be a stage, also when the sidecar of its script has no key `stage`.
 
 #### Scenario: A type with a missing field
 
-- **WHEN** a person removes the field `runs` of a stage type of the project, and a pipeline has a stage of that type
+- **WHEN** a person removes the field `runs` of a stage type of the project, and a pipeline names a stage of that type
 - **THEN** `readPipeline` gives the problem `The stage type Flip has no field "runs" of the type image-list.`
+
+#### Scenario: A type with no key stage
+
+- **WHEN** `stages` names a component whose type has the nine standard fields and a script with no key `stage`
+- **THEN** `readPipeline` gives the component as a stage
+
+### Requirement: Each stage type has the standard fields
+
+A stage type, and the type `Pipeline`, SHALL have the fields `name` (`string`), `input`, `output`, `runs`, and `taken` (`image-list`), `run` and `spent` (`number`), and `made` and `problem` (`string`), found by their labels. Each other field that the key `state` of the sidecar does not name SHALL be a setting. A stage type SHALL be a component type of the workbench with these fields whose script sidecar has the key `stage`.
+
+#### Scenario: A setting
+
+- **WHEN** the stage type `Scale` has the standard fields and the field `factor`
+- **THEN** `readPipeline` gives `factor` in `settings` of a stage of that type, and gives no standard field in `settings`
 
 ### Requirement: A picture has a label
 
-Each item of `runs` SHALL have the notes `run` and `number`. The label of a picture SHALL be `<name of the stage> <run>.<number>`. `runs` SHALL hold each hash one time. The name of a stage SHALL be unique in its pipeline.
+Each item of `runs` SHALL have the notes `run` and `number`. The label of a picture SHALL be `<name of the stage> <run>.<number>`. `runs` SHALL hold each hash one time. The name of a stage SHALL be unique in its pipeline, and SHALL NOT be `Result`.
 
 #### Scenario: The second picture of the third run
 
@@ -37,13 +89,13 @@ Each item of `runs` SHALL have the notes `run` and `number`. The label of a pict
 - **WHEN** run 2 of a stage makes a picture with the hash of the picture `Flip 1.1`
 - **THEN** `runs` holds one item of that hash, its label is `Flip 1.1`, and `output` holds that item
 
-### Requirement: The mark of a stage tells if it is out of date
+### Requirement: The source hash of a stage tells if it is out of date
 
-The mark of a stage SHALL be the mark of its settings, `/`, and the mark of its input. Each part SHALL be an FNV-1a hash of 64 bits as `fnv1a64-` and 16 lowercase hexadecimal digits: of the JSON text of the pairs of a prop name and its value in the order of the prop names, and of the JSON text of the hashes of `input`. A stage SHALL be out of date when its field `made` is not its mark. The run, the page, the tools, and the reconciler SHALL compute the mark with the function `stageMark`.
+The source hash of a stage, and of a pipeline component, SHALL be the hash of its settings, `/`, the hash of its input, `/`, and the code hash of the script of its type. The source hash SHALL NOT hold a value of a run event. A stage SHALL be out of date when its field `made` is not its source hash. The model SHALL hold no other flag for this.
 
 #### Scenario: A changed setting
 
-- **WHEN** a stage has `made` equal to its mark, and an input changes one of its settings
+- **WHEN** a stage has `made` equal to its source hash, and an input changes one of its settings
 - **THEN** `readPipeline` gives `outOfDate` `true` for that stage
 
 #### Scenario: The setting gets its old value
@@ -51,18 +103,37 @@ The mark of a stage SHALL be the mark of its settings, `/`, and the mark of its 
 - **WHEN** a second input gives the setting the value that it had
 - **THEN** `outOfDate` is `false`
 
+### Requirement: The parts of the source hash
+
+The settings part and the input part of a source hash SHALL each be an FNV-1a hash of 64 bits as `fnv1a64-` and 16 lowercase hexadecimal digits: of the JSON text of the pairs of a prop name and its value in the order of the prop names, and of the JSON text of the hashes of `input`. A prop that the key `state` names, and a standard field, SHALL NOT be in the settings part. The run, the page, the tools, and the reconciler SHALL compute the source hash with the function `stageMark`.
+
 #### Scenario: A field of state
 
-- **WHEN** the result stage writes its field `pushed`, which the key `state` of its sidecar names
-- **THEN** its mark does not change
+- **WHEN** the pipeline component writes its field `pushed`, which the key `state` of its sidecar names
+- **THEN** its source hash does not change
 
-### Requirement: An image asset has an image type and a size
+#### Scenario: A setting with no value
 
-An image type SHALL be a component type of the product with a `bytes` field that accepts an image and the `number` fields `width` and `height`. An image asset SHALL be an asset of the product with a component of an image type. The size of the asset SHALL be the values of `width` and `height` of that component. `readPipeline` SHALL give the size, and SHALL give no pipeline for an asset that is not an image asset.
+- **WHEN** a stage has a setting with no value, and a run writes `made` from the props that the task got
+- **THEN** `made` is the source hash that `readPipeline` computes, and the stage is not out of date
+
+#### Scenario: A changed code of a stage type
+
+- **WHEN** a stage is not out of date, and a write changes the script of its stage type
+- **THEN** `readPipeline` gives `outOfDate` `true` and `codeChanged` `true` for that stage
+
+#### Scenario: A changed size
+
+- **WHEN** a pipeline component is not out of date, and an input sets its `width` and `height`
+- **THEN** `readPipeline` gives `result.outOfDate` `true`
+
+### Requirement: An image asset has an image type, and the pipeline has the size
+
+An image type SHALL be a component type of the product with a `bytes` field that accepts an image and the `number` fields `width` and `height`. An image asset SHALL be an asset of the product with a component of an image type. The size of an image SHALL be the values of `width` and `height` of its pipeline component. `readPipeline` SHALL give that size, SHALL NOT read the size of the component of the product, and SHALL give no pipeline for an asset that is not an image asset.
 
 #### Scenario: A size
 
-- **WHEN** the image component of `ship` has `width` 16 and `height` 16
+- **WHEN** the pipeline component of `ship` has `width` 16 and `height` 16
 - **THEN** `readPipeline` gives `size` with `width` 16 and `height` 16
 
 #### Scenario: An asset with no image type

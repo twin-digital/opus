@@ -7,4 +7,4 @@ The menu `Add image` SHALL have the item `Generate image...` between `Add image 
 #### Scenario: Generate image
 
 - **WHEN** the designer selects `Generate image...`
-- **THEN** the product has a new image asset with a magenta picture, its pipeline has the stages `Generate` and `Result`, and the panel shows the view of `Generate`
+- **THEN** the product has a new image asset with a magenta picture, its pipeline has the one stage `Generate`, and the panel shows the view of `Generate`

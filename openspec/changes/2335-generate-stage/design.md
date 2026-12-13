@@ -2,7 +2,7 @@
 
 ## Context
 
-- `2332-image-pipeline-core` gives `stage()`, the standard fields, the reconciler, and the actions. `2333-image-asset-view` gives the panel of a stage, with the run button of a manual stage (the label is `action` of the sidecar) and the list of the pictures with the output control.
+- `2332-image-pipeline-core` gives `stage()`, the standard fields, the reconciler, and the actions. A pipeline is a pipeline component with the ordered list `stages`. The pipeline component gives the result and holds the size, and its `output` has the shape of the output of a stage. A stage costs money when its script has a secret, and the money gate of `2332` (D15) lets only an action of a person start its run. `2333-image-asset-view` gives the panel of a stage, with the run button of a stage that costs money (the label is `action` of the sidecar) and the list of the pictures with the output control.
 - A task has `fetch`, `secrets`, `progress`, and `signal`. A stop and the time limit end a task with no writes (`wishem/update/tasks`). A view cannot use the network.
 - The topic `pixellab` gives one endpoint, `create-image-pixen`. The visual proof test of the owner used `generate-image-v2` (with `reference_images` and `style_image`) and `edit-images-v2`, and answers that hold `image` or `images`, a `data:` URL or plain base64 with `format`, and a background job (`background_job_id`, then `GET background-jobs/<id>`).
 - #2318 reports that the topic gives the wrong form of `image.base64`. The owner decided on 2026-12-13 that #2318 is done first, as its own fix. This change is built after it and extends the corrected topic.
@@ -28,16 +28,16 @@
 
 ### D1. The stage type Generate
 
-`Generate` has a fixed ID. Its sidecar has `"stage": { "run": "manual", "cost": true, "action": "Generate", "references": ["references"] }` and `"secrets": ["pixellab"]`.
+`Generate` has a fixed ID. Its sidecar has `"stage": { "action": "Generate", "references": ["references"] }` and `"secrets": ["pixellab"]`. The secret makes it a stage that costs money: the reconciler never runs it, and the money gate refuses each start that is not an action of a person. The sidecar has no `cost`, because the price depends on the settings (D7).
 
-| Setting           | Type         | Default and rule                                                                                                                                                |
-| ----------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prompt`          | `string`     | Required for a run that is not a refine.                                                                                                                        |
-| `width`, `height` | `number`     | Empty: the size of the asset, else 64 by 64. Each from 32 to 400 and a multiple of 4, with an area of at most 65,536 pixels (the rule of the topic `pixellab`). |
-| `count`           | `number`     | An integer from 1 to 8. Default 1.                                                                                                                              |
-| `references`      | `image-list` | At most 4 items. See D4.                                                                                                                                        |
-| `transparent`     | `boolean`    | Default `true`.                                                                                                                                                 |
-| `service`         | `string`     | The base address of the service. Default `https://api.pixellab.ai/v2`.                                                                                          |
+| Setting           | Type         | Default and rule                                                                                                                    |
+| ----------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt`          | `string`     | Required for a run that is not a refine.                                                                                            |
+| `width`, `height` | `number`     | Empty: 64 by 64. Each from 32 to 400 and a multiple of 4, with an area of at most 65,536 pixels (the rule of the topic `pixellab`). |
+| `count`           | `number`     | An integer from 1 to 8. Default 1.                                                                                                  |
+| `references`      | `image-list` | At most 4 items. See D4.                                                                                                            |
+| `transparent`     | `boolean`    | Default `true`.                                                                                                                     |
+| `service`         | `string`     | The base address of the service. Default `https://api.pixellab.ai/v2`.                                                              |
 
 A run takes the values `refine` (labels of pictures of this stage, with commas) and `instructions` from the event `run`.
 
@@ -72,26 +72,28 @@ The owner confirmed the option `partial` on 2026-12-13.
 
 A reference setting is an `image-list` setting that `stage.references` names. Each item has the note `name` (1 to 32 characters, unique in the setting) and one of two kinds:
 
-- **A different asset.** The note `asset` holds the ID of an image asset of the product. The `image` is the picture of that asset.
+- **A component that the item follows.** The note `follows` holds the ID of a pipeline component or of a stage component of the workbench. The `image` is the first picture of the `output` of that component. A reference to a different image asset follows the pipeline component of that asset, so its picture is the current result of the asset. The owner decided on 2026-12-13 that a reference names a pipeline or a stage in one form.
 - **A picture inside this asset.** The note `source` holds the label of a picture of a stage of this pipeline at the time of the choice, for example `Generate 2.1`. The `image` is fixed.
 
 A stage script gets each reference as a `StagePicture` with `image` and `notes.name`. It reads the bytes with `bytes.get`. It does not read `asset` or `source`.
 
-The action `setReferences` writes the setting. It copies the picture of each asset into the workbench byte storage first (the plan names the hashes).
+The action `setReferences` writes the setting. An argument names the followed component by its asset: `asset` alone is the pipeline component of that image asset, and `asset` with `stage` is that stage of its pipeline. The picture of a followed component is an output of a run, so the workbench byte storage holds it, and the plan names no copy.
 
-### D5. A reference to an asset follows that asset
+A followed stage can have more than one picture in its output. The item takes the first. **Recommendation, not confirmed by the owner (question 7 of the questions file).** The page offers `An image asset...` and `A picture of this asset...`, as before. The form with `stage` is for the agent tool.
+
+### D5. A reference that follows a component
 
 The owner confirmed on 2026-12-13 that a picture of an earlier run is fixed, that a reference to a different asset follows that asset, and that a loop is refused.
 
 The reconciler gets a third rule:
 
-- **R3, the references.** The `image` of each item with the note `asset` is the picture of that asset. The reconciler copies the bytes into the workbench byte storage (with `copyBytes` of `2332`), and sends one `store/write-fields` for each pipeline with each item that is wrong.
+- **R3, the references.** The `image` of each item with the note `follows` is the first picture of the `output` of that component. With no picture in that output, the item keeps its picture. The reconciler sends one `store/write-fields` for each pipeline with each item that is wrong.
 
-The write changes a setting, so the mark changes: a manual stage is out of date, and an automatic stage runs. An item whose asset is gone keeps its picture, and `readPipeline` gives the problem `The reference <name> names an asset that is gone.`
+The write changes a setting, so the source hash changes: a stage that costs money is out of date and waits, and each other stage runs. So the source hash holds the value of each reference that the stage follows (D4 of the core design). An item whose component is gone keeps its picture, and `readPipeline` gives the problem `The reference <name> names an asset that is gone.`
 
 ### D6. A loop of references
 
-Asset A refers to asset B when a stage of the pipeline of A has a reference with the note `asset` of B. `setReferences` refuses a reference that closes a loop, with `The reference to <file> makes a loop: <file A> → <file B> → <file A>.` An asset cannot refer to itself. For a loop from a hand edit, the reconciler does not apply R3 to the items of the loop, and `readPipeline` gives the problem of the loop.
+A component depends on the component before it in its list (the feed), a pipeline component depends on its last stage, and a stage depends on each component that a reference of it follows. `setReferences` refuses a reference that closes a loop of these, with `The reference to <file> makes a loop: <file A> → <file B> → <file A>.` An asset cannot refer to its own result. For a loop from a hand edit, the reconciler does not apply R3 to the items of the loop, and `readPipeline` gives the problem of the loop.
 
 ### D7. The price
 
@@ -112,11 +114,11 @@ So a stage type of a wish with a reference setting gets the same control, and it
 
 ### D9. Generate image...
 
-`newImageAsset` gets the source `generate`: a pipeline with a `Generate` stage and the result stage. The menu item makes it and selects the row `Generate`. No dialog: the designer sets the values in the panel.
+`newImageAsset` gets the source `generate`: a pipeline with one `Generate` stage. The menu item makes it and selects the row `Generate`. No dialog: the designer sets the values in the panel.
 
 ### D10. The agent and money
 
-`runStage` of a stage whose type has `cost` asks the designer before it sends the event: `Run <stage> of <file of the asset>? The estimated price is $0.03.` A refusal gives the error result `The designer did not approve the run.` and no input. Each run asks.
+`runStage` of a stage that costs money asks the designer before it sends the event (`2332`, D15). This change gives the question the estimate of `Generate`: `Run <stage> of <file of the asset>? This stage costs money. The price is about $0.03.` The estimate comes from `generatePrice` for a `Generate` stage, and from `cost` of the sidecar for each other stage type. A refusal gives the error result `The designer did not approve the run.` and no input. Each run asks.
 
 The owner decided this for the first version on 2026-12-13: the agent asks before each paid run, with the price.
 
@@ -124,13 +126,13 @@ The owner decided this for the first version on 2026-12-13: the agent asks befor
 
 The view has the button `Generate more` next to `Generate` when the output holds a picture. It sends the event `run` with `add: true` (D14 of the core design): the new batch is added to the output, and each stage with `each` after it works only on the new pictures. `Generate` with no `add` replaces the output, as before.
 
-The mode "keep going until N pictures reach stage X, with at most M tries or a cost limit" is not in this change. It is planned for the milestone `[WSH] Image stages and image kinds`, with the filter stage types (measure, palette) that give it a use. Its marker issue is #2342. The direction: one click starts the run, the button shows the largest possible price, the reconciler sends each next round as `run` with `add: true` while the output of stage X holds fewer than N pictures and no limit is reached, and it keeps the run in memory only. This change proves the model that the mode needs: a test runs three rounds of `Generate more` through a filter stage and checks that the pictures that pass collect.
+The mode "keep going until N pictures reach stage X, with at most M tries or a cost limit" is not in this change. It is planned for the milestone `[WSH] Image stages and image kinds`, with the filter stage types (measure, palette) that give it a use. Its marker issue is #2342. The direction: one click starts the run, the button shows the largest possible price, the reconciler sends each next round as `run` with `add: true` while the output of stage X holds fewer than N pictures and no limit is reached, and it keeps the run in memory only. The money gate of `2332` refuses a send of the reconciler to a `Generate` stage, so #2342 also adds the grant of one click to the gate: a ceiling of tries and of cost, in memory only, which a restart clears (owner, 2026-12-13). This change proves the model that the mode needs: a test runs three rounds of `Generate more` through a filter stage and checks that the pictures that pass collect.
 
 ### D13. The stage type Asset
 
-`Asset` comes with Wishem. It is automatic and costs no money. Its one setting `asset` is a reference setting with at most one item, of the kind "a different asset". Its output is the picture of that item, or no picture. It does not use its input.
+`Asset` comes with Wishem. It does not cost money. Its one setting `asset` is a reference setting with at most one item, which follows a component. Its output is the picture of that item, or no picture. It does not use its input.
 
-- The rule R3 keeps the item at the picture of the asset, so the stage is out of date and runs again when the result of that asset changes.
+- The rule R3 keeps the item at the picture of the followed component, so the stage is out of date and runs again when the result of that asset changes.
 - `setReferences` refuses a loop (D6), also for this stage type.
 - `Add step` offers it. The menu actions do not change.
 
@@ -162,7 +164,10 @@ export const GENERATE_TYPE: Id
 export interface ReferenceArg {
   readonly name: string
   /** One of the two. `picture` is a label or a hash of a picture of this pipeline. */
+  /** With no `stage`: the item follows the pipeline component of this image asset. */
   readonly asset?: Id
+  /** With `asset`: the item follows this stage of the pipeline of that asset. */
+  readonly stage?: string
   readonly picture?: string
 }
 
@@ -172,8 +177,8 @@ newImageAsset(state: PipelineState, args: { source: 'empty' | 'file' | 'generate
 
 export const pipelineCost: (pipeline: PipelineView) => number
 export const projectCost: (state: PipelineState) => number
-/** The loop that a reference from `asset` to `to` would close, as asset IDs, or no value. */
-export const referenceLoop: (state: PipelineState, asset: Id, to: Id) => readonly Id[] | undefined
+/** The loop that a reference of the component `from` to the component `to` would close, as the IDs of the assets of their pipelines, or no value. */
+export const referenceLoop: (state: PipelineState, from: Id, to: Id) => readonly Id[] | undefined
 
 
 // stages/generate-price.ts (a helper file of the stage and of its view)
@@ -183,7 +188,7 @@ export const generatePrice: (
 ) => number | undefined
 ```
 
-`workbench-app` (`scripts/pipeline-bytes-routes.ts`): `POST /@wishem/pipeline-bytes?hash=<hash>` copies the bytes of a hash from the product byte storage into the workbench byte storage, for the plan of `setReferences` of the page. `pagePipelineHost` gets `copyBytes` on this route.
+`workbench-app` (`scripts/pipeline-bytes-routes.ts`): `POST /@wishem/pipeline-bytes?hash=<hash>` copies the bytes of a hash from the product byte storage into the workbench byte storage, for each plan of the page that names a copy. `pagePipelineHost` gets `copyBytes` on this route.
 
 `StageView` gets `references: readonly { setting: string; items: readonly StagePicture[] }[]`, and `PipelineView` gets `cost: number`.
 
@@ -222,18 +227,19 @@ sequenceDiagram
 
 ## Failure Modes
 
-| Failure                                          | Behavior                                                                                            | Recovery                                               |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| The key `pixellab` is not in the secret store    | The task fails before a request. The panel shows the callout of the key.                            | The designer adds the key in `Settings`.               |
-| A request fails with no picture                  | The task is `failed` with `The service answered <status>.`                                          | `Generate` again.                                      |
-| A request fails after a picture                  | The run ends with the pictures and `problem`.                                                       | `Generate` again for the other pictures.               |
-| A stop, or the time limit                        | The run ends with the pictures that it has and `problem`.                                           | None needed.                                           |
-| The handler does not return in 10 s after a stop | The task ends as a stop today: `failed`, no writes. The paid pictures of that run are lost.         | The bytes are in the hidden store. No tool reads them. |
-| A background job has the status `failed`         | As a failed request.                                                                                | `Generate` again.                                      |
-| An answer holds no picture in a known form       | As a failed request, with `The answer of the service holds no picture.`                             | Correct `generate-requests.ts`.                        |
-| A restart of the workbench during a run          | The task is `interrupted`. The pictures of the run are lost, and the service still charges the job. | `Generate` again.                                      |
-| The picture of a referenced asset has no bytes   | R3 writes nothing for that item and logs one line.                                                  | The next applied input tries again.                    |
-| Two runs of one stage                            | Not possible: one task for each component.                                                          | None.                                                  |
+| Failure                                                         | Behavior                                                                                            | Recovery                                               |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| The key `pixellab` is not in the secret store                   | The task fails before a request. The panel shows the callout of the key.                            | The designer adds the key in `Settings`.               |
+| A request fails with no picture                                 | The task is `failed` with `The service answered <status>.`                                          | `Generate` again.                                      |
+| A request fails after a picture                                 | The run ends with the pictures and `problem`.                                                       | `Generate` again for the other pictures.               |
+| A stop, or the time limit                                       | The run ends with the pictures that it has and `problem`.                                           | None needed.                                           |
+| The handler does not return in 10 s after a stop                | The task ends as a stop today: `failed`, no writes. The paid pictures of that run are lost.         | The bytes are in the hidden store. No tool reads them. |
+| A background job has the status `failed`                        | As a failed request.                                                                                | `Generate` again.                                      |
+| An answer holds no picture in a known form                      | As a failed request, with `The answer of the service holds no picture.`                             | Correct `generate-requests.ts`.                        |
+| A restart of the workbench during a run                         | The task is `interrupted`. The pictures of the run are lost, and the service still charges the job. | `Generate` again.                                      |
+| The output of a followed component has no picture               | R3 writes nothing for that item. The item keeps its picture.                                        | None needed. The next output gives the picture.        |
+| A start of a `Generate` task from a source that is not a person | The hub refuses the input (the money gate of `2332`). No request goes to the service.               | None needed.                                           |
+| Two runs of one stage                                           | Not possible: one task for each component.                                                          | None.                                                  |
 
 A run is not idempotent: each run asks the service for new pictures and costs money. The reconciler never starts it. `setReferences` and R3 are idempotent.
 
@@ -250,7 +256,7 @@ A run is not idempotent: each run asks the service for new pictures and costs mo
 
 { "tool": "runStage", "arguments": { "asset": "a_3f9c21d0-…", "stage": "Generate",
     "values": { "refine": "Generate 1.2", "instructions": "make the wings longer" } } }
-→ (the designer sees: Run Generate of assets/ship.png? The estimated price is $0.08.)
+→ (the designer sees: Run Generate of assets/ship.png? This stage costs money. The price is about $0.08.)
 → { "ok": true, "pipeline": { "cost": 0.4, "settled": true, "stages": [ { "name": "Generate", "spent": 0.4, "output": [
     { "label": "Generate 2.1", "image": "sha256-…", "notes": { "price": 0.08, "from": "Generate 1.2", "prompt": "make the wings longer" } } ] }, … ] } }
 ```
@@ -273,7 +279,7 @@ HTTP/1.1 500 Internal Server Error
 
 | Package                                 | Published or private | Bump  | Why                                                                                                          |
 | --------------------------------------- | -------------------- | ----- | ------------------------------------------------------------------------------------------------------------ |
-| `@thrashplay/wishem-image-pipeline`     | private              | minor | `Generate`, the references, R3, the costs.                                                                   |
+| `@thrashplay/wishem-image-pipeline`     | private              | minor | `Generate`, `Asset`, the references, R3, the costs.                                                          |
 | `@thrashplay/wishem-update`             | private              | minor | The option `partial`.                                                                                        |
 | `@thrashplay/wishem-scripts`            | private              | minor | `TaskOptions.partial`; `stage()` sets it.                                                                    |
 | `@thrashplay/wishem-agent`              | private              | minor | `setReferences`, the question of `runStage`, the costs, the guide.                                           |
@@ -289,7 +295,7 @@ The look follows the image tab of `2333-image-asset-view`. This change adds part
 
 ```
 ┌ Generate ───────────────────────────────────────────────┐
-│ Name [ Generate ]   Generate · runs by hand · costs money│
+│ Name [ Generate ]   Generate · costs money               │
 │ Picture 2 of 4, 37 s                           [Stop]   │
 │ ⚠ 2 of 4 pictures were made: The task was stopped.      │
 │ REFERENCES                          [Add a reference ▾] │
@@ -332,6 +338,7 @@ The look follows the image tab of `2333-image-asset-view`. This change adds part
 - The estimate is a table in a file. The price of the service can change. The real price of each run comes from the answer.
 - The option `partial` changes a rule of each task that sets it. Only `stage()` sets it. A handler that does not read the signal behaves as before.
 - A long run is lost at a restart of the workbench, and the service charges it (#2344).
+- A run of `Generate` with an empty size makes pictures of 64 by 64 pixels, also when the pipeline has a different size. The pipeline component then crops or pads. The designer sets the size of the stage.
 - The agent asks before each paid run. A wish with many runs asks many times. A spend limit, and a run that survives a restart of the workbench, are in the draft issue #2344 and not in this design.
 
 ## Rules of the tests
