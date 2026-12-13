@@ -6,13 +6,13 @@
 
 ## Pre-flight
 
-| Tasks | Shared item                                       | Found                                                |
-| ----- | ------------------------------------------------- | ---------------------------------------------------- |
-| 1, 2  | `StoredBytes.versions`, `ByteWriter.versions`     | Task 2 consumes what Task 1 produces. Clean.         |
-| 1, 3  | `StoredBytes.versions`                            | Task 3 consumes what Task 1 produces. Clean.         |
-| 3, 4  | the route, README of `workbench-app`              | Task 4 consumes the route; other README text. Clean. |
-| 1-5   | changesets                                        | One file for each task. Clean.                       |
-| 1-5   | own text                                          | Clean. Steps 4.4 and 4.5 need CI or a UI test run.   |
+| Tasks | Shared item                                   | Found                                                |
+| ----- | --------------------------------------------- | ---------------------------------------------------- |
+| 1, 2  | `StoredBytes.versions`, `ByteWriter.versions` | Task 2 consumes what Task 1 produces. Clean.         |
+| 1, 3  | `StoredBytes.versions`                        | Task 3 consumes what Task 1 produces. Clean.         |
+| 3, 4  | the route, README of `workbench-app`          | Task 4 consumes the route; other README text. Clean. |
+| 1-5   | changesets                                    | One file for each task. Clean.                       |
+| 1-5   | own text                                      | Clean. Steps 4.4 and 4.5 need CI or a UI test run.   |
 
 ## Tasks
 
