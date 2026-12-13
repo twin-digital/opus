@@ -9,6 +9,11 @@
 - **WHEN** the event `run` comes to a stage whose `input` holds two pictures, and `make` gives two new pictures
 - **THEN** the result of the task writes `output` with two items, `runs` with the same two items, `run` `1`, and `made` with the mark of the props that the task got
 
+#### Scenario: A run with no stage sidecar
+
+- **WHEN** the task context has no `sidecar.stage`
+- **THEN** the run fails with `The script has no key stage in its sidecar.` and writes nothing
+
 #### Scenario: No handler for changed
 
 - **WHEN** an input changes a setting of a stage
@@ -22,6 +27,11 @@ For each picture of `make`, the handler SHALL put new bytes with `bytes.put`, or
 
 - **WHEN** `make` gives a hash that is not a picture of `input` or of `runs`
 - **THEN** the run fails with `The picture <hash> is not a picture of this stage.`
+
+#### Scenario: The same picture two times
+
+- **WHEN** `make` gives the same picture two times
+- **THEN** `runs` and `output` each hold one item of that hash
 
 ### Requirement: A run replaces the output or adds to it
 
@@ -67,16 +77,26 @@ The result of a run SHALL write `problem`, or SHALL clear it when `make` gives n
 
 ### Requirement: A stage gives the reason of a picture that it drops
 
-For each item of `dropped` of the result of `make`, with the hash of an input picture and a reason, the handler SHALL keep an item of that hash in `runs` with the note `dropped` and the reason, and SHALL NOT put it into `output`.
+For each item of `dropped` of the result of `make`, with the hash of an input picture and a reason, the handler SHALL keep an item of that hash in `runs` with the note `dropped` and the reason, and SHALL NOT put it into `output`. A dropped picture that `runs` does not hold SHALL get a new item with only the notes `run`, `number` (after the new pictures of `make`), and `dropped`.
 
 #### Scenario: A filter drops one of two pictures
 
 - **WHEN** `make` gives one picture and `dropped` with the other input and the reason `fills 40 % of the frame`
 - **THEN** `output` holds one picture, and `runs` holds the other with the note `dropped` `fills 40 % of the frame`
 
+#### Scenario: A dropped picture that the stage did not get
+
+- **WHEN** `make` gives `dropped` with a hash that is not in `input`
+- **THEN** the run fails with `The picture <hash> is not a picture of this stage.` and writes nothing
+
+#### Scenario: A picture that passes after a drop
+
+- **WHEN** a run drops a picture, and a later run puts the same hash into `output`
+- **THEN** its item in `runs` keeps its label and has no note `dropped`
+
 ### Requirement: The outcomes of make
 
-The handler SHALL accept a result of `make` with no picture, and a result with a part of the pictures and a problem. A reserved note and an error of `make` SHALL fail the run with no write.
+The handler SHALL accept a result of `make` with no picture, and a result with a part of the pictures and a problem. A note of `PIPELINE_NOTES` and an error of `make` SHALL fail the run with no write.
 
 #### Scenario: No picture
 
@@ -92,6 +112,11 @@ The handler SHALL accept a result of `make` with no picture, and a result with a
 
 - **WHEN** `make` gives a picture with the note `run`
 - **THEN** the run fails with `The note "run" is reserved.`
+
+#### Scenario: A note with a fixed meaning
+
+- **WHEN** `make` gives a picture with the notes `prompt` `a red ship` and `price` `0.08`
+- **THEN** the new item has the two notes
 
 #### Scenario: An error of make
 

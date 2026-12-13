@@ -74,15 +74,15 @@ Each stage type has these fields, found by their label:
 | `problem` | `string`     | The run                            | The problem of the last run that gave only a part of its pictures.                                   |
 | `spent`   | `number`     | The run                            | The sum of the prices of each run, in US dollars.                                                    |
 
-Each other field that `state` does not name is a **setting**. A picture is an item of an `image-list` value. Its notes hold what the pipeline knows about it. The reserved note names are `run`, `number`, `picked`, `price`, `prompt`, `from`, `references`, `name`, `asset`, `source`, and `dropped`. `run` and `number` give the **label** of a picture: `<name of the stage> <run>.<number>`, for example `Generate 3.2`.
+Each other field that `state` does not name is a **setting**. A picture is an item of an `image-list` value. Its notes hold what the pipeline knows about it. The reserved note names are `run`, `number`, `picked`, `price`, `prompt`, `from`, `references`, `name`, `asset`, `source`, and `dropped`. Each has one meaning for each stage type. The pipeline writes `run`, `number`, `picked`, `dropped`, `name`, `asset`, and `source`, so `make` cannot give them (`PIPELINE_NOTES`). `make` can give `prompt` (the text that made the picture), `references` (the names of the references, with commas), `from` (the labels of the pictures that it came from), and `price` (US dollars, a number). `run` and `number` give the **label** of a picture: `<name of the stage> <run>.<number>`, for example `Generate 3.2`.
 
 The owner confirmed on 2026-12-13 that the asset keeps the outputs of each stage for each run, and that a label names a picture by run, stage, and number.
 
 ### D4. The mark, and out of date
 
-The mark of a stage has two parts with `/` between them: the mark of its settings and the mark of its input. Each part is `fnv1a64-` and 16 hexadecimal digits: FNV-1a with 64 bits over the JSON text of the pairs of a prop name and its value (`null` for no value) in the order of the prop names, and over the JSON text of the hashes of `input`. A stage is **out of date** when its `made` is not its mark. A new stage has no `made`, so it is out of date.
+The mark of a stage has two parts with `/` between them: the mark of its settings and the mark of its input. Each part is `fnv1a64-` and 16 hexadecimal digits: FNV-1a with 64 bits over the JSON text of the pairs of a prop name and its value (`null` for no value) in the order of the prop names (the default sort of JavaScript, by UTF-16 code unit), and over the JSON text of the hashes of `input`. A stage is **out of date** when its `made` is not its mark. A new stage has no `made`, so it is out of date.
 
-- `stageMark` of `@thrashplay/wishem-scripts` computes the mark from the props of a component. The run computes it from the props that the task got, and writes it as `made`. The page, the tools, and the reconciler compute it from the fields of the component with the prop map of the sidecar. A view can thus send the event `run` with no knowledge of the mark.
+- `stageMark` of `@thrashplay/wishem-scripts` computes the mark from the props of a component. The run computes it from the props that the task got: for each prop name of the sidecar (`context.sidecar.props`) that is not a standard field and that `state` does not name, the pair of the name and its value, `null` when the task got no value. `componentMark` uses the same names from the prop map of the sidecar, `null` for a field with no value. So a setting with no value gives the same mark on each side, also when the process boundary drops the key. The page, the tools, and the reconciler compute it from the fields of the component with the prop map of the sidecar. A view can thus send the event `run` with no knowledge of the mark.
 - When a setting changes while a run works, the run writes the old mark, and the stage is still out of date. This is correct.
 - Alternative: `outOfDate` of the part `tasks`. Rejected: it compares with the last run only, so a restore of an earlier state (`2336`) would show a stage as out of date that is not.
 
@@ -90,10 +90,12 @@ The mark of a stage has two parts with `/` between them: the mark of its setting
 
 `stage(make, options?)` of `@thrashplay/wishem-scripts` gives a script with one task handler for the custom event `run`. The handler:
 
-1. Gives `make` the request: `input`, `settings`, `values` (the values of the event), `runs`, and `run`.
+1. Gives `make` the request: `input`, `settings`, `values` (the values of the event), `runs`, and `run`. Each picture of `runs` has its label. `readPipeline` gives the labels of each list to a view.
 2. Puts each picture that `make` gives as bytes (`bytes.put`). A picture can also be the hash of a picture that the stage got.
-3. Gives a new item to each hash that `runs` does not hold, with the notes of `make` and the notes `run` and `number`. A hash that `runs` holds keeps its item and its label.
-4. Returns the writes: `output` (the items of this run, in order, after the old output for a run that adds, see D14), `runs`, `run`, `made`, `taken`, `problem` (cleared with no problem), `spent` (when `make` gives a price), `write` (settings and state that `make` gives), and `through`.
+3. Gives a new item to each hash that `runs` does not hold, with the notes of `make` and the notes `run` and `number`. A hash that `runs` holds keeps its item and its label. The run clears the note `dropped` of a held item that it puts into `output`, and sets it on a held item that it drops.
+4. Returns the writes: `output` (the items of this run, in order, each hash one time, at its first place, after the old output for a run that adds, see D14), `runs`, `run`, `made`, `taken`, `problem` (cleared with no problem), `spent` (when `make` gives a price), `write` (settings and state that `make` gives), and `through`.
+
+The handler reads the prop names and the key `stage` of the sidecar from `context.sidecar`. `runTask` of `@thrashplay/wishem-update` sets it from the loaded script. A run with no `context.sidecar.stage` fails with `The script has no key stage in its sidecar.` and writes nothing. The handler computes `made` with the prop names and `state` of the sidecar, and applies the rule `each` of D14.
 
 A stage script has no handler for `changed`. Only the event `run` starts a run.
 
@@ -213,7 +215,7 @@ export interface ScriptSidecar {
 
 export type PictureNotes = Readonly<Record<string, string | number | boolean>>
 
-/** A picture that a stage gets. `label` is `<stage> <run>.<number>` when the picture has one. */
+/** A picture that a stage gets. Each picture of `runs` has `label`: `<name of this stage> <run>.<number>`. A picture of `input` or of a setting has no `label`. */
 export interface StagePicture {
   readonly image: string
   readonly label?: string
@@ -235,6 +237,7 @@ export interface StageRequest<S> {
 /** A picture that a stage gives: new bytes, or the hash of a picture that it got. */
 export interface MadePicture {
   readonly image: Uint8Array | string
+  /** Default: `image/png`. */
   readonly mediaType?: string
   readonly notes?: PictureNotes
 }
@@ -258,7 +261,7 @@ export interface PngImage {
   readonly data: Uint8Array
 }
 
-export interface StageContext<R extends object = ScriptRefs, Secrets extends string = never> extends Lookups {
+export interface StageContext<R extends object = ScriptRefs, Secrets extends string = never> extends Omit<Lookups, 'bytes'> {
   readonly self: ScriptSelf
   readonly bytes: TaskBytes
   readonly fetch: TaskFetch
@@ -269,6 +272,10 @@ export interface StageContext<R extends object = ScriptRefs, Secrets extends str
   readonly png: { decode(data: Uint8Array): PngImage; encode(image: PngImage): Uint8Array }
 }
 
+/** The sidecar of the script of the task: its prop names and its key stage. runTask sets it. */
+// member of TaskContext:
+readonly sidecar?: { readonly props: readonly string[]; readonly stage?: StageSidecar }
+
 export const stage: <S extends object, R extends object = ScriptRefs, Secrets extends string = never>(
   make: (
     request: StageRequest<S>,
@@ -277,12 +284,14 @@ export const stage: <S extends object, R extends object = ScriptRefs, Secrets ex
   options?: TaskOptions,
 ) => Script<Record<string, PropValue>, 'run', R, Secrets>
 
-/** The mark of the props of a stage: `input` and each setting. */
+/** The mark of the props of a stage: `input` and each setting. The caller gives a key for each prop name of the sidecar, with `null` for no value. */
 export const stageMark: (props: Readonly<Record<string, PropValue>>, state?: readonly string[]) => string
 
 /** The labels of the standard fields, and the reserved note names. */
 export const STAGE_FIELDS: readonly ['name', 'input', 'output', 'runs', 'run', 'made', 'taken', 'problem', 'spent']
 export const RESERVED_NOTES: readonly string[]
+/** The reserved notes that make cannot give. */
+export const PIPELINE_NOTES: readonly string[]
 ```
 
 `@thrashplay/wishem-image-pipeline` (root entry, no Node.js API):
@@ -531,16 +540,17 @@ The feed, the run event for one mark, a copy of bytes, and the rules R5, R6, and
 
 ## Package Impact
 
-| Package                                | Published or private | Bump  | Why                                                                                                                                                                        |
-| -------------------------------------- | -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-image-pipeline`    | private (new)        | minor | The model, the actions, the reconciler, the stage types `File` and `Result`.                                                                                               |
-| `@thrashplay/wishem-scripts`           | private              | minor | `stage()`, the key `stage` of a sidecar, the built-in folder of a load.                                                                                                    |
-| `@thrashplay/wishem-construct-manager` | private              | minor | The option `builtInScripts` of the script host, of the task process, and of the read paths.                                                                                |
-| `@thrashplay/wishem-agent`             | private              | minor | The ten tools, the refusals, the topic `image-pipeline`, the system prompt.                                                                                                |
-| `@thrashplay/wishem-workbench-app`     | private              | minor | The start: the definitions, the built-in scripts, and the reconciler.                                                                                                      |
-| `@thrashplay/wishem`                   | private              | minor | The archive holds the new package. The type `Image` of a new project has `width` and `height`.                                                                             |
-| `@thrashplay/wishem-docs-check`        | private              | patch | The package dependency view has a new package.                                                                                                                             |
-| Dependents (one changeset, patch)      | private              | patch | Each package that depends on a changed package: `-command`, `-product-build`, `-three-renderers`, `-pixi-page`, `-renderer-godot`, `-trial-game`, `-workbench`, `-update`. |
+| Package                                | Published or private | Bump  | Why                                                                                                                                                             |
+| -------------------------------------- | -------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-image-pipeline`    | private (new)        | minor | The model, the actions, the reconciler, the stage types `File` and `Result`.                                                                                    |
+| `@thrashplay/wishem-scripts`           | private              | minor | `stage()`, the key `stage` of a sidecar, the built-in folder of a load.                                                                                         |
+| `@thrashplay/wishem-update`            | private              | minor | The task context gives the sidecar of the script.                                                                                                               |
+| `@thrashplay/wishem-construct-manager` | private              | minor | The option `builtInScripts` of the script host, of the task process, and of the read paths.                                                                     |
+| `@thrashplay/wishem-agent`             | private              | minor | The ten tools, the refusals, the topic `image-pipeline`, the system prompt.                                                                                     |
+| `@thrashplay/wishem-workbench-app`     | private              | minor | The start: the definitions, the built-in scripts, and the reconciler.                                                                                           |
+| `@thrashplay/wishem`                   | private              | minor | The archive holds the new package. The type `Image` of a new project has `width` and `height`.                                                                  |
+| `@thrashplay/wishem-docs-check`        | private              | patch | The package dependency view has a new package.                                                                                                                  |
+| Dependents (one changeset, patch)      | private              | patch | Each package that depends on a changed package: `-command`, `-product-build`, `-three-renderers`, `-pixi-page`, `-renderer-godot`, `-trial-game`, `-workbench`. |
 
 No published package changes. The new package and its dependencies change the package dependency view, so the task that adds the package runs `render.mjs`.
 

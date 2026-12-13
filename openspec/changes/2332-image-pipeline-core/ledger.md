@@ -26,3 +26,4 @@ The scan found no conflict.
 - Open for Task 2: the task IPC drops unset settings, so `componentMark` and the run must agree on unset props (spec: `null` for no value).
 - Open for Task 7 or the gate: `product-build/src/build/module-check.ts` can reject `fast-png` in a built product (not verified).
 - Outside this change (#2335): `Generate` gives the notes `prompt`, `references`, `from`, `price`, which are reserved.
+- Ruling: R1 to R13 of the lead (`/workspace/.agent/wishem/reports/2332/ruling-t1.txt`) applied to `design.md`, the spec `stage-contract`, and `tasks.md` (steps 1.6 and 1.7). Task 1 goes back to a new implementer.
