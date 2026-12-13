@@ -48,7 +48,7 @@ describe('the specimens of the pixel view', () => {
     const sources = Array.from(view.container.querySelectorAll('[data-pixel-view] img')).map((image) =>
       image.getAttribute('src'),
     )
-    expect(sources).toHaveLength(3)
+    expect(sources).toHaveLength(4)
     for (const source of sources) {
       expect(source).toMatch(/^data:image\/png;base64,/)
     }

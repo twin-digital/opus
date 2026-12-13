@@ -963,7 +963,8 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
       await expect(inspector.locator('fieldset')).toHaveCount(1)
       const none = specimen(page, id, 'Inspector, an asset, no image')
-      await expect(none.getByText('no image', { exact: true })).toBeVisible()
+      // The first is the thumbnail of the header; the pixel view shows the same text.
+      await expect(none.getByText('no image', { exact: true }).first()).toBeVisible()
       await expect(none.locator('dd')).toHaveText(['none', 'none', '0 uses'])
     })
 
@@ -978,7 +979,7 @@ test.describe('components section', only(IN_TEST), () => {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       ).toBe(0)
-      const picture = await box.locator('img').boundingBox()
+      const picture = await box.locator('img').first().boundingBox()
       const list = await box.locator('dl').boundingBox()
       expect(list?.y ?? 0).toBeGreaterThanOrEqual((picture?.y ?? 0) + (picture?.height ?? 0))
     })
