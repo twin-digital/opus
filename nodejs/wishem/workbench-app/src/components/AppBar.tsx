@@ -43,6 +43,24 @@ export interface AppBarProps {
    */
   onBuild?: () => void
   /**
+   * The state of the export of a Windows application. `step` is for `running`, `file` is for `done`, `lines` is for
+   * `failed`.
+   */
+  exportState?: {
+    state: 'idle' | 'running' | 'done' | 'failed'
+    step?: 'build' | 'electron' | 'zip'
+    file?: string
+    lines?: readonly string[]
+  }
+  /**
+   * With a value, the menu `Project` has the item `Export to Windows`.
+   */
+  onExport?: () => void
+  /**
+   * The address of the file of a done export. With a value, the line of a done export has the link `Download`.
+   */
+  exportHref?: string
+  /**
    * With a value, the menu has the link item `Guide`.
    */
   guideHref?: string
@@ -51,6 +69,15 @@ export interface AppBarProps {
    */
   menuOpen?: boolean
 }
+
+const STEP_TEXT = {
+  build: 'Building the game',
+  electron: 'Getting Electron',
+  zip: 'Writing the zip',
+}
+
+const markClass = 'flex items-center gap-2'
+const markLabelClass = 'font-mono text-label font-medium uppercase'
 
 const titleClass = 'min-w-0 truncate font-display text-xl font-extrabold tracking-[-0.02em]'
 
@@ -66,6 +93,9 @@ export const AppBar = ({
   project,
   build,
   onBuild,
+  exportState,
+  onExport,
+  exportHref,
   guideHref,
   menuOpen,
 }: AppBarProps) => {
@@ -158,6 +188,8 @@ export const AppBar = ({
   }
 
   const running = build?.state === 'running'
+  const exporting = exportState?.state === 'running'
+  const hasMenu = onBuild !== undefined || onExport !== undefined
   const projectName = project !== undefined && (
     <>
       <span aria-hidden='true' className='shrink-0 text-on-night opacity-60'>
@@ -169,15 +201,25 @@ export const AppBar = ({
     </>
   )
   const menuItems: MenuButtonItem[] = [
-    { id: 'build', label: 'Build', disabled: running },
+    ...(onBuild === undefined ? [] : [{ id: 'build', label: 'Build', disabled: running }]),
+    ...(onExport === undefined ? [] : [{ id: 'export', label: 'Export to Windows', disabled: exporting }]),
     ...(guideHref === undefined ? [] : [{ id: 'guide', label: 'Guide', href: guideHref }]),
   ]
-  const buildControl = onBuild && (
+  const projectControl = hasMenu && (
     <span className='ml-auto flex shrink-0 items-center gap-3'>
       {running && (
-        <span role='status' className='flex items-center gap-2 font-mono text-label font-medium uppercase'>
+        <span role='status' className={`${markClass} ${markLabelClass}`}>
           <Spinner />
           Building
+        </span>
+      )}
+      {exporting && (
+        <span role='status' className={markClass}>
+          <Spinner />
+          <span className={markLabelClass}>Exporting</span>
+          {exportState.step !== undefined && (
+            <span className='text-label max-sm:sr-only'>{STEP_TEXT[exportState.step]}</span>
+          )}
         </span>
       )}
       <MenuButton
@@ -186,7 +228,9 @@ export const AppBar = ({
         open={menuOpen}
         onSelect={(id) => {
           if (id === 'build') {
-            onBuild()
+            onBuild?.()
+          } else if (id === 'export') {
+            onExport?.()
           }
         }}
         variant='night'
@@ -204,8 +248,30 @@ export const AppBar = ({
         <pre className='font-mono text-label whitespace-pre-wrap'>{(build.lines ?? []).join('\n')}</pre>
       </div>
     : undefined
+  const exportLine =
+    exportState?.state === 'done' ?
+      <p role='status' className='bg-ground px-4 py-2 text-ui text-fg'>
+        Exported: <span className='break-all'>{exportState.file}</span>{' '}
+        {exportHref !== undefined && (
+          <a
+            href={exportHref}
+            download
+            className='ml-2 rounded-sm text-ui underline focus-visible:outline-2 focus-visible:outline-accent'
+          >
+            Download
+          </a>
+        )}
+      </p>
+    : exportState?.state === 'failed' ?
+      <div role='alert' className='bg-ground px-4 py-2 text-ui text-danger-text'>
+        <p>The export failed.</p>
+        <pre className='font-mono text-label break-words whitespace-pre-wrap'>
+          {(exportState.lines ?? []).join('\n')}
+        </pre>
+      </div>
+    : undefined
   const resetButton = onResetTitle && (
-    <span className={`${onBuild ? '' : 'ml-auto '}shrink-0`}>
+    <span className={`${hasMenu ? '' : 'ml-auto '}shrink-0`}>
       <Button variant='night' loading={resetting} onClick={resetTitle}>
         Reset title
       </Button>
@@ -298,11 +364,12 @@ export const AppBar = ({
             }
           </h1>
           {projectName}
-          {buildControl}
+          {projectControl}
           {resetButton}
         </header>
         {resetAlert}
         {buildLine}
+        {exportLine}
       </>
     )
   }
@@ -325,11 +392,12 @@ export const AppBar = ({
           className={`${titleClass} h-9 flex-1 rounded-sm border border-control-border bg-night px-2 text-on-night caret-maker focus-visible:outline-2 focus-visible:outline-accent`}
         />
         {phase === 'saving' && <span className='font-mono text-label font-medium text-on-night uppercase'>Saving</span>}
-        {buildControl}
+        {projectControl}
         {resetButton}
       </header>
       {resetAlert}
       {buildLine}
+      {exportLine}
       {phase === 'not-saved' && (
         <p role='alert' className='bg-ground px-4 py-2 text-ui text-danger-text'>
           The title is not saved. {reason}

@@ -168,7 +168,9 @@ An export does not write `build/<name>`, so a build and an export can run at the
 | 403    | The `Host` header is not the host of the page.                                     |
 | 404    | The state is not `done`, or the file is not a regular file below the project root. |
 
-The tests are `scripts/export-runner.test.ts`, `scripts/export-routes.test.ts`, and `src/start.project.test.ts`.
+The view `src/views/AppBar.tsx` also reads the part `export`, and gives the app bar the state, `onExport`, and the address of the download. With a part, the menu `Project` has `Export to Windows`.
+
+The tests are `scripts/export-runner.test.ts`, `scripts/export-routes.test.ts`, and `src/start.project.test.ts`. `tests/project-export.guide.spec.ts` runs the export from the page on its own server `--project-build`, which uses a fake Electron release and a cache of its own.
 
 ### Product constructs
 

@@ -8,6 +8,13 @@ import { describe, expect, it } from 'vitest'
 import { parseSidecar, REACT_KIND, stubViewTools } from '@thrashplay/wishem-renderer-react'
 import { createHub } from '@thrashplay/wishem-hub'
 import { buildInputs, createBuildState } from '@thrashplay/wishem-product-build/part'
+import {
+  createExportState,
+  EXPORT_RUNNER_ID,
+  exportInputs,
+  type ExportReport,
+} from '@thrashplay/wishem-windows-export/part'
+import { EXPORT_DOWNLOAD_PATH } from '../../scripts/export-routes.js'
 import { PagePartsContext } from '../tools/page-parts.js'
 import { collectAppViews } from '../views.js'
 import view from './AppBar.js'
@@ -147,7 +154,9 @@ describe('the AppBar view', () => {
   describe('with the part build', () => {
     const drawWithPart = (project: string | undefined) => {
       ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-      const hub = createHub({ subsystems: project === undefined ? [] : [createBuildState({ project })] })
+      const hub = createHub({
+        subsystems: project === undefined ? [] : [createBuildState({ project }), createExportState()],
+      })
       hub.start()
       const port = hub.attach({ id: 'screen', kind: 'output' })
       const { tools, calls } = stubViewTools<Values>()
@@ -176,7 +185,7 @@ describe('the AppBar view', () => {
       }
     }
 
-    const openAndBuild = async (container: HTMLElement) => {
+    const choose = async (container: HTMLElement, name: string) => {
       const trigger = Array.from(container.querySelectorAll('button')).find((b) => b.textContent.startsWith('Project'))
       act(() => {
         trigger?.focus()
@@ -191,7 +200,7 @@ describe('the AppBar view', () => {
       })
       act(() => {
         Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
-          .find((item) => item.textContent === 'Build')
+          .find((item) => item.textContent === name)
           ?.click()
       })
     }
@@ -204,7 +213,7 @@ describe('the AppBar view', () => {
 
     it('submits build/start with Build', async () => {
       const { container, calls, done } = drawWithPart('my-game')
-      await openAndBuild(container)
+      await choose(container, 'Build')
       expect(calls).toEqual([{ kind: 'submit', input: buildInputs.start() }])
       done()
     })
@@ -224,6 +233,36 @@ describe('the AppBar view', () => {
       expect(container.querySelector('header')?.textContent).toBe('Wishem.Reset title')
       expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent.startsWith('Project'))).toBe(
         false,
+      )
+      done()
+    })
+
+    it('submits export/start with Export to Windows', async () => {
+      const { container, calls, done } = drawWithPart('my-game')
+      await choose(container, 'Export to Windows')
+      expect(calls).toEqual([{ kind: 'submit', input: exportInputs.start() }])
+      done()
+    })
+
+    it.each([
+      [{ status: 'done', file: 'build/my-game-windows.zip' }, 'Exported: build/my-game-windows.zip Download'],
+      [{ status: 'failed', lines: ['a line'] }, 'The export failed.a line'],
+    ] as const)('passes the state of the part export: %o', async (result, text) => {
+      const { container, hub, done } = drawWithPart('my-game')
+      const page = hub.attach({ id: 'screen-input', kind: 'input' })
+      const runner = hub.attach({ id: EXPORT_RUNNER_ID, kind: 'input' })
+      let startSeq = 0
+      await act(async () => {
+        const started = await page.submit(exportInputs.start())
+        startSeq = started.ok ? started.seq : 0
+      })
+      expect(container.querySelector('header [role="status"]')?.textContent).toContain('Building the game')
+      await act(async () => {
+        await runner.submit(exportInputs.report({ startSeq, ...result } as ExportReport))
+      })
+      expect(container.querySelector('p[role="status"], [role="alert"]')?.textContent).toBe(text)
+      expect(container.querySelector('a[download]')?.getAttribute('href')).toBe(
+        result.status === 'done' ? EXPORT_DOWNLOAD_PATH : undefined,
       )
       done()
     })

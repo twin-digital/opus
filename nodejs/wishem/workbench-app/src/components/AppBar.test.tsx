@@ -621,4 +621,117 @@ describe('AppBar with a project and a build', () => {
     expect(view.container.querySelector('[role="status"]')).toBeNull()
     expect(view.container.querySelector('[role="alert"]')).toBeNull()
   })
+
+  const onExportProps = { title: 'Wishem', project: 'my-game', onBuild: () => undefined, onExport: () => undefined }
+  const exportItem = () => menuItems().find((item) => item.textContent === 'Export to Windows')
+  const marks = () => Array.from(view.container.querySelectorAll('header [role="status"]'))
+
+  it('has Export to Windows after Build with onExport, and the choice calls onExport', async () => {
+    const onExport = vi.fn()
+    const onBuild = vi.fn()
+    draw(<AppBar {...onExportProps} onBuild={onBuild} onExport={onExport} guideHref='/guide/' />)
+    await openMenu()
+    expect(menuItems().map((item) => item.textContent)).toEqual(['Build', 'Export to Windows', 'Guide'])
+    await act(async () => {
+      exportItem()?.click()
+      for (let frame = 0; frame < 6; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+    })
+    expect(onExport).toHaveBeenCalledTimes(1)
+    expect(onBuild).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(trigger())
+  })
+
+  it('has no export item with no onExport', async () => {
+    draw(<AppBar title='Wishem' project='my-game' onBuild={vi.fn()} />)
+    await openMenu()
+    expect(exportItem()).toBeUndefined()
+  })
+
+  it('has the menu with Export to Windows with onExport and no onBuild', async () => {
+    draw(<AppBar title='Wishem' project='my-game' onExport={vi.fn()} />)
+    await openMenu()
+    expect(menuItems().map((item) => item.textContent)).toEqual(['Export to Windows'])
+  })
+
+  it.each([
+    ['build', 'Building the game'],
+    ['electron', 'Getting Electron'],
+    ['zip', 'Writing the zip'],
+  ] as const)('shows Exporting and the text of the step %s, and disables only the export', async (step, text) => {
+    draw(<AppBar {...onExportProps} exportState={{ state: 'running', step }} />)
+    expect(marks()).toHaveLength(1)
+    const spans = Array.from(marks()[0].querySelectorAll(':scope > span'))
+    const [label, detail] = spans.slice(-2)
+    expect(label.textContent).toBe('Exporting')
+    expect(label.classList.contains('uppercase')).toBe(true)
+    expect(label.classList.contains('font-mono')).toBe(true)
+    expect(detail.textContent).toBe(text)
+    expect(detail.classList.contains('text-label')).toBe(true)
+    expect(detail.classList.contains('max-sm:sr-only')).toBe(true)
+    await openMenu()
+    expect(exportItem()?.getAttribute('aria-disabled')).toBe('true')
+    expect(menuItems()[0]?.hasAttribute('aria-disabled')).toBe(false)
+  })
+
+  it('keeps Export to Windows enabled while only a build runs', async () => {
+    draw(<AppBar {...onExportProps} build={{ state: 'running' }} />)
+    await openMenu()
+    expect(exportItem()?.hasAttribute('aria-disabled')).toBe(false)
+  })
+
+  it('shows the file of a done export as a status line, with a link Download', () => {
+    draw(
+      <AppBar
+        {...onExportProps}
+        exportState={{ state: 'done', file: 'build/my-game-windows.zip' }}
+        exportHref='/@wishem/export/download'
+      />,
+    )
+    const line = view.container.querySelector('p[role="status"]')
+    expect(line?.textContent).toBe('Exported: build/my-game-windows.zip Download')
+    expect(line?.querySelector('span.break-all')?.textContent).toBe('build/my-game-windows.zip')
+    const link = line?.querySelector('a')
+    expect(link?.textContent).toBe('Download')
+    expect(link?.getAttribute('href')).toBe('/@wishem/export/download')
+    expect(link?.hasAttribute('download')).toBe(true)
+    expect(link?.classList.contains('underline')).toBe(true)
+    expect(view.container.querySelector('[role="alert"]')).toBeNull()
+    expect(marks()).toEqual([])
+  })
+
+  it('shows an alert with the message and each line of a failed export', () => {
+    draw(<AppBar {...onExportProps} exportState={{ state: 'failed', lines: ['first line', 'second line'] }} />)
+    const alert = view.container.querySelector('[role="alert"]')
+    expect(alert?.querySelector('p')?.textContent).toBe('The export failed.')
+    expect(alert?.querySelector('pre')?.textContent).toBe('first line\nsecond line')
+    expect(view.container.querySelector('a[download]')).toBeNull()
+  })
+
+  it('shows two marks while a build and an export run, the build first', () => {
+    draw(<AppBar {...onExportProps} build={{ state: 'running' }} exportState={{ state: 'running', step: 'zip' }} />)
+    expect(marks().map((mark) => mark.textContent)).toEqual([
+      expect.stringMatching(/Building$/),
+      expect.stringMatching(/ExportingWriting the zip$/),
+    ])
+  })
+
+  it('shows the lines of a build and of an export, the build first', () => {
+    draw(
+      <AppBar
+        {...onExportProps}
+        build={{ state: 'done', folder: 'build/my-game' }}
+        exportState={{ state: 'failed', lines: ['a line'] }}
+      />,
+    )
+    const results = Array.from(view.container.querySelectorAll('[role="status"], [role="alert"]'))
+    expect(results.map((line) => line.textContent)).toEqual(['Built: build/my-game', 'The export failed.a line'])
+  })
+
+  it('shows no mark and no line while the export is idle', () => {
+    draw(<AppBar {...onExportProps} exportState={{ state: 'idle' }} />)
+    expect(view.container.querySelector('[role="status"]')).toBeNull()
+    expect(view.container.querySelector('[role="alert"]')).toBeNull()
+  })
 })

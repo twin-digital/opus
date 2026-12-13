@@ -61,6 +61,7 @@
     "@types/node": "catalog:",
     "@types/react": "^19.2.6",
     "@types/react-dom": "^19.2.4",
+    "@types/yauzl": "^3.4.0",
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
@@ -72,7 +73,8 @@
     "prettier-package-json": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yauzl": "^3.4.0"
   },
   "engines": {
     "node": "26.x",
