@@ -75,6 +75,15 @@ Set `GH_ORG=twin-digital` for each command. To add an issue to the project, run 
 
 The owner decided on 2026-11-28 that the lead agent creates and manages the milestones and their issues. The lead agent moves, splits, or creates issues and milestones with no question.
 
+#### The planning issue of a new milestone
+
+A new milestone is a milestone with no plan. A milestone that has plans keeps them.
+
+- Each new milestone gets one issue "Design and plan the milestone", with the label `plan:milestone`. The label marks the planning issue. The title does not.
+- One agent designs and plans the full milestone as one unit. It makes the other issues of the milestone, and it writes their specifications and plans.
+- With the label `agent:fable` on the planning issue, a Fable agent does this work. Without that label, an Opus agent does it. No Sonnet planner takes the issue. The lead agent does not design.
+- Only the owner decides the label `agent:fable`, and the concierge sets it (see [concierge](flow/concierge.md#what-the-concierge-can-do)). The other issues of the milestone do not get the label.
+
 ## When a milestone is ready
 
 The owner decided on 2026-11-28 when a milestone is ready for autonomous work.
