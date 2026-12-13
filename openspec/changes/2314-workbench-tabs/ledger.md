@@ -1,0 +1,21 @@
+# Ledger of 2314-workbench-tabs (apply)
+
+- Worktree: .claude/worktrees/2314-apply, branch 2314-apply, base ff0c26e66.
+- Ruling: D3 (app bar line, bounded per plan-review fix) and D4 (restored tool is selected) as ruled in reports/2314.
+- Ruling: no test:ui or Playwright run by the sublead or its children (R-004; the brief gives no UI test run). Each UI step is "not run: UI run" for the lead. If wrong: the lead runs the narrow specs later, with no loss of work.
+
+## Pre-flight
+
+| Tasks | Shared item                                                | Found                                                             |
+| ----- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1, 3  | `Tabs` `fill`/`more`/`keep`                                | Task 3 consumes what Task 1 produces. Clean.                      |
+| 2, 3  | `Renderer` `entities`, `drawnEntities`                     | Task 3 consumes what Task 2 produces. Clean.                      |
+| 3, 4  | `Page`, `playwright.config.ts`, app README, designer guide | Task 4 adds to what Task 3 changes; different sections. Clean.    |
+| 1     | own text                                                   | Clean. Step 1.3 UI run is conditional.                            |
+| 2     | own text                                                   | Clean.                                                            |
+| 3     | own text                                                   | Clean. Step 3.4 UI runs are conditional.                          |
+| 4     | own text                                                   | Step 4.2 failing run and 5 runs need a UI test run; not run here. |
+
+## Tasks
+
+- Task 1: done. Commits ad9c2d86d, fix aca37bbdf. Review T1-review (2 I fixed, 5 M), re-review clean (1 M). `menuItemClass`/`menuPopupClass` are in `popup.ts`. Draft PR 2319. UI: not run: UI run (style-guide.spec.ts cases, axe, screenshots; "Tabs, more open" must show open in both themes).
