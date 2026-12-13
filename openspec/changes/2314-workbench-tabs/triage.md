@@ -16,3 +16,8 @@ T3-M2 | M | README and product-panel spec still name the old strip | deferred | 
 T3-M3 | M | no test for a new tool winning over a gone tab | deferred | follow-up in the Minor log
 T3-M4 | M | tabs probably overflow at 320 pixels of panel width | deferred | follow-up in the Minor log, not measured
 T3-M5 | M | one packages spec title names the old place | deferred | follow-up in the Minor log
+T4-I1 | I | narrow page check cannot fail for a wide tab panel | fixed | commit b238119fb, re-review clean, not run: UI run
+T4-M1 | M | app README says each server gets empty views folder | deferred | follow-up in the Minor log
+T4-M2 | M | guide says an unheld entity gets a tab without a view | deferred | follow-up in the Minor log
+T4-M3 | M | tool tabs mode case had no failing run first | deferred | follow-up in the Minor log, the report gives a break check
+T4-M4 | M | secrets spec scroll check reads only the document | deferred | follow-up in the Minor log
