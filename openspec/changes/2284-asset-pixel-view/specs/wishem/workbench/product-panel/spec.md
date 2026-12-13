@@ -21,7 +21,7 @@ The inspector of an asset SHALL show a pixel view directly below the header of t
 
 ### Requirement: The zoom of the pixel view
 
-The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixels with no smoothing, with `z` an integer. `z` SHALL be the largest integer for which `z × width` fits in the room for the grid and `z × height` is 512 or less, and at most 32. The room for the grid is the width of the grid area less 14 pixels, for the border of the grid and the outer numbers. `z` SHALL be at least 4. When `4 × width` does not fit in the room, the grid area SHALL scroll horizontally, and the page SHALL NOT.
+The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixels with no smoothing, with `z` an integer. `z` SHALL be the largest integer for which `z × width` fits in the room for the grid and `z × height` is 512 or less, and at most 32. `z` SHALL be at least 4. When `4 × width` does not fit in the room, the grid area SHALL scroll horizontally, and the page SHALL NOT.
 
 #### Scenario: A small image
 
@@ -47,6 +47,15 @@ The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixe
 
 - **WHEN** the grid area is 200 pixels wide, and the image is 64 by 8 pixels
 - **THEN** `z` is 4, the grid is 256 pixels wide, the grid area scrolls horizontally, and the page needs no horizontal scroll
+
+### Requirement: The room for the grid of the pixel view
+
+The room for the grid SHALL be the width of the grid area less 14 pixels, for the border of the grid and the outer numbers.
+
+#### Scenario: The room in a grid area
+
+- **WHEN** the grid area is 400 pixels wide
+- **THEN** the room for the grid is 386 pixels
 
 ### Requirement: The numbers and the lines of the pixel view
 

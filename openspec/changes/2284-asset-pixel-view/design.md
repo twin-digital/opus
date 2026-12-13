@@ -132,7 +132,7 @@ Test hooks of `PixelView`: `data-pixel-view` on the root, `data-pixel-zoom="<z>"
 | `@thrashplay/wishem-workbench-app` | private              | minor | The pixel view in the inspector of an asset and its specimens.  |
 | dependents of `workbench-app`      | private              | patch | The gate of the changesets asks each dependent for a changeset. |
 
-The dependents are those that `review-gate.mjs` names (for example `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem-workbench-archive`). The designer guide is not in a package. Two changesets: one for the pixel view (`workbench-app`, minor), and one for the dependents (patch).
+The dependents are those that `review-gate.mjs` names (`@thrashplay/wishem`, `@thrashplay/wishem-designer-driver`, `@thrashplay/wishem-docs-check`, and `@thrashplay/wishem-three-renderers`). The designer guide is not in a package. Two changesets: one for the pixel view (`workbench-app`, minor), and one for the dependents (patch).
 
 ## Rules of the tests
 
@@ -158,4 +158,4 @@ Steps 1 to 6 are the browser test. The start of the server needs no hold point, 
 ## Risks / Trade-offs
 
 - [A merge conflict with `1907-asset-row-actions` in `EntityInspector.tsx`] → the pixel view is one added line after `<AssetHeader>`; the second change to merge rebases.
-- [Lines in `control-border` have low contrast on some pixel colors] → the lines are 1 pixel and do not cover the color of a cell; the numbers, not the lines, give the position.
+- [Lines in `control-border` have low contrast on some pixel colors] → the lines cover the first column and row of screen pixels of each cell; the rest of the cell shows its color. The numbers, not the lines, give the position.
