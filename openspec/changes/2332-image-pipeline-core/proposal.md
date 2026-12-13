@@ -45,3 +45,4 @@ An image asset of today is one picture: a `bytes` value. A designer who wants a 
 - `docs/`: glossary, concepts, architecture document (the package table and the package dependency view), designer guide.
 - No container and no store changes. An image type of the product has the fields `width` and `height`. No project of an earlier version must keep working (owner, 2026-12-13): the fixture projects of the repository that have image assets get the two fields in the task that needs them.
 - The chain of targets (`generators`, `image-filters`) keeps working. `2334-stage-types` and `2335-generate-stage` retire its guide topics.
+- Open bugs, not changed by this plan: #2090 (a secret with quotes shows unmasked in a task log; a generate stage runs tasks with the secret `pixellab`) and #1761 (the lint of `workbench-archive` fails before its build; `2332` Task 7 and `2333` Task 4 change `workbench-archive` and run its lint).

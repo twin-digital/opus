@@ -114,7 +114,7 @@ The mode "keep going until N pictures reach stage X, with a limit of tries or of
 
 ### D6. The reconciler keeps the rules
 
-`attachPipelines` subscribes to the applied inputs of the hub. After each input, for each pipeline, it sends at most one input for each broken rule:
+`attachPipelines` subscribes to the applied inputs of the hub. After each input, for each pipeline, it sends at most one input for each broken rule. A read of the product model folder that a watch starts is also a trigger of R7: it sends a hand edit to the hub as an applied input, so a hand edit of an asset file acts while the workbench runs.
 
 - **R1, the feed.** The `input` of each enabled stage is the `output` of the enabled stage before it (`[]` for the first). The reconciler sends one `store/write-fields` for each pipeline with each `input` that is wrong.
 - **R2, the run.** An enabled stage with `run: automatic` that is out of date, that has no working task, and whose mark is not the mark of its last failed run, gets `update/send` with the event `run`.
@@ -171,7 +171,7 @@ The owner said on 2026-12-13 that no project of an earlier version must keep wor
 
 ### D11. A picture that changed outside its pipeline
 
-The pipeline is the source of the picture. The reconciler has the rule **R7**, for a settled pipeline whose asset has a picture that is not `pushed` of its result stage:
+The pipeline is the source of the picture. The reconciler has the rule **R7**, for a settled pipeline whose asset has a picture that is not `pushed` of its result stage. It checks the rule after each applied input, at its start, and after each read of the product model folder that a watch started:
 
 - When the pipeline is exactly a `File` stage and the result stage, the reconciler copies the new picture into the workbench byte storage and sets `file` of the `File` stage to it. The pipeline runs, and the result is the new picture (cropped or padded when the asset has a size). So a designer can edit the asset file of a plain image in a paint program.
 - Else the reconciler writes `pushed` into the asset again (`product/set-field`), and logs `wishem: the picture of <file> was changed outside its pipeline, and the result of the pipeline is written again`. The bytes of the other picture stay in the hidden store.
@@ -577,5 +577,6 @@ Each result is the result after this change. Each step uses the root of the work
 8. Run `ls` on `workbench/scripts` of the project. Result: the folder holds no file `File.ts` and no file `Result.ts`.
 9. Build the product of the project (`wishem build`). Result: the build holds three image files, and no file of `workbench/model/bytes/`.
 10. Stop the workbench. Save a different PNG file over the asset file of the third asset, and start the workbench with one call `readPipeline` for that asset. Result: `file` of its `File` stage is the new picture, and the active picture is the new picture (the rule R7).
+11. While the workbench runs, save one more PNG file over the asset file of the third asset, and call `readPipeline` for that asset until `settled` is `true` and `file` of the `File` stage changed, with its own limit. Result: `file` of its `File` stage and the active picture are the new picture (the rule R7).
 
-Steps 3 to 10 are the test `workbench-app/src/start.image-pipeline.test.ts`.
+Steps 3 to 11 are the test `workbench-app/src/start.image-pipeline.test.ts`.

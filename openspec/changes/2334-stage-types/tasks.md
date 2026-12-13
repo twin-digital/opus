@@ -41,7 +41,7 @@ Interfaces: produces `readBuiltInStage` and `deriveStageType`. When `2335` adds 
 
 Read: design.md D7, "Examples", "Rules of the tests", "The test guide"; spec `wishem/agent/guide` (all); spec `wishem/image-pipeline/stage-types`, "A flipped picture".
 
-Files: `agent`: `guide/stage-types.md`, `guide/image-pipeline.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/system-prompt.test.ts`; `workbench-app`: `src/start.stage-type.test.ts`, `tests/fixtures/stage-type/` (`arrow.png`, `Flip.ts`, the calls of the scripted adapter); `nodejs/wishem/docs/designer-guide.md`; `.changeset/2334-04-guide-and-proof.md`
+Files: `agent`: `guide/stage-types.md`, `guide/image-pipeline.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/guide-pixellab.test.ts`, `src/system-prompt.test.ts`; `workbench-app`: `src/call-tools.guide.test.ts` (the list and the error text of the topics), `src/start.stage-type.test.ts`, `tests/fixtures/stage-type/` (`arrow.png`, `Flip.ts`, the calls of the scripted adapter); `nodejs/wishem/docs/designer-guide.md`; `.changeset/2334-04-guide-and-proof.md`
 
 Interfaces: consumes Tasks 1 to 3, and the tools of `2332`.
 

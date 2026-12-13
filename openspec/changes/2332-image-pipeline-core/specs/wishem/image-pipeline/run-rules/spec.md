@@ -90,6 +90,15 @@ For a settled pipeline whose asset has a picture that is not `pushed` of its res
 - **WHEN** a person saves a new picture in the asset file of `ship`, whose pipeline has a `Flip` stage
 - **THEN** the asset file of `ship` holds the result of the pipeline again, and the log names `ship`
 
+### Requirement: A hand edit acts while the workbench runs
+
+The reconciler SHALL check the rule of a picture that changed outside its pipeline after each applied input, at its start, and after each read of the product model folder that a watch started.
+
+#### Scenario: A hand edit while the workbench runs
+
+- **WHEN** the workbench runs, and a person saves a new picture in the asset file of `hero`, whose pipeline is a `File` stage and the result stage
+- **THEN** with no restart, `file` of the `File` stage is the new picture, and the picture of `hero` is the new picture
+
 ### Requirement: The rules hold after a rewind and an undo
 
 The reconciler SHALL check the rules after a rewind, after the undo of a wish, and at its start. It SHALL be attached one time, by the start of the workbench.
