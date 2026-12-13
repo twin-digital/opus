@@ -762,6 +762,13 @@ The tool checks the targets against the live inputs of the wish (`liveInputs`, w
 - `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
 - `The wish changed the target <target>, but the reply tags no change "<tag>".`
 
+A try input is not a change of its target. An input of a code part is a try input when each path that it sets is a try path. A try path is a path that meets both of these conditions:
+
+- The code part did not have the path before the first accepted input of the session that set it.
+- The last live input of the wish that sets the path sets `null`.
+
+For example, a wish writes a view only for a try and then calls `removeView`. The reply tags no change for that view.
+
 A call on a closed session gives `The wish session is closed.` and keeps no answer.
 
 `WishSession.answer()` gives the answer of the last successful call. It gives `undefined` when the session has no answer, when the wish made a change after the call, or when the live inputs of the wish no longer pass the check (for example after a rewind that removes a tagged change). A later call replaces the answer. The answer of a session does not depend on the answer of another session.

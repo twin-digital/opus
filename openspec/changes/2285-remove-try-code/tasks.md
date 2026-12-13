@@ -22,10 +22,10 @@ Read: design.md "Context", D5, "Interfaces", "Rules of the tests", "The test gui
 Files: `nodejs/wishem/agent/src/tools/types.ts`, `nodejs/wishem/agent/src/tools/change.ts`, `nodejs/wishem/agent/src/tools/reply.ts`, `nodejs/wishem/agent/src/tools/reply.test.ts`, `nodejs/wishem/agent/src/sessions.ts`, `nodejs/wishem/agent/src/sessions.test.ts`, `nodejs/wishem/agent/src/tools/remove-code.wish.test.ts` (new), `nodejs/wishem/agent/README.md`, `.changeset/2285-02-reply-try-files.md`
 Interfaces: consumes `removeView` and `removeScript` (Task 1); produces `SessionState.touched`, `SessionState.added`, and the `added` member of `AnswerContext`
 
-- [ ] 2.1 Write the tests of the three scenarios of the new requirement in `reply.test.ts`, and a test in `sessions.test.ts` that the kept answer of a wish with a try view of the workbench and one change of the target `product` stays; show the failing run
-- [ ] 2.2 Implement D5 (`touched` and `added` in the session state, the paths in `submit`, the try paths in `answerProblem`, `state.added` in `sessions.ts`); verify the tests of 2.1 and the existing tests of `reply.test.ts`, `sessions.test.ts`, and `change.test.ts` pass with no change of their expectations
-- [ ] 2.3 Write `remove-code.wish.test.ts`, the fixture test of a repair wish of "Rules of the tests"; show the failing run on the code before 2.2 (or with `added` not set), then verify that it passes, 5 runs (3 plain, 2 under load)
-- [ ] 2.4 Add the try-path rule to the section of the tool `reply` in `agent/README.md`, add the changeset `2285-02-reply-try-files.md` (agent patch), and verify steps 3 and 4 of the test guide pass
+- [x] 2.1 Write the tests of the three scenarios of the new requirement in `reply.test.ts`, and a test in `sessions.test.ts` that the kept answer of a wish with a try view of the workbench and one change of the target `product` stays; show the failing run
+- [x] 2.2 Implement D5 (`touched` and `added` in the session state, the paths in `submit`, the try paths in `answerProblem`, `state.added` in `sessions.ts`); verify the tests of 2.1 and the existing tests of `reply.test.ts`, `sessions.test.ts`, and `change.test.ts` pass with no change of their expectations
+- [x] 2.3 Write `remove-code.wish.test.ts`, the fixture test of a repair wish of "Rules of the tests"; show the failing run on the code before 2.2 (or with `added` not set), then verify that it passes, 5 runs (3 plain, 2 under load)
+- [x] 2.4 Add the try-path rule to the section of the tool `reply` in `agent/README.md`, add the changeset `2285-02-reply-try-files.md` (agent patch), and verify steps 3 and 4 of the test guide pass
 
 ## Task 3: The guide and the system prompt
 
