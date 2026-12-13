@@ -342,9 +342,11 @@ The look follows option A of `2333-image-asset-view`. See question Q6 of the rep
 - A test of the history uses a real temporary model folder and a real construct of `startConstruct`, or a real hub, with a fixed `now`, and waits on `idle()`.
 - A test of the garbage plan uses plain model objects. A test covers each of the five rules of D8 with one picture that only that rule keeps.
 - A test of a restore after a restart stops the construct (`stop()` resolved) and starts it again on the same folder.
+- A test of a restore changes each value that the restore gives back, before the restore: the `file` of the file stage, the `width` and the `height` of the result stage, the list of the stages, and the active picture. The test checks each of these values after the restore, so a restore that does nothing fails.
 - A test of a route uses a real HTTP server, in the form of `secret-routes.test.ts`.
 - A test of a tool checks the record: the type, the payload, and the source of each input.
 - Each new specimen is in the axe test of its file. Only CI compares screenshots.
+- Each time limit of a test with real processes or a browser is at least 3 times the expected time. Each wait has its own limit below the limit of the test. No process stays after a pass or a failure.
 - Run each test with real processes or a browser five times in a row, each in a slot: three plain runs, and two under load.
 
 ## The test guide

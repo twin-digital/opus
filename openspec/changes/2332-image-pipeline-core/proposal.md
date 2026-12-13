@@ -41,5 +41,5 @@ An image asset of today is one picture: a `bytes` value. A designer who wants a 
 
 - New package `image-pipeline` (private). `scripts`: `stage()`, the sidecar key. `construct-manager` and `workbench-app/scripts/start.ts`: the built-in scripts folder, the definitions at the start, and the reconciler. `agent`: the tools, the guide, the refusals. `workbench-archive`: the archive holds the new package.
 - `docs/`: glossary, concepts, architecture document (the package table and the package dependency view), designer guide.
-- No container and no store changes. No change of the product model. A project of today opens with no change of its files until a person or the agent changes a pipeline.
+- No container and no store changes. No change of the product model. At its first start, a project of today gets the two definition files of `File` and `Result` in `workbench/model/definitions/`. No other file changes until a person or the agent changes a pipeline.
 - The chain of targets (`generators`, `image-filters`) keeps working. `2334-stage-types` and `2335-generate-stage` retire its guide topics.

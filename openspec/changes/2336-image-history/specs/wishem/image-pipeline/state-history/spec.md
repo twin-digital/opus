@@ -90,8 +90,8 @@ The action `restoreState` SHALL give a plan that calls `ensure` for each hash of
 
 #### Scenario: A restore of a state with one stage less
 
-- **WHEN** the pipeline of `hero` has the stages `File`, `Flip`, and `Result`, and a caller restores a state with `File` and `Result`
-- **THEN** the pipeline has the two stages, the picture of `hero` is the active picture of the state, and the record holds no `update/send` after the restore
+- **WHEN** the pipeline of `hero` has the stages `File` (file `H2`), `Flip`, and `Result` (size 8 by 8), and a caller restores a state with `File` (file `H1`) and `Result` (no size) and the active picture `H1`
+- **THEN** the pipeline has the two stages, `file` is `H1`, the result stage has no size, the picture of `hero` is `H1`, and the record holds no `update/send` after the restore
 
 #### Scenario: A restore to an image that is only a file
 

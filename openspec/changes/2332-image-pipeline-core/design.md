@@ -27,7 +27,7 @@ Five changes make release 1 of the image pipeline. This design holds the model t
 
 - One model of a pipeline that the page, the agent, a stage script, and the reconciler read in the same way.
 - A stage type is a thing that the agent can already write: a component type, a script, and a view.
-- A project of today opens and works with no change of its files.
+- A project of today opens and works. Its first start writes only the two definition files of `File` and `Result` into `workbench/model/definitions/`. No other file changes until a pipeline changes.
 - The agent can do each action with a tool, and the page sends the same inputs.
 
 **Non-Goals:**
@@ -131,7 +131,9 @@ This is the recommendation for question Q5 of the report (out of date and automa
 
 `File` and `Result` (and `Generate` of `2335`) have fixed IDs. Their scripts, sidecars, and views are in `image-pipeline/stages/`.
 
-- The script host gets the option `builtInScripts`: a second folder that it loads with the scripts folder of the project. A script of the project with the name or the component type of a built-in script is a load problem of the project script.
+- Each process that loads the workbench scripts gets the option `builtInScripts`: a second folder that it loads with the scripts folder of the project. These are the workbench script process (the script host) and the task process, which runs each stage. A script of the project with the name or the component type of a built-in script is a load problem of the project script.
+- These processes run under the permission model of Node.js. `scriptProcessOptions` adds a read path (`--allow-fs-read`) for the built-in folder and for the folders of the dependency closure of the package `image-pipeline`, for each process that loads the folder. The folder gets no write path.
+- The code check of the agent does not load the built-in folder: no tool writes a script of it.
 - At the start, the workbench adds each missing definition of a stage type of Wishem, and each missing field, to the store `store` (`store/add-component-type`, `store/add-field`). The definition files of a project are data. The code is not in the project.
 - `writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` refuse a stage type of Wishem with `The stage type <label> comes with Wishem and cannot be changed. Make a derived stage type.`
 
@@ -160,7 +162,7 @@ These are the recommendations for question Q3 of the report (where the size is, 
 
 An image asset of the product with no pipeline entity whose `Result.target` names its image component reads as a pipeline with two stages: `File` with the picture of the asset, and `Result`. `readPipeline` gives it with `virtual: true`. An action that changes it first makes the entity (`materialize`): `File` with `file`, `output`, `runs`, and `made` of the current picture, and `Result` with `target`, `output`, `made`, and `pushed`. No stage is out of date after it, and the picture does not change.
 
-A project of today thus has no new entity until a person or the agent changes a pipeline. The tools `putImage`, `addAsset`, and the import work as before.
+A project of today thus has no new entity until a person or the agent changes a pipeline. Its first start adds only the two definition files of D7. The tools `putImage`, `addAsset`, and the import work as before.
 
 This is the recommendation for question Q1 of the report (existing images).
 
@@ -405,7 +407,7 @@ export const attachPipelines: (options: AttachPipelinesOptions) => { close(): vo
 
 `stage` of an action argument is the component ID or the `name` of the stage. `pictures` of `selectOutput` are labels or hashes of the `runs` of the stage.
 
-`construct-manager` (`startScriptHost`) and `workbench-app/scripts/start.ts`: the option `builtInScripts?: string`. `workbench-app/scripts/start.ts` passes `stagesFolder` of `@thrashplay/wishem-image-pipeline/node`.
+`construct-manager`: the option `builtInScripts?: string` of `startScriptHost`, of `startTaskProcess`, and of `scriptProcessOptions` (the read paths). `workbench-app/scripts/start.ts` passes `stagesFolder` of `@thrashplay/wishem-image-pipeline/node` to the script host and to the task process.
 
 ## Data Model
 
@@ -521,7 +523,7 @@ The feed, the run event for one mark, a copy of bytes, and `materialize` of a pi
 | -------------------------------------- | -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@thrashplay/wishem-image-pipeline`    | private (new)        | minor | The model, the actions, the reconciler, the stage types `File` and `Result`.                                                                                               |
 | `@thrashplay/wishem-scripts`           | private              | minor | `stage()`, the key `stage` of a sidecar, the built-in folder of a load.                                                                                                    |
-| `@thrashplay/wishem-construct-manager` | private              | minor | The option `builtInScripts` of the script host.                                                                                                                            |
+| `@thrashplay/wishem-construct-manager` | private              | minor | The option `builtInScripts` of the script host, of the task process, and of the read paths.                                                                                |
 | `@thrashplay/wishem-agent`             | private              | minor | The nine tools, the refusals, the topic `image-pipeline`, the system prompt.                                                                                               |
 | `@thrashplay/wishem-workbench-app`     | private              | minor | The start: the definitions, the built-in scripts, and the reconciler.                                                                                                      |
 | `@thrashplay/wishem`                   | private              | minor | The archive holds the new package.                                                                                                                                         |
@@ -545,6 +547,7 @@ No published package changes. The new package and its dependencies change the pa
 - A test of the reconciler uses a real hub with the stores `store` and `product` and a fake task runner that answers a `run` with a result. It waits on `idle()`, never on a fixed time.
 - A test of `stage()` calls the handler with a fake task context and checks the writes.
 - A test of the start uses real processes, in the form of `workbench-app/src/start.*.test.ts`, with the script `scripts/call-tools.ts`. Each limit is at least 3 times the expected time. No process stays after a pass or a failure.
+- Each time limit of a test with real processes or a browser is at least 3 times the expected time. Each wait has its own limit below the limit of the test. No process stays after a pass or a failure.
 - Run each test with real processes five times in a row, each in a slot. Three runs are plain. Two runs are under load (`under-load.mjs`).
 - A test of an agent tool checks the record: the type, the payload, and the source of each input.
 
@@ -554,12 +557,12 @@ Each step uses the root of the worktree and Node.js 26. Run each lint, test, and
 
 1. Run `pnpm --filter @thrashplay/wishem-image-pipeline exec vitest run`. Result: each test passes.
 2. Run `pnpm --filter @thrashplay/wishem-scripts exec vitest run src/stage.test.ts src/sidecar.test.ts`. Result: each test passes.
-3. Make a new project in a temporary folder with the launcher (`wishem new`), and write a file of calls for `nodejs/wishem/workbench-app/scripts/call-tools.ts`: `putImage` (target `workbench`, 4 by 2 pixels), `addImageAsset` with `source: "file"` and the hash, `readPipeline`, `setStage` of `Result` with `width` 2 and `height` 2, `readPipeline`, `addImageAsset` with `source: "empty"`, `readPipeline`.
+3. Make a new project in a temporary folder with the launcher (`wishem new`), and write a file of calls for `nodejs/wishem/workbench-app/scripts/call-tools.ts`: `putImage` (target `workbench`, 4 by 2 pixels), `addImageAsset` with `source: "file"` and the hash, `readPipeline`, `runStage` of `Result` with `wait: true`, `setStage` of `Result` with `width` 2 and `height` 2, `runStage` of `Result` with `wait: true`, `addImageAsset` with `source: "empty"`, `runStage` of `Result` of the new asset with `wait: true`. Each `runStage` waits until the pipeline is settled, with its own limit below the limit of the test, so no step reads a pipeline that still runs.
 4. Run the calls with the model, the product, and the scripts of the project. Result: each call has a line `ok`.
-5. Read the second `readPipeline`. Result: `settled` is `true`, no stage is out of date, and the active picture is 2 by 2 pixels. The file `product/model/assets/` of the project holds one PNG file of 2 by 2 pixels.
-6. Read the third `readPipeline`. Result: the pipeline has only the stage `Result`, and the active picture is 32 by 32 pixels of `#ff00ff`.
+5. Read the pipeline in the result of the second `runStage`. Result: `settled` is `true`, no stage is out of date, and the active picture is 2 by 2 pixels. The asset file of the first asset in `product/model/assets/` is a PNG file of 2 by 2 pixels.
+6. Read the pipeline in the result of the third `runStage`. Result: the pipeline has only the stage `Result`, and the active picture is 32 by 32 pixels of `#ff00ff`. `product/model/assets/` holds two PNG files: the first asset (2 by 2) and the empty asset (32 by 32).
 7. Run `ls` on `workbench/scripts` of the project. Result: the folder holds no file `File.ts` and no file `Result.ts`.
 8. Build the product of the project (`wishem build`). Result: the build holds two image files, and no file of `workbench/model/bytes/`.
-9. Open a project of before this change (the fixture `trial-game/project`) with the same script and call `readPipeline` for one of its image assets. Result: `virtual` is `true`, the stages are `File` and `Result`, and `git status` of the copy shows no changed file of `workbench/model/state.json`.
+9. Open a project of before this change (the fixture `trial-game/project`) with the same script and call `readPipeline` for one of its image assets. Result: `virtual` is `true`, the stages are `File` and `Result`, and `git status --porcelain` of the copy shows exactly two new files, the definitions of `File` and `Result` in `workbench/model/definitions/`, and no other new or changed file.
 
 Steps 3 to 9 are the test `workbench-app/src/start.image-pipeline.test.ts`.

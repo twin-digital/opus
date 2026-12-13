@@ -12,7 +12,7 @@ The package `@thrashplay/wishem-image-pipeline` SHALL hold the definition, the s
 #### Scenario: A project of before the pipeline
 
 - **WHEN** a person starts the workbench on a project that has no definition of `File`
-- **THEN** the start adds the two definitions, and a second start adds nothing
+- **THEN** the start adds the two definitions, `workbench/model/definitions/` has exactly two new files and no other file of the project changes, and a second start adds nothing
 
 #### Scenario: A project script with the name of a built-in script
 

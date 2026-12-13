@@ -2,7 +2,7 @@
 
 ## Task 1: The sidecar key stage and stage()
 
-Read: design.md D2, D3, D4, D5, D14, "Interfaces" (`@thrashplay/wishem-scripts`), "Rules of the tests"; spec `wishem/image-pipeline/stage-contract` (all); spec `wishem/scripts/script-contract`, "The sidecar of a script can mark a stage type".
+Read: design.md D2, D3, D4, D5, D14, "Interfaces", "Rules of the tests"; spec `wishem/image-pipeline/stage-contract` (all); spec `wishem/scripts/script-contract`, "The sidecar of a script can mark a stage type".
 
 Files: `scripts`: `src/stage.ts`, `src/stage.test.ts`, `src/png.ts`, `src/png.test.ts`, `src/sidecar.ts`, `src/sidecar.test.ts`, `src/types.ts`, `src/check.ts`, `src/check.test.ts`, `src/index.ts`, `package.json` (`fast-png` from the catalog), `README.md`; `.changeset/2332-01-scripts-stage.md`
 
@@ -16,7 +16,7 @@ Interfaces: produces `stage`, `stageMark`, `StageSidecar`, `StageRequest`, `Stag
 
 ## Task 2: The package image-pipeline: the model and the mark
 
-Read: design.md D1, D3, D4, D10, D11, D13, "Interfaces" (`@thrashplay/wishem-image-pipeline`), "Data Model"; spec `wishem/image-pipeline/pipeline-model` (all but "A build holds only the active picture"); spec `wishem/image-pipeline/run-rules`, "A pipeline is settled when no rule is open".
+Read: design.md D1, D3, D4, D10, D11, D13, "Interfaces", "Data Model"; spec `wishem/image-pipeline/pipeline-model` (all but "A build holds only the active picture"); spec `wishem/image-pipeline/run-rules`, "A pipeline is settled when no rule is open".
 
 Files: new package `nodejs/wishem/image-pipeline`: `package.json` (private, `name`, `description`, `type`, `exports` with `source`), `src/index.ts`, `src/ids.ts`, `src/definitions.ts`, `src/stage-types.ts`, `src/mark.ts`, `src/mark.test.ts`, `src/read.ts`, `src/read.test.ts`, `src/test/models.ts`, `README.md`; `.repo-kit.yml` (the entry of the package); root `README.md` (through `pnpm update-readme`); `pnpm-lock.yaml`; `nodejs/wishem/docs/architecture/render.mjs`, `packages-light.svg`, `packages-dark.svg`, `README.md` (the row of the package table); `nodejs/wishem/CLAUDE.md` (the package list); `.changeset/2332-02-image-pipeline-model.md`
 
@@ -30,7 +30,7 @@ Interfaces: consumes `StageSidecar` and `StagePicture` of Task 1. Produces `read
 
 ## Task 3: The actions
 
-Read: design.md D9 (the last sentence), D10, D11, D12, "Interfaces", "Failure Modes"; spec `wishem/image-pipeline/actions` (all).
+Read: design.md D9, D10, D11, D12, "Interfaces", "Failure Modes"; spec `wishem/image-pipeline/actions` (all).
 
 Files: `image-pipeline`: `src/actions.ts`, `src/actions.test.ts`, `src/run-plan.ts`, `src/run-plan.test.ts`, `src/index.ts`; `.changeset/2332-03-image-pipeline-actions.md`
 
@@ -55,36 +55,38 @@ Interfaces: consumes `readPipeline` and `componentMark` of Task 2. Produces `att
 
 Read: design.md D7, D8, D9; spec `wishem/image-pipeline/built-in-stages` (all); spec `wishem/scripts/script-contract`, "A load can hold a built-in scripts folder".
 
-Files: `image-pipeline`: `stages/File.ts`, `stages/File.script.json`, `stages/Result.ts`, `stages/Result.script.json`, `stages/result-picture.ts`, `src/stages.test.ts`, `src/node.ts` (`stagesFolder`), `package.json` (the entry `node`, the folder `stages` in `files`); `scripts`: `src/read-sources.ts`, `src/node.ts`, `src/read-sources.test.ts`, `src/digests.ts`, `src/watch.ts`; `construct-manager`: the script host and its tests (the option `builtInScripts`); `.changeset/2332-05-built-in-stages.md`
+Files: `image-pipeline`: `stages/File.ts`, `stages/File.script.json`, `stages/Result.ts`, `stages/Result.script.json`, `stages/result-picture.ts`, `src/stages.test.ts`, `src/node.ts` (`stagesFolder`), `package.json` (the entry `node`, the folder `stages` in `files`); `scripts`: `src/read-sources.ts`, `src/node.ts`, `src/read-sources.test.ts`, `src/digests.ts`, `src/watch.ts`; `construct-manager`: `src/node/host.ts`, `src/task-process.ts`, `src/script-process.ts` (`scriptProcessOptions`), and their tests (the option `builtInScripts` of the script host and of the task process, and the read paths); `.changeset/2332-05-built-in-stages.md`
 
 Interfaces: consumes `stage()` of Task 1 and the IDs of Task 2. Produces `stagesFolder` and the option `builtInScripts` for Task 7.
 
-- [ ] 5.1 In `scripts/src/read-sources.test.ts`, write the tests of each scenario of "A load can hold a built-in scripts folder". Show the failing run. Then add the folder to the loader, to the digest of the set, and to the script host of `construct-manager`. Verify that each test passes.
+- [ ] 5.1 In `scripts/src/read-sources.test.ts`, write the tests of each scenario of "A load can hold a built-in scripts folder". Show the failing run. Then add the folder to the loader, to the digest of the set, to the script host, and to the options and the arguments of the task process of `construct-manager`. Add the read paths of the folder and of the package folders of its dependency closure to `scriptProcessOptions`, for the script host and for the task process. Write the test of "A task of a built-in script under the permission model" with a real task process under `--permission`, and show its failing run first. Verify that each test passes.
 - [ ] 5.2 In `image-pipeline/src/stages.test.ts`, write the tests of "The stage type File gives the picture of its file", "The result stage gives one valid picture", "The result stage crops or pads to the size of the asset", and "The result stage writes the active picture into the asset": load the two scripts with the loader, call the handler `run` with a fake task context, and compare the pixels. Show the failing run. Then write the two scripts with `stage()` and the helper `result-picture.ts`. Verify that each test passes, and that `checkScripts` gives no problem for the folder.
 - [ ] 5.3 Add the changeset (minor of `-image-pipeline`, `-scripts`, and `-construct-manager`). Run Prettier. Run typecheck, lint, and test for the three packages, one package for each command, each in a slot.
 
 ## Task 6: The agent tools and the guide
 
-Read: design.md D7 (the refusals), D12, "Examples"; spec `wishem/agent/tool-server` (all); spec `wishem/agent/guide` (all).
+Read: design.md D7, D12, "Examples"; spec `wishem/agent/tool-server` (all); spec `wishem/agent/guide` (all).
 
-Files: `agent`: `src/tools/pipeline.ts`, `src/tools/pipeline.test.ts`, `src/tools/schemas.ts`, `src/tools/types.ts` (`ByteWriter.read`), `src/tools/write-code.ts`, `src/tools/write-code.test.ts`, the tools of the component types and their tests, `src/mcp.ts`, `src/tool-server.test.ts`, `guide/image-pipeline.md`, `guide/assets.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/system-prompt.test.ts`, `package.json`, `README.md`; `.changeset/2332-06-agent-pipeline-tools.md`
+Files: `agent`: `src/tools/pipeline.ts`, `src/tools/pipeline.test.ts`, `src/tools/schemas.ts`, `src/tools/types.ts` (`ByteWriter.read`), `src/tools/write-code.ts`, `src/tools/write-code.test.ts`, the tools of the component types and their tests, `src/mcp.ts`, `src/tool-server.test.ts`, `guide/image-pipeline.md`, `guide/assets.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/system-prompt.test.ts`, `package.json` (the dependency `@thrashplay/wishem-image-pipeline`), `README.md`; `nodejs/wishem/docs/architecture/render.mjs`, `packages-light.svg`, `packages-dark.svg`, `README.md` (the table of the package dependency view); `.changeset/2332-06-agent-pipeline-tools.md`
 
 Interfaces: consumes the actions and `runPlan` of Task 3, and `readPipeline` of Task 2. The `PipelineHost` of the agent copies bytes with the byte writers of the tool context.
 
 - [ ] 6.1 In `src/tools/pipeline.test.ts`, write the tests of each scenario of "The tool readPipeline gives the pipeline of an image asset", "The tool addImageAsset makes an image asset with its pipeline", "The tools of the stages", and "The tool runStage runs a stage and waits", with the fixture of `src/tools/assets.test.ts`, a real byte storage, and the reconciler with a fake task runner. Check the record: the type, the payload, and the source of each input. Show the failing run. Then write the tools, their schemas, and their definitions in `src/mcp.ts`. Verify that each test passes, and that `src/tool-server.test.ts` gives the nine names.
 - [ ] 6.2 Write the tests of "No tool changes a stage type of Wishem" for each of the seven tools, and of the reads. Show the failing run. Then add the refusal. Verify that each test passes.
 - [ ] 6.3 In `src/guide-topics.test.ts` and `src/system-prompt.test.ts`, write the tests of the two requirements of `wishem/agent/guide`. Show the failing run. Then write `guide/image-pipeline.md` and the text of `prompt/system.md` in STE, and one paragraph in `guide/assets.md` that points to the new topic. Verify that each test passes.
-- [ ] 6.4 Change the README. Add the changeset (minor of `@thrashplay/wishem-agent`). Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-agent`, each in a slot.
+- [ ] 6.4 The dependency of `agent` on `image-pipeline` is a new arrow of the package dependency view. Run `node nodejs/wishem/docs/architecture/render.mjs`, look at the image in each theme, and verify that `render.mjs --check` and the tests of `@thrashplay/wishem-docs-check` pass, in a slot.
+- [ ] 6.5 Change the README. Add the changeset (minor of `@thrashplay/wishem-agent`). Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-agent`, each in a slot.
 
 ## Task 7: The start of the workbench, the build, and the documents
 
 Read: design.md D7, "Package Impact", "The test guide"; spec `wishem/image-pipeline/built-in-stages`, "The stage types of Wishem are in the package"; spec `wishem/image-pipeline/pipeline-model`, "A build holds only the active picture".
 
-Files: `workbench-app`: `scripts/start.ts`, `src/start.image-pipeline.test.ts`, `package.json`, `README.md`; `workbench-archive`: the archive rules and their test (the new package and its folder `stages`); `nodejs/wishem/docs/glossary.md`, `docs/concepts.md`, `docs/designer-guide.md`, `docs/architecture/README.md`, `docs/roadmap.md`; `.changeset/2332-07-start-and-dependents.md`
+Files: `workbench-app`: `scripts/start.ts`, `src/start.image-pipeline.test.ts`, `package.json`, `README.md`; `workbench-archive`: the archive rules and their test (the new package and its folder `stages`); `nodejs/wishem/docs/glossary.md`, `docs/concepts.md`, `docs/designer-guide.md`, `docs/architecture/README.md`, `docs/architecture/render.mjs`, `docs/architecture/packages-light.svg`, `docs/architecture/packages-dark.svg`, each image of a changed relationship, `docs/roadmap.md`; `.changeset/2332-07-start-and-dependents.md`
 
 Interfaces: consumes `attachPipelines` (Task 4), `stagesFolder` and `builtInScripts` (Task 5), `builtInDefinitions` (Task 2), and the tools (Task 6).
 
 - [ ] 7.1 In `src/start.image-pipeline.test.ts`, write the test of steps 3 to 9 of "The test guide" with real processes and `scripts/call-tools.ts`. Show the failing run. Then, in `scripts/start.ts`: add the missing definitions and fields at the start, give `builtInScripts` to the script host, attach the reconciler with the stage types of the loaded scripts, and give the tool server the state that the pipeline tools read. Verify that the test passes. Do the five runs, as "Rules of the tests" gives them.
 - [ ] 7.2 Write the test that the workbench archive holds `image-pipeline/stages/File.ts`. Show the failing run. Then change the archive rules. Verify that the test passes.
-- [ ] 7.3 Add the terms **pipeline**, **stage**, **stage type**, **result stage**, **active picture**, **label**, and **out of date** to `docs/glossary.md`. Describe the pipeline in `docs/concepts.md` and in `docs/designer-guide.md`. Add the package and the reconciler to the text and the tables of `docs/architecture/README.md` (the workbench process runs the reconciler; no container changes). In `docs/roadmap.md`, add the milestone `[WSH] Image pipeline` and its issues, and say that it takes the place of the chain of targets of `[WSH] Static sprite pipeline`.
-- [ ] 7.4 Add the changeset (minor of `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem`; patch of each dependent of "Package Impact"). Run Prettier. Run typecheck, lint, and test for `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem`, one package for each command, each in a slot.
+- [ ] 7.3 Add the terms **pipeline**, **stage**, **stage type**, **result stage**, **active picture**, **label**, and **out of date** to `docs/glossary.md`. Describe the pipeline in `docs/concepts.md` and in `docs/designer-guide.md`. Add the package and the reconciler to the text and the tables of `docs/architecture/README.md` (the workbench process runs the reconciler; no container changes). In `render.mjs` and in the document, change the text of the relationships of the workbench script process and of the task process: each also reads the stages folder of the installed package `image-pipeline`. Run `render.mjs`, look at each changed image in each theme, and verify `render.mjs --check` in a slot. In `docs/roadmap.md`, add the milestone `[WSH] Image pipeline` and its issues, and say that it takes the place of the chain of targets of `[WSH] Static sprite pipeline`.
+- [ ] 7.4 The dependencies of `workbench-app` and of `@thrashplay/wishem` on `image-pipeline` are new arrows of the package dependency view. Run `render.mjs`, look at the image in each theme, and verify that `render.mjs --check` and the tests of `@thrashplay/wishem-docs-check` pass, in a slot.
+- [ ] 7.5 Add the changeset (minor of `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem`; patch of each dependent of "Package Impact"). Run Prettier. Run typecheck, lint, and test for `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem`, one package for each command, each in a slot.

@@ -35,12 +35,17 @@ A run SHALL send requests to the service of `service` with the key of the secret
 
 ### Requirement: The values of a run are checked before the first request
 
-A run SHALL fail before the first request, with no cost, for a `count` that is not an integer from 1 to 8 (`The number of pictures is not an integer from 1 to 8.`), for a size outside 16 to 400 pixels (`The size is not from 16 to 400 pixels.`), for more than 4 references, and for an empty prompt in a run that is not a refine (`The prompt is empty.`). With an empty size, the run SHALL use the size of the asset, and 64 by 64 pixels when the asset has no size.
+A run SHALL fail before the first request, with no cost, for a `count` that is not an integer from 1 to 8 (`The number of pictures is not an integer from 1 to 8.`), for a size that breaks the size rule of the topic `pixellab`, for more than 4 references, and for an empty prompt in a run that is not a refine (`The prompt is empty.`). With an empty size, the run SHALL use the size of the asset, and 64 by 64 pixels when the asset has no size.
 
 #### Scenario: An empty prompt
 
 - **WHEN** a person runs a `Generate` stage with no prompt
 - **THEN** the task fails with `The prompt is empty.`, and the service gets no request
+
+#### Scenario: A size that is not a multiple of 4
+
+- **WHEN** a person runs a `Generate` stage with the size 30 by 64
+- **THEN** the task fails with `The size is not valid: each side is from 32 to 400 and a multiple of 4, and the area is at most 65,536 pixels.`, and the service gets no request
 
 #### Scenario: The size of the asset
 
@@ -92,6 +97,11 @@ A request that fails after the run has one picture or more SHALL end the run wit
 
 - **WHEN** a person stops the run after the second picture
 - **THEN** `output` holds two pictures, and `problem` is `2 of 4 pictures were made: The task was stopped.`
+
+#### Scenario: A refused request gives its reason
+
+- **WHEN** the service answers the first request with `422` and `detail` `[{"msg":"description too long"}]`
+- **THEN** the task is `failed` with `The service answered 422: [{"msg":"description too long"}]`
 
 #### Scenario: The first request fails
 

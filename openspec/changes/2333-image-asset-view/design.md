@@ -182,7 +182,7 @@ Cache-Control: no-store
 | `@thrashplay/wishem-image-pipeline` | private              | minor | The views of `File` and `Result`.                                 |
 | `@thrashplay/wishem`                | private              | patch | The archive holds the views of the package.                       |
 
-No published package changes. `workbench-app` already depends on `image-pipeline` (the start of `2332`), so the package dependency view does not change.
+No published package changes. `workbench-app` already depends on `image-pipeline` (the start of `2332`). The views make `image-pipeline` depend on `@thrashplay/wishem-ui` and `@thrashplay/wishem-renderer-react`, so the package dependency view gets two arrows, and Task 4 runs `render.mjs`. `@thrashplay/wishem-docs-check` gets a patch bump.
 
 ## UI
 
@@ -271,6 +271,7 @@ At 320 pixels, a stage row wraps: the name and the state in the first line, the 
 - A test of `ProductTool` checks the type and the payload that `sendInput` gets, and the request of the copy route with a fake `fetch`.
 - A test of the route uses a real HTTP server and a fake `StoredBytes`, in the form of `secret-routes.test.ts`.
 - Each new style guide specimen gets an entry in the axe test of its specimen file. Only CI compares screenshots. The task takes new baselines from the CI run of its pull request (`ci-baselines.mjs`).
+- Each time limit of a test with real processes or a browser is at least 3 times the expected time. Each wait has its own limit below the limit of the test. No process stays after a pass or a failure.
 - The browser test starts its own server with the port name `asset-view` in `tests/e2e-urls.ts` and the project `asset-view` in `playwright.config.ts`. Each limit is at least 3 times the expected time, and no process stays after a pass or a failure.
 
 ## The test guide

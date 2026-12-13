@@ -109,9 +109,7 @@ export interface DeriveStageTypeResult {
 
 ```ts
 /** The code and the sidecars of a stage type of Wishem, for a copy. */
-export const readBuiltInStage: (
-  label: string,
-) => Promise<
+export const readBuiltInStage: (label: string) => Promise<
   | {
       definition: ComponentTypeDefinition
       script: { code: string; sidecar: ScriptSidecar }
@@ -228,6 +226,7 @@ No published package changes. No package and no dependency is new (`agent` depen
 - Write each test first, and show its failing run in the report before the code.
 - A test of a tool uses the fixture of `agent/src/tools/assets.test.ts` and checks the record: the type, the payload, and the source of each input.
 - Each code example of the topic `stage-types` passes the type check of the guide tests.
+- Each time limit of a test with real processes or a browser is at least 3 times the expected time. Each wait has its own limit below the limit of the test. No process stays after a pass or a failure.
 - The test with the scripted adapter uses real processes, in the form of `workbench-app/src/start.*.test.ts`. Each limit is at least 3 times the expected time. No process stays after a pass or a failure. Run it five times in a row, each in a slot: three plain runs, and two under load.
 
 ## The test guide

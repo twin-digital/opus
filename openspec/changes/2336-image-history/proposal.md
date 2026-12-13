@@ -22,6 +22,8 @@ A designer who tries prompts, picks, and steps needs a way back. The owner decid
 - The byte storage gives back the byte index entry of a hash that the hidden store holds, so that a state from before a restart can be shown and restored.
 - The entity diagram of the hidden byte store shows the record of the states.
 
+This change is built after `2334-stage-types` and `2335-generate-stage`: its tests use the fixture stage type `Flip` of `2334`.
+
 ## Capabilities
 
 ### New Capabilities

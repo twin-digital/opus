@@ -40,4 +40,4 @@ The look of the asset view is a recommendation (question Q6 of the report of #23
 
 - `workbench-app`: the components of the asset view, the menu, the dialog, the route, the collection of the views of the package, the style guide, a browser test.
 - `image-pipeline`: the views of `File` and `Result` in `stages/views/`.
-- `docs/`: the designer guide, and the text of the architecture document for the new route. No container, no relationship, and no package dependency changes.
+- `docs/`: the designer guide, and the text of the architecture document for the new route. The package `image-pipeline` gets the dependencies `ui` and `renderer-react`, so the package dependency view changes. No container and no relationship changes.

@@ -6,6 +6,7 @@
 - A task has `fetch`, `secrets`, `progress`, and `signal`. A stop and the time limit end a task with no writes (`wishem/update/tasks`). A view cannot use the network.
 - The topic `pixellab` gives one endpoint, `create-image-pixen`. The visual proof test of the owner used `generate-image-v2` (with `reference_images` and `style_image`) and `edit-images-v2`, and answers that hold `image` or `images`, a `data:` URL or plain base64 with `format`, and a background job (`background_job_id`, then `GET background-jobs/<id>`).
 - #2318 reports that the topic gives the wrong form of `image.base64`.
+- #1931 (open) reports that the example generator of the topic `generators` does not follow two rules of the topic `pixellab`: it does not show `detail` of a refused request, and it does not check the size before the request. `Generate` follows the two rules (D2), each with a test. This change does not change the example generator, so #1931 stays open.
 - The fake image service answers `create-image-pixen` with known PNG files and logs each request.
 - The agent asks the designer a question in `addPackage`, and waits for the answer.
 
@@ -29,14 +30,14 @@
 
 `Generate` has a fixed ID. Its sidecar has `"stage": { "run": "manual", "cost": true, "action": "Generate", "references": ["references"] }` and `"secrets": ["pixellab"]`.
 
-| Setting           | Type         | Default and rule                                                       |
-| ----------------- | ------------ | ---------------------------------------------------------------------- |
-| `prompt`          | `string`     | Required for a run that is not a refine.                               |
-| `width`, `height` | `number`     | Empty: the size of the asset, else 64 by 64. Each from 16 to 400.      |
-| `count`           | `number`     | An integer from 1 to 8. Default 1.                                     |
-| `references`      | `image-list` | At most 4 items. See D4.                                               |
-| `transparent`     | `boolean`    | Default `true`.                                                        |
-| `service`         | `string`     | The base address of the service. Default `https://api.pixellab.ai/v2`. |
+| Setting           | Type         | Default and rule                                                                                                                                                |
+| ----------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt`          | `string`     | Required for a run that is not a refine.                                                                                                                        |
+| `width`, `height` | `number`     | Empty: the size of the asset, else 64 by 64. Each from 32 to 400 and a multiple of 4, with an area of at most 65,536 pixels (the rule of the topic `pixellab`). |
+| `count`           | `number`     | An integer from 1 to 8. Default 1.                                                                                                                              |
+| `references`      | `image-list` | At most 4 items. See D4.                                                                                                                                        |
+| `transparent`     | `boolean`    | Default `true`.                                                                                                                                                 |
+| `service`         | `string`     | The base address of the service. Default `https://api.pixellab.ai/v2`.                                                                                          |
 
 A run takes the values `refine` (labels of pictures of this stage, with commas) and `instructions` from the event `run`.
 
@@ -51,6 +52,7 @@ A run takes the values `refine` (labels of pictures of this stage, with commas) 
 - The stage sends one request for each picture that is still missing, and takes each picture of an answer (`image` or `images`). It stops when it has `count` pictures.
 - An answer with `background_job_id` is a background job: the stage reads `background-jobs/<id>` each 5 seconds until the status is `completed` or `failed`.
 - A picture of an answer is a `data:` URL or plain base64. The stage accepts the two forms.
+- A refused request gives the error `The service answered <status>: <detail>`. `detail` of the answer is the text, or its JSON text when it is not a string. With no `detail`, the error is `The service answered <status>.`
 - The stage calls `progress` before each request and at each read of a job: `Picture 2 of 4, 37 s`.
 - The time limit of the task is 900 seconds.
 
@@ -337,6 +339,7 @@ The look follows option A of `2333-image-asset-view`. This change adds parts to 
 - No automatic test calls PixelLab. Each test of `Generate` uses the fake image service on a port that it gets from the system (not 4771 to 4773, and not a port of `docs/flow/ports.md`).
 - A test of the option `partial` uses the fake runner and real timers with a limit of at least 3 times the expected time, and a hold point in the handler, never a fixed wait.
 - A test of R3 uses the real hub of the reconciler tests and waits on `idle()`.
+- Each time limit of a test with real processes or a browser is at least 3 times the expected time. Each wait has its own limit below the limit of the test. No process stays after a pass or a failure.
 - Each new specimen of the style guide is in the axe test of its file. Only CI compares screenshots.
 - The real answers of the service are recorded by hand in Task 6, one call for each endpoint, with the key of the person who runs it. No key and no picture of the call goes into the repository. Only the keys of the JSON answer, the status, and the date go into the topic.
 

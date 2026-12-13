@@ -2,7 +2,7 @@
 
 ## Task 1: The option partial of a task
 
-Read: design.md D3, "Interfaces" (`TaskOptions`), "Failure Modes", "Rules of the tests"; spec `wishem/update/tasks` (all).
+Read: design.md D3, "Interfaces", "Failure Modes", "Rules of the tests"; spec `wishem/update/tasks` (all).
 
 Files: `scripts`: `src/task.ts`, `src/task.test.ts`, `src/stage.ts`, `src/stage.test.ts`; `update`: `src/tasks.ts`, `src/task-runner.ts`, `src/run-task.ts`, `src/tasks.partial.test.ts`, `README.md`; `core`: `src/tasks.ts` (the key `stopping` of an entry, when the type of an entry is there); `nodejs/wishem/agent/guide/tasks.md`; `.changeset/2335-01-task-partial.md`
 
@@ -32,13 +32,13 @@ Files: `image-pipeline`: `stages/Asset.ts`, `stages/Asset.script.json`, `stages/
 
 Interfaces: consumes `stage()` with `partial` (Task 1) and the fake service (Task 2). Produces `GENERATE_TYPE` and `generatePrice`.
 
-- [ ] 3.1 In `src/generate.test.ts`, write the tests of each scenario of the eight requirements: load the script with the loader, call the handler `run` with a fake task context whose `fetch` reaches the fake image service, and read the log of the service. Show the failing run. Then write the definition, the sidecar, `generate-requests.ts` (the three request forms, the two picture forms, the job read), `generate-price.ts`, and the script. Verify that each test passes, and that `checkScripts` gives no problem for the folder `stages`.
+- [ ] 3.1 In `src/generate.test.ts`, write the tests of each scenario of the eight requirements: load the script with the loader, call the handler `run` with a fake task context whose `fetch` reaches the fake image service, and read the log of the service. Show the failing run. Then write the definition, the sidecar, `generate-requests.ts` (the three request forms, the two picture forms, the job read, the size rule before the first request, and `detail` of a refused request in the error, as #1931 asks for the example generator), `generate-price.ts`, and the script. Verify that each test passes, and that `checkScripts` gives no problem for the folder `stages`.
 - [ ] 3.2 In `src/generate.test.ts`, write the test of "Three rounds through a filter" (spec `generate-stage`, "Generate more adds one batch") with the reconciler, a fake task runner that calls the real handlers, and a filter stage of the test with `each`. Show the failing run, or record that it passed at the first run because D14 of the core change gives the behavior.
 - [ ] 3.3 Run `render.mjs` and verify `render.mjs --check` in a slot. Add the changeset. Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-image-pipeline`, each in a slot.
 
 ## Task 4: The references, the costs, and the agent tools
 
-Read: design.md D4, D5, D6, D7 (the totals), D9, D10, D13, "Interfaces", "Examples"; spec `wishem/image-pipeline/picture-references` (all but "The reference control of the panel"); spec `wishem/image-pipeline/cost`, "The totals of the asset and of the project" (the functions); spec `wishem/agent/tool-server` (all).
+Read: design.md D4, D5, D6, D7, D9, D10, D13, "Interfaces", "Examples"; spec `wishem/image-pipeline/picture-references` (all but "The reference control of the panel"); spec `wishem/image-pipeline/cost`, "The totals of the asset and of the project"; spec `wishem/agent/tool-server` (all).
 
 Files: `image-pipeline`: `src/references.ts`, `src/references.test.ts`, `src/actions.ts`, `src/actions.test.ts`, `src/reconciler.ts`, `src/reconciler.test.ts`, `src/cost.ts`, `src/cost.test.ts`, `src/read.ts`, `src/read.test.ts`, `src/index.ts`; `scripts`: `src/stage.ts`, `src/stage.test.ts` (a reference setting as pictures); `agent`: `src/tools/pipeline.ts`, `src/tools/pipeline.test.ts`, `src/tools/schemas.ts`, `src/mcp.ts`, `src/tool-server.test.ts`; `workbench-app`: `scripts/start.ts` (`copyBytes` of the reconciler); `.changeset/2335-04-references-and-costs.md`
 
@@ -66,7 +66,7 @@ Interfaces: consumes Tasks 3 and 4, the panel of `2333`, and `use-secrets.ts`.
 
 ## Task 6: The guide, the real answers, and the browser test
 
-Read: design.md D2 (the last paragraph), D11, "Rules of the tests", "The test guide"; spec `wishem/agent/guide` (all).
+Read: design.md D2, D11, "Rules of the tests", "The test guide"; spec `wishem/agent/guide` (all).
 
 Files: `agent`: `guide/pixellab.md`, `guide/image-pipeline.md`, `guide/generators.md`, `src/guide-topics.test.ts`, the test of the request example; `workbench-app`: `tests/generate.guide.spec.ts`, `tests/e2e-urls.ts`, `playwright.config.ts`, `src/start.stage-type.test.ts` (a derived type from `Generate`); `nodejs/wishem/docs/designer-guide.md`; `.changeset/2335-06-guide-and-test.md`
 

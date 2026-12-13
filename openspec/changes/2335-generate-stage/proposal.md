@@ -23,6 +23,8 @@ A designer needs consistent pictures from text and reference pictures, and needs
 - The agent gets the tool `setReferences`. `runStage` of a stage that costs money asks the designer first. `readPipeline` gives the costs.
 - The topic `pixellab` gives the endpoints for a reference picture and for an edit by text, and the forms of the picture data of an answer. The fake image service answers these endpoints.
 
+This change is built after `2334-stage-types`: its Task 6 uses the tool `deriveStageType` and the test file of that change, and the two changes edit the same guide topics.
+
 The request forms of the two new endpoints are **Unverified** until the task of the guide records one real answer of each.
 
 ## Capabilities

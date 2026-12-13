@@ -16,7 +16,7 @@
 
 ### Requirement: A load can hold a built-in scripts folder
 
-The loader and the script host SHALL take the optional folder `builtInScripts`. The scripts of a load SHALL be the scripts of that folder and the scripts of the scripts folder. A script of the scripts folder with the name or the component type of a built-in script SHALL NOT load, and the load SHALL give a problem. The digest of the set SHALL hold the built-in scripts. The watch SHALL NOT watch the built-in folder.
+The loader, the script host, and the task process SHALL take the optional folder `builtInScripts`. The scripts of a load SHALL be the scripts of that folder and the scripts of the scripts folder. A script of the scripts folder with the name or the component type of a built-in script SHALL NOT load, and the load SHALL give a problem. The digest of the set SHALL hold the built-in scripts. The watch SHALL NOT watch the built-in folder.
 
 #### Scenario: Two folders
 
@@ -27,6 +27,11 @@ The loader and the script host SHALL take the optional folder `builtInScripts`. 
 
 - **WHEN** the scripts folder holds `File` with its own component type, and `Mine` with the component type of the built-in `Result`
 - **THEN** the load gives the problems `File: the name is the name of a script that comes with Wishem` and `Mine: the component type has a script that comes with Wishem`, and the built-in scripts load
+
+#### Scenario: A task of a built-in script under the permission model
+
+- **WHEN** the task process runs with the permission model of Node.js and the built-in folder of the stage types, and the event `run` comes to a `File` stage
+- **THEN** the task process loads the script `File` from the built-in folder, the task ends with a result, and a read of a file outside the scripts folders and their package folders still fails with `ERR_ACCESS_DENIED`
 
 #### Scenario: No built-in folder
 
