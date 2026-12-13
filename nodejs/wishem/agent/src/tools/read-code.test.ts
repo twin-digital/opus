@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { codeInputs, createCode, createStore } from '@thrashplay/wishem-core'
+import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -34,6 +35,30 @@ afterEach(() => {
   for (const hub of hubs.splice(0)) {
     hub.stop()
   }
+})
+
+describe('the code of a stage type of Wishem', () => {
+  it.each(['File', 'Result'])('readScript gives the script %s of the package', async (name) => {
+    const context = await contextOf()
+    const folders = { workbench: { scripts: SCRIPTS } }
+    expect(await readScript({ ...context, folders }, { target: 'workbench', name })).toEqual({
+      ok: true,
+      value: {
+        name,
+        code: await readFile(join(stagesFolder, `${name}.ts`), 'utf8'),
+        sidecar: await readFile(join(stagesFolder, `${name}.script.json`), 'utf8'),
+        changedBy: 'start',
+        warnings: [],
+      },
+    })
+  })
+
+  it('readView says that a stage type with no view file has no view', async () => {
+    expect(await readView(await contextOf(), { target: 'workbench', name: 'File' })).toEqual({
+      ok: false,
+      text: 'The view File does not exist: the views folder has no file File.tsx.',
+    })
+  })
 })
 
 describe('readScript', () => {

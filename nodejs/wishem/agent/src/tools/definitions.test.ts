@@ -1,11 +1,13 @@
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
+import { builtInDefinitions, FILE_TYPE, RESULT_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { FILE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { addFieldSchema, setFieldSchema } from './schemas.js'
 import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
-import type { ToolResult } from './types.js'
+import type { ToolContext, ToolResult } from './types.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -44,6 +46,45 @@ const values = (result: ToolResult): Record<string, unknown> => {
 }
 
 const definitionsOf = (fixtureValue: Fixture) => (fixtureValue.hub.read().product as Model).definitions
+
+describe('No tool changes a stage type of Wishem', () => {
+  const REFUSAL =
+    'componentType: The stage type File comes with Wishem and cannot be changed. Make a derived stage type.'
+
+  const startWorkbench = async () => {
+    fixture = await startFixture({ model: { ...MODEL, definitions: [...MODEL.definitions, ...builtInDefinitions] } })
+    return fixture
+  }
+
+  it.each([
+    [
+      'removeComponentType',
+      (context: ToolContext) => removeComponentType(context, { target: 'workbench', componentType: FILE_TYPE }),
+    ],
+    [
+      'addField',
+      (context: ToolContext) =>
+        addField(context, { target: 'workbench', componentType: FILE_TYPE, label: 'x', type: 'string' }),
+    ],
+    [
+      'removeField',
+      (context: ToolContext) =>
+        removeField(context, { target: 'workbench', componentType: FILE_TYPE, field: FILE_FIELDS.file }),
+    ],
+  ])('%s refuses the type File, and sends no input', async (_tool, call) => {
+    const f = await startWorkbench()
+    expect(await call(toolContext(f.hub))).toEqual({ ok: false, text: REFUSAL })
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('names the type Result', async () => {
+    const f = await startWorkbench()
+    expect(await removeComponentType(toolContext(f.hub), { target: 'workbench', componentType: RESULT_TYPE })).toEqual({
+      ok: false,
+      text: REFUSAL.replace('File', 'Result'),
+    })
+  })
+})
 
 describe('addComponentType', () => {
   it('gives IDs with their prefixes, and the fields keep their order', async () => {

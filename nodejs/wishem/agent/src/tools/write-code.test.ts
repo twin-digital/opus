@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { codeInputs } from '@thrashplay/wishem-core'
+import { FILE_TYPE, RESULT_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { wishCodeMark } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { CodeCheckError, createCodeChecker } from '../check/checker.js'
@@ -9,7 +10,8 @@ import { UNION } from '../check/limit-cases.js'
 import { CT, wishemPath } from '../test-support.js'
 import { SESSION_CLOSED } from './change.js'
 import { FolderError } from './folders.js'
-import { writeScript, writeView } from './write-code.js'
+import type { ToolContext } from './types.js'
+import { editScript, editView, writeScript, writeView } from './write-code.js'
 import {
   TEST_TIMEOUT,
   HOLD_LIMIT_MS,
@@ -44,6 +46,68 @@ import {
   NO_SET_FILES,
 } from './write-code-test-support.js'
 import type { Setup, Rig } from './write-code-test-support.js'
+
+describe('No tool changes a stage type of Wishem', () => {
+  const refusal = (argument: string, label: string) => ({
+    ok: false,
+    text: `${argument}: The stage type ${label} comes with Wishem and cannot be changed. Make a derived stage type.`,
+  })
+  const code = 'export default {}\n'
+  const edits = [{ old: 'a', new: 'b' }]
+
+  it.each([
+    [
+      'writeScript with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => writeScript(context, { target: 'workbench', name: 'File', code }),
+    ],
+    [
+      'editScript with the name Result',
+      refusal('name', 'Result'),
+      (context: ToolContext) => editScript(context, { target: 'workbench', name: 'Result', edits }),
+    ],
+    [
+      'writeView with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => writeView(context, { target: 'workbench', name: 'File', code }),
+    ],
+    [
+      'editView with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => editView(context, { target: 'workbench', name: 'File', edits }),
+    ],
+    [
+      'writeScript with the component type of File',
+      refusal('sidecar', 'File'),
+      (context: ToolContext) =>
+        writeScript(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: FILE_TYPE } }),
+    ],
+    [
+      'writeView with the component type of Result',
+      refusal('sidecar', 'Result'),
+      (context: ToolContext) =>
+        writeView(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: RESULT_TYPE } }),
+    ],
+  ])(
+    '%s is refused, and no file changes',
+    async (_case, expected, call) => {
+      const r = await rig()
+      expect(await call(r.context)).toEqual(expected)
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'does not refuse a script of the product with the name Result',
+    async () => {
+      const r = await rig()
+      const result = await writeScript(r.context, { target: 'product', name: 'Result', code })
+      expect(result.ok ? '' : result.text).not.toContain('comes with Wishem')
+    },
+    TEST_TIMEOUT,
+  )
+})
 
 describe('writeScript', () => {
   it(
