@@ -63,6 +63,8 @@ describe('tools/list', () => {
         'writeView',
         'editScript',
         'editView',
+        'removeScript',
+        'removeView',
         'readInputMap',
         'checkInputMap',
         'writeInputMap',

@@ -50,6 +50,8 @@ import {
   writeViewSchema,
   editScriptSchema,
   editViewSchema,
+  removeScriptSchema,
+  removeViewSchema,
   readInputMapSchema,
   checkInputMapSchema,
   writeInputMapSchema,
@@ -60,6 +62,7 @@ import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
 import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests } from './tools/kept-play-tests.js'
 import { playTest } from './tools/play-test.js'
+import { removeScript, removeView } from './tools/remove-code.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import { listProjectFiles, readProjectFile } from './tools/project-files.js'
@@ -157,6 +160,22 @@ const TOOLS = [
       'Changes parts of the code of a React view of the workbench or of the product that the state has, then does what writeView does with the new code. Each edit is { old, new }: old must occur exactly one time in the code, and the edits apply in order. Use it for a small change. Use writeView for a new view or a large change.',
     schema: editViewSchema,
     run: editView,
+  }),
+  defineTool({
+    name: 'removeScript',
+    description:
+      'Removes the code file and the sidecar of a script of the workbench or of the product, as one input of the wish. Refused when a file of the scripts folder imports it. Use it for a script that you wrote only for a try. The undo of the wish brings the files back.',
+    schema: removeScriptSchema,
+    run: removeScript,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'removeView',
+    description:
+      'Removes the code file and the sidecar of a view of the workbench or of the product, as one input of the wish. Refused when a file of the views folder imports it. Use it for a view that you wrote only for a try. The undo of the wish brings the files back.',
+    schema: removeViewSchema,
+    run: removeView,
+    destructive: true,
   }),
   defineTool({
     name: 'readInputMap',
