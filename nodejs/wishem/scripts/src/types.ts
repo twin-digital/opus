@@ -192,6 +192,31 @@ export type Script<
   readonly [Name in Custom]?: Handler<P, CustomEvent<Name>, R> | Task<P, CustomEvent<Name>, R, S>
 }
 
+/**
+ * The key `stage` of a script sidecar: the script is the script of a stage type.
+ */
+export interface StageSidecar {
+  readonly run: 'automatic' | 'manual'
+  readonly cost?: boolean
+  /**
+   * The prop names that hold state and that are not settings.
+   */
+  readonly state?: readonly string[]
+  readonly from?: string
+  /**
+   * The stage works on each picture alone.
+   */
+  readonly each?: boolean
+  /**
+   * The label of the run button of a manual stage. At most 24 characters.
+   */
+  readonly action?: string
+  /**
+   * The prop names of the `image-list` settings that hold reference pictures.
+   */
+  readonly references?: readonly string[]
+}
+
 export interface ScriptSidecar {
   readonly componentType: Id
   readonly props: PropMap
@@ -199,6 +224,10 @@ export interface ScriptSidecar {
    * The names of the declared secrets. No value: none.
    */
   readonly secrets?: readonly string[]
+  /**
+   * No value: the component type is not a stage type.
+   */
+  readonly stage?: StageSidecar
 }
 
 /**
@@ -242,6 +271,10 @@ export interface LoadedScript {
    * The names of the declared secrets, in the order of the sidecar. No value: none.
    */
   readonly secrets?: readonly string[]
+  /**
+   * The key `stage` of the sidecar. No value: the script is not the script of a stage type.
+   */
+  readonly stage?: StageSidecar
   /**
    * Each own key of the default export whose value is a function.
    */

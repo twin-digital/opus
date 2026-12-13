@@ -34,6 +34,10 @@ describe('the root entry', () => {
         'taskOptions',
         'taskWarnings',
         'wishCodeMark',
+        'RESERVED_NOTES',
+        'STAGE_FIELDS',
+        'stage',
+        'stageMark',
       ].sort(),
     )
   })

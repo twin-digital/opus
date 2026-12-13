@@ -135,4 +135,100 @@ describe('parseScriptSidecar', () => {
       )
     })
   })
+
+  describe('the key stage', () => {
+    const FILE = 'Flip.script.json'
+    const props = { pushed: 'fld_1', references: 'fld_2' }
+    const parse = (stage: unknown) => parseScriptSidecar(FILE, { componentType: TYPE, props, stage })
+    const message = (stage: unknown) => {
+      try {
+        parse(stage)
+      } catch (error) {
+        expect(error).toBeInstanceOf(ScriptError)
+        return (error as Error).message
+      }
+      return undefined
+    }
+
+    it('gives the stage of a stage sidecar', () => {
+      expect(parse({ run: 'manual' }).stage).toEqual({ run: 'manual' })
+    })
+
+    it('has no member stage when the sidecar has no key stage', () => {
+      expect('stage' in parseScriptSidecar(FILE, { componentType: TYPE, props })).toBe(false)
+    })
+
+    it('gives each key, and ignores other keys', () => {
+      const stage = {
+        run: 'manual',
+        cost: true,
+        each: true,
+        state: ['pushed'],
+        references: ['references'],
+        from: 'Generate',
+        action: 'x'.repeat(24),
+      }
+      expect(parse({ ...stage, other: 1 }).stage).toEqual(stage)
+    })
+
+    it('fails for a run that is not valid', () => {
+      expect(message({ run: 'sometimes' })).toBe(`${FILE}: the entry "stage.run" is not "automatic" or "manual"`)
+    })
+
+    it('fails with no run', () => {
+      expect(message({})).toBe(`${FILE}: the entry "stage.run" is not "automatic" or "manual"`)
+    })
+
+    it('fails for a stage that costs money and runs automatically', () => {
+      expect(message({ run: 'automatic', cost: true })).toBe(
+        `${FILE}: a stage that costs money runs by hand ("run": "manual")`,
+      )
+    })
+
+    it('accepts an automatic stage that costs no money', () => {
+      expect(parse({ run: 'automatic', cost: false }).stage).toEqual({ run: 'automatic', cost: false })
+    })
+
+    it.each(['state', 'references'])('fails for a name of %s that is not a prop', (key) => {
+      expect(message({ run: 'manual', [key]: ['missing'] })).toBe(
+        `${FILE}: the entry "stage.${key}" names "missing", which is not a prop`,
+      )
+    })
+
+    it.each(['toString', 'constructor'])('fails for the name %s of the object prototype', (name) => {
+      expect(message({ run: 'manual', state: [name] })).toBe(
+        `${FILE}: the entry "stage.state" names "${name}", which is not a prop`,
+      )
+    })
+
+    it.each([
+      ['a stage that is not an object', 'manual', 'the entry "stage" is not an object'],
+      ['a stage that is a list', [], 'the entry "stage" is not an object'],
+      ['a cost that is not a boolean', { run: 'manual', cost: 1 }, 'the entry "stage.cost" is not true or false'],
+      ['an each that is not a boolean', { run: 'manual', each: 'yes' }, 'the entry "stage.each" is not true or false'],
+      [
+        'a state that is not a list',
+        { run: 'manual', state: 'pushed' },
+        'the entry "stage.state" is not a list of prop names',
+      ],
+      [
+        'a name of references that is not a text',
+        { run: 'manual', references: [1] },
+        'the entry "stage.references" is not a list of prop names',
+      ],
+      ['a from that is not a text', { run: 'manual', from: 1 }, 'the entry "stage.from" is not a text'],
+      [
+        'an action that is not a text',
+        { run: 'manual', action: 1 },
+        'the entry "stage.action" is not a text of at most 24 characters',
+      ],
+      [
+        'an action that is too long',
+        { run: 'manual', action: 'x'.repeat(25) },
+        'the entry "stage.action" is not a text of at most 24 characters',
+      ],
+    ])('fails for %s', (_label, stage, problem) => {
+      expect(message(stage)).toBe(`${FILE}: ${problem}`)
+    })
+  })
 })

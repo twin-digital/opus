@@ -4835,6 +4835,9 @@ importers:
       '@thrashplay/wishem-core':
         specifier: workspace:*
         version: link:../core
+      fast-png:
+        specifier: 'catalog:'
+        version: 8.0.0
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'

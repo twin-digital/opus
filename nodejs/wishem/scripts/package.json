@@ -36,7 +36,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@thrashplay/wishem-core": "workspace:*"
+    "@thrashplay/wishem-core": "workspace:*",
+    "fast-png": "catalog:"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

@@ -24,6 +24,7 @@ export type {
   ScriptSet,
   ScriptSidecar,
   ScriptSource,
+  StageSidecar,
   TaskResult,
 } from './types.js'
 export { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
@@ -50,6 +51,9 @@ export type {
   TaskResponse,
   TaskSignal,
 } from './task.js'
+export { RESERVED_NOTES, STAGE_FIELDS, stage, stageMark } from './stage.js'
+export type { MadePicture, PictureNotes, StageContext, StageOutcome, StagePicture, StageRequest } from './stage.js'
+export type { PngImage } from './png.js'
 export { STORED_WISH_LIMIT, codeMark, parseStoredWish, wishCodeMark } from './stored-wish.js'
 export type { StoredWish, WishAuthor } from './stored-wish.js'
 export {

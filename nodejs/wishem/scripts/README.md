@@ -2,7 +2,7 @@
 
 The contract of a Wishem script. The package holds the types of a script, the check of the scripts of a folder, the lookups of the context of a handler, and `random`. The root entry uses no Node.js API. The test `no-node-types.test.ts` fails when a source file of the root entry uses a Node.js module or global.
 
-The package is private. It depends only on `@thrashplay/wishem-core`.
+The package is private. It depends on `@thrashplay/wishem-core` and `fast-png`.
 
 ## The files of a script
 
@@ -42,6 +42,35 @@ A secret name matches `^[a-z0-9][a-z0-9-]{0,63}$`: 1 to 64 characters, each a lo
 - `<file>: the secret name "Retro_Diffusion" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
 - `<file>: a secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
 - `<file>: the secret "retro-diffusion" is in the list two times`
+
+### The stage type
+
+The key `stage` is optional. It marks the script as the script of a stage type (see "The stages"):
+
+```json
+{ "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d", "props": {}, "stage": { "run": "manual", "cost": true } }
+```
+
+| Key          | Value                                                                           |
+| ------------ | ------------------------------------------------------------------------------- |
+| `run`        | Required. `automatic` or `manual`.                                              |
+| `cost`       | A boolean. `true` needs `run` `manual`.                                         |
+| `each`       | A boolean: the stage works on each picture alone.                               |
+| `state`      | A list of prop names that hold state and that are not settings.                 |
+| `references` | A list of prop names of the `image-list` settings that hold reference pictures. |
+| `from`       | A text: the stage type of Wishem that a derived type comes from.                |
+| `action`     | A text of at most 24 characters: the label of the run button of a manual stage. |
+
+`parseScriptSidecar` ignores other keys of `stage`. `ScriptSidecar.stage` and `LoadedScript.stage` give the value. `checkScripts` fails for a script with the key `stage` whose handler `run` is not a task: `<name>: the script of a stage type is made with stage()`. Each problem of the key starts with the name of the file:
+
+- `<file>: the entry "stage" is not an object`
+- `<file>: the entry "stage.run" is not "automatic" or "manual"`
+- `<file>: the entry "stage.cost" is not true or false` (also for `each`)
+- `<file>: the entry "stage.state" is not a list of prop names` (also for `references`)
+- `<file>: the entry "stage.state" names "pushed", which is not a prop` (also for `references`)
+- `<file>: a stage that costs money runs by hand ("run": "manual")`
+- `<file>: the entry "stage.from" is not a text`
+- `<file>: the entry "stage.action" is not a text of at most 24 characters`
 
 ### The stored wish and the code mark
 
@@ -239,6 +268,49 @@ changed: task(async ({ images }, { eachImage }) => ({
 It also rejects with `The bytes of the image <hash> are not in the store.`, with `The task was stopped.` before the next item of a stopped task, and with the error of `fn` or of `bytes.put`.
 
 A task process can keep the results of `eachImage` in a cache. For an item in the cache, `eachImage` does not call `fn`. The key of the cache holds the script, its digest, the event, the position of the call in the run, the media type, the image, and each prop that is not an `image-list` or a `component` field. Thus the result of `fn` must depend only on the image and these props. `fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`.
+
+## The stages
+
+`stage(make, options?)` makes the script of a stage type: one task for the custom event `run`. No other event starts a run. `options` are the options of `task`.
+
+```ts
+import { stage } from '@thrashplay/wishem-scripts'
+
+export default stage(async ({ input }, { bytes, png }) => ({
+  pictures: await Promise.all(
+    input.map(async ({ image }) => {
+      const data = await bytes.get(image)
+      if (data === undefined) {
+        throw new Error('The picture is missing.')
+      }
+      return { image: png.encode(png.decode(data)) }
+    }),
+  ),
+}))
+```
+
+A stage type has the standard fields (`STAGE_FIELDS`): `name`, `input`, `output`, `runs`, `run`, `made`, `taken`, `problem`, and `spent`.
+
+`make` gets the request and the context:
+
+- `input` and `runs`: pictures (`StagePicture`: `image`, `notes`, and `label`). A picture of `runs` with the notes `run` and `number` has the label `<name> <run>.<number>`. A picture of `input` has no label.
+- `settings`: each prop that is not a standard field.
+- `values`: the values of the event.
+- `run`: the number of this run, from 1.
+- `add`: `true` for the event value `add` `true`.
+- The context: `self`, the lookups (but not `bytes(hash)`), `ref`, `bytes`, `fetch`, `secrets`, `signal`, `progress(message)`, and `png`. `png.decode` gives the width, the height, and the RGBA data of a PNG picture, 8 bits for each channel. It throws `The picture is not a PNG file.` for other bytes. `png.encode` gives the bytes of a PNG picture.
+
+`make` returns:
+
+- `pictures`: new bytes (with `mediaType`, default `image/png`), or the hash of a picture of `input` or `runs`. Another hash fails the run: `The picture <hash> is not a picture of this stage.`
+- `dropped`: input pictures that stay out of the output, each with a `reason`. `runs` holds each one with the note `dropped`.
+- `problem`, `spent` (US dollars), `write` (settings and state), and `through`.
+
+The run writes `output`, `runs`, `run`, `made`, `taken` (the full input), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. With the event value `add` `true`, `output` is the old output and then the pictures of the run.
+
+A note of `make` with a name of `RESERVED_NOTES` fails the run: `The note "run" is reserved.` A failed run writes no field.
+
+`stageMark(props, state?)` gives the mark of a stage: the mark of its settings, `/`, and the mark of the hashes of `input`. The names of `state` are not settings. Each part is a `codeMark`. The run writes `stageMark` of its props, with no `state`, as `made`. `stage()` does not read the keys `each` and `state` of the sidecar.
 
 ## The context
 
