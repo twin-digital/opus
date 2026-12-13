@@ -72,15 +72,15 @@ The page and the tool send one `<store>/set-field` input with the old hash. No n
 
 A value keeps at most 50 entries. The write removes the oldest. The limit bounds the file and the byte index entries that a read adds. It does not remove a file of the hidden store.
 
-### Owner decisions (recommendations)
+### Decided questions
 
-The owner has not ruled on these. Each one is a recommendation that this plan takes.
+Each of these questions is decided.
 
-- **O1. Local or committed history.** Recommendation: local (D1). A committed history needs committed bytes, and the byte files are only for values with no asset file.
-- **O2. Which values have a history.** Recommendation: only the `bytes` values of assets, and the panel shows only the picture of the asset. The issue asks for "one picture". Entity values and item images can come later with the same file form.
-- **O3. The limit.** Recommendation: 50 versions of each value (D9). A trial designer makes tens of versions of a picture, not hundreds.
-- **O4. Versions from before this change.** Recommendation: no backfill. No record ties an old hash to a value. A list of each unreferenced file of the hidden store would show pictures of other assets.
-- **O5. The look of the section.** The `proposal` rule asks to brainstorm UI with the owner. The plan records three options and takes option A (see UI). The owner can pick B or C in the review of this plan.
+- **O1. Local or committed history.** Decided (ruling 2280-plan R1): local (D1). A committed history needs committed bytes, and the byte files are only for values with no asset file.
+- **O2. Which values have a history.** Decided (ruling 2280-plan R2): only the `bytes` values of assets, and the panel shows only the picture of the asset. The issue asks for "one picture". Entity values and item images can come later with the same file form.
+- **O3. The limit.** Decided (ruling 2280-plan R3): 50 versions of each value (D9). A trial designer makes tens of versions of a picture, not hundreds.
+- **O4. Versions from before this change.** Decided (ruling 2280-plan R4): no backfill. No record ties an old hash to a value. A list of each unreferenced file of the hidden store would show pictures of other assets.
+- **O5. The look of the section.** Decided (ruling 2280-plan R5): option A. The lead agent did the UI brainstorm alone, by the rule of autonomous-flow.md "How a change is made". The section UI records the options A, B, and C and the reason for each.
 
 ## Interfaces
 
@@ -135,7 +135,17 @@ export interface PictureHistory {
 
 `agent` (`src/tools/types.ts`, `src/tools/schemas.ts`):
 
+`PictureVersion` is declared in `agent/src/tools/types.ts` with the same fields (hash, at, current, entry?: ByteEntry from wishem-core, missing?: true). `StoredBytes` of host-nodejs meets it structurally. The agent imports nothing from host-nodejs.
+
 ```ts
+export interface PictureVersion {
+  hash: string
+  at: string
+  current: boolean
+  entry?: ByteEntry
+  missing?: true
+}
+
 export interface ByteWriter {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
   fileOf(asset: string, component: string, field: string): string | undefined
@@ -307,13 +317,12 @@ Tool calls of a wish ("give the ship the picture from before the last change"):
 
 ## Package Impact
 
-| Package                            | Published or private | Bump  | Why                                                                                                       |
-| ---------------------------------- | -------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-host-nodejs`   | private              | minor | The picture history writer and file, `StoredBytes.versions`, the type `PictureVersion`.                   |
-| `@thrashplay/wishem-agent`         | private              | minor | The tools `listPictureVersions` and `restorePictureVersion`, `ByteWriter.versions`, guide, system prompt. |
-| `@thrashplay/wishem-workbench-app` | private              | minor | The route, the section `Earlier versions`, the component `PictureVersions`, the style guide.              |
-
-| Dependents (one changeset, patch) | private | patch | `@thrashplay/wishem` (the archive), `-command`, `-construct-manager`, `-docs-check`, `-pixi-page`, `-product-build`, `-renderer-godot`, `-three-renderers`, `-trial-game`, `-workbench`: each depends on a changed package. A model folder of `startConstruct` also gets the history file. |
+| Package                            | Published or private | Bump  | Why                                                                                                                                                                                                                                                                                        |
+| ---------------------------------- | -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@thrashplay/wishem-host-nodejs`   | private              | minor | The picture history writer and file, `StoredBytes.versions`, the type `PictureVersion`.                                                                                                                                                                                                    |
+| `@thrashplay/wishem-agent`         | private              | minor | The tools `listPictureVersions` and `restorePictureVersion`, `ByteWriter.versions`, guide, system prompt.                                                                                                                                                                                  |
+| `@thrashplay/wishem-workbench-app` | private              | minor | The route, the section `Earlier versions`, the component `PictureVersions`, the style guide.                                                                                                                                                                                               |
+| Dependents (one changeset, patch)  | private              | patch | `@thrashplay/wishem` (the archive), `-command`, `-construct-manager`, `-docs-check`, `-pixi-page`, `-product-build`, `-renderer-godot`, `-three-renderers`, `-trial-game`, `-workbench`: each depends on a changed package. A model folder of `startConstruct` also gets the history file. |
 
 No published package changes. No package and no dependency between packages is added, so the package dependency view does not change. The architecture document and the designer guide are in `nodejs/wishem/docs/`.
 
@@ -390,6 +399,8 @@ The section is a `ul` with `aria-label="Earlier versions"`. Tab goes to each `Re
 - A component test of `workbench-app` uses Testing Library in the form of `AssetHeader.test.tsx` and `ProductTool.assets.test.tsx`, with a fake `fetch`. A test of a restore checks the type and the payload that `sendInput` gets.
 - Each new style guide specimen gets an entry in the axe test of its specimen file. Only CI compares screenshots. The task takes new baselines from the CI run of its pull request (`ci-baselines.mjs`).
 - The browser test `tests/picture-versions.guide.spec.ts` starts its own server (as `tests/asset-select.guide.spec.ts`) with the port name `picture-versions` in `tests/e2e-urls.ts` and the project `picture-versions` in `playwright.config.ts`. Each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure.
+- Run each test with real processes or a browser (`start-construct.picture-history.test.ts`, `picture-versions-routes.test.ts`, `picture-versions.guide.spec.ts`) five times in a row, each in a slot; each run passes. Three runs are plain runs. Two runs are under load (`node nodejs/wishem/docs/flow-scripts/heavy.mjs node nodejs/wishem/docs/flow-scripts/under-load.mjs <test command for the one file>`).
+- No test sends a signal or an event during a start; the hand edit happens while no construct runs (hold point: the construct is stopped, `stop()` resolved). Each restore test restores a hash different from the current hash (H1 while H2 is current), and the undo test checks H2 again.
 
 ## The test guide
 

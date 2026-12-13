@@ -38,5 +38,5 @@ A person cannot go back to an earlier version of the picture of an asset in the 
 - `host-nodejs`: the picture history writer and its file, `StoredBytes.versions`.
 - `workbench-app`: the route `/@wishem/picture-versions`, the component `PictureVersions` in the asset inspector, the style guide.
 - `agent`: the two tools, their schemas, `ByteWriter.versions`, the guide topic `assets`, the system prompt.
-- `docs/architecture/`: the entity diagram of the hidden byte store and its text. No container, no relationship, and no package dependency changes.
+- `docs/architecture/`: the entity diagram of the hidden byte store and its text, the text of the workbench process (the route `/@wishem/picture-versions` and its script), and the label of the relationship from the product panel to the workbench process. No container, no new relationship, and no package dependency changes.
 - No change to the model, to the store, or to the record. A restore is a `set-field` input that exists.
