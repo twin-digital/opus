@@ -64,3 +64,11 @@ The scan found no conflict.
   - T5-I3: with `builtInScripts`, the set digest holds the built-in scripts and `codeDigests` does not. The undo of code by a rewind and the replay of a record stop working when task 7 passes the option. Compare the two in one kind, with a test (a fix of task 5, or a step of task 7).
 - Next: the rulings, then tasks 6 and 7.
 - Sublead 5: rulings R21 to R23 applied to the plan (59c942e63). Task 5 fix round 836fffb8e (R22, R23), re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T5-r22-rereview-review.txt`). Task 5 is complete. R21 is step 6.0 of Task 6.
+
+## Task 6
+
+- Implementer: d4183a56c (step 6.0, R21) to 23a731d88, report `.superpowers/T6-report.md`. Task review: 1 Critical, 2 Important, 2 Minor (`.superpowers/T6-review.txt`). No fix round.
+- STOP (design choice, lead rules), T6-C1: a byte storage sends `bytes/add` with the source `files`, which the undo counts as a later change. A plain undo of a pipeline wish is refused, and with the reconciler attached also the undo of a wish that only calls `addAsset`. Two tests are `it.skip` in `agent/src/tools/pipeline.test.ts`. The review names one option: `laterChanges` does not count `bytes/add`.
+- Open for the fix round after the ruling: T6-I1 (refuse the setting `target` in `setStage`), T6-I2 (narrow the filter `includes('png')` in `check-program.test.ts`; a fault of Task 1), and the two skipped tests.
+- For Task 7: give `stageTypes` to `startToolServer` (a new option of Task 6).
+- Next: the ruling, the fix round of Task 6 with its re-review, then Task 7.

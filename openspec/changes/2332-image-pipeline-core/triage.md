@@ -24,7 +24,7 @@ T3-M6 | M | no test has two settings with hashes in one setStage | deferred | fo
 T3-M7 | M | name refused for own name field, type Name bare | deferred | follow-up in the minor log, literal text of R20
 T3-M8 | M | no test pins the empty name case of the refusal | deferred | follow-up in the minor log
 T4-I1 | I | a rewind keeps the failed mark, so no run | fixed | commit b8d8ea291, re-reviewed
-T4-I2 | I | the inputs of the reconciler make undo of a wish fail | escalated | design choice for Task 6 or 7, outside Task 4
+T4-I2 | I | the inputs of the reconciler make undo of a wish fail | fixed | ruling R21, step 6.0, commit d4183a56c, reviewed in the task 6 review
 T4-M1 | M | R7 with a disabled File stage keeps the edit | deferred | follow-up in the minor log
 T4-M2 | M | a plain task stage type repeats the run with no end | deferred | follow-up in the minor log
 T4-M3 | M | close during a copy does not stop the input | deferred | follow-up in the minor log
@@ -40,3 +40,8 @@ T5-M1 | M | add true on a result stage gives two pictures | deferred | follow-up
 T5-M2 | M | turbo test cache does not see the stages folder | deferred | follow-up in the minor log
 T5-M3 | M | built-in digests differ between load and digest read | deferred | follow-up in the minor log, no code compares them
 T5-M4 | M | spec scenario names a code part with Widget alone | deferred | follow-up in the minor log, code is right
+T6-C1 | C | undo of a pipeline wish refused by bytes/add | escalated | design choice, the lead rules
+T6-I1 | I | setStage of target moves a pipeline to another asset | escalated | stop for T6-C1, fix round after the ruling
+T6-I2 | I | two check-program tests fail from a wide png filter | escalated | stop for T6-C1, narrow the filter in the fix round
+T6-M1 | M | some new tool branches have no test | deferred | follow-up in the minor log
+T6-M2 | M | design example shows the label in type | deferred | follow-up in the minor log
