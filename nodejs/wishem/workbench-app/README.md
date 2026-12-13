@@ -210,7 +210,7 @@ A client that sends bytes but no `product/add-asset` leaves the blob in `.wishem
 
 ### Run controls and stage
 
-With a part `constructs`, the page shows the run area: an `aside` named `Run` with the run controls and the stage. From 1200 pixels of width, the run area is at the right of the product panel. Below 1200 pixels, it is above the product panel.
+With a part `constructs`, the page shows the run area: an `aside` named `Run` with the run controls and the stage. From 1200 pixels of width, the run area is at the right of the left column. Below 1200 pixels, it is above the left column.
 
 The run controls control the product construct `play`. The toolbar `Product controls` has these buttons:
 
@@ -564,7 +564,7 @@ The file `src/outcome-text.ts` makes the text of the reason:
 
 ## The product panel
 
-With the part `product` in the joined state of the link, the page shows the product panel below the pictures of the views. Without that part, the page shows the zero state. `ProductTool` in `src/tools/` reads the part with `usePart` and gives it to `ProductPanel` of the catalog. It also reads the parts `asset-files` and `product-asset-files` with `usePart` and `readAssetFilesPart`, and gives them to `ProductPanel` as `files` (a part for each store ID). A part that is missing or not valid gives no path. With no prop `files`, no asset has a path. The tool is not a view. The `Renderer` still reads only the part `store`.
+With the part `product` in the joined state of the link, the page shows the product panel in the tab `Game`. Without that part, the page shows the zero state. `ProductTool` in `src/tools/` reads the part with `usePart` and gives it to `ProductPanel` of the catalog. It also reads the parts `asset-files` and `product-asset-files` with `usePart` and `readAssetFilesPart`, and gives them to `ProductPanel` as `files` (a part for each store ID). A part that is missing or not valid gives no path. With no prop `files`, no asset has a path. The tool is not a view. The `Renderer` still reads only the part `store`.
 
 - The select `Model` is above the list, in the column of the list. Its options are `Game` (the first value, also after a reload) and `Workbench (tools)`. With `Game`, the panel shows the part `product` and sends `product/<operation>` inputs. With `Workbench (tools)`, the panel shows a warning callout (`WorkbenchModelCallout`) at its top, shows the part `store`, and sends `store/<operation>` inputs, where `<operation>` is `set-field`, `clear-field`, `add-reference`, `remove-reference`, `set-entity-enabled`, `set-component-enabled`, `add-entity`, `add-component`, `remove-entity`, `remove-component`, or `set-asset-enabled`. A change of the select clears the selection. With `Workbench (tools)`, the panel shows no script fault. The select is state of the page. `ProductTool` reads the parts `product` and `store`, and holds the value of the select. `ProductPanel` gets the model of the panel (`model`), the models that a `component` field can name (`scope`, with the name of the store of each), and the select (`source`, `onSource`).
 
