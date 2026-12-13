@@ -6,3 +6,9 @@ T1-M4 | M | secret test uses no declared secret | deferred | follow-up, in the m
 T1-M5 | M | old zip inside build goes into new zip | deferred | follow-up, in the minor log
 T1-M6 | M | alt text of package view is stale | deferred | follow-up, in the minor log
 T1-M7 | M | failed close of release file is uncaught | deferred | follow-up, in the minor log
+T2-M1 | M | no test for end read at exit | deferred | follow-up, in the minor log
+T2-M2 | M | no test for log flush at quit | deferred | follow-up, in the minor log
+T2-M3 | M | logs folder fault leaves invisible process | deferred | follow-up, in the minor log
+T2-M4 | M | game.log stream error has no handler | deferred | follow-up, in the minor log
+T2-M5 | M | two waits in launch test lack a limit | deferred | follow-up, in the minor log
+T2-M6 | M | design D4 does not match launch.mjs stop | deferred | follow-up, in the minor log
