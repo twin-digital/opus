@@ -13,7 +13,7 @@ T2-M4 | M | no test for disabled working stage and sized rule | deferred | follo
 T2-I3 | I | failed R2 run of Result leaves pipeline unsettled for good | escalated | plan gap of R2 and R16, the lead rules before task 4
 T2-M5 | M | settled requirement names only the mark, not the size | deferred | follow-up in the minor log
 T2-M6 | M | new R7 sentence reads as if for longer pipelines too | deferred | follow-up in the minor log
-T3-I1 | I | newImageAsset with a name is refused with no Name field | escalated | plan gap, NewId has no componentType and field kinds, rule before task 6
+T3-I1 | I | newImageAsset with a name is refused with no Name field | fixed | ruling R20, commit fd9a2122b, re-reviewed
 T3-I2 | I | setStage does not copy hashes of image-list settings | fixed | commit a200491d1, re-reviewed
 T3-M1 | M | a refused Plan names no argument | deferred | follow-up in the minor log, does not block task 6
 T3-M2 | M | setStage with only the flag records an empty write | deferred | follow-up in the minor log
@@ -21,3 +21,5 @@ T3-M3 | M | moveStage can lose a write between remove and add | deferred | follo
 T3-M4 | M | setStage accepts an empty stage name | deferred | follow-up in the minor log
 T3-M5 | M | four tests have no failing run before the code | deferred | follow-up in the minor log, break checks show they fail
 T3-M6 | M | no test has two settings with hashes in one setStage | deferred | follow-up in the minor log
+T3-M7 | M | name refused for own name field, type Name bare | deferred | follow-up in the minor log, literal text of R20
+T3-M8 | M | no test pins the empty name case of the refusal | deferred | follow-up in the minor log

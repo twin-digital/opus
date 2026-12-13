@@ -48,3 +48,4 @@ The scan found no conflict.
 - STOP (plan gap, lead rules before task 6), T3-I1: `newImageAsset` with `name` is refused when the product has no field `Name`, and a `wishem new` project has none. The review recommends the kinds `componentType` and `field` in `NewId`, then `product/set-asset-name` after `add-asset`, with a test.
 - For the briefs of tasks 4 and 6: `copyBytes` must accept a hash that only the workbench holds.
 - Next: rulings for T2-I3 and T3-I1, then tasks 4 to 7. Task 5 depends on neither ruling.
+- Sublead 4: rulings R19 and R20 applied (6fd2ba295). R20 fix of Task 3: fd9a2122b, re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T3-r20-rereview-review.txt`). Task 3 is complete.
