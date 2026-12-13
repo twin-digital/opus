@@ -232,7 +232,7 @@ Terms in each group are in alphabetical order.
 
 **Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files, no byte files, and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `bytes/` (one file for each hash that no asset file holds), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, or the menu item `Build` of the app bar of the workbench writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files, no byte files, and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `bytes/` (one file for each hash that no asset file holds), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 

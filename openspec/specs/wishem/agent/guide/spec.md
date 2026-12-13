@@ -235,12 +235,12 @@ The topics `script-api`, `view-api`, and `sidecars` and the system prompt SHALL 
 #### Scenario: The topics and the prompt
 
 - **WHEN** an agent reads `script-api`, `view-api`, `sidecars`, and the system prompt
-- **THEN** each one names `writeScript` and `writeView`, none of them says that no tool writes a script or a view, and the system prompt has the rule to read the code first and keep each hand edit
+- **THEN** each one names `writeScript` and `writeView`, none of them says that no tool writes a script or a view, the system prompt has the rule to read the code first and keep each hand edit, and `script-api`, `view-api`, and the system prompt name `removeScript` and `removeView`
 
 #### Scenario: The undo of a write
 
 - **WHEN** an agent reads `workbench-and-product`
-- **THEN** the topic says that a write is live, that one undo of the wish restores the code, and that a view of the installed workbench cannot be written
+- **THEN** the topic says that a write is live, that one undo of the wish restores the code, that one undo of the wish brings back a script or a view that `removeScript` or `removeView` removed, and that a view of the installed workbench cannot be written or removed
 
 ### Requirement: The system prompt and the guide give the tool reply
 
@@ -1175,3 +1175,21 @@ The topic `view-api` SHALL say that the page shows each top-level entity of the 
 
 - **WHEN** a test reads the topic `view-api`
 - **THEN** the topic has a section "The tab of a workbench tool" that names the tab, the `Name` field, the reference fields, and the scroll of the tab
+
+### Requirement: The guide and the system prompt give the tools that remove code
+
+The topics `script-api`, `view-api`, and `workbench-and-product` and the system prompt SHALL name `removeScript` and `removeView`. The topic `workbench-and-product` and the system prompt SHALL say that one undo of the wish brings back a script or a view that a removal removed.
+
+#### Scenario: The names of the remove tools
+
+- **WHEN** an agent reads `script-api`, `view-api`, `workbench-and-product`, and the system prompt
+- **THEN** each one names `removeScript` and `removeView`
+
+### Requirement: The system prompt gives the rule for code of a try
+
+The system prompt SHALL hold this rule: "Try code with `checkScript`, `checkView`, and `playTest`. When you write a script or a view only for a try, remove it with `removeScript` or `removeView` before you call `reply`. The reply names only the files that stay."
+
+#### Scenario: The rule of a try
+
+- **WHEN** an agent reads the system prompt
+- **THEN** the section "Rules" holds the rule of a try word for word, and the line of each of `removeScript` and `removeView` in the section "Your tools" says that the undo of the wish brings the files back

@@ -125,13 +125,15 @@ const check = (page: Page) => page.getByRole('region').filter({ has: page.getByR
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
 
 /**
- * Opens the select `Component type` with the keyboard and selects an option.
+ * Opens the select `Component type` with the keyboard and selects an option. The select gets the focus again in a
+ * frame after it shows the option. A key before then goes to the menu that closes.
  */
 const selectType = async (page: Page, label: string) => {
   await typeSelect(page).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('option', { name: label, exact: true }).click()
   await expect(typeSelect(page)).toHaveText(label, WAIT)
+  await expect(typeSelect(page)).toBeFocused(WAIT)
 }
 
 const definitionFiles = async () => readdir(definitionsPath)

@@ -114,6 +114,15 @@ export const editViewSchema = writeViewSchema.omit({ code: true }).extend({ edit
 
 export type EditViewArgs = z.infer<typeof editViewSchema>
 
+export const removeScriptSchema = z.object({
+  target: targetSchema,
+  name: z.string().describe('The name of a script or a view, for example "Count".'),
+})
+
+export const removeViewSchema = removeScriptSchema
+
+export type RemoveCodeArgs = z.infer<typeof removeScriptSchema>
+
 export const readInputMapSchema = z.object({
   target: targetSchema,
   name: z.string().describe('The name of an input map, for example "Runner".'),

@@ -9,6 +9,7 @@ import { ProblemCounts } from './components/ProblemCounts.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
 import { Badge, Splitter, Tabs, ZeroState } from '@thrashplay/wishem-ui'
+import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { PackagesTool } from './tools/PackagesTool.js'
@@ -545,7 +546,9 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       {port && (
         // Mounted with no entity too: a renderer writes the view warnings. `translate` contains the fixed elements.
         <div className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
-          <Renderer port={port} input={input} views={views} entities={bar} />
+          <PagePartsContext value={port}>
+            <Renderer port={port} input={input} views={views} entities={bar} />
+          </PagePartsContext>
         </div>
       )}
       {port && <ScriptFault port={port} input={input} />}

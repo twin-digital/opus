@@ -30,7 +30,7 @@ Each target has its own model, its own folder of views, and its own folder of sc
 - `query` reads the component types and the entities of the target.
 - `readView` reads a view of the target. `readScript` reads a script of the target.
 - `checkView` checks the code of a view of the target. `checkScript` checks the code of a script of the target. Neither tool writes a file.
-- `writeScript` and `writeView` write the code and the sidecar of a script or a view of the target, after a check. A write is live. One undo of the wish restores the code. `editScript` and `editView` change parts of the code, and the same rules apply. A view of the installed workbench cannot be written.
+- `writeScript` and `writeView` write the code and the sidecar of a script or a view of the target, after a check. A write is live. One undo of the wish restores the code. `editScript` and `editView` change parts of the code, and the same rules apply. A view of the installed workbench cannot be written. `removeScript` and `removeView` remove a script or a view of the target. One undo of the wish brings it back. A view of the installed workbench cannot be removed.
 - A target with no scripts folder gives the error `The workbench has no scripts folder.` or `The product has no scripts folder.`, for `readScript` and for `checkScript`.
 
 The IDs of one target are not the IDs of the other. Never use an ID of the workbench with the target `product`.
