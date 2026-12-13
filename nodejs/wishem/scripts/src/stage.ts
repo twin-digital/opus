@@ -10,7 +10,7 @@ import type { CustomEvent, EventValues, Lookups, PropValue, Script, ScriptRefs, 
 export const STAGE_FIELDS = ['name', 'input', 'output', 'runs', 'run', 'made', 'taken', 'problem', 'spent'] as const
 
 /**
- * The note names that `make` cannot give.
+ * The note names that have one meaning for each stage type.
  */
 export const RESERVED_NOTES: readonly string[] = [
   'run',
@@ -26,10 +26,16 @@ export const RESERVED_NOTES: readonly string[] = [
   'dropped',
 ]
 
+/**
+ * The reserved note names that `make` cannot give: the pipeline writes them.
+ */
+export const PIPELINE_NOTES: readonly string[] = ['run', 'number', 'picked', 'dropped', 'name', 'asset', 'source']
+
 export type PictureNotes = Readonly<Record<string, string | number | boolean>>
 
 /**
- * A picture that a stage gets. `label` is `<stage> <run>.<number>` when the picture has one.
+ * A picture that a stage gets. Each picture of `runs` has `label`: `<name of this stage> <run>.<number>`. A picture of
+ * `input` or of a setting has no `label`.
  */
 export interface StagePicture {
   readonly image: string
@@ -50,7 +56,7 @@ export interface StageRequest<S> {
    */
   readonly run: number
   /**
-   * The run adds to the output.
+   * The run adds to the output. For a stage with `each`, `input` then holds only the new pictures.
    */
   readonly add: boolean
 }
@@ -60,6 +66,9 @@ export interface StageRequest<S> {
  */
 export interface MadePicture {
   readonly image: Uint8Array | string
+  /**
+   * Default: `image/png`.
+   */
   readonly mediaType?: string
   readonly notes?: PictureNotes
 }
@@ -106,7 +115,8 @@ const numberOf = (value: PropValue): number => (typeof value === 'number' ? valu
 const isStandard = (name: string): boolean => (STAGE_FIELDS as readonly string[]).includes(name)
 
 /**
- * The mark of the props of a stage: `input` and each setting.
+ * The mark of the props of a stage: `input` and each setting. The caller gives a key for each prop name of the sidecar,
+ * with `null` for no value.
  */
 export const stageMark = (props: Readonly<Record<string, PropValue>>, state: readonly string[] = []): string => {
   const settings = Object.keys(props)
@@ -115,6 +125,22 @@ export const stageMark = (props: Readonly<Record<string, PropValue>>, state: rea
     .map((name) => [name, props[name] ?? null])
   const input = itemsOf(props.input).map((item) => item.image)
   return `${codeMark(JSON.stringify(settings))}/${codeMark(JSON.stringify(input))}`
+}
+
+const settingsMarkOf = (mark: string): string => mark.slice(0, mark.indexOf('/'))
+
+/**
+ * The input pictures that a stage with `each` did not take, or no value when the run takes the full input.
+ */
+const newInputOf = (props: Readonly<Record<string, PropValue>>, mark: string): readonly ImageItem[] | undefined => {
+  const { made } = props
+  const input = itemsOf(props.input)
+  const held = new Set(input.map((item) => item.image))
+  const taken = new Set(itemsOf(props.taken).map((item) => item.image))
+  if (typeof made !== 'string' || settingsMarkOf(made) !== settingsMarkOf(mark)) {
+    return undefined
+  }
+  return [...taken].every((image) => held.has(image)) ? input.filter((item) => !taken.has(item.image)) : undefined
 }
 
 const contextOf = <R extends object, Secrets extends string>(
@@ -138,14 +164,18 @@ const contextOf = <R extends object, Secrets extends string>(
     png,
   })
 
-const requestOf = <S>(props: Readonly<Record<string, PropValue>>, values: EventValues): StageRequest<S> => {
+const requestOf = <S>(
+  props: Readonly<Record<string, PropValue>>,
+  values: EventValues,
+  newInput: readonly ImageItem[] | undefined,
+): StageRequest<S> => {
   const { name } = props
   const labelOf = ({ run, number }: PictureNotes): string | undefined =>
     typeof name === 'string' && typeof run === 'number' && typeof number === 'number' ?
       `${name} ${run}.${number}`
     : undefined
   return {
-    input: itemsOf(props.input).map(({ image, notes }) => ({ image, notes })),
+    input: (newInput ?? itemsOf(props.input)).map(({ image, notes }) => ({ image, notes })),
     settings: Object.fromEntries(Object.entries(props).filter(([key]) => !isStandard(key))) as Readonly<S>,
     values,
     runs: itemsOf(props.runs).map(({ image, notes }) => {
@@ -153,7 +183,7 @@ const requestOf = <S>(props: Readonly<Record<string, PropValue>>, values: EventV
       return { image, ...(label === undefined ? {} : { label }), notes }
     }),
     run: numberOf(props.run) + 1,
-    add: values.add === true,
+    add: newInput !== undefined || values.add === true,
   }
 }
 
@@ -162,7 +192,7 @@ const checkOutcome = <S, R extends object>(outcome: StageOutcome<S, R>, request:
   const held = new Set(request.runs.map((picture) => picture.image))
   const foreign = (hash: string) => new Error(`The picture ${hash} is not a picture of this stage.`)
   for (const { image, notes } of outcome.pictures) {
-    const reserved = Object.keys(notes ?? {}).find((note) => RESERVED_NOTES.includes(note))
+    const reserved = Object.keys(notes ?? {}).find((note) => PIPELINE_NOTES.includes(note))
     if (reserved !== undefined) {
       throw new Error(`The note "${reserved}" is reserved.`)
     }
@@ -194,7 +224,16 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
   options?: TaskOptions,
 ): Script<Record<string, PropValue>, 'run', R, Secrets> => ({
   run: task<Record<string, PropValue>, CustomEvent<'run'>, R, Secrets>(async (props, context) => {
-    const request = requestOf<S>(props, context.event.values)
+    const { sidecar } = context
+    if (sidecar?.stage === undefined) {
+      throw new Error('The script has no key stage in its sidecar.')
+    }
+    const mark = stageMark(
+      { ...Object.fromEntries(sidecar.props.map((name) => [name, props[name]])), input: props.input },
+      sidecar.stage.state,
+    )
+    const newInput = sidecar.stage.each === true ? newInputOf(props, mark) : undefined
+    const request = requestOf<S>(props, context.event.values, newInput)
     const outcome = await make(request, contextOf(context))
     checkOutcome(outcome, request)
 
@@ -221,14 +260,22 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
       runs.set(image, { ...item, notes: { ...item.notes, dropped: reason } })
       dropped.add(image)
     }
-    const pictures = made.filter((image) => !dropped.has(image)).map((image) => runs.get(image) as ImageItem)
+    const passed = [...new Set(made)].filter((image) => !dropped.has(image))
+    for (const image of passed) {
+      const item = runs.get(image) as ImageItem
+      const { dropped: _reason, ...notes } = item.notes
+      runs.set(image, { ...item, notes })
+    }
+    const old = request.add ? itemsOf(props.output).filter((item) => !dropped.has(item.image)) : []
+    const kept = new Set(old.map((item) => item.image))
+    const added = passed.filter((image) => !kept.has(image)).map((image) => runs.get(image) as ImageItem)
 
     return {
       ...(outcome.write as Readonly<Record<string, PropValue>> | undefined),
-      output: request.add ? [...itemsOf(props.output), ...pictures] : pictures,
+      output: [...old, ...added],
       runs: [...runs.values()],
       run: request.run,
-      made: stageMark(props),
+      made: mark,
       taken: itemsOf(props.input),
       problem: outcome.problem,
       ...(outcome.spent === undefined ? {} : { spent: numberOf(props.spent) + outcome.spent }),

@@ -200,10 +200,11 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, `TaskSignal`, `EachImage`, `EachImageOptions`, `ImageListItem`, and `ImageResult`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, `newId`, and `eachImage` (see "The images of a list"). `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, `TaskSignal`, `EachImage`, `EachImageOptions`, `ImageListItem`, and `ImageResult`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `sidecar`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, `newId`, and `eachImage` (see "The images of a list"). `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
 - A task uses the network with `context.fetch` (`TaskFetch`). The input is a string or a `URL`. The options are `TaskRequestInit`: `method`, `headers`, `body`, and `signal`. The result is a promise of `TaskResponse`: the global `Response` in a project that declares it, else an object with `ok`, `status`, `statusText`, `url`, `arrayBuffer()`, `json()`, and `text()`. A stop, the time limit, a rewind that ends the run, and the `signal` of the call abort the request. After the task ends, a call rejects and sends no request. A pure handler has no `fetch`.
 - A helper file that sends a request gets the `fetch` of the task as a parameter of the type `TaskFetch`.
+- `context.sidecar` holds `props` (the prop names of the sidecar of the script) and `stage` (its key `stage`, when it has one). `runTask` sets it. A pure handler has no `sidecar`.
 - `context.secrets` holds the values of the secrets that the sidecar of the script declares, by name. It is a frozen object. A script with no declared secret gets an empty object. A pure handler has no `secrets`.
 - The type parameter `S` (default `never`) is the last parameter of `TaskContext`, `TaskHandler`, `Task`, `task`, and `Script`. It is the union of the declared names. `context.secrets` has the type `Readonly<Record<S, string>>`, so a name that the sidecar does not declare is a type error. For a sidecar with secrets, the generated `Handlers` passes `Secrets` to `Script`: `Script<Props, Custom, Refs, Secrets>`.
 
@@ -297,7 +298,7 @@ A stage type has the standard fields (`STAGE_FIELDS`): `name`, `input`, `output`
 - `settings`: each prop that is not a standard field.
 - `values`: the values of the event.
 - `run`: the number of this run, from 1.
-- `add`: `true` for the event value `add` `true`.
+- `add`: `true` for a run that adds to the output.
 - The context: `self`, the lookups (but not `bytes(hash)`), `ref`, `bytes`, `fetch`, `secrets`, `signal`, `progress(message)`, and `png`. `png.decode` gives the width, the height, and the RGBA data of a PNG picture, 8 bits for each channel. It throws `The picture is not a PNG file.` for other bytes. `png.encode` gives the bytes of a PNG picture.
 
 `make` returns:
@@ -306,11 +307,19 @@ A stage type has the standard fields (`STAGE_FIELDS`): `name`, `input`, `output`
 - `dropped`: input pictures that stay out of the output, each with a `reason`. `runs` holds each one with the note `dropped`.
 - `problem`, `spent` (US dollars), `write` (settings and state), and `through`.
 
-The run writes `output`, `runs`, `run`, `made`, `taken` (the full input), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. With the event value `add` `true`, `output` is the old output and then the pictures of the run.
+The run writes `output`, `runs`, `run`, `made`, `taken` (the full input), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. `output` holds each hash one time, at its first place. The run clears the note `dropped` of an item that it puts into `output`.
 
-A note of `make` with a name of `RESERVED_NOTES` fails the run: `The note "run" is reserved.` A failed run writes no field.
+The handler reads the prop names and the key `stage` of the sidecar from `context.sidecar`. A run with no `context.sidecar.stage` fails: `The script has no key stage in its sidecar.`
 
-`stageMark(props, state?)` gives the mark of a stage: the mark of its settings, `/`, and the mark of the hashes of `input`. The names of `state` are not settings. Each part is a `codeMark`. The run writes `stageMark` of its props, with no `state`, as `made`. `stage()` does not read the keys `each` and `state` of the sidecar.
+A run replaces the output or adds to it:
+
+- A run with the event value `add` `true` adds: `output` is the old output and then the pictures of the run.
+- A run of a stage with `each` `true` adds when the settings part of the field `made` is the settings part of the mark and `input` holds each picture of `taken`. `make` then gets only the pictures of `input` that `taken` does not hold.
+- Each other run replaces: `make` gets the full input, and `output` is the pictures of the run.
+
+Each name of `RESERVED_NOTES` has one meaning for each stage type. The pipeline writes the names of `PIPELINE_NOTES`: `run`, `number`, `picked`, `dropped`, `name`, `asset`, and `source`. A note of `make` with one of these names fails the run: `The note "run" is reserved.` `make` can give the notes `prompt` (the text that made the picture), `references` (the names of the references, with commas), `from` (the labels of the pictures that it came from), and `price` (US dollars, a number). A failed run writes no field.
+
+`stageMark(props, state?)` gives the mark of a stage: the mark of its settings, `/`, and the mark of the hashes of `input`. The names of `state` are not settings. Each part is a `codeMark`. As `made`, the run writes `stageMark` of each prop name of the sidecar, with `null` for no value, with the `state` of the sidecar.
 
 ## The context
 

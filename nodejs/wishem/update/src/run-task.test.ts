@@ -148,6 +148,29 @@ describe('runTask and undefined as a clear', () => {
   })
 })
 
+describe('runTask and the sidecar of the script', () => {
+  const sidecarOf = async (script: Partial<LoadedScript>) => {
+    let sidecar: unknown
+    const handler = asTask((_props, context) => {
+      sidecar = context.sidecar
+      return Promise.resolve(undefined)
+    })
+    await runTask({ ...scriptOf(handler), ...script }, request, servicesOf())
+    return sidecar
+  }
+
+  it('gives context.sidecar with the prop names and the key stage of the loaded script', async () => {
+    expect(await sidecarOf({ stage: { run: 'manual', each: true } })).toStrictEqual({
+      props: ['image', 'prompt', 'target'],
+      stage: { run: 'manual', each: true },
+    })
+  })
+
+  it('gives no member stage for a script with no key stage', async () => {
+    expect(await sidecarOf({})).toStrictEqual({ props: ['image', 'prompt', 'target'] })
+  })
+})
+
 describe('runTask and the declared secrets', () => {
   it('gives a frozen context.secrets with only the declared names', async () => {
     let seen: { keys: string[]; frozen: boolean; value: unknown } | undefined
@@ -259,6 +282,7 @@ describe('runTask', () => {
         'ref',
         'secrets',
         'self',
+        'sidecar',
         'signal',
       ].sort(),
     )

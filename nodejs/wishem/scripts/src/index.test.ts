@@ -34,6 +34,7 @@ describe('the root entry', () => {
         'taskOptions',
         'taskWarnings',
         'wishCodeMark',
+        'PIPELINE_NOTES',
         'RESERVED_NOTES',
         'STAGE_FIELDS',
         'stage',

@@ -6,6 +6,7 @@ import type {
   ScriptContext,
   ScriptRefs,
   ScriptSelf,
+  StageSidecar,
   TaskResult,
 } from './types.js'
 
@@ -130,6 +131,10 @@ export interface TaskContext<
 > extends Omit<Lookups, 'bytes'> {
   readonly event: E
   readonly self: ScriptSelf
+  /**
+   * The sidecar of the script of the task: its prop names and its key `stage`. `runTask` sets it.
+   */
+  readonly sidecar?: { readonly props: readonly string[]; readonly stage?: StageSidecar }
   /**
    * The props of the target of the `component` prop `name`. No value when the field has no value.
    */

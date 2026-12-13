@@ -2,12 +2,24 @@ import type { ImageItem } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import { codeMark } from './stored-wish.js'
 import { png } from './png.js'
-import { RESERVED_NOTES, STAGE_FIELDS, stage, stageMark, type StageContext, type StageRequest } from './stage.js'
+import {
+  PIPELINE_NOTES,
+  RESERVED_NOTES,
+  STAGE_FIELDS,
+  stage,
+  stageMark,
+  type StageContext,
+  type StageRequest,
+} from './stage.js'
 import { taskOptions } from './task.js'
-import type { PropValue } from './types.js'
+import type { PropValue, StageSidecar } from './types.js'
 
 type Make = Parameters<typeof stage>[0]
 type Props = Record<string, PropValue>
+interface Sidecar {
+  props: readonly string[]
+  stage?: StageSidecar
+}
 
 const item = (image: string, notes: ImageItem['notes'] = {}): ImageItem => ({ image, notes })
 const bytes = (...values: number[]) => new Uint8Array(values)
@@ -15,10 +27,11 @@ const bytes = (...values: number[]) => new Uint8Array(values)
 /**
  * A task context whose `put` gives the hash `h<byte><byte>…` of the bytes.
  */
-const fakeContext = (values: Record<string, string | number | boolean> = {}) => {
+const fakeContext = (values: Record<string, string | number | boolean> = {}, sidecar?: Sidecar) => {
   const puts: [number[], string][] = []
   const lookup = (name: string) => () => name
   const context = {
+    sidecar,
     event: { type: 'run', values },
     self: { component: 'c_1', entity: 'e_1', componentType: 'ct_1' },
     entity: lookup('entity'),
@@ -45,8 +58,21 @@ const fakeContext = (values: Record<string, string | number | boolean> = {}) => 
   return { context, puts, progressed }
 }
 
-const start = async (make: Make, props: Props, values?: Record<string, string | number | boolean>) => {
-  const fake = fakeContext(values)
+/**
+ * The sidecar of a script whose props are the keys of `props`.
+ */
+const sidecarOf = (props: Props, stageKey: Partial<StageSidecar> = {}): Sidecar => ({
+  props: Object.keys(props),
+  stage: { run: 'automatic', ...stageKey },
+})
+
+const start = async (
+  make: Make,
+  props: Props,
+  values?: Record<string, string | number | boolean>,
+  sidecar: Sidecar = sidecarOf(props),
+) => {
+  const fake = fakeContext(values, sidecar)
   const run = stage(make).run as unknown as (props: Props, context: unknown) => Promise<Record<string, unknown>>
   return { ...fake, result: await run(props, fake.context) }
 }
@@ -96,6 +122,10 @@ describe('stageMark', () => {
 })
 
 describe('the standard fields and the reserved notes', () => {
+  it('gives the reserved notes that make cannot give', () => {
+    expect(PIPELINE_NOTES).toEqual(['run', 'number', 'picked', 'dropped', 'name', 'asset', 'source'])
+  })
+
   it('gives the names', () => {
     expect(STAGE_FIELDS).toEqual(['name', 'input', 'output', 'runs', 'run', 'made', 'taken', 'problem', 'spent'])
     expect(RESERVED_NOTES).toEqual([
@@ -123,6 +153,13 @@ describe('stage', () => {
 
   it('gives the time limit of the options to the task', () => {
     expect(taskOptions(stage(() => ({ pictures: [] }), { timeLimit: 600 }).run)).toEqual({ timeLimit: 600 })
+  })
+
+  it('gives a label to each picture of runs and none to a picture of the input', async () => {
+    const held = item('a', { run: 1, number: 2 })
+    const request = await requestOf({ name: 'Flip 2', input: [held], runs: [held], run: 1 })
+    expect(request?.runs).toStrictEqual([{ image: 'a', label: 'Flip 2 1.2', notes: held.notes }])
+    expect(request?.input).toStrictEqual([{ image: 'a', notes: held.notes }])
   })
 
   it('gives make the input, the settings, the values, the runs, and the number of the run', async () => {
@@ -233,11 +270,24 @@ describe('the result of a run', () => {
     expect(result.runs).toEqual([held, next])
   })
 
-  it('keeps one item in runs for a hash that make gives two times', async () => {
-    const { result } = await start(() => ({ pictures: [{ image: bytes(1) }, { image: bytes(1) }] }), {})
-    const one = item('h1', { run: 1, number: 1 })
-    expect(result.runs).toEqual([one])
-    expect(result.output).toEqual([one, one])
+  it('keeps one item in runs and in output for a hash that make gives two times', async () => {
+    const { result } = await start(
+      () => ({ pictures: [{ image: bytes(1) }, { image: bytes(2) }, { image: bytes(1) }] }),
+      {},
+    )
+    const items = [item('h1', { run: 1, number: 1 }), item('h2', { run: 1, number: 2 })]
+    expect(result.runs).toEqual(items)
+    expect(result.output).toEqual(items)
+  })
+
+  it('keeps one item in output for a picture of the old output that a run adds again', async () => {
+    const held = item('h1', { run: 1, number: 1 })
+    const { result } = await start(
+      () => ({ pictures: [{ image: bytes(1) }] }),
+      { output: [held], runs: [held], run: 1 },
+      { add: true },
+    )
+    expect(result.output).toEqual([held])
   })
 
   it('takes the hash of a picture of the input or of the runs', async () => {
@@ -357,10 +407,32 @@ describe('a dropped picture', () => {
     expect(result.output).toEqual([])
   })
 
-  it('fails for a hash that is not a picture of the input', async () => {
-    await expect(
-      start(() => ({ pictures: [], dropped: [{ image: 'r', reason: 'x' }] }), { input, runs: [item('r')] }),
-    ).rejects.toThrow('The picture r is not a picture of this stage.')
+  it('fails for a hash that is not a picture of the input, with no put', async () => {
+    const props = { input, runs: [item('r')] }
+    const fake = fakeContext({}, sidecarOf(props))
+    const run = stage(() => ({ pictures: [{ image: bytes(1) }], dropped: [{ image: 'r', reason: 'x' }] }))
+      .run as unknown as (props: Props, context: unknown) => Promise<unknown>
+
+    await expect(run(props, fake.context)).rejects.toThrow('The picture r is not a picture of this stage.')
+    expect(fake.puts).toEqual([])
+  })
+
+  it('loses the note dropped when it passes in a later run, and keeps its label', async () => {
+    const held = item('a', { run: 1, number: 7, dropped: 'too small' })
+    const { result } = await start(() => ({ pictures: [{ image: 'a' }] }), { input, runs: [held], run: 1 })
+    const passed = item('a', { run: 1, number: 7 })
+    expect(result.output).toStrictEqual([passed])
+    expect(result.runs).toStrictEqual([passed])
+  })
+
+  it('leaves the old output of a run that adds', async () => {
+    const [a, b] = input
+    const { result } = await start(
+      () => ({ pictures: [], dropped }),
+      { input, output: [a, b], runs: [a, b], run: 1 },
+      { add: true },
+    )
+    expect(result.output).toEqual([a])
   })
 })
 
@@ -377,8 +449,8 @@ describe('the outcomes of make', () => {
     expect(result.problem).toBe(problem)
   })
 
-  it.each(RESERVED_NOTES)('fails for the reserved note %s, with no put', async (name) => {
-    const fake = fakeContext()
+  it.each(PIPELINE_NOTES)('fails for the reserved note %s, with no put', async (name) => {
+    const fake = fakeContext({}, sidecarOf({}))
     const run = stage(() => ({
       pictures: [{ image: bytes(1) }, { image: bytes(2), notes: { [name]: 1 } }],
     })).run as unknown as (props: Props, context: unknown) => Promise<unknown>
@@ -387,11 +459,124 @@ describe('the outcomes of make', () => {
     expect(fake.puts).toEqual([])
   })
 
+  it('gives a new item the notes with a fixed meaning', async () => {
+    const notes = { prompt: 'a red ship', price: 0.08, references: 'hull', from: 'Generate 1.1' }
+    const { result } = await start(() => ({ pictures: [{ image: bytes(1), notes }] }), {})
+    expect(result.output).toEqual([item('h1', { ...notes, run: 1, number: 1 })])
+  })
+
   it('fails with the error of make', async () => {
     await expect(
       start(() => {
         throw new Error('The file is not a PNG.')
       }, {}),
     ).rejects.toThrow('The file is not a PNG.')
+  })
+})
+
+describe('the sidecar of the script', () => {
+  it.each([
+    ['no sidecar', undefined],
+    ['a sidecar with no key stage', { props: ['input'] }],
+  ])('fails for %s, and writes nothing', async (_label, sidecar) => {
+    const fake = fakeContext({}, sidecar)
+    let calls = 0
+    const run = stage(() => {
+      calls += 1
+      return { pictures: [{ image: bytes(1) }] }
+    }).run as unknown as (props: Props, context: unknown) => Promise<unknown>
+
+    await expect(run({}, fake.context)).rejects.toThrow('The script has no key stage in its sidecar.')
+    expect(calls).toBe(0)
+    expect(fake.puts).toEqual([])
+  })
+
+  it('writes the mark of the prop names of the sidecar, with no standard field and no name of state', async () => {
+    const props = { name: 'Result', input: [item('a')], output: [item('b')], amount: 2, pushed: 'now' }
+    const { result } = await start(() => ({ pictures: [] }), props, undefined, {
+      props: ['name', 'input', 'output', 'amount', 'pushed', 'unset'],
+      stage: { run: 'automatic', state: ['pushed'] },
+    })
+    expect(result.made).toBe(`${codeMark('[["amount",2],["unset",null]]')}/${codeMark('["a"]')}`)
+  })
+})
+
+describe('a stage with each', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((image) => item(image))
+  const passed = ['a', 'b'].map((image, index) => item(image, { run: 1, number: index + 1 }))
+  const next = ['c', 'd'].map((image, index) => item(image, { run: 2, number: index + 1 }))
+  const before = (input: ImageItem[], settings: Props = { amount: 2 }): Props => ({
+    name: 'Filter',
+    amount: 2,
+    input,
+    taken: [a, b],
+    output: passed,
+    runs: passed,
+    run: 1,
+    made: stageMark({ ...settings, input: [a, b] }),
+  })
+
+  const filter = async (props: Props, each = true, values: Record<string, string | number | boolean> = {}) => {
+    let request: StageRequest<object> | undefined
+    const { result } = await start(
+      (seen) => {
+        request = seen
+        return { pictures: seen.input.map(({ image }) => ({ image })) }
+      },
+      props,
+      values,
+      sidecarOf(props, { each }),
+    )
+    return { result, given: request?.input.map((picture) => picture.image), add: request?.add }
+  }
+
+  it('gives make only the new pictures, and adds to the output', async () => {
+    const { result, given, add } = await filter(before([a, b, c, d]))
+    expect(given).toEqual(['c', 'd'])
+    expect(add).toBe(true)
+    expect(result.output).toEqual([...passed, ...next])
+    expect(result.runs).toEqual([...passed, ...next])
+    expect(result.taken).toEqual([a, b, c, d])
+    expect(result.made).toBe(stageMark({ amount: 2, input: [a, b, c, d] }))
+  })
+
+  it('gives make no picture and keeps the output when the input holds no new picture', async () => {
+    const { result, given } = await filter(before([b, a]))
+    expect(given).toEqual([])
+    expect(result.output).toEqual(passed)
+  })
+
+  it('gives make the full input and replaces the output after a changed setting', async () => {
+    const { result, given, add } = await filter(before([a, b, c, d], { amount: 1 }))
+    expect(given).toEqual(['a', 'b', 'c', 'd'])
+    expect(add).toBe(false)
+    expect(result.output).toEqual([...passed, ...next])
+    expect(result.output).toHaveLength(4)
+  })
+
+  it('gives make the full input and replaces the output when a picture of taken left the input', async () => {
+    const { result, given, add } = await filter(before([a, c]))
+    expect(given).toEqual(['a', 'c'])
+    expect(add).toBe(false)
+    expect(result.output).toEqual([passed[0], item('c', { run: 2, number: 1 })])
+  })
+
+  it('gives make the full input on the first run', async () => {
+    const { given, add } = await filter({ name: 'Filter', input: [a, b] })
+    expect(given).toEqual(['a', 'b'])
+    expect(add).toBe(false)
+  })
+
+  it('gives make the full input of a stage with no each that grows', async () => {
+    const { given, add } = await filter(before([a, b, c, d]), false)
+    expect(given).toEqual(['a', 'b', 'c', 'd'])
+    expect(add).toBe(false)
+  })
+
+  it('adds for the value add, with the full input after a changed setting', async () => {
+    const { result, given, add } = await filter(before([c, d], { amount: 1 }), true, { add: true })
+    expect(given).toEqual(['c', 'd'])
+    expect(add).toBe(true)
+    expect(result.output).toEqual([...passed, ...next])
   })
 })
