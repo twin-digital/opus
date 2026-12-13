@@ -106,7 +106,7 @@ The `runAsNode` fuse stays on (the spike). On Windows, the job object of Electro
 4. Report `done` with `build/<project>-windows.zip`, or `failed` with `relativeLines(lines, root)` of `BuildError` or `ExportError` (also `relativeLines(lines, temp)`), or `wishem: <message>`.
 5. `finally`: `rm(temp, { recursive: true, force: true })`.
 
-`start.ts` adds `createExportState()` to the subsystems and attaches the runner when `project` is set, next to the build runner, and closes it before the construct.
+`start.ts` adds `createExportState()` to the subsystems and attaches the runner when `project` is set, next to the build runner, and closes it before the construct. It gives its option `build` to both runners, so the option `--hold-build` of the e2e server also holds the build of an export.
 
 ### D9: The download route
 
@@ -346,7 +346,7 @@ flowchart TB
   pp -->|Starts| cp
 ```
 
-New: "Electron releases", "Electron release cache", "Game window process", and the seven relationships. The package dependency view gets `windows-export` and the arrows `command -> windows-export`, `workbench-app -> windows-export`, `windows-export -> hub`.
+New: "Electron releases", "Electron release cache", "Game window process", and the seven relationships. The package dependency view gets `windows-export` and the arrows `command -> windows-export`, `workbench-app -> windows-export`, `windows-export -> hub`. `@thrashplay/wishem` (`workbench-archive`) depends on `windows-export`; the view leaves that package out, so it gets no arrow.
 
 ## Failure Modes
 
@@ -404,13 +404,14 @@ Cache-Control: no-store
 
 ## Package Impact
 
-| Package                                | Published     | Bump  | Why                                                                 |
-| -------------------------------------- | ------------- | ----- | ------------------------------------------------------------------- |
-| `@thrashplay/wishem-windows-export`    | private (new) | minor | The export, the game window, the part `export`, the fake release    |
-| `@thrashplay/wishem-product-build`     | private       | minor | The fault text with `log`                                           |
-| `@thrashplay/wishem-command`           | private       | minor | `wishem export`                                                     |
-| `@thrashplay/wishem-workbench-app`     | private       | minor | The runner, the route, the app bar, the specimens                   |
-| `@thrashplay/wishem-workbench-archive` | private       | patch | Holds `windows-export` (dependent of `command` and `workbench-app`) |
+| Package                                | Published     | Bump  | Why                                                              |
+| -------------------------------------- | ------------- | ----- | ---------------------------------------------------------------- |
+| `@thrashplay/wishem-windows-export`    | private (new) | minor | The export, the game window, the part `export`, the fake release |
+| `@thrashplay/wishem-product-build`     | private       | minor | The fault text with `log`                                        |
+| `@thrashplay/wishem-command`           | private       | minor | `wishem export`                                                  |
+| `@thrashplay/wishem-workbench-app`     | private       | minor | The runner, the route, the app bar, the specimens                |
+| `@thrashplay/wishem-workbench-archive` | private       | patch | Depends on `windows-export`, and the archive holds it            |
+| `@thrashplay/wishem-docs-check`        | private       | patch | Depends on `windows-export` for development                      |
 
 No published package changes. No breaking change.
 
@@ -469,7 +470,7 @@ The results below are the results after the change. Steps 4 to 6 need Windows; t
 1. `wishem workbench --port 5199 --hub-port 5198` in `my-game`. Press `Run`. Open `Project`, select `Export to Windows`. The bar shows `Exporting` with `Building the game`, then `Writing the zip`. `Export to Windows` is disabled. The stage still runs.
 2. The line shows `Exported: build/my-game-windows.zip`. Select `Download`: the browser saves `my-game-windows.zip`. `build/my-game` does not change.
 3. Add `product/scripts/broken.ts` with `throw new Error('broken at load')`, export again: the alert `The export failed.` with `product/scripts/...` lines and no absolute path.
-4. `pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-build --grep export` passes.
+4. `pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=project-export` passes.
 
 ### Step 4 (person, Windows): the game
 
@@ -484,12 +485,13 @@ The results below are the results after the change. Steps 4 to 6 need Windows; t
 
 ### Step 6 (person, Windows): a fault
 
-Export a product whose script throws at the event `time/advance`. Start the game, press `Start`. The page shows `The game stopped because a script failed. See the log: C:\Users\<you>\AppData\Roaming\my-game\logs\game.log`, and the file holds the fault line.
+Export a product whose script calls `readFileSync('C:\\Windows\\win.ini')` at the event `time/advance`. Start the game, press `Start`. The page shows `The game stopped because a script failed. See the log: C:\Users\<you>\AppData\Roaming\my-game\logs\game.log`, and the file holds the fault line with `ERR_ACCESS_DENIED`.
 
 ## Risks / Trade-offs
 
 - [The `.exe` has no signature; SmartScreen warns] → The guide says it (AC9). A certificate is a decision of the owner.
 - [Electron 45 has Node.js 24: no `--allow-net`, so the network of a script is not limited by flags] → The same as `node run.mjs` on Node.js 24, which `product-build` supports. Move to Electron 46 when it is stable (a new pin and SHA-256).
+- [The open bugs #1697 and #1698 (one fault): a product script can read and write a database file outside its permissions with `node:sqlite`] → This change does not correct them. The exported game runs the same processes, so treat it as open to the same fault: "A read outside the build" holds for `node:fs`, not for `node:sqlite`. The bugs report a test on Node.js 26.13.1; no test ran on the Node.js 24.23.0 of Electron.
 - [`runAsNode` stays on: a local program can use the game `.exe` as Node.js] → Accepted by the spike; the player runs the exe as their own user.
 - [The zip is about 158 MB, and the first export downloads about 159 MB] → The step text `Getting Electron` shows the cause. No trim of locales.
 - [The `.exe` in memory for `resedit`: about 190 MB] → One step, one file; the workbench process has room. A heap failure gives `failed` with the message.
