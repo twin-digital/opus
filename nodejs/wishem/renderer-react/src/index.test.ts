@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as root from './index.js'
 
 describe('the root entry', () => {
-  it('exports the renderer, the table of views, the warnings, the sidecar, the names of props, the input map, the player input, and the stub of the tools', () => {
+  it('exports the renderer, the drawn entities, the table of views, the warnings, the sidecar, the names of props, the input map, the player input, and the stub of the tools', () => {
     expect(Object.keys(root).sort()).toEqual([
       'DEFAULT_DEAD_ZONE',
       'GAMEPAD_BUTTONS',
@@ -22,6 +22,7 @@ describe('the root entry', () => {
       'collectInputMaps',
       'collectViews',
       'describeWarning',
+      'drawnEntities',
       'fieldName',
       'guardViews',
       'holdWarnings',

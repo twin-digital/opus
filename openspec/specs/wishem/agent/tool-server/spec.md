@@ -23,7 +23,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `editScript`, `editView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, and `readGame` have the annotation `readOnlyHint` `true`
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `editScript`, `editView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` have the annotation `readOnlyHint` `true`
 
 #### Scenario: A client of a 2025 revision
 
@@ -119,7 +119,7 @@ Each call of a change tool SHALL send at most one input to the hub. When the hub
 
 ### Requirement: Each tool names the workbench or the product as its target
 
-Each tool other than `guide` SHALL have the required argument `target`, with the value `workbench` or `product`. The target `workbench` SHALL be the store `store` of the workbench construct. The target `product` SHALL be the store `product`. When no product is mounted, a call with the target `product` SHALL give an error result and SHALL send no input.
+Each tool other than `guide`, `listProjectFiles`, and `readProjectFile` SHALL have the required argument `target`, with the value `workbench` or `product`. The target `workbench` SHALL be the store `store` of the workbench construct. The target `product` SHALL be the store `product`. When no product is mounted, a call with the target `product` SHALL give an error result and SHALL send no input.
 
 #### Scenario: The workbench
 
