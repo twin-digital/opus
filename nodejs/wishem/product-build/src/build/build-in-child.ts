@@ -1,4 +1,5 @@
 import { fork } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { BuildChildAnswer } from './build-child.js'
 import { BuildError } from './build-error.js'
@@ -28,6 +29,11 @@ const withoutConditions = (execArgv: readonly string[]) =>
 export const buildProductInChild = (options: BuildProductOptions): Promise<ProductBuild> => {
   if (options.log !== undefined || options.exportPack !== undefined) {
     return Promise.reject(new Error('buildProductInChild takes no function option (log, exportPack)'))
+  }
+  if (!existsSync(CHILD_FILE)) {
+    return Promise.reject(
+      new Error(`wishem: the build process file is missing: ${CHILD_FILE}. Build @thrashplay/wishem-product-build.`),
+    )
   }
   return new Promise<ProductBuild>((resolve, reject) => {
     const child = fork(CHILD_FILE, [], {

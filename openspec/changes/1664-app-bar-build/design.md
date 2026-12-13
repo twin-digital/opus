@@ -10,7 +10,7 @@ The launcher (`workbench-archive/src/launcher/workbench.ts`) gives the paths of 
 
 ## Goals / Non-Goals
 
-**Goals:** the project name in the app bar; a menu `Project` with `Build`; a build in the workbench process that writes the same files as `wishem build`; the running mark, one build at a time, and the result; the running product stays; the keys of a menu button; specimens and tests.
+**Goals:** the project name in the app bar; a menu `Project` with `Build`; a build from the workbench, in a child process, that writes the same files as `wishem build`; the running mark, one build at a time, and the result; the running product stays; the keys of a menu button; specimens and tests.
 
 **Non-goals:** the settings of a build; a release; a control that opens a different project; the `Guide` item (#1921); a build control in a project view that replaces `AppBar`.
 
@@ -270,15 +270,16 @@ The option chosen: the name and the menu button in the bar, the result line unde
 | `@thrashplay/wishem-workbench-app`     | private   | minor | The build runner, `--project`, the app bar, the style guide. |
 | `@thrashplay/wishem-workbench-archive` | private   | patch | The launcher gives the project root.                         |
 
-The gate runner adds the dependents at patch as `~/.claude/rules/changesets.md` says. Task 2 adds the dependency `workbench-app` → `product-build`. No container and no store is new.
+The gate runner adds the dependents at patch as `~/.claude/rules/changesets.md` says. Task 2 adds the dependency `workbench-app` → `product-build`. The build child process is a new container. No store is new.
 
 Task 2 updates the architecture document `nodejs/wishem/docs/architecture/README.md`:
 
-- Row "Workbench process": "With --project, it writes the product build of the project with buildProduct (Vite, in its own process) and starts the construct process of a build with --check for the load check".
+- Row "Workbench process": "With --project, it starts the build child process with buildProductInChild".
+- Row "Build child process": it runs buildProduct (Vite), writes build/<project> and the archive, and starts the construct process of the build with --check for the load check.
 - Row "Product build": "The folder that `wishem build` or a build from the workbench page writes".
 - Row "Page": the page imports `@thrashplay/wishem-product-build` (subpath `part`).
 
-Task 2 puts the same text in the containers description of `render.mjs`, and adds an edge workbench process → product build (writes) and an edge workbench process → construct process of a build (load check, child process, IPC). Then it runs `node nodejs/wishem/docs/architecture/render.mjs`; `render.mjs --check` passes.
+Task 2 puts the same text in the containers description of `render.mjs`, and adds the box of the build child process with an edge workbench process → build child process (starts, child process, IPC), an edge build child process → product build (writes), and an edge build child process → construct process of a build (load check, child process). Then it runs `node nodejs/wishem/docs/architecture/render.mjs`; `render.mjs --check` passes.
 
 ## Rules of the tests
 

@@ -217,7 +217,7 @@ export const UI_MAP = [
   {
     package: APP,
     name: 'project-build',
-    sources: [`${APP_FIXTURES}/project-build/`],
+    sources: [`${APP_FIXTURES}/project-build/`, `${W}/product-build/`, `${W}/command/`],
     specs: ['tests/project-build.guide.spec.ts'],
   },
   { package: APP, name: 'stage-restart', sources: [SAMPLE], specs: ['tests/stage-restart.guide.spec.ts'] },

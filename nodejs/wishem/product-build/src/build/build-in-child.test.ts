@@ -1,15 +1,21 @@
 // @vitest-environment node
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildProductInChild } from './build-in-child.js'
 import { BuildError } from './build-error.js'
 import { buildProduct } from './build-product.js'
 import type { BuildProductOptions } from './build-product.js'
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, existsSync: vi.fn(actual.existsSync) }
+})
 
 const SAMPLE = resolve(import.meta.dirname, '..', '..', '..', 'sample-product')
 // Measured: a build takes under 1 s, a build in a child process under 3 s. The limit is at least 3 times that.
@@ -121,6 +127,18 @@ describe('buildProductInChild', () => {
       expect(await files(join(root, 'cwd-deep'))).toEqual(await files(join(root, 'cwd-near')))
     },
     3 * BUILD_MS,
+  )
+
+  it(
+    'rejects with the path when the build process file is missing',
+    async () => {
+      vi.mocked(existsSync).mockReturnValueOnce(false)
+
+      await expect(buildProductInChild(options('no-child'))).rejects.toThrow(
+        /the build process file is missing: .*build-child\.js\. Build @thrashplay\/wishem-product-build\./,
+      )
+    },
+    BUILD_MS,
   )
 
   it('rejects an option that is a function', async () => {

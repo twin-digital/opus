@@ -39,7 +39,7 @@ The part SHALL apply `build/report` only from the source `build-runner`, and onl
 
 ### Requirement: The build runner builds the product of the project
 
-When the state becomes `running`, the build runner SHALL run the build of `wishem build` in the workbench process, for the product model, the product scripts, and the React views of the project, with the project name as the name. At the end it SHALL report `done` with the folder relative to the project root, or `failed` with the lines of the failure. The build SHALL NOT stop or restart a running construct.
+When the state becomes `running`, the build runner SHALL run the build of `wishem build` in a child Node.js process that the workbench process starts with `NODE_ENV=production`, for the product model, the product scripts, and the React views of the project, with the project name as the name. At the end it SHALL report `done` with the folder relative to the project root, or `failed` with the lines of the failure. The build SHALL NOT stop or restart a running construct.
 
 #### Scenario: A build that passes
 
