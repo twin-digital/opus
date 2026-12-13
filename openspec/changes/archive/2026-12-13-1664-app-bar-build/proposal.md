@@ -12,7 +12,7 @@ The review #1613 (finding F16) found that the app bar of the workbench holds onl
 ## What Changes
 
 - The workbench of a project gets the model part `build`: the project name and the state of the build (`idle`, `running`, `done`, `failed`). The input `build/start` starts a build. The part refuses a start while a build runs, so one build runs at a time.
-- A build runner in the workbench process runs `buildProduct` of `product-build` for the product of the project. It writes `<root>/build/<project name>` and `<root>/build/<project name>.tar.gz` with `replace`. It reports the folder, or the failure lines with each path of the project root made relative. The running product stays.
+- A build runner in the workbench process runs `buildProduct` of `product-build` in a child Node.js process for the product of the project. It writes `<root>/build/<project name>` and `<root>/build/<project name>.tar.gz` with `replace`. It reports the folder, or the failure lines with each path of the project root made relative. The running product stays.
 - The workbench start gets the option `project` (`--project <folder>`). `wishem workbench` gives the project root. With no project, the workbench has no part `build` and no build control.
 - `ui` gets `MenuButton`: a button that opens a menu below it, with the keys of a menu button.
 - The `AppBar` component shows the project name and a menu `Project` with the item `Build`, a running mark, and the result of the build. The view `AppBar` reads the part `build` and sends `build/start`.
@@ -39,6 +39,7 @@ The `Guide` item is in the follow-up issue #1921, because #1672 is open. This ch
 - #1761: not fixed; Task 2.6 builds `workbench-archive` before its lint.
 - #1850: not changed; Task 2.4 adds only `project.root` to the launcher options.
 - #1660: not changed; the fixture view of Task 2 uses no global style.
+- #2321: not changed; this change adds only the key `build` to the part list of `tests/project.guide.test.ts`.
 
 ## Capabilities
 
