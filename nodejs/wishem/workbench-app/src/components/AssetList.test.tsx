@@ -801,4 +801,149 @@ describe('AssetList', () => {
       expect(form()).toBeNull()
     })
   })
+  describe('the row menu', () => {
+    const saved: ChangeOutcome = { saved: true }
+    const menu = () => document.querySelector<HTMLElement>('[role="menu"]')
+    const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const itemOf = (label: string) => menuItems().find((item) => item.textContent.startsWith(label)) as HTMLElement
+    const settle = async () => {
+      await act(async () => {
+        for (let frame = 0; frame < 6; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+      })
+    }
+    const focusOption = (index: number) => {
+      act(() => {
+        options()[index]?.focus()
+      })
+    }
+    const fire = (element: Element, event: Event) => {
+      let notPrevented = true
+      act(() => {
+        notPrevented = element.dispatchEvent(event)
+      })
+      return !notPrevented
+    }
+    const rightClick = (element: Element) =>
+      fire(
+        element,
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 5, clientY: 5 }),
+      )
+    const key = (element: Element, init: KeyboardEventInit) =>
+      fire(element, new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+    const press = (element: Element) => {
+      act(() => {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+    }
+    const actions = () => ({
+      onRename: vi.fn<NonNullable<AssetListProps['onRename']>>(() => Promise.resolve(saved)),
+      onRemove: vi.fn<NonNullable<AssetListProps['onRemove']>>(),
+      onReplace: vi.fn<NonNullable<AssetListProps['onReplace']>>(),
+    })
+
+    it.each([
+      ['a right click', (option: Element) => rightClick(option)],
+      ['Shift+F10', (option: Element) => key(option, { key: 'F10', shiftKey: true })],
+      ['the menu key', (option: Element) => key(option, { key: 'ContextMenu' })],
+    ])('opens Asset actions with %s on an option', async (_name, open) => {
+      draw({ ...actions(), canReplace: () => true })
+      focusOption(0)
+      expect(open(options()[0] as Element)).toBe(true)
+      await settle()
+      expect(menu()?.getAttribute('aria-label')).toBe('Asset actions')
+      expect(menuItems().map((item) => item.textContent)).toEqual(['RenameF2', 'Replace image', 'RemoveDelete'])
+      expect(menuItems().map((item) => item.getAttribute('aria-keyshortcuts'))).toEqual(['F2', null, 'Delete'])
+    })
+
+    it.each([
+      ['Rename', 'onRename'],
+      ['Replace image', 'onReplace'],
+      ['Remove', 'onRemove'],
+    ] as const)('calls the action of %s with the focus back on the option', async (label, name) => {
+      const given = actions()
+      const focusAt = vi.fn()
+      given[name].mockImplementation(() => {
+        focusAt(document.activeElement)
+        return Promise.resolve(saved)
+      })
+      draw({ ...given, canReplace: () => true })
+      focusOption(1)
+      rightClick(options()[1])
+      await settle()
+      press(itemOf(label))
+      await settle()
+      if (name === 'onRename') {
+        // The form takes the focus after the item: it opens over the row of the option.
+        expect(container.querySelector('[data-asset-name-form]')).not.toBeNull()
+        expect(document.activeElement).toBe(container.querySelector('[data-asset-name-form] input'))
+      } else {
+        expect(given[name]).toHaveBeenCalledExactlyOnceWith(second.id)
+        expect(focusAt).toHaveBeenCalledExactlyOnceWith(options()[1])
+      }
+    })
+
+    it('disables Replace image when canReplace gives false for the asset', async () => {
+      const given = actions()
+      draw({ ...given, canReplace: (id) => id !== first.id })
+      rightClick(options()[0])
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(true)
+      press(itemOf('Replace image'))
+      await settle()
+      expect(given.onReplace).not.toHaveBeenCalled()
+    })
+
+    it('disables Replace image with no onReplace', async () => {
+      draw({ onRename: actions().onRename, canReplace: () => true })
+      rightClick(options()[0])
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(true)
+    })
+
+    it('does not open with no onRename and no onRemove, and leaves the event to the browser', async () => {
+      draw({ onReplace: vi.fn(), canReplace: () => true })
+      focusOption(0)
+      expect(rightClick(options()[0] as Element)).toBe(false)
+      expect(key(options()[0] as Element, { key: 'F10', shiftKey: true })).toBe(false)
+      await settle()
+      expect(menu()).toBeNull()
+    })
+
+    it('opens with only onRemove', async () => {
+      draw({ onRemove: vi.fn() })
+      rightClick(options()[0])
+      await settle()
+      expect(menu()).not.toBeNull()
+    })
+
+    it('holds the menu open below the option for menuOpen', async () => {
+      draw({ ...actions(), canReplace: () => true, menuOpen: second.id })
+      await settle()
+      expect(menu()).not.toBeNull()
+    })
+
+    it('keeps the arrow keys of the listbox while the menu is closed', () => {
+      draw({ ...actions() })
+      focusOption(0)
+      key(options()[0], { key: 'ArrowDown' })
+      expect(document.activeElement).toBe(options()[1])
+      key(options()[1], { key: 'ArrowUp' })
+      expect(document.activeElement).toBe(options()[0])
+      expect(menu()).toBeNull()
+    })
+
+    it('still opens the name form on F2 and calls onRemove on Delete', () => {
+      const given = actions()
+      draw({ ...given })
+      focusOption(0)
+      key(options()[0], { key: 'Delete' })
+      expect(given.onRemove).toHaveBeenCalledExactlyOnceWith(first.id)
+      key(options()[0], { key: 'F2' })
+      expect(container.querySelector('[data-asset-name-form]')).not.toBeNull()
+    })
+  })
 })

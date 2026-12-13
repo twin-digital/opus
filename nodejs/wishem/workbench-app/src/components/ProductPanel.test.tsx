@@ -2347,6 +2347,123 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('the row menu of an asset', () => {
+    const IMAGE = 'ct_image'
+    const PIC = 'fld_pic'
+    const HERO = 'a_5f0e1d2c-0001'
+    const BARE = 'a_6a0e1d2c-0002'
+    const MOON = 'a_7b0e1d2c-0003'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const assetModel: Model = {
+      definitions: [
+        { id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      entities: [],
+      assets: [
+        { id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] },
+        { id: BARE, enabled: true, components: [] },
+        { id: MOON, enabled: true, components: [comp(MOON, IMAGE, { [PIC]: HASH })] },
+      ],
+    }
+    const ok = () => Promise.resolve({ saved: true as const })
+    const drawM = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: assetModel,
+        scope: [{ store: 'product', model: assetModel }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        onChange: ok,
+        ...props,
+      })
+    }
+    const optionOf = (id: string) => container.querySelector<HTMLElement>(`[data-asset-option="${id}"]`) as HTMLElement
+    const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const itemOf = (label: string) => menuItems().find((item) => item.textContent.startsWith(label)) as HTMLElement
+    const settle = async () => {
+      await act(async () => {
+        for (let frame = 0; frame < 6; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+      })
+    }
+    const rightClick = (element: Element) => {
+      act(() => {
+        element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
+      })
+    }
+    const chooseItem = (label: string) => {
+      act(() => {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          itemOf(label).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+    }
+    const nameInput = () => container.querySelector<HTMLInputElement>('[data-asset-name-form] input')
+
+    it('opens the name form of the asset and puts the focus in its input for Rename', async () => {
+      drawM()
+      act(() => {
+        optionOf(MOON).focus()
+      })
+      rightClick(optionOf(MOON))
+      await settle()
+      chooseItem('Rename')
+      await settle()
+      expect(nameInput()).not.toBeNull()
+      expect(document.activeElement).toBe(nameInput())
+    })
+
+    it('enables Replace image for an asset with an image field when onReplaceImage is set', async () => {
+      drawM({ onReplaceImage: ok })
+      rightClick(optionOf(MOON))
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(false)
+    })
+
+    it('disables Replace image for an asset with no image field', async () => {
+      drawM({ onReplaceImage: ok })
+      rightClick(optionOf(BARE))
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(true)
+    })
+
+    it('disables Replace image when the panel shows Workbench (tools)', async () => {
+      drawM({ source: 'workbench' })
+      expect(container.textContent).toContain('Workbench (tools)')
+      rightClick(optionOf(HERO))
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(true)
+    })
+
+    it('selects the asset and opens the picker of its header for Replace image', async () => {
+      const onSelectAsset = vi.fn()
+      drawM({ onReplaceImage: ok, onSelectAsset, selectedAsset: HERO })
+      const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+      rightClick(optionOf(MOON))
+      await settle()
+      chooseItem('Replace image')
+      await settle()
+      expect(onSelectAsset).toHaveBeenCalledWith(MOON)
+      // The parent holds the selection: draw it as the parent does.
+      drawM({ onReplaceImage: ok, onSelectAsset, selectedAsset: MOON })
+      await settle()
+      expect(click).toHaveBeenCalledTimes(1)
+      expect((click.mock.contexts[0] as HTMLInputElement).hasAttribute('data-replace-picker')).toBe(true)
+      click.mockRestore()
+    })
+
+    it('opens the picker at once when the asset is already selected', async () => {
+      drawM({ onReplaceImage: ok, selectedAsset: MOON })
+      const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+      rightClick(optionOf(MOON))
+      await settle()
+      chooseItem('Replace image')
+      await settle()
+      expect(click).toHaveBeenCalledTimes(1)
+      click.mockRestore()
+    })
+  })
+
   describe('the entity filter', () => {
     const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
     const type = (text: string) => {

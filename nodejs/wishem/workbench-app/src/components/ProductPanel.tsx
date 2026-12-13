@@ -267,6 +267,16 @@ export const ProductPanel = ({
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
   const hash = asset && assetImageHash(asset, model.definitions)
   const imageField = asset && assetImageField(asset, model.definitions)
+  const picker = useRef<(() => void) | undefined>(undefined)
+  const [pickFor, setPickFor] = useState<Id | undefined>(undefined)
+
+  // The menu item Replace image selects the asset first. The picker opens when the header of the asset is drawn.
+  useLayoutEffect(() => {
+    if (pickFor !== undefined && pickFor === asset?.id) {
+      setPickFor(undefined)
+      picker.current?.()
+    }
+  }, [pickFor, asset?.id])
 
   const store = scope[0]?.store ?? 'product'
   const ownerId = owner?.id
@@ -514,6 +524,17 @@ export const ProductPanel = ({
                 return name === undefined ? [] : [[candidate.id, name]]
               }),
             )}
+            onReplace={
+              onReplaceImage &&
+              ((id) => {
+                onSelectAsset?.(id)
+                setPickFor(id)
+              })
+            }
+            canReplace={(id) => {
+              const candidate = model.assets.find((one) => one.id === id)
+              return candidate !== undefined && assetImageField(candidate, model.definitions) !== undefined
+            }}
             onRename={
               onChange &&
               ((id, name) =>
@@ -539,6 +560,7 @@ export const ProductPanel = ({
             entry: assetEntry,
             uses: assetUses(model).get(asset.id) ?? 0,
             onReplace: onReplaceImage && imageField && ((file) => onReplaceImage(asset.id, file)),
+            pickerRef: picker,
             accept: imageField && IMPORT_TYPES.filter((type) => acceptsMediaType(imageField.accept, type)),
           }
         }

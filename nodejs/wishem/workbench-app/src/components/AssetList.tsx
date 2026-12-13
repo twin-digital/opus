@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Badge, Thumbnail, ZeroState } from '@thrashplay/wishem-ui'
+import { Badge, Menu, Thumbnail, ZeroState } from '@thrashplay/wishem-ui'
 import type { Id } from '@thrashplay/wishem-core'
 import type { AssetItem } from './assets.js'
 import { ListFilter } from './ListFilter.js'
@@ -48,6 +48,18 @@ export interface AssetListProps {
    * The asset whose name form is open at first, for the style guide and the tests.
    */
   renaming?: Id
+  /**
+   * Called with the ID of the asset that the menu item `Replace image` acts on. With no function, the item is disabled.
+   */
+  onReplace?: (id: Id) => void
+  /**
+   * Tells whether `Replace image` works for the asset. With no function, the item is enabled when `onReplace` is set.
+   */
+  canReplace?: (id: Id) => boolean
+  /**
+   * The asset whose row menu is held open, for the style guide and the tests.
+   */
+  menuOpen?: Id
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
@@ -71,6 +83,9 @@ export const AssetList = ({
   onRename,
   names,
   renaming,
+  onReplace,
+  canReplace,
+  menuOpen,
 }: AssetListProps) => {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -151,7 +166,26 @@ export const AssetList = ({
       (node) => node.dataset.assetOption === target,
     )
 
+  const menuItemsOf = (target: Id) => [
+    { id: 'rename', label: 'Rename', shortcut: 'F2', disabled: !onRename },
+    { id: 'replace', label: 'Replace image', disabled: !onReplace || canReplace?.(target) === false },
+    { id: 'remove', label: 'Remove', shortcut: 'Delete', disabled: !onRemove },
+  ]
+
+  const onMenuSelect = (target: Id, action: string) => {
+    if (action === 'rename') {
+      setEditing(target)
+    } else if (action === 'replace') {
+      onReplace?.(target)
+    } else if (action === 'remove') {
+      onRemove?.(target)
+    }
+  }
+
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (event.defaultPrevented) {
+      return
+    }
     const from = (event.target as HTMLElement).closest<HTMLElement>('[data-asset-option]')?.dataset.assetOption
     const at = shown.findIndex((item) => item.id === from)
     if (at < 0) {
@@ -243,57 +277,71 @@ export const AssetList = ({
               onKeyDown={onKeyDown}
             >
               {shown.map((item) => (
-                <li
+                <Menu
                   key={item.id}
-                  role='option'
-                  aria-selected={item.id === selected}
-                  data-asset-option={item.id}
-                  tabIndex={item.id === stop ? 0 : -1}
-                  className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}`}
-                  onFocus={() => {
-                    optionFocus.current = item.id
-                    setActive(item.id)
+                  label='Asset actions'
+                  items={menuItemsOf(item.id)}
+                  disabled={!onRename && !onRemove}
+                  open={menuOpen === item.id}
+                  onSelect={(action) => {
+                    onMenuSelect(item.id, action)
                   }}
-                  onBlur={(event) => {
-                    // A removed option gives no real blur.
-                    if (event.relatedTarget !== null || event.currentTarget.isConnected) {
-                      optionFocus.current = undefined
-                    }
-                  }}
-                  onClick={() => {
-                    onSelect?.(item.id)
-                    optionOf(item.id)?.focus()
-                  }}
-                  onDoubleClick={
-                    onRename &&
-                    (() => {
-                      setEditing(item.id)
-                    })
-                  }
                 >
-                  <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />
-                  <div
-                    data-asset-text
-                    aria-hidden={item.id === editing ? true : undefined}
-                    className='grid min-w-0 flex-1 content-start gap-0.5'
-                  >
-                    <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                      <span
-                        data-asset-label
-                        className={`text-ui break-words ${item.id === selected ? 'text-accent-text' : 'text-fg'}`}
+                  {(target) => (
+                    <li
+                      {...target}
+                      role='option'
+                      aria-selected={item.id === selected}
+                      data-asset-option={item.id}
+                      tabIndex={item.id === stop ? 0 : -1}
+                      className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}`}
+                      onKeyDown={target.onKeyDown}
+                      onFocus={() => {
+                        optionFocus.current = item.id
+                        setActive(item.id)
+                      }}
+                      onBlur={(event) => {
+                        // A removed option gives no real blur.
+                        if (event.relatedTarget !== null || event.currentTarget.isConnected) {
+                          optionFocus.current = undefined
+                        }
+                      }}
+                      onClick={() => {
+                        onSelect?.(item.id)
+                        optionOf(item.id)?.focus()
+                      }}
+                      onDoubleClick={
+                        onRename &&
+                        (() => {
+                          setEditing(item.id)
+                        })
+                      }
+                    >
+                      <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />
+                      <div
+                        data-asset-text
+                        aria-hidden={item.id === editing ? true : undefined}
+                        className='grid min-w-0 flex-1 content-start gap-0.5'
                       >
-                        {item.label}
-                      </span>
-                      {!item.enabled && <Badge>Disabled</Badge>}
-                    </span>
-                    <span data-asset-id className={label}>
-                      {item.shortId}
-                    </span>
-                    <span data-asset-uses className={label}>
-                      {item.uses === 1 ? '1 use' : `${item.uses} uses`}
-                    </span>
-                  </div>
-                </li>
+                        <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                          <span
+                            data-asset-label
+                            className={`text-ui break-words ${item.id === selected ? 'text-accent-text' : 'text-fg'}`}
+                          >
+                            {item.label}
+                          </span>
+                          {!item.enabled && <Badge>Disabled</Badge>}
+                        </span>
+                        <span data-asset-id className={label}>
+                          {item.shortId}
+                        </span>
+                        <span data-asset-uses className={label}>
+                          {item.uses === 1 ? '1 use' : `${item.uses} uses`}
+                        </span>
+                      </div>
+                    </li>
+                  )}
+                </Menu>
               ))}
             </ul>
           }

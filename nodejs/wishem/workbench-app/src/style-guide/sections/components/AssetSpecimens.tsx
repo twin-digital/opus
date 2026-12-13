@@ -198,6 +198,34 @@ export const AssetSpecimens = () => (
         />
       </div>
     </Specimen>
+    <Specimen label='Asset list, row menu'>
+      <div className='h-40 w-72' data-testid='asset-list-menu'>
+        <AssetList
+          items={specimenItems}
+          bytesUrl={specimenBytesUrl}
+          selected={specimenItems[0]?.id}
+          onRename={keep}
+          onRemove={noop}
+          onReplace={noop}
+          canReplace={() => true}
+          menuOpen={specimenItems[0]?.id}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, row menu, Replace image disabled'>
+      <div className='h-40 w-72' data-testid='asset-list-menu-disabled'>
+        <AssetList
+          items={specimenItems}
+          bytesUrl={specimenBytesUrl}
+          selected={specimenItems[0]?.id}
+          onRename={keep}
+          onRemove={noop}
+          onReplace={noop}
+          canReplace={() => false}
+          menuOpen={specimenItems[0]?.id}
+        />
+      </div>
+    </Specimen>
     <Specimen label='Asset name form, sending'>
       <div className='w-72' data-testid='asset-name-form-sending'>
         <AssetNameForm text='Image' onSave={keep} onClose={noop} initial={{ text: 'Hero', phase: 'sending' }} />

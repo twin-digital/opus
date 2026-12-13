@@ -69,3 +69,21 @@ describe('the specimens of Replace image', () => {
     )
   })
 })
+
+describe('the specimens of the row menu of an asset', () => {
+  const view = useRender()
+  const specimen = (name: string) =>
+    Array.from(view.container.querySelectorAll<HTMLElement>('section[aria-label]')).find(
+      (section) => section.getAttribute('aria-label') === name,
+    ) as HTMLElement
+  const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+
+  it('holds the menu open with Replace image enabled, and then disabled', () => {
+    view.draw(<AssetSpecimens />)
+    expect(specimen('Asset list, row menu')).not.toBeUndefined()
+    expect(specimen('Asset list, row menu, Replace image disabled')).not.toBeUndefined()
+    const replace = menuItems().filter((item) => item.textContent.startsWith('Replace image'))
+    expect(replace.map((item) => item.hasAttribute('data-disabled'))).toEqual([false, true])
+    expect(document.querySelectorAll('[role="menu"][aria-label="Asset actions"]')).toHaveLength(2)
+  })
+})

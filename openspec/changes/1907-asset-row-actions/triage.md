@@ -7,3 +7,6 @@ T3-M1 | M | no test of asset-list and image-list names after rename | deferred |
 T4-M1 | M | open() clears alert and clicks picker during upload | deferred | follow-up: logged in minor log
 T4-M2 | M | pick() test waits with setTimeout 0 | deferred | follow-up: logged in minor log
 T4-M3 | M | no test of the no image field branch in ProductTool | deferred | follow-up: logged in minor log
+T5-M1 | M | changeset text has a double comma | deferred | follow-up: logged in minor log
+T5-M2 | M | pickFor stays set if the asset is never selected | deferred | follow-up: logged in minor log
+T5-M3 | M | no failing run shown for the new specimen test | deferred | follow-up: logged in minor log
