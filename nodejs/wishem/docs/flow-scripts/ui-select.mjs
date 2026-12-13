@@ -234,7 +234,7 @@ export const UI_MAP = [
   {
     package: APP,
     name: 'tool-tabs',
-    sources: [SAMPLE, `${APP_FIXTURES}/tool-tabs/`],
+    sources: [SAMPLE, REACT, `${APP_FIXTURES}/tool-tabs/`],
     specs: ['tests/tabs.guide.spec.ts'],
   },
   {
