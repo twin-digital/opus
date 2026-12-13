@@ -18,6 +18,7 @@ import type {
   ImageCall,
   PackageView,
   PlayTestOptions,
+  ProjectFolder,
   Target,
   TargetFolders,
 } from './tools/types.js'
@@ -56,6 +57,10 @@ export interface ToolServerOptions {
    * The packages of the project. Default: none.
    */
   packages?: PackageView
+  /**
+   * The project folder of an installed workbench. Default: none, and the project file tools give an error.
+   */
+  project?: ProjectFolder
   /**
    * The launcher of the play-tests. Default: none, and `playTest` gives an error.
    */
@@ -138,6 +143,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         codeParts,
         guideFolder,
         ...(options.packages === undefined ? {} : { packages: options.packages }),
+        ...(options.project === undefined ? {} : { project: options.project }),
         packagesPart: PACKAGES_ID,
         ...(playTests === undefined ? {} : { playTest: playTests }),
         ...(options.game === undefined ? {} : { game: options.game }),

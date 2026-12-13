@@ -33,7 +33,9 @@ import {
   runPlayTestsSchema,
   putImageSchema,
   querySchema,
+  listProjectFilesSchema,
   readGameSchema,
+  readProjectFileSchema,
   replySchema,
   readScriptSchema,
   readViewSchema,
@@ -60,6 +62,7 @@ import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests
 import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
+import { listProjectFiles, readProjectFile } from './tools/project-files.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import { timedChecker } from './check/timed.js'
@@ -346,6 +349,22 @@ const TOOLS = [
       'Reads the game that the designer plays now, and changes nothing. Gives the time, the values of the components of read, the held fault or null, and waiting: each script that waits for a missing field. Gives an error when the game does not run.',
     schema: readGameSchema,
     run: readGame,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'listProjectFiles',
+    description:
+      'Lists the files and folders of the project folder, or of one folder of it, at each depth, with the size of each file. Leaves out the files that can hold a secret, the files that git ignores, and each link out of the project. Gives at most 1000 entries. Changes nothing.',
+    schema: listProjectFilesSchema,
+    run: listProjectFiles,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'readProjectFile',
+    description:
+      'Reads the current text of one text file of the project folder, from the disk. Gives an error for a file that can hold a secret, that git ignores, that is a link out of the project, that is not UTF-8 text, or that has more than 262144 bytes. Changes nothing.',
+    schema: readProjectFileSchema,
+    run: readProjectFile,
     readOnly: true,
   }),
   defineTool({

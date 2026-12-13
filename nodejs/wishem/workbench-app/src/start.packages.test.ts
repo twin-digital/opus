@@ -262,6 +262,20 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     expect((options.packages as { view: unknown }).view).toBe(packages.view)
   })
 
+  it('gives the project folder and the secret file to the tool server', async () => {
+    const secrets = join(project, 'keys', 'store.json')
+    vi.stubEnv('WISHEM_SECRETS_FILE', secrets)
+    await run(fakePackages({ ok: true }))
+    const options = agentModule.startToolServer.mock.calls[0]?.[0] as { project?: unknown }
+    expect(options.project).toEqual({ root: project, hidden: [secrets] })
+  })
+
+  it('gives no project folder to the tool server for a workbench with no packages', async () => {
+    await run()
+    const options = agentModule.startToolServer.mock.calls[0]?.[0] as object
+    expect(options).not.toHaveProperty('project')
+  })
+
   it('gives the test limits of a call and of a request to the tool server and the agent subsystem', async () => {
     vi.stubEnv('WISHEM_TEST_CALL_LIMIT_MS', '3000')
     vi.stubEnv('WISHEM_TEST_APPROVAL_LIMIT_MS', '7000')

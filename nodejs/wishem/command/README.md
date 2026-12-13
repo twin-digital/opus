@@ -41,7 +41,7 @@ A `component` value that names no component, or a component that does not meet t
 
 A model folder can hold these folders and files for its bytes:
 
-- `assets/` holds one asset file for each hash of a `bytes` value of an asset, with a name that a person can read, for example `assets/image-5f0e1d2c.png`. A person can edit an asset file. The command sends the new bytes as a new version. The command also sends the new bytes of a file that a person saved while the command did not run.
+- `assets/` holds one asset file for each `bytes` value of an asset, with a name that a person can read, for example `assets/image-5f0e1d2c.png`. A person can edit an asset file. The command sends the new bytes as a new version. The command also sends the new bytes of a file that a person saved while the command did not run.
 - `asset-files.json` ties each asset file to the asset, the component, and the field of its values. Git holds it.
 - `bytes/` holds one byte file, `<hash><extension>`, for each item image and for each `bytes` value of an entity, and the file `.gitattributes` with the line `* -text`. The command writes and removes the byte files. Git holds them. Commit `bytes/` after one start of a project that has no `bytes/`.
 - `.wishem/blobs/<hash>` is a cache. It holds the bytes of each hash, also of earlier versions. `.wishem/replaced/` is no cache: it holds the files that a rewind of the workbench replaced. A person who removes `.wishem/` removes these files. The `.gitignore` of a project of `wishem new` has the line `.wishem/`.

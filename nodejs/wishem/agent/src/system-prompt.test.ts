@@ -68,10 +68,24 @@ describe('the system prompt', () => {
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
     expect(prompt).toContain(
-      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, and `readGame` needs the argument `target`.',
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
     expect(line('runPlayTests')).toContain('notRun')
+  })
+
+  it('gives the two project file tools and the rule to read a named file', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('listProjectFiles')).toContain('the files of the project folder')
+    expect(line('listProjectFiles')).toContain('It changes nothing')
+    expect(line('readProjectFile')).toContain('one text file of the project folder')
+    expect(line('readProjectFile')).toContain('It changes nothing')
+    expect(prompt.indexOf('- `listProjectFiles`')).toBeGreaterThan(prompt.indexOf('- `readGame`'))
+    expect(prompt.indexOf('- `readProjectFile`')).toBeLessThan(prompt.indexOf('- `reply`'))
+    expect(prompt).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file.',
+    )
   })
 
   it('names each tool of the tool server in backticks', async () => {

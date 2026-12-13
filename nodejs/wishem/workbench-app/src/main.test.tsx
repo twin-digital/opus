@@ -99,6 +99,19 @@ describe('workbench page', () => {
     expect(document.querySelector('main')?.textContent).toContain('Nothing to show yet.')
   })
 
+  it('gives the app bar no tool tab, because its type has a built-in view', async () => {
+    await import('./main.js')
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+    FakeWebSocket.instances[0]?.welcome(baseModel)
+    await vi.waitFor(() => {
+      expect(document.querySelector('header h1')?.textContent).toBe('Wishem.')
+    })
+    const tabs = document.querySelectorAll('[role="tablist"][aria-label="Workbench"] [role="tab"]')
+    expect(Array.from(tabs, (tab) => tab.textContent)).toEqual(['Game', 'Packages', 'Settings'])
+  })
+
   it('draws the new title after a second welcome message on a new link', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     await import('./main.js')
@@ -681,7 +694,9 @@ describe('workbench page with a product view that throws', () => {
     await vi.waitFor(() => {
       expect(document.querySelector('[role="status"].sr-only')?.textContent).toBe('The view Note.tsx cannot be drawn.')
     })
-    expect(document.querySelector('[role="tabpanel"]')?.textContent).toContain('No problems.')
+    const dockTab = document.querySelector('[role="tablist"][aria-label="Dock"] [role="tab"]')
+    const panel = document.querySelector(`[role="tabpanel"][aria-labelledby="${dockTab?.id ?? ''}"]`)
+    expect(panel?.textContent).toContain('No problems.')
   })
 
   it('reloads the page for a changed path in loadFailed, and for no other path', async () => {

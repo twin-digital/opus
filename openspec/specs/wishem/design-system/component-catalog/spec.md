@@ -2199,3 +2199,91 @@ The components section SHALL show the edit controls of the component type panel 
 
 - **WHEN** a person looks at the specimens
 - **THEN** `Add field` uses the maker role, `Remove` of the check "Component type panel, remove field check" uses the danger variant, and "Component type panel, remove type refused" is a danger callout
+
+### Requirement: The pixel view
+
+The pixel view SHALL show the label `Pixel view`, the size text, and the column and row numbers as mono labels in `fg-muted`. The grid SHALL be on `ground` with a border in `line`, and the lines between the pixels SHALL be in `control-border`. The image SHALL be decorative for a screen reader, and the browser SHALL NOT start a drag of it.
+
+#### Scenario: The grid of a 2 by 2 image
+
+- **WHEN** the pixel view gets an image of 2 by 2 pixels and a grid area of 400 pixels
+- **THEN** it shows a grid of 64 by 64 pixels with no smoothing, one line between the columns and one between the rows in `control-border`, and the numbers `0` and `1` above and at the start
+
+#### Scenario: The name for a screen reader
+
+- **WHEN** a screen reader reads the pixel view of an image of 48 by 48 pixels
+- **THEN** it reads `Pixel view` and `48 × 48 px`, and it reads no text for the image
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the pixel view of an image of 48 by 48 pixels is shown in a viewport 390 pixels wide
+- **THEN** the grid and its numbers are in the width of the viewport, and no part needs a horizontal scroll
+
+### Requirement: The states of the pixel view look
+
+The states of the pixel view SHALL be loading, shown, no image, not shown, size unknown, and too large. Loading SHALL show the grid box at its size with no visible image. Each other state with no grid SHALL show its text as UI text in `fg-muted`, below the label row.
+
+#### Scenario: The text of a state
+
+- **WHEN** the pixel view gets no hash
+- **THEN** it shows the label row `Pixel view` and the UI text `no image` in `fg-muted`, and no grid box
+
+### Requirement: The style guide shows the pixel view
+
+The components section SHALL show, in light mode and in dark mode, the specimens "Pixel view" (48 by 48 pixels), "Pixel view, two pixels", "Pixel view, large image", "Pixel view, no image", "Pixel view, not shown", "Pixel view, size unknown", and "Pixel view, narrow" (a column of at most 358 pixels), with images of `data:` URLs. The screenshot and accessibility tests of the section SHALL cover them, at the full width and at 390 pixels.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** it shows each specimen, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+
+#### Scenario: The numbers of the 48 by 48 specimen
+
+- **WHEN** a person looks at "Pixel view, narrow"
+- **THEN** the first column number is `0`, the last column number is `47`, and the specimen needs no horizontal scroll
+
+### Requirement: The tabs fill their container
+
+With the fill mode, the tabs component SHALL take the height of its container. The tab list SHALL keep its height, and the panel of the selected tab SHALL take the rest of the height and SHALL scroll by itself in both directions. Each panel SHALL stay mounted, as with kept panels.
+
+#### Scenario: A tall panel
+
+- **WHEN** the specimen "Tabs, fill" is 320 pixels high, and its selected panel is 900 pixels high
+- **THEN** the tab list shows at the top, the panel scrolls, and the specimen stays 320 pixels high
+
+### Requirement: The menu More of the tabs
+
+With a label for the menu, the tabs that do not fit in the width of the tab list SHALL go into a menu button with that label at the end of the tab list, from the last tab back. A tab that the caller marks to keep, and the selected tab, SHALL stay in the tab list. The menu SHALL list the other tabs in their order, with the look of the menu (see "The menu"). A choice SHALL select that tab, put it in the tab list, and move the focus to it. When every tab fits, the button SHALL NOT show.
+
+#### Scenario: The states of More
+
+- **WHEN** a person opens the components section
+- **THEN** it shows, in light mode and in dark mode, the specimens "Tabs, more", "Tabs, more open", and "Tabs, more with the selected tab from the menu"
+
+#### Scenario: A choice in the menu
+
+- **WHEN** the specimen "Tabs, more" has the tabs `Game`, `One` to `Six`, and `Settings` (kept) in 360 pixels, and a person clicks `More` and then `Six`
+- **THEN** `Six` is selected and is in the tab list, `Settings` stays in the tab list, and the menu lists the tabs that do not fit
+
+### Requirement: The look of the button More
+
+The button of the menu More SHALL have the look of a tab that is not selected (`text-ui` in `fg-muted`, in `fg` under the pointer), a down arrow after its label, the focus ring of a button, and `aria-haspopup` `menu` with `aria-expanded`.
+
+#### Scenario: The button for a screen reader
+
+- **WHEN** a screen reader reads the button of the specimen "Tabs, more" with the menu closed
+- **THEN** it reads the name `More`, the role `button`, a popup of the type `menu`, and `aria-expanded` false
+
+### Requirement: The menu More with a keyboard and a screen reader
+
+The button of the menu SHALL be in the focus order after the selected tab. Enter, Space, and ArrowDown SHALL open the menu with the highlight on its first item. ArrowDown and ArrowUp SHALL move the highlight, Enter SHALL choose, and Escape SHALL close the menu and give the focus back to the button. Left, Right, Home, and End in the tab list SHALL move only among the tabs in the tab list.
+
+#### Scenario: Escape
+
+- **WHEN** the menu of the specimen "Tabs, more" is open, and a person presses Escape
+- **THEN** the menu closes, the focus is on the button, and the selected tab does not change
+
+#### Scenario: Axe
+
+- **WHEN** the axe check runs on the components section with the specimens of the menu More
+- **THEN** it finds no violation

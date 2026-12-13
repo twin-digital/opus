@@ -47,6 +47,10 @@ export interface RendererProps {
    * The source of the time and of the frames. With no value, `browserFrames`.
    */
   frames?: FrameSource
+  /**
+   * Draws only these top-level entities. With no value, each top-level entity.
+   */
+  entities?: readonly Id[]
 }
 
 interface ViewHostProps {
@@ -74,6 +78,16 @@ interface ViewHostProps {
   blends: Readonly<Record<string, Blend>>
   motion: MotionStore
 }
+
+interface WrittenWarnings {
+  last: string
+  byViews: WeakMap<ViewTable, string>
+}
+
+/**
+ * The warnings that the renderers of each port saw last: of all tables of views, and of each table.
+ */
+const writtenWarnings = new WeakMap<PortReader, WrittenWarnings>()
 
 const noFrames = (): (() => void) => () => undefined
 const noTime = (): number => 0
@@ -160,12 +174,14 @@ const blendsOf = (props: PropMap, component: Id, all: ReadonlyMap<string, Blend>
  * The wrappers of a top-level entity with an enabled `Position` component are in one box at `x`, `y` px (`data-wishem-position`).
  * An entity with no view has no box.
  * A held entity is drawn only in the picture of its holder, as the prop of a `reference` field.
+ * With `entities`, only the entities of the list are drawn at the top level, in the order of the part `store`.
  * A disabled entity, a disabled component, and a disabled held entity are drawn nowhere. A holder holds its entities whether or not it is enabled.
  * The renderer sends an input only when a view calls its tools, and only through `input`.
+ * The renderers of one port write a set of warnings to the console one time.
  * A smooth number value moves between two ticks: a view gets the blended value at each frame of `frames`.
  * It attaches no subsystem and closes no port.
  */
-export const Renderer = ({ port, views, input, frames = browserFrames }: RendererProps) => {
+export const Renderer = ({ port, views, input, frames = browserFrames, entities: only }: RendererProps) => {
   const subscribe = useCallback((listener: () => void) => port.subscribe(listener), [port])
   // A new `views` starts a new motion store.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,14 +201,19 @@ export const Renderer = ({ port, views, input, frames = browserFrames }: Rendere
   const lastWarned = useRef('')
   useEffect(() => {
     const text = warnings.join('\n')
-    if (text === lastWarned.current) {
-      return
-    }
+    const shared = writtenWarnings.get(port) ?? { last: '', byViews: new WeakMap<ViewTable, string>() }
+    writtenWarnings.set(port, shared)
+    const isWritten = text === lastWarned.current || text === shared.last || text === shared.byViews.get(views)
+    // Each renderer records its set, also when it writes nothing.
     lastWarned.current = text
-    warnings.forEach((line) => {
-      console.warn(line)
-    })
-  }, [warnings])
+    shared.last = text
+    shared.byViews.set(views, text)
+    if (!isWritten) {
+      warnings.forEach((line) => {
+        console.warn(line)
+      })
+    }
+  }, [port, views, warnings])
 
   if (!model || !holds) {
     return null
@@ -270,7 +291,7 @@ export const Renderer = ({ port, views, input, frames = browserFrames }: Rendere
   return (
     <>
       {model.entities
-        .filter(({ id }) => !holds.held.has(id))
+        .filter(({ id }) => !holds.held.has(id) && (only?.includes(id) ?? true))
         .flatMap((entity) => {
           const nodes = draw(entity, [])
           const position = nodes.length > 0 ? positionOf(entity, model.definitions) : undefined
