@@ -32,7 +32,7 @@ const result = (name, value) => {
 // Each process that runs a file of the app folder.
 const appProcesses = () => {
   if (windows) {
-    const script = `Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '${appFolder}\\*' } | ForEach-Object { "$($_.ProcessId)|$($_.CommandLine)" }`
+    const script = `Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '${appFolder}\\*' } | ForEach-Object { "$($_.ProcessId)|$($_.CommandLine -replace '\\r?\\n', ' ')" }`
     return execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' })
       .split(/\r?\n/)
       .filter(Boolean)

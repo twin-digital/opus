@@ -101,6 +101,10 @@ jobs:
             "RESULT signature $major : $((Get-AuthenticodeSignature $exe).Status)"
           }
           [System.Environment]::OSVersion.VersionString
+      - name: The environment of a child of plain Node.js that gets only SystemRoot
+        shell: powershell
+        run: |
+          node -e "const r = require('node:child_process').spawnSync(process.execPath, ['-p', 'Object.keys(process.env).join()'], { env: { SystemRoot: process.env.SystemRoot }, encoding: 'utf8' }); console.log('RESULT plain node', process.version, r.stdout.trim())"
       - name: Check on Windows
         shell: powershell
         run: |
