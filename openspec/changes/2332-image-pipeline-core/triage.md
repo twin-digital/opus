@@ -40,8 +40,11 @@ T5-M1 | M | add true on a result stage gives two pictures | deferred | follow-up
 T5-M2 | M | turbo test cache does not see the stages folder | deferred | follow-up in the minor log
 T5-M3 | M | built-in digests differ between load and digest read | deferred | follow-up in the minor log, no code compares them
 T5-M4 | M | spec scenario names a code part with Widget alone | deferred | follow-up in the minor log, code is right
-T6-C1 | C | undo of a pipeline wish refused by bytes/add | escalated | design choice, the lead rules
-T6-I1 | I | setStage of target moves a pipeline to another asset | escalated | stop for T6-C1, fix round after the ruling
-T6-I2 | I | two check-program tests fail from a wide png filter | escalated | stop for T6-C1, narrow the filter in the fix round
+T6-C1 | C | undo of a pipeline wish refused by bytes/add | escalated | ruling R24, fixed in commit 6056ab9d7, re-reviewed
+T6-I1 | I | setStage of target moves a pipeline to another asset | fixed | ruling R25, commit 6056ab9d7, re-reviewed
+T6-I2 | I | two check-program tests fail from a wide png filter | fixed | ruling R26, commit 6056ab9d7, re-reviewed
 T6-M1 | M | some new tool branches have no test | deferred | follow-up in the minor log
 T6-M2 | M | design example shows the label in type | deferred | follow-up in the minor log
+T6-I3 | I | delta specs still call target a setting of Result | fixed | text only fix, commit 0247c5b10
+T6-I4 | I | change bar undo picks the write of the reconciler | escalated | design choice, the lead rules before task 7
+T6-M3 | M | refusal requirement still names the asset bytes | deferred | follow-up in the minor log

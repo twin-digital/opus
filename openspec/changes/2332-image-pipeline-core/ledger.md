@@ -72,3 +72,7 @@ The scan found no conflict.
 - Open for the fix round after the ruling: T6-I1 (refuse the setting `target` in `setStage`), T6-I2 (narrow the filter `includes('png')` in `check-program.test.ts`; a fault of Task 1), and the two skipped tests.
 - For Task 7: give `stageTypes` to `startToolServer` (a new option of Task 6).
 - Next: the ruling, the fix round of Task 6 with its re-review, then Task 7.
+- Sublead 6: rulings R24 to R26 applied, fix 6056ab9d7 (`.superpowers/T6-fix-report.txt`). Re-review: 0 Critical, 2 Important (T6-I3, T6-I4), 1 Minor (`.superpowers/T6-rereview-review.txt`). T6-I3 text fix 0247c5b10, no re-review (text only). Task 6 is complete but for T6-I4.
+- STOP before task 7 (design choice, lead rules), T6-I4: with the reconciler attached, `lastStep` (`agent/src/changes/last-step.ts`) gives the write of the reconciler as the last change that no wish made. The undo of the change bar removes only that write, and the reconciler makes it again. Task 7 attaches the reconciler.
+- For Task 7 also: give `stageTypes` to `startToolServer`, and add the pipeline tools to `nodejs/wishem/CLAUDE.md`.
+- Next: the ruling for T6-I4, then Task 7.
