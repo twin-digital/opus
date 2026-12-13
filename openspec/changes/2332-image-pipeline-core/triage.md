@@ -33,3 +33,8 @@ T4-M5 | M | a stage type that is not loaded is skipped | deferred | follow-up in
 T4-M6 | M | a first picture after R5 is overwritten with magenta | deferred | follow-up in the minor log
 T4-M7 | M | two conditions of R2 and R7 have no test | deferred | follow-up in the minor log
 T4-M8 | M | one new test has no failing run | deferred | follow-up in the minor log
+T5-I1 | I | a clashing project script breaks tasks while running | fixed | commit 80a1b4a65, re-reviewed
+T5-I2 | I | installed workbench cannot load .ts stages in node_modules | escalated | design D7 does not cover it, rule before task 7
+T5-I3 | I | set digest and codeDigests differ with built-in scripts | escalated | design choice, undo and replay break at task 7
+T5-M1 | M | add true on a result stage gives two pictures | deferred | follow-up in the minor log
+T5-M2 | M | turbo test cache does not see the stages folder | deferred | follow-up in the minor log

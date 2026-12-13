@@ -54,3 +54,12 @@ The scan found no conflict.
 
 - Implementer: 284bb483c, report `.superpowers/T4-report.md`. Task review: 0 Critical, 1 Important, 8 Minor (`.superpowers/T4-review.txt`). Fix of T4-I1: b8d8ea291, re-review 0 Critical, 1 new Important (T4-I2), 0 Minor (`.superpowers/T4-rereview-review.txt`). Task 4 is built.
 - STOP before task 6 (design choice, lead rules), T4-I2: the inputs of the reconciler count as later changes, so a plain undo of a wish is refused (`agent/src/runner/undo.ts`), against the spec `wishem/agent/tool-server`. The review recommends that the undo does not count the inputs of the reconciler, in Task 6 or Task 7, with a test. Task 5 does not depend on it.
+
+## Task 5
+
+- Implementer: 21d59e89a, report `.superpowers/T5-report.md`. Task review: 0 Critical, 2 Important, 2 Minor (`.superpowers/T5-review.txt`). Fix of T5-I1: 80a1b4a65, re-review 0 Critical, 1 new Important (T5-I3), 0 Minor (`.superpowers/T5-rereview-review.txt`). Task 5 is built.
+- STOP before task 6 and task 7 (design choices, lead rules):
+  - T4-I2 (above): the undo of a wish and the inputs of the reconciler.
+  - T5-I2: Node.js does not load a `.ts` file under `node_modules`, so an installed workbench cannot start with `stagesFolder`. Design D7 needs an amendment for step 7.1 or 7.2.
+  - T5-I3: with `builtInScripts`, the set digest holds the built-in scripts and `codeDigests` does not. The undo of code by a rewind and the replay of a record stop working when task 7 passes the option. Compare the two in one kind, with a test (a fix of task 5, or a step of task 7).
+- Next: the rulings, then tasks 6 and 7.
