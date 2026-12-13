@@ -981,6 +981,24 @@ describe('runStage', () => {
   )
 
   it(
+    'A failed run: ends the wait while a different stage works',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      h.holding.add(FLIP)
+      values(await addStage(h.context, { asset, type: 'Flip' }))
+      values(await addStage(h.context, { asset, type: 'Paint' }))
+      h.failing.set(PAINT, 'The file is not a PNG.')
+      const result = values(await within(runStage(h.context, { asset, stage: 'Paint' }), WAIT))
+      const pipeline = result.pipeline as View
+      expect(pipeline.settled).toBe(false)
+      expect(stage(pipeline, 'Flip').status).toBe('working')
+      expect(stage(pipeline, 'Paint').status).toBe('failed')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'gives the pipeline after the time limit of the task and 30 seconds',
     async () => {
       const h = await start()
