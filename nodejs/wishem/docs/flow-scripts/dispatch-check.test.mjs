@@ -1307,3 +1307,61 @@ test('dispatch() with two faults gives both in the first line and exit code 2', 
   )
   assert.match(result.output, /\nusage: node dispatch-check\.mjs/)
 })
+
+// Issue #2331: the planning issue of a new milestone.
+const PLAN_REFUSAL = 'DISPATCH no: #50 has the label plan:milestone: only an opus planner or a Fable slot takes it'
+const planLabels = { labels: (issue) => (issue === '50' ? ['app:wishem', 'plan:milestone'] : []) }
+const planRun = (role, model, over = planLabels) =>
+  run(
+    [
+      ...base,
+      '--role',
+      role,
+      '--model',
+      model,
+      '--stability-running',
+      '1',
+      '--stability-ready',
+      '0',
+      '--issue-number',
+      '50',
+    ],
+    over,
+  )
+test('each work role with the model sonnet refuses an issue with the label plan:milestone', () => {
+  for (const role of ['plan-fix', 'sublead', 'implementer', 'fixer', 'finisher']) {
+    assert.equal(planRun(role, 'sonnet').output, PLAN_REFUSAL, role)
+  }
+  assert.equal(planRun('plan-fix', 'claude-sonnet-5-5').output, PLAN_REFUSAL)
+})
+test('an opus planner takes an issue with the label plan:milestone', () => {
+  assert.equal(planRun('planner', 'opus').output, 'DISPATCH yes')
+  assert.equal(planRun('planner', 'claude-opus-5-5').output, 'DISPATCH yes')
+})
+test('a Fable slot takes a planning issue that also has the label agent:fable', () => {
+  const both = { labels: () => ['plan:milestone', 'agent:fable'] }
+  const args = [
+    '--total',
+    '3',
+    '--role',
+    'fable-slot',
+    '--model',
+    'fable',
+    '--fable-running',
+    '0',
+    '--issue-number',
+    '50',
+  ]
+  assert.equal(run(args, both).output, 'DISPATCH yes')
+})
+test('a review role does not read the label plan:milestone', () => {
+  const args = ['--delegation', '--total', '1', '--role', 're-review', '--model', 'sonnet', '--issue-number', '50']
+  assert.equal(run(args, planLabels).output, 'DISPATCH yes')
+})
+test('refuses a sonnet work role when the saved labels have plan:milestone', () => {
+  const store = memoryStore({ 'labels-50': entry({ labels: ['plan:milestone'] }) })
+  assert.equal(
+    planRun('fixer', 'sonnet', { ...saved(store), labels: down }).output,
+    `${PLAN_REFUSAL} (saved labels of #50, 2h10m old)`,
+  )
+})

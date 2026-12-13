@@ -47,7 +47,7 @@ The folder [`flow`](flow/) holds the rules for events. Read the file for an even
 
 The work is orderly, and the owner can track it and review it. The work does not stop while the owner is away.
 
-- The lead agent designs and builds. It asks the owner only the questions that "When to ask the owner" permits.
+- The lead agent runs the design and the build through its agents. The agent of the planning issue designs a new milestone (see [The planning issue of a new milestone](#the-planning-issue-of-a-new-milestone)). The lead agent asks the owner only the questions that "When to ask the owner" permits.
 - The lead agent never waits for a review.
 - A task that is blocked does not stop the other tasks.
 
@@ -74,6 +74,15 @@ Set `GH_ORG=twin-digital` for each command. To add an issue to the project, run 
 - `[WSH] Later`: work that waits until a product needs it.
 
 The owner decided on 2026-11-28 that the lead agent creates and manages the milestones and their issues. The lead agent moves, splits, or creates issues and milestones with no question.
+
+#### The planning issue of a new milestone
+
+A new milestone is a milestone with no plan. A milestone that has plans keeps them.
+
+- Each new milestone gets one issue "Design and plan the milestone", with the label `plan:milestone`. The label marks the planning issue. The title does not.
+- One agent designs and plans the full milestone as one unit. It makes the other issues of the milestone, and it writes their specifications and plans.
+- With the label `agent:fable` on the planning issue, a Fable agent does this work. Without that label, an Opus agent does it. No Sonnet planner takes the issue. The lead agent does not design the milestone. `dispatch-check.mjs` reads the label and refuses each work role with the model sonnet.
+- Only the owner decides the label `agent:fable`, and the concierge sets it (see [concierge](flow/concierge.md#what-the-concierge-can-do)). The other issues of the milestone do not get the label.
 
 ## When a milestone is ready
 
@@ -130,7 +139,7 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 
 The owner decided these rules on 2026-11-29. The reasons and the dates are in [`flow/tokens.md`](flow/tokens.md).
 
-- Plan a change only when each change that it depends on is fully planned (its plan is reviewed and its fix round is done), or merged. For a dependency on one interface only, the lead agent decides whether the plan can start.
+- Plan a change only when each change that it depends on is fully planned (its plan is reviewed and its fix round is done), or merged. For a dependency on one interface only, the lead agent decides whether the plan can start. This rule does not apply in the planning issue of a new milestone: its agent plans all the changes of the milestone as one unit (see [The planning issue of a new milestone](#the-planning-issue-of-a-new-milestone)).
 - A planner and a reviser of a plan use opus. The review of a plan and the final review of a change use opus. The small text fix after a plan review uses sonnet. The owner decided on 2026-12-01 that a review of a change whose files are only tests (plus changesets) uses sonnet. A review of anything that belongs to the flow stays with opus: `docs/autonomous-flow.md`, `docs/flow/`, `docs/flow-scripts/` (its tests also), `docs/break-test-rules.md`, hooks, and briefs. The plan review and the final review of each other change stay with opus. The owner decided on 2026-12-07 that the review of a fix of a root cause of an issue of the milestone `[WSH] CI Stability` uses opus, also when the change has only test files.
 - **The model of each agent is a checked input.** A sublead, an implementer, a fixer, a task reviewer, a gate runner, and a finisher use sonnet. `dispatch-check.mjs --role <role> --model <model>` refuses a model that its table does not permit for the role. Another model needs an owner rule, and its date in `--owner-rule <YYYY-MM-DD>` (the line `Owner-rule: <YYYY-MM-DD>` of the brief).
 - **No opus for implementation.** The owner decided this on 2026-12-07. An opus agent writes no implementation code, also not for a task that is stuck.
@@ -161,7 +170,7 @@ Three more limits apply:
 
 ## When to ask the owner
 
-The lead agent makes each design decision. It records the decision and its reason in `design.md` of the OpenSpec change.
+The lead agent makes each design decision. It records the decision and its reason in `design.md` of the OpenSpec change. In the planning issue of a new milestone, its agent makes and records the design decisions.
 
 Ask the owner only when the three conditions are all true:
 
@@ -179,7 +188,7 @@ In each other case, decide. The lead agent can change the blueprint, and this in
 
 Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the repository gives the workflow. These rules replace parts of it:
 
-- The lead agent does the brainstorm alone. It does not ask the owner the questions of the brainstorm.
+- The agent that designs the change does the brainstorm alone. In a new milestone, this is the agent of the planning issue (see [The planning issue of a new milestone](#the-planning-issue-of-a-new-milestone)). It does not ask the owner the questions of the brainstorm.
 - A change gets no break-test. After the merge, `after-merge.mjs` adds the library packages that the change touched to the break-test issues of the milestone `[WSH] Break-tests` (see [`flow/break-tests.md`](flow/break-tests.md)).
 - The rules for the count of reviews and for what a reviewer checks are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md#reviews).
 - Run lint, the type check, and the tests only for the packages that the change touches. Example: `pnpm exec turbo run lint typecheck test --filter @thrashplay/wishem-core`. Put 1 or 2 packages in one lint run: a longer lint run is cut at 140 seconds.
@@ -191,7 +200,7 @@ Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the 
 - Use the REST API (`gh api repos/...`) for each read and write of GitHub that it can do. Do not poll with `gh pr checks`, `gh pr view`, or `gh issue view` (GraphQL). Use GraphQL only where REST cannot do the step (`gh project`, `gh pr ready`, and the one call that turns on the auto-merge of a pull request). Reason: GraphQL has one limit of 5000 points an hour for all agents, and the board writes need it.
 - To push, run `node nodejs/wishem/docs/flow-scripts/ship.mjs "<message>" [--all | <path>...] [--no-push] [--wip "<reason>"]` from the root of the worktree. It pushes only when `finish-check.mjs` prints no FAIL line, and it refuses `main` and a detached HEAD. Before the push it runs lint and the unit tests of the changed packages and of their dependents (`check-change.mjs run --lint-test`). It skips that run when a receipt of the same HEAD already verifies with lint and tests. It does not push when one fails: fix the fault and run `ship.mjs` again. Give the Bash call a timeout of 600000 ms: the run can last up to the `--max-minutes` of `check-change.mjs` (8 minutes), and the default timeout of 2 minutes stops it. A call that a timeout stops is resumed by the next call, but it wastes work. A push of files with no package and no flow script (documents, changesets) runs no test. For a work-in-progress push, add `--wip "<reason>"`: the script then runs no lint and no test, and adds the reason to `<state>/ship-wip.log`. Use `--wip` only when the next commit fixes the failure. Reason: 33 of 78 failed CI runs (42%) had a defect that a local check finds (#2184). A run of pull request checks that fails only on screenshots: look at the images of the differences at the first failure. When the visual change is intended, run `ci-baselines.mjs <run-id>`, look at each image, and commit the baselines at once. When it is not intended, correct the code. Do not push a second time to see if the failure goes away. After a failed CI run, run `ci-log.mjs --pr <number>` and read only its output.
 - A planner runs `pnpm exec prettier --write` on the folder of the change before its commit. The check `merge-checks` of a pull request fails for one file that is not in the format.
-- **A sublead runs the task loop.** The lead agent plans the change, reviews the plan, enters the worktree of the change, and starts one sonnet sublead. The sublead runs the tasks and ends after 4 tasks or at a stop. The lead agent keeps the owner messages, the rulings, the opus escalation, the break-tests, the gate before the final review, the final review, the merge, and the board of other work. The procedure is in [`flow/sublead.md`](flow/sublead.md).
+- **A sublead runs the task loop.** The lead agent plans the change, reviews the plan, enters the worktree of the change, and starts one sonnet sublead. In a new milestone, the agent of the planning issue plans the change. The sublead runs the tasks and ends after 4 tasks or at a stop. The lead agent keeps the owner messages, the rulings, the opus escalation, the break-tests, the gate before the final review, the final review, the merge, and the board of other work. The procedure is in [`flow/sublead.md`](flow/sublead.md).
 - **The gate before the final review.** When the tasks of a change are done, the lead agent starts one sonnet gate runner in the worktree of the change. It writes the changesets, checks the task boxes, does each step of "The test guide", runs `check-change.mjs run --ui` (the gate runs the UI specs of the selection, and `--ui-all` when the brief asks for it), and runs `review-gate.mjs <change> --receipt <receipt>`. The opus final review starts only after the output `GATE pass`. The owner decided this on 2026-12-07. The rules are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md#the-gate-before-the-final-review).
 - Merge the pull request with a squash merge when each check is green. Then remove the worktree. The script `land.mjs` does these steps. The status `Done` comes from `board-sync.mjs`, not from the merge.
 - **To merge a pull request that is ready**, run `land.mjs <number> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]` one time, in the background. It runs `merge-when-green.mjs`, then `after-merge.mjs` with the same arguments. Then it waits until the run of `main` ends. It prints one line: `LAND <number> merged; after-merge ok; run <id> green; log <path>` (exit code 0), or a line with `NOT merged`, `after-merge FAILED`, `run <id> FAILED: <jobs>; ci log <folder>`, `run <id> not finished`, or `run <id> watch failed: <error>` (exit code 1). The folder holds the log of each failed job, and the log of `land.mjs` holds their failure lines. A run that a newer run of `main` replaced or that a person cancelled gives `run <id> cancelled` (exit code 0). When `after-merge.mjs` fails and prints a run, `land.mjs` waits for the run of `main` before it prints the line, so the report of the failed step comes when the run ends: this is the design, one line for each merge. Read the log only after exit code 1. Do no step after the merge by hand unless the line names it as failed.
