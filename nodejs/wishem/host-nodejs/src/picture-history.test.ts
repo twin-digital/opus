@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -12,7 +13,7 @@ import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, rename: vi.fn(actual.rename) }
+  return { ...actual, mkdir: vi.fn(actual.mkdir), rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) }
 })
 
 const actualFs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
@@ -125,6 +126,8 @@ describe('attachPictureHistory', () => {
     send(inputs.setField({ component: cid(A1, CT_IMG), field: FLD_BYTES, value: hash }), time)
 
   beforeEach(async () => {
+    vi.mocked(mkdir).mockImplementation(actualFs.mkdir)
+    vi.mocked(writeFile).mockImplementation(actualFs.writeFile)
     vi.mocked(rename).mockReset()
     vi.mocked(rename).mockImplementation(actualFs.rename)
     lines = []
@@ -364,14 +367,49 @@ describe('attachPictureHistory', () => {
     })
 
     it('holds both changes after two changes in a short time', async () => {
-      await start(H1)
+      const attached = await start(H1)
+      const pending = new Set<Promise<unknown>>()
+      const tracked = <T>(call: Promise<T>) => {
+        pending.add(call)
+        const done = () => pending.delete(call)
+        void call.then(done, done)
+        return call
+      }
+      // Each write that can run now ends.
+      const settle = async () => {
+        do {
+          await Promise.allSettled(pending)
+          await new Promise((resolve) => setImmediate(resolve))
+        } while (pending.size > 0)
+      }
+      vi.mocked(mkdir).mockImplementation((...args) => tracked(actualFs.mkdir(...args)))
+      vi.mocked(writeFile).mockImplementation((...args) => tracked(actualFs.writeFile(...args)))
+      vi.mocked(rename).mockImplementation((...args) => tracked(actualFs.rename(...args)))
+      const held = Promise.withResolvers<undefined>()
+      const release = Promise.withResolvers<undefined>()
+      vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+        held.resolve(undefined)
+        await release.promise
+        await actualFs.rename(from, to)
+      })
+      const change = (hash: string) =>
+        client.submit(inputs.setField({ component: cid(A1, CT_IMG), field: FLD_BYTES, value: hash }))
       second = 1
-      const first = client.submit(inputs.setField({ component: cid(A1, CT_IMG), field: FLD_BYTES, value: H2 }))
-      const other = client.submit(inputs.setField({ component: cid(A1, CT_IMG), field: FLD_BYTES, value: H3 }))
-      await Promise.all([first, other])
-      await history?.idle()
+      let textAtIdle: Promise<string>
+      try {
+        await change(H2)
+        await held.promise
+        textAtIdle = attached.idle().then(() => readFileSync(inFolder(FILE), 'utf8'))
+        await change(H3)
+        await settle()
+      } finally {
+        release.resolve(undefined)
+      }
+      const text = await textAtIdle
+      await settle()
 
       expect((await fileValues())[KEY].map((entry) => entry.hash)).toEqual([H3, H2, H1])
+      expect(text).toBe(await fileText())
       expect(await hidden()).toEqual(['picture-history.json'])
     })
 
