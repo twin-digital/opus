@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the project of a designer on disk: the command `wishem new` that makes a new project with the component types `Image` and `Position`, the layout of the project, and the command `wishem workbench` that starts the workbench for a project.
+Defines the project of a designer on disk: the command `wishem new` that makes a new project with the component types `Image`, `Sound`, and `Position`, the layout of the project, and the command `wishem workbench` that starts the workbench for a project.
 
 ## Requirements
 

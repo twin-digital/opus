@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The import of a PNG file in the workbench: the route that takes the bytes of a file, and the drop target and the button of the page that make an asset of the file.
+The import of an image file or an audio file in the workbench: the route that takes the bytes of a file, and the drop target and the button of the page that make an asset of the file.
 
 ## Requirements
 
