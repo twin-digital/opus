@@ -1,0 +1,200 @@
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import type { TaskBytes } from '@thrashplay/wishem-scripts'
+import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startScriptHost } from './script-host/host.js'
+import type { HostScanMessage, ScriptHost, ScriptHostOptions } from './script-host/host.js'
+import { HANDLERS, context, input, makeScripts, untilNone } from './script-host/host-test-support.js'
+import { copyTaskScripts, requestOf, within } from './task-process-support.js'
+import { startTaskProcess } from './task-process.js'
+import type { TaskProcess } from './task-process.js'
+
+const STAGES = realpathSync(fileURLToPath(new URL('../../image-pipeline/stages', import.meta.url)))
+const STAGES_PACKAGE = fileURLToPath(new URL('../../image-pipeline/package.json', import.meta.url))
+const HASH = 'sha256-picture-of-the-file'
+const SECRET = 'secret-of-the-built-in-test-77d2'
+const FILE_PROBLEM = 'File: the name is the name of a script that comes with Wishem'
+const RESULT_PROBLEM = 'Result: the name is the name of a script that comes with Wishem'
+
+/**
+ * Bytes in memory: each put gets the hash of its place in the list.
+ */
+const memoryBytes = () => {
+  const held = new Map<string, Uint8Array>([[HASH, new Uint8Array([1, 2, 3])]])
+  const bytes: TaskBytes = {
+    put: (data) => {
+      const same = [...held].find(([, value]) => Buffer.from(value).equals(data))
+      const hash = same?.[0] ?? `sha256-${String(held.size)}`
+      held.set(hash, data)
+      return Promise.resolve(hash)
+    },
+    get: (hash) => Promise.resolve(held.get(hash)),
+  }
+  return () => Promise.resolve(bytes)
+}
+
+/**
+ * The request for an event of a script, with the digest of the scripts of the two folders.
+ */
+const builtInRequest = async (
+  folder: string,
+  script: string,
+  type: string,
+  props: Record<string, string>,
+): Promise<TaskRequest> => {
+  const { digest } = await loadScriptSet(folder, { builtInScripts: STAGES })
+  const request = await requestOf(folder, type, props, 1, script)
+  return { ...request, mark: { ...request.mark, digest } }
+}
+
+const execute = async (tasks: TaskProcess, request: TaskRequest): Promise<TaskOutcome> =>
+  within(
+    tasks.execute(request, new AbortController().signal, () => undefined),
+    15_000,
+  )
+
+const fileResult = {
+  result: expect.objectContaining({ output: [{ image: HASH, notes: { run: 1, number: 1 } }] }) as object,
+}
+
+describe('a task of a built-in script under the permission model', () => {
+  let folder = ''
+  let outside = ''
+  let tasks: TaskProcess
+
+  beforeEach(() => {
+    folder = copyTaskScripts()
+    outside = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-built-in-outside-')))
+    writeFileSync(join(outside, 'secret.txt'), SECRET)
+    tasks = startTaskProcess({ folder, builtInScripts: STAGES, bytes: memoryBytes(), onLine: () => undefined })
+  })
+
+  afterEach(async () => {
+    await within(tasks.close(), 10_000)
+    expect(await untilNone(folder, 9000)).toEqual([])
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  }, 30_000)
+
+  it('loads the stage File and ends with a result', async () => {
+    expect(await execute(tasks, await builtInRequest(folder, 'File', 'run', { file: HASH }))).toEqual(fileResult)
+  }, 60_000)
+
+  it('loads the helper of the stage Result and the packages that it needs', async () => {
+    const outcome = await execute(tasks, await builtInRequest(folder, 'Result', 'run', {}))
+    expect(outcome).toEqual({ result: expect.objectContaining({ pushed: expect.any(String) as string }) as object })
+  }, 60_000)
+
+  it('reads the package folder of the built-in folder, and no file outside', async () => {
+    const read = async (path: string) => execute(tasks, await builtInRequest(folder, 'Widget', 'read', { path }))
+    expect(await read(STAGES_PACKAGE)).toEqual({
+      result: { text: expect.stringContaining('wishem-image-pipeline') as string },
+    })
+    const refused = await read(join(outside, 'secret.txt'))
+    expect(refused).toEqual({ error: expect.stringContaining('ERR_ACCESS_DENIED') as string })
+    expect(JSON.stringify(refused)).not.toContain(SECRET)
+  }, 60_000)
+
+  it('writes no file into the built-in folder', async () => {
+    const path = join(STAGES, 'written.txt')
+    try {
+      const outcome = await execute(tasks, await builtInRequest(folder, 'Widget', 'write', { path }))
+      expect(outcome).toEqual({ error: expect.stringContaining('ERR_ACCESS_DENIED') as string })
+      expect(existsSync(path)).toBe(false)
+    } finally {
+      rmSync(path, { force: true })
+    }
+  }, 60_000)
+})
+
+describe('the script host with a built-in scripts folder', () => {
+  const hosts: ScriptHost[] = []
+  const folders: string[] = []
+
+  afterEach(async () => {
+    for (const host of hosts.splice(0)) {
+      await within(host.close(), 15_000)
+    }
+    for (const folder of folders.splice(0)) {
+      expect(await untilNone(folder, 9000)).toEqual([])
+      rmSync(folder, { recursive: true, force: true })
+    }
+  }, 40_000)
+
+  const clashingScript = (folder: string, name: string) => {
+    writeFileSync(
+      join(folder, `${name}.script.json`),
+      JSON.stringify({ componentType: 'ct_99999999-9999-4999-8999-999999999999', props: {} }),
+    )
+    writeFileSync(join(folder, `${name}.ts`), 'export default {}\n')
+  }
+
+  const open = async (clash: boolean, options: Partial<ScriptHostOptions> = {}) => {
+    const folder = await makeScripts()
+    folders.push(folder)
+    if (clash) {
+      clashingScript(folder, 'File')
+    }
+    const lines: string[] = []
+    const host = await within(
+      startScriptHost({
+        folder,
+        builtInScripts: STAGES,
+        taskBytes: memoryBytes(),
+        onLine: (line) => lines.push(line),
+        ...options,
+      }),
+      30_000,
+    )
+    hosts.push(host)
+    return { host, folder, lines }
+  }
+
+  const waitForLines = (lines: readonly string[], line: string, count: number) =>
+    vi.waitFor(
+      () => {
+        expect(lines.filter((each) => each === line)).toHaveLength(count)
+      },
+      { timeout: 15_000 },
+    )
+
+  it('gives the problem of a script of the folder, and runs the script of Wishem', async () => {
+    const { host, folder, lines } = await open(true)
+    await waitForLines(lines, FILE_PROBLEM, 1)
+    expect(await execute(host.tasks, await builtInRequest(folder, 'File', 'run', { file: HASH }))).toEqual(fileResult)
+  }, 90_000)
+
+  it('keeps the built-in scripts in a new script process and a new task process', async () => {
+    const { host, folder, lines } = await open(true)
+    const started = host.update.apply(host.update.initial, input('update/start'), context())
+    const restarted = await within(host.restart(1), 30_000)
+    const { version, digest, changed } = restarted
+    expect(changed).toEqual([])
+    // The proxy switches to the new process at the apply of the reload.
+    host.update.apply(started, input('update/reload', { version, digest, changed }), context())
+    restarted.commit()
+    await waitForLines(lines, FILE_PROBLEM, 2)
+    expect(await execute(host.tasks, await builtInRequest(folder, 'File', 'run', { file: HASH }))).toEqual(fileResult)
+  }, 120_000)
+
+  it('keeps the built-in scripts in a scan of the watch, and gives a new problem', async () => {
+    const { host, folder, lines } = await open(false)
+    const scans: HostScanMessage[] = []
+    host.onScan((scan) => scans.push(scan))
+    writeFileSync(join(folder, 'Widget.ts'), `${HANDLERS}\n// a save\n`)
+    await vi.waitFor(
+      () => {
+        expect(scans).toHaveLength(1)
+      },
+      { timeout: 15_000 },
+    )
+    expect(scans[0]).toMatchObject({ version: 2, changed: ['Widget'] })
+    host.scanned(scans[0].scan, { ok: true, version: 2, changed: ['Widget'] } as never)
+    clashingScript(folder, 'Result')
+    await waitForLines(lines, RESULT_PROBLEM, 1)
+  }, 90_000)
+})

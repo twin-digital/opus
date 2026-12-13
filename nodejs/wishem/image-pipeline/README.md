@@ -10,6 +10,7 @@ A pipeline is an entity of the workbench model that has exactly one enabled comp
 | ---------------------------- | ------------------------------------------------------------------------------------------- |
 | `FILE_TYPE`, `RESULT_TYPE`   | The fixed IDs of the stage types `File` and `Result`.                                       |
 | `builtInDefinitions`         | The component type definitions of `File` and `Result`.                                      |
+| `stagesFolder` (`./node`)    | The folder of the scripts of `File` and `Result`: the value of `builtInScripts`.            |
 | `imageType(product)`         | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`. |
 | `componentMark(c, stage, p)` | The mark of a stage component. `p` is the prop map of the sidecar.                          |
 | `readPipeline(state, asset)` | The `PipelineView` of an image asset, or no value.                                          |
@@ -23,6 +24,19 @@ The types are `StageType`, `PipelineState`, `PipelineView`, `StageView`, `Action
 const view = readPipeline({ product, workbench, tasks, stageTypes }, asset)
 view?.stages.map((stage) => `${stage.name}: ${stage.outOfDate ? 'out of date' : 'current'}`)
 ```
+
+## The stage types `File` and `Result`
+
+The scripts and the sidecars are in `stages/`. A script host loads them with `builtInScripts: stagesFolder`.
+
+- `File` gives the picture of its setting `file`, or no picture. It does not use its input.
+- `Result` gives one picture: the input whose hash is `pick`, else the first input, else an opaque magenta picture (32 by 32 pixels with no size). With a `width` and a `height` of the asset, it crops or pads the picture about its centre and does not scale it. It writes the hash into the field `bytes` of the asset.
+
+| Problem or error of `Result`                          | When                                                 |
+| ----------------------------------------------------- | ---------------------------------------------------- |
+| `The asset of this pipeline is gone.`                 | `target` is not valid. The run writes no asset.      |
+| `The size of the asset is not from 1 to 1024 pixels.` | A value of the size is not permitted. The run fails. |
+| `The picture is not a PNG file.`                      | The size is set and the input is not a PNG file.     |
 
 ## The view of a pipeline
 

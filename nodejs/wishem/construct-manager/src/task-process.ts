@@ -61,6 +61,10 @@ export interface TaskProcessOptions {
    * The scripts folder. Absent for an entry with its own code.
    */
   folder?: string
+  /**
+   * The built-in scripts folder that the process loads with `folder`.
+   */
+  builtInScripts?: string | undefined
   links?: readonly PackageLink[]
   /**
    * The option `slots` of `scriptProcessOptions`.
@@ -79,11 +83,11 @@ export interface TaskProcessOptions {
    */
   entry?: string
   /**
-   * The arguments of the entry. Default: the scripts folder, when there is one.
+   * The arguments of the entry. Default: the scripts folder and then `builtInScripts`, when there is a scripts folder.
    */
   args?: readonly string[]
   /**
-   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true })`.
+   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true, builtInScripts })`.
    */
   execArgv?: readonly string[]
   /**
@@ -349,13 +353,15 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         scriptProcessOptions(options.folder, {
           link: false,
           net: true,
+          ...(options.builtInScripts === undefined ? {} : { builtInScripts: options.builtInScripts }),
           ...(options.links === undefined ? {} : { links: options.links }),
           ...(options.slots === undefined ? {} : { slots: options.slots }),
         })
       : { execArgv: [...options.execArgv], env: systemEnv() }
+    const folders = [options.folder, options.builtInScripts].filter((folder) => folder !== undefined)
     const target = fork(
       options.entry ?? ENTRY_FILE,
-      [...(options.args ?? (options.folder === undefined ? [] : [options.folder]))],
+      [...(options.args ?? (options.folder === undefined ? [] : folders))],
       {
         execArgv: flags.execArgv,
         env: flags.env,

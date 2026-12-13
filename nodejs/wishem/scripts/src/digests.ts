@@ -31,6 +31,9 @@ const scriptNames = (names: readonly string[]): string[] =>
  */
 const codeNames = (names: readonly string[]): string[] => names.filter((file) => isCodeFileName('scripts', file)).sort()
 
+const setDigest = (entries: readonly (readonly [string, string])[]): string =>
+  sha256(...entries.map(([name, value]) => `${name}:${value}\n`))
+
 /**
  * The digests of the files of one folder. A file name that is not a code file name has no effect.
  * A string is hashed as its UTF-8 bytes.
@@ -46,8 +49,69 @@ export const digestScriptFiles = (files: Readonly<Record<string, string | Uint8A
     const selected = [...mine, ...helpers].sort()
     digests[name] = sha256(...selected.flatMap((file) => [sha256(file, '\0', files[file]), '\n']))
   }
-  const digest = sha256(...Object.entries(digests).map(([name, value]) => `${name}:${value}\n`))
-  return { digests, digest }
+  return { digests, digest: setDigest(Object.entries(digests)) }
+}
+
+const componentTypeOf = (content: string | Uint8Array | undefined): string | undefined => {
+  try {
+    const text = typeof content === 'string' ? content : new TextDecoder().decode(content)
+    const { componentType } = JSON.parse(text) as { componentType?: unknown }
+    return typeof componentType === 'string' ? componentType : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A built-in script: its name and its component type.
+ */
+export interface BuiltInScript {
+  readonly name: string
+  readonly componentType: string | undefined
+}
+
+/**
+ * The problem of a script of the scripts folder that a built-in script keeps out, or `undefined`.
+ */
+export const clashProblem = (
+  builtIns: readonly BuiltInScript[],
+  name: string,
+  componentType: string | undefined,
+): string | undefined => {
+  if (builtIns.some((builtIn) => builtIn.name === name)) {
+    return `${name}: the name is the name of a script that comes with Wishem`
+  }
+  return componentType !== undefined && builtIns.some((builtIn) => builtIn.componentType === componentType) ?
+      `${name}: the component type has a script that comes with Wishem`
+    : undefined
+}
+
+/**
+ * The digests of a load. `digests` holds the scripts that load. `digest` also holds each script that a built-in script
+ * keeps out, so a change of the problems of a load changes it.
+ */
+export const digestLoadFiles = (
+  files: Readonly<Record<string, string | Uint8Array>>,
+  builtInFiles?: Readonly<Record<string, string | Uint8Array>>,
+): ScriptDigests => {
+  const own = digestScriptFiles(files)
+  if (builtInFiles === undefined) {
+    return own
+  }
+  const builtIn = digestScriptFiles(builtInFiles).digests
+  const builtIns = Object.keys(builtIn).map((name) => ({
+    name,
+    componentType: componentTypeOf(builtInFiles[`${name}${SIDECAR_SUFFIX}`]),
+  }))
+  const entries = [...Object.entries(builtIn), ...Object.entries(own.digests)].sort(([left], [right]) =>
+    left < right ? -1
+    : left > right ? 1
+    : 0,
+  )
+  const loads = ([name, value]: [string, string]): boolean =>
+    value === builtIn[name] ||
+    clashProblem(builtIns, name, componentTypeOf(files[`${name}${SIDECAR_SUFFIX}`])) === undefined
+  return { digests: Object.fromEntries(entries.filter(loads)), digest: setDigest(entries) }
 }
 
 /**
@@ -88,7 +152,15 @@ export const readScriptFiles = async (folder: string): Promise<Record<string, st
 }
 
 /**
- * Reads and hashes the code files of the folder. Imports nothing.
+ * Reads and hashes the code files of the folder and of `builtInScripts`. Imports nothing.
  */
-export const readScriptDigests = async (folder: string): Promise<ScriptDigests> =>
-  digestScriptFiles(await readScriptFiles(folder))
+export const readScriptDigests = async (
+  folder: string,
+  options: { builtInScripts?: string | undefined } = {},
+): Promise<ScriptDigests> => {
+  const { builtInScripts } = options
+  return digestLoadFiles(
+    await readScriptFiles(folder),
+    builtInScripts === undefined ? undefined : await readScriptFiles(builtInScripts),
+  )
+}

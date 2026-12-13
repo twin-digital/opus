@@ -76,7 +76,7 @@ const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: numb
       if (changed.length > 0) {
         current = { set, version: library.add(set) }
       }
-      sendTaskWarnings(set)
+      sendWarnings(set)
       const { version } = current
       return (await ask({ version, digest: current.set.digest, changed })) as ReloadResult
     },
@@ -88,17 +88,18 @@ const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: numb
 }
 
 /**
- * One `line` message for each script that runs a task at each tick of `time/advance`.
+ * One `line` message for each load problem, and for each script that runs a task at each tick of `time/advance`.
  */
-const sendTaskWarnings = (set: ScriptSet): void => {
-  for (const text of taskWarnings(set.scripts)) {
+const sendWarnings = (set: ScriptSet): void => {
+  for (const text of [...(set.problems ?? []), ...taskWarnings(set.scripts)]) {
     send({ type: 'line', text })
   }
 }
 
 const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promise<void> => {
   try {
-    const set = await loadScriptSet(message.folder)
+    const { builtInScripts } = message
+    const set = await loadScriptSet(message.folder, { builtInScripts })
     const earlier = message.earlier === undefined ? undefined : new Map(message.earlier)
     const library = earlier === undefined ? createScriptLibrary(set) : createRestartLibrary(earlier, set)
     // A restart library holds one set, which can be below `latest`.
@@ -118,7 +119,7 @@ const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promis
       ...(byteIndex === undefined ? {} : { byteIndex }),
     })
     if (earlier === undefined) {
-      sendTaskWarnings(set)
+      sendWarnings(set)
     }
     send({
       type: 'ready',
@@ -133,13 +134,14 @@ const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promis
     startWatch = async () => {
       // A restart prints the warnings only when the host keeps the process.
       if (earlier !== undefined) {
-        sendTaskWarnings(set)
+        sendWarnings(set)
       }
       watch = await watchProductScripts(message.folder, makePort(library, { set, version }), set, {
         onLine: (text) => {
           send({ type: 'watch-line', text })
         },
         reportUnchanged: true,
+        ...(builtInScripts === undefined ? {} : { builtInScripts }),
         ...(version === 1 ? {} : { firstVersion: version }),
         ...(message.quietMs === undefined ? {} : { quietMs: message.quietMs }),
         ...(message.warnEvery === undefined ? {} : { warnEvery: message.warnEvery }),

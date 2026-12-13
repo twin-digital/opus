@@ -49,6 +49,10 @@ export interface WatchProductScriptsOptions {
    */
   firstVersion?: number
   /**
+   * The built-in scripts folder of `current`. Each load holds it. The watch does not watch it.
+   */
+  builtInScripts?: string | undefined
+  /**
    * Sends a scan also when a save gives the digest of the last good load: it calls `unchanged` of the port.
    */
   reportUnchanged?: boolean
@@ -70,6 +74,7 @@ export const watchProductScripts = (
   options: WatchProductScriptsOptions = {},
 ): Promise<ScriptsWatch> => {
   const warnEvery = options.warnEvery ?? DEFAULT_WARN_EVERY
+  const { builtInScripts } = options
   const log = (line: string) => {
     if (options.onLine === undefined) {
       console.log(line)
@@ -123,7 +128,7 @@ export const watchProductScripts = (
     let set: ScriptSet
     let digest: string | undefined
     try {
-      digest = (await readScriptDigests(folder)).digest
+      digest = (await readScriptDigests(folder, { builtInScripts })).digest
       if (digest === loaded.digest && !failed) {
         options.onScan?.({ changed: [], digest })
         if (saved && options.reportUnchanged === true && port.unchanged !== undefined) {
@@ -135,7 +140,7 @@ export const watchProductScripts = (
       if (imports % warnEvery === 0) {
         log(`the scripts are loaded ${String(imports)} times; each load stays in memory; press Stop and Run to free it`)
       }
-      set = await loadScriptSet(folder)
+      set = await loadScriptSet(folder, { builtInScripts })
     } catch (error) {
       await fail(errorText(error), digest)
       return

@@ -398,6 +398,15 @@ The loader gives this text only when all of these conditions are true:
 
 Else the message has `<errorText>`. Thus a read of a package of the other side, also of another version of a package of this side, gives `ERR_ACCESS_DENIED: <message>`. To find the folders, the loader reads links only. It reads no file of a refused folder.
 
+### The built-in scripts folder
+
+`loadScriptSet`, `loadScripts`, and `readScriptDigests` take the optional folder `builtInScripts`. A load with it holds the scripts of that folder and of the scripts folder, in the order of the names. A script of the scripts folder with the name or the component type of a built-in script does not load, and `problems` of the set holds one text for it:
+
+- `<name>: the name is the name of a script that comes with Wishem`
+- `<name>: the component type has a script that comes with Wishem`
+
+`digests` of the set holds the scripts that load. `digest` also holds the scripts that a built-in script keeps out. With no `builtInScripts`, the load is the load of the scripts folder.
+
 ### The packages of a project
 
 The entry `node` also gives the lookups for the packages of a project (`src/packages.ts`). A scripts folder `<root>/<side>/scripts` is in a project when `<side>` is `product` or `workbench`, `<root>/pnpm-workspace.yaml` exists, and `<root>/<side>/package.json` exists.

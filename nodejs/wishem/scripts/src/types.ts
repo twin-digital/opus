@@ -294,6 +294,10 @@ export interface ScriptSet {
    * SHA-256 of the lines `<name>:<digest>`, in the order of the names. `""` for a set with no digests.
    */
   readonly digest: string
+  /**
+   * One text for each script of the scripts folder that a built-in script keeps out. No value: none.
+   */
+  readonly problems?: readonly string[]
 }
 
 export class ScriptError extends Error {

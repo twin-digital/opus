@@ -60,6 +60,10 @@ export type HostRequest =
       type: 'start'
       folder: string
       /**
+       * The built-in scripts folder that the process loads with `folder`.
+       */
+      builtInScripts?: string
+      /**
        * The IDs of the other stores that a script can name. The store of each has the byte index `<ID>-bytes`.
        */
       targets: readonly string[]
