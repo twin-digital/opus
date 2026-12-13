@@ -1,5 +1,10 @@
 import type { Id } from '@thrashplay/wishem-core'
 
+/**
+ * The source of the inputs of the reconciler.
+ */
+export const RECONCILER_SOURCE = 'reconciler'
+
 // The IDs are in each project that uses a stage type of Wishem. Do not change an ID.
 
 export const FILE_TYPE: Id = 'ct_86f06e9d-5c41-48e8-88ae-4010db68521d'

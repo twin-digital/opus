@@ -1,5 +1,6 @@
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { RecordedInput } from '@thrashplay/wishem-hub'
+import { RECONCILER_SOURCE } from '@thrashplay/wishem-image-pipeline'
 import { copyNotes, isPathItem } from '../wishes/undo-notes.js'
 
 /**
@@ -82,15 +83,15 @@ export interface LaterChanges {
 }
 
 /**
- * The later changes: the live inputs after `first` with another source than `wish` that change the model, the code,
- * the asset bytes, the package files, or the product constructs. The inputs `packages/lock`, `packages/report`, and
+ * The later changes: the live inputs after `first` with another source than `wish` and than `RECONCILER_SOURCE` that
+ * change the model, the code, the asset bytes, the package files, or the product constructs. The inputs `packages/lock`, `packages/report`, and
  * `packages/install` are not later changes.
  */
 export const laterChanges = (live: readonly RecordedInput[], wish: string, first: number): LaterChanges => {
   const items: string[] = []
   const seqs: number[] = []
   for (const input of live) {
-    if (input.seq <= first || input.source === wish || !isLaterType(input.type)) {
+    if (input.seq <= first || input.source === wish || input.source === RECONCILER_SOURCE || !isLaterType(input.type)) {
       continue
     }
     seqs.push(input.seq)

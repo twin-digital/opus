@@ -8,9 +8,11 @@ import { createScriptedAdapter } from '../adapters/scripted.js'
 import type { AgentScript } from '../adapters/scripted.js'
 import type { AgentAdapter } from '../adapters/types.js'
 import {
+  CT,
   COUNTER_COMPONENT,
   COUNT_FIELD,
   EDIT_COUNT,
+  FLD,
   SET_COUNT,
   WRITE_COUNT,
   WRITE_HOLD,
@@ -514,6 +516,58 @@ describe('an undo that the record cannot do', () => {
       expect(result).toMatchObject({ status: 'refused', problem: 'not-permitted' })
       expect(productCode(f)['scripts/Count.ts']).not.toBe(await original('scripts/Count.ts'))
       expect(f.entry(wish)?.undone).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('an undo of a wish that the reconciler followed', () => {
+  const ADD_ENTITY = {
+    tool: 'addEntity',
+    arguments: { target: 'workbench', components: [{ type: CT, fields: { [FLD]: 'a' } }] },
+  }
+
+  const reconcile = async (f: AgentFixture) => {
+    const component = (f.hub.read().store as Model).entities[0].components[0].id
+    const port = f.hub.attach({ id: 'reconciler', kind: 'input' })
+    const result = await port.submit(
+      storeInputs('store').writeFields({
+        writes: [{ type: 'set-field', payload: { component, field: FLD, value: 'b' } }],
+      }),
+    )
+    expect(result.ok).toBe(true)
+  }
+
+  it(
+    'An input of the reconciler',
+    async () => {
+      const f = await start([{ calls: [ADD_ENTITY], reply: 'ok' }])
+      const wish = await f.wish()
+      await f.ended(wish)
+      const first = f.hub.record().find((input) => input.source === wish)
+      await reconcile(f)
+      const result = await undo(f)
+      expect(result).toMatchObject({ status: 'done', wish })
+      expect(result.later).toBeUndefined()
+      expect(rewinds(f)[0]).toMatchObject({ payload: { seq: (first?.seq ?? 0) - 1 } })
+      expect((f.hub.read().store as Model).entities).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names only the input of a person that follows an input of the reconciler',
+    async () => {
+      const f = await start([{ calls: [ADD_ENTITY], reply: 'ok' }])
+      await f.ended(await f.wish())
+      await reconcile(f)
+      const edit = await handEdit(f, 'product-code')
+      const result = await undo(f)
+      expect(result).toMatchObject({
+        status: 'refused',
+        later: ['product: scripts/Count.ts'],
+        laterSeqs: [edit],
+      })
     },
     TEST_TIMEOUT,
   )

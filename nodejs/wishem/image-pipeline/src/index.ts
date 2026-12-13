@@ -1,5 +1,5 @@
 export { builtInDefinitions, imageType } from './definitions.js'
-export { FILE_TYPE, RESULT_TYPE } from './ids.js'
+export { FILE_TYPE, RECONCILER_SOURCE, RESULT_TYPE } from './ids.js'
 export type { StageType } from './stage-types.js'
 export { componentMark } from './mark.js'
 export { readPipeline, readPipelines } from './read.js'
