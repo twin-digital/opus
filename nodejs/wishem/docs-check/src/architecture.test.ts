@@ -204,7 +204,7 @@ describe('the container diagram', () => {
     for (const name of ['Agent process', 'Agent reaper']) {
       expect(svg).toContain(`>${name}</text>`)
     }
-    expect(svg).toContain('Wishem has forty-four containers.')
+    expect(svg).toContain('Wishem has forty-five containers.')
   })
 
   it('shows the product tests folder and the arrow of the workbench process', () => {
@@ -273,6 +273,7 @@ describe('the container diagram', () => {
       'Package: three-renderers',
       'Package: three-renderers',
       'Package: three-renderers',
+      'Package: windows-export',
       'Package: windows-export',
       'Package: workbench',
       'Package: workbench',
