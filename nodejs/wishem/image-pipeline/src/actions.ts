@@ -1,7 +1,6 @@
 import {
   isNameField,
   meetsRequirement,
-  nameFields,
   storeInputs,
   TASKS_STOP,
   type Component,
@@ -21,7 +20,7 @@ import { itemsOf, pipelineOf, readPipeline, sizeText, type PipelineState, type S
 import type { Plan } from './run-plan.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
-export type NewId = (kind: 'asset' | 'entity' | 'component') => Id
+export type NewId = (kind: 'asset' | 'entity' | 'component' | 'componentType' | 'field') => Id
 
 export interface Actions {
   newImageAsset(
@@ -195,26 +194,25 @@ const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '
   if (source === 'file' && file === undefined) {
     return refuse('The source file needs a file.')
   }
+  const trimmed = name.trim()
+  const nameType = definitions.find((definition) => definition.label.trim().toLowerCase() === 'name')
+  if (trimmed !== '' && nameType !== undefined && !nameType.fields.some(isNameField)) {
+    return refuse('The component type Name has no field Name.')
+  }
   const asset = newId('asset')
   const entity = newId('entity')
   const target = newId('component')
   const components: NewComponent[] = [{ id: target, type: type.id, fields: {} }]
-  const trimmed = name.trim()
-  if (trimmed !== '') {
-    const own = nameFields(
-      { id: asset, enabled: true, components: [{ ...components[0], enabled: true }] },
-      definitions,
-    ).at(0)
-    const nameType = definitions.find((definition) => definition.label.trim().toLowerCase() === 'name')
-    const field = nameType?.fields.find(isNameField)
-    if (own !== undefined) {
-      components[0].fields[own.field] = trimmed
-    } else if (nameType !== undefined && field !== undefined) {
-      components.push({ id: newId('component'), type: nameType.id, fields: { [field.id]: trimmed } })
-    } else {
-      return refuse('The product has no field Name for the name of the asset.')
-    }
-  }
+  const naming =
+    trimmed === '' ?
+      []
+    : [
+        storeInputs('product').setAssetName({
+          asset,
+          name: trimmed,
+          ids: { componentType: newId('componentType'), field: newId('field'), component: newId('component') },
+        }),
+      ]
   const stages = [
     ...(source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })] : []),
     resultStage(newId('component'), target),
@@ -225,6 +223,7 @@ const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '
     inputs: [
       storeInputs().addEntity({ id: entity, components: stages }),
       storeInputs('product').addAsset({ id: asset, components }),
+      ...naming,
     ],
     made: { asset, entity },
   })

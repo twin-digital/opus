@@ -1,5 +1,6 @@
 import {
   createStore,
+  nameOf,
   newPropMap,
   type Component,
   type ComponentTypeDefinition,
@@ -190,7 +191,7 @@ const world = ({
 
 const ids = (): NewId => {
   let number = 900
-  const prefixes = { asset: 'a', entity: 'e', component: 'c' }
+  const prefixes = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' }
   return (kind) => `${prefixes[kind]}_${uuid(number++)}`
 }
 
@@ -319,16 +320,34 @@ describe('newImageAsset makes an asset and its pipeline', () => {
   it('gives no name for a blank name', () => {
     const { state, apply } = world()
 
-    apply(actions.newImageAsset(state(), { source: 'empty', name: '  ' }, ids()))
+    const plan = actions.newImageAsset(state(), { source: 'empty', name: '  ' }, ids())
+    apply(plan)
 
+    expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/add-entity', 'product/add-asset'])
     expect(nameComponents(state())).toHaveLength(1)
   })
 
-  it('refuses a name for a product with no field Name', () => {
-    const { state } = world()
+  it('gives a name on a new project', () => {
+    const position: ComponentTypeDefinition = { id: OTHER_TYPE, label: 'Position', fields: [field('x', 'number')] }
+    const { state, apply } = world({ definitions: [IMAGE, position], product: [], stages: [] })
+    const plan = actions.newImageAsset(state(), { source: 'empty', name: ' hero ' }, ids())
+
+    apply(plan)
+
+    expect(inputsOf(plan).map((input) => input.type)).toEqual([
+      'store/add-entity',
+      'product/add-asset',
+      'product/set-asset-name',
+    ])
+    const [made] = state().product.assets
+    expect(nameOf(made, state().product.definitions)).toBe('hero')
+  })
+
+  it('refuses a name before each input when the type Name has no field Name', () => {
+    const { state } = world({ definitions: [IMAGE, SOUND, { ...NAME, fields: [field('title', 'string')] }] })
 
     expect(actions.newImageAsset(state(), { source: 'empty', name: 'rock' }, ids())).toEqual(
-      refusal('The product has no field Name for the name of the asset.'),
+      refusal('The component type Name has no field Name.'),
     )
   })
 })

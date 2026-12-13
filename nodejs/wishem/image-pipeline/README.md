@@ -47,7 +47,7 @@ const sent = await runPlan(plan, { submit, copyBytes })
 | `The asset has no picture.`                                                                 | The asset is not an image asset, or a stage action finds no pipeline. |
 | `The product has no image type: a component type with the fields bytes, width, and height.` | `newImageAsset` finds no image type.                                  |
 | `The source file needs a file.`                                                             | `newImageAsset` gets the source `file` and no hash.                   |
-| `The product has no field Name for the name of the asset.`                                  | `newImageAsset` gets a name, and the product has no field `Name`.     |
+| `The component type Name has no field Name.`                                                | `newImageAsset` gets a name, and the type `Name` has no field `Name`. |
 | `The size of the asset is not from 1 to 1024 pixels.`                                       | `setAssetSize` gets one value, or a value that is not permitted.      |
 | `The pipeline has no stage "<stage>".`                                                      | No stage has the component ID or the name.                            |
 | `"<type>" is not a stage type.`                                                             | The type is not a stage type.                                         |
