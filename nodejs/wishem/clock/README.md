@@ -17,7 +17,9 @@ A tick is the input `time/advance` with a length in milliseconds. The time subsy
 
 The clock sends ticks of a fixed length, the step length. The default is 50 milliseconds. Set a different length with the option `stepMs`.
 
-At each call of its timer, the clock sends one tick for each full step length of real time since the last tick. It sends at most `maxTicksPerCall` ticks (an integer, default 5) in one call. It drops the time above that limit.
+At each call of its timer, the clock sends at most one tick, when a full step length of real time passed since the last tick of its schedule. The schedule is fixed: a late call does not move the later ticks. After a late call, the clock starts its timer again with a delay of half a step length, and sends the other due ticks at the next calls, one tick for each call. Two ticks are at least half a step length apart. The count of ticks stays the full step lengths of the elapsed real time.
+
+The option `maxCatchUpTicks` (an integer, default 5) is the most ticks that the clock is behind the real time. When more ticks are due, the clock drops the real time above the limit.
 
 ## Pause and step
 
@@ -27,7 +29,7 @@ A tick applies for each value of `running`. To step a paused construct, send one
 
 ## Rewind
 
-After the hub applies the input `hub/rewind`, the clock measures real time again from that moment. The real time before the rewind causes no tick after it. While `running` is `true`, the timer keeps its phase. The next tick comes at the first call of the timer that is one step length or more after the rewind. When the rewind returns to a state with `running` set to `false`, the clock sends no tick until `running` becomes `true`.
+After the hub applies the input `hub/rewind`, the clock measures real time again from that moment. The real time before the rewind causes no tick after it. The clock starts its timer again with a delay of one step length, so the next tick comes one step length after the rewind. When the rewind returns to a state with `running` set to `false`, the clock sends no tick until `running` becomes `true`.
 
 ## Start and stop
 
@@ -38,7 +40,7 @@ When the hub starts, the clock measures real time again from the `started` event
 - The port is not the port of an input subsystem.
 - The joined state has no part `time`.
 - The option `stepMs` is not a finite number larger than 0.
-- The option `maxTicksPerCall` is not an integer larger than 0.
+- The option `maxCatchUpTicks` is not an integer larger than 0.
 
 The clock stops when you call `stop()` and when the hub sends the `stopping` event. A second `stop()` does nothing.
 
