@@ -43,9 +43,9 @@ R2 permits a view below the header or a quiet button `Pixel view`. The view is a
 
 ### D4: The zoom
 
-`z = min(32, floor(areaWidth / width), floor(512 / height))`, and `z = 4` when that is less than 4. The cap 32 keeps a 2 × 2 image at 64 pixels. The height limit 512 keeps a tall image short. The minimum 4 keeps each pixel and each line visible. When `4 × width` does not fit, the grid area scrolls in itself (`overflow-x: auto`), and the page does not. With the limit of D5 this is rare: at a viewport of 390 pixels the grid area is about 330 pixels, so a 64-pixel image gets `z` 5.
+`z = min(32, floor(room / width), floor(512 / height))`, and `z = 4` when that is less than 4. The cap 32 keeps a 2 × 2 image at 64 pixels. The height limit 512 keeps a tall image short. The minimum 4 keeps each pixel and each line visible. When `4 × width` does not fit in `room`, the grid area scrolls in itself (`overflow-x: auto`), and the page does not. With the limit of D5 this is rare: at a viewport of 390 pixels the grid area is about 330 pixels and `room` is about 316 pixels, so a 64-pixel image gets `z` 4.
 
-`areaWidth` is the width of the grid area: the inner width of the pixel view less the column of row numbers. The component measures it with a `ResizeObserver`. A test can give a fixed value with the prop `areaWidth`.
+The grid area is the inner width of the pixel view less the column of row numbers. `room`, the room for the grid, is the grid area less 14 pixels: 2 for the border of the grid, and 6 on each side for the outer numbers. The component measures the grid area with a `ResizeObserver`. A test can give a fixed `room` with the prop `areaWidth`.
 
 ### D5: The limit of 64 × 64 pixels
 
@@ -53,7 +53,7 @@ An image with a width or a height above 64 shows the size text and `The pixel vi
 
 ### D6: The numbers
 
-Step: 1 for `z` ≥ 20, 4 for `z` 5 to 19, 8 for `z` 4. With these steps, two adjacent numbers are at least 20 pixels apart, and a number of 2 digits needs about 14 pixels. The first and the last index always get a number. A multiple of the step whose distance to the last index, times `z`, is less than 20 pixels has no number (example: 34 columns at `z` 4 give `0 8 16 24 33`). The numbers are 0-based, the same as the `x` and `y` of a pixel position in the image, and each number is centered on its column or row.
+Step: 1 for `z` ≥ 20, 4 for `z` 5 to 19, 8 for `z` 4. With these steps, two adjacent numbers are at least 20 pixels apart, and a number of 2 digits needs about 14 pixels. The first and the last index always get a number. A multiple of the step other than the first and the last index has no number when its distance to the last index, times `z`, is less than 20 pixels (example: 34 columns at `z` 4 give `0 8 16 24 33`). The numbers are 0-based, the same as the `x` and `y` of a pixel position in the image, and each number is centered on its column or row.
 
 ### D7: The grid draws an `img` and an SVG of lines
 
@@ -92,7 +92,7 @@ The look follows option A of D1. The pixel view is a new component of `workbench
 - **Narrow viewport:** at 390 pixels the view has the full width of the inspector; `z` falls to fit, at least 4; the page needs no horizontal scroll.
 - **Keyboard and focus:** the view has no control and is not in the Tab order. When the grid area scrolls (D4), the scroll area is a `region` with the name `Pixel view` and `tabindex` 0, so a keyboard can scroll it. A screen reader reads the label and the size text; the `img` has `alt=''`, and the SVG and the numbers are `aria-hidden`.
 
-Style guide additions (section `components-assets`, file `AssetSpecimens.tsx`): "Pixel view" (48 × 48), "Pixel view, two pixels" (2 × 2), "Pixel view, large image" (entry 128 × 64, no load), "Pixel view, no image", "Pixel view, not shown" (`initial` `not-shown`), "Pixel view, size unknown" (no entry), and "Pixel view, narrow" (48 × 48 in a box of 358 pixels with the test ID `pixel-view-narrow`). The specimens "Inspector, an asset" and "Inspector, an asset, no image" also show the pixel view, so their screenshots change.
+Style guide additions (section `components-assets`, file `AssetSpecimens.tsx`): "Pixel view" (48 × 48), "Pixel view, two pixels" (2 × 2), "Pixel view, large image" (entry 128 × 64, no load), "Pixel view, no image", "Pixel view, not shown" (`initial` `not-shown`), "Pixel view, size unknown" (no entry), and "Pixel view, narrow" (48 × 48 in a box of at most 358 pixels with the test ID `pixel-view-narrow`). The specimens "Inspector, an asset" and "Inspector, an asset, no image" also show the pixel view, so their screenshots change.
 
 ## Interfaces
 
@@ -115,7 +115,7 @@ export interface PixelViewProps {
   entry?: ByteEntry
   /** For a specimen, as for `Thumbnail`. Default: `loading`. */
   initial?: 'loading' | 'not-shown' | 'held'
-  /** A fixed width of the grid area in pixels. With none, the component measures it. */
+  /** A fixed room for the grid in pixels (D4). With none, the component measures the grid area. */
   areaWidth?: number
 }
 export const PixelView: (props: PixelViewProps) => JSX.Element
@@ -132,7 +132,7 @@ Test hooks of `PixelView`: `data-pixel-view` on the root, `data-pixel-zoom="<z>"
 | `@thrashplay/wishem-workbench-app` | private              | minor | The pixel view in the inspector of an asset and its specimens.  |
 | dependents of `workbench-app`      | private              | patch | The gate of the changesets asks each dependent for a changeset. |
 
-The dependents are those that `review-gate.mjs` names (for example `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem-workbench-archive`). The designer guide is not in a package. Two changesets: one for the pixel view (`workbench-app`, minor), and one for the dependents (patch).
+The dependents are those that `review-gate.mjs` names (`@thrashplay/wishem`, `@thrashplay/wishem-designer-driver`, `@thrashplay/wishem-docs-check`, and `@thrashplay/wishem-three-renderers`). The designer guide is not in a package. Two changesets: one for the pixel view (`workbench-app`, minor), and one for the dependents (patch).
 
 ## Rules of the tests
 
@@ -158,4 +158,4 @@ Steps 1 to 6 are the browser test. The start of the server needs no hold point, 
 ## Risks / Trade-offs
 
 - [A merge conflict with `1907-asset-row-actions` in `EntityInspector.tsx`] → the pixel view is one added line after `<AssetHeader>`; the second change to merge rebases.
-- [Lines in `control-border` have low contrast on some pixel colors] → the lines are 1 pixel and do not cover the color of a cell; the numbers, not the lines, give the position.
+- [Lines in `control-border` have low contrast on some pixel colors] → the lines cover the first column and row of screen pixels of each cell; the rest of the cell shows its color. The numbers, not the lines, give the position.

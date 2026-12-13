@@ -130,6 +130,15 @@ test('a source with no trailing slash matches only that file; a folder source ma
   assert.equal(select(['pk/lib/src/lib.tsx'], [MAP[0]]).get(APP), 'none')
 })
 
+test('the pixel view specs run for each folder that their server reads', () => {
+  const { sources } = UI_MAP.find(({ name }) => name === 'pixel-view')
+  for (const folder of ['sample-product/', 'tests/fixtures/asset-list/', 'tests/fixtures/pixel-view/'])
+    assert.ok(
+      sources.some((source) => source.endsWith(folder)),
+      folder,
+    )
+})
+
 test('a source in a package with no test:ui selects through the map', () => {
   assert.equal(select(['pk/lib/src/link.ts']).get(LIB), undefined)
   assert.deepEqual(select(['pk/lib/src/link.ts']).get(APP), ['tests/b.spec.ts'])
