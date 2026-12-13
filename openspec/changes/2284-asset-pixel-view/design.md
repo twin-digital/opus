@@ -29,9 +29,9 @@ See proposal.md, "Why".
 
 The plan rulings of #2284 (R1, R3) chose option A. The owner does not decide (R3), and this record is the decision for the review issue.
 
-- **A (chosen):** a pixel view with a numbered grid in the inspector of an asset. One screenshot shows each pixel with its column and row number. It also gives one exact view of each asset when an agent-made tool panel has a poor preview. A test can read the numbers and the positions.
-- **B (rejected):** a readout of `x`, `y` under the pointer. The designer of the trial reads the page only from screenshots, and the designer driver has no hover command. B does not help the case that failed.
-- **C (rejected for this change):** a guide rule for the preview of an image in an agent-made panel. It is a rule for the agent, not a view of the page, and the page cannot test it. The issue asks that the page shows the position and that a test covers it.
+- **A (chosen):** a pixel view with a numbered grid in the inspector of an asset.
+- **B (rejected):** a readout of `x`, `y` under the pointer. The designer driver has no hover command.
+- **C (rejected for this change):** a guide rule for the preview of an image in an agent-made panel. The page cannot test it.
 
 ### D2: ADDED requirements, no MODIFIED requirement
 
@@ -53,7 +53,7 @@ An image with a width or a height above 64 shows the size text and `The pixel vi
 
 ### D6: The numbers
 
-Step: 1 for `z` ≥ 20, 4 for `z` 5 to 19, 8 for `z` 4. With these steps, two adjacent numbers are at least 20 pixels apart, and a number of 2 digits needs about 14 pixels. The first and the last index always get a number. A multiple of the step that is less than half a step from the last index gets no number, so two numbers do not touch (example: 34 columns at `z` 4 give `0 8 16 24 33`). The numbers are 0-based, the same as the `x` and `y` of a pixel position in the image, and each number is centered on its column or row.
+Step: 1 for `z` ≥ 20, 4 for `z` 5 to 19, 8 for `z` 4. With these steps, two adjacent numbers are at least 20 pixels apart, and a number of 2 digits needs about 14 pixels. The first and the last index always get a number. A multiple of the step whose distance to the last index, times `z`, is less than 20 pixels has no number (example: 34 columns at `z` 4 give `0 8 16 24 33`). The numbers are 0-based, the same as the `x` and `y` of a pixel position in the image, and each number is centered on its column or row.
 
 ### D7: The grid draws an `img` and an SVG of lines
 
@@ -73,12 +73,6 @@ The look follows option A of D1. The pixel view is a new component of `workbench
 
 ```
 ┌ inspector of the asset ───────────────────────────────────┐
-│ dot-8                                                     │
-│ A_1FFFFFFF-0000-4000-8000-000000000001                    │
-│ ┌────────┐  MEDIA TYPE image/png                          │
-│ │ thumb  │  SIZE       8 × 8 px                           │
-│ │ 128 px │  USES       0 uses                             │
-│ └────────┘                                                │
 │ PIXEL VIEW  8 × 8 PX                                      │
 │      0   1   2   3   4   5   6   7                        │
 │    ┌───┬───┬───┬───┬───┬───┬───┬───┐                      │
@@ -86,11 +80,10 @@ The look follows option A of D1. The pixel view is a new component of `workbench
 │  … │   │   │   │   │   │   │   │   │                      │
 │  7 │   │   │   │   │   │ ■ │   │   │                      │
 │    └───┴───┴───┴───┴───┴───┴───┴───┘                      │
-│ [x] Asset enabled                                         │
-│ Image  …                                                  │
 └───────────────────────────────────────────────────────────┘
 ```
 
+- **Elements:** `PixelView` uses no `dl`, `dt`, or `dd` element.
 - **Label row:** `Pixel view` and `<width> × <height> px` as mono labels in `fg-muted` (the class of the terms of `AssetHeader`).
 - **Grid:** on `ground`, border 1 pixel in `line`; lines in `control-border`; transparent pixels show `ground`.
 - **Numbers:** mono labels in `fg-muted`; the column numbers in a row above the grid, the row numbers in a column of 2 characters at the start edge, right-aligned.
@@ -132,12 +125,6 @@ Test hooks of `PixelView`: `data-pixel-view` on the root, `data-pixel-zoom="<z>"
 
 `EntityInspector` draws `<PixelView hash={asset.hash} bytesUrl={asset.bytesUrl} entry={asset.entry} />` directly after `<AssetHeader {...asset} />`. `AssetHeaderProps` does not change.
 
-## Examples
-
-The inspector of the asset `dot-8` (8 × 8 pixels, a red pixel at `x` 5, `y` 7) in a grid area of 400 pixels: `z` 32, the label row `PIXEL VIEW  8 × 8 PX`, the column numbers `0 1 2 3 4 5 6 7`, the row numbers `0` to `7`, 7 vertical and 7 horizontal lines, and the red square at left 160 to 192 and top 224 to 256 in the grid.
-
-The same asset after a save of a 80 × 16 image in its file: `PIXEL VIEW  80 × 16 PX` and `The pixel view shows images up to 64 × 64 px.`, with no grid.
-
 ## Package Impact
 
 | Package                            | Published or private | Bump  | Why                                                             |
@@ -150,7 +137,7 @@ The dependents are those that `review-gate.mjs` names (for example `@thrashplay/
 ## Rules of the tests
 
 - Write each test first and show its failing run in the report, before the code.
-- `src/components/pixel-view.test.ts` tests `pixelZoom`, `labelStep`, and `pixelLabels` with each value of the scenarios of "The zoom of the pixel view" and "The numbers and the lines of the pixel view", plus the edges: `z` 20 and 19, `z` 5 and 4, a width of 1, and a width of exactly 64.
+- `src/components/pixel-view.test.ts` tests `pixelZoom`, `labelStep`, and `pixelLabels` with each value of the scenarios of "The zoom of the pixel view" and "The numbers and the lines of the pixel view", plus the edges: `z` 20 and 19, `z` 5 and 4, a width of 1, a width of exactly 64, and 47 columns at `z` 5 (no number for 44).
 - `src/components/PixelView.test.tsx` uses Testing Library in the form of `AssetHeader.test.tsx`, with a fixed `areaWidth`. It checks the label, the size text, the numbers, the count of lines, each text state, that no state other than loading and shown has an `img`, and that a new `hash` and `entry` change the grid with the same root element.
 - The specimens get an entry in a specimen test (`ProductPanelSpecimens.test.tsx` form) and the axe test of the style guide. Only CI compares screenshots; the task takes the new baselines from the CI run of its pull request (`ci-baselines.mjs`).
 - The browser test `tests/pixel-view.guide.spec.ts` follows the margin rule: each limit is at least 3 times the expected time, each wait has its own limit below the test timeout, and no process stays after a pass or a failure (`endServer`, `runEach`, as `tests/asset-select.guide.spec.ts`). It starts its own server with `--asset-list` on the port name `pixel-view` (`tests/e2e-urls.ts`), and has the project `pixel-view` in `playwright.config.ts`. Each hand edit writes a temporary file and renames it. Each changed picture has a different size from the picture before it. The implementer runs it 5 times: 3 plain, 2 with `under-load.mjs`.
@@ -170,8 +157,5 @@ Steps 1 to 6 are the browser test. The start of the server needs no hold point, 
 
 ## Risks / Trade-offs
 
-- [The height of the inspector grows by up to about 540 pixels] → the caps of D4. The fields stay one scroll away. A fold button is a possible later change.
 - [A merge conflict with `1907-asset-row-actions` in `EntityInspector.tsx`] → the pixel view is one added line after `<AssetHeader>`; the second change to merge rebases.
 - [Lines in `control-border` have low contrast on some pixel colors] → the lines are 1 pixel and do not cover the color of a cell; the numbers, not the lines, give the position.
-- [Images above 64 × 64 pixels get no grid] → the limit text says it. A larger limit needs a zoom control or a crop, which is not in the scope.
-- [The size comes from the byte index, not from the loaded image] → the same source as `Size` of the header, so the two never disagree.
