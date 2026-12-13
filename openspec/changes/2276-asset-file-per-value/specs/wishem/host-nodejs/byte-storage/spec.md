@@ -151,7 +151,7 @@ After each write job that writes all its asset files and `asset-files.json`, or 
 - **WHEN** an input adds an asset whose `Image` component has a hash that `put` got with the name `Gold Ring`
 - **THEN** after the write job, the record holds `product-asset-files/set` with the source `product-files` after the input, and the part `product-asset-files` maps the asset to `["assets/gold-ring.png"]`
 
-#### Scenario: A new version of one of two equal files
+#### Scenario: A new version that cannot keep the shared file
 
 - **WHEN** two assets hold `H1` in `assets/ring.png` and `assets/ring-2.png` (one of two equal files), and an input sets on the second asset the hash of a PNG that `put` got with no name
 - **THEN** the part maps the first asset to `["assets/ring.png"]` and the second asset to `["assets/ring-2.png"]`
