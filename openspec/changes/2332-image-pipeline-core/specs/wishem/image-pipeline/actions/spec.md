@@ -94,6 +94,11 @@ The actions SHALL refuse a removal, a move, and a disable of the result stage, w
 - **WHEN** a caller runs `setStage` with the setting `colour` on a `File` stage
 - **THEN** the plan is the problem `The stage type File has no setting "colour".`
 
+#### Scenario: The target of the result stage is not a setting
+
+- **WHEN** a caller runs `setStage` for the result stage with the setting `target`, with the image component of a different asset or with `null`
+- **THEN** the plan is the problem `The stage type Result has no setting "target".`
+
 ### Requirement: Two stages of one type have different names
 
 A second stage of a type SHALL get a name that no stage of the pipeline has.

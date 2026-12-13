@@ -749,6 +749,26 @@ describe('the actions of the stages: setStage', () => {
     )
   })
 
+  it('gives the result stage the setting pick and not the setting target', () => {
+    const { state } = pipeline()
+
+    expect(view(state()).stages[2].settings.map(({ name }) => name)).toEqual(['pick'])
+  })
+
+  it.each([
+    ['the image of a different asset', ROCK_IMAGE],
+    ['null', null],
+  ])('refuses the setting target of the result stage with %s', (_, target) => {
+    const { state } = world({
+      product: [asset(SHIP, SHIP_IMAGE, { bytes: H1 }), asset(ROCK, ROCK_IMAGE, { bytes: H2 })],
+      stages: [file(), result()],
+    })
+
+    expect(actions.setStage(state(), { asset: SHIP, stage: 'Result', settings: { target } }, ids())).toEqual(
+      refusal('The stage type Result has no setting "target".'),
+    )
+  })
+
   it('refuses to turn off the result stage', () => {
     const { state } = pipeline()
 

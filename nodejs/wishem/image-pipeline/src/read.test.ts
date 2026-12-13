@@ -188,11 +188,10 @@ describe('each stage type has the standard fields', () => {
     ])
   })
 
-  it('gives each other field that state does not name as a setting', () => {
+  it('gives each other field that state does not name as a setting, and not the target of the result stage', () => {
     const state = shipOf([result({ pick: 'h2', pushed: 'h1', sized: '' })])
 
     expect(stageOf(state, 'c_result').settings).toEqual([
-      { field: stageTypeOf(RESULT_TYPE).props.target, name: 'target', type: 'component', value: 'c_ship' },
       { field: stageTypeOf(RESULT_TYPE).props.pick, name: 'pick', type: 'string', value: 'h2' },
     ])
   })

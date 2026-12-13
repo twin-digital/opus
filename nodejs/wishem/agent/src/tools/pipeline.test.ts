@@ -801,6 +801,25 @@ describe('the tools of the stages', () => {
   )
 
   it(
+    'setStage refuses the target of the result stage, and the other asset keeps its picture',
+    async () => {
+      const h = await start()
+      const one = await h.importImage(1)
+      const two = await h.importImage(2)
+      const assets = (h.construct.hub.read().product as Model).assets
+      const target = assets.find(({ id }) => id === two.asset)?.components[0].id as Id
+      for (const value of [target, null]) {
+        const args = { asset: one.asset, stage: 'Result', settings: { target: value } }
+        expect(errorOf(await setStage(h.context, args))).toContain('The stage type Result has no setting "target".')
+      }
+      expect(h.sent()).toEqual([])
+      await h.settled(two.asset)
+      expect((await view(h, two.asset)).active).toBe(two.hash)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'stopStage stops the task of the stage',
     async () => {
       const h = await start()
@@ -894,8 +913,7 @@ const wishAndUndo = async (h: Harness, calls: { tool: string; arguments: Record<
 }
 
 describe('the undo of a wish with the tools of the pipeline', () => {
-  // The plan has no rule for the input `bytes/add` of a task put of a stage, which the undo counts as a later change.
-  it.skip(
+  it(
     'removes the asset and the pipeline of addImageAsset',
     async () => {
       const h = await start()
@@ -911,7 +929,24 @@ describe('the undo of a wish with the tools of the pipeline', () => {
     TEST_TIMEOUT,
   )
 
-  it.skip(
+  it(
+    'removes the asset of an addAsset call with a product picture, and its pipeline',
+    async () => {
+      const h = await start()
+      const hash = await h.put('product', picture(4, 2, 6))
+      const components = [{ type: IMAGE, fields: { [BYTES]: hash } }]
+      const { wish, undo } = await wishAndUndo(h, [{ tool: 'addAsset', arguments: { target: 'product', components } }])
+      const model = () => h.construct.hub.read()
+      const asset = (model().product as Model).assets[0].id
+      await h.settled(asset)
+      expect(await undo()).toMatchObject({ status: 'done', wish })
+      expect((model().product as Model).assets).toEqual([])
+      expect((model().store as Model).entities).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'The undo of the wish: restores the stages and the picture with a plain undo',
     async () => {
       const h = await start()

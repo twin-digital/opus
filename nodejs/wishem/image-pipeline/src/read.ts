@@ -120,7 +120,8 @@ const settingsOf = ({ component, type, definition }: Stage): StageView['settings
   const standard: readonly string[] = STANDARD_FIELDS.map(({ name }) => name)
   return Object.entries(type.props).flatMap(([name, id]) => {
     const field = definition?.fields.find((candidate) => candidate.id === id)
-    return field === undefined || standard.includes(name) || type.stage.state?.includes(name) ?
+    const isTarget = component.type === RESULT_TYPE && id === RESULT_FIELDS.target
+    return field === undefined || standard.includes(name) || type.stage.state?.includes(name) || isTarget ?
         []
       : [{ field: id, name, type: field.type, value: component.fields[id] }]
   })

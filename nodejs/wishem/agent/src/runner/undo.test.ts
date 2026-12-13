@@ -400,12 +400,13 @@ describe('an undo with later changes', () => {
         if (!result.ok) {
           throw new Error(JSON.stringify(result.problems))
         }
-        seqs.push(result.seq)
+        if (input.type !== 'bytes/add') {
+          seqs.push(result.seq)
+        }
       }
       const result = await undo(f)
       expect(result.later).toEqual([
         'the model of the workbench',
-        'the asset bytes',
         'the product constructs',
         'workbench: scripts/A.ts',
         'workbench: scripts/B.ts',
