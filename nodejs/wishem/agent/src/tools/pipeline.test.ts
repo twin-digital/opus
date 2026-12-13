@@ -28,12 +28,16 @@ import {
   type StageType,
 } from '@thrashplay/wishem-image-pipeline'
 import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
+import { FILE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { propsMark } from '@thrashplay/wishem-image-pipeline/mark'
 import { STANDARD_FIELDS, type StandardName } from '@thrashplay/wishem-image-pipeline/stage-types'
 import { parseScriptSidecar, SEND_INPUT, type PropValue, type StageSidecar } from '@thrashplay/wishem-scripts'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScriptedAdapter } from '../adapters/scripted.js'
+import { attachChangeUndo } from '../changes/attach.js'
+import { changesInputs, createChangeList, type ChangesPart } from '../changes/change-list.js'
+import { CHANGES_ID } from '../changes/ids.js'
 import { attachAgent } from '../runner/attach.js'
 import { toolContext, waitFor, within } from '../test-support.js'
 import { startToolServer, type ToolServer } from '../tool-server.js'
@@ -274,6 +278,7 @@ const start = async (): Promise<Harness> => {
     subsystems: [
       fakeTasks,
       createWishList(),
+      createChangeList(),
       createByteIndex({ id: 'unused-bytes' }),
       { id: 'constructs', inputs: ['constructs/start'], initial: {}, apply: (part: unknown) => part },
     ] as ModelSubsystem[],
@@ -959,6 +964,52 @@ describe('the undo of a wish with the tools of the pipeline', () => {
       const after = await view(h, asset)
       expect(names(after)).toEqual(['File', 'Result'])
       expect(after.active).toBe(hash)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the undo of the last change with the reconciler', () => {
+  it(
+    'restores the change of the person, and the reconciler sends its inputs again',
+    async () => {
+      const h = await start()
+      const { hub } = h.construct
+      const changes = attachChangeUndo({ hub, log: () => undefined })
+      cleanups.push(() => changes.close())
+      const { asset } = await h.importImage()
+      const file = stage(await view(h, asset), 'File').component
+      const first = await h.put('workbench', picture(4, 2, 9))
+      const second = await h.put('workbench', picture(4, 2, 11))
+      const page = hub.attach({ id: 'page-0123456789abcdef-input', kind: 'input' })
+      const setFile = (value: string) =>
+        page.submit(storeInputs().setField({ component: file, field: FILE_FIELDS.file, value }))
+      // The hub applies both before the reconciler checks, so the state between them has an open rule.
+      const sent = await Promise.all([setFile(first), setFile(second)])
+      const [between, last] = sent.map((outcome) => (outcome.ok ? outcome.seq : 0))
+      expect(last).toBe(between + 1)
+      await h.settled(asset)
+      expect((await view(h, asset)).active).toBe(second)
+
+      const part = () => hub.read()[CHANGES_ID] as ChangesPart
+      await waitFor(page, () => (part().last?.seq === last ? true : undefined), WAIT)
+      expect(part().last).toMatchObject({ seq: last, first: last })
+      expect((await page.submit(changesInputs.undo(last))).ok).toBe(true)
+      await waitFor(page, () => (part().undo?.status === 'done' ? true : undefined), WAIT)
+
+      await h.settled(asset)
+      const after = await view(h, asset)
+      expect(stage(after, 'File').settings.file).toBe(first)
+      expect(after.active).toBe(first)
+      const record = hub.record()
+      const rewound = record.findIndex((input) => input.type === 'hub/rewind')
+      expect(record[rewound].payload).toMatchObject({ seq: between })
+      expect(
+        record
+          .slice(rewound)
+          .filter((input) => input.source === RECONCILER_SOURCE)
+          .map((input) => input.type),
+      ).toContain('update/send')
     },
     TEST_TIMEOUT,
   )
