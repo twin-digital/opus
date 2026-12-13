@@ -30,3 +30,4 @@
 - `tests/layout.guide.spec.ts`: 3 plain runs and 2 loaded runs: 16 passed each.
 - `tests/style-guide.spec.ts`: 8 shards passed. The tab specimen tests: 3 plain runs and 2 loaded runs, 32 passed each. Screenshot baselines come from CI.
 - Test faults fixed: the end line of the tall tool can be a fraction of a pixel outside the panel; the open menus of "Tabs, more open" took the focus and the first press of other tab specimen tests; a key before the item focus was lost.
+- Screenshot baselines: 20 images from the CI run 49080204971 of f5ed32bb9 (components-tabs, layout, product, run-paused, workbench). That run had no other UI failure.
