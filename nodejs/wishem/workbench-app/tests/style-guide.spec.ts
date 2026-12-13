@@ -2082,6 +2082,18 @@ test.describe('tabs specimens', only('components-tabs'), () => {
   const MORE_MS = 3000
   const limit = { timeout: MORE_MS }
 
+  // The open menus of "Tabs, more open" (one for each theme) take the focus and the first press outside them.
+  const closeSpecimenMenus = async (page: Page) => {
+    const menus = page.locator('[role="menu"]')
+    await expect(menus).toHaveCount(themes.length, limit)
+    for (let left = themes.length - 1; left >= 0; left -= 1) {
+      await menus.last().press('Escape', limit)
+      await expect(menus).toHaveCount(left, limit)
+      // The focus goes back to the button of the closed menu.
+      await expect(page.locator('button[aria-haspopup="menu"]:focus')).toHaveCount(1, limit)
+    }
+  }
+
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
@@ -2133,6 +2145,7 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {
       const forced = await lookOf(specimen(page, 'Tabs, focus').getByRole('tab').nth(0))
       const real = specimen(page, 'Tabs').getByRole('tab').nth(0)
+      await closeSpecimenMenus(page)
       await specimen(page, 'Tabs').getByRole('tabpanel').click()
       await page.keyboard.press('Shift+Tab')
       await expect(real).toBeFocused()
@@ -2183,84 +2196,88 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     })
 
     test.describe(`${theme}: the menu More`, () => {
-      // The menu that a test opens: the menu of the open specimen is marked at the start.
-      const opened = (page: Page) => scope(page).locator('[role="menu"]:not([data-specimen])')
+      const opened = (page: Page) => scope(page).locator('[role="menu"]')
       const more = (page: Page) => specimen(page, 'Tabs, more').getByRole('button', { name: 'More' })
       const tab = (page: Page, name: string) => specimen(page, 'Tabs, more').getByRole('tab', { name, exact: true })
       const item = (page: Page, name: string) => opened(page).getByRole('menuitem', { name, exact: true })
 
-      test.beforeEach(async ({ page }) => {
-        const open = scope(page).locator('[role="menu"]')
-        await expect(open).toHaveCount(1, limit)
-        await open.evaluate((menu) => {
-          menu.setAttribute('data-specimen', '')
-        })
-      })
-
       test('the specimen with the open menu lists the tabs that do not fit', async ({ page }) => {
-        const menu = scope(page).locator('[role="menu"][data-specimen]')
+        const menu = scope(page).locator('[role="menu"]')
+        await expect(menu).toHaveCount(1, limit)
         await expect(menu.getByRole('menuitem', { name: 'Six', exact: true })).toBeVisible(limit)
         await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveCount(0, limit)
       })
 
-      test('the button has a popup of the type menu, and a choice selects the tab and focuses it', async ({ page }) => {
-        await expect(more(page)).toHaveAttribute('aria-haspopup', 'menu', limit)
-        await expect(more(page)).toHaveAttribute('aria-expanded', 'false', limit)
-        await expect(tab(page, 'Six')).toHaveCount(0, limit)
-        await more(page).click(limit)
-        await expect(more(page)).toHaveAttribute('aria-expanded', 'true', limit)
-        await item(page, 'Six').click(limit)
-        await expect(opened(page)).toHaveCount(0, limit)
-        await expect(tab(page, 'Six')).toHaveAttribute('aria-selected', 'true', limit)
-        await expect(tab(page, 'Six')).toBeFocused(limit)
-        await expect(tab(page, 'Settings')).toBeVisible(limit)
-        await more(page).click(limit)
-        await expect(item(page, 'Five')).toBeVisible(limit)
-        await expect(item(page, 'Six')).toHaveCount(0, limit)
-      })
-
-      test('Escape closes the menu, gives the focus back to the button, and keeps the selection', async ({ page }) => {
-        await more(page).click(limit)
-        await expect(opened(page)).toHaveCount(1, limit)
-        await page.keyboard.press('Escape')
-        await expect(opened(page)).toHaveCount(0, limit)
-        await expect(more(page)).toBeFocused(limit)
-        await expect(tab(page, 'Game')).toHaveAttribute('aria-selected', 'true', limit)
-      })
-
-      for (const key of ['Enter', 'Space', 'ArrowDown']) {
-        test(`${key} on the button after the selected tab opens the menu, and Enter chooses`, async ({ page }) => {
-          await tab(page, 'Game').focus(limit)
-          await page.keyboard.press('Tab')
-          await expect(more(page)).toBeFocused(limit)
-          await page.keyboard.press(key)
-          const items = opened(page).getByRole('menuitem')
-          await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
-          await page.keyboard.press('ArrowDown')
-          await expect(items.nth(1)).toHaveAttribute('data-highlighted', '', limit)
-          await page.keyboard.press('ArrowUp')
-          await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
-          const name = await items.nth(0).innerText(limit)
-          await page.keyboard.press('Enter')
-          await expect(opened(page)).toHaveCount(0, limit)
-          await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true', limit)
-          await expect(tab(page, name)).toBeFocused(limit)
+      test.describe('a menu that the test opens', () => {
+        test.beforeEach(async ({ page }) => {
+          await closeSpecimenMenus(page)
         })
-      }
 
-      test('Left, Right, Home, and End move only among the tabs in the tab list', async ({ page }) => {
-        const tabs = specimen(page, 'Tabs, more').getByRole('tab')
-        await tab(page, 'Game').focus(limit)
-        await page.keyboard.press('End')
-        await expect(tab(page, 'Settings')).toBeFocused(limit)
-        await page.keyboard.press('ArrowRight')
-        await expect(tab(page, 'Game')).toBeFocused(limit)
-        await page.keyboard.press('ArrowLeft')
-        await expect(tab(page, 'Settings')).toBeFocused(limit)
-        await page.keyboard.press('ArrowLeft')
-        await expect(tabs.nth((await tabs.count()) - 2)).toBeFocused(limit)
-        await page.keyboard.press('Home')
-        await expect(tab(page, 'Game')).toBeFocused(limit)
+        test('the button has a popup of the type menu, and a choice selects the tab and focuses it', async ({
+          page,
+        }) => {
+          await expect(more(page)).toHaveAttribute('aria-haspopup', 'menu', limit)
+          await expect(more(page)).toHaveAttribute('aria-expanded', 'false', limit)
+          await expect(tab(page, 'Six')).toHaveCount(0, limit)
+          await more(page).click(limit)
+          await expect(more(page)).toHaveAttribute('aria-expanded', 'true', limit)
+          await item(page, 'Six').click(limit)
+          await expect(opened(page)).toHaveCount(0, limit)
+          await expect(tab(page, 'Six')).toHaveAttribute('aria-selected', 'true', limit)
+          await expect(tab(page, 'Six')).toBeFocused(limit)
+          await expect(tab(page, 'Settings')).toBeVisible(limit)
+          await more(page).click(limit)
+          await expect(item(page, 'Five')).toBeVisible(limit)
+          await expect(item(page, 'Six')).toHaveCount(0, limit)
+        })
+
+        test('Escape closes the menu, gives the focus back to the button, and keeps the selection', async ({
+          page,
+        }) => {
+          await more(page).click(limit)
+          await expect(opened(page)).toHaveCount(1, limit)
+          await page.keyboard.press('Escape')
+          await expect(opened(page)).toHaveCount(0, limit)
+          await expect(more(page)).toBeFocused(limit)
+          await expect(tab(page, 'Game')).toHaveAttribute('aria-selected', 'true', limit)
+        })
+
+        for (const key of ['Enter', 'Space', 'ArrowDown']) {
+          test(`${key} on the button after the selected tab opens the menu, and Enter chooses`, async ({ page }) => {
+            await tab(page, 'Game').focus(limit)
+            await page.keyboard.press('Tab')
+            await expect(more(page)).toBeFocused(limit)
+            await page.keyboard.press(key)
+            const items = opened(page).getByRole('menuitem')
+            await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
+            // A key reaches the menu only when an item has the focus.
+            await expect(items.nth(0)).toBeFocused(limit)
+            await page.keyboard.press('ArrowDown')
+            await expect(items.nth(1)).toHaveAttribute('data-highlighted', '', limit)
+            await page.keyboard.press('ArrowUp')
+            await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
+            const name = await items.nth(0).innerText(limit)
+            await page.keyboard.press('Enter')
+            await expect(opened(page)).toHaveCount(0, limit)
+            await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true', limit)
+            await expect(tab(page, name)).toBeFocused(limit)
+          })
+        }
+
+        test('Left, Right, Home, and End move only among the tabs in the tab list', async ({ page }) => {
+          const tabs = specimen(page, 'Tabs, more').getByRole('tab')
+          await tab(page, 'Game').focus(limit)
+          await page.keyboard.press('End')
+          await expect(tab(page, 'Settings')).toBeFocused(limit)
+          await page.keyboard.press('ArrowRight')
+          await expect(tab(page, 'Game')).toBeFocused(limit)
+          await page.keyboard.press('ArrowLeft')
+          await expect(tab(page, 'Settings')).toBeFocused(limit)
+          await page.keyboard.press('ArrowLeft')
+          await expect(tabs.nth((await tabs.count()) - 2)).toBeFocused(limit)
+          await page.keyboard.press('Home')
+          await expect(tab(page, 'Game')).toBeFocused(limit)
+        })
       })
     })
   }
