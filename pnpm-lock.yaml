@@ -3694,6 +3694,9 @@ importers:
       '@thrashplay/wishem-product-build':
         specifier: workspace:*
         version: link:../product-build
+      '@thrashplay/wishem-windows-export':
+        specifier: workspace:*
+        version: link:../windows-export
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'
@@ -3722,6 +3725,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      '@types/yauzl':
+        specifier: ^3.4.0
+        version: 3.4.0
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 4.1.11(supports-color@8.1.1)(vitest@4.1.11)
@@ -3749,6 +3755,9 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.11(@types/node@26.6.11)(@vitest/coverage-istanbul@4.1.11)(jsdom@30.0.1)(vite@8.3.4(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.44.1)(tsx@4.23.13)(yaml@2.9.1))
+      yauzl:
+        specifier: ^3.4.0
+        version: 3.4.0
 
   nodejs/wishem/construct-manager:
     dependencies:

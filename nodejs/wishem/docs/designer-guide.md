@@ -1069,6 +1069,56 @@ wishem: archive at /home/ana/games/my-game/build/my-game-godot.tar.gz
 
 The first Godot build makes a Docker image, so it takes more time. If Docker does not run, the command stops with a message and writes no pack.
 
+## Export to Windows
+
+A Windows export is one zip file that a player extracts and starts on Windows 10 or 11 (64-bit). The player needs no Node.js and no other installation. The export needs a build with a page, so give `--product-views` to the build. A build with only Godot views cannot be exported.
+
+### Export from the page
+
+1. Select `Project`, then `Export to Windows`.
+2. While the export runs, the bar shows `Exporting` and the step: `Building the game`, `Getting Electron`, or `Writing the zip`. `Export to Windows` is disabled. The stage keeps running.
+3. At the end, a line under the bar shows `Exported: build/my-game-windows.zip`. Select `Download` to save the file.
+
+The export builds your product again in a temporary folder, so it does not change `build/my-game`. It replaces an earlier `build/my-game-windows.zip`. When the export fails, an alert under the bar shows `The export failed.` and the lines of the failure, and the earlier zip stays.
+
+### Export from the terminal
+
+Build the product, then export the build. Run the two commands in the project:
+
+```bash
+wishem build --product product/model --product-scripts ./product/scripts \
+  --product-views product/views/react --name my-game --out build/my-game --replace
+wishem export --build build/my-game --out build/my-game-windows.zip
+```
+
+The last lines are:
+
+```
+wishem: getting Electron 45.7.0
+wishem: writing the zip
+wishem: Windows export at build/my-game-windows.zip
+```
+
+The path `--out` must end with `.zip`. A second export to the same file stops with `wishem: build/my-game-windows.zip exists; use --replace`. Add `--replace` to replace the file.
+
+The name of the game is the `--name` of the build. The export stops when Windows cannot use the name as a file name.
+
+### The first download
+
+The export puts your build into a copy of Electron 45.7.0 for Windows. The first export downloads Electron from GitHub, about 159 MB. The download stays in a cache of your user, and the next export uses it: `$XDG_CACHE_HOME/wishem/electron` or `~/.cache/wishem/electron` on Linux and macOS, and `%LOCALAPPDATA%\wishem\electron` on Windows. To use a different folder, set `WISHEM_ELECTRON_CACHE` to an absolute path. The zip of your game is also about 158 MB.
+
+### Give the game to a player
+
+1. Send the zip to the player.
+2. The player extracts the whole zip, then starts `my-game.exe` in the folder `my-game`.
+3. The application has no signature, so Windows SmartScreen can show "Windows protected your PC". The player selects "More info", then "Run anyway".
+
+One window with the name of the game opens. A second start brings that window to the front. A close of the window stops the game.
+
+When the game does not start, or stops because of a fault, the player sends you the file `game.log`. It is at `%APPDATA%\my-game\logs\game.log`, and each start replaces it. The page of a game with a failed script also shows the path of the file.
+
+The zip holds no secret. A task of your game that declares a secret reads it from the secret store of the player: `%APPDATA%\wishem\secrets.json` (see "Secrets"). The game has no panel to set a secret.
+
 ## Install a new version
 
 Find the newest release `@thrashplay/wishem@<version>` in the [list of the releases](https://github.com/twin-digital/opus/releases?q=%40thrashplay%2Fwishem%40). Run the install command again with that version in the two places of the address: `%40thrashplay%2Fwishem%40<version>` and `wishem-workbench-<version>.tgz`. npm replaces the old workbench.

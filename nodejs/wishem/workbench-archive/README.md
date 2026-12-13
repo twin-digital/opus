@@ -39,7 +39,7 @@ The top folder of the archive is `wishem-workbench-<version>`. npm removes the f
 | `GUIDE.md`                | A copy of `nodejs/wishem/docs/designer-guide.md`                                                                    |
 | `node_modules/<package>/` | Each workspace package that the launcher uses at run time, with `agent` and its guide and system prompt             |
 
-Each package in `node_modules/` holds `package.json` (name, version, type, exports, bin, and engines only), `dist/` (when the package has an entry point), `src/` with no test file, and the files of a table in `src/archive/copy-rules.ts` (`guide/` and `prompt/` of `agent`, `model/` and `scripts/` of `workbench`, `godot/` and `docker/` of `renderer-godot`, and `index.html`, `vite.config.ts`, and `vite.config.d/` of `workbench-app`). The folder has no `tsconfig*.json` file.
+Each package in `node_modules/` holds `package.json` (name, version, type, exports, bin, and engines only), `dist/` (when the package has an entry point), `src/` with no test file, and the files of a table in `src/archive/copy-rules.ts` (`guide/` and `prompt/` of `agent`, `model/` and `scripts/` of `workbench`, `godot/` and `docker/` of `renderer-godot`, `shell/` of `windows-export`, and `index.html`, `vite.config.ts`, and `vite.config.d/` of `workbench-app`). The folder has no `tsconfig*.json` file.
 
 The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/start-script.ts`). Node.js does not run a TypeScript file in a `node_modules` folder.
 
