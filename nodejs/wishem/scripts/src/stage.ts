@@ -56,7 +56,8 @@ export interface StageRequest<S> {
    */
   readonly run: number
   /**
-   * The run adds to the output. For a stage with `each`, `input` then holds only the new pictures.
+   * The run adds to the output. For a stage with `each`, `input` then holds only the new pictures, and the event value
+   * `add` does not change the run.
    */
   readonly add: boolean
 }
@@ -79,6 +80,10 @@ export interface StageOutcome<S, R extends object = ScriptRefs> {
    * Input pictures that the stage keeps out of its output, each with the reason.
    */
   readonly dropped?: readonly { readonly image: string; readonly reason: string }[]
+  /**
+   * Input pictures that this run did not handle. The next run gives them to `make` again.
+   */
+  readonly failed?: readonly string[]
   readonly problem?: string
   /**
    * The price of this run in US dollars.
@@ -167,6 +172,7 @@ const contextOf = <R extends object, Secrets extends string>(
 const requestOf = <S>(
   props: Readonly<Record<string, PropValue>>,
   values: EventValues,
+  each: boolean,
   newInput: readonly ImageItem[] | undefined,
 ): StageRequest<S> => {
   const { name } = props
@@ -183,7 +189,7 @@ const requestOf = <S>(
       return { image, ...(label === undefined ? {} : { label }), notes }
     }),
     run: numberOf(props.run) + 1,
-    add: newInput !== undefined || values.add === true,
+    add: each ? newInput !== undefined : values.add === true,
   }
 }
 
@@ -200,9 +206,10 @@ const checkOutcome = <S, R extends object>(outcome: StageOutcome<S, R>, request:
       throw foreign(image)
     }
   }
-  const unknown = outcome.dropped?.find(({ image }) => !input.has(image))
+  const named = [...(outcome.dropped ?? []).map(({ image }) => image), ...(outcome.failed ?? [])]
+  const unknown = named.find((image) => !input.has(image))
   if (unknown !== undefined) {
-    throw foreign(unknown.image)
+    throw foreign(unknown)
   }
 }
 
@@ -232,8 +239,9 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
       { ...Object.fromEntries(sidecar.props.map((name) => [name, props[name]])), input: props.input },
       sidecar.stage.state,
     )
-    const newInput = sidecar.stage.each === true ? newInputOf(props, mark) : undefined
-    const request = requestOf<S>(props, context.event.values, newInput)
+    const each = sidecar.stage.each === true
+    const newInput = each ? newInputOf(props, mark) : undefined
+    const request = requestOf<S>(props, context.event.values, each, newInput)
     const outcome = await make(request, contextOf(context))
     checkOutcome(outcome, request)
 
@@ -270,13 +278,15 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
     const kept = new Set(old.map((item) => item.image))
     const added = passed.filter((image) => !kept.has(image)).map((image) => runs.get(image) as ImageItem)
 
+    const failed = new Set(outcome.failed)
+
     return {
       ...(outcome.write as Readonly<Record<string, PropValue>> | undefined),
       output: [...old, ...added],
       runs: [...runs.values()],
       run: request.run,
       made: mark,
-      taken: itemsOf(props.input),
+      taken: itemsOf(props.input).filter((item) => !failed.has(item.image)),
       problem: outcome.problem,
       ...(outcome.spent === undefined ? {} : { spent: numberOf(props.spent) + outcome.spent }),
       ...(outcome.through === undefined ? {} : { through: outcome.through }),

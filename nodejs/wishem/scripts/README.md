@@ -298,23 +298,24 @@ A stage type has the standard fields (`STAGE_FIELDS`): `name`, `input`, `output`
 - `settings`: each prop that is not a standard field.
 - `values`: the values of the event.
 - `run`: the number of this run, from 1.
-- `add`: `true` for a run that adds to the output.
+- `add`: `true` for a run that adds to the output. For a stage with `each` `true`, `input` then holds only the new pictures.
 - The context: `self`, the lookups (but not `bytes(hash)`), `ref`, `bytes`, `fetch`, `secrets`, `signal`, `progress(message)`, and `png`. `png.decode` gives the width, the height, and the RGBA data of a PNG picture, 8 bits for each channel. It throws `The picture is not a PNG file.` for other bytes. `png.encode` gives the bytes of a PNG picture.
 
 `make` returns:
 
 - `pictures`: new bytes (with `mediaType`, default `image/png`), or the hash of a picture of `input` or `runs`. Another hash fails the run: `The picture <hash> is not a picture of this stage.`
 - `dropped`: input pictures that stay out of the output, each with a `reason`. `runs` holds each one with the note `dropped`.
+- `failed`: the hashes of the input pictures that this run did not handle. `taken` leaves them out, and thus the next run of a stage with `each` `true` gives them to `make` again. A hash that is not in `input` of the request fails the run: `The picture <hash> is not a picture of this stage.`
 - `problem`, `spent` (US dollars), `write` (settings and state), and `through`.
 
-The run writes `output`, `runs`, `run`, `made`, `taken` (the full input), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. `output` holds each hash one time, at its first place. The run clears the note `dropped` of an item that it puts into `output`.
+The run writes `output`, `runs`, `run`, `made`, `taken` (the full input, less `failed`), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. `output` holds each hash one time, at its first place. The run clears the note `dropped` of an item that it puts into `output`.
 
 The handler reads the prop names and the key `stage` of the sidecar from `context.sidecar`. A run with no `context.sidecar.stage` fails: `The script has no key stage in its sidecar.`
 
 A run replaces the output or adds to it:
 
-- A run with the event value `add` `true` adds: `output` is the old output and then the pictures of the run.
-- A run of a stage with `each` `true` adds when the settings part of the field `made` is the settings part of the mark and `input` holds each picture of `taken`. `make` then gets only the pictures of `input` that `taken` does not hold.
+- A run of a stage with no `each` and the event value `add` `true` adds: `output` is the old output and then the pictures of the run.
+- A run of a stage with `each` `true` adds when the settings part of the field `made` is the settings part of the mark and `input` holds each picture of `taken`. `make` then gets only the pictures of `input` that `taken` does not hold. The event value `add` does not change a run of a stage with `each` `true`.
 - Each other run replaces: `make` gets the full input, and `output` is the pictures of the run.
 
 Each name of `RESERVED_NOTES` has one meaning for each stage type. The pipeline writes the names of `PIPELINE_NOTES`: `run`, `number`, `picked`, `dropped`, `name`, `asset`, and `source`. A note of `make` with one of these names fails the run: `The note "run" is reserved.` `make` can give the notes `prompt` (the text that made the picture), `references` (the names of the references, with commas), `from` (the labels of the pictures that it came from), and `price` (US dollars, a number). A failed run writes no field.

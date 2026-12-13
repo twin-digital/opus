@@ -573,10 +573,118 @@ describe('a stage with each', () => {
     expect(add).toBe(false)
   })
 
-  it('adds for the value add, with the full input after a changed setting', async () => {
-    const { result, given, add } = await filter(before([c, d], { amount: 1 }), true, { add: true })
+  it.each([
+    ['with no value', {}],
+    ['also with the value add', { add: true }],
+  ])(
+    'gives make each picture and keeps only the pictures of the run after a changed setting, %s',
+    async (_l, values) => {
+      const { result, given, add } = await filter(before([c, d], { amount: 1 }), true, values)
+      expect(given).toEqual(['c', 'd'])
+      expect(add).toBe(false)
+      expect(result.output).toEqual(next)
+    },
+  )
+
+  it('replaces for the value add when a picture of taken left the input', async () => {
+    const { result, given, add } = await filter(before([a, c]), true, { add: true })
+    expect(given).toEqual(['a', 'c'])
+    expect(add).toBe(false)
+    expect(result.output).toEqual([passed[0], item('c', { run: 2, number: 1 })])
+  })
+
+  it('gives make only the new pictures also with the value add', async () => {
+    const { result, given, add } = await filter(before([a, b, c, d]), true, { add: true })
     expect(given).toEqual(['c', 'd'])
     expect(add).toBe(true)
     expect(result.output).toEqual([...passed, ...next])
+  })
+})
+
+describe('the pictures that a run did not handle', () => {
+  const [a, b] = [item('a'), item('b')]
+  const problem = '1 of 2 pictures was made: The service answered 500.'
+
+  /**
+   * One run whose `make` passes each picture that it gets, but the pictures of `failed`.
+   */
+  const run = async (props: Props, failed: readonly string[], each = true) => {
+    let request: StageRequest<object> | undefined
+    const { result } = await start(
+      (seen) => {
+        request = seen
+        const pictures = seen.input.filter(({ image }) => !failed.includes(image))
+        return {
+          pictures: pictures.map(({ image }) => ({ image })),
+          ...(failed.length === 0 ? {} : { failed, problem }),
+        }
+      },
+      props,
+      {},
+      sidecarOf(props, { each }),
+    )
+    return {
+      result,
+      props: { ...props, ...(result as Props) },
+      given: request?.input.map((picture) => picture.image),
+      add: request?.add,
+    }
+  }
+  const imagesOf = (value: unknown) => (value as readonly ImageItem[]).map((entry) => entry.image)
+  const fresh: Props = {
+    name: 'Filter',
+    input: [a, b],
+    output: undefined,
+    runs: undefined,
+    run: undefined,
+    made: undefined,
+    taken: undefined,
+  }
+
+  it('gives a failed picture of a filter to make again, and keeps the output', async () => {
+    const first = await run(fresh, ['b'])
+    expect(first.result.taken).toEqual([a])
+    expect(first.result.problem).toBe(problem)
+
+    const second = await run(first.props, [])
+    expect(second.given).toEqual(['b'])
+    expect(second.add).toBe(true)
+    expect(imagesOf(second.result.output)).toEqual(['a', 'b'])
+    expect(second.result.taken).toEqual([a, b])
+    expect(second.result.problem).toBeUndefined()
+  })
+
+  it('gives a picture that fails two times to make a third time', async () => {
+    const first = await run(fresh, ['b'])
+    const second = await run(first.props, ['b'])
+    expect(second.result.taken).toEqual([a])
+    expect(second.result.problem).toBe(problem)
+    expect((await run(second.props, [])).given).toEqual(['b'])
+  })
+
+  it('gives each picture again when each picture failed', async () => {
+    const first = await run(fresh, ['a', 'b'])
+    expect(first.result.taken).toEqual([])
+    expect((await run(first.props, [])).given).toEqual(['a', 'b'])
+  })
+
+  it('leaves a failed picture out of taken of a stage with no each', async () => {
+    const { result } = await run(fresh, ['b'], false)
+    expect(result.taken).toEqual([a])
+  })
+
+  it.each([
+    ['is not a picture of the stage', 'other', { input: [a, b] }],
+    ['is in runs and not in the input', 'r', { input: [a], runs: [item('r')] }],
+    ['is a taken picture that make did not get', 'a', { input: [a, b], taken: [a], made: stageMark({ input: [a] }) }],
+  ])('fails for a hash of failed that %s, with no put', async (_label, image, props: Props) => {
+    const fake = fakeContext({}, sidecarOf(props, { each: true }))
+    const script = stage(() => ({ pictures: [{ image: bytes(1) }], failed: [image] })).run as unknown as (
+      props: Props,
+      context: unknown,
+    ) => Promise<unknown>
+
+    await expect(script(props, fake.context)).rejects.toThrow(`The picture ${image} is not a picture of this stage.`)
+    expect(fake.puts).toEqual([])
   })
 })
