@@ -23,3 +23,10 @@
 - Task 3: done. Commits 1de33538b, 5cac34475, d29291273, fix a31d3f710. Review T3-review (1 I fixed, 5 M), re-review clean. `docs/flow-scripts/ui-select.mjs` lost the entry of the removed spec (a flow script). Spec gap: with no part `packages` the tab `Packages` is empty. The app bar line has no browser test until Task 4.2. UI: not run: UI run (each changed browser spec; page screenshot baselines differ in CI).
 - Task 4: done. Commits 4500dfcfa, fix b238119fb. Review T4-review (1 I fixed, 3 M), re-review clean (1 M). UI: not run: UI run (`tabs.guide.spec.ts` never ran: its failing run with D4 broken and its 5 runs are open; the new `main` scroll check in `tabs.guide` and `packages.guide`).
 - Stop, question to the lead (R-003): the Playwright project `tool-tabs` is in no part of the CI job `ui-part`, so `ci-workflow.test.mjs` fails. Proposed edit of `.github/workflows/ci.yaml`: add `--project=tool-tabs` to the args of the part `workbench-a`.
+
+## Gate (UI runs that the tasks left open)
+
+- `tests/tabs.guide.spec.ts`: with D4 broken (`nextSeenTools` selects no tab), "selects the tool that a wish makes" failed (`Lens` not selected); the code is restored. 3 plain runs and 2 loaded runs: 9 passed each.
+- `tests/layout.guide.spec.ts`: 3 plain runs and 2 loaded runs: 16 passed each.
+- `tests/style-guide.spec.ts`: 8 shards passed. The tab specimen tests: 3 plain runs and 2 loaded runs, 32 passed each. Screenshot baselines come from CI.
+- Test faults fixed: the end line of the tall tool can be a fraction of a pixel outside the panel; the open menus of "Tabs, more open" took the focus and the first press of other tab specimen tests; a key before the item focus was lost.
