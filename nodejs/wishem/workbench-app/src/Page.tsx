@@ -1,14 +1,14 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { PROBLEMS_ID, type Id } from '@thrashplay/wishem-core'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { PROBLEMS_ID, type Id, type Model } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
 import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
-import { Splitter, ZeroState } from '@thrashplay/wishem-ui'
+import { Badge, Splitter, Tabs, ZeroState } from '@thrashplay/wishem-ui'
 import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
@@ -17,15 +17,28 @@ import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { ChangeUndoTool } from './tools/ChangeUndoTool.js'
 import { ScriptFault } from './tools/ScriptFault.js'
+import { NO_PORT } from './tools/script-fault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
 import { useProblems } from './tools/problem-sources.js'
+import { useViewProblems } from './tools/view-problems.js'
+import type { ViewFailures } from './view-failures.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
+import { useQuestionWaiting } from './tools/use-question-waiting.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
 import { clampDockHeight, clampPanelWidth, RUN_AREA_DEFAULT, type PageLayout } from './layout-store.js'
+import { nextSeenTools, readSeenTools, writeSeenTools } from './seen-tools.js'
 import { usePageLayout } from './use-page-layout.js'
 import { useWideLayout } from './use-wide-layout.js'
+import {
+  GAME_TAB,
+  PACKAGES_TAB,
+  SETTINGS_TAB,
+  workbenchTabs,
+  type ToolTab,
+  type WorkbenchTabs,
+} from './workbench-tabs.js'
 
 export interface PageProps {
   /**
@@ -38,9 +51,17 @@ export interface PageProps {
   input: InputPort | undefined
   views: ViewTable
   /**
+   * The component types with a built-in view. Their entities draw in the app bar line.
+   */
+  builtInTypes: ReadonlySet<Id>
+  /**
    * The React views of the product, for the stage.
    */
   productViews: ProductViews | undefined
+  /**
+   * The views of the product that fail now. No value gives no row of a view that throws.
+   */
+  viewFailures?: ViewFailures
 }
 
 /**
@@ -49,7 +70,11 @@ export interface PageProps {
 interface OpenType {
   target: PanelModel
   type: Id
-  component: Id
+  /**
+   * The component of the inspector that opened the type. Only the origin `component` has one.
+   */
+  component?: Id
+  origin: 'component' | 'new'
 }
 
 interface BelowProps {
@@ -94,6 +119,12 @@ const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: Bel
 const HANDLE_WIDTH = 8
 
 interface ContentProps extends Omit<BelowProps, 'stage'> {
+  views: ViewTable
+  tools: readonly ToolTab[]
+  /**
+   * The id of the selected tab of the left column.
+   */
+  tab: string
   productViews: ProductViews | undefined
   layout: PageLayout
   onLayout: (change: Partial<Omit<PageLayout, 'version'>>) => void
@@ -126,11 +157,15 @@ const useMeasuredWidth = (ref: RefObject<HTMLElement | null>, active: boolean): 
 }
 
 /**
- * The product panel, the Packages panel, and the Settings panel, with the run area beside them when the port reads a part `constructs`.
+ * The tabs of the left column (`Game`, one for each tool, `Packages`, and `Settings`), with the run area beside them
+ * when the port reads a part `constructs`.
  */
 const Content = ({
   port,
   input,
+  views,
+  tools,
+  tab,
   productViews,
   selection,
   onSelection,
@@ -145,52 +180,18 @@ const Content = ({
   const wide = useWideLayout()
   const main = useRef<HTMLElement>(null)
   const mainWidth = useMeasuredWidth(main, hasRun && wide)
-  const folds = (
-    <>
-      <PackagesTool
-        port={port}
-        input={input}
-        folded={layout.packagesFolded}
-        onFold={(packagesFolded) => {
-          onLayout({ packagesFolded })
-        }}
-      />
-      <SettingsTool
-        folded={layout.settingsFolded}
-        onFold={(settingsFolded) => {
-          onLayout({ settingsFolded })
-        }}
-      />
-    </>
-  )
-  if (!hasRun) {
-    return (
-      <main className='min-h-0 flex-1 overflow-y-auto'>
-        <Below
-          port={port}
-          input={input}
-          stage={stage}
-          selection={selection}
-          onSelection={onSelection}
-          open={open}
-          onOpen={onOpen}
-        />
-        {folds}
-      </main>
-    )
-  }
-  const larger = wide && layout.largerStage
+  const larger = hasRun && wide && layout.largerStage
   const widthRange = { min: clampPanelWidth(0, mainWidth), max: clampPanelWidth(Infinity, mainWidth) }
   const panelValue = clampPanelWidth(layout.panelWidth ?? mainWidth - RUN_AREA_DEFAULT - HANDLE_WIDTH, mainWidth)
-  const setWidth = wide && !larger && layout.panelWidth !== undefined
-  const panel = (
-    <div
-      key='panel'
-      data-column='left'
-      hidden={larger}
-      {...(setWidth && { style: { width: panelValue } })}
-      className={`min-w-0 min-[1200px]:overflow-y-auto ${setWidth ? 'shrink-0' : 'flex-1'}`}
-    >
+  const setWidth = hasRun && wide && !larger && layout.panelWidth !== undefined
+  const items = [
+    { id: GAME_TAB, label: 'Game', keep: true },
+    ...tools,
+    { id: PACKAGES_TAB, label: 'Packages', keep: true },
+    { id: SETTINGS_TAB, label: 'Settings', keep: true },
+  ]
+  const panels = {
+    [GAME_TAB]: (
       <Below
         port={port}
         input={input}
@@ -200,11 +201,42 @@ const Content = ({
         open={open}
         onOpen={onOpen}
       />
-      {folds}
+    ),
+    ...Object.fromEntries(
+      tools.map(({ id }) => [
+        id,
+        // `translate` makes the box the containing block of `fixed` and `absolute` elements of a view.
+        <div key={id} className='relative min-h-full [translate:0]'>
+          <Renderer port={port} input={input} views={views} entities={[id]} />
+        </div>,
+      ]),
+    ),
+    [PACKAGES_TAB]: <PackagesTool port={port} input={input} />,
+    [SETTINGS_TAB]: <SettingsTool />,
+  }
+  const panel = (
+    <div
+      key='panel'
+      data-column='left'
+      hidden={larger}
+      {...(setWidth && { style: { width: panelValue } })}
+      className={`min-w-0 ${setWidth ? 'shrink-0' : 'flex-1'}${wide ? ' flex min-h-0 flex-col' : ''}`}
+    >
+      <Tabs
+        label='Workbench'
+        more='More'
+        fill={wide}
+        items={items}
+        panels={panels}
+        selected={tab}
+        onSelect={(next) => {
+          onLayout({ tab: next })
+        }}
+      />
     </div>
   )
   const fixed = wide && !larger && layout.panelWidth === undefined
-  const handle = wide && !larger && (
+  const handle = hasRun && wide && !larger && (
     <Splitter
       key='handle'
       label='Panel width'
@@ -241,9 +273,13 @@ const Content = ({
   return (
     <main
       ref={main}
-      className='flex min-h-0 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'
+      className='flex min-h-48 flex-1 flex-col overflow-y-auto min-[1200px]:flex-row min-[1200px]:overflow-hidden'
     >
-      {wide ? [panel, handle, run] : [run, panel]}
+      {!hasRun ?
+        panel
+      : wide ?
+        [panel, handle, run]
+      : [run, panel]}
     </main>
   )
 }
@@ -252,6 +288,8 @@ interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
   selection: readonly string[]
+  productViews: ProductViews | undefined
+  viewFailures: ViewFailures | undefined
   /**
    * Pixels. No value: the maximum height `--dock-max-height`.
    */
@@ -306,21 +344,64 @@ const useMeasuredHeight = (ref: RefObject<HTMLElement | null>, active: boolean):
   return height
 }
 
+const QUESTION_TITLE = 'Question waits - '
+
+/**
+ * Puts `Question waits - ` before the title of the browser tab while `active`.
+ */
+const useQuestionTitle = (active: boolean) => {
+  useEffect(() => {
+    if (!active) {
+      return
+    }
+    const base = document.title
+    document.title = `${QUESTION_TITLE}${base}`
+    return () => {
+      document.title = base
+    }
+  }, [active])
+}
+
 /**
  * The dock: the tab `Wishes` when the port reads a part `agent`, and the tab `Problems` when it reads a part
  * `problems`. With neither part, no dock. The selected tab is state of the page; the first tab is selected at the load.
- * While the dock is open, the handle `Dock height` is above it.
+ * While the dock is open, the handle `Dock height` is above it. While a question waits, the tab `Wishes` shows the
+ * badge `Question waits` and the title of the browser tab starts with `Question waits - `.
  */
-const BottomDock = ({ port, input, selection, height, folded, onHeight, onFold }: BottomDockProps) => {
+const BottomDock = ({
+  port,
+  input,
+  selection,
+  productViews,
+  viewFailures,
+  height,
+  folded,
+  onHeight,
+  onFold,
+}: BottomDockProps) => {
   const frame = useRef<HTMLDivElement>(null)
   const windowHeight = useWindowHeight()
+
   const hasAgent = usePart(port, 'agent') !== undefined
+  const questionWaits = useQuestionWaiting(port)
+  useQuestionTitle(questionWaits)
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
-  const problems = useProblems(port)
+  const viewRows = useViewProblems(port, productViews, viewFailures)
+  const problems = useProblems(
+    port,
+    useMemo(() => [viewRows], [viewRows]),
+  )
   const [tab, setTab] = useState('wishes')
   const tabs: DockTab[] = [
     ...(hasAgent ?
-      [{ id: 'wishes', label: 'Wishes', panel: <WishTool port={port} input={input} selection={selection} /> }]
+      [
+        {
+          id: 'wishes',
+          label: 'Wishes',
+          ...(questionWaits && { after: <Badge variant='warning'>Question waits</Badge> }),
+          panel: <WishTool port={port} input={input} selection={selection} />,
+        },
+      ]
     : []),
     ...(hasProblems ?
       [
@@ -369,40 +450,106 @@ const BottomDock = ({ port, input, selection, height, folded, onHeight, onFold }
   )
 }
 
+const getSessionStorage = (): Storage | undefined => {
+  try {
+    return window.sessionStorage
+  } catch {
+    return undefined
+  }
+}
+
+const NO_TABS: WorkbenchTabs = { bar: [], tools: [] }
+
 /**
- * One column: the pictures of the views, the main area, then the dock.
+ * The selected tab of the left column: the stored tab while it exists, else `Game`.
+ * A tool tab that is new in the browser tab session takes the selection. A tool tab that leaves while it is selected
+ * gives `Game`.
  */
-export const Page = ({ port, input, views, productViews }: PageProps) => {
+const useSelectedTab = (
+  model: Model | undefined,
+  tools: readonly ToolTab[],
+  stored: string | undefined,
+  onTab: (tab: string) => void,
+): string => {
+  const shown = useRef(new Set<string>())
+
+  useEffect(() => {
+    if (!model) {
+      return
+    }
+    const gone = stored !== undefined && shown.current.has(stored) && !tools.some(({ id }) => id === stored)
+    tools.forEach(({ id }) => shown.current.add(id))
+    const storage = getSessionStorage()
+    const { seen, select } = nextSeenTools(
+      tools,
+      readSeenTools(storage),
+      model.entities.map(({ id }) => id),
+    )
+    writeSeenTools(storage, seen)
+    const next = select ?? (gone ? GAME_TAB : undefined)
+    if (next !== undefined) {
+      onTab(next)
+    }
+  }, [model, tools, stored, onTab])
+
+  const exists = [GAME_TAB, PACKAGES_TAB, SETTINGS_TAB, ...tools.map(({ id }) => id)]
+  return stored !== undefined && exists.includes(stored) ? stored : GAME_TAB
+}
+
+/**
+ * One column: the app bar line (at most 30 percent of the window height, scrolls both ways), the main area (at least
+ * 12rem), then the dock.
+ */
+export const Page = ({ port, input, views, builtInTypes, productViews, viewFailures }: PageProps) => {
   const [layout, setLayout] = usePageLayout()
+  const model = usePart(port ?? NO_PORT, 'store') as Model | undefined
+  const { bar, tools } = useMemo(
+    () => (model ? workbenchTabs(views, model, builtInTypes) : NO_TABS),
+    [views, model, builtInTypes],
+  )
+  const onTab = useCallback(
+    (tab: string) => {
+      setLayout({ tab })
+    },
+    [setLayout],
+  )
+  const tab = useSelectedTab(model, tools, layout.tab, onTab)
+
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
   const root = useRef<HTMLDivElement>(null)
-  const closed = useRef<Id | undefined>(undefined)
+  const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
 
-  // After a close, the focus goes to the button of the type, else to the entity list.
+  // After a close, the focus goes to the button of the origin, else to the entity list.
   useLayoutEffect(() => {
     if (open === undefined && closed.current !== undefined) {
-      const component = closed.current
+      const { component, origin } = closed.current
       closed.current = undefined
-      const button = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
-        (element) => element.dataset.typeButton === component,
-      )
+      const button =
+        origin === 'new' ?
+          root.current?.querySelector<HTMLElement>('[data-new-type]')
+        : Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
+            (element) => element.dataset.typeButton === component,
+          )
       ;(button ?? root.current?.querySelector<HTMLElement>('nav'))?.focus()
     }
   }, [open])
 
   const onOpen = (next: OpenType | undefined) => {
     if (next === undefined) {
-      closed.current = open?.component
+      closed.current = open && { component: open.component, origin: open.origin }
     }
     setOpen(next)
   }
   return (
     <div ref={root} className='flex h-screen flex-col'>
       {port && (
-        <PagePartsContext value={port}>
-          <Renderer port={port} input={input} views={views} />
-        </PagePartsContext>
+        // Mounted with no entity too: a renderer writes the view warnings. `translate` contains the fixed elements.
+        <div className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
+          <PagePartsContext value={port}>
+            <Renderer port={port} input={input} views={views} entities={bar} />
+          </PagePartsContext>
+        </div>
       )}
       {port && <ScriptFault port={port} input={input} />}
       {port && <ChangeUndoTool port={port} input={input} />}
@@ -410,6 +557,9 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
         <Content
           port={port}
           input={input}
+          views={views}
+          tools={tools}
+          tab={tab}
           productViews={productViews}
           selection={selection}
           onSelection={setSelection}
@@ -418,7 +568,7 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           layout={layout}
           onLayout={setLayout}
         />
-      : <main className='min-h-0 flex-1 overflow-y-auto'>
+      : <main className='min-h-48 flex-1 overflow-y-auto'>
           <ZeroState label='Workbench' message='Nothing to show yet.' />
         </main>
       }
@@ -427,6 +577,8 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           port={port}
           input={input}
           selection={selection}
+          productViews={productViews}
+          viewFailures={viewFailures}
           height={layout.dockHeight}
           folded={layout.dockFolded}
           onHeight={(dockHeight) => {

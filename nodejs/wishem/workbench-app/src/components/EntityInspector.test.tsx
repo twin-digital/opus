@@ -1281,10 +1281,107 @@ describe('EntityInspector', () => {
       expect(container.textContent).not.toContain('Script waits')
     })
 
-    it('shows no header for an entity', () => {
+    const pixelView = () => container.querySelector('[data-pixel-view]')
+    const pixelSize = () => pixelView()?.querySelector('[data-pixel-label]')?.textContent
+
+    it('shows the pixel view directly after the header and before the check box Asset enabled', () => {
+      draw({ entity: assetEntity, asset })
+      const view = pixelView()
+      const header = container.querySelector('dl')?.parentElement
+      expect(view).not.toBeNull()
+      expect(header?.nextElementSibling).toBe(view)
+      expect((view as Element).compareDocumentPosition(box('Asset enabled') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(pixelSize()).toContain('2 × 2 px')
+    })
+
+    it('changes the size text of the pixel view with a new hash and entry', () => {
+      draw({ entity: assetEntity, asset })
+      draw({
+        entity: assetEntity,
+        asset: { ...asset, hash: `sha256-${'2'.repeat(64)}`, entry: { ...asset.entry!, width: 3, height: 1 } },
+      })
+      expect(pixelSize()).toContain('3 × 1 px')
+    })
+
+    it('keeps the size text of the pixel view when the entry of the hash does not change', () => {
+      draw({ entity: assetEntity, asset })
+      draw({ entity: { ...assetEntity, name: 'other' }, asset: { ...asset, uses: 2 } })
+      expect(pixelSize()).toContain('2 × 2 px')
+    })
+
+    it('shows no header and no pixel view for an entity', () => {
       draw()
       expect(container.querySelector('dl')).toBeNull()
+      expect(pixelView()).toBeNull()
       expect(box('Entity enabled')).toBeDefined()
+    })
+  })
+  describe('the run mode', () => {
+    const description = (element: Element | null | undefined) =>
+      (element?.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter((part) => part !== '')
+        .map((part) => document.getElementById(part)?.textContent ?? '')
+        .join(' ')
+    const live = { [COUNTER_COMPONENT]: { [COUNT_FIELD]: 7 } }
+    const section = () => container.querySelector('section')
+
+    it('shows the live value, the saved value, and the description of a row with a different live value', () => {
+      draw({ live, run: 'running' })
+      expect(text('count')?.value).toBe('7')
+      expect(container.textContent).toContain('Saved value: 0')
+      expect(description(text('count'))).toBe('Live value Saved value: 0')
+    })
+
+    it('gives an equal live value the description `Live value` and no saved line', () => {
+      draw({ live: { [COUNTER_COMPONENT]: { [COUNT_FIELD]: 0 } }, run: 'running' })
+      expect(text('count')?.value).toBe('0')
+      expect(container.textContent).not.toContain('Saved value')
+      expect(description(text('count'))).toBe('Live value')
+    })
+
+    it('shows the saved value of a component that the live model does not hold, with no description', () => {
+      draw({ live, run: 'running' })
+      expect(text('color')?.value).toBe('#1d4ed8')
+      expect(text('color')?.hasAttribute('aria-describedby')).toBe(false)
+    })
+
+    it('shows a field that the live component does not hold as its saved value', () => {
+      draw({ live: { [COUNTER_COMPONENT]: {} }, run: 'running' })
+      expect(text('count')?.value).toBe('')
+      expect(container.textContent).toContain('Saved value: 0')
+    })
+
+    it('calls onKeepLive with the component, the field, and the live value', async () => {
+      const onKeepLive = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ live, run: 'running', onKeepLive })
+      const button = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.ariaLabel === 'Keep live value of count',
+      )
+      pressElement(button as Element)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onKeepLive).toHaveBeenCalledExactlyOnceWith(COUNTER_COMPONENT, COUNT_FIELD, 7)
+    })
+
+    it('has the border `border-s-4 border-info` with `run`, and no border with no `run`', () => {
+      draw({ live, run: 'paused' })
+      expect(section()?.className).toContain('border-s-4')
+      expect(section()?.className).toContain('border-info')
+      draw({ live })
+      expect(section()?.className).not.toContain('border-info')
+    })
+
+    it('is the same as before with no `live`', () => {
+      draw()
+      expect(container.textContent).not.toContain('Saved value')
+      expect(container.textContent).not.toContain('Keep live value')
+      expect(text('count')?.value).toBe('0')
+      expect(text('count')?.hasAttribute('aria-describedby')).toBe(false)
+      expect(section()?.className).not.toContain('border-')
     })
   })
 })

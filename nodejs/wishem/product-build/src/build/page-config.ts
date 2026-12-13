@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { isCodeFileName } from '@thrashplay/wishem-core'
 import { INPUT_MAP_SUFFIX } from '@thrashplay/wishem-renderer-react/input-map'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions } from 'vite'
@@ -70,10 +71,14 @@ const viewsPlugin = (views: string): Plugin => ({
 })
 
 /**
- * The names of the input map files of a folder, in order.
+ * The names of the input map files of a folder, in order. A name that is not a code file name of a view (a dot file), a
+ * link, and a folder do not count.
  */
 export const inputMapFiles = async (views: string): Promise<string[]> =>
-  (await readdir(views)).filter((name) => name.endsWith(INPUT_MAP_SUFFIX)).sort()
+  (await readdir(views, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith(INPUT_MAP_SUFFIX) && isCodeFileName('views', entry.name))
+    .map((entry) => entry.name)
+    .sort()
 
 /**
  * The module `virtual:wishem-product-input-maps`: the table of the input maps of a folder.

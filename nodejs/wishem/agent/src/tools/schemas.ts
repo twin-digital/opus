@@ -92,6 +92,28 @@ export const writeViewSchema = checkViewSchema
 
 export type WriteViewArgs = z.infer<typeof writeViewSchema>
 
+export const editsSchema = z
+  .array(
+    z.object({
+      old: z
+        .string()
+        .min(1)
+        .describe('The exact text to replace. It must occur one time in the code, after the edits before it.'),
+      new: z.string().describe('The text in place of old.'),
+    }),
+  )
+  .min(1)
+  .max(50)
+  .describe('The changes, applied in order.')
+
+export const editScriptSchema = writeScriptSchema.omit({ code: true }).extend({ edits: editsSchema })
+
+export type EditScriptArgs = z.infer<typeof editScriptSchema>
+
+export const editViewSchema = writeViewSchema.omit({ code: true }).extend({ edits: editsSchema })
+
+export type EditViewArgs = z.infer<typeof editViewSchema>
+
 export const readInputMapSchema = z.object({
   target: targetSchema,
   name: z.string().describe('The name of an input map, for example "Runner".'),
@@ -427,6 +449,25 @@ export const readGameSchema = z.object({
 })
 
 export type ReadGameArgs = z.infer<typeof readGameSchema>
+
+export const listProjectFilesSchema = z.object({
+  folder: z
+    .string()
+    .optional()
+    .describe(
+      'A folder of the project, relative to the project folder, for example "art". Default: the project folder.',
+    ),
+})
+
+export type ListProjectFilesArgs = z.infer<typeof listProjectFilesSchema>
+
+export const readProjectFileSchema = z.object({
+  path: z
+    .string()
+    .describe('A text file of the project, relative to the project folder, for example "asset-slots.json".'),
+})
+
+export type ReadProjectFileArgs = z.infer<typeof readProjectFileSchema>
 
 export const replySchema = z.object({
   text: z

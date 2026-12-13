@@ -1168,3 +1168,97 @@ describe('the part has no Node.js API', () => {
     )
   })
 })
+
+describe('the time totals of an entry', () => {
+  const TIMES = { totalMs: 446000, modelMs: 301200, toolMs: 144800, checkMs: 92300, calls: 22, turns: 31 }
+  const times = (totalMs: number) => ({ ...TIMES, totalMs })
+
+  it('holds the times of a report, with the optional apiMs and outputTokens', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'done', { times: TIMES }))
+    expect(s.part().wishes[0].times).toEqual(TIMES)
+    const more = { ...TIMES, apiMs: 288400, outputTokens: 48210 }
+    await s.runner.submit(report(id(1), 'done', { times: more }))
+    expect(s.part().wishes[0].times).toEqual(more)
+  })
+
+  it.each([
+    ['a negative number', { ...TIMES, totalMs: -1 }],
+    ['a fraction', { ...TIMES, calls: 1.5 }],
+    ['a missing key', { totalMs: 1, modelMs: 1, toolMs: 1, checkMs: 1, calls: 1 }],
+    ['an apiMs that is not a number', { ...TIMES, apiMs: 'x' }],
+    ['an outputTokens of -1', { ...TIMES, outputTokens: -1 }],
+    ['a list', []],
+    ['a string', 'x'],
+    ['null', null],
+  ])('refuses %s, and the entry does not change', async (_name, bad) => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'running'))
+    const before = s.part()
+    const result = rejected(
+      await s.runner.submit({
+        type: 'agent/report',
+        payload: { kind: 'wish', wish: id(1), status: 'done', tools: [], changes: 0, times: bad },
+      }),
+    )
+    expect(result.ok).toBe(false)
+    expect(s.part()).toBe(before)
+  })
+
+  it('removes the times with a report that has none', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'done', { times: TIMES }))
+    await s.runner.submit(report(id(1), 'done'))
+    expect(s.part().wishes[0]).not.toHaveProperty('times')
+  })
+
+  it('keeps the times of the entry of an undo and of each kept entry, each by value', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'done', { changes: 2, times: times(50) }))
+    const kept = {
+      wish: id(2),
+      text: 'wish 2',
+      place: { kind: 'wish-box' },
+      seq: 9,
+      status: 'done',
+      tools: [],
+      changes: 0,
+      times: times(200),
+    }
+    const payload = {
+      kind: 'undo',
+      seq: 30,
+      wish: id(1),
+      includeLater: [],
+      status: 'done',
+      entry: { kind: 'wish', wish: id(1), status: 'done', tools: [], changes: 2, undone: 30, times: times(100) },
+      kept: [kept],
+    }
+    expect(await s.runner.submit({ type: 'agent/report', payload })).toMatchObject({ ok: true })
+    expect(s.part().wishes[0].times).toEqual(times(100))
+    expect(s.part().wishes[1].times).toEqual(times(200))
+  })
+
+  it('refuses a kept entry with times that are not correct', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const before = s.part()
+    const kept = {
+      wish: id(2),
+      text: 't',
+      place: { kind: 'wish-box' },
+      seq: 9,
+      status: 'done',
+      tools: [],
+      changes: 0,
+      times: { totalMs: -1 },
+    }
+    const payload = { kind: 'undo', seq: 30, wish: id(1), includeLater: [], status: 'done', kept: [kept] }
+    expect(rejected(await s.runner.submit({ type: 'agent/report', payload })).ok).toBe(false)
+    expect(s.part()).toBe(before)
+  })
+})

@@ -19,7 +19,8 @@ import { ProductTool } from './ProductTool.js'
 
 const H1 = `sha256-${'1'.repeat(64)}`
 const NO_TYPE =
-  'The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.'
+  'The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.'
+const ONLY_IMAGES = 'The product imports only image/png, image/jpeg, and image/webp files.'
 const NOT_RUNNING = 'The workbench does not run. Start it, and try again.'
 
 const definitions: Model['definitions'] = [
@@ -30,14 +31,25 @@ const definitions: Model['definitions'] = [
     fields: [{ id: IMAGE_BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
   },
 ]
-const productModel = (withType = true): Model => ({
+const productModel = (withType: boolean | Model['definitions'] = true): Model => ({
   assets: [],
-  definitions: withType ? definitions : definitions.slice(0, 1),
+  definitions:
+    Array.isArray(withType) ? withType
+    : withType ? definitions
+    : definitions.slice(0, 1),
   entities: [
     { id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, COLOR_TYPE, { [COLOR_FIELD]: '#1d4ed8' })] },
   ],
 })
 
+const withAccept = (accept: string[]): Model['definitions'] => [
+  definitions[0],
+  {
+    id: IMAGE_TYPE,
+    label: 'Image',
+    fields: [{ id: IMAGE_BYTES_FIELD, label: 'bytes', type: 'bytes', accept }],
+  },
+]
 interface Deferred<T> {
   promise: Promise<T>
   resolve: (value: T) => void
@@ -49,17 +61,28 @@ const deferred = <T,>(): Deferred<T> => {
   })
   return { promise, resolve }
 }
-const png = (name = 'ring.png') => new File([new Uint8Array([1, 2, 3])], name, { type: 'image/png' })
+const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]
+const JPEG_HEAD = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]
+const WEBP_HEAD = [0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]
+const GIF_HEAD = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2]
+const file = (bytes: number[], name: string, type: string) => new File([new Uint8Array(bytes)], name, { type })
+const png = (name = 'ring.png') => file(PNG_HEAD, name, 'image/png')
+const jpeg = (name = 'gold.jpg') => file(JPEG_HEAD, name, 'image/jpeg')
 
 describe('ProductTool, the import', () => {
   const view = useRender()
-  let fetches: { url: string; signal: AbortSignal; held: Deferred<Response> }[]
+  let fetches: { url: string; contentType: string | null; signal: AbortSignal; held: Deferred<Response> }[]
 
   beforeEach(() => {
     fetches = []
     vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
       const held = deferred<Response>()
-      fetches.push({ url, signal: init.signal as AbortSignal, held })
+      fetches.push({
+        url,
+        contentType: new Headers(init.headers).get('Content-Type'),
+        signal: init.signal as AbortSignal,
+        held,
+      })
       return held.promise
     })
   })
@@ -120,13 +143,15 @@ describe('ProductTool, the import', () => {
   }
   const flush = async () => {
     await act(async () => {
-      await Promise.resolve()
+      for (let n = 0; n < 5; n++) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+      }
     })
   }
   const lines = () => Array.from(view.container.querySelectorAll('[role="status"] li')).map((item) => item.textContent)
   const importButton = () =>
     Array.from(view.container.querySelectorAll('button')).find(
-      (b) => b.textContent === 'Import PNG',
+      (b) => b.textContent === 'Import images',
     ) as HTMLButtonElement
   const assetItems = () => view.container.querySelectorAll('[data-assets] [data-asset-uses]').length
   const assetsOf = (output: Port) => (output.read().product as Model).assets
@@ -200,6 +225,84 @@ describe('ProductTool, the import', () => {
     })
     expect(hub.record().map((r) => r.type)).toEqual(['product/add-asset'])
     expect(assetsOf(output)).toHaveLength(1)
+  })
+
+  it('posts a JPEG file named x.png with image/jpeg, to the type that accepts it', async () => {
+    const photo = 'ct_00000000-0000-4000-8000-0000000000a1'
+    const photoField = 'fld_00000000-0000-4000-8000-0000000000a2'
+    const types: Model['definitions'] = [
+      definitions[0],
+      {
+        id: 'ct_00000000-0000-4000-8000-0000000000b1',
+        label: 'Icon',
+        fields: [
+          { id: 'fld_00000000-0000-4000-8000-0000000000b2', label: 'bytes', type: 'bytes', accept: ['image/png'] },
+        ],
+      },
+      {
+        id: photo,
+        label: 'Photo',
+        fields: [{ id: photoField, label: 'bytes', type: 'bytes', accept: ['image/jpeg'] }],
+      },
+    ]
+    const { hub, output, input } = setup(productModel(types))
+    const { port, submitted } = watched(input)
+    draw(output, port)
+    drop([file(JPEG_HEAD, 'x.png', 'image/png')])
+    await flush()
+    expect(fetches).toHaveLength(1)
+    expect(fetches[0]?.url).toBe('/import?name=x.png')
+    expect(fetches[0]?.contentType).toBe('image/jpeg')
+    reply()
+    await act(async () => {
+      await submitted
+    })
+    const asset = (hub.record()[0]?.payload as { asset: Model['assets'][number] }).asset
+    expect(asset.components[0]).toMatchObject({ type: photo, fields: { [photoField]: H1 } })
+    expect(lines()).toEqual(['x.pngImported'])
+  })
+
+  it('refuses a GIF file and a text file with the list of types, and imports the PNG file after them', async () => {
+    const { output, input } = setup()
+    draw(output, input)
+    drop([file(GIF_HEAD, 'ring.gif', 'image/gif'), file([0x68, 0x69], 'notes.txt', 'text/plain'), png()])
+    await flush()
+    expect(fetches).toHaveLength(1)
+    expect(fetches[0]?.url).toBe('/import?name=ring.png')
+    expect(lines()).toEqual([`ring.gif${ONLY_IMAGES}`, `notes.txt${ONLY_IMAGES}`, 'ring.pngImporting'])
+  })
+
+  it('posts a WebP file with image/webp, to the type that accepts it', async () => {
+    const { output, input } = setup(productModel(withAccept(['image/webp'])))
+    draw(output, input)
+    drop([file(WEBP_HEAD, 'pic.webp', 'image/webp')])
+    await flush()
+    expect(fetches).toHaveLength(1)
+    expect(fetches[0]?.url).toBe('/import?name=pic.webp')
+    expect(fetches[0]?.contentType).toBe('image/webp')
+  })
+
+  it('shows The workbench did not import the file. when the read of the head throws, and imports the next file', async () => {
+    const { output, input } = setup()
+    draw(output, input)
+    const broken = png('broken.png')
+    vi.spyOn(broken, 'slice').mockImplementation(() => {
+      throw new Error('unreadable')
+    })
+    drop([broken, png()])
+    await flush()
+    expect(fetches).toHaveLength(1)
+    expect(fetches[0]?.url).toBe('/import?name=ring.png')
+    expect(lines()).toEqual(['broken.pngThe workbench did not import the file.', 'ring.pngImporting'])
+  })
+
+  it('refuses a JPEG file with the list of one type when the product accepts only image/png', async () => {
+    const { output, input } = setup(productModel(withAccept(['image/png'])))
+    draw(output, input)
+    drop([jpeg()])
+    await flush()
+    expect(fetches).toHaveLength(0)
+    expect(lines()).toEqual(['gold.jpgThe product imports only image/png files.'])
   })
 
   it('sends no request when no type accepts image/png', async () => {

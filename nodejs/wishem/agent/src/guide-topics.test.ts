@@ -1,7 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES, validateModel } from '@thrashplay/wishem-core'
-import { inputMapProblems, KEY_NAMES } from '@thrashplay/wishem-renderer-react/input-map'
+import {
+  DEFAULT_DEAD_ZONE,
+  GAMEPAD_BUTTONS,
+  inputMapProblems,
+  KEY_NAMES,
+} from '@thrashplay/wishem-renderer-react/input-map'
 import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
@@ -368,6 +373,35 @@ describe('workbench-and-product', () => {
     expect(body).toContain('A view of the installed workbench cannot be written.')
   })
 
+  it('has the section `The files of the project` with the two tools and the rule', () => {
+    const body = text('workbench-and-product')
+    expect(body).toContain('## The files of the project')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`listProjectFiles`')
+    expect(section).toContain('`readProjectFile`')
+    expect(section).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content.',
+    )
+  })
+
+  it('says that the project file tools write nothing and which files they refuse', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('write nothing')
+    expect(section).toContain('a path outside the project folder')
+    expect(section).toContain('a file that can hold a secret')
+    expect(section).toContain('a file that git ignores')
+  })
+
+  it('says which tool reads which file, and to read the model with `query`', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`readScript`')
+    expect(section).toContain('`readView`')
+    expect(section).toContain('`query`')
+    expect(section).toContain('not the tool for code of the model')
+  })
+
   it('says to call reply after the last change and again after a later change', () => {
     const body = text('workbench-and-product')
     expect(body).toMatch(/Call `reply` after your last change/)
@@ -400,7 +434,7 @@ describe('workbench-and-product', () => {
   it('says that the argument wish replaces the stored wish of the agent in a wish from the wish box', () => {
     const body = text('workbench-and-product')
     expect(body).toMatch(
-      /give the argument `wish` of `writeScript` for each script that you write for a component type/,
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit for a component type/,
     )
     expect(body).toMatch(/it replaces the earlier stored wish of the agent/)
     expect(body).toMatch(/the status of the script is `Hand-written`/)
@@ -1087,6 +1121,56 @@ describe('sidecars: the input map', () => {
   })
 })
 
+describe('sidecars: the gamepad sources', () => {
+  const section = () => sectionOf(text('sidecars'), 'The input map')
+  const example = () =>
+    JSON.parse(blocksOf(section()).find((block) => block.text.includes('"gamepad"'))?.text ?? 'null') as {
+      actions: Record<string, { gamepad?: object }>
+    } | null
+
+  it('has an example with gamepad sources for a direction and a button that passes the rules', () => {
+    const actions = Object.values(example()?.actions ?? {})
+    expect(actions.some((action) => 'direction' in action && action.gamepad !== undefined)).toBe(true)
+    expect(actions.some((action) => 'button' in action && action.gamepad !== undefined)).toBe(true)
+    expect(inputMapProblems(example())).toEqual([])
+  })
+
+  it('gives each button name, the default dead zone, and the value gamepad', () => {
+    for (const name of GAMEPAD_BUTTONS) {
+      expect(section(), name).toContain('`' + name + '`')
+    }
+    expect(section()).toContain('`' + String(DEFAULT_DEAD_ZONE) + '`')
+    expect(section()).toContain('`gamepad`')
+  })
+
+  it('gives the labels, the sticks, the dead zone, the steps, the order, and the rules', () => {
+    for (const word of [
+      'Xbox',
+      'PlayStation',
+      '`LeftX`',
+      '`RightY`',
+      '`deadZone`',
+      '`stick`',
+      '`buttons`',
+      '1/8',
+      'keys, then gamepad buttons, then the stick',
+      'The whole vector of a direction comes from one source.',
+      'The button "A" is not a valid button name.',
+      'The action name `gamepad` is the name of the gamepad value.',
+      'A browser gives a gamepad to the page only after the player presses a button of it.',
+      'No `Controller ready`: open the console. A gamepad with no standard mapping is not read.',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+  })
+
+  it('gives the send step with a gamepad', () => {
+    expect(section()).toContain(
+      '{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 0.5, "moveY": 0, "sword": false, "gamepad": true } } }',
+    )
+  })
+})
+
 describe('view-api: the keys of the player', () => {
   it('puts the keys into an input map of the topic sidecars', () => {
     const section = sectionOf(text('view-api'), 'A player input')
@@ -1109,6 +1193,23 @@ describe('view-api: the keys of the player', () => {
   })
 })
 
+describe('view-api: the tab of a workbench tool', () => {
+  it('gives the tab of a tool, its Name field, the other entities, the scroll, and the hidden panel', () => {
+    const section = sectionOf(text('view-api'), 'The tab of a workbench tool')
+    for (const sentence of [
+      'The page shows each top-level entity of the workbench that draws a view in its own tab.',
+      'A tool is one top-level entity.',
+      'Give the entity of a tool a `Name` field with the name of the tool.',
+      'Put the other entities of the tool under that entity through `reference` fields and `reference-list` fields of its view.',
+      'The panel of a tool can be as tall as it needs, because its tab scrolls.',
+      'While its tab is not selected, a panel is hidden, and a view that measures itself gets 0 pixels.',
+      'The entity of the app bar has no tab.',
+    ]) {
+      expect(section, sentence).toContain(sentence)
+    }
+  })
+})
+
 const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
 
 describe('image-filters', () => {
@@ -1124,6 +1225,7 @@ describe('image-filters', () => {
       'A repair step',
       'A measure step',
       'A select step',
+      'A fit step',
     ])
   })
 
@@ -1189,7 +1291,7 @@ describe('image-filters', () => {
 
   it('has three examples, each with one task on changed', () => {
     const blocks = blocksOf(text('image-filters')).filter((block) => block.language === 'ts')
-    expect(blocks).toHaveLength(3)
+    expect(blocks).toHaveLength(4)
     for (const block of blocks) {
       expect(block.text.startsWith('// fixture package\n'), String(block.line)).toBe(true)
       expect(block.text).toMatch(/^import \{ task \} from '@thrashplay\/wishem-scripts'$/m)
@@ -1198,12 +1300,14 @@ describe('image-filters', () => {
       expect(block.text.match(/\btask\(/g)).toHaveLength(1)
       expect(block.text).toMatch(/\bchanged: task\(/)
     }
-    const [snap, fill, best] = blocks.map((block) => block.text)
+    const [snap, fill, best, fit] = blocks.map((block) => block.text)
     expect(snap).toContain("import { decode, encode } from 'fast-png'")
     expect(fill).toContain("import { decode } from 'fast-png'")
     expect(snap).toContain('eachImage(')
     expect(fill).toContain('eachImage(')
     expect(best).toContain(NO_IMAGE)
+    expect(fit).toContain("import { decode, encode } from 'fast-png'")
+    expect(fit).toContain('eachImage(')
   })
 
   it('gives the rule of an empty list', () => {
@@ -1324,5 +1428,21 @@ describe('image-filters', () => {
     expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
       '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.',
     )
+  })
+})
+
+describe('the requirement name of a label with a space', () => {
+  it('is in the topic model-contract', () => {
+    const body = text('model-contract')
+    expect(body).toContain('Tile size')
+    expect(body).toContain('tileSize')
+  })
+
+  it('is in the section of a write through a reference of script-api', () => {
+    const body = text('script-api')
+    const at = body.indexOf('## A write through a reference')
+    const section = body.slice(at).split(/\n## /, 2)[0] ?? ''
+    expect(section).toContain("ref('room')?.tileSize")
+    expect(section).toContain('needs no script and no sidecar')
   })
 })

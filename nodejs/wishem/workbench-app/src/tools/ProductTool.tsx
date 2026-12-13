@@ -1,7 +1,9 @@
+import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ASSET_FILES_ID,
   PRODUCT_ASSET_FILES_ID,
   readAssetFilesPart,
+  storeInputs,
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
@@ -19,11 +21,14 @@ import {
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { assetImageHash } from '../components/assets.js'
+import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
+import { newId } from './new-id.js'
 import { outcomeText } from '../outcome-text.js'
 import type { IdPrefix } from './new-id.js'
 import type { PagePort } from './page-port.js'
-import { faultText, useScriptFault, useWaiting, waitText } from './script-fault.js'
+import { runState } from './run-state.js'
+import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { useByteEntry } from './use-byte-entry.js'
@@ -67,9 +72,10 @@ export interface ProductToolProps {
    */
   onSelection?: (selection: readonly string[]) => void
   /**
-   * Gets the model, the component type, and the component when the designer presses the label of a type.
+   * Gets the model, the component type, and the origin. The origin `component` has the component: the designer
+   * pressed the label of a type. The origin `new` has none: the designer made the type with `New component type`.
    */
-  onOpenType?: (open: { target: PanelModel; type: Id; component: Id }) => void
+  onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' }) => void
   /**
    * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
    */
@@ -137,6 +143,22 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
     setSelected(undefined)
   }
   const entityId = exists && selected.kind === 'entity' ? selected.id : undefined
+  const constructs = usePart(port, 'constructs') as ConstructList | undefined
+  const status = runState({ entry: constructs?.constructs.play, canSend: false }).status
+  const stagePort = stagePortOf(stage)
+  const run =
+    source === 'product' && stagePort !== undefined && (status === 'Running' || status === 'Paused') ?
+      status === 'Running' ?
+        'running'
+      : 'paused'
+    : undefined
+  const liveModel = usePart(run === undefined ? NO_PORT : (stagePort ?? NO_PORT), 'store') as Model | undefined
+  const live = useMemo(() => {
+    const entity = liveModel?.entities.find(({ id }) => id === entityId)
+    return run && entity ?
+        Object.fromEntries(entity.components.map(({ id, fields }) => [id, fields] as const))
+      : undefined
+  }, [run, liveModel, entityId])
   const asset = exists && selected.kind === 'asset' ? model?.assets.find(({ id }) => id === selected.id) : undefined
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
@@ -236,6 +258,20 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
         assetEntry={assetEntry}
         fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
         waiting={waiting}
+        live={live}
+        run={run}
+        onKeepLive={
+          input &&
+          (async ({ component, field, value }) => {
+            const outcome = await sendInput(
+              input,
+              value === undefined ?
+                { type: PRODUCT_CLEAR_FIELD, payload: { component, field } }
+              : { type: PRODUCT_SET_FIELD, payload: { component, field, value } },
+            )
+            return toChange(outcome)
+          })
+        }
         onSelect={(id) => {
           setSelected({ kind: 'entity', id })
         }}
@@ -247,8 +283,25 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
         onOpenType={
           onOpenType &&
           ((component, type) => {
-            onOpenType({ target: source, type, component })
+            onOpenType({ target: source, type, component, origin: 'component' })
           })
+        }
+        newType={
+          input && {
+            create: async (label) => {
+              const type = newId('ct')
+              const outcome = await sendInput(
+                input,
+                storeInputs(store).addComponentType({ componentType: { id: type, label, fields: [] } }),
+              )
+              if (!outcome.ok) {
+                return { ok: false, reason: outcomeText(outcome, 'the component types') }
+              }
+              onOpenType?.({ target: source, type, origin: 'new' })
+              return { ok: true }
+            },
+            labelError: (label) => typeLabelError(label, model),
+          }
         }
         onChange={
           input &&

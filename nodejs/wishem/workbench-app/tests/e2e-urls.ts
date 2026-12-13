@@ -19,6 +19,7 @@ export const E2E_SERVERS = [
   'asset-list',
   'image-list',
   'stage-fit',
+  'type-edit',
   'input-map',
   'run-keys',
   'stage-keys',
@@ -27,13 +28,16 @@ export const E2E_SERVERS = [
   'session-errors',
   'secrets',
   'project-views',
-  'tasks',
-  'task-wish',
+  'view-problems',
   'names',
   'project-build',
   'problems',
   'stage-restart',
+  'import-types',
   'asset-select',
+  'list-filter',
+  'pixel-view',
+  'tool-tabs',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]

@@ -71,7 +71,7 @@ The storage subsystem SHALL keep the file `asset-files.json` at the root of its 
 #### Scenario: Two values with the same hash
 
 - **WHEN** two assets hold `H1`
-- **THEN** `asset-files.json` holds two entries with the same path
+- **THEN** `asset-files.json` holds two entries, each with a different path
 
 #### Scenario: A map that is not valid
 
@@ -89,17 +89,22 @@ At the start, the storage subsystem SHALL read the file of each entry of the map
 
 #### Scenario: Two values with the same hash
 
-- **WHEN** `state.json` names `H1` in two assets, and `assets/` holds one file with the bytes of `H1`
-- **THEN** the construct starts, and no second file is written for `H1`
+- **WHEN** `state.json` names `H1` in two assets, `assets/` holds only `ring.png` with the bytes of `H1`, and no `asset-files.json` exists
+- **THEN** the construct starts, the first asset in model order has `assets/ring.png`, and after the first write job the second asset has a second file with the bytes of `H1`
 
 ### Requirement: A missing asset file is written again from the hidden store
 
-When the file of a map entry does not exist at the start, and `.wishem/blobs/` holds correct bytes of the hash of the value, the start SHALL print one line that names the file, and the storage subsystem SHALL write the file again at the path of the entry. When no file holds the bytes of the hash, the start SHALL give a problem that names the path, the asset, the component, the field, and the hash.
+When the file of a map entry does not exist at the start, and no moved file is found, and `.wishem/blobs/` or a different asset file holds the bytes of the hash, the start SHALL print one line that names the file, and the first write job SHALL write the file again at the path of the entry. When no file holds the bytes, the start SHALL give a problem that names the path, the asset, the component, the field, and the hash.
 
 #### Scenario: A missing asset file with bytes in the hidden store
 
 - **WHEN** the map ties `assets/ring.png` to a value with the hash `H1`, the file does not exist, and `.wishem/blobs/H1` holds the bytes of `H1`
 - **THEN** the construct starts, the terminal shows the line `wishem: <path>/assets/ring.png does not exist, so it is written again from the hidden store`, and `assets/ring.png` holds the bytes of `H1` after the first write job
+
+#### Scenario: A missing asset file whose hash a different value has
+
+- **WHEN** the map ties `assets/ring.png` to a value of `H1` and `assets/ring-2.png` to a second value of `H1`, `assets/ring.png` does not exist, and the construct starts
+- **THEN** the terminal shows the line `wishem: <path>/assets/ring.png does not exist, so it is written again from the hidden store`, `assets/ring.png` holds the bytes of `H1` after the first write job, and `asset-files.json` keeps both paths
 
 #### Scenario: A missing asset file with no bytes
 
@@ -122,7 +127,7 @@ When the hash of the file of a map entry differs from the value in `state.json`,
 
 ### Requirement: A value with no map entry is found by its hash
 
-For a `bytes` value of an asset with no entry in the map, the start SHALL hash each file of `assets/`, and the file whose hash the value holds SHALL be its file. Two values with the same hash SHALL share one file.
+For a `bytes` value of an asset with no entry in the map, the start SHALL hash each file of `assets/`, and the first value in model order SHALL take a file with its hash. Each other value with that hash SHALL take another file with the hash that no value has, else a new file with the rules of a new name.
 
 #### Scenario: A project with no map
 
@@ -207,7 +212,7 @@ An error of the library that reads the bytes SHALL NOT stop the storage subsyste
 
 ### Requirement: Each bytes value of an asset has an asset file
 
-For each `bytes` value of a component of an asset in the store, the storage subsystem SHALL keep a file in `assets/` of its model folder that holds the bytes of that value. Values with the same hash SHALL share one file. A `bytes` value of a component of an entity SHALL have no asset file. The extension of the file SHALL follow the media type of the bytes: `.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.wav`, `.ogg`, `.mp3`, or `.bin` for each other media type.
+For each `bytes` value of a component of an asset in the store, the storage subsystem SHALL keep a file in `assets/` of its model folder that holds the bytes of that value. Two values with the same hash SHALL have two files with equal bytes. A `bytes` value of a component of an entity SHALL have no asset file. The extension of the file SHALL follow the media type of the bytes: `.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.wav`, `.ogg`, `.mp3`, or `.bin` for each other media type.
 
 #### Scenario: An added asset
 
@@ -216,13 +221,23 @@ For each `bytes` value of a component of an asset in the store, the storage subs
 
 #### Scenario: A second asset with the same bytes
 
-- **WHEN** `assets/iron-ring.png` holds the bytes of `H1`, and an input adds a second asset with `H1`
-- **THEN** no new file is in `assets/`
+- **WHEN** `assets/iron-ring.png` holds the bytes of `H1` for an asset, `put` gave the name `iron-ring` for `H1`, and an input adds a second asset with `H1`
+- **THEN** `assets/iron-ring-2.png` holds the bytes of `H1`, `assets/iron-ring.png` does not change, and `asset-files.json` ties each asset to its own file
+
+#### Scenario: A copy of a picture to a different asset
+
+- **WHEN** `assets/shield-block-3.png` is the file of asset B with `H2`, `assets/shield-block.png` is the file of asset A with `H1`, and an input sets the hash of B to `H1`
+- **THEN** `assets/shield-block-3.png` holds the bytes of `H1`, `assets/shield-block.png` does not change, `assets/` holds no new file, and `asset-files.json` ties B to `assets/shield-block-3.png`
 
 #### Scenario: A bytes value of an entity
 
 - **WHEN** an input sets a `bytes` field of a component of an entity
 - **THEN** no file in `assets/` changes
+
+#### Scenario: Two asset files with the same bytes
+
+- **WHEN** `asset-files.json` ties a value of `H1` to `assets/ring.png` in its first entry and a second value of `H1` to `assets/ring-copy.png`, both files hold the bytes of `H1`, and the construct starts
+- **THEN** after the first write job `assets/` holds `ring.png` and `ring-copy.png`, neither file changes, `asset-files.json` keeps both entries, and `.wishem/blobs/H1` holds the bytes of `H1`
 
 ### Requirement: An asset file has a name that a person can read
 
@@ -240,7 +255,7 @@ The name of a new asset file SHALL come from the name that the writer gave to `p
 
 ### Requirement: The name of an asset file is unique and stays
 
-When a different hash has the name, the storage subsystem SHALL add `-2`, `-3`, and so on. The name of the file of a value SHALL NOT change when the value gets a new hash and no other value holds the old hash.
+When a different value or an existing file holds the path of a new file, the storage subsystem SHALL add `-2`, `-3`, and so on. The name of the file of a value SHALL NOT change when the value gets a new hash, also when a different value holds the new hash or the old hash. Only the extension SHALL follow the media type.
 
 #### Scenario: Two assets with the same name
 
@@ -282,36 +297,22 @@ When a write of a definition file of a job fails, so that the job does not write
 
 ### Requirement: The write order of the asset files
 
-In a write job, the storage subsystem SHALL write the asset files after the added definitions and the changed definitions that remove no field, then `asset-files.json`, and then `state.json`. It SHALL remove each asset file whose hash no value holds last, after the changed definitions that remove a field and the removals of definition files. Between two writes of a job, a read or a scan SHALL send no input. This order extends the order of `wishem/host-nodejs/model-folder`.
+In a write job, the storage subsystem SHALL write the asset files after the added definitions and the changed definitions that remove no field, then `asset-files.json`, and then `state.json`. It SHALL remove each asset file that no entry of the map names last, after the changed definitions that remove a field and the removals of definition files. Between two writes of a job, a read or a scan SHALL send no input. This order extends the order of `wishem/host-nodejs/model-folder`.
 
 #### Scenario: A removed asset
 
-- **WHEN** an input removes an asset that no field names, and no other value holds its hash
+- **WHEN** an input removes an asset that no field names
 - **THEN** its asset file does not exist after the write, and `.wishem/blobs/` still holds its bytes
+
+#### Scenario: A removed asset with the hash of a different asset
+
+- **WHEN** two assets hold `H1` in `assets/ring.png` and `assets/ring-2.png`, and an input removes the asset of `assets/ring-2.png`
+- **THEN** `assets/ring-2.png` does not exist after the write, and `assets/ring.png` does not change
 
 #### Scenario: A change of a definition and an asset file
 
 - **WHEN** the storage subsystem has a byte index, an input subsystem sends `bytes/add` for `H2`, and then `store/replace-model` that adds the component type `Flicker` with an entity and changes the hash of an asset from `H1` to `H2`
 - **THEN** the file of `Flicker` is written first, then the asset file, then `asset-files.json` when it changes, and then `state.json`, and each folder between two writes gives a correct model
-
-### Requirement: The storage subsystem watches the asset files
-
-When a person saves an asset file of a hash that a value of the store holds, with bytes that differ from the bytes that were last read from or written to it, the storage subsystem SHALL write the bytes to the hidden store, SHALL send the `add` input of the byte index when the entry is new, and then SHALL send `set-field` for the `bytes` field of each value that holds the old hash. The source of the inputs SHALL be the input subsystem of the storage subsystem.
-
-#### Scenario: A save in an image editor
-
-- **WHEN** the construct runs, and a person saves `assets/iron-ring.png` with a PNG of 3 by 1 pixels
-- **THEN** the record holds `product-bytes/add` and then `product/set-field` with the new hash, each with the source `product-files`, and the part `product-bytes` holds the entry with `width` `3` and `height` `1`
-
-#### Scenario: A save of the same bytes
-
-- **WHEN** a person saves an asset file with the bytes that it holds
-- **THEN** the record of the hub holds no new input
-
-#### Scenario: A save of a shared file
-
-- **WHEN** two assets hold `H1`, and a person saves their asset file with the bytes of `H2`
-- **THEN** the record holds one `product-bytes/add` and then one `product/set-field` with `H2` for each of the two values
 
 ### Requirement: A write of an asset file does not come back as a change
 
@@ -338,7 +339,7 @@ When the store refuses the `set-field` of a saved asset file, the storage subsys
 
 ### Requirement: A removed asset file is written again
 
-When the watch finds that the asset file of a hash that a value of the store holds does not exist, the storage subsystem SHALL write it again from the hidden store, and SHALL send no input.
+When the watch finds that the file of a map entry of a value of the store does not exist, the storage subsystem SHALL write it again from the hidden store, and SHALL send no input.
 
 #### Scenario: A person removes an asset file
 
@@ -635,7 +636,7 @@ A part of the asset files SHALL map the ID of each asset that has an asset file 
 #### Scenario: Two values of one asset with the same hash
 
 - **WHEN** one asset holds `H1` in two `bytes` fields
-- **THEN** its list in the part holds the path of the file of `H1` one time
+- **THEN** its list in the part holds two paths, one for each value, for example `assets/ring.png` and `assets/ring-2.png`
 
 ### Requirement: The part of the asset files follows the map
 
@@ -648,7 +649,7 @@ After each write job that writes all its asset files and `asset-files.json`, or 
 
 #### Scenario: A new version that cannot keep the shared file
 
-- **WHEN** two assets share `assets/ring.png`, and an input sets on the second asset the hash of a PNG that `put` got with no name
+- **WHEN** two assets hold `H1` in `assets/ring.png` and `assets/ring-2.png` (one of two equal files), and an input sets on the second asset the hash of a PNG that `put` got with no name
 - **THEN** the part maps the first asset to `["assets/ring.png"]` and the second asset to `["assets/ring-2.png"]`
 
 #### Scenario: A new version that keeps the name
@@ -688,3 +689,54 @@ The part SHALL accept only an input `<part>/set` whose payload has the key `path
 
 - **WHEN** a hub applies `asset-files/set` with the path `../state.json` for an asset
 - **THEN** the input is refused, and the part does not change
+
+### Requirement: The start leaves out a map entry with a refused path
+
+At the start, the storage subsystem SHALL leave out each entry of `asset-files.json` whose path is not `assets/<name>`, with no folder in `<name>`, no `\` in `<name>`, and no `.` at the start of `<name>`. It SHALL keep each other entry of the map. The terminal SHALL show one warning for each entry that it leaves out. A value of an entry that it leaves out SHALL be found by its hash.
+
+#### Scenario: An entry with a path that is not valid
+
+- **WHEN** `asset-files.json` ties a value with the hash `H1` to `assets/a\b.png` and a value with the hash `H2` to `assets/ring-two.png`, `assets/ring.png` holds the bytes of `H1`, `assets/ring-two.png` does not exist, `.wishem/blobs/H2` holds the bytes of `H2`, and the construct starts
+- **THEN** the terminal shows the warning `the path "assets/a\b.png" is not a path "assets/<name>", so its entry is ignored` one time and no warning `the map of the asset files is not valid, so it is ignored`, the terminal shows the line `wishem: <path>/assets/ring-two.png does not exist, so it is written again from the hidden store`, and after the first write job `assets/ring-two.png` holds the bytes of `H2` and `asset-files.json` ties the value of `H1` to `assets/ring.png`
+
+#### Scenario: An entry with a field that is not a string
+
+- **WHEN** an entry of `asset-files.json` has a path that is not a string, and the construct starts
+- **THEN** the terminal shows the warning `the map of the asset files is not valid, so it is ignored`, and the start finds the files by their hash
+
+### Requirement: A save of an asset file changes only the values of that file
+
+When a person saves an asset file that an entry of the map names, with bytes that differ from the bytes last read from or written to it, the storage subsystem SHALL write the bytes to the hidden store, SHALL send the `add` input of the byte index when the entry is new, and then SHALL send `set-field` only for each value whose entry names that file. The source of the inputs SHALL be the input subsystem of the storage subsystem.
+
+#### Scenario: A save in an image editor
+
+- **WHEN** the construct runs, and a person saves `assets/iron-ring.png` with a PNG of 3 by 1 pixels
+- **THEN** the record holds `product-bytes/add` and then `product/set-field` with the new hash, each with the source `product-files`, and the part `product-bytes` holds the entry with `width` `3` and `height` `1`
+
+#### Scenario: A save of the same bytes
+
+- **WHEN** a person saves an asset file with the bytes that it holds
+- **THEN** the record of the hub holds no new input
+
+#### Scenario: A save of one of two equal files
+
+- **WHEN** two assets hold `H1` in `assets/ring.png` and `assets/ring-2.png`, and a person saves `assets/ring-2.png` with the bytes of `H2`
+- **THEN** the record holds one `product-bytes/add` and then one `product/set-field` with `H2` for the value of `assets/ring-2.png`, the other value keeps `H1`, and `assets/ring.png` does not change
+
+### Requirement: Two entries of the map have different paths
+
+Two entries of the map SHALL NOT have the same path. When a map from an earlier version has one path in two entries, the first entry in model order SHALL keep the path, and each other value SHALL get a file by the rules of a value with no entry.
+
+#### Scenario: A map with one path in two entries
+
+- **WHEN** `asset-files.json` ties `assets/ring.png` to two values of `H1`, `assets/` holds only `ring.png` with the bytes of `H1`, and the construct starts
+- **THEN** after the first write job the first value in model order keeps `assets/ring.png`, the second value has a new file with the bytes of `H1` by the rules of a new name, and each entry of `asset-files.json` has a different path
+
+### Requirement: A moved asset file is found by its hash
+
+When the file of a map entry does not exist at the start, a file of `assets/` with the hash of the value that no entry names and no other value has SHALL be the file of the value. The file of a different value SHALL NOT become the file of the value.
+
+#### Scenario: A moved asset file
+
+- **WHEN** the map ties `assets/ring.png` to a value of `H1`, `assets/ring.png` does not exist, `assets/gold-ring.png` holds the bytes of `H1`, and no entry names it
+- **THEN** the construct starts, `assets/gold-ring.png` is the file of the value, and the first write job writes `asset-files.json` with the path `assets/gold-ring.png`

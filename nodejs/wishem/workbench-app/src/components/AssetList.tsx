@@ -2,6 +2,8 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Reac
 import { Badge, Thumbnail, ZeroState } from '@thrashplay/wishem-ui'
 import type { Id } from '@thrashplay/wishem-core'
 import type { AssetItem } from './assets.js'
+import { ListFilter } from './ListFilter.js'
+import { matchesFilter } from './list-filter.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
 import { LongListLine } from './LongListLine.js'
 
@@ -24,6 +26,10 @@ export interface AssetListProps {
    * Called with the ID of the option that a click, Enter, or Space selects. With no function, these do nothing.
    */
   onSelect?: (id: Id) => void
+  /**
+   * The first text of the filter, for the style guide and the tests.
+   */
+  initialFilter?: string
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
@@ -32,16 +38,30 @@ const label = 'font-mono text-label font-medium text-fg-muted uppercase'
  * A listbox with one option for each shown asset: the thumbnail, the labels, the short ID, and the number of uses.
  * One option is in the Tab order (the selected option, else the option that last had the focus, else the first).
  * The arrow keys, Home, and End move the focus. A click, Enter, or Space selects. A long list shows the last
- * `LIST_LIMIT` assets until the person asks for all of them.
+ * `LIST_LIMIT` assets until the person asks for all of them. A filter box keeps each asset whose terms hold the text; while
+ * the text is not empty, the list shows each match and no limit line.
  */
-export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected, onSelect }: AssetListProps) => {
+export const AssetList = ({
+  items,
+  bytesUrl,
+  controls,
+  initialShowAll,
+  selected,
+  onSelect,
+  initialFilter = '',
+}: AssetListProps) => {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
   const focusLost = useRef(false)
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
   const [active, setActive] = useState<Id | undefined>(undefined)
   const optionFocus = useRef<Id | undefined>(undefined)
-  const { shown, long } = shownItems(items, showAll)
+  const [filter, setFilter] = useState(initialFilter)
+  const filtering = filter.trim() !== ''
+  const matched = filtering ? items.filter((item) => matchesFilter(filter, item.terms ?? [item.label, item.id])) : items
+  const windowed = shownItems(matched, showAll)
+  const shown = filtering ? matched : windowed.shown
+  const long = !filtering && windowed.long
   const isShown = (candidate: Id | undefined) => shown.some((item) => item.id === candidate)
   const stop =
     isShown(selected) ? selected
@@ -120,8 +140,14 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected,
       : <>
           <div data-assets-header className='flex items-center justify-between px-4 py-2'>
             <span className={label}>Assets</span>
-            <span className={label}>{items.length}</span>
+            <span className={label}>{filtering ? `${shown.length} of ${items.length}` : items.length}</span>
           </div>
+          <ListFilter
+            label='Filter assets'
+            value={filter}
+            onChange={setFilter}
+            status={filtering ? `${shown.length} of ${items.length} assets shown` : ''}
+          />
           {controls}
           {long && (
             <div className='px-4 py-1'>
@@ -140,57 +166,60 @@ export const AssetList = ({ items, bytesUrl, controls, initialShowAll, selected,
               />
             </div>
           )}
-          <ul
-            id={`${id}-items`}
-            role='listbox'
-            aria-label='Assets'
-            aria-describedby={long ? `${id}-shown` : undefined}
-            onKeyDown={onKeyDown}
-          >
-            {shown.map((item) => (
-              <li
-                key={item.id}
-                role='option'
-                aria-selected={item.id === selected}
-                data-asset-option={item.id}
-                tabIndex={item.id === stop ? 0 : -1}
-                className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}`}
-                onFocus={() => {
-                  optionFocus.current = item.id
-                  setActive(item.id)
-                }}
-                onBlur={(event) => {
-                  // A removed option gives no real blur.
-                  if (event.relatedTarget !== null || event.currentTarget.isConnected) {
-                    optionFocus.current = undefined
-                  }
-                }}
-                onClick={() => {
-                  onSelect?.(item.id)
-                  optionOf(item.id)?.focus()
-                }}
-              >
-                <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />
-                <div className='grid min-w-0 flex-1 content-start gap-0.5'>
-                  <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                    <span
-                      data-asset-label
-                      className={`text-ui break-words ${item.id === selected ? 'text-accent-text' : 'text-fg'}`}
-                    >
-                      {item.label}
+          {filtering && shown.length === 0 ?
+            <p className='px-4 py-2 text-small text-fg-muted'>No asset matches the filter.</p>
+          : <ul
+              id={`${id}-items`}
+              role='listbox'
+              aria-label='Assets'
+              aria-describedby={long ? `${id}-shown` : undefined}
+              onKeyDown={onKeyDown}
+            >
+              {shown.map((item) => (
+                <li
+                  key={item.id}
+                  role='option'
+                  aria-selected={item.id === selected}
+                  data-asset-option={item.id}
+                  tabIndex={item.id === stop ? 0 : -1}
+                  className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}`}
+                  onFocus={() => {
+                    optionFocus.current = item.id
+                    setActive(item.id)
+                  }}
+                  onBlur={(event) => {
+                    // A removed option gives no real blur.
+                    if (event.relatedTarget !== null || event.currentTarget.isConnected) {
+                      optionFocus.current = undefined
+                    }
+                  }}
+                  onClick={() => {
+                    onSelect?.(item.id)
+                    optionOf(item.id)?.focus()
+                  }}
+                >
+                  <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />
+                  <div className='grid min-w-0 flex-1 content-start gap-0.5'>
+                    <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                      <span
+                        data-asset-label
+                        className={`text-ui break-words ${item.id === selected ? 'text-accent-text' : 'text-fg'}`}
+                      >
+                        {item.label}
+                      </span>
+                      {!item.enabled && <Badge>Disabled</Badge>}
                     </span>
-                    {!item.enabled && <Badge>Disabled</Badge>}
-                  </span>
-                  <span data-asset-id className={label}>
-                    {item.shortId}
-                  </span>
-                  <span data-asset-uses className={label}>
-                    {item.uses === 1 ? '1 use' : `${item.uses} uses`}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+                    <span data-asset-id className={label}>
+                      {item.shortId}
+                    </span>
+                    <span data-asset-uses className={label}>
+                      {item.uses === 1 ? '1 use' : `${item.uses} uses`}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          }
         </>
       }
     </div>

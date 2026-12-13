@@ -10,7 +10,8 @@ import {
 import { act, isValidElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import { failedView, guardViews, isGuardedError, mergeViews } from './view-guard.js'
+import { createViewFailures } from './view-failures.js'
+import { failedView, guardViews, isFailedView, isGuardedError, mergeViews } from './view-guard.js'
 
 const CT_NOTE = 'ct_aaaaaaaa-0000-4000-8000-000000000001'
 const CT_BAR = 'ct_bbbbbbbb-0000-4000-8000-000000000002'
@@ -316,6 +317,101 @@ describe('view guard', () => {
     })
   })
 
+  describe('the failure list', () => {
+    const E_NOTE_2 = 'e_dddddddd-0000-4000-8000-000000000024'
+
+    const emptyNote = ({ text: value }: ViewProps) => {
+      if (value === '') {
+        throw new Error('The text is empty.\nSecond line.')
+      }
+      return <p>{`note:${text(value)}`}</p>
+    }
+    const noteSource = { name: 'Note', type: CT_NOTE, props: { text: FLD_TEXT }, view: emptyNote }
+
+    const twoNotes = (first: string, second: string): Model => {
+      const model = modelOf(first)
+      return {
+        ...model,
+        entities: [
+          ...model.entities,
+          {
+            id: E_NOTE_2,
+            enabled: true,
+            components: [component('c_00000000-0000-4000-8000-000000000005', CT_NOTE, { [FLD_TEXT]: second })],
+          },
+        ],
+      }
+    }
+
+    it('adds a failure with the file, the component type, and the first line of the message', () => {
+      const failures = createViewFailures()
+      draw(fakePort(modelOf('')).port, guardViews(tableOf(noteSource, barSource), undefined, failures))
+      expect(failures.current()).toEqual([{ file: 'Note.tsx', componentType: CT_NOTE, message: 'The text is empty.' }])
+    })
+
+    it('removes the failure when a draw follows a change of a field', () => {
+      const failures = createViewFailures()
+      const world = fakePort(modelOf(''))
+      draw(world.port, guardViews(tableOf(noteSource), undefined, failures))
+      expect(failures.current()).toHaveLength(1)
+      world.set(modelOf('Set'))
+      expect(container.querySelector('p')?.textContent).toBe('note:Set')
+      expect(failures.current()).toEqual([])
+      world.set(modelOf(''))
+      expect(failures.current()).toHaveLength(1)
+    })
+
+    it('removes the failure when the boundary unmounts', () => {
+      const failures = createViewFailures()
+      const views = guardViews(tableOf(noteSource), undefined, failures)
+      draw(fakePort(modelOf('')).port, views)
+      expect(failures.current()).toHaveLength(1)
+      act(() => {
+        root.render(null)
+      })
+      expect(failures.current()).toEqual([])
+    })
+
+    it('gives one failure for two boundaries with the same message, until both draw', () => {
+      const failures = createViewFailures()
+      const world = fakePort(twoNotes('', ''))
+      draw(world.port, guardViews(tableOf(noteSource), undefined, failures))
+      expect(container.querySelectorAll('[role="group"]')).toHaveLength(2)
+      expect(failures.current()).toHaveLength(1)
+      world.set(twoNotes('One', ''))
+      expect(container.querySelectorAll('[role="group"]')).toHaveLength(1)
+      expect(failures.current()).toHaveLength(1)
+      world.set(twoNotes('One', 'Two'))
+      expect(failures.current()).toEqual([])
+    })
+
+    it('adds no failure for a failedView', () => {
+      const failures = createViewFailures()
+      const table = tableOf({
+        name: 'Note',
+        type: CT_NOTE,
+        props: { text: FLD_TEXT },
+        view: failedView('Note.tsx', 'The file has an error.') as (props: ViewProps) => unknown,
+      })
+      draw(fakePort(modelOf('hi')).port, guardViews(table, undefined, failures))
+      expect(container.querySelector('[role="group"]')?.textContent).toContain('The file has an error.')
+      expect(failures.current()).toEqual([])
+    })
+
+    it('keeps one wrapper for an entry that did not change, with the same list', () => {
+      const failures = createViewFailures()
+      const table = tableOf(noteSource)
+      expect(guardViews(new Map(table), undefined, failures).get(CT_NOTE)?.view).toBe(
+        guardViews(table, undefined, failures).get(CT_NOTE)?.view,
+      )
+    })
+
+    it('keeps the behavior with no list', () => {
+      draw(fakePort(modelOf('')).port, guardViews(tableOf(noteSource)))
+      expect(container.querySelector('[role="group"]')?.textContent).toContain('The text is empty.')
+    })
+  })
+
   describe('a view with a reference field', () => {
     const FLD_LIST = 'fld_dddddddd-0000-4000-8000-000000000014'
     const E_BAD = 'e_dddddddd-0000-4000-8000-000000000024'
@@ -469,5 +565,13 @@ describe('failedView', () => {
   it('throws the message at a draw', () => {
     const View = failedView('Note.tsx', 'It failed.')
     expect(() => (View as (props: ViewProps) => unknown)({} as ViewProps)).toThrow('It failed.')
+  })
+})
+
+describe('isFailedView', () => {
+  it('is true for a view that failedView made, and false for another', () => {
+    expect(isFailedView(failedView('Note.tsx', 'It failed.'))).toBe(true)
+    expect(isFailedView(() => null)).toBe(false)
+    expect(isFailedView(undefined)).toBe(false)
   })
 })

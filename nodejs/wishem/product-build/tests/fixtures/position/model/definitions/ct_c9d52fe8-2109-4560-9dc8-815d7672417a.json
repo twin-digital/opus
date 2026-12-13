@@ -1,0 +1,5 @@
+{
+  "id": "ct_c9d52fe8-2109-4560-9dc8-815d7672417a",
+  "label": "Coin",
+  "fields": [{ "id": "fld_4bed663a-5e55-4796-a816-cd480f49d2b7", "label": "value", "type": "number" }]
+}

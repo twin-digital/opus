@@ -150,7 +150,7 @@ A commit in the text field of a `number` field SHALL send the value as a JSON nu
 
 ### Requirement: A row shows the state of its change
 
-While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. A text field SHALL keep the text of the designer. A text field with no focus is the exception. A check box and a select of a value SHALL show the value of the model of the panel. After an accepted change, the row SHALL show the value of the model of the panel. When a check box or a select of a value had the focus at the change, the focus SHALL return to it after the outcome. The focus SHALL stay on a different element that took it while the change waited.
+While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. The requirement "The value of a row after the outcome of a change" gives the value of the row. When a check box or a select of a value had the focus at the change, the focus SHALL return to it after the outcome. The focus SHALL stay on a different element that took it while the change waited.
 
 #### Scenario: The workbench does not run
 
@@ -169,21 +169,31 @@ While a change waits for its outcome, the control of the row SHALL be read-only 
 
 ### Requirement: Escape restores the value
 
-Escape in a text field SHALL restore the value of the model of the panel, SHALL clear the state "not saved", and SHALL send no input. The focus SHALL stay in the text field.
+Escape in a text field SHALL restore the shown value of the row (see "The shown value of a row"), SHALL clear the state "not saved", and SHALL send no input. The focus SHALL stay in the text field.
 
 #### Scenario: Escape
 
 - **WHEN** the designer types `99` in the row `count` and presses Escape
 - **THEN** the row shows the count of the part `product`, and the page sends no input
 
+#### Scenario: Escape during a run shows the live value
+
+- **WHEN** the panel is in the run mode, the saved count is `0`, the live count is `7`, and the designer types `99` in the row `count` and presses Escape
+- **THEN** the row shows the live count `7` and the text `Saved value: 0`, and the page sends no input
+
 ### Requirement: A change of the value while the designer types
 
-While a text field holds text that the designer did not commit, a change of the same value in the model of the panel SHALL NOT replace that text. After the commit or Escape, the row SHALL show the value of the model of the panel.
+While a text field holds text that the designer did not commit, a change of the shown value of the row (see "The shown value of a row") SHALL NOT replace that text. After the commit or Escape, the row SHALL show the shown value of the row.
 
 #### Scenario: A hand edit while the designer types
 
 - **WHEN** the designer types `12` in the row `count` and does not commit, and a hand edit sets the count to `5`
 - **THEN** the text field still holds `12`, and after Escape it shows `5`
+
+#### Scenario: A tick while the designer types
+
+- **WHEN** the panel is in the run mode, the designer types `12` in the row `count` and does not commit, and a tick sets the live count to `8`
+- **THEN** the text field still holds `12`, and after Escape it shows the live count
 
 ### Requirement: A rewind of the workbench is an undo of a change in the panel
 
@@ -416,7 +426,7 @@ The model of the panel SHALL be the part `product` when the select `Model` is `G
 
 ### Requirement: The select Model selects the model of the panel
 
-The product panel SHALL show the select `Model` above the entity list, with the options `Game` and `Workbench (tools)`. The first value SHALL be `Game`, also after a reload of the page. With `Game`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench (tools)`, they SHALL show the part `store`, and the panel SHALL show at its top a callout of the variant `warning` with the text `These are the entities of the workbench itself. A change here changes the tool and not the game.` With `Game`, the panel SHALL NOT show the callout. A change of the select SHALL clear the selection of the entity.
+The product panel SHALL show the select `Model` above the entity list, with the options `Game` and `Workbench (tools)`. The first value SHALL be `Game`, also after a reload of the page. With `Game`, the list, the inspector, and the assets section SHALL show the part `product`, except the live values of the inspector in the run mode. With `Workbench (tools)`, they SHALL show the part `store`. The requirement "The callout of the workbench model" gives the callout. A change of the select SHALL clear the selection of the entity.
 
 #### Scenario: The workbench model
 
@@ -901,8 +911,8 @@ When the button of the long list of the assets section goes away while it has th
 
 #### Scenario: A rewind while the button has the focus
 
-- **WHEN** the button `Show the last 8 assets` has the focus, the button `Import PNG` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
-- **THEN** the section shows the 3 items and no button of a long list, and the focus is on the button `Import PNG`
+- **WHEN** the button `Show the last 8 assets` has the focus, the button `Import images` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
+- **THEN** the section shows the 3 items and no button of a long list, and the focus is on the button `Import images`
 
 ### Requirement: The inspector shows a waiting script on its component
 
@@ -1013,7 +1023,7 @@ The accessible name of each button `Remove` SHALL hold the same name or text as 
 
 ### Requirement: The parts that the product panel reads
 
-The product panel SHALL read the parts `product`, `store`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` only, and SHALL NOT read the part `constructs`. It SHALL read `store`, `asset-files`, and `bytes` only for the model `Workbench (tools)` and for the options of a `component` field of the workbench. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
+The product panel SHALL read only the parts `product`, `store`, `constructs`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` of the page port and the part `store` of the stage link. The requirement "The use of each part of the product panel" limits the reads. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
 
 #### Scenario: A part of the asset files that is not valid
 
@@ -1027,7 +1037,7 @@ The product panel SHALL read the parts `product`, `store`, `product-asset-files`
 
 ### Requirement: A text field with no focus shows the value of the model
 
-This requirement applies to the text field of each field type that takes text: `string`, `number`, and `bytes`. When a text is not saved, and the field does not have the focus, the field SHALL show the value of the model of the panel. The row SHALL then show `"<text>" is not saved.` and the reason, in an element with the role `alert`, where `<text>` is the text that is not saved, with a `\` before each `"` and each `\`. The alert SHALL stay until the next edit of the field or Escape in the field.
+This requirement applies to the text field of each field type that takes text: `string`, `number`, and `bytes`. When a text is not saved, and the field does not have the focus, the field SHALL show the shown value of the row. The row SHALL then show `"<text>" is not saved.` and the reason, in an element with the role `alert`, where `<text>` is the text that is not saved, with a `\` before each `"` and each `\`. The alert SHALL stay until the next edit of the field or Escape in the field.
 
 #### Scenario: The focus leaves a text that is not a number
 
@@ -1048,6 +1058,11 @@ This requirement applies to the text field of each field type that takes text: `
 
 - **WHEN** the row shows `"abc" is not saved. Type a number.`, and the designer types `7` and presses Enter
 - **THEN** the alert leaves, and the page sends one `set-field` input with the number `7`
+
+#### Scenario: The focus leaves a text during a run
+
+- **WHEN** the panel is in the run mode, the live count is `7`, and the designer types `abc` in the row `count` and clicks out of the field
+- **THEN** the text field shows the live count, and the row shows `"abc" is not saved. Type a number.`
 
 ### Requirement: A click on an asset selects it
 
@@ -1350,3 +1365,362 @@ Each add and each removal SHALL be one input, so a rewind of the workbench to th
 
 - **WHEN** the designer creates an entity and adds a component, and a client sends `hub/rewind` to the sequence number before the creation
 - **THEN** the list shows the entities of before, and `state.json` holds no new entity
+
+### Requirement: The inspector shows the live values during a run
+
+The run mode of the panel is on while the construct `play` runs or is paused, the select `Model` is `Game`, and the stage link has a port. In the run mode, each field row of the inspector of an entity SHALL show the value of its field in the part `store` of the stage link as its main value. The row SHALL show a new live value in one second. A row of a component that the part `store` does not hold SHALL show the saved value.
+
+#### Scenario: A script changes the count
+
+- **WHEN** the sample product runs, the item `Counter, Color` is selected, and the script `Count` adds 1 to `count` on each tick
+- **THEN** in one second the row `count` shows a live count that is more than `0`
+
+#### Scenario: A step changes the live value
+
+- **WHEN** the product is paused, and the designer presses `Step`
+- **THEN** the row `count` shows the count of the new tick
+
+#### Scenario: A step back changes the live value
+
+- **WHEN** the product is paused after some ticks, and the designer presses `Step back`
+- **THEN** the row `count` shows the count of the earlier tick
+
+#### Scenario: The stage link connects
+
+- **WHEN** the construct `play` runs, and the stage link connects and has no port
+- **THEN** the product panel shows no run mark, and each row shows the saved value
+
+#### Scenario: An asset during a run
+
+- **WHEN** the panel is in the run mode, and the designer selects the asset `ring`
+- **THEN** each row of `ring` shows its saved value, with no text `Saved value` and no button `Keep live value`
+
+### Requirement: The shown value of a row
+
+The shown value of a field row of an entity SHALL be its live value in the run mode (see "The inspector shows the live values during a run"), and else the value of its field in the model of the panel. The shown value of a row of an asset SHALL be the value of its field in the model of the panel.
+
+#### Scenario: The shown value during a run
+
+- **WHEN** the panel is in the run mode, the saved count is `0`, and the live count is `7`
+- **THEN** the shown value of the row `count` is `7`
+
+#### Scenario: The shown value with no run
+
+- **WHEN** the construct `play` is stopped, and the saved count is `0`
+- **THEN** the shown value of the row `count` is `0`
+
+### Requirement: A row shows the saved value when the live value is different
+
+While the inspector shows live values, a row whose live value is different from the saved value SHALL show the saved value as a second, smaller text `Saved value: <value>` below the control. A row whose two values are equal SHALL show no second text. The text of a value SHALL be `no value` when the field has no value, and `<n> items` for a list.
+
+#### Scenario: The live count and the saved count are different
+
+- **WHEN** the product runs, the saved count is `0`, and the live count is `7`
+- **THEN** the row `count` shows `7` in its control and the text `Saved value: 0`
+
+#### Scenario: The two values are equal
+
+- **WHEN** the product runs, and the saved color and the live color are both `#1d4ed8`
+- **THEN** the row `color` shows `#1d4ed8` and no text `Saved value`
+
+### Requirement: An edit during a run changes the saved model and the game
+
+While the inspector shows live values, a commit of a row SHALL send the same input to the store of the panel as with no run. The running game SHALL get the new value. After Stop, the row SHALL show the new value.
+
+#### Scenario: The designer sets the color during a run
+
+- **WHEN** the product runs, and the designer sets `color` to `#ff0000` and presses Enter
+- **THEN** the page sends one `product/set-field` input, the stage shows the new color, `state.json` holds `#ff0000`, and after Stop the row `color` shows `#ff0000`
+
+### Requirement: A row keeps the live value on request
+
+A row that shows the text `Saved value` SHALL have the button `Keep live value`. A press SHALL send one `product/set-field` input with the live value, or one `product/clear-field` input when the live field has no value. The row SHALL show the state of this change as for a commit of the row.
+
+#### Scenario: The designer keeps the live count
+
+- **WHEN** the product runs, the row `count` shows `Saved value: 0`, and the designer presses `Keep live value`
+- **THEN** the page sends one `product/set-field` input with the live count, and `state.json` holds that count
+
+#### Scenario: The workbench refuses the keep
+
+- **WHEN** the designer presses `Keep live value`, and the workbench refuses the change
+- **THEN** the row shows `The value is not saved.` and the reason, in an element with the role `alert`
+
+### Requirement: The names of the live value and the saved value
+
+While the inspector shows live values, the control of a row SHALL have the description `Live value` in its accessible description. The text `Saved value: <value>` SHALL be in the accessible description of the control. The button `Keep live value` SHALL have the accessible name `Keep live value of <field label>`.
+
+#### Scenario: A screen reader reads the row count
+
+- **WHEN** the product runs, and the live count is different from the saved count
+- **THEN** the accessible description of the control of `count` holds `Live value` and `Saved value: 0`
+
+### Requirement: The run mark shows during a run
+
+In the run mode (see "The inspector shows the live values during a run"), the product panel SHALL show the run mark above the list, and the inspector SHALL have a border in the color `info`. The mark SHALL have the text `Running: the inspector shows live values.` or `Paused: the inspector shows live values.`, and the text `An edit changes the saved model and the running game.`.
+
+#### Scenario: The mark while the product runs
+
+- **WHEN** the designer presses `Run`
+- **THEN** the product panel shows `Running: the inspector shows live values.`
+
+#### Scenario: The mark while the product is paused
+
+- **WHEN** the designer presses `Pause`
+- **THEN** the product panel shows `Paused: the inspector shows live values.`
+
+### Requirement: The inspector shows the saved values with no run
+
+When the construct `play` is stopped, is starting, or failed, or the select `Model` is `Workbench (tools)`, the product panel SHALL show no run mark, and the inspector SHALL show the saved values with no text `Saved value` and no button `Keep live value`.
+
+#### Scenario: After Stop
+
+- **WHEN** the product runs, the live count is `7`, and the designer presses `Stop`
+- **THEN** the row `count` shows the saved count `0`, and the product panel shows no run mark
+
+#### Scenario: The workbench model during a run
+
+- **WHEN** the product runs, and the designer selects the model `Workbench (tools)`
+- **THEN** the product panel shows no run mark, and each row shows the value of the part `store` of the page
+
+### Requirement: The use of each part of the product panel
+
+The product panel SHALL read `store` and `asset-files` only for the model `Workbench (tools)` and for the options of a `component` field of the workbench, and `bytes` and `product-bytes` only for the asset header (see "The header reads one entry of the byte index"). It SHALL read `constructs` only for the run status of `play`, and the part `store` of the stage link only in the run mode (see "The inspector shows the live values during a run").
+
+#### Scenario: The run status from the part constructs
+
+- **WHEN** the entry `play` of the part `constructs` has the status `Paused`, and the select `Model` is `Game`
+- **THEN** the product panel shows `Paused: the inspector shows live values.`
+
+#### Scenario: The live model from the stage link
+
+- **WHEN** the panel is in the run mode, and the part `store` of the stage link holds the count `7`
+- **THEN** the row `count` shows `7`
+
+#### Scenario: No read of the stage link with no run
+
+- **WHEN** the construct `play` is stopped, and the stage link is `down` and keeps a part `store` with the count `7`
+- **THEN** the row `count` shows the saved count, and the panel shows no run mark
+
+### Requirement: The value of a row after the outcome of a change
+
+After a rejection, a text field SHALL keep the text of the designer. A text field with no focus is the exception. After a rejection, a check box and a select of a value SHALL show the shown value of the row (see "The shown value of a row"). After an accepted change, the row SHALL show the shown value of the row.
+
+#### Scenario: A refused check box during a run
+
+- **WHEN** the panel is in the run mode, the live value of a `boolean` field is off, the designer checks its check box, and the workbench refuses the change
+- **THEN** the check box is not checked, and the row shows `The value is not saved.` and the reason
+
+#### Scenario: An accepted change during a run
+
+- **WHEN** the panel is in the run mode, and the workbench accepts a commit of `color` with `#ff0000`
+- **THEN** the row `color` shows the live value `#ff0000`
+
+### Requirement: The callout of the workbench model
+
+With the model `Workbench (tools)`, the product panel SHALL show at its top a callout of the variant `warning` with the text `These are the entities of the workbench itself. A change here changes the tool and not the game.` With `Game`, the panel SHALL NOT show the callout.
+
+#### Scenario: The callout during a run
+
+- **WHEN** the product runs, and the designer selects `Workbench (tools)`
+- **THEN** the panel shows the callout of the workbench model and no run mark
+
+### Requirement: The closed asset select shows the short ID of the value
+
+When the closed select of an `asset` field shows the text of an asset option, it SHALL show the label and the short ID as two parts. The label SHALL be cut with an ellipsis when it does not fit, and the short ID SHALL stay fully visible inside the select when the select is 128 pixels wide or more. Nothing SHALL draw over the native arrow or outside the select. The open list, the value, the accessible name, and the accessible value of the select SHALL NOT change.
+
+#### Scenario: A long label in a narrow panel
+
+- **WHEN** the field holds the ID of an asset with the label `portrait-of-the-old-king-of-the-northern-ring`, and the select is 240 pixels wide
+- **THEN** the closed select shows the start of the label, an ellipsis, and the full short ID of the asset inside the select
+
+#### Scenario: A very narrow select
+
+- **WHEN** the field holds the ID of an asset, and the select is 100 pixels wide
+- **THEN** the short ID can be clipped at the edge of the text area, and nothing draws over the native arrow or outside the select
+
+#### Scenario: A short label
+
+- **WHEN** the field holds the ID of an asset with the label `ring`
+- **THEN** the closed select shows `ring` and the short ID, with no ellipsis
+
+#### Scenario: The open list keeps the full text
+
+- **WHEN** the designer opens the select of that field
+- **THEN** each option shows its full text `<label> · <short ID>`, and the accessible value of the select is the full text of the selected option
+
+#### Scenario: A value that a wish sets
+
+- **WHEN** an agent tool or a hand edit of `state.json` sets the field to the ID of a different asset
+- **THEN** the closed select shows the label and the short ID of that asset, with no reload
+
+#### Scenario: A value with no asset text
+
+- **WHEN** the field holds a string that no asset has as its ID, and the row has no text for it
+- **THEN** the closed select shows the short ID of the string as the text of the native select, in one part
+
+### Requirement: The section Component types
+
+The left column of the product panel SHALL have a section with the name `Component types`, below the entity list and above the assets section, with the button `New component type`. With no input port, the button SHALL be disabled.
+
+#### Scenario: The section
+
+- **WHEN** the product panel shows
+- **THEN** the section `Component types` with `New component type` is between the entity list and the section `Assets`
+
+### Requirement: New component type makes a type and opens its panel
+
+`New component type` SHALL open a form with the field `Label` and the buttons `Create` and `Cancel`. `Create` SHALL send one `add-component-type` input to the store of the select `Model`, with a new ID `ct_<UUID>`, the trimmed label, and no field. On success, the component type panel of the new type SHALL open, and the model folder SHALL get `definitions/<ID>.json`. The checks of a label are the checks of the component type panel. Enter SHALL press `Create`.
+
+#### Scenario: Make Player
+
+- **WHEN** a new project shows, and the designer presses `New component type`, types `Player`, and presses `Create`
+- **THEN** the component type panel of `Player` shows with `No fields` and `No entity`, and the model folder of the product has a definition file with the label `Player`
+
+#### Scenario: The workbench model
+
+- **WHEN** the select `Model` is `Workbench`, and the designer makes the type `Note`
+- **THEN** the store `store` gets the input, and the panel of `Note` of the workbench shows
+
+#### Scenario: A label that exists
+
+- **WHEN** the model has the type `Color`, and the designer types `Color` and presses `Create`
+- **THEN** the form shows `A component type has the label Color.`, and the store gets no input
+
+#### Scenario: While the product runs
+
+- **WHEN** the product runs, and the designer makes the type `Player` and adds the field `x`
+- **THEN** the product runs on, and the running product has the type `Player` with the field `x`
+
+### Requirement: The form of a new type closes
+
+Escape and `Cancel` SHALL close the form with no input, and the focus SHALL go to `New component type`. A refusal of the store SHALL show its text in the form, which SHALL stay open. After `Back to the product panel` of a panel that `New component type` opened, the focus SHALL go to `New component type`.
+
+#### Scenario: Back from a new type
+
+- **WHEN** the panel of a type that `New component type` made is open, and the designer presses `Back to the product panel`
+- **THEN** the product panel shows, and the focus is on `New component type`
+
+### Requirement: The inspector of an asset shows a pixel view
+
+The inspector of an asset SHALL show a pixel view directly below the header of the asset and above the check box `Asset enabled`, with no button to open it. The pixel view SHALL have the label `Pixel view` and the size text `<width> × <height> px`. It SHALL draw the image of the thumbnail of the asset: the same hash and the same rule as "A thumbnail shows the image of an asset". The width and the height SHALL come from the entry of that hash in the byte index, as for `Size` of the header.
+
+#### Scenario: A 2 by 2 image
+
+- **WHEN** the selected asset has the image of `hero.png`, 2 by 2 pixels
+- **THEN** the inspector shows, below the header, the label `Pixel view`, the text `2 × 2 px`, and a grid of 2 columns and 2 rows with the column numbers `0` and `1` and the row numbers `0` and `1`
+
+#### Scenario: One screenshot
+
+- **WHEN** the designer selects an asset of 48 by 48 pixels
+- **THEN** the pixel view shows the full grid with its numbers with no click, so one screenshot of the inspector shows it
+
+#### Scenario: The inspector of an entity
+
+- **WHEN** an entity is selected
+- **THEN** the inspector shows no pixel view
+
+### Requirement: The zoom of the pixel view
+
+The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixels with no smoothing, with `z` an integer. `z` SHALL be the largest integer for which `z × width` fits in the room for the grid and `z × height` is 512 or less, and at most 32. `z` SHALL be at least 4. When `4 × width` does not fit in the room, the grid area SHALL scroll horizontally, and the page SHALL NOT.
+
+#### Scenario: A small image
+
+- **WHEN** the grid area is 400 pixels wide, and the image is 2 by 2 pixels
+- **THEN** `z` is 32, and the grid is 64 by 64 pixels
+
+#### Scenario: A 48 by 48 image
+
+- **WHEN** the grid area is 400 pixels wide, and the image is 48 by 48 pixels
+- **THEN** `z` is 8, and the grid is 384 by 384 pixels
+
+#### Scenario: A tall image
+
+- **WHEN** the grid area is 400 pixels wide, and the image is 4 by 64 pixels
+- **THEN** `z` is 8, because 8 × 64 is 512
+
+#### Scenario: A width of 390 pixels
+
+- **WHEN** the page is 390 pixels wide, and the selected asset has an image of 48 by 48 pixels
+- **THEN** `z` is 4 or more, the full grid is in the inspector, and the page needs no horizontal scroll
+
+#### Scenario: A narrow grid area
+
+- **WHEN** the grid area is 200 pixels wide, and the image is 64 by 8 pixels
+- **THEN** `z` is 4, the grid is 256 pixels wide, the grid area scrolls horizontally, and the page needs no horizontal scroll
+
+### Requirement: The room for the grid of the pixel view
+
+The room for the grid SHALL be the width of the grid area less 14 pixels, for the border of the grid and the outer numbers.
+
+#### Scenario: The room in a grid area
+
+- **WHEN** the grid area is 400 pixels wide
+- **THEN** the room for the grid is 386 pixels
+
+### Requirement: The numbers and the lines of the pixel view
+
+The pixel view SHALL draw a line between adjacent columns and between adjacent rows. It SHALL number columns above the grid and rows at its start edge, from 0, each number centered on its column or row. The step SHALL be 1 with `z` 20 or more, 4 with `z` 5 to 19, and 8 with `z` 4. The first and the last index SHALL have a number. A multiple of the step other than the first and the last index SHALL have no number when its distance to the last index, times `z`, is less than 20 pixels.
+
+#### Scenario: A 48 by 48 image at zoom 8
+
+- **WHEN** the pixel view shows an image of 48 by 48 pixels with `z` 8
+- **THEN** the column numbers are `0 4 8 12 16 20 24 28 32 36 40 44 47`, and the row numbers are the same
+
+#### Scenario: Each column has a number
+
+- **WHEN** the pixel view shows an image of 3 by 1 pixels with `z` 32
+- **THEN** the column numbers are `0 1 2`, the row number is `0`, and the grid has 2 lines between its columns and no line between rows
+
+#### Scenario: A number near the last index
+
+- **WHEN** the pixel view shows an image of 34 by 34 pixels with `z` 4
+- **THEN** the column numbers are `0 8 16 24 33`, with no number for 32
+
+#### Scenario: A number near the last index at zoom 5
+
+- **WHEN** the pixel view shows an image 47 pixels wide with `z` 5
+- **THEN** the column numbers end with `40 46`, with no number for 44
+
+#### Scenario: The position of a pixel
+
+- **WHEN** the pixel view shows an image of 8 by 8 pixels with `z` 32, and the image has one red pixel at `x` 5 and `y` 7
+- **THEN** the center of the red square has the horizontal position of the center of the column number `5` and the vertical position of the center of the row number `7`
+
+### Requirement: The states of the pixel view
+
+In place of the grid, the pixel view SHALL show `no image` for an asset with no image, `not shown` when the load of the image fails, and `size unknown` when the byte index has no entry or no width for the hash. For an image wider or higher than 64 pixels, it SHALL show the size text and `The pixel view shows images up to 64 × 64 px.` A new link SHALL load a failed image again, as for the thumbnail.
+
+#### Scenario: No image
+
+- **WHEN** the selected asset has no `bytes` value in a field that accepts an image
+- **THEN** the pixel view shows the label `Pixel view` and `no image`, and the page requests no bytes for it
+
+#### Scenario: A large image
+
+- **WHEN** the selected asset has an image of 128 by 64 pixels
+- **THEN** the pixel view shows `128 × 64 px` and `The pixel view shows images up to 64 × 64 px.`, and no grid
+
+#### Scenario: A hash with no entry
+
+- **WHEN** the byte index of the store has no entry for the hash, or the entry has no width
+- **THEN** the pixel view shows `size unknown`, and no grid
+
+#### Scenario: Bytes that the workbench does not have
+
+- **WHEN** the request for the bytes gets status 404
+- **THEN** the pixel view shows `not shown`, and the rest of the inspector works
+
+### Requirement: The pixel view follows the hash of the asset
+
+A new hash of the picture of the asset SHALL change the grid, the numbers, and the size text of the pixel view with no reload. The pixel view SHALL use only the entry of the byte index that the header reads, and a change of a different entry SHALL NOT change it.
+
+#### Scenario: A new hash
+
+- **WHEN** the pixel view shows an image of 48 by 48 pixels, and a person saves an image of 2 by 2 pixels in the asset file
+- **THEN** the pixel view shows `2 × 2 px` and the column numbers `0 1`, with no reload
+
+#### Scenario: A different entry
+
+- **WHEN** the pixel view shows `2 × 2 px`, and a client of the link sends `product-bytes/add` for a different hash
+- **THEN** the pixel view shows the same grid and `2 × 2 px`

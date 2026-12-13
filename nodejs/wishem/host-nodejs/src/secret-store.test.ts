@@ -58,6 +58,11 @@ describe('secretValueProblem', () => {
     ['U+0000', 'fake-key\u00005f2c'],
     ['U+007F', 'fake-key\u007f5f2c'],
     ['not text', 12345678],
+    ['U+0080', 'fake-key\u00805f2c'],
+    ['U+009F', 'fake-key\u009f5f2c'],
+    ['U+2028', 'fake-key\u20285f2c'],
+    ['U+2029', 'fake-key\u20295f2c'],
+    ['a lone surrogate U+D800', 'fake-key\ud8005f2c'],
   ])('refuses %s', (_name, value) => {
     expect(secretValueProblem(value)).toBe(VALUE_RULE)
   })
@@ -121,6 +126,20 @@ describe('the secret store', () => {
     await store.set('fake-image', KEY_A)
     const before = fs.readFileSync(file, 'utf8')
     expect(await failure(store.set('fake-image', 'abc'))).toBe(VALUE_RULE)
+    expect(fs.readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it.each([
+    ['U+0080', '\u0080'],
+    ['U+009F', '\u009f'],
+    ['U+2028', '\u2028'],
+    ['U+2029', '\u2029'],
+    ['a lone surrogate U+D800', '\ud800'],
+  ])('refuses a value with %s and does not change the file', async (_name, character) => {
+    const store = createSecretStore({ file })
+    await store.set('fake-image', KEY_A)
+    const before = fs.readFileSync(file, 'utf8')
+    expect(await failure(store.set('fake-image', `fake-key${character}5f2c`))).toBe(VALUE_RULE)
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
   })
 
@@ -245,6 +264,13 @@ describe('the secret store', () => {
       const text = await failure(createSecretStore({ file }).names())
       expect(text).toBe(`${prefix()}: ${FORM}.`)
       expect(text).not.toContain(KEY_A)
+    })
+
+    it('gives the form error for a value with a line separator, with no part of the value', async () => {
+      writeFile(JSON.stringify({ version: 1, secrets: { 'fake-image': 'fake-key\u20285f2c' } }))
+      const text = await failure(createSecretStore({ file }).names())
+      expect(text).toBe(`${prefix()}: ${FORM}.`)
+      expect(text).not.toContain('fake-key')
     })
 
     it('fails each read and each change, and does not write the file', async () => {

@@ -48,15 +48,17 @@ export const secretStoreFile = (
 
 /**
  * Gives the problem of a secret value, or `undefined` for a correct value.
- * A value has 8 to 4096 characters, no character below U+0020, and no U+007F. The check does not trim.
+ * A value is a well-formed string of 8 to 4096 characters. It has no character in U+0000 to U+001F, U+007F to U+009F,
+ * U+2028, or U+2029, and no lone surrogate. The check does not trim.
  */
 export const secretValueProblem = (value: unknown): string | undefined =>
   (
     typeof value === 'string' &&
     value.length >= MIN_VALUE_LENGTH &&
     value.length <= MAX_VALUE_LENGTH &&
+    value.isWellFormed() &&
     // eslint-disable-next-line no-control-regex
-    !/[\u0000-\u001f\u007f]/.test(value)
+    !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value)
   ) ?
     undefined
   : VALUE_RULE

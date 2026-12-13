@@ -5,15 +5,20 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
+import { spawn } from 'node:child_process'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
+import { appendEvent } from './work-events.mjs'
 
 const RULE = ['--source', 'owner', '--by', 'owner']
 /** A state folder with one rule for each role (R-001) and one rule for the fixer and the implementer (R-002). */
@@ -928,3 +933,314 @@ test('a hook-faults.csv that is a folder gives the same deny and one line in hoo
   assert.equal(lines.length, 1)
   assert.match(lines[0], /^\d{4}-\d\d-\d\dT[\d:.]+Z flow-hook: hook-faults: /)
 })
+
+// --- the lead handover: the process record (D2) and the dispatch rules of a drain (D5) ---
+const PROCS = resolve(mkdtempSync(join('.superpowers', 'drain-proc-')))
+const DRAIN_PROJECTS = join(PROCS, 'projects')
+process.env.WISHEM_PROC_DIR = join(PROCS, 'empty')
+process.env.WISHEM_PROJECTS_DIR = DRAIN_PROJECTS
+const addProc = (proc, pid, name, ppid, started, cmdline) => {
+  mkdirSync(join(proc, String(pid)), { recursive: true })
+  const rest = Array.from({ length: 19 }, (_, i) => (i === 17 ? String(started) : '0'))
+  writeFileSync(join(proc, String(pid), 'stat'), `${pid} (${name}) S ${ppid} ${rest.join(' ')} 0 0\n`)
+  if (cmdline) writeFileSync(join(proc, String(pid), 'cmdline'), `${cmdline.join('\0')}\0`)
+}
+/** A fake `/proc`: the hook (its parent is this process) runs under a shell under `claude` 100. Sets `WISHEM_PROC_DIR`. */
+const fakeProc = () => {
+  const proc = resolve(mkdtempSync(join(PROCS, 'proc-')))
+  addProc(proc, 100, 'claude', 1, 5000)
+  addProc(proc, process.pid, 'sh', 100, 6000)
+  process.env.WISHEM_PROC_DIR = proc
+  return proc
+}
+const pids = (dir) => JSON.parse(readFileSync(join(dir, 'control/lead-pids.json'), 'utf8'))
+const AGENT = {
+  subagent_type: 'implementer',
+  description: '#500 task',
+  prompt: 'Role: implementer\nIssue: #500\nDo it.\n',
+  model: 'sonnet',
+}
+const issueBrief = (n) => ({ ...AGENT, description: `#${n} task`, prompt: `Role: implementer\nIssue: #${n}\nDo it.\n` })
+/** A live drain of session `S1`. `alive` false gives a process record with another start time. Returns the fake `/proc`. */
+const drain = (dir, { alive = true, until = '2999-01-01T00:00:00Z', raw } = {}) => {
+  const proc = fakeProc()
+  writeFileSync(
+    join(dir, 'control/drain.json'),
+    raw ?? JSON.stringify({ session: 'S1', since: '2026-12-12T10:00:00Z', until, by: 'owner' }),
+  )
+  writeFileSync(
+    join(dir, 'control/lead-pids.json'),
+    JSON.stringify({ S1: { pid: 100, started: alive ? '5000' : '4999', at: 'x' } }),
+  )
+  const transcript = join(DRAIN_PROJECTS, '-workspace-opus', 'S1.jsonl')
+  mkdirSync(join(transcript, '..'), { recursive: true })
+  writeFileSync(transcript, '{}\n')
+  return proc
+}
+const owner = (dir, issue, extra = {}) =>
+  appendEvent(dir, {
+    ev: 'dispatched',
+    issue,
+    agent: 'ag1',
+    session: 'S1',
+    slot: 'implementation',
+    role: 'implementer',
+    parent: null,
+    by: 'test',
+    ...extra,
+  })
+
+test('a main-thread Agent call records the claude process of its session', () => {
+  const dir = state()
+  fakeProc()
+  assert.equal(hook(dir, AGENT, { session_id: 'S9' }).decision, 'allow')
+  const record = pids(dir).S9
+  assert.deepEqual([record.pid, record.started], [100, '5000'])
+  assert.match(record.at, /^\d{4}-\d\d-\d\dT/)
+})
+test('a subagent call, a call with no session, and a PostToolUse input record nothing', () => {
+  const dir = state()
+  fakeProc()
+  hook(dir, AGENT, { session_id: 'S9', agent_id: 'asub1' })
+  hook(dir, AGENT)
+  post(dir, AGENT, { agentId: 'aa11' }, { session_id: 'S9' })
+  assert.ok(!existsSync(join(dir, 'control/lead-pids.json')))
+})
+test('a fault of the record does not change the answer, and goes to hook-errors.log', () => {
+  const dir = state()
+  fakeProc()
+  const plain = hook(state(), AGENT, { session_id: 'S9' })
+  mkdirSync(join(dir, 'control/lead-pids.json'))
+  const result = hook(dir, AGENT, { session_id: 'S9' })
+  assert.equal(result.decision, 'allow')
+  assert.equal(result.out, plain.out)
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: /)
+})
+
+test('drain rule 2: the main thread of the drain session starts no agent', () => {
+  const dir = state()
+  drain(dir)
+  const result = hook(dir, AGENT, { session_id: 'S1' })
+  assert.equal(result.decision, 'deny')
+  assert.match(
+    result.reason,
+    /^flow-hook: dispatch refused: drain: this session \(S1\) is the outgoing lead\. It starts no agent\. Follow the drain card: .*drain-card\.md\.$/,
+  )
+  oneRow(dir, 'correct', result)
+})
+test('drain rule 2 comes before the role checks', () => {
+  const dir = state()
+  drain(dir)
+  const result = hook(dir, { subagent_type: 'sublead', model: 'opus', prompt: 'Run #897.' }, { session_id: 'S1' })
+  assert.match(result.reason, /drain: this session \(S1\)/)
+})
+test('drain rule 2 applies in the state past-limit too', () => {
+  const dir = state()
+  drain(dir, { until: '2020-01-01T00:00:00Z' })
+  assert.match(hook(dir, AGENT, { session_id: 'S1' }).reason, /drain: this session/)
+})
+test('drain rule 3: a subagent of the drain session dispatches as with no drain', () => {
+  const dir = state()
+  drain(dir)
+  owner(dir, 500)
+  assert.equal(hook(dir, AGENT, { session_id: 'S1', agent_id: 'asub1' }).decision, 'allow')
+})
+test('drain rule 4: a different session does not take an issue of a live agent of the drain session', () => {
+  const dir = state()
+  drain(dir)
+  owner(dir, 500)
+  const result = hook(dir, AGENT, { session_id: 'S2' })
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /drain: #500 is owned by the outgoing lead \(agent ag1\)\. Wait for its handover mail\./)
+  assert.equal(hook(dir, issueBrief(501), { session_id: 'S2' }).decision, 'allow')
+  assert.match(hook(dir, issueBrief(500), { session_id: 'S2', agent_id: 'asub2' }).reason, /#500 is owned/)
+})
+test('a refusal of drain rule 4 adds one row of the class correct', () => {
+  const dir = state()
+  drain(dir)
+  owner(dir, 500)
+  oneRow(dir, 'correct', hook(dir, AGENT, { session_id: 'S2' }))
+})
+test('drain rule 4 takes the issue of the description when the brief has no Issue line', () => {
+  const dir = state()
+  drain(dir)
+  owner(dir, 500)
+  assert.match(
+    hook(dir, { ...AGENT, prompt: 'Role: implementer\nDo it.\n' }, { session_id: 'S2' }).reason,
+    /#500 is owned/,
+  )
+})
+test('drain rule 4: the dispatch is permitted after the agent returned', () => {
+  const dir = state()
+  drain(dir)
+  owner(dir, 500)
+  appendEvent(dir, { ev: 'returned', issue: 500, agent: 'ag1', by: 'test' })
+  assert.equal(hook(dir, AGENT, { session_id: 'S2' }).decision, 'allow')
+})
+test('drain rule 4: a land run of the drain process owns its issue', () => {
+  const dir = state()
+  const proc = drain(dir)
+  addProc(proc, 200, 'node', 100, 7, ['node', '/w/land.mjs', '55', '--issue', '500'])
+  const result = hook(dir, AGENT, { session_id: 'S2' })
+  assert.match(result.reason, /#500 is owned by the outgoing lead \(land run\)\./)
+  addProc(proc, 300, 'claude', 1, 9000)
+  addProc(proc, 301, 'node', 300, 8, ['node', '/w/land.mjs', '56', '--issue', '501'])
+  assert.equal(hook(dir, issueBrief(501), { session_id: 'S2' }).decision, 'allow')
+})
+test('drain rule 1: a dead drain, a done drain, and no drain give no rule', () => {
+  const dir = state()
+  drain(dir, { alive: false })
+  owner(dir, 500)
+  assert.equal(hook(dir, AGENT, { session_id: 'S1' }).decision, 'allow')
+  assert.equal(hook(dir, AGENT, { session_id: 'S2' }).decision, 'allow')
+  const idle = state()
+  drain(idle)
+  const old = new Date(Date.now() - 30 * 60_000)
+  utimesSync(join(DRAIN_PROJECTS, '-workspace-opus', 'S1.jsonl'), old, old)
+  assert.equal(hook(idle, AGENT, { session_id: 'S1' }).decision, 'allow')
+  assert.equal(hook(state(), AGENT, { session_id: 'S1' }).decision, 'allow')
+})
+test('drain rule 2: the main thread of a session of drain-done with a live process starts no agent', () => {
+  const dir = state()
+  drain(dir)
+  mkdirSync(join(dir, 'control/drain-done'), { recursive: true })
+  renameSync(join(dir, 'control/drain.json'), join(dir, 'control/drain-done/2026-12-12T10:00:00Z.json'))
+  const result = hook(dir, AGENT, { session_id: 'S1' })
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /drain: this session \(S1\) is the outgoing lead/)
+  assert.equal(hook(dir, AGENT, { session_id: 'S1', agent_id: 'asub1' }).decision, 'allow')
+  assert.equal(hook(dir, AGENT, { session_id: 'S2' }).decision, 'allow')
+})
+test('drain rule 2: a session of drain-done whose process is gone starts agents as with no drain', () => {
+  const dir = state()
+  rmSync(join(drain(dir), '100'), { recursive: true })
+  mkdirSync(join(dir, 'control/drain-done'), { recursive: true })
+  renameSync(join(dir, 'control/drain.json'), join(dir, 'control/drain-done/2026-12-12T10:00:00Z.json'))
+  assert.equal(hook(dir, AGENT, { session_id: 'S1' }).decision, 'allow')
+})
+test('a bad drain file applies no rule and goes to hook-errors.log', () => {
+  const dir = state()
+  drain(dir, { raw: '{nope' })
+  owner(dir, 500)
+  assert.equal(hook(dir, AGENT, { session_id: 'S1' }).decision, 'allow')
+  assert.equal(hook(dir, AGENT, { session_id: 'S2' }).decision, 'allow')
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: .*JSON/)
+})
+// --- the caps count the agents of the outgoing lead (D6) ---
+const holders = []
+/** A state folder with the dispatch check on, caps `caps`, a fresh resource log, and a running logger holder. */
+const capped = (caps) => {
+  const dir = state()
+  writeFileSync(
+    join(dir, 'control/limits.json'),
+    JSON.stringify({ caps: { total: 9, ...caps }, stops: { minFreeGb: 0 }, gates: { hookCheck: true } }),
+  )
+  writeFileSync(
+    join(dir, 'resources.csv'),
+    `time,anon_mb,mem_max_mb,mem_psi_some60\n${new Date().toISOString()},100,1000,0\n`,
+  )
+  writeFileSync(join(dir, 'lead.md'), 'Updated: 2026-12-09T00:00Z\n\n| Agent | Work |\n| --- | --- |\n')
+  mkdirSync(join(dir, 'holder'))
+  const script = join(dir, 'holder/resource-log.mjs')
+  writeFileSync(script, 'setTimeout(() => {}, 60_000)\n')
+  holders.push(spawn(process.execPath, [script], { env: { ...process.env, WISHEM_STATE_DIR: dir }, stdio: 'ignore' }))
+  return dir
+}
+/** A fake `gh` that gives the labels `labels` for each issue. Returns the environment for the hook. */
+const labelled = (dir, labels) => {
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho '{"labels":${JSON.stringify(labels)},"milestone":45}'\n`)
+  chmodSync(join(bin, 'gh'), 0o755)
+  return { PATH: `${bin}${delimiter}${process.env.PATH}`, WISHEM_NO_GITHUB: '', WISHEM_LOGGER_SCRIPT: '/nonexistent' }
+}
+const checked = (dir, call, extra, env) => {
+  const result = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra }), env)
+  const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
+  return {
+    decision: output.permissionDecision,
+    reason: output.permissionDecisionReason,
+    context: output.additionalContext,
+  }
+}
+const withCheck = (check, n = 500) => ({
+  ...issueBrief(n),
+  prompt: `Role: implementer\nIssue: #${n}\nCheck: ${check}\nDo it.\n`,
+})
+const FABLE = (check) => ({
+  subagent_type: 'fable-slot',
+  model: 'fable',
+  description: '#700 task',
+  prompt: `Role: fable-slot\nIssue: #700\nCheck: ${check}\nDo it.\n`,
+})
+const LINE = /drain: added the agents of the outgoing lead: implementers \+(\d+), fable \+(\d+), total \+(\d+)/
+
+test('a cap with agents of two sessions: 2 implementers of the outgoing lead and --implementers 2 refuse at cap 4', () => {
+  const dir = capped({ implementers: 4 })
+  drain(dir)
+  owner(dir, 600)
+  owner(dir, 601, { agent: 'ag2' })
+  const env = labelled(dir, [])
+  const result = checked(dir, withCheck('--implementers 2 --total 2 --stability'), { session_id: 'S2' }, env)
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: implementers 4 \(cap 4\)$/)
+  const fewer = checked(dir, withCheck('--implementers 1 --total 1 --stability'), { session_id: 'S2' }, env)
+  assert.equal(fewer.decision, 'allow')
+  assert.match(fewer.context, LINE)
+  assert.deepEqual(LINE.exec(fewer.context).slice(1), ['2', '0', '2'])
+})
+test('the total of the outgoing lead is added to --total', () => {
+  const dir = capped({ implementers: 8 })
+  drain(dir)
+  owner(dir, 600)
+  owner(dir, 601, { agent: 'ag2', slot: 'fable', role: 'fable-slot' })
+  const env = labelled(dir, [])
+  const result = checked(dir, withCheck('--implementers 0 --total 7 --stability'), { session_id: 'S2' }, env)
+  assert.match(result.reason, /DISPATCH no: total 9 \(cap 9\)$/)
+  const ok = checked(dir, withCheck('--implementers 0 --total 6 --stability'), { session_id: 'S2' }, env)
+  assert.deepEqual(LINE.exec(ok.context).slice(1), ['1', '1', '2'])
+})
+test('a Fable agent of the outgoing lead is added to --fable-running', () => {
+  const dir = capped({ fableSlots: 2 })
+  drain(dir)
+  owner(dir, 601, { agent: 'ag2', slot: 'fable', role: 'fable-slot' })
+  const env = labelled(dir, ['agent:fable'])
+  const result = checked(dir, FABLE('--total 0 --fable-running 1 --stability'), { session_id: 'S2' }, env)
+  assert.match(result.reason, /DISPATCH no: fable slots 2 \(cap 2\)$/)
+  const ok = checked(dir, FABLE('--total 0 --fable-running 0 --stability'), { session_id: 'S2' }, env)
+  assert.equal(ok.decision, 'allow')
+})
+test('a count that the line does not give is not added', () => {
+  const dir = capped({ implementers: 4 })
+  drain(dir)
+  owner(dir, 600)
+  const env = labelled(dir, [])
+  const result = checked(dir, withCheck('--delegation --total 8'), { session_id: 'S2' }, env)
+  assert.match(result.reason, /DISPATCH no: total 9 \(cap 9\)$/)
+})
+test('the drain session (a subagent), no drain, and a dead drain add no count', () => {
+  const dir = capped({ implementers: 4 })
+  drain(dir)
+  owner(dir, 600)
+  owner(dir, 601, { agent: 'ag2' })
+  const env = labelled(dir, [])
+  const line = withCheck('--implementers 2 --total 2 --stability')
+  const same = checked(dir, line, { session_id: 'S1', agent_id: 'asub1' }, env)
+  assert.equal(same.decision, 'allow')
+  assert.doesNotMatch(same.context, /drain: added/)
+  const none = capped({ implementers: 4 })
+  owner(none, 600)
+  owner(none, 601, { agent: 'ag2' })
+  const noDrain = checked(none, line, { session_id: 'S2' }, labelled(none, []))
+  assert.equal(noDrain.decision, 'allow')
+  assert.doesNotMatch(noDrain.context, /drain: added/)
+  const dead = capped({ implementers: 4 })
+  drain(dead, { alive: false })
+  owner(dead, 600)
+  owner(dead, 601, { agent: 'ag2' })
+  const gone = checked(dead, line, { session_id: 'S2' }, labelled(dead, []))
+  assert.equal(gone.decision, 'allow')
+  assert.doesNotMatch(gone.context, /drain: added/)
+})
+test('the holders of the logger end', () => holders.forEach((child) => child.kill('SIGKILL')))
+test('cleanup of the drain fixtures', () => rmSync(PROCS, { recursive: true, force: true }))

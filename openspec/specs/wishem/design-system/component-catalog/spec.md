@@ -1131,7 +1131,7 @@ The style guide SHALL show the run bar with the line of a fault of a write throu
 
 ### Requirement: The field row of an asset field
 
-The field row of an `asset` field SHALL use the select of the field row of a `component` field, with one option for each asset that it gets and no group label. The states SHALL be those of a select of the field row.
+The field row of an `asset` field SHALL use the select of the field row of a `component` field, with one option for each asset that it gets and no group label. The states SHALL be those of a select of the field row. The closed select SHALL show the label, cut with an ellipsis, and then the short ID as a mono label in `fg-muted`. The short ID SHALL be cut in no select of 128 pixels or more. A disabled select SHALL show the label in `fg-muted`.
 
 #### Scenario: An asset
 
@@ -1147,6 +1147,11 @@ The field row of an `asset` field SHALL use the select of the field row of a `co
 
 - **WHEN** the change function gives a refusal
 - **THEN** the line below the select shows `The value is not saved.` and the reason in `danger-text`, in an element with the role `alert`
+
+#### Scenario: A long label in the style guide
+
+- **WHEN** the style guide shows the specimen "Field row, asset, long name" in a box of 384 pixels (a select of about 278 pixels), in light mode and in dark mode
+- **THEN** the closed select shows the start of the label `Portrait of the old king of the northern ring` (cut with an ellipsis), and the short ID `a_5f0e1d2c` as a mono label inside the select, the native arrow of the select stays visible, and the axe check of the section finds no violation
 
 ### Requirement: The asset list
 
@@ -1183,7 +1188,7 @@ The default thumbnail (size `small`) SHALL be a square of 48 pixels on `ground` 
 
 ### Requirement: The import controls
 
-The button `Import PNG` SHALL be the maker variant, as an action of the designer. Each result SHALL show the name of the file and its state: waiting and importing in `fg-muted`, imported in `success-text`, and a failure in `danger-text`. The list of results SHALL be in an element with the role `status`. The button `Clear results` SHALL be a quiet button. The overlay SHALL cover the viewport, SHALL NOT take pointer events, and SHALL show its text on `surface` with a dashed border in `maker`.
+The button `Import images` SHALL be the maker variant, as an action of the designer. Each result SHALL show the name of the file and its state: waiting and importing in `fg-muted`, imported in `success-text`, and a failure in `danger-text`. The list of results SHALL be in an element with the role `status`. The button `Clear results` SHALL be a quiet button. The overlay SHALL cover the viewport, SHALL NOT take pointer events, and SHALL show its text on `surface` with a dashed border in `maker`.
 
 #### Scenario: The overlay in forced states
 
@@ -1610,7 +1615,7 @@ The button of the long asset list SHALL be a native button with `aria-expanded` 
 #### Scenario: The Tab order of the section
 
 - **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets, no selected asset, and no import result
-- **THEN** the focus goes to `Import PNG`, then to the button of the long list, then to the first shown option, and then out of the section
+- **THEN** the focus goes to `Import images`, then to the button of the long list, then to the first shown option, and then out of the section
 
 ### Requirement: The task status
 
@@ -2145,6 +2150,15 @@ A key event in the open menu, except Tab, SHALL NOT reach a key handler of an el
 - **WHEN** the target is in a list with a key handler for Tab, the menu is open, and a person presses Tab
 - **THEN** the key handler of the list receives the Tab key
 
+### Requirement: The style guide shows the rows of the views
+
+The group `problems` of the style guide SHALL have the specimen "Problems, views": a `warning` of a refused view file, an `error` of a view file with a line and a column and no thing, and an `error` with the thing `View Count · Counter`. The screenshot tests of the group `problems` SHALL cover it in light mode and in dark mode, with an axe check with no violation.
+
+#### Scenario: The rows of the views
+
+- **WHEN** a person opens the components section
+- **THEN** the group `problems` shows the specimen "Problems, views" in light mode and in dark mode
+
 ### Requirement: The undo bar
 
 The undo bar SHALL be a section with the label `Changes`, a bottom border, the neutral button `Undo last change`, and a line in `fg-muted`. With items, the line SHALL be `Last change: <items joined with ", ">.` and the button SHALL be enabled. With no items, the line SHALL be `No change to undo.` and the button SHALL be disabled. It SHALL take all its content as props.
@@ -2162,3 +2176,114 @@ With a reason to disable, the line SHALL be the reason and the button SHALL be d
 
 - **WHEN** the undo bar gets five items in a narrow page
 - **THEN** the line wraps below the button and nothing scrolls sideways
+
+### Requirement: The style guide shows the edit controls of a component type
+
+The components section SHALL show the edit controls of the component type panel and the section `Component types` of the product panel in each state, in light mode and in dark mode. They SHALL use the catalog components `Button`, `Callout`, `Field`, `TextInput`, and `Select`, no raw colour, and no new token.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** the group `type-panel` also shows "Component type panel, fields", "Component type panel, add field", "Component type panel, add bytes field", "Component type panel, add asset field", "Component type panel, add field error", "Component type panel, rename field", "Component type panel, remove field check", "Component type panel, rename type", "Component type panel, remove type check", "Component type panel, remove type refused", "Component type panel, saving", and "Component type panel, edit disabled", and the group `product` also shows "Component types", "Component types, new type form", "Component types, label error", "Component types, creating", and "Component types, disabled"
+
+#### Scenario: The screenshot and the axe check
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** the screenshots of the groups `type-panel` and `product` in both themes match the baselines, and the axe check of the section finds no violation
+
+### Requirement: The roles of the edit controls
+
+`Add field`, `Add`, `Create`, `New component type`, and `Save` SHALL use the maker role. `Remove` of a check SHALL use the danger variant. A check SHALL be a warning `Callout`, and a refused removal of a type a danger `Callout`.
+
+#### Scenario: The roles
+
+- **WHEN** a person looks at the specimens
+- **THEN** `Add field` uses the maker role, `Remove` of the check "Component type panel, remove field check" uses the danger variant, and "Component type panel, remove type refused" is a danger callout
+
+### Requirement: The pixel view
+
+The pixel view SHALL show the label `Pixel view`, the size text, and the column and row numbers as mono labels in `fg-muted`. The grid SHALL be on `ground` with a border in `line`, and the lines between the pixels SHALL be in `control-border`. The image SHALL be decorative for a screen reader, and the browser SHALL NOT start a drag of it.
+
+#### Scenario: The grid of a 2 by 2 image
+
+- **WHEN** the pixel view gets an image of 2 by 2 pixels and a grid area of 400 pixels
+- **THEN** it shows a grid of 64 by 64 pixels with no smoothing, one line between the columns and one between the rows in `control-border`, and the numbers `0` and `1` above and at the start
+
+#### Scenario: The name for a screen reader
+
+- **WHEN** a screen reader reads the pixel view of an image of 48 by 48 pixels
+- **THEN** it reads `Pixel view` and `48 × 48 px`, and it reads no text for the image
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the pixel view of an image of 48 by 48 pixels is shown in a viewport 390 pixels wide
+- **THEN** the grid and its numbers are in the width of the viewport, and no part needs a horizontal scroll
+
+### Requirement: The states of the pixel view look
+
+The states of the pixel view SHALL be loading, shown, no image, not shown, size unknown, and too large. Loading SHALL show the grid box at its size with no visible image. Each other state with no grid SHALL show its text as UI text in `fg-muted`, below the label row.
+
+#### Scenario: The text of a state
+
+- **WHEN** the pixel view gets no hash
+- **THEN** it shows the label row `Pixel view` and the UI text `no image` in `fg-muted`, and no grid box
+
+### Requirement: The style guide shows the pixel view
+
+The components section SHALL show, in light mode and in dark mode, the specimens "Pixel view" (48 by 48 pixels), "Pixel view, two pixels", "Pixel view, large image", "Pixel view, no image", "Pixel view, not shown", "Pixel view, size unknown", and "Pixel view, narrow" (a column of at most 358 pixels), with images of `data:` URLs. The screenshot and accessibility tests of the section SHALL cover them, at the full width and at 390 pixels.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** it shows each specimen, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+
+#### Scenario: The numbers of the 48 by 48 specimen
+
+- **WHEN** a person looks at "Pixel view, narrow"
+- **THEN** the first column number is `0`, the last column number is `47`, and the specimen needs no horizontal scroll
+
+### Requirement: The tabs fill their container
+
+With the fill mode, the tabs component SHALL take the height of its container. The tab list SHALL keep its height, and the panel of the selected tab SHALL take the rest of the height and SHALL scroll by itself in both directions. Each panel SHALL stay mounted, as with kept panels.
+
+#### Scenario: A tall panel
+
+- **WHEN** the specimen "Tabs, fill" is 320 pixels high, and its selected panel is 900 pixels high
+- **THEN** the tab list shows at the top, the panel scrolls, and the specimen stays 320 pixels high
+
+### Requirement: The menu More of the tabs
+
+With a label for the menu, the tabs that do not fit in the width of the tab list SHALL go into a menu button with that label at the end of the tab list, from the last tab back. A tab that the caller marks to keep, and the selected tab, SHALL stay in the tab list. The menu SHALL list the other tabs in their order, with the look of the menu (see "The menu"). A choice SHALL select that tab, put it in the tab list, and move the focus to it. When every tab fits, the button SHALL NOT show.
+
+#### Scenario: The states of More
+
+- **WHEN** a person opens the components section
+- **THEN** it shows, in light mode and in dark mode, the specimens "Tabs, more", "Tabs, more open", and "Tabs, more with the selected tab from the menu"
+
+#### Scenario: A choice in the menu
+
+- **WHEN** the specimen "Tabs, more" has the tabs `Game`, `One` to `Six`, and `Settings` (kept) in 360 pixels, and a person clicks `More` and then `Six`
+- **THEN** `Six` is selected and is in the tab list, `Settings` stays in the tab list, and the menu lists the tabs that do not fit
+
+### Requirement: The look of the button More
+
+The button of the menu More SHALL have the look of a tab that is not selected (`text-ui` in `fg-muted`, in `fg` under the pointer), a down arrow after its label, the focus ring of a button, and `aria-haspopup` `menu` with `aria-expanded`.
+
+#### Scenario: The button for a screen reader
+
+- **WHEN** a screen reader reads the button of the specimen "Tabs, more" with the menu closed
+- **THEN** it reads the name `More`, the role `button`, a popup of the type `menu`, and `aria-expanded` false
+
+### Requirement: The menu More with a keyboard and a screen reader
+
+The button of the menu SHALL be in the focus order after the selected tab. Enter, Space, and ArrowDown SHALL open the menu with the highlight on its first item. ArrowDown and ArrowUp SHALL move the highlight, Enter SHALL choose, and Escape SHALL close the menu and give the focus back to the button. Left, Right, Home, and End in the tab list SHALL move only among the tabs in the tab list.
+
+#### Scenario: Escape
+
+- **WHEN** the menu of the specimen "Tabs, more" is open, and a person presses Escape
+- **THEN** the menu closes, the focus is on the button, and the selected tab does not change
+
+#### Scenario: Axe
+
+- **WHEN** the axe check runs on the components section with the specimens of the menu More
+- **THEN** it finds no violation

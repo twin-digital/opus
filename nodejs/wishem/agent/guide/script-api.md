@@ -9,7 +9,7 @@ A script is two files in the folder of the scripts of the product:
 - `<Name>.ts`: the code file. Its default export is an object of handlers.
 - `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
 
-A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. Use `writeScript` to write a script: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeView` does the same for a view. Read the script with `readScript` before you write it, and keep each hand edit that the wish does not change. Use `query` to see which component types have a script.
+A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. Use `writeScript` to write a script: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeView` does the same for a view. Use `editScript` for a small change of a script of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeScript` for a new script or a large change. `editView` does the same for a view. Read the script with `readScript` before you write it, and keep each hand edit that the wish does not change. Use `query` to see which component types have a script.
 
 Each target can have a scripts folder. See the topic `workbench-and-product`.
 
@@ -177,6 +177,8 @@ export default script
 ## A write through a reference
 
 A `component` field of a component names a target component. A requirement of the field gives names, for example `image`. A handler reads and writes the target by the names of the requirement. It never uses the IDs of the fields of the target.
+
+A name of the requirement is a prop name. For a target field with the label `Tile size`, the requirement item is `{ name: 'tileSize', type: 'number' }`, and the handler reads `ref('room')?.tileSize`. The target of a reference needs no script and no sidecar: `ref` and `through` use only the requirement of the field.
 
 - `ref('target')` gives the props of the target, for example `{ image }`. It gives `undefined` when the field has no value or the reference is not valid. It reads the model after the writes of the handlers before it. `ref` with a prop that is not a `component` field is a fault.
 - The key `through` of the result writes into the target. It holds one object for each `component` prop, with one value for each name of the requirement. A value of `undefined` clears the field of the target. A handler can write only into the target of its own `component` props, and never into a different component. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`

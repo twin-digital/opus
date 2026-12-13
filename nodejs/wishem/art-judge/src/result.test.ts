@@ -13,12 +13,20 @@ const h: HResult = {
   h: 91.4,
 }
 
-const build = () =>
+const PIN = {
+  trial: 'asset-trial-1',
+  tag: 'wishem/trial/asset-trial-1',
+  commit: 'a'.repeat(40),
+  sha256: 'b'.repeat(64),
+}
+
+const build = (pin?: typeof PIN | null) =>
   buildResult({
     judgeVersion: 'h1-aaaaaaaaaaaa',
     input: { set: ['a.png'], manifest: 'asset-slots.json', brief: 'brief.json', sha256: { 'a.png': 'x' } },
     ignored: ['extra.png'],
     h,
+    ...(pin === undefined ? {} : { pin }),
   })
 
 let folder = ''
@@ -31,8 +39,24 @@ afterEach(async () => {
 
 describe('buildResult', () => {
   it('has the keys in the fixed order', () => {
-    expect(Object.keys(build())).toEqual(['judgeVersion', 'input', 'ignored', 'slots', 'set', 'floors', 'totals', 's'])
+    expect(Object.keys(build())).toEqual([
+      'judgeVersion',
+      'input',
+      'pin',
+      'ignored',
+      'slots',
+      'set',
+      'floors',
+      'totals',
+      's',
+    ])
     expect(Object.keys(build().input)).toEqual(['set', 'manifest', 'brief', 'sha256'])
+  })
+
+  it('has pin null with no pin, and the pin when it is given', () => {
+    expect(build().pin).toBeNull()
+    expect(build(PIN).pin).toEqual(PIN)
+    expect(Object.keys(build(PIN))[2]).toBe('pin')
   })
 
   it('has the Part H total and no Part S', () => {

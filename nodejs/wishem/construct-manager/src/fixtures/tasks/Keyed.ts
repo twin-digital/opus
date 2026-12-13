@@ -85,6 +85,15 @@ export default {
     }, 10)
     return new Promise((resolve) => setTimeout(() => resolve({}), 100))
   },
+  // Objects with a string that crosses the cut of 10000 characters of `util.inspect`.
+  'inspect-long': (_props: Props, context: TaskContext) => {
+    console.log({ a: 'x'.repeat(9995) + secretOf(context) })
+    return {}
+  },
+  'inspect-error': (_props: Props, context: TaskContext) => {
+    console.error(Object.assign(new Error('inspect'), { detail: 'x'.repeat(9995) + secretOf(context) }))
+    return {}
+  },
   put: async (_props: Props, context: TaskContext) => {
     try {
       await context.bytes.put(new TextEncoder().encode(secretOf(context)), 'text/plain')

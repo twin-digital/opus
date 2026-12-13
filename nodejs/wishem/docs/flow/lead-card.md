@@ -25,6 +25,7 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 3. Run `dispatch-check.mjs --role <role> --model <model>` with the counts of the agents that run before the new agent, and with `--row`. The script prints its usage.
 4. Start the agent only after `DISPATCH yes`. Give the model of the role on the Agent call.
 
+- To know if an agent, a gate run, or a UI run can start now, run `node nodejs/wishem/docs/flow-scripts/capacity.mjs` and read its lines `AGENT START`, `GATE START`, and `UI START`. Do not read the resource log, the load average, or a column by hand.
 - Do not start an agent that the lead sheet shows as running, and that `ListAgents` shows as running. Wait for its notification.
 - The agents of an earlier session are not running, and no notification comes. At a new start or a resume, check each running row with `ListAgents`. Read its worktree and report file, then restart it or do the next step, and update the row.
 - Do not send a message to a subagent that stopped. Start a new subagent, and give it the report file of the first one.
@@ -47,8 +48,11 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 
 ## The merge
 
+- Run each flow script from `<state>/flow-main/nodejs/wishem/docs/flow-scripts/` only. The line `FLOW SCRIPTS` of the resume block gives the real path. Do not run a script from another copy. Only `land.mjs` and `after-merge.mjs` refuse to run from a copy that differs from `origin/main`.
+- After `NOT run: copy of the flow scripts`, run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs`, and then the same command again.
 - Run `land.mjs <number> ...` one time, in the background, for each pull request. It prints one line. Read the log only after exit code 1. Do no step after the merge by hand unless the line names it as failed.
 - Start no second watcher. After a merge, run one `ci-log.mjs --run <id> --wait` in the background for the run of `main`.
+- After a push, or after a rerun that you started, run `ci-watch.mjs <pull request number>` one time, in the background. It waits until the checks of the head end. Do not start it while `land.mjs` runs for that pull request. Start `land.mjs` for it only after `ci-watch.mjs` exits. It prints at most one wait line, and its last line is the result: the exit wakes you. It reruns a failed job one time when each failed test is in [`ci-flakes.md`](ci-flakes.md). Read the failed jobs only after exit code 1.
 - A CI flake gets a rerun, not an empty commit. Rerun a run of `main` one time, and only when its `head_sha` is the head of `origin/main`.
 - Push with `ship.mjs`. Commit and push with `--no-verify`. Each agent session must have `HUSKY=0` in its environment (the `env` of `lead-settings.json` and `concierge-settings.json`), so that no hook starts.
 
@@ -58,6 +62,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 - **The board.** Create an issue for each task, and add it to the project at once. Set `Blocked` with a comment that links the cause. `board-sync.mjs` (run at each hourly heartbeat) sets the status; `land.mjs` and the dispatch make no board write.
 - **The ledger.** Commit `ledger.md` in the folder of the change after each task and before each push.
 - **A rule of the owner.** The concierge posts the note of a rule. Add no second note.
+- **A fault of your own.** Add each fault of your own that you find at once: `node nodejs/wishem/docs/flow-scripts/lead-fault.mjs add --source lead --kind <brief|ruling|dispatch|forbidden|other> --quote "<at most 200 characters>" [--note "<text>"]`. The retrospective reviews the pool.
 - **A note on #521**, of one or two lines, at once after each of these 7 events:
   1. A pull request needs more than two rounds of corrections.
   2. A review finds a fault that an earlier step could find.
@@ -104,7 +109,8 @@ Tell the owner one time, by the channel that the control block gives. After each
 ## The mail
 
 - Read the mail when a hook prints a `MAIL` line. Apply it. Then ack it.
-- Do a due item when a hook prints a `DUE` line. Then record it as done.
+- Do a due item when a hook prints a `DUE` line. First run `due.mjs start <id>`. Then record it as done. The `Stop` hook blocks a stop while an item is late by more than its interval and has no start record.
+- A `request` mail from `sweep` names a bug of a failed UI sweep. Bug first, fixer next: the next dispatch is a fixer of that bug, in a new worktree off `origin/main`, with one UI run in its brief, before each other dispatch. See `autonomous-flow.md` > "The UI sweep".
 - Write in the folders of the control and of the mail only with the scripts.
 
 ## The index
@@ -121,6 +127,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - A review returns findings: `flow/briefs-and-reviews.md` > "Fix rounds"
 - A finding is not in the scope of the task: `autonomous-flow.md` > "The scope of a task"
 - You create a follow-up issue: `flow/briefs-and-reviews.md` > "Follow-up issues"
+- A sweep bug arrives, or the due item `ui-sweep` is due: `autonomous-flow.md` > "The UI sweep"
 - You start a sublead: `flow/sublead.md` > "The split of the work"
 - A sublead ends: `flow/sublead.md` > "When the sublead ends"
 - `dispatch-check.mjs` answers `DISPATCH no`, or you start a Fable slot: `autonomous-flow.md` > "Limits on agents"
@@ -135,7 +142,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - You send a notice: `flow/discovery-and-notices.md` > "When to send a notice"
 - The credentials stall: `flow/discovery-and-notices.md` > "A stall of the credentials"
 - The work stops: `autonomous-flow.md` > "When to stop"
-- You change the number of slots, or the memory stays high: `flow/limits.md` > "The steps for the limit of subagents"
+- You change the number of slots, or the memory stays high (run `capacity.mjs` first): `flow/limits.md` > "The steps for the limit of subagents"
 - You plan which model a role uses, or choose between features and tech debt: `autonomous-flow.md` > "The token budget"
 - You run a token tool, or `usage-report.mjs status` ends with exit code 3: `flow/tokens.md` > "Tools"
 - You create or choose a break-test: `flow/break-tests.md` > "The order and the start"

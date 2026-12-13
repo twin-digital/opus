@@ -102,7 +102,7 @@ test('the list shows the sample entity, and the inspector shows its fields', asy
 
 test('the assets section is below the list, 288 pixels wide, and shows the zero state', async ({ page }) => {
   const assets = page.getByRole('region', { name: 'Assets', exact: true })
-  await expect(assets).toHaveText('Import PNGAssetsNo assets yet.')
+  await expect(assets).toHaveText('Import imagesAssetsNo assets yet.')
   const list = await page.getByRole('navigation', { name: 'Entities' }).boundingBox()
   const box = await assets.boundingBox()
   expect((await page.getByRole('navigation', { name: 'Entities' }).locator('..').boundingBox())?.width).toBe(288)

@@ -24,7 +24,7 @@ export const PLAYER = { width: 48, height: 48, speed: 8, minX: 16, maxX: 384, st
 export const PLAYER_SHOT = { width: 4, height: 16, speed: 16 }
 export const ENEMY_SHOT = { width: 8, height: 16, speed: 8, chance: 0.015 }
 export const ENEMY = { width: 48, height: 48, spacing: 56 }
-export const BLOCK = { width: 16, height: 16 }
+export const BLOCK = { width: 16, height: 16, hits: 3 }
 export const FORMATION = { startX: 32, startY: 48, step: 4, drop: 16, minX: 8, maxX: 440 }
 
 /**

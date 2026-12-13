@@ -65,6 +65,16 @@
 .e2e-stage-fit-scripts-*/
 .e2e-stage-fit-views-*/
 .e2e-stage-fit-wb-views/
+.e2e-type-edit-model-*/
+.e2e-type-edit-product-*/
+.e2e-type-edit-scripts-*/
+.e2e-type-edit-views-*/
+.e2e-type-edit-wb-views/
+.e2e-tool-tabs-model-*/
+.e2e-tool-tabs-product-*/
+.e2e-tool-tabs-scripts-*/
+.e2e-tool-tabs-views-*/
+.e2e-tool-tabs-wb-views/
 .e2e-input-map-model-*/
 .e2e-input-map-product-*/
 .e2e-input-map-scripts-*/
@@ -112,6 +122,7 @@
 .e2e-task-wish-views-*/
 .e2e-task-wish-wb-views/
 .e2e-names-*/
+.e2e-import-types-*/
 .e2e-names-wb-views/
 .e2e-project-build-*/
 .e2e-project-build-wb-views/
@@ -120,3 +131,10 @@
 .e2e-problems-edit-*/
 .e2e-problems-wb-views/
 .guide-view-*/
+.e2e-view-problems-model/
+.e2e-view-problems-product/
+.e2e-view-problems-scripts/
+.e2e-view-problems-views/
+.e2e-view-problems-wb-views/
+.results/
+.bench-wish/

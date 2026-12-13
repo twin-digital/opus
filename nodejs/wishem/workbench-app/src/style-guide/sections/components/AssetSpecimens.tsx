@@ -1,3 +1,4 @@
+import { PixelView } from '../../../components/PixelView.js'
 import { DropOverlay } from '../../../components/DropOverlay.js'
 import { ImportControls, type ImportControlsProps, type ImportResult } from '../../../components/ImportControls.js'
 import { AssetList } from '../../../components/AssetList.js'
@@ -12,6 +13,9 @@ import { specimenTypes } from './specimen-types.js'
 
 export const RING_HASH = `sha256-${'1'.repeat(64)}`
 export const WIDE_HASH = `sha256-${'2'.repeat(64)}`
+export const SPRITE_HASH = `sha256-${'3'.repeat(64)}`
+const SPRITE_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABM0lEQVR42u2a0Q0CIQyGmcFBHME4homLOI3TOIOProKJT4R48Bf6l0Ig6evd99FQjnIh7LHQuF9OEYkpod3JHAHFz6MYw0WkwFIhM/he8JKI+1nP4/08/4KSDSZ4Cp+GmsQIeFWJFvha2UTgcwkTeGn9RwSaJXrrumTvQAVEEi3wPetLNQsW8FQJRECzVqMS0Pus4dUlJAKs3Z4qIIF/XW8xDQ2J4vuR0okI5OASEVTgLwMKXxKowdckkLXQLdAz+5pZUBdA4dEsbIEtMJvANIvYfRmddiOb/lOiJqByTh31MUdpeVidCah9G234XIDdt6GfiykdAzZ868NdtVUkWSiJDGtstUogIi3PChaLTDsoHerp4I8WnwU4/abG/axbZcPNbWXPvuHyvnjpW/v9U8ZK4wvn1jNEDU7nmAAAAABJRU5ErkJggg=='
 const RING_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP4tNL6v6zfjf8MIALEAQBYxwov8sTjXwAAAABJRU5ErkJggg=='
 const WIDE_PNG =
@@ -21,7 +25,10 @@ const WIDE_PNG =
  * The addresses of the specimens are `data:` URLs, so the style guide requests nothing from a different host.
  */
 export const specimenBytesUrl = (hash: string): string => {
-  const data = hash === WIDE_HASH ? WIDE_PNG : RING_PNG
+  const data =
+    hash === WIDE_HASH ? WIDE_PNG
+    : hash === SPRITE_HASH ? SPRITE_PNG
+    : RING_PNG
   return `data:image/png;base64,${data}`
 }
 
@@ -53,7 +60,20 @@ export const specimenItems: AssetItem[] = [
   { id: 'a_3c9d8e7f-0003', label: 'Wide banner', shortId: 'a_3c9d8e7f', enabled: true, uses: 2, hash: WIDE_HASH },
 ]
 
+const filterItems: AssetItem[] = specimenItems.map((item, index) => ({
+  ...item,
+  terms: [
+    item.label,
+    item.id,
+    ...(index === 0 ? ['ring.png']
+    : index === 2 ? ['wide-banner.png']
+    : []),
+  ],
+}))
+
 const noop = () => undefined
+
+const pngEntry = (width: number, height: number) => ({ mediaType: 'image/png', size: 70, width, height })
 
 /**
  * The import controls of the specimens of the product panel: idle, with the button enabled.
@@ -62,7 +82,12 @@ export const idleImports: ImportControlsProps = { results: [], skipped: 0, onFil
 
 const results: ImportResult[] = [
   { id: 1, name: 'ring.png', state: 'imported' },
-  { id: 2, name: 'notes.txt', state: 'failed', text: 'Only a PNG file can be imported.' },
+  {
+    id: 2,
+    name: 'notes.txt',
+    state: 'failed',
+    text: 'The product imports only image/png, image/jpeg, and image/webp files.',
+  },
   { id: 3, name: 'gold-ring.png', state: 'importing' },
   { id: 4, name: 'next.png', state: 'waiting' },
 ]
@@ -95,7 +120,7 @@ const ForcedOption = ({ id, children }: { id: string | undefined; children: Reac
 }
 
 /**
- * The thumbnail in each state and in the size `large`, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
+ * The thumbnail in each state and in the size `large`, the pixel view in each state, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
  * The loading state is the thumbnail that holds its first state (`held`): an empty square with an image that is not visible.
  */
 export const AssetSpecimens = () => (
@@ -152,6 +177,16 @@ export const AssetSpecimens = () => (
         </ForcedOption>
       </div>
     </Specimen>
+    <Specimen label='Asset list, filter'>
+      <div className='w-72' data-testid='asset-list-filter'>
+        <AssetList items={filterItems} bytesUrl={specimenBytesUrl} initialFilter='ring.png' />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, filter, no match'>
+      <div className='w-72' data-testid='asset-list-filter-none'>
+        <AssetList items={filterItems} bytesUrl={specimenBytesUrl} initialFilter='zzz' />
+      </div>
+    </Specimen>
     <Specimen label='Inspector, an asset'>
       <div data-testid='inspector-asset'>
         <EntityInspector
@@ -184,6 +219,29 @@ export const AssetSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
       />
+    </Specimen>
+    <Specimen label='Pixel view'>
+      <PixelView hash={SPRITE_HASH} bytesUrl={specimenBytesUrl} entry={pngEntry(48, 48)} />
+    </Specimen>
+    <Specimen label='Pixel view, two pixels'>
+      <PixelView hash={RING_HASH} bytesUrl={specimenBytesUrl} entry={pngEntry(2, 2)} />
+    </Specimen>
+    <Specimen label='Pixel view, large image'>
+      <PixelView hash={SPRITE_HASH} bytesUrl={specimenBytesUrl} entry={pngEntry(128, 64)} />
+    </Specimen>
+    <Specimen label='Pixel view, no image'>
+      <PixelView bytesUrl={specimenBytesUrl} />
+    </Specimen>
+    <Specimen label='Pixel view, not shown'>
+      <PixelView hash={SPRITE_HASH} bytesUrl={specimenBytesUrl} entry={pngEntry(48, 48)} initial='not-shown' />
+    </Specimen>
+    <Specimen label='Pixel view, size unknown'>
+      <PixelView hash={SPRITE_HASH} bytesUrl={specimenBytesUrl} />
+    </Specimen>
+    <Specimen label='Pixel view, narrow'>
+      <div className='w-full max-w-[358px]' data-testid='pixel-view-narrow'>
+        <PixelView hash={SPRITE_HASH} bytesUrl={specimenBytesUrl} entry={pngEntry(48, 48)} />
+      </div>
     </Specimen>
     <Specimen label='Asset list, empty'>
       <div className='w-72' data-testid='asset-list-empty'>

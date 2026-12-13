@@ -68,10 +68,24 @@ describe('the system prompt', () => {
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
     expect(prompt).toContain(
-      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, and `readGame` needs the argument `target`.',
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
     expect(line('runPlayTests')).toContain('notRun')
+  })
+
+  it('gives the two project file tools and the rule to read a named file', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('listProjectFiles')).toContain('the files of the project folder')
+    expect(line('listProjectFiles')).toContain('It changes nothing')
+    expect(line('readProjectFile')).toContain('one text file of the project folder')
+    expect(line('readProjectFile')).toContain('It changes nothing')
+    expect(prompt.indexOf('- `listProjectFiles`')).toBeGreaterThan(prompt.indexOf('- `readGame`'))
+    expect(prompt.indexOf('- `readProjectFile`')).toBeLessThan(prompt.indexOf('- `reply`'))
+    expect(prompt).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file.',
+    )
   })
 
   it('names each tool of the tool server in backticks', async () => {
@@ -114,13 +128,24 @@ describe('the system prompt', () => {
     expect(prompt).toMatch(/change after the call of `reply` needs a new call/)
   })
 
+  it('tells the agent to use editScript or editView for a small change, and names them in the rule of wish', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain(
+      'For a small change of a file that the state has, use `editScript` or `editView`: give only the text that changes, with enough text around it to occur one time. Use `writeScript` or `writeView` for a new file or a large change.',
+    )
+    expect(prompt).toContain('An edit also checks the code first, and writes nothing when the check finds a problem.')
+    expect(prompt).toMatch(
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit/,
+    )
+  })
+
   it('gives the rules of a wish from the panel of a component type', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toMatch(/A wish from the panel of a component type is the stored wish of that type/)
     expect(prompt).toMatch(/Call `writeScript` for that script also when the code does not change/)
     expect(prompt).toMatch(/For a type with no script, write a new script/)
     expect(prompt).toMatch(
-      /give the argument `wish` of `writeScript` for each script that you write for a type that has no stored wish of the designer/,
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit for a type that has no stored wish of the designer/,
     )
   })
 

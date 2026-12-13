@@ -66,9 +66,14 @@ When the store does not hold a declared name, the parent SHALL end the task with
 - **WHEN** the file of the store holds `not json fake-key-9b03`, and a task that declares `fake-image` starts
 - **THEN** the entry is `failed` with `The secret store <file> is not correct: the text is not valid JSON.`, and no text holds `fake-key`
 
+#### Scenario: A name of Object.prototype
+
+- **WHEN** a task declares `constructor`, and the reader gives an object that does not hold `constructor` as its own key
+- **THEN** the entry is `failed` with `The secret "constructor" is not in the secret store.`, and no `run` is sent
+
 ### Requirement: A value that is not usable fails the task
 
-When a value that the reader gives is not a well-formed string of at least 8 characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029, the parent SHALL end the task with `The secret "<name>" has no usable value.`, SHALL send no run, and SHALL keep that value out of the guard.
+When a value that the reader gives does not follow the rule of a value of `wishem/host-nodejs/secret-store` (a well-formed string of 8 to 4096 characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029), the parent SHALL end the task with `The secret "<name>" has no usable value.`, SHALL send no run, and SHALL keep that value out of the guard.
 
 #### Scenario: A value that is empty or too short
 
@@ -79,6 +84,11 @@ When a value that the reader gives is not a well-formed string of at least 8 cha
 
 - **WHEN** a reader gives `fake-key`, U+2028, and `5f2c` as one value for `fake-image`, and a task that declares `fake-image` starts
 - **THEN** the entry is `failed` with `The secret "fake-image" has no usable value.`, no `run` is sent, and the guard masks no text of a later task
+
+#### Scenario: A value that is too long
+
+- **WHEN** a reader gives a value of 4097 characters for `fake-image`, and a task that declares `fake-image` starts
+- **THEN** the entry is `failed` with `The secret "fake-image" has no usable value.`, and no `run` is sent
 
 ### Requirement: Only the task process gets a value
 
@@ -148,7 +158,7 @@ The parent SHALL make the text of the error of a task outcome and of each progre
 
 ### Requirement: The guard replaces a value in the output lines of a task process
 
-The parent SHALL replace each value in each line that the task process writes on its standard output or its standard error with `[secret <name>]`, before the line goes to the terminal.
+The parent SHALL replace each value in each line that the task process writes on its standard output or its standard error with `[secret <name>]`, before the line goes to the terminal. The task process SHALL NOT cut a string of the output of `util.inspect` (for example `console.log` of an object, `%o`, or an inspected error), so that no line holds a part of a value when a string crosses the cut of 10000 characters of `util.inspect`.
 
 #### Scenario: A task logs its key
 
@@ -159,6 +169,21 @@ The parent SHALL replace each value in each line that the task process writes on
 
 - **WHEN** an asynchronous error of a task has a message of 492 characters of `x` followed by `fake-key-5f2c`
 - **THEN** no line of the terminal holds `fake-key-5f2c` or a part of it that is before `...`
+
+#### Scenario: A logged object whose string crosses the inspect cut
+
+- **WHEN** a task calls `console.log({ a: 'x'.repeat(9995) + context.secrets['fake-image'] })`
+- **THEN** the terminal shows a line that holds `[secret fake-image]`, and no line holds `fake-` or a different prefix of `fake-key-5f2c` of 2 or more characters after the `x` characters
+
+#### Scenario: An error with a long property
+
+- **WHEN** a task calls `console.error` with an `Error` whose own property `detail` is `'x'.repeat(9995)` followed by the value of `fake-image`
+- **THEN** the terminal shows a line that holds `[secret fake-image]`, and no line holds a prefix of `fake-key-5f2c` of 2 or more characters after the `x` characters
+
+#### Scenario: The task process of a build
+
+- **WHEN** `construct.mjs --tasks` of a build runs a task that calls `console.log({ a: 'x'.repeat(9995) + key })`
+- **THEN** the line on the standard output of the task process holds the whole key, so the parent can replace it
 
 ### Requirement: The guard refuses a put or a get of bytes that holds a value
 

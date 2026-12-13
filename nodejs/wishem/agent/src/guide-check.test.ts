@@ -120,6 +120,20 @@ const FILTERS: readonly (readonly [name: string, fixture: Fixture])[] = [
       'image/*',
     ),
   ],
+  [
+    'Fit',
+    withRequirement(
+      fixtureOf('f', [
+        ['images', 'image-list'],
+        ['width', 'number'],
+        ['height', 'number'],
+        ['outline', 'string'],
+        ['target', 'component'],
+      ]),
+      'images',
+      'image-list',
+    ),
+  ],
 ]
 
 /**
@@ -153,6 +167,7 @@ const generatorFixture = (): Fixture => {
     ['batch', 'number'],
     ['list', 'string'],
     ['images', 'image-list'],
+    ['price', 'number'],
   ])
   const requires: Record<string, unknown> = {
     target: [{ name: 'images', type: 'image-list' }],
@@ -168,6 +183,7 @@ const latestFixture = (shared: readonly (readonly [name: string, type: FieldType
   const base = fixtureOf('f', [
     ['images', 'image-list'],
     ['target', 'component'],
+    ['selected', 'string'],
   ])
   const requires = [
     { name: 'bytes', type: 'bytes', accept: 'image/*' },
@@ -219,8 +235,18 @@ const GUIDES: readonly GuideCase[] = [
     kind: 'view',
     language: 'tsx',
     name: 'Generator',
+    section: 'The view',
     toolkit: true,
     fixtures: [generatorFixture()],
+  },
+  {
+    file: 'generators.md',
+    kind: 'view',
+    language: 'tsx',
+    name: 'Latest',
+    section: 'The view of the select step',
+    toolkit: true,
+    fixtures: [latestFixture()],
   },
   {
     file: 'script-api.md',
@@ -575,6 +601,14 @@ describe('the text of the guide', () => {
     expect(text).toContain('The stage takes only `update/send` and `tasks/stop`.')
   })
 
+  it('view-api tells the agent to keep a choice in a field and to set it with wishem.setField', async () => {
+    const text = await guideText('view-api.md')
+    const part = sectionOf(text, 'The prop wishem')
+    expect(part).toContain('A choice that must stay after a reload goes in a field of the component.')
+    expect(part).toContain('The view reads it from its prop and changes it with `wishem.setField`.')
+    expect(part).toContain('Use view state only for a short display state.')
+  })
+
   it('view-api gives the status of a task in a view', async () => {
     const text = await guideText('view-api.md')
     const words = ['wishem.task', 'wishem.stopTask()', 'wishem.taskOf(component)', 'IDLE_TASK', 'outOfDate']
@@ -604,5 +638,22 @@ describe('the text of the guide', () => {
     expect(prompt).not.toContain('#875')
     expect(prompt).not.toMatch(/No tool writes/i)
     expect(prompt).toContain('Correct each problem of a check')
+  })
+
+  it('names editScript and editView, and the rule of an edit', async () => {
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('`editScript`')
+      expect(text, file).toContain('`editView`')
+    }
+    for (const file of ['script-api.md', 'view-api.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('for a small change')
+      expect(text, file).toContain('for a new')
+    }
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('writes nothing when the check finds a problem')
+    }
   })
 })

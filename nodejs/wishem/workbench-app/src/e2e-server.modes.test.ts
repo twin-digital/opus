@@ -15,6 +15,7 @@ const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
 const ignored = readFileSync(resolve(root, '.gitignore'), 'utf8').split('\n')
 const playwrightConfig = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
+const tasksSupport = readFileSync(resolve(root, 'tests', 'tasks-support.ts'), 'utf8')
 const sliceOf = (from: string, to: string) => {
   const start = source.indexOf(from)
   const end = source.indexOf(to, start)
@@ -108,6 +109,18 @@ describe('e2e-server workbench views folders', () => {
     expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
   })
 
+  it('has a mode for the tool tabs with its folders, its fixture, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withToolTabs')?.name).toBe('tool-tabs')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-tool-tabs-${name}-'))`)
+      expect(ignored).toContain(`.e2e-tool-tabs-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'tool-tabs', 'model'")
+    expect(source).toContain("'fixtures', 'tool-tabs', 'views'), workbenchViewsCopy")
+    expect(playwrightConfig).toContain("server('tool-tabs'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('tool-tabs'),")
+  })
+
   it('has a mode for a list of assets with its folders, and no code of the product', () => {
     expect(modes.find((mode) => mode.flag === 'withAssetList')?.name).toBe('asset-list')
     for (const name of ['model', 'product']) {
@@ -183,13 +196,30 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig.match(/baseURL: e2eUrl\('project-views'\),/g)).toHaveLength(2)
   })
 
+  it('has a mode for the view problems with its four folders, removed at the stop', () => {
+    expect(modes.find((mode) => mode.flag === 'withViewProblems')?.name).toBe('view-problems')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`owned(resolve(root, '.e2e-view-problems-${name}'))`)
+      expect(ignored).toContain(`.e2e-view-problems-${name}/`)
+    }
+    expect(ignored).toContain('.e2e-view-problems-wb-views/')
+    expect(source).toContain(
+      'const withRun = values.run === true || withStageSend || withRefsWrite || withViewProblems',
+    )
+    expect(playwrightConfig).toContain("server('view-problems'),")
+    expect(playwrightConfig).toContain("testMatch: 'view-problems.guide.spec.ts',")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('view-problems'),")
+    expect(playwrightConfig).toContain("'view-problems': ['workbench'],")
+  })
+
   it('has a mode for the tasks with its folder, and no server of the config', () => {
     expect(modes.find((mode) => mode.flag === 'withTasks')?.name).toBe('tasks')
     expect(source).toContain("'tasks-root': { type: 'string' }")
     expect(source).toContain("owned(await mkdtemp(resolve(root, '.e2e-tasks-')))")
     expect(source).toContain("'fixtures', 'tasks-status'")
     expect(ignored).toContain('.e2e-tasks-*/')
-    expect(playwrightConfig).toContain("baseURL: e2eUrl('tasks'),")
+    expect(playwrightConfig).not.toContain("e2eUrl('tasks')")
+    expect(tasksSupport).toContain('await freePorts(1)')
     expect(playwrightConfig).not.toContain("server('tasks')")
   })
 
@@ -200,7 +230,8 @@ describe('e2e-server workbench views folders', () => {
       expect(source).toContain(`mkdtemp(resolve(root, '.e2e-task-wish-${name}-'))`)
       expect(ignored).toContain(`.e2e-task-wish-${name}-*/`)
     }
-    expect(playwrightConfig).toContain("baseURL: e2eUrl('task-wish'),")
+    expect(playwrightConfig).not.toContain("e2eUrl('task-wish')")
+    expect(tasksSupport).toContain('await freePorts(1)')
     expect(playwrightConfig).not.toContain("server('task-wish')")
   })
 

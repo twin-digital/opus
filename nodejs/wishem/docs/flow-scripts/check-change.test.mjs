@@ -16,7 +16,17 @@ import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { spawn, spawnSync } from 'node:child_process'
-import { READERS, changedPackages, discoverPackages, main, withDependents } from './check-change.mjs'
+import {
+  READERS,
+  UI_SPECS_PER_PART,
+  changedPackages,
+  commandFor,
+  discoverPackages,
+  lockScope,
+  main,
+  uiParts,
+  withDependents,
+} from './check-change.mjs'
 
 const HEAD = 'a'.repeat(40)
 const TREE = 'b'.repeat(40)
@@ -45,6 +55,9 @@ const makeWorld = (options = {}) => {
     : {}),
     ...(options.withWorkbench ?
       { w: { name: '@thrashplay/wishem-workbench-app', scripts: { test: 'x', 'test:ui': 'x' } } }
+    : {}),
+    ...(options.withPixiPage ?
+      { p: { name: '@thrashplay/wishem-pixi-page', scripts: { build: 'x', test: 'x', 'test:ui': 'x' } } }
     : {}),
     ...(options.withNoScripts ? { f: { name: '@t/f', scripts: {} } } : {}),
     ...(options.withPixi ?
@@ -104,6 +117,10 @@ const makeWorld = (options = {}) => {
     if (/^rev-parse [0-9a-f]{40}$/.test(key)) return { status: 0, stdout: `${args[1]}\n` }
     if (key.startsWith('merge-base --is-ancestor')) return { status: world.ancestor ? 0 : 1, stdout: '' }
     if (args[0] === 'ls-tree') return { status: 0, stdout: Object.keys(world.baseFiles).join('\n') + '\n' }
+    if (args[0] === 'show' && args[1].endsWith(':pnpm-lock.yaml')) {
+      const text = world.locks?.[args[1].split(':')[0]]
+      return text === undefined ? { status: 1, stdout: '' } : { status: 0, stdout: text }
+    }
     if (args[0] === 'show') return { status: 0, stdout: world.baseFiles[args[1].split(':')[1]] }
     if (args[0] === 'ls-files') {
       if (world.untracked) return { status: 0, stdout: '' }
@@ -190,7 +207,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(code, 0)
   assert.match(
     world.out.find((line) => line.startsWith('CHECK ')),
-    /^CHECK passed: 6 parts/,
+    /^CHECK passed: 7 parts/,
   )
   const { path, json } = lastReceipt(world)
   assert.equal(json.commit, HEAD)
@@ -202,7 +219,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(result.code, 0)
   assert.equal(
     result.text,
-    'RECEIPT valid: 6 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
+    'RECEIPT valid: 7 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
   )
   cleanup(world)
 })
@@ -364,7 +381,7 @@ test('a malformed, missing, or older-format receipt fails closed', () => {
   assert.equal(verify(world, old).code, 1)
   assert.match(verify(world, old).text, /format/)
   const hollow = join(world.receiptsDir, 'hollow.json')
-  writeFileSync(hollow, JSON.stringify({ format: 2, commit: HEAD, tree: TREE, packages: [], parts: [{}] }))
+  writeFileSync(hollow, JSON.stringify({ format: 3, commit: HEAD, tree: TREE, packages: [], parts: [{}] }))
   assert.equal(verify(world, hollow).code, 1)
   assert.match(verify(world, hollow).text, /malformed/)
   cleanup(world)
@@ -580,6 +597,79 @@ test('no changed package gives a short answer and no receipt', async () => {
   cleanup(world)
 })
 
+test('--test-groups gives no test group to a test-like file under fixtures', async () => {
+  const world = makeWorld()
+  mkdirSync(join(world.root, 'tools/one/tests/fixtures/deep'), { recursive: true })
+  writeFileSync(join(world.root, 'tools/one/tests/fixtures/a.test.ts'), '')
+  writeFileSync(join(world.root, 'tools/one/tests/fixtures/deep/b.test.ts'), '')
+  await main(['run', '--packages', '@t/d', '--test-groups', '2'], world.io)
+  const tests = world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
+  const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1)).sort()
+  assert.deepEqual(files, ['src/x.test.ts', 'src/y.test.ts', 'src/z.test.ts'])
+  cleanup(world)
+})
+
+const withManyFiles = (world, count) => {
+  const folder = join(world.root, 'nodejs/g/w/src')
+  for (let at = 0; at < count; at += 1) writeFileSync(join(folder, `f${String(at).padStart(2, '0')}.test.ts`), '')
+}
+const testCalls = (world) =>
+  world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
+
+test('the test of workbench-app runs in 6 groups with no --test-groups, and each file is in one group', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  assert.equal(await main(['run', '--packages', APP], world.io), 0)
+  const tests = testCalls(world)
+  assert.equal(tests.length, 6)
+  const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1))
+  assert.equal(files.length, 23)
+  assert.equal(new Set(files).size, 23)
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'test').map((part) => part.id),
+    Array.from({ length: 6 }, (_, at) => `test:g${at + 1}of6`),
+  )
+  assert.equal(verify(world, path, '--packages', APP).code, 0)
+  cleanup(world)
+})
+
+test('verify rejects one whole test part for workbench-app, and accepts a larger --test-groups', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  await main(['run', '--packages', APP, '--test-groups', '8'], world.io)
+  const eight = lastReceipt(world)
+  assert.equal(verify(world, eight.path, '--packages', APP).code, 0)
+  const whole = { package: APP, kind: 'test', id: 'test', command: testCalls(world)[0].command.slice(0, -3) }
+  const json = { ...eight.json, parts: [...eight.json.parts.filter((part) => part.kind !== 'test'), whole] }
+  json.parts[json.parts.length - 1] = {
+    ...eight.json.parts.find((part) => part.kind === 'test'),
+    ...whole,
+    group: undefined,
+    files: undefined,
+  }
+  writeFileSync(eight.path, JSON.stringify(json))
+  const result = verify(world, eight.path, '--packages', APP)
+  assert.equal(result.code, 1)
+  assert.match(result.text, /test/)
+  cleanup(world)
+})
+
+test('verify rejects a complete group set with fewer than 6 groups for workbench-app', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  withManyFiles(world, 20)
+  await main(['run', '--packages', APP], world.io)
+  const { path, json } = lastReceipt(world)
+  const tests = json.parts.filter((part) => part.kind === 'test').slice(0, 3)
+  const three = tests.map((part, at) => ({ ...part, id: `test:g${at + 1}of3`, group: { index: at + 1, count: 3 } }))
+  json.parts = [...json.parts.filter((part) => part.kind !== 'test'), ...three]
+  writeFileSync(path, JSON.stringify(json))
+  const result = verify(world, path, '--packages', APP)
+  assert.equal(result.code, 1)
+  assert.match(result.text, /missing or not passed/)
+  cleanup(world)
+})
+
 test('a group set that misses a test file now is not valid', async () => {
   const world = makeWorld()
   await main(['run', '--packages', '@t/d', '--test-groups', '2'], world.io)
@@ -642,6 +732,181 @@ test('a file that no package owns needs all packages, with a reason line', async
     assert.ok(reason[0].includes('all packages'))
     cleanup(world)
   }
+})
+
+const MERGE_BASE = 'f'.repeat(40)
+
+/** Builds a lock file text from top-level sections: { key: { entry: [lines] } } or { key: 'text' }. */
+const lockText = (sections) =>
+  [
+    "lockfileVersion: '9.0'",
+    '',
+    ...Object.entries({ importers: {}, packages: {}, snapshots: {}, ...sections }).flatMap(([key, value]) => {
+      if (typeof value === 'string') return [`${key}:`, value, '']
+      return [
+        `${key}:`,
+        '',
+        ...Object.entries(value).flatMap(([entry, body]) =>
+          body === '{}' ? [`  ${entry}: {}`, ''] : [`  ${entry}:`, ...body.map((line) => `    ${line}`), ''],
+        ),
+      ]
+    }),
+  ].join('\n')
+
+const lockWorld = (before, after, options = {}) => {
+  const world = makeWorld({ locks: { [MERGE_BASE]: before, [HEAD]: after }, ...options })
+  return { world, packages: discoverPackages(world.root) }
+}
+const scopeOf = (before, after, options) => {
+  const { world, packages } = lockWorld(before, after, options)
+  const result = lockScope(world.io, packages, MERGE_BASE, HEAD)
+  cleanup(world)
+  return result
+}
+const dep = (name, version) => ['dependencies:', `  ${name}:`, `    specifier: ${version}`, `    version: ${version}`]
+
+test('lockScope: a new importer selects its package only', () => {
+  const before = lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') } })
+  const after = lockText({
+    importers: { 'nodejs/g/a': dep('x', '1.0.0'), 'nodejs/g/b': dep('y', '1.0.0') },
+    packages: { 'y@1.0.0': ['resolution: {integrity: sha512-y}'] },
+    snapshots: { 'y@1.0.0': [] },
+  })
+  const found = scopeOf(before, after)
+  assert.deepEqual(found.names, ['@t/b'])
+  assert.match(found.reason, /^pnpm-lock\.yaml: importers of @t\/b changed$/)
+})
+
+test('lockScope: a changed importer selects its package only', () => {
+  const found = scopeOf(
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0'), 'tools/one': dep('x', '1.0.0') } }),
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0'), 'tools/one': dep('x', '2.0.0') } }),
+  )
+  assert.deepEqual(found.names, ['@t/d'])
+})
+
+test('lockScope: a removed importer of a deleted package selects the dependents at the base', () => {
+  const baseFiles = {
+    'nodejs/g/z/package.json': JSON.stringify({ name: '@t/z' }),
+    'nodejs/g/a/package.json': JSON.stringify({ name: '@t/a', dependencies: { '@t/z': 'workspace:*' } }),
+  }
+  const found = scopeOf(
+    lockText({ importers: { 'nodejs/g/z': dep('x', '1.0.0'), 'nodejs/g/a': dep('x', '1.0.0') } }),
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') } }),
+    { baseFiles },
+  )
+  assert.deepEqual(found.names, ['@t/a', '@t/z'])
+})
+
+test('lockScope: an added or removed entry of packages and snapshots adds nothing', () => {
+  const before = lockText({ packages: { 'old@1.0.0': ['resolution: {}'] }, snapshots: { 'old@1.0.0': [] } })
+  const after = lockText({ packages: { 'new@1.0.0': ['resolution: {}'] }, snapshots: { 'new@1.0.0': [] } })
+  const found = scopeOf(before, after)
+  assert.deepEqual(found.names, [])
+  assert.match(found.reason, /no importer changed/)
+})
+
+test('lockScope: a changed entry of packages or snapshots selects all packages', () => {
+  for (const section of ['packages', 'snapshots']) {
+    const found = scopeOf(
+      lockText({ [section]: { 'x@1.0.0': ['resolution: {integrity: sha512-a}'] } }),
+      lockText({ [section]: { 'x@1.0.0': ['resolution: {integrity: sha512-b}'] } }),
+    )
+    assert.equal(found.all, true)
+    assert.match(found.reason, /entry x@1\.0\.0 of /)
+  }
+})
+
+test('lockScope: an added entry that is written as {} adds nothing and hides no change', () => {
+  const body = ['resolution: {integrity: sha512-a}']
+  const found = scopeOf(
+    lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') }, snapshots: { 'old@1.0.0': body } }),
+    lockText({ importers: { 'nodejs/g/a': dep('x', '2.0.0') }, snapshots: { 'old@1.0.0': body, 'x@1.0.0': '{}' } }),
+  )
+  assert.deepEqual(found.names, ['@t/a'])
+})
+
+test('lockScope: a changed entry with a quoted key names the key without quotes', () => {
+  const found = scopeOf(
+    lockText({ snapshots: { "'@s/x@1.0.0'": ['resolution: {integrity: sha512-a}'] } }),
+    lockText({ snapshots: { "'@s/x@1.0.0'": ['resolution: {integrity: sha512-b}'] } }),
+  )
+  assert.equal(found.all, true)
+  assert.match(found.reason, /entry @s\/x@1\.0\.0 of snapshots changed/)
+})
+
+test('lockScope: a changed catalogs section selects all packages and names catalogs', () => {
+  const found = scopeOf(
+    lockText({ catalogs: '  default:\n    x:\n      version: 1.0.0' }),
+    lockText({ catalogs: '  default:\n    x:\n      version: 1.0.1' }),
+  )
+  assert.equal(found.all, true)
+  assert.match(found.reason, /section catalogs changed/)
+})
+
+test('lockScope: a changed root importer selects all packages', () => {
+  const found = scopeOf(
+    lockText({ importers: { '.': dep('x', '1.0.0') } }),
+    lockText({ importers: { '.': dep('x', '2.0.0') } }),
+  )
+  assert.equal(found.all, true)
+  assert.match(found.reason, /root importer/)
+})
+
+test('lockScope: an importer that is no package selects all packages', () => {
+  const found = scopeOf(lockText({ importers: {} }), lockText({ importers: { 'nodejs/g/nope': dep('x', '1.0.0') } }))
+  assert.equal(found.all, true)
+  assert.match(found.reason, /importer nodejs\/g\/nope is not a package/)
+})
+
+test('lockScope: a lock file that git cannot read selects all packages', () => {
+  const world = makeWorld({ locks: { [HEAD]: lockText({}) } })
+  const found = lockScope(world.io, discoverPackages(world.root), MERGE_BASE, HEAD)
+  assert.equal(found.all, true)
+  assert.match(found.reason, /cannot compare the lock file/)
+  cleanup(world)
+})
+
+test('lockScope: a difference of blank lines only selects nothing', () => {
+  const before = lockText({ importers: { 'nodejs/g/a': dep('x', '1.0.0') } })
+  const after = before.replaceAll('\n\n', '\n\n\n')
+  const found = scopeOf(before, `${after}\n\n`)
+  assert.deepEqual(found.names, [])
+})
+
+const NEW_IMPORTER_LOCKS = {
+  [MERGE_BASE]: lockText({ importers: { 'nodejs/g/b': dep('x', '1.0.0') } }),
+  [HEAD]: lockText({
+    importers: { 'nodejs/g/b': dep('x', '1.0.0'), 'nodejs/g/a': dep('y', '1.0.0') },
+    packages: { 'y@1.0.0': ['resolution: {}'] },
+  }),
+}
+
+test('run with a new importer checks only that package and its dependents, and verify accepts it', async () => {
+  const world = makeWorld({
+    changed: ['nodejs/g/a/package.json', 'pnpm-lock.yaml', 'README.md'],
+    locks: NEW_IMPORTER_LOCKS,
+  })
+  assert.equal(await main(['run'], world.io), 0)
+  assert.ok(ran(world).includes('pnpm exec turbo run build --filter @t/a --filter @t/b --filter @t/c'))
+  assert.match(
+    world.out.find((line) => line.startsWith('CHECK scope:')),
+    /pnpm-lock\.yaml: importers of @t\/a changed/,
+  )
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(json.packages, ['@t/a', '@t/b', '@t/c'])
+  assert.equal(verify(world, path).code, 0)
+  cleanup(world)
+})
+
+test('the lock file reason is shown before 4 documentation reasons', async () => {
+  const docs = ['a', 'b', 'c', 'd'].map((name) => `openspec/changes/x/${name}.md`)
+  const world = makeWorld({ changed: [...docs, 'README.md', 'pnpm-lock.yaml'], locks: NEW_IMPORTER_LOCKS })
+  assert.equal(await main(['run'], world.io), 0)
+  const line = world.out.find((text) => text.startsWith('CHECK scope:'))
+  assert.match(line, /pnpm-lock\.yaml: importers of @t\/a changed/)
+  assert.ok(line.indexOf('pnpm-lock.yaml') < line.indexOf('.md'))
+  cleanup(world)
 })
 
 test('a changeset file needs no check, and verify says not needed with exit 3', async () => {
@@ -794,16 +1059,34 @@ test('the ui part runs with no cache', async () => {
   cleanup(world)
 })
 
-test('build, typecheck, and lint are one group for all packages', async () => {
+test('build and typecheck are one group for all packages, and lint runs 2 packages in each part', async () => {
   const world = makeWorld()
   await main(['run'], world.io)
-  assert.deepEqual(ran(world).slice(0, 3), [
+  assert.deepEqual(ran(world).slice(0, 4), [
     'pnpm exec turbo run build --filter @t/a --filter @t/b --filter @t/c',
     'pnpm exec turbo run typecheck --filter @t/a --filter @t/b --filter @t/c',
-    'pnpm exec turbo run lint --filter @t/a --filter @t/b --filter @t/c',
+    'pnpm exec turbo run lint --filter @t/a --filter @t/b',
+    'pnpm exec turbo run lint --filter @t/c',
   ])
   const { json } = lastReceipt(world)
   assert.deepEqual(json.parts[0].packages, ['@t/a', '@t/b', '@t/c'])
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'lint').map((part) => part.packages),
+    [['@t/a', '@t/b'], ['@t/c']],
+  )
+  cleanup(world)
+})
+
+test('verify refuses a lint part of more than 2 packages', async () => {
+  const world = makeWorld()
+  await main(['run'], world.io)
+  const { path, json } = lastReceipt(world)
+  const [first, second] = json.parts.filter((part) => part.kind === 'lint')
+  first.packages = [...first.packages, ...second.packages]
+  first.command = ['pnpm', 'exec', 'turbo', 'run', 'lint', ...first.packages.flatMap((name) => ['--filter', name])]
+  json.parts = json.parts.filter((part) => part !== second)
+  writeFileSync(path, JSON.stringify(json))
+  assert.equal(verify(world, path).code, 1)
   cleanup(world)
 })
 
@@ -1276,9 +1559,9 @@ test('--ui runs the long test:ui of workbench-app as shards, and verify needs ea
   assert.equal(await main(UI_RUN, world.io), 0)
   const turbo = `pnpm exec turbo run test:ui --filter ${APP} --only --cache=local:,remote:`
   const guide = Array.from(
-    { length: 4 },
+    { length: 8 },
     (_, at) =>
-      `env WISHEM_E2E_SERVERS=none ${turbo} --env-mode=loose -- --project=style-guide --fully-parallel --shard=${at + 1}/4`,
+      `env WISHEM_E2E_SERVERS=none ${turbo} --env-mode=loose -- --project=style-guide --fully-parallel --shard=${at + 1}/8`,
   )
   const rest = Array.from(
     { length: 8 },
@@ -1289,7 +1572,7 @@ test('--ui runs the long test:ui of workbench-app as shards, and verify needs ea
   const ids = json.parts.filter((part) => part.kind === 'ui').map((part) => part.id)
   assert.deepEqual(
     ids,
-    Array.from({ length: 12 }, (_, at) => `ui:g${at + 1}of12`),
+    Array.from({ length: 16 }, (_, at) => `ui:g${at + 1}of16`),
   )
   assert.equal(verify(world, path, '--packages', APP, '--need', 'test,ui').code, 0)
   cleanup(world)
@@ -1303,12 +1586,12 @@ test('a ui shard that is missing or has another command makes the receipt not va
     writeFileSync(path, JSON.stringify({ ...json, parts }))
     return verify(world, path, '--packages', APP, '--need', 'ui')
   }
-  const missing = check(json.parts.filter((part) => part.id !== 'ui:g7of12'))
+  const missing = check(json.parts.filter((part) => part.id !== 'ui:g7of16'))
   assert.equal(missing.code, 1)
   assert.match(missing.text, /part ui missing or not passed/)
   const other = check(
     json.parts.map((part) =>
-      part.id === 'ui:g11of12' ? { ...part, command: [...part.command.slice(0, -1), '--shard=1/8'] } : part,
+      part.id === 'ui:g11of16' ? { ...part, command: [...part.command.slice(0, -1), '--shard=1/8'] } : part,
     ),
   )
   assert.equal(other.code, 1)
@@ -1323,11 +1606,11 @@ test('a ui shard that is missing or has another command makes the receipt not va
 
 test('a ui shard that runs no test fails the part', async () => {
   const none = { status: 0, output: '@t/w:test:ui: Running 0 tests using 1 worker\n@t/w:test:ui:   2 skipped\n' }
-  const world = makeWorld({ withWorkbench: true, script: [0, none] })
+  const world = makeWorld({ withWorkbench: true, script: [0, 0, 0, none] })
   assert.equal(await main(UI_RUN, world.io), 1)
-  assert.match(world.out.join('\n'), /ui:g1of12 \(0 TESTS RAN/)
+  assert.match(world.out.join('\n'), /ui:g1of16 \(0 TESTS RAN/)
   const { path, json } = lastReceipt(world)
-  assert.equal(json.parts.find((part) => part.id === 'ui:g1of12').result, 'zero')
+  assert.equal(json.parts.find((part) => part.id === 'ui:g1of16').result, 'zero')
   assert.equal(verify(world, path, '--packages', APP, '--need', 'ui').code, 1)
   cleanup(world)
 })
@@ -1337,8 +1620,23 @@ test('the tests of a ui shard are counted in the colored output of turbo', async
   const world = makeWorld({ withWorkbench: true, output })
   await main(UI_RUN, world.io)
   const { json } = lastReceipt(world)
-  assert.equal(json.parts.find((part) => part.id === 'ui:g1of12').tests, 8)
+  assert.equal(json.parts.find((part) => part.id === 'ui:g1of16').tests, 8)
   cleanup(world)
+})
+
+test('the tests of a ui shard that runs node --test are counted from its summary', async () => {
+  const lines = (pass, skipped) =>
+    ['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo']
+      .map((key, i) => `@t/w:test:ui: \x1b[34mℹ ${key} ${[pass + skipped, 0, pass, 0, 0, skipped, 0][i]}\x1b[39m\n`)
+      .join('')
+  const world = makeWorld({ withWorkbench: true, output: lines(5, 1) })
+  await main(UI_RUN, world.io)
+  assert.equal(lastReceipt(world).json.parts.find((part) => part.id === 'ui:g1of16').tests, 5)
+  cleanup(world)
+  const none = makeWorld({ withWorkbench: true, output: lines(0, 2) })
+  assert.equal(await main(UI_RUN, none.io), 1)
+  assert.equal(lastReceipt(none).json.parts.find((part) => part.id === 'ui:g1of16').result, 'zero')
+  cleanup(none)
 })
 
 test('verify rejects one unsplit ui part for a package with a split', async () => {
@@ -1525,5 +1823,243 @@ test('after SIGKILL of run, the next run ends the old part before it starts one'
   assert.match(await second.done, /CHECK: ended the part of a stopped run in this worktree/)
   assert.equal(alive(pid), false)
   assert.equal(existsSync(world.overlap), false)
+  cleanup(world)
+})
+
+const PIXI = '@thrashplay/wishem-pixi-page'
+const GUIDE_SPEC = 'tests/style-guide.spec.ts'
+const specNames = (count) =>
+  Array.from({ length: count }, (_, at) => `tests/s${String(at + 1).padStart(2, '0')}.spec.ts`)
+const touch = (world, dir, files) => {
+  for (const file of files) {
+    mkdirSync(dirname(join(world.root, dir, file)), { recursive: true })
+    writeFileSync(join(world.root, dir, file), '')
+  }
+}
+const uiLines = (world) => world.out.filter((line) => line.startsWith('CHECK ui:'))
+const RECONNECT = 'nodejs/g/p/tests/reconnect.spec.ts'
+const pixiWorld = (changed = [RECONNECT], options = {}) => {
+  const world = makeWorld({ withPixiPage: true, changed, ...options })
+  touch(world, 'nodejs/g/p', ['tests/reconnect.spec.ts'])
+  return world
+}
+
+test('UI_SPECS_PER_PART is 7', () => {
+  assert.equal(UI_SPECS_PER_PART, 7)
+})
+
+test('uiParts of all gives the full parts: shards for workbench-app, one part for another package', () => {
+  const shards = uiParts(APP, 'all')
+  assert.deepEqual(
+    shards.map((part) => part.id),
+    Array.from({ length: 16 }, (_, at) => `ui:g${at + 1}of16`),
+  )
+  assert.ok(shards.every((part) => part.kind === 'ui' && part.specs === undefined))
+  assert.equal(shards[0].command.at(-1), '--shard=1/8')
+  const [whole] = uiParts('@t/c', 'all')
+  assert.deepEqual(whole, { id: 'ui', kind: 'ui', command: commandFor('ui', '@t/c') })
+})
+
+test('uiParts of all splits the designer driver into 4 parts, each with its own variable and no shard flag', () => {
+  const parts = uiParts('@thrashplay/wishem-designer-driver', 'all')
+  assert.deepEqual(
+    parts.map((part) => part.id),
+    ['ui:g1of4', 'ui:g2of4', 'ui:g3of4', 'ui:g4of4'],
+  )
+  parts.forEach((part, at) => {
+    assert.deepEqual(part.command.slice(0, 2), ['env', `WISHEM_DRIVER_UI_PART=${at + 1}`])
+    assert.ok(part.command.includes('--env-mode=loose'))
+    assert.ok(!part.command.some((word) => word.startsWith('--shard') || word === '--'))
+  })
+  assert.deepEqual(uiParts('@thrashplay/wishem-designer-driver', ['tests/x.ui.test.ts']).length, 1)
+})
+
+test('uiParts of a list of 9 specs gives parts of 7 and 2 files after --', () => {
+  const list = specNames(9)
+  const parts = uiParts(APP, [...list].reverse())
+  assert.deepEqual(
+    parts.map((part) => part.id),
+    ['ui-specs:g1of2', 'ui-specs:g2of2'],
+  )
+  assert.deepEqual(parts[0].specs, list.slice(0, 7))
+  assert.deepEqual(parts[1].specs, list.slice(7))
+  assert.deepEqual(parts[1].command, [...commandFor('ui', APP), '--', ...list.slice(7)])
+})
+
+test('uiParts of a list with the style guide spec adds the 8 style guide shards', () => {
+  const parts = uiParts(APP, [GUIDE_SPEC, 'tests/a.spec.ts'])
+  assert.equal(parts.length, 9)
+  const guide = parts.filter((part) => part.id.startsWith('ui-guide'))
+  assert.deepEqual(
+    guide.map((part) => part.command.at(-1)),
+    [1, 2, 3, 4, 5, 6, 7, 8].map((at) => `--shard=${at}/8`),
+  )
+  assert.ok(guide.every((part) => part.command.includes('--project=style-guide')))
+  const rest = parts.filter((part) => !part.id.startsWith('ui-guide'))
+  assert.deepEqual(
+    rest.map((part) => part.specs),
+    [['tests/a.spec.ts']],
+  )
+  assert.equal(uiParts(APP, [GUIDE_SPEC]).length, 8)
+})
+
+test('run --ui with the selection none makes no UI part and prints the CHECK ui lines', async () => {
+  const world = pixiWorld(['nodejs/g/p/src/x.test.ts', 'nodejs/g/c/src/x.test.ts'])
+  assert.equal(await main(['run', '--ui'], world.io), 0)
+  assert.equal(world.execCalls.filter((call) => call.command.includes('test:ui')).length, 0)
+  assert.deepEqual(uiLines(world).sort(), ['CHECK ui: @t/c none', `CHECK ui: ${PIXI} none`])
+  const { json } = lastReceipt(world)
+  assert.equal(
+    json.parts.some((part) => part.kind === 'ui'),
+    false,
+  )
+  assert.deepEqual(json.ui, {})
+  cleanup(world)
+})
+
+test('run --ui runs only the selected spec, records it in the receipt, and verify accepts it', async () => {
+  const world = pixiWorld()
+  assert.equal(await main(['run', '--ui'], world.io), 0)
+  assert.deepEqual(uiLines(world), [`CHECK ui: ${PIXI} 1 specs`])
+  const calls = uiCalls(world)
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0].endsWith('-- tests/reconnect.spec.ts'))
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(json.ui, { [PIXI]: ['tests/reconnect.spec.ts'] })
+  assert.equal(json.format, 3)
+  const part = json.parts.find((item) => item.kind === 'ui')
+  assert.equal(part.id, 'ui-specs:g1of1')
+  assert.deepEqual(part.specs, ['tests/reconnect.spec.ts'])
+  const result = verify(world, path, '--need', 'build,typecheck,lint,test,ui')
+  assert.equal(result.code, 0)
+  assert.match(result.text, /RECEIPT valid/)
+  cleanup(world)
+})
+
+test('--ui-all selects all specs of a changed package', async () => {
+  const world = pixiWorld()
+  assert.equal(await main(['run', '--ui', '--ui-all'], world.io), 0)
+  assert.deepEqual(uiLines(world), [`CHECK ui: ${PIXI} all`])
+  assert.equal(uiCalls(world).length, 1)
+  assert.ok(uiCalls(world).every((line) => !line.includes(' -- ')))
+  const { path, json } = lastReceipt(world)
+  assert.deepEqual(json.ui, { [PIXI]: 'all' })
+  assert.equal(verify(world, path, '--need', 'ui').code, 0)
+  cleanup(world)
+})
+
+test('--ui-only plans the build group and the UI parts only', async () => {
+  const world = pixiWorld()
+  assert.equal(await main(['run', '--ui-only'], world.io), 0)
+  const tasks = world.execCalls.map((call) => call.command.join(' '))
+  assert.equal(tasks.length, 2)
+  assert.match(tasks[0], /turbo run build/)
+  assert.match(tasks[1], /test:ui.*-- tests\/reconnect\.spec\.ts$/)
+  cleanup(world)
+})
+
+test('verify needs the UI part of the selection', async () => {
+  const world = pixiWorld()
+  await main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  const result = verify(world, path, '--need', 'ui')
+  assert.equal(result.code, 1)
+  assert.match(result.text, new RegExp(`RECEIPT not valid.*${PIXI}: part ui missing or not passed`))
+  cleanup(world)
+})
+
+test('verify needs no UI part for the selection none', async () => {
+  const world = pixiWorld(['nodejs/g/p/src/x.test.ts'])
+  await main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  assert.equal(verify(world, path, '--need', 'build,test,ui').code, 0)
+  cleanup(world)
+})
+
+test('verify accepts the full parts for a list', async () => {
+  const world = pixiWorld()
+  await main(['run', '--ui', '--ui-all'], world.io)
+  const { path } = lastReceipt(world)
+  assert.equal(verify(world, path, '--need', 'ui').code, 0)
+  cleanup(world)
+})
+
+test('verify rejects list parts with a missing spec, an extra spec, or another command', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  const list = specNames(9)
+  touch(world, 'nodejs/g/w', list)
+  world.changed = list.map((file) => `nodejs/g/w/${file}`)
+  await main(['run', '--ui'], world.io)
+  const { path, json } = lastReceipt(world)
+  const check = (parts) => {
+    writeFileSync(path, JSON.stringify({ ...json, parts }))
+    return verify(world, path, '--need', 'ui')
+  }
+  assert.equal(check(json.parts).code, 0)
+  assert.deepEqual(
+    json.parts.filter((part) => part.kind === 'ui').map((part) => part.specs.length),
+    [7, 2],
+  )
+  const missing = check(json.parts.filter((part) => part.id !== 'ui-specs:g2of2'))
+  assert.equal(missing.code, 1)
+  assert.match(missing.text, /part ui missing or not passed/)
+  const extra = check(
+    json.parts.map((part) =>
+      part.id === 'ui-specs:g2of2' ? { ...part, specs: [...part.specs, 'tests/zz.spec.ts'] } : part,
+    ),
+  )
+  assert.equal(extra.code, 1)
+  assert.match(extra.text, /specs of part ui differ from the selection/)
+  const short = check(
+    json.parts.map((part) => (part.id === 'ui-specs:g1of2' ? { ...part, specs: part.specs.slice(1) } : part)),
+  )
+  assert.equal(short.code, 1)
+  assert.match(short.text, /specs of part ui differ from the selection/)
+  const other = check(
+    json.parts.map((part) =>
+      part.id === 'ui-specs:g2of2' ? { ...part, command: [...part.command.slice(0, -3), '--', 'x'] } : part,
+    ),
+  )
+  assert.equal(other.code, 1)
+  assert.match(other.text, /command of part ui differs/)
+  cleanup(world)
+})
+
+test('verify needs the style guide shards when the selection holds the style guide spec', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  touch(world, 'nodejs/g/w', [GUIDE_SPEC])
+  world.changed = [`nodejs/g/w/${GUIDE_SPEC}`]
+  await main(['run', '--ui', '--max-minutes', '60'], world.io)
+  const { path, json } = lastReceipt(world)
+  assert.equal(uiCalls(world).length, 8)
+  assert.equal(verify(world, path, '--need', 'ui').code, 0)
+  writeFileSync(path, JSON.stringify({ ...json, parts: json.parts.filter((part) => part.id !== 'ui-guide:g3of8') }))
+  assert.equal(verify(world, path, '--need', 'ui').code, 1)
+  cleanup(world)
+})
+
+test('verify rejects a receipt of format 2', async () => {
+  const world = pixiWorld()
+  await main(['run', '--ui'], world.io)
+  const { path, json } = lastReceipt(world)
+  writeFileSync(path, JSON.stringify({ ...json, format: 2 }))
+  const result = verify(world, path, '--need', 'ui')
+  assert.equal(result.code, 1)
+  assert.match(result.text, /receipt format 3 is required/)
+  cleanup(world)
+})
+
+test('--lint-test plans lint and test only, with the build of the test config', async () => {
+  const world = makeWorld()
+  assert.equal(await main(['run', '--lint-test'], world.io), 0)
+  const kinds = world.execCalls.map((call) => call.command.join(' '))
+  assert.ok(kinds.some((line) => /lint/.test(line)))
+  assert.ok(kinds.some((line) => /test/.test(line)))
+  assert.ok(kinds.every((line) => !/typecheck/.test(line)))
+  assert.ok(kinds.every((line) => !/run build/.test(line) || /vitest-config/.test(line)))
+  const { path, json } = lastReceipt(world)
+  assert.ok(json.parts.every((part) => part.kind !== 'typecheck'))
+  assert.equal(verify(world, path).code, 1)
+  assert.equal(verify(world, path, '--need', 'lint,test').code, 0)
   cleanup(world)
 })

@@ -5,6 +5,7 @@ import type {
   ByteEntry,
   ClearFieldPayload,
   Entity,
+  FieldValue,
   Id,
   Model,
   ReferencePayload,
@@ -22,11 +23,13 @@ import { assetListView } from './asset-list-field.js'
 import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
+import { entityTerms } from './list-filter.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
-import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
+import { Callout, Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
+import { NewTypeForm, type NewType } from './NewTypeForm.js'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import { RemoveCheck } from './RemoveCheck.js'
 import { componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
@@ -114,6 +117,19 @@ export interface ProductPanelProps {
    */
   onOpenType?: (component: Id, type: Id) => void
   /**
+   * The new component type of the section `Component types`. With no value, `New component type` is disabled.
+   */
+  newType?: NewType
+  /**
+   * The live values of the components of the selected entity, by component ID.
+   */
+  live?: Readonly<Record<Id, Readonly<Record<Id, FieldValue>>>>
+  /**
+   * The run mode. With a value and the source `product`, the panel shows the run mark and the live values.
+   */
+  run?: 'running' | 'paused'
+  onKeepLive?: (change: { component: Id; field: Id; value: FieldValue | undefined }) => Promise<ChangeOutcome>
+  /**
    * The models that a removal looks at for the fields that it breaks or that block it, each with its store.
    * Default: `scope`.
    */
@@ -127,6 +143,18 @@ export interface ProductPanelProps {
    */
   onCreated?: (entity: Id) => void
 }
+
+/**
+ * The section `Component types`: its heading, the button `New component type`, and the form.
+ */
+export const ComponentTypesSection = ({ newType }: { newType?: NewType }) => (
+  <section aria-label='Component types' data-component-types className='border-t border-line'>
+    <div className='px-4 py-2'>
+      <span className='font-mono text-label font-medium text-fg-muted uppercase'>Component types</span>
+    </div>
+    <NewTypeForm newType={newType} />
+  </section>
+)
 
 /**
  * The entity list, the assets section, and the inspector of a model: two columns from 768 pixels, one column below.
@@ -149,11 +177,17 @@ export const ProductPanel = ({
   fault,
   waiting = [],
   onOpenType,
+  newType,
+  live,
+  run,
+  onKeepLive,
   holders = scope,
   makeId = newId,
   onCreated,
 }: ProductPanelProps) => {
+  const runMode = source === 'product' ? run : undefined
   const root = useRef<HTMLDivElement>(null)
+  const filterRef = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
   const busy = useRef(false)
   const [check, setCheck] = useState<{ entity: Id; target: Id }>()
@@ -167,6 +201,7 @@ export const ProductPanel = ({
     id: entity.id,
     name: entityName(entity, model.definitions),
     shortId: shortId(entity.id),
+    terms: entityTerms(entity, model.definitions),
     enabled: entity.enabled,
     scriptError: fault?.entity === entity.id,
     scriptWaits: entity.components.some((component) => waitTexts.has(component.type)),
@@ -349,10 +384,35 @@ export const ProductPanel = ({
   const componentCheck = componentCheckTarget !== undefined ? checkOf(componentCheckTarget) : undefined
 
   return (
-    <div ref={root} className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'>
+    <div
+      ref={root}
+      className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'
+      onKeyDown={(event) => {
+        const input = filterRef.current
+        if (
+          event.key.toLowerCase() === 'f' &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          input
+        ) {
+          event.preventDefault()
+          input.focus()
+          input.select()
+        }
+      }}
+    >
       {source === 'workbench' && (
         <div className='border-b border-line px-4 py-3 md:col-span-2'>
           <WorkbenchModelCallout />
+        </div>
+      )}
+      {runMode && (
+        <div className='border-b border-line px-4 py-3 md:col-span-2'>
+          <Callout variant='info' title={runMode === 'running' ? 'Running' : 'Paused'}>
+            <p>{runMode === 'running' ? 'Running' : 'Paused'}: the inspector shows live values.</p>
+            <p>An edit changes the saved model and the running game.</p>
+          </Callout>
         </div>
       )}
       <div className='min-w-0 border-b border-line md:border-e md:border-b-0'>
@@ -368,6 +428,8 @@ export const ProductPanel = ({
           </Field>
         </div>
         <EntityList
+          key={source}
+          filterRef={filterRef}
           items={items}
           selected={entity?.id}
           onSelect={onSelect}
@@ -383,6 +445,7 @@ export const ProductPanel = ({
             })
           }
         />
+        <ComponentTypesSection newType={newType} />
         <section aria-label='Assets' data-assets className='border-t border-line'>
           <AssetList
             key={source}
@@ -446,6 +509,9 @@ export const ProductPanel = ({
           : undefined
         }
         onOpenType={onOpenType}
+        live={runMode && entity ? (live ?? {}) : undefined}
+        run={runMode}
+        onKeepLive={onKeepLive && ((component, field, value) => onKeepLive({ component, field, value }))}
         bytesUrl={bytesUrl}
         onChange={
           onChange &&

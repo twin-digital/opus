@@ -4,7 +4,7 @@ This file is for the owner. A name of the table [The facts of the machine](../au
 
 ## The start
 
-1. Make sure that no other lead session runs: `pgrep -af 'claude .*lead-settings.json'` prints nothing.
+1. Make sure that no other lead session runs, except the session of the drain file (`control.mjs drain status`; see [lead-handover](lead-handover.md)): `pgrep -af 'claude .*lead-settings.json'` prints nothing, or only that session.
 2. Make sure that Node.js 26 is at the path of the command below: `<node-bin>/node --version` prints `v26.13.1`. The Dockerfile installs it there. Node.js 24 is not installed in the container.
 3. Make the copy of the flow scripts and of the agent files (see [The dispatch hook and the custom agents](#the-dispatch-hook-and-the-custom-agents), step 1).
 4. Run these commands in a terminal of the devcontainer.
@@ -47,35 +47,17 @@ To continue the same session after a stop of the terminal, run the same command 
 
 The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook refuses a general-purpose dispatch with the role of a custom agent. See [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook).
 
-1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged. `<state>/flow-main` is a symlink to a versioned folder `flow-main-<UTC time>`. The commands extract the new copy to a new versioned folder, check it, and then switch the symlink with one atomic rename. A hook that runs during the refresh reads the old copy or the new copy, never a missing or half-written one. The new copy has only the files of `main`, so a file that `main` no longer has does not stay. `<state>` is `/workspace/.agent/wishem`.
+1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run the command again after each flow change of these files that is merged. `<state>/flow-main` is a symlink to a versioned folder `flow-main-<UTC time>`. The command extracts the new copy to a new versioned folder, checks it, and then switches the symlink with one atomic rename. A hook that runs during the refresh reads the old copy or the new copy, never a missing or half-written one. The new copy has only the files of `main`, so a file that `main` no longer has does not stay. `<state>` is `/workspace/.agent/wishem`.
 
    ```bash
-   refresh_flow_main() {
-     local STATE=<state> NEW PREV D
-     local SCRIPTS=nodejs/wishem/docs/flow-scripts
-     NEW="flow-main-$(date -u +%Y%m%dT%H%M%S%N)Z"
-     PREV="$(readlink "$STATE/flow-main")"
-     mkdir "$STATE/$NEW" &&
-       git -C <repo> fetch -q origin main &&
-       git -C <repo> archive -o "$STATE/flow-main.tar" origin/main $SCRIPTS nodejs/wishem/docs/flow/agents &&
-       tar -x -f "$STATE/flow-main.tar" -C "$STATE/$NEW" &&
-       node "$STATE/$NEW/$SCRIPTS/agents.mjs" > /dev/null &&
-       ln -sfn "$NEW" "$STATE/flow-main.tmp" &&
-       mv -T "$STATE/flow-main.tmp" "$STATE/flow-main" ||
-       { echo "refresh of flow-main failed: flow-main is not changed" >&2; return 1; }
-     # keep the new target, the previous target, and the 3 older folders that follow it
-     for D in $(cd "$STATE" && ls -d flow-main-* | sort | awk -v n="$NEW" '$0 < n' | head -n -3); do
-       [ "$D" = "$PREV" ] || rm -rf "$STATE/$D"
-     done
-     rm -f "$STATE/flow-main.tar"
-     node "$(readlink -f "$STATE/flow-main")/$SCRIPTS/agents.mjs" > /dev/null && echo "agents ok"
-   }
-   refresh_flow_main
+   node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs
    ```
 
-   If a command fails, the function prints `refresh of flow-main failed`, stops, and `flow-main` stays as it was. The `mv -T` command is the one change to `flow-main`. It is one rename, so the name `flow-main` always points to a full copy. A new folder that a failed refresh leaves is removed by a later refresh. The cleanup keeps the new folder, the previous target, and the 3 older folders that follow it. A hook that started before the refresh then finds its files. A long-running process that imports files through `flow-main` (for example `tools/control-ui.mjs` of the state folder) holds the real path of the folder that it started from. Restart it after the refresh. Paths with `flow-main-<UTC time>` in the output of a script (for example from `mail.mjs`) work until 3 more refreshes pass.
+   With no `flow-main` (the first start), run the script from the files of `origin/main` in a worktree of `<repo>`: `node <worktree>/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs`. The script fetches `origin/main`, extracts the files into a new folder, runs `agents.mjs` on it, and switches the link with one atomic rename. `land.mjs` and `after-merge.mjs` refuse to run from a copy that differs from `origin/main`: refresh after each merge that changes `nodejs/wishem/docs/flow-scripts/`. Then run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs` and read its at most 10 lines (`--all` gives each copy): a lead must not run a script from an `other` copy.
 
-   **One-time conversion.** If `<state>/flow-main` is a real folder (not a symlink), run these commands once, before the commands above. They rename the folder to a versioned name and make the symlink. A hook that runs between the two commands finds no `flow-main`, so run them while the lead session does not run.
+   If a step fails, the script prints `refresh-flow-main: FAILED: ...; flow-main is not changed` and exits 1. The one change to `flow-main` is a rename. It is one rename, so the name `flow-main` always points to a full copy. A new folder that a failed refresh leaves is removed by a later refresh. The cleanup removes only real folders named `flow-main-<UTC time>` that sort below the new folder. It keeps the previous target and the 3 newest of them. It never removes another name, a link, or a newer folder. A hook that started before the refresh then finds its files. A long-running process that imports files through `flow-main` (for example `tools/control-ui.mjs` of the state folder) holds the real path of the folder that it started from. Restart it after the refresh. Paths with `flow-main-<UTC time>` in the output of a script (for example from `mail.mjs`) work until 3 more refreshes pass.
+
+   **One-time conversion.** If `<state>/flow-main` is a real folder (not a symlink), run these commands once, before the command above. They rename the folder to a versioned name and make the symlink. A hook that runs between the two commands finds no `flow-main`, so run them while the lead session does not run.
 
    ```bash
    STATE=<state>
@@ -109,6 +91,16 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
            "timeout": 10
          }
        ]
+     },
+     {
+       "matcher": "Bash",
+       "hooks": [
+         {
+           "type": "command",
+           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/bash-hook.mjs",
+           "timeout": 10
+         }
+       ]
      }
    ],
    "PostToolUse": [
@@ -136,7 +128,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    ]
    ```
 
-   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)). The `PostToolUse` entry writes the agent id in the work event `dispatched`. The `SubagentStop` entry writes the work event `returned`.
+   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)). The third entry is for the Bash hook, which refuses the forbidden commands of a subagent and checks no command of the lead agent (see [The Bash hook](briefs-and-reviews.md#the-bash-hook)). The `PostToolUse` entry writes the agent id in the work event `dispatched`. The `SubagentStop` entry writes the work event `returned`.
 
    The `SubagentStop` field `agent_id` is not verified. The `SubagentStop` field `tool_use_id` is not verified. After the settings change, run one dispatch and read the file `work/events-<UTC date>.jsonl`. The `returned` line must have the agent id of the agent. If the field has another name, the hook writes no event. It logs the fault in `control/hook-errors.log`.
 

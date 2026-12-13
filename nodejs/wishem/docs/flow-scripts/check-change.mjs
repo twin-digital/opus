@@ -1,9 +1,11 @@
-// Usage: node check-change.mjs run [--base <ref>] [--repeat <n>] [--ui] [--packages a,b]
+// Usage: node check-change.mjs run [--base <ref>] [--repeat <n>] [--ui] [--ui-all] [--ui-only] [--lint-test] [--packages a,b]
 //          [--test-groups <n>] [--max-minutes <n>]
 //        node check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>]
 //          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
-// Build, type check, and lint run as one group for all packages. Each test runs for one package.
+// Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages. Each test runs for one package.
+// --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
+// --lint-test plans the scripts part, lint, and the tests only (ship.mjs uses it), with the build of the test config.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
 // 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
 // 128 plus the signal number after SIGHUP, SIGINT, or SIGTERM (run again).
@@ -30,9 +32,13 @@ import { fileURLToPath } from 'node:url'
 import { isMain } from './main-guard.mjs'
 import { failureLines } from './failure-lines.mjs'
 import { STATE_DIR } from './state-dir.mjs'
+import { selectUi } from './ui-select.mjs'
 
 const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
-const FORMAT = 2
+const FORMAT = 3
+/** The most spec files in one UI part of a list. */
+export const UI_SPECS_PER_PART = 7
+const STYLE_GUIDE_SPEC = 'tests/style-guide.spec.ts'
 const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
 // Same as heavy.mjs
@@ -54,13 +60,15 @@ const SCRIPT_OF = {
   ui: 'test:ui',
 }
 const GROUPED = ['build', 'typecheck', 'lint']
+/** A lint part holds at most this many packages: a longer lint run is cut at 140 s by heavy.mjs. */
+export const LINT_PACKAGES_PER_PART = 2
 const GROUP = '(group)'
 const SCRIPTS_PACKAGE = '(flow-scripts)'
 const SCRIPTS_DIR = 'nodejs/wishem/docs/flow-scripts'
 const VITEST_CONFIG = '@twin-digital/vitest-config'
 const NO_CACHE = ['--only', '--cache=local:,remote:']
 const LTS_MAJOR = { iron: 20, jod: 22, krypton: 24, lithium: 26 }
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage'])
+const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage', 'fixtures'])
 // Files that a test of another package reads. The packages run their tests when the file changes.
 export const READERS = [
   [/^nodejs\/wishem\/docs\/architecture\//, ['@thrashplay/wishem-docs-check']],
@@ -73,15 +81,25 @@ export const READERS = [
   [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
   [/^nodejs\/wishem\/workbench-app\/tests\/fixtures\/refs\//, ['@thrashplay/wishem-command']],
 ]
-// A `test:ui` that is longer than one slot of heavy.mjs: Playwright selections that together hold each test.
+// A `test:ui` that is longer than one slot of heavy.mjs: selections (Playwright shards, or parts that a variable selects) that together hold each test.
 const UI_SPLITS = {
   '@thrashplay/wishem-workbench-app': [
     // The tests of the style guide are independent and use no server of the computer.
-    { shards: 4, args: ['--project=style-guide', '--fully-parallel'], env: ['WISHEM_E2E_SERVERS=none'] },
+    { shards: 8, args: ['--project=style-guide', '--fully-parallel'], env: ['WISHEM_E2E_SERVERS=none'] },
     // Each other file stays whole in one shard.
     { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
   ],
+  // The 8 tests of one file take 135 to 150 s, in 4 parts. `skipPart` of tests/support.ts reads the variable.
+  // The longest part (the start limit test) takes about 45 s: the margin to the 140 s cut of heavy.mjs is 3x.
+  '@thrashplay/wishem-designer-driver': [1, 2, 3, 4].map((part) => ({
+    shards: 1,
+    args: [],
+    env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
+  })),
 }
+// Packages whose `test` or `repeat` is longer than the 140 s cut of heavy.mjs: the least number of test groups.
+// The group times are an estimate, not measured. Groups are dealt out by file name, so one group can take longer than the average.
+export const TEST_SPLITS = { '@thrashplay/wishem-workbench-app': 6 }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
 const KEY_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}$/
@@ -243,11 +261,49 @@ const uiCommands = (name) =>
       ...(env ? ['env', ...env] : []),
       ...commandFor('ui', name),
       ...(env ? ['--env-mode=loose'] : []),
-      '--',
+      ...(args.length > 0 || shards > 1 ? ['--'] : []),
       ...args,
-      `--shard=${at + 1}/${shards}`,
+      ...(shards > 1 ? [`--shard=${at + 1}/${shards}`] : []),
     ]),
   )
+
+/**
+ * Gives the UI parts of a selection: `all` is the full `test:ui`, a list is parts of at most UI_SPECS_PER_PART specs.
+ * A list with the style guide spec also gets the style guide shards of UI_SPLITS.
+ * @returns {{ id: string, kind: 'ui', command: string[], specs?: string[], group?: { index: number, count: number } }[]}
+ */
+export const uiParts = (name, selection) => {
+  if (selection === 'none') return []
+  if (selection === 'all') {
+    const split = uiCommands(name)
+    if (split === undefined) return [{ id: 'ui', kind: 'ui', command: commandFor('ui', name) }]
+    return split.map((command, at) => {
+      const group = { index: at + 1, count: split.length }
+      return { id: partId({ kind: 'ui', group }), kind: 'ui', group, command }
+    })
+  }
+  const guide = UI_SPLITS[name]?.find(({ args }) => args.includes('--project=style-guide'))
+  const shards = guide && selection.includes(STYLE_GUIDE_SPEC) ? uiCommands(name).slice(0, guide.shards) : []
+  const specs = selection.filter((file) => shards.length === 0 || file !== STYLE_GUIDE_SPEC).sort()
+  const parts = shards.map((command, at) => ({
+    id: `ui-guide:g${at + 1}of${shards.length}`,
+    kind: 'ui',
+    group: { index: at + 1, count: shards.length },
+    specs: [STYLE_GUIDE_SPEC],
+    command,
+  }))
+  const count = Math.ceil(specs.length / UI_SPECS_PER_PART)
+  for (let at = 0; at < count; at += 1) {
+    const files = specs.slice(at * UI_SPECS_PER_PART, (at + 1) * UI_SPECS_PER_PART)
+    parts.push({
+      id: `ui-specs:g${at + 1}of${count}`,
+      kind: 'ui',
+      specs: files,
+      command: [...commandFor('ui', name), '--', ...files],
+    })
+  }
+  return parts
+}
 
 const partId = (part) => {
   const base = part.kind === 'repeat' ? `repeat-${part.repeat}` : part.kind
@@ -262,12 +318,32 @@ const groupPart = (kind, packages, whole) => ({
   command: commandFor(kind, packages),
 })
 
+/** Returns the packages of the scope with `test:ui`, and each package outside it that the selection names. */
+const uiNames = (packages, names, selection) => [
+  ...new Set([
+    ...names.filter((name) => 'test:ui' in (packages.get(name)?.scripts ?? {})),
+    ...[...selection].filter(([, value]) => value !== 'none').map(([name]) => name),
+  ]),
+]
+
+/** Gives the UI selection of a run or of a verify: `all` when the packages are given, else the map of the diff. */
+const uiSelection = (io, packages, options, found) => {
+  const given = options.values['--packages'] !== undefined
+  const chosen = new Map()
+  const diff = given || found.files === undefined ? undefined : selectUi(packages, found.files, io.root)
+  for (const name of uiNames(packages, found.names, diff ?? new Map())) {
+    chosen.set(name, given || options.flags.has('--ui-all') ? 'all' : (diff?.get(name) ?? 'none'))
+  }
+  return chosen
+}
+
 /** Builds the list of parts for the packages, in run order. */
 const planParts = (root, packages, names, options) => {
   const plan = []
   const active = names.filter((name) => SCRIPT_KINDS.some((script) => script in packages.get(name).scripts))
   const needsTest = active.some((name) => 'test' in packages.get(name).scripts)
-  if (options.scripts) {
+  const uiOnly = options.uiOnly === true
+  if (options.scripts && !uiOnly) {
     plan.push({
       package: SCRIPTS_PACKAGE,
       kind: 'scripts',
@@ -275,20 +351,36 @@ const planParts = (root, packages, names, options) => {
       command: ['node', '--test', ...options.scripts],
     })
   }
-  for (const kind of GROUPED) {
+  const lintTest = options.lintTest === true && !uiOnly
+  for (const kind of uiOnly ? ['build']
+  : lintTest ? ['build', 'lint']
+  : GROUPED) {
     let group = active.filter((name) => kind in packages.get(name).scripts)
     const config = packages.get(VITEST_CONFIG)
-    if (kind === 'build' && needsTest && config && 'build' in config.scripts && !group.includes(VITEST_CONFIG))
+    if (
+      kind === 'build' &&
+      needsTest &&
+      !uiOnly &&
+      config &&
+      'build' in config.scripts &&
+      !group.includes(VITEST_CONFIG)
+    )
       group = [...group, VITEST_CONFIG]
-    if (group.length > 0) plan.push(groupPart(kind, group, true))
+    if (lintTest && kind === 'build') group = group.filter((name) => name === VITEST_CONFIG)
+    if (kind === 'lint') {
+      for (let at = 0; at < group.length; at += LINT_PACKAGES_PER_PART)
+        plan.push(groupPart(kind, group.slice(at, at + LINT_PACKAGES_PER_PART), false))
+    } else if (group.length > 0) plan.push(groupPart(kind, group, true))
   }
-  for (const name of active) {
+  const uiExtra = uiNames(packages, names, options.selection ?? new Map()).filter((name) => !active.includes(name))
+  for (const name of [...active, ...uiExtra]) {
     const pkg = packages.get(name)
     const add = (kind, repeat) => {
       const base = { package: name, kind, ...(repeat ? { repeat } : {}) }
-      const files = isTestKind(kind) && options.groups > 1 ? testFiles(root, pkg.dir) : []
+      const wanted = Math.max(options.groups, TEST_SPLITS[name] ?? 1)
+      const files = isTestKind(kind) && wanted > 1 ? testFiles(root, pkg.dir) : []
       if (files.length > 1) {
-        const groups = groupsOf(files, options.groups)
+        const groups = groupsOf(files, wanted)
         for (const [at, group] of groups.entries()) {
           const part = { ...base, group: { index: at + 1, count: groups.length }, files: group }
           plan.push({ ...part, id: partId(part), command: commandFor(kind, name, group) })
@@ -297,18 +389,12 @@ const planParts = (root, packages, names, options) => {
       }
       plan.push({ ...base, id: partId(base), command: commandFor(kind, name) })
     }
-    if ('test' in pkg.scripts) {
+    if ('test' in pkg.scripts && !uiOnly) {
       add('test')
       for (let index = 1; index <= options.repeat; index += 1) add('repeat', index)
     }
     if (!options.ui || !('test:ui' in pkg.scripts)) continue
-    const split = uiCommands(name)
-    if (split === undefined) add('ui')
-    else
-      for (const [at, command] of split.entries()) {
-        const part = { package: name, kind: 'ui', group: { index: at + 1, count: split.length } }
-        plan.push({ ...part, id: partId(part), command })
-      }
+    for (const part of uiParts(name, options.selection?.get(name) ?? 'none')) plan.push({ package: name, ...part })
   }
   return plan
 }
@@ -341,9 +427,9 @@ const parseOptions = (args) => {
       const value = inline ?? args[(at += 1)]
       if (value === undefined || value === '') options.errors.push(`${arg} needs a value`)
       else options.values[arg] = value
-    } else if (arg === '--ui') {
+    } else if (arg === '--ui' || arg === '--ui-all' || arg === '--ui-only' || arg === '--lint-test') {
       if (inline === undefined) options.flags.add(arg)
-      else options.errors.push('--ui takes no value')
+      else options.errors.push(`${arg} takes no value`)
     } else if (arg.startsWith('--')) options.errors.push(`unknown flag ${arg}`)
     else if (arg.startsWith('-')) options.errors.push(`unknown argument ${arg}`)
     else options.positional.push(arg)
@@ -377,10 +463,95 @@ const gitText = (io, args) => {
   return result.status === 0 ? result.stdout.trim() : undefined
 }
 
+const LOCK_FILE = 'pnpm-lock.yaml'
+const ENTRY_SECTIONS = new Set(['importers', 'packages', 'snapshots'])
+
+/** Splits a lock file into sections, and the entry sections into entries. Blank lines are dropped. */
+const parseLock = (text) => {
+  const sections = new Map()
+  let section
+  let entry
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    if (!/^[ #]/.test(line)) {
+      const key = line.slice(0, line.indexOf(':'))
+      section = { lines: [], entries: new Map() }
+      entry = undefined
+      sections.set(key, section)
+      if (!ENTRY_SECTIONS.has(key)) section.lines.push(line)
+    } else if (section) {
+      if (
+        /^ {2}\S/.test(line) &&
+        /:( \{\})?$/.test(line.trimEnd()) &&
+        ENTRY_SECTIONS.has([...sections.keys()].at(-1))
+      ) {
+        const key = line
+          .trim()
+          .replace(/:( \{\})?$/, '')
+          .replaceAll(/^['"]|['"]$/g, '')
+        entry = []
+        section.entries.set(key, entry)
+      }
+      if (entry) entry.push(line)
+      else section.lines.push(line)
+    }
+  }
+  return sections
+}
+
+/** Returns the scope of a change of pnpm-lock.yaml between the merge base and the commit. */
+export const lockScope = (io, packages, mergeBase, commit) => {
+  const everything = (reason) => ({ all: true, reason: `${LOCK_FILE}: ${reason}, so all packages are needed` })
+  const read = (ref) => {
+    const shown = ref === undefined ? undefined : io.git(['show', `${ref}:${LOCK_FILE}`])
+    return shown?.status === 0 ? parseLock(shown.stdout) : undefined
+  }
+  const before = read(mergeBase)
+  const after = read(commit)
+  if (!before?.has('importers') || !after?.has('importers')) return everything('cannot compare the lock file')
+  const same = (left, right) => left.join('\n') === right.join('\n')
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    if (ENTRY_SECTIONS.has(key)) continue
+    if (!before.has(key) || !after.has(key) || !same(before.get(key).lines, after.get(key).lines))
+      return everything(`section ${key} changed`)
+  }
+  for (const key of ['packages', 'snapshots']) {
+    const left = before.get(key)?.entries ?? new Map()
+    const right = after.get(key)?.entries ?? new Map()
+    for (const [name, lines] of left) {
+      if (right.has(name) && !same(lines, right.get(name))) return everything(`entry ${name} of ${key} changed`)
+    }
+  }
+  const oldImporters = before.get('importers').entries
+  const newImporters = after.get('importers').entries
+  const changed = [...new Set([...oldImporters.keys(), ...newImporters.keys()])].filter(
+    (key) => !oldImporters.has(key) || !newImporters.has(key) || !same(oldImporters.get(key), newImporters.get(key)),
+  )
+  const names = new Set()
+  let previous
+  for (const folder of changed) {
+    if (folder === '.') return everything('root importer changed')
+    const current = [...packages.values()].find((pkg) => pkg.dir === folder)
+    if (current) {
+      names.add(current.name)
+      continue
+    }
+    previous ??= basePackages(io, mergeBase)
+    const gone = [...previous.values()].find((pkg) => pkg.dir === folder)
+    if (!gone) return everything(`importer ${folder} is not a package`)
+    for (const name of withDependents(previous, [gone.name])) names.add(name)
+  }
+  const list = [...names].sort()
+  const reason =
+    list.length > 0 ? `${LOCK_FILE}: importers of ${list.join(', ')} changed` : `${LOCK_FILE}: no importer changed`
+  return { names: list, reason }
+}
+
 /** Sorts each changed file: its package, the packages that read it, the flow scripts, or all packages. */
-const classify = (io, packages, files, mergeBase) => {
+const classify = (io, packages, files, mergeBase, commit) => {
   const direct = new Set()
   const reasons = []
+  const first = []
   let all = false
   let scripts = false
   let previous
@@ -388,7 +559,12 @@ const classify = (io, packages, files, mergeBase) => {
     const readers = READERS.filter(([pattern]) => pattern.test(file)).flatMap(([, names]) => names)
     for (const name of readers) direct.add(name)
     const owner = ownerOf(packages, file)
-    if (owner) {
+    if (file === LOCK_FILE) {
+      const found = lockScope(io, packages, mergeBase, commit)
+      if (found.all) all = true
+      for (const name of found.names ?? []) direct.add(name)
+      first.push(found.reason)
+    } else if (owner) {
       direct.add(owner.name)
     } else if (file.startsWith('.changeset/')) {
       continue
@@ -415,7 +591,7 @@ const classify = (io, packages, files, mergeBase) => {
   return {
     names: withDependents(packages, seeds),
     scripts: scripts ? scriptTests(io.root) : undefined,
-    reasons: [...new Set(reasons)],
+    reasons: [...new Set([...first, ...reasons])],
   }
 }
 
@@ -428,10 +604,10 @@ const needFor = (io, packages, options, commit) => {
   const diff =
     mergeBase === undefined ? undefined : gitText(io, ['diff', '--name-only', '--no-renames', mergeBase, commit])
   if (diff === undefined) return undefined
-  const found = classify(io, packages, lines(diff), mergeBase)
+  const found = classify(io, packages, lines(diff), mergeBase, commit)
   const empty = found.names.length === 0 && found.scripts === undefined
   const reason = found.reasons.length > 0 ? found.reasons.join('; ') : 'no changed file needs a check'
-  return { ...found, mergeBase, empty, reason }
+  return { ...found, files: lines(diff), mergeBase, empty, reason }
 }
 
 const scopeLine = (found) => {
@@ -585,6 +761,8 @@ const prune = (io, key) => {
   }
 }
 
+const uiLabel = (selection = 'none') => (Array.isArray(selection) ? `${selection.length} specs` : selection)
+
 const fail = (io, text, code) => {
   io.out(`CHECK: ${text}`)
   return code
@@ -611,9 +789,14 @@ const run = async (options, io) => {
   const maxMinutes = count(options.values['--max-minutes'], 8, 3)
   if (Number.isNaN(groups) || Number.isNaN(repeat) || Number.isNaN(maxMinutes))
     return fail(io, 'a number option is not valid (--max-minutes is at least 3)', 2)
+  const uiOn = options.flags.has('--ui') || options.flags.has('--ui-only')
+  const selection = uiOn ? uiSelection(io, packages, options, found) : new Map()
   const plan = planParts(io.root, packages, names, {
     repeat,
-    ui: options.flags.has('--ui'),
+    ui: uiOn,
+    uiOnly: options.flags.has('--ui-only'),
+    lintTest: options.flags.has('--lint-test'),
+    selection,
     groups,
     scripts: found.scripts,
   })
@@ -622,13 +805,15 @@ const run = async (options, io) => {
   const wrong = nodeProblem(io, requiredMajor(io.root))
   if (wrong !== undefined) return fail(io, wrong, 2)
   if (found.reasons.length > 0) io.out(scopeLine(found))
+  if (uiOn)
+    for (const name of uiNames(packages, names, selection)) io.out(`CHECK ui: ${name} ${uiLabel(selection.get(name))}`)
   const key = `${commit.slice(0, 8)}-${commandHash(plan)}`
   mkdirSync(io.receiptsDir, { recursive: true })
   prune(io, key)
   const path = join(io.receiptsDir, `${key}.json`)
   if (!acquireLock(io, `${path}.lock`)) return fail(io, `another run writes ${path}`, 2)
   try {
-    return await runParts({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes })
+    return await runParts({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection })
   } finally {
     unlinkSync(`${path}.lock`)
   }
@@ -683,12 +868,19 @@ const summarize = (raw) => {
   }
 }
 
-/** Counts the tests that passed or failed from the summary of Playwright. */
-const countUiTests = (raw) =>
-  [...plain(raw).matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
+/** Counts the tests that passed or failed from the summary of Playwright or of node --test. */
+const countUiTests = (raw) => {
+  const text = plain(raw)
+  const playwright = [...text.matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
     (sum, found) => sum + Number(found[1]),
     0,
   )
+  const node = [...text.matchAll(/^(?:\S+:test:ui:)?\s*ℹ (?:pass|fail) (\d+)\s*$/gm)].reduce(
+    (sum, found) => sum + Number(found[1]),
+    0,
+  )
+  return playwright + node
+}
 
 /** Returns the packages of the names that have a turbo ERROR line. */
 const erroredPackages = (raw, names) => {
@@ -696,7 +888,7 @@ const erroredPackages = (raw, names) => {
   return names.filter((name) => named.has(name))
 }
 
-const runParts = async ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes }) => {
+const runParts = async ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection }) => {
   const { names } = found
   const started = io.now()
   const needed = requiredMajor(io.root)
@@ -724,6 +916,7 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
       packages: names,
       noScripts,
       scripts: found.scripts ?? null,
+      ui: Object.fromEntries([...selection].filter(([, value]) => value !== 'none')),
       commands: plan.map((part) => ({ package: part.package, id: part.id, command: part.command })),
       createdAt: old?.createdAt ?? new Date(started).toISOString(),
       updatedAt: new Date(io.now()).toISOString(),
@@ -791,7 +984,7 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     writeFileSync(logPath, output)
     const summary = summarize(result.output)
     const { skipped, cached } = summary
-    const shard = item.kind === 'ui' && item.group !== undefined
+    const shard = item.kind === 'ui' && (item.group !== undefined || item.specs !== undefined)
     const tests = shard ? countUiTests(result.output) : summary.tests
     const counted = isTestKind(item.kind) || item.kind === 'scripts' || shard
     let outcome =
@@ -827,6 +1020,7 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
         kind: source.kind,
         ...(source.repeat ? { repeat: source.repeat } : {}),
         ...(source.group ? { group: source.group, ...(source.files ? { files: source.files } : {}) } : {}),
+        ...(source.specs ? { specs: source.specs } : {}),
         command: source.command,
         worktree: io.root,
         node: result.node,
@@ -893,7 +1087,7 @@ const verifyReasons = (io, options) => {
   const need = listOf(options.values['--need'] ?? DEFAULT_NEED.join(','))
   const needed = requiredMajor(io.root)
   for (const part of receipt.parts) {
-    const label = `${part.package} ${partId(part)}`
+    const label = `${part.package} ${part.id ?? partId(part)}`
     if (!isPassed(part))
       reasons.push(`part ${label} did not pass (${part.result}, clean ${part.cleanBefore}/${part.cleanAfter})`)
     if (!existsSync(part.log)) reasons.push(`log of ${label} is missing`)
@@ -908,15 +1102,21 @@ const verifyReasons = (io, options) => {
     else if (needed !== undefined && major(own.node) !== needed)
       reasons.push(`flow script tests ran on Node ${own.node}, the repo needs Node ${needed}`)
   }
-  for (const name of found.names) {
+  const selection = uiSelection(io, packages, options, found)
+  for (const name of [
+    ...found.names,
+    ...uiNames(packages, [], selection).filter((item) => !found.names.includes(item)),
+  ]) {
     const pkg = packages.get(name)
     if (pkg === undefined) {
       reasons.push(`package ${name} is not in the workspace`)
       continue
     }
-    if (!SCRIPT_KINDS.some((script) => script in pkg.scripts)) continue
+    const uiSelected = selection.get(name) ?? 'none'
+    const hasScripts = SCRIPT_KINDS.some((script) => script in pkg.scripts)
+    if (!hasScripts && uiSelected === 'none') continue
     const own = receipt.parts.filter((part) => covers(part, name))
-    if (own.length === 0) {
+    if (own.length === 0 && hasScripts) {
       reasons.push(`package ${name} has no part`)
       continue
     }
@@ -936,10 +1136,11 @@ const verifyReasons = (io, options) => {
         continue
       }
       if (!(SCRIPT_OF[item.kind] in pkg.scripts)) continue
+      if (item.kind === 'ui' && uiSelected === 'none') continue
       const matching = own.filter(
         (part) => part.kind === item.kind && (item.repeat === undefined || part.repeat === item.repeat),
       )
-      const problem = checkKind(io, pkg, item, matching, needed)
+      const problem = checkKind(io, pkg, item, matching, needed, uiSelected)
       if (problem !== undefined) reasons.push(`${name}: ${problem}`)
     }
   }
@@ -947,15 +1148,46 @@ const verifyReasons = (io, options) => {
 }
 
 /** Returns a reason when the matching parts do not cover the kind, or undefined. */
-const checkKind = (io, pkg, item, matching, needed) => {
+const checkKind = (io, pkg, item, matching, needed, selection) => {
   const passed = matching.filter(isPassed)
+  if (item.kind === 'ui' && Array.isArray(selection) && passed.some((part) => part.specs !== undefined))
+    return checkUiList(pkg, item, passed, needed, selection)
+  return checkFull(io, pkg, item, passed, needed)
+}
+
+/** Returns a reason when the passed list parts are not the parts of the list selection, or undefined. */
+const checkUiList = (pkg, item, passed, needed, selection) => {
+  const expected = uiParts(pkg.name, selection)
+  const listed = passed.filter((part) => part.specs !== undefined)
+  for (const part of expected) {
+    const found = listed.find((own) => own.id === part.id)
+    if (found === undefined) return `part ${item.label} missing or not passed`
+    if (needed !== undefined && major(found.node) !== needed)
+      return `part ${item.label} ran on Node ${found.node}, the repo needs Node ${needed}`
+    if (found.command.join(' ') !== part.command.join(' ') || (found.group && !part.group))
+      return `command of part ${item.label} differs from the expected command`
+  }
+  const same = (left, right) => [...left].sort().join('\n') === [...right].sort().join('\n')
+  const held = listed.filter((part) => !part.group).flatMap((part) => part.specs)
+  const wanted = expected.filter((part) => !part.group).flatMap((part) => part.specs)
+  if (listed.length !== expected.length || !same(held, wanted) || held.length !== new Set(held).size)
+    return `specs of part ${item.label} differ from the selection`
+  return undefined
+}
+
+const checkFull = (io, pkg, item, passed, needed) => {
+  passed = passed.filter((part) => part.specs === undefined)
   const split = item.kind === 'ui' ? uiCommands(pkg.name) : undefined
-  // A package with a split has no whole `ui` part.
-  const whole = split ? undefined : passed.find((part) => part.group === undefined)
+  const files = isTestKind(item.kind) ? testFiles(io.root, pkg.dir) : []
+  const least = files.length > 1 ? Math.min(TEST_SPLITS[pkg.name] ?? 1, files.length) : 1
+  // A package with a split has no whole `ui` part and no whole `test` part.
+  const whole = split || least > 1 ? undefined : passed.find((part) => part.group === undefined)
   let used
   if (whole) used = [whole]
   else {
-    const counts = new Set(passed.filter((part) => part.group).map((part) => part.group.count))
+    const counts = new Set(
+      passed.filter((part) => part.group && part.group.count >= least).map((part) => part.group.count),
+    )
     for (const total of counts) {
       const set = Array.from({ length: total }, (_, at) =>
         passed.find((part) => part.group?.count === total && part.group.index === at + 1),
@@ -976,11 +1208,12 @@ const checkKind = (io, pkg, item, matching, needed) => {
       : []
     if (base.join(' ') !== expected.join(' ') || (part.packages && !part.packages.includes(pkg.name)))
       return `command of part ${item.label} differs from the expected command`
+    if (item.kind === 'lint' && (part.packages?.length ?? 1) > LINT_PACKAGES_PER_PART)
+      return `part ${item.label} holds more than ${LINT_PACKAGES_PER_PART} packages`
   }
   if (isTestKind(item.kind) && !whole) {
-    const files = used.flatMap((part) => part.files ?? []).sort()
-    if (files.join('\n') !== testFiles(io.root, pkg.dir).join('\n'))
-      return `test files of part ${item.label} differ from the files now`
+    const held = used.flatMap((part) => part.files ?? []).sort()
+    if (held.join('\n') !== files.join('\n')) return `test files of part ${item.label} differ from the files now`
   }
   return undefined
 }

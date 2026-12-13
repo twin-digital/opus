@@ -323,3 +323,62 @@ test(
     assert.ok(Date.parse(JSON.parse(readFileSync(state, 'utf8')).last) >= before - 1000)
   },
 )
+
+test('the sender sweep sends a request to the lead and not to itself', () => {
+  const dir = fresh()
+  const sent = mail(dir, 'send', '--from', 'sweep', '--to', 'lead', '--kind', 'request', '--priority', 'now', 'Bug #1.')
+  assert.match(sent.out, /^sent \d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-s001$/, sent.err)
+  assert.match(mail(dir, 'read', '--as', 'lead').out, /\| request \| now \| from sweep \|[^\n]*\nBug #1\./)
+  assert.equal(mail(dir, 'send', '--from', 'sweep', '--to', 'sweep', '--kind', 'notice', 'x').code, 1)
+})
+
+const HANDOVER = [
+  'Agent: sublead a1b2',
+  'Result: done',
+  'Report: /workspace/.agent/wishem/reports/2087/sublead.txt',
+  'Change: .claude/worktrees/2087-x, #2110',
+  'Next: gate runner',
+]
+const handover = (dir, body, from = 'outgoing', to = 'lead', kind = 'handover') =>
+  mail(dir, 'send', '--from', from, '--to', to, '--kind', kind, body)
+
+test('the sender outgoing sends a handover mail to the lead with the id letter x', () => {
+  const dir = fresh()
+  const sent = handover(dir, HANDOVER.join('\n'))
+  assert.match(sent.out, /^sent \d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-x001$/, sent.err)
+  assert.match(
+    mail(dir, 'read', '--as', 'lead').out,
+    /\| handover \| next \| from outgoing \|[^\n]*\nAgent: sublead a1b2/,
+  )
+})
+
+test('a handover mail without one of the five lines is refused and names the line', () => {
+  const dir = fresh()
+  for (const [index, line] of HANDOVER.entries()) {
+    const name = line.slice(0, line.indexOf(':') + 1)
+    const sent = handover(dir, HANDOVER.filter((_, at) => at !== index).join('\n'))
+    assert.equal(sent.code, 1, name)
+    assert.ok(sent.err.includes(name), sent.err)
+  }
+  const two = handover(dir, HANDOVER.slice(0, 3).join('\n'))
+  assert.ok(two.err.includes('Change:') && two.err.includes('Next:'), two.err)
+  assert.equal(existsSync(join(dir, 'mail/to-lead')) ? readdirSync(join(dir, 'mail/to-lead')).length : 0, 0)
+})
+
+test('a handover mail with the line Result: drain done needs no other line', () => {
+  const dir = fresh()
+  assert.equal(handover(dir, 'Result: drain done').code, 0)
+  assert.equal(handover(dir, 'Result: drain done\nNote: all agents are gone.').code, 0)
+})
+
+test('the pairs of sender and kind that the handover rule does not allow are refused', () => {
+  const dir = fresh()
+  for (const from of ['lead', 'concierge', 'owner', 'sweep'])
+    assert.equal(handover(dir, HANDOVER.join('\n'), from, from === 'lead' ? 'concierge' : 'lead').code, 1, from)
+  for (const kind of ['rule', 'limit', 'request', 'question', 'answer', 'notice', 'hold', 'release'])
+    assert.equal(handover(dir, 'Text.', 'outgoing', 'lead', kind).code, 1, `lead ${kind}`)
+  for (const kind of ['handover', 'rule', 'request', 'question', 'answer', 'hold'])
+    assert.equal(handover(dir, HANDOVER.join('\n'), 'outgoing', 'concierge', kind).code, 1, `concierge ${kind}`)
+  assert.equal(handover(dir, 'The lead has a new session.', 'outgoing', 'concierge', 'notice').code, 0)
+  assert.equal(existsSync(join(dir, 'mail/to-lead')) ? readdirSync(join(dir, 'mail/to-lead')).length : 0, 0)
+})

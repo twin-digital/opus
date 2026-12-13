@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createHub } from '@thrashplay/wishem-hub'
+import { MAX_CALL_ROWS, createSessionRegistry } from './sessions.js'
 import { connect, startFixture } from './test-support.js'
 import type { Fixture } from './test-support.js'
 import { WishSessionError } from './tool-server.js'
@@ -94,5 +96,44 @@ describe('openSession', () => {
     expect(() => {
       fixture.hub.attach({ id: session.wish, kind: 'input' }).close()
     }).not.toThrow()
+  })
+})
+
+describe('the rows of the calls', () => {
+  const registry = () => {
+    const hub = createHub({ subsystems: [] })
+    hub.start()
+    return createSessionRegistry(hub, () => 'http://127.0.0.1:1/mcp', {
+      stores: { workbench: 'store', product: 'product' },
+      codeParts: { workbench: 'code', product: 'product-code' },
+      folders: {},
+    })
+  }
+  const row = (n: number) => ({ tool: 'readScript', start: n, ms: 1, checkMs: 0, ok: true })
+
+  it('keeps the first 2000 rows and counts 3 dropped rows for 2003 calls', () => {
+    const wish = newWishId()
+    const reg = registry()
+    const session = reg.open(wish)
+    const open = reg.get(wish)
+    for (let n = 0; n < MAX_CALL_ROWS + 3; n += 1) {
+      open?.addCall(row(n))
+    }
+    const { rows, dropped } = session.calls()
+    expect(rows).toHaveLength(2000)
+    expect(rows[0]?.start).toBe(0)
+    expect(rows.at(-1)?.start).toBe(1999)
+    expect(dropped).toBe(3)
+  })
+
+  it('drops a row after the close of the session with no count', async () => {
+    const wish = newWishId()
+    const reg = registry()
+    const session = reg.open(wish)
+    const open = reg.get(wish)
+    open?.addCall(row(0))
+    await session.close()
+    open?.addCall(row(1))
+    expect(session.calls()).toEqual({ rows: [row(0)], dropped: 0 })
   })
 })

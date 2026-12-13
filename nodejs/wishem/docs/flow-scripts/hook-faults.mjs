@@ -1,4 +1,4 @@
-// The writer of the fault rows of the hooks `flow-hook` and `lead-slot-hook`: one row in `<state>/hook-faults.csv`.
+// The writer of the fault rows of the hooks `flow-hook`, `lead-slot-hook`, and `bash-hook`: one row in `<state>/hook-faults.csv`.
 // A fault of the write goes as one line to `control/hook-errors.log`. `appendFault` never throws.
 import { appendFileSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ const REASON_LIMIT = 160
 /**
  * Makes one CSV line (no new line) for a refusal of a hook.
  * The reason has single spaces, at most 160 characters, doubled quotes, and outer quotes.
- * @param {{ hook: 'flow-hook' | 'lead-slot-hook', kind: 'usage' | 'correct' | 'gate' | 'crash' | 'stop', reason: string, now?: Date }} row
+ * @param {{ hook: 'flow-hook' | 'lead-slot-hook' | 'bash-hook' | 'drain-guard', kind: 'usage' | 'correct' | 'gate' | 'crash' | 'stop', reason: string, now?: Date }} row
  */
 export const faultRow = ({ hook, kind, reason, now = new Date() }) => {
   const text = String(reason).replace(/\s+/g, ' ').trim().slice(0, REASON_LIMIT).replaceAll('"', '""')

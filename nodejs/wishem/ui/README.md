@@ -90,6 +90,8 @@ The arrow keys of the axis change the value by 16, and by 64 with Shift. Home gi
 
 With `panels` (one node for each item ID), `Tabs` keeps each panel mounted. It hides each panel of a tab that is not selected, and each tab has `aria-controls` of its own panel. With no `panels`, `Tabs` shows `children` as the panel of the selected tab.
 
+With `fill` and `panels`, `Tabs` takes the height of its container, and each panel scrolls by itself. With `more`, the tabs that do not fit go into a menu button with the label of `more` at the end of the tab list. A tab with `keep`, and the selected tab, stay in the tab list. A choice in the menu selects the tab and moves the focus to it.
+
 ## TaskStatus
 
 `TaskStatus` shows one `TaskView` of `@thrashplay/wishem-core`: the status, the marks `Out of date` and `Cycle`, the event, the progress, and the error. With `onStop`, it shows `Stop` while the task works.

@@ -26,16 +26,16 @@ export interface PageLayout {
    */
   panelWidth?: number
   largerStage: boolean
-  packagesFolded: boolean
-  settingsFolded: boolean
+  /**
+   * The selected tab of the tab list `Workbench`: `game`, `packages`, `settings`, or an entity ID.
+   */
+  tab?: string
 }
 
 export const DEFAULT_LAYOUT: PageLayout = {
   version: 1,
   dockFolded: false,
   largerStage: false,
-  packagesFolded: false,
-  settingsFolded: false,
 }
 
 const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -67,8 +67,7 @@ export const readLayout = (storage: Pick<Storage, 'getItem'> | undefined): PageL
     dockFolded: flag(fields.dockFolded),
     ...(isSize(fields.panelWidth) ? { panelWidth: fields.panelWidth } : {}),
     largerStage: flag(fields.largerStage),
-    packagesFolded: flag(fields.packagesFolded),
-    settingsFolded: flag(fields.settingsFolded),
+    ...(typeof fields.tab === 'string' && fields.tab !== '' ? { tab: fields.tab } : {}),
   }
 }
 

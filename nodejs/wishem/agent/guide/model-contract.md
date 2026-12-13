@@ -84,11 +84,25 @@ A `component` field names one component. The value is the ID of a component, wit
 
 A `component` field can have `requires`. The value of `requires` is a list of items. Each item has a `name`, a `type`, and an optional `accept`. The `name` is a prop name: a letter, then letters and digits. The `type` is a field type. The `accept` is one media type, and only an item of the type `bytes` has it. Only a `component` field has a list in `requires`.
 
-A component meets the requirement when, for each item, the first field of its component type with the label equal to the `name` has the `type` of the item. The match of the label is exact, also for the case of the letters. An item with `accept` also needs a `bytes` field whose `accept` list covers the media type of the item. `*/*` covers each media type, `image/*` covers `image/*` and `image/png`, and `image/png` covers only itself. A field with `requires: []` or with no `requires` accepts each component.
+A component meets the requirement when, for each item, its matching field has the `type` of the item. The matching field is the first field of the component type whose label is equal to the `name`. When no label is equal to the `name`, it is the first field whose prop name is equal to the `name`. The prop name of a label is the name that a sidecar gets for it (see the topic `sidecars`): the label `Tile size` gives the name `tileSize`, and the label `Image` gives `image`. The first match compares the label character for character. The match by the prop name can find a label in a different case: the name `image` finds the label `Image`. An item with `accept` also needs a `bytes` field whose `accept` list covers the media type of the item. `*/*` covers each media type, `image/*` covers `image/*` and `image/png`, and `image/png` covers only itself. A field with `requires: []` or with no `requires` accepts each component.
 
 A reference that is not valid is a warning, not an error. The target does not exist, or it does not meet the requirement. The value stays in the model. The store does not refuse a removal because of such a reference. `query` gives a line in `warnings` for each one.
 
 A `component` field of the workbench can name a component of the product. A `component` field of the product names only a component of the product.
+
+## The type Position
+
+The component type `Position` places an entity (see the topic `view-api`). Its IDs are fixed:
+
+| Item           | ID                                         |
+| -------------- | ------------------------------------------ |
+| Component type | `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`  |
+| Field `x`      | `fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88` |
+| Field `y`      | `fld_1ed7b2ab-88ad-4ac3-a18c-296b7f42b0e5` |
+
+The renderer finds the type by its ID, not by its label. A type that you make again, also with the label `Position`, gets a new ID and does not place an entity.
+
+Do not make a type `Position` with `addComponentType`. When the product has no type with the ID `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`, tell the person to copy the definition file of the type `Position` into `product/model/definitions/`.
 
 ## The assets
 

@@ -74,6 +74,20 @@ describe('model-files', () => {
       expect([...files]).toEqual([[RING_HASH, ['assets/ring.png']]])
     })
 
+    it('leaves out an entry with a refused path and gives the path of the good entry', async () => {
+      await writeMap([mapEntry(A1, 'assets/a\\b.png'), mapEntry(A2, 'assets/ring2.png')])
+
+      const files = await assetFilesByHash(
+        folder,
+        modelOf([
+          [A1, RING_HASH],
+          [A2, RING2_HASH],
+        ]),
+      )
+
+      expect([...files]).toEqual([[RING2_HASH, ['assets/ring2.png']]])
+    })
+
     it('gives each file of one hash, in the order of the map', async () => {
       await writeMap([mapEntry(A2, 'assets/b.png'), mapEntry(A1, 'assets/a.png')])
 

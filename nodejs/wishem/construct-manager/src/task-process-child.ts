@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { errorText, type ScriptSet, type TaskBytes, type TaskFetch } from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
 import { createImageCache, runTask } from '@thrashplay/wishem-update/run-task'
@@ -21,6 +22,8 @@ const send = (message: FromTaskProcess): void => {
  * the task fails with `The code of the script <name> changed before the task ran.` `guard` gets the `secrets` of each
  * `run` before the task starts.
  *
+ * The process shows each string in full in the output of `util.inspect`, so that the parent can mask each value.
+ *
  * The process keeps one cache of `eachImage` for its life. A script of a set with no digest for its name gets no cache.
  */
 export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?: Pick<SecretGuard, 'add'>): void => {
@@ -28,6 +31,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
     process.stderr.write('This file runs as a child process with an IPC channel.\n')
     process.exit(1)
   }
+  inspect.defaultOptions.maxStringLength = Infinity
   const sets = new Map<string, ScriptSet>()
   const controllers = new Map<number, AbortController>()
   const pending = new Map<number, Pending>()

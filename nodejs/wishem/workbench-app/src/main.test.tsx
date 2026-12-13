@@ -99,6 +99,19 @@ describe('workbench page', () => {
     expect(document.querySelector('main')?.textContent).toContain('Nothing to show yet.')
   })
 
+  it('gives the app bar no tool tab, because its type has a built-in view', async () => {
+    await import('./main.js')
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+    FakeWebSocket.instances[0]?.welcome(baseModel)
+    await vi.waitFor(() => {
+      expect(document.querySelector('header h1')?.textContent).toBe('Wishem.')
+    })
+    const tabs = document.querySelectorAll('[role="tablist"][aria-label="Workbench"] [role="tab"]')
+    expect(Array.from(tabs, (tab) => tab.textContent)).toEqual(['Game', 'Packages', 'Settings'])
+  })
+
   it('draws the new title after a second welcome message on a new link', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     await import('./main.js')
@@ -562,7 +575,7 @@ describe('workbench page with a product view that throws', () => {
     }
     const views = projectTable('Note', CT_NOTE, { text: FLD_NOTE }, broken)
     vi.doMock('./tools/product-views.js', () => ({
-      loadProductViews: () => Promise.resolve({ views }),
+      loadProductViews: () => Promise.resolve({ views, problems: [], loadFailed: new Set<string>() }),
     }))
 
     await import('./main.js')
@@ -603,6 +616,127 @@ describe('workbench page with a product view that throws', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  const welcomePlay = async (problems: boolean) => {
+    await import('./main.js')
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+    FakeWebSocket.instances[0]?.emit(
+      'message',
+      JSON.stringify({
+        t: 'welcome',
+        protocol: 2,
+        status: 'running',
+        seq: 0,
+        state: {
+          store: baseModel,
+          ...(problems ? { problems: {} } : {}),
+          constructs: { constructs: { play: { status: 'running', link: 'ws://play', startSeq: 1 } } },
+        },
+      }),
+    )
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    })
+    FakeWebSocket.instances[1]?.welcome(noteModel)
+  }
+
+  const tableText = () => document.querySelector('[role="tabpanel"] tbody')?.textContent ?? ''
+
+  it('shows a row in the panel for a product view that throws', async () => {
+    vi.doMock('./hot.js', () => ({ onAfterUpdate: () => undefined, startFastRefresh: () => Promise.resolve() }))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const broken = () => {
+      throw new Error('The note is broken.\nSecond line.')
+    }
+    const views = projectTable('Note', CT_NOTE, { text: FLD_NOTE }, broken)
+    vi.doMock('./tools/product-views.js', () => ({
+      loadProductViews: () => Promise.resolve({ views, problems: [], loadFailed: new Set<string>() }),
+    }))
+    await welcomePlay(true)
+    await vi.waitFor(() => {
+      expect(tableText()).toContain('The note is broken.')
+    })
+    expect(tableText()).toContain('Note.tsx')
+    expect(tableText()).not.toContain('Second line.')
+  })
+
+  it('shows no row for a workbench view that throws', async () => {
+    vi.doMock('./hot.js', () => ({ onAfterUpdate: () => undefined, startFastRefresh: () => Promise.resolve() }))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const broken = () => {
+      throw new Error('The note is broken.')
+    }
+    vi.doMock('./tools/project-views.js', () => ({
+      loadProjectViews: () =>
+        Promise.resolve({
+          views: projectTable('Note', CT_NOTE, { text: FLD_NOTE }, broken),
+          failed: new Set<string>(),
+        }),
+    }))
+    await import('./main.js')
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+    FakeWebSocket.instances[0]?.emit(
+      'message',
+      JSON.stringify({
+        t: 'welcome',
+        protocol: 2,
+        status: 'running',
+        seq: 0,
+        state: { store: noteModel, problems: {} },
+      }),
+    )
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="group"][aria-label="The view Note.tsx cannot be drawn."]')).not.toBeNull()
+    })
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="status"].sr-only')?.textContent).toBe('The view Note.tsx cannot be drawn.')
+    })
+    const dockTab = document.querySelector('[role="tablist"][aria-label="Dock"] [role="tab"]')
+    const panel = document.querySelector(`[role="tabpanel"][aria-labelledby="${dockTab?.id ?? ''}"]`)
+    expect(panel?.textContent).toContain('No problems.')
+  })
+
+  it('reloads the page for a changed path in loadFailed, and for no other path', async () => {
+    let listener: ((paths: readonly string[]) => void) | undefined
+    vi.doMock('./hot.js', () => ({
+      onAfterUpdate: (next: (paths: readonly string[]) => void) => {
+        listener = next
+      },
+      startFastRefresh: () => Promise.resolve(),
+    }))
+    const reload = vi.fn()
+    vi.stubGlobal('location', {
+      host: window.location.host,
+      hostname: window.location.hostname,
+      protocol: window.location.protocol,
+      reload,
+    })
+    const loadProductViews = vi.fn(() =>
+      Promise.resolve({
+        views: new Map(),
+        problems: [],
+        loadFailed: new Set(['/@fs/p/Count.tsx']),
+      }),
+    )
+    vi.doMock('./tools/product-views.js', () => ({ loadProductViews }))
+    await import('./main.js')
+    await vi.waitFor(() => {
+      expect(loadProductViews).toHaveBeenCalledOnce()
+    })
+    await vi.waitFor(() => {
+      expect(listener).toBeDefined()
+    })
+    await loadProductViews.mock.results[0]?.value
+    await Promise.resolve()
+    listener?.(['/@fs/p/Other.tsx'])
+    expect(reload).not.toHaveBeenCalled()
+    listener?.(['/@fs/p/Other.tsx', '/@fs/p/Count.tsx?t=17'])
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('loads the views of the product and of the project after Fast Refresh starts', async () => {
     let started: () => void = () => undefined
     vi.doMock('./hot.js', () => ({
@@ -612,7 +746,9 @@ describe('workbench page with a product view that throws', () => {
           started = done
         }),
     }))
-    const loadProductViews = vi.fn(() => Promise.resolve({ views: new Map() }))
+    const loadProductViews = vi.fn(() =>
+      Promise.resolve({ views: new Map(), problems: [], loadFailed: new Set<string>() }),
+    )
     const loadProjectViews = vi.fn(() => Promise.resolve({ views: new Map(), failed: new Set() }))
     vi.doMock('./tools/product-views.js', () => ({ loadProductViews }))
     vi.doMock('./tools/project-views.js', () => ({ loadProjectViews }))

@@ -1,7 +1,7 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { Button, type ButtonVariant } from './Button.js'
 import type { MenuItem } from './Menu.js'
-import { itemDisabledClass, itemHighlightClass, moveOverEnabled, popupClass } from './popup.js'
+import { menuItemClass, menuPopupClass, moveOverEnabled } from './popup.js'
 import { useThemeScopeElement } from './ThemeScope.js'
 
 export interface MenuButtonItem extends MenuItem {
@@ -29,14 +29,7 @@ export interface MenuButtonProps {
   open?: boolean
 }
 
-const itemClass = [
-  'flex cursor-default items-baseline rounded-sm px-2 py-[5px] break-words no-underline outline-0 select-none',
-  itemHighlightClass,
-  'not-data-disabled:st-hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]',
-  itemDisabledClass,
-].join(' ')
-
-const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
+const itemClass = `${menuItemClass} no-underline`
 
 /**
  * A button that opens a menu of actions below it. The menu is drawn in the nearest theme scope. Enter, Space, or

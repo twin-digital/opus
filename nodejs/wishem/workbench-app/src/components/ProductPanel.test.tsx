@@ -1139,6 +1139,71 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('Ctrl+F', () => {
+    const key = (target: Element, init: KeyboardEventInit): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+      act(() => {
+        target.dispatchEvent(event)
+      })
+      return event
+    }
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+    const field = () => container.querySelector<HTMLInputElement>('fieldset input[type="checkbox"]')
+
+    it('puts the focus in the filter box from the inspector, selects its text, and prevents the default', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      const input = box()
+      expect(input).not.toBeNull()
+      act(() => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        set?.call(input, 'coin')
+        input?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const target = field()
+      expect(target).not.toBeNull()
+      target?.focus()
+      const event = key(target as Element, { key: 'f', ctrlKey: true })
+      expect(event.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(box())
+      expect(box()?.selectionStart).toBe(0)
+      expect(box()?.selectionEnd).toBe(4)
+    })
+
+    it('does the same for Cmd+F and for a capital F', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      for (const init of [
+        { key: 'f', metaKey: true },
+        { key: 'F', ctrlKey: true },
+      ]) {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        const event = key(field() as Element, init)
+        expect(event.defaultPrevented).toBe(true)
+        expect(document.activeElement).toBe(box())
+      }
+    })
+
+    it('does nothing with no entity, with no filter box', () => {
+      draw({ model: { ...model, entities: [] }, scope: [{ store: 'product', model: { ...model, entities: [] } }] })
+      expect(box()).toBeNull()
+      const event = key(container.querySelector('section') as Element, { key: 'f', ctrlKey: true })
+      expect(event.defaultPrevented).toBe(false)
+    })
+
+    it('does nothing with Shift or Alt, or with no Ctrl or Cmd, or with another key', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      for (const init of [
+        { key: 'f', ctrlKey: true, shiftKey: true },
+        { key: 'f', ctrlKey: true, altKey: true },
+        { key: 'f' },
+        { key: 'g', ctrlKey: true },
+      ]) {
+        const event = key(field() as Element, init)
+        expect(event.defaultPrevented).toBe(false)
+        expect(document.activeElement).not.toBe(box())
+      }
+    })
+  })
+
   describe('a waiting script', () => {
     const OTHER_ENTITY = 'e_7a7a7a7a-bbbb-cccc'
     const two: Model = {
@@ -1162,6 +1227,98 @@ describe('ProductPanel', () => {
     it('shows no badge and no callout with no wait', () => {
       draw({ model: two, selected: SAMPLE_ENTITY, waiting: [] })
       expect(container.textContent).not.toContain('Script waits')
+    })
+  })
+  describe('the section Component types', () => {
+    const section = () => container.querySelector('section[aria-label="Component types"]')
+
+    it('is between the entity list and the section Assets, with the button New component type', () => {
+      draw()
+      const list = container.querySelector('nav') as Element
+      const assets = container.querySelector('section[aria-label="Assets"]') as Element
+      expect(section()).not.toBeNull()
+      expect(list.compareDocumentPosition(section() as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect((section() as Element).compareDocumentPosition(assets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(section()?.textContent).toContain('Component types')
+      expect(section()?.querySelector('[data-new-type]')?.textContent).toBe('New component type')
+    })
+
+    it('disables the button with no newType', () => {
+      draw()
+      expect(section()?.querySelector<HTMLButtonElement>('[data-new-type]')?.disabled).toBe(true)
+    })
+
+    it('sends the new label through newType and shows its form', async () => {
+      const create = vi.fn(() => Promise.resolve({ ok: true as const }))
+      draw({ newType: { create, labelError: () => undefined } })
+      pressElement(section()?.querySelector('[data-new-type]') as Element)
+      const input = section()?.querySelector('input') as HTMLInputElement
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'Player')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      pressElement(
+        Array.from(section()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Create') as Element,
+      )
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 0))
+      })
+      expect(create).toHaveBeenCalledExactlyOnceWith('Player')
+    })
+  })
+
+  describe('the run mark and the live values', () => {
+    const counterId = cid(SAMPLE_ENTITY, COUNTER_TYPE)
+    const live = { [counterId]: { [COUNT_FIELD]: 7 } }
+    const count = () =>
+      Array.from(container.querySelectorAll<HTMLInputElement>('input[type="text"]')).find(
+        (input) => input.labels?.[0]?.textContent === 'count',
+      )
+    const callout = () => container.querySelector('[role="status"], [role="note"], [data-callout]')
+
+    it('shows the mark Running, the texts, the live value, and the border', () => {
+      draw({ selected: SAMPLE_ENTITY, run: 'running', live })
+      expect(container.textContent).toContain('Running')
+      expect(container.textContent).toContain('Running: the inspector shows live values.')
+      expect(container.textContent).toContain('An edit changes the saved model and the running game.')
+      expect(count()?.value).toBe('7')
+      expect(container.textContent).toContain('Saved value: 0')
+      expect(container.querySelector('section[class*="border-info"]')).not.toBeNull()
+      expect(callout()).not.toBeNull()
+    })
+
+    it('shows the mark Paused', () => {
+      draw({ selected: SAMPLE_ENTITY, run: 'paused', live })
+      expect(container.textContent).toContain('Paused: the inspector shows live values.')
+      expect(container.textContent).not.toContain('Running: the inspector')
+    })
+
+    it('shows no mark, no live value, and no border with no `run`', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      expect(container.textContent).not.toContain('the inspector shows live values')
+      expect(count()?.value).toBe('0')
+      expect(container.querySelector('section[class*="border-info"]')).toBeNull()
+    })
+
+    it('shows no mark and no live value with the source `workbench`', () => {
+      draw({ selected: SAMPLE_ENTITY, run: 'running', live, source: 'workbench' })
+      expect(container.textContent).not.toContain('the inspector shows live values')
+      expect(count()?.value).toBe('0')
+      expect(container.textContent).not.toContain('Saved value')
+      expect(container.querySelector('section[class*="border-info"]')).toBeNull()
+    })
+
+    it('calls onKeepLive with the component, the field, and the live value', async () => {
+      const onKeepLive = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ selected: SAMPLE_ENTITY, run: 'running', live, onKeepLive })
+      const button = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.ariaLabel === 'Keep live value of count',
+      )
+      pressElement(button as Element)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onKeepLive).toHaveBeenCalledExactlyOnceWith({ component: counterId, field: COUNT_FIELD, value: 7 })
     })
   })
 
@@ -1792,6 +1949,44 @@ describe('ProductPanel', () => {
         await flush()
         expect(document.activeElement).not.toBe(rm(CH))
       })
+    })
+  })
+
+  describe('the entity filter', () => {
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+    const type = (text: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        setter?.call(box(), text)
+        box()?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    it('matches the full ID of an entity, not only its short ID', () => {
+      draw()
+      type('bbbb-cccc')
+      expect(items().map((item) => item.textContent)).toEqual(['Switche_5f0c1d2e'])
+    })
+
+    it('matches the label of a component type', () => {
+      draw()
+      type('counter')
+      expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3'])
+    })
+
+    it('keeps a hidden selected entity in the inspector', () => {
+      draw({ selected: SWITCH_ENTITY })
+      type('color')
+      expect(items()).toHaveLength(1)
+      expect(container.querySelector('h2')?.textContent).toBe('Switch')
+    })
+
+    it('clears the text when the source changes', () => {
+      draw()
+      type('color')
+      draw({ source: 'workbench' })
+      expect(box()?.value).toBe('')
+      expect(items()).toHaveLength(2)
     })
   })
 })

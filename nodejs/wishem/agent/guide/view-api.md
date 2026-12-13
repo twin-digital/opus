@@ -11,7 +11,7 @@ A view is two files in the folder of the React views of the product:
 
 The renderer draws one picture for each enabled component of the component type. It draws the pictures in the order of the entities, and for one entity in the order of its components. It draws nothing for a disabled component or a disabled entity. A file that ends with `.test.tsx` is not a view. Use `readView` to read both files of a view.
 
-Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
+Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Use `editView` for a small change of a view of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeView` for a new view or a large change. `editScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
 
 ## What a view imports
 
@@ -141,6 +141,8 @@ Each call gives a promise that never rejects. The promise has an outcome:
 - `{ ok: false, reason, problems }`: the hub refused the input. The reason is `not-permitted`, `not-running`, `unknown-type`, or `invalid`.
 - `reason: 'unknown'`: the link ended before the result. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
+
+A choice that must stay after a reload goes in a field of the component. Examples are a selected item, a tab, and a toggle. The view reads it from its prop and changes it with `wishem.setField`. Use view state only for a short display state. An example is the load state of an image. Wishem reloads the page when a view file or a sidecar changes, and the reload clears view state.
 
 A view of the workbench can use `setField` like this. A view of the product uses `wishem.send` for a click or a pointer input (see "A player input").
 
@@ -421,6 +423,28 @@ const List = ({ items }: Props) => (
 
 export default List
 ```
+
+## The position of an entity
+
+A component of the type `Position` places an entity. The type has the ID `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159`, and the label does not matter. It has two `number` fields, `x` and `y`. A value that is not a finite number counts as 0.
+
+When a top-level entity has an enabled `Position` component, the renderer draws the views of the entity in one box. The box is at `x`, `y` px from the top left corner of the containing block. A view needs no `position` style. Do not give a view a `position` style to place the entity.
+
+- The renderer draws the placed entities in the order of the entities. The later entity is on top where two entities overlap. The box has no `z-index`. A placed entity paints above the entities in the flow.
+- An entity with no enabled `Position` draws in the flow. An entity with a `Position` and no view has no box.
+- A held entity (a `reference` field or a `reference-list` field names it) ignores its `Position`. It draws in the picture of its holder.
+- An `absolute` element of a view in a box takes the box as its containing block.
+- A `smooth` field does not blend the box. The box moves at each tick, not between two ticks.
+- When a `Position` is added, removed, enabled, or disabled, the renderer mounts the views of the entity again. A view loses its local state and its focus.
+
+## The tab of a workbench tool
+
+The page shows each top-level entity of the workbench that draws a view in its own tab. A tool is one top-level entity. The tab draws only that entity and the entities that it holds. The entity of the app bar has no tab. It draws in a line above the main area.
+
+- Give the entity of a tool a `Name` field with the name of the tool. The tab has that name. With no `Name` field, the tab has the label of the component type.
+- Put the other entities of the tool under that entity through `reference` fields and `reference-list` fields of its view. See "A nested entity". An entity that no view holds gets its own tab.
+- The panel of a tool can be as tall as it needs, because its tab scrolls.
+- While its tab is not selected, a panel is hidden, and a view that measures itself gets 0 pixels. Measure again when the size changes, for example with a `ResizeObserver`.
 
 ## The rules of a view
 

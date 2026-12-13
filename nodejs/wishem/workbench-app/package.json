@@ -5,6 +5,7 @@
   "description": "The Wishem workbench application: the page and the style guide.",
   "type": "module",
   "scripts": {
+    "bench:wish": "node scripts/bench-wish.ts",
     "build": "build",
     "clean": "clean",
     "dev": "vite --host",

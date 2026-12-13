@@ -90,12 +90,27 @@ my-game/
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
   workbench/views/react/      the workbench views of your project (empty)
   product/package.json        the packages of your product scripts (none)
-  product/model/definitions/  the component types of your product (Image)
+  product/model/definitions/  the component types of your product (Image, Position)
   product/model/state.json    the entities of your product (none)
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
   product/tests/              the kept play-tests of your product (empty)
+```
+
+The type `Position` has the number fields `x` and `y`. A component of this type places its entity in a React view at the point (`x`, `y`), in pixels from the top left corner of the view.
+
+A project from an earlier version has no type `Position`. Do not ask the agent to make it: the type needs a fixed ID. Copy this text to the file `product/model/definitions/ct_5994c154-8574-4b2e-a8ce-732c5d4c3159.json`:
+
+```json
+{
+  "id": "ct_5994c154-8574-4b2e-a8ce-732c5d4c3159",
+  "label": "Position",
+  "fields": [
+    { "id": "fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88", "label": "x", "type": "number" },
+    { "id": "fld_1ed7b2ab-88ad-4ac3-a18c-296b7f42b0e5", "label": "y", "type": "number" }
+  ]
+}
 ```
 
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
@@ -122,7 +137,7 @@ wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product tests /home/ana/games/my-game/product/tests
 wishem: workbench scripts run in the process 4242
-wishem: product: 1 component type, 0 entities
+wishem: product: 2 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
@@ -138,17 +153,25 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 ## The panels of the workbench
 
-The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
+The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. Each tool of the workbench has its own tab. The app bar is in one line above the main area, with no tab. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
 ## The layout of the page
 
-The page has these handles and buttons. The workbench keeps each setting in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
+The app bar is above the main area. The left column has tabs, and the run area is beside it. In a window that is narrower than 1200 pixels, the run area is above the tabs.
+
+- The tab `Game` holds the product panel and the component type panel.
+- Each tool of the workbench has one tab. A new tool selects its tab.
+- The tab `Packages` holds the panel `Packages`, and the tab `Settings` holds the panel `Settings`.
+- When the tabs do not fit, the button `More` lists the other tools.
+
+A change of tab keeps what you selected and what you typed in each tab.
+
+The page has these handles and buttons. The workbench keeps each setting and the selected tab in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
 
 - `Fold dock` folds the dock to one line with the tabs `Wishes` and `Problems`. The panels stay mounted, so the text of the prompt box stays. `Open dock` or a click on a tab opens the dock again.
 - `Dock height` is the handle above the dock. Drag it, or press the arrow keys (16 pixels, 64 with Shift), Home, or End. Enter or a double click removes the set height.
 - `Panel width` is the handle between the left column and the run area. It works in the same way. It shows only in a window that is at least 1200 pixels wide.
 - `Larger stage` hides the left column, so that the run area takes the width of the main area. Press it again to show the column. It shows only in a window that is at least 1200 pixels wide.
-- `Fold Packages` and `Fold Settings` fold these panels to their header.
 
 ## What the agent checks
 
@@ -165,6 +188,25 @@ A wish gives one of these problems in its entry. The changes that the wish made 
 - Usage limit: `The Claude command reached a usage limit. Send the wish again after the limit resets at <time>.` When the command gives no time, the text is `The Claude command reached a usage limit. Send the wish again when the limit resets.` When no credits are left, the text is `The Claude command has no credits left. Add credits, and send the wish again.`
 
 The isolation of the agent has limits. The options `--restricted` and `--disable-slash-commands` stop the settings files of the user, of a project, and of a local source, and stop skills and commands. No option of the Claude command stops these, so they can still load: the `CLAUDE.md` and rules files of your home folder, the automatic memory, the managed settings, and the plugins. A process that the agent starts in its own session leaves the process group, and a stop of the workbench does not reach it. The agent has no built-in tool, so it starts no such process itself.
+
+## What the agent can read
+
+The agent reads each text file of your project that git does not ignore. It reads a file that you name in a wish, for example a data file. It also reads a file that you edit by hand. The agent only reads. It writes no file of the project with these tools.
+
+The Claude command sends the text that the agent reads to Anthropic over HTTPS.
+
+The agent does not read these files:
+
+- a file that git ignores
+- a file with a secret name, for example `.env` or a key file
+- the secret store file
+- a file outside the project folder, and a link that leads out of it
+
+To keep a file from the agent, do one of these:
+
+- Add the file to `.gitignore`.
+- Give the file a secret name.
+- Keep the value in the secret store.
 
 ## What you see
 
@@ -218,7 +260,7 @@ Each wish carries the last 6 wishes of the conversation with their replies. It a
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
 
-The bar `Changes` is below the views and above the panels. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
+The bar `Changes` is below the app bar line and above the tabs. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
 
 ## A problem in a model file
 
@@ -227,6 +269,17 @@ A problem in a model file shows in two places while the workbench runs. The term
 The tab `Problems` shows the number of errors and the number of warnings after its label, also while another tab is selected. Select the tab, or press Right when the tab `Wishes` has the focus. The table has the columns `Severity`, `Message`, `File`, `Line`, and `Thing`. The file is the path in the model folder, for example `state.json` or `definitions/coin.json`. The line is `<line>:<column>`. The thing names the entity, the component type, or the field of the problem, for example `Entity e_1a2b3c4d · Health · Max`. The rows are in this order: errors, warnings, then messages. The row `Message` `The last correct model stays.` shows while a file is not correct. The panel shows at most 100 rows. With more problems, it shows `100 of <count> problems shown.` above the table. With no problem, it shows `No problems.`
 
 When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. A failed task of a workbench step also shows in the tab `Problems`, as one error row with the message `The task of the workbench script <script> failed: <error>`. The row goes away when the task has a new result. The problems of the workbench model files show in the terminal only.
+
+A problem in a view of the product shows in the tab `Problems` too, with no error overlay on the page. The file of a row is the name in the views folder, for example `Count.tsx`. These rows show:
+
+- A file in the views folder that Wishem refuses, for example a symbolic link (`Warning`). The terminal line does not change.
+- A view file or a sidecar with a syntax error (`Error`, with the line and the column). The stage shows `The view <file> cannot be drawn.` in the place of the view, and the other views draw.
+- A sidecar whose `props` is not a map (`Error`). The stage shows `The views of the product are not correct.`
+- A sidecar that names a component type that the product does not have (`Error`): `the sidecar <file> names the component type <ID>, which does not exist.` The other views draw.
+- A view file that throws when it loads (`Error`): `The view file cannot be loaded: <error>`. The row shows after the next load of the page.
+- A view that throws when it draws (`Error`, with the thing `View <name> · <component type>`). The row stays while the error box shows.
+
+Save a correct file, and the row goes away. A view that threw draws again with no action. After a view file that threw when it loaded, the page loads again by itself.
 
 ## The component type panel
 
@@ -238,6 +291,17 @@ The panel has these rows:
 - `Script`: the file of the script and its status.
 - `Views`: each view of the type.
 - `Used by`: the number of entities that have the type.
+
+The panel has these controls:
+
+- `Rename` (below the heading): type a new label and press Enter or `Save`. The label of the type changes in the panel, in the entity list, and in the inspector. The name of the definition file does not change.
+- `Remove component type`: removes the type when no entity and no asset has a component of the type. Else the panel gives the count of the entities and the assets that have it, and says to remove these components first. The removal also removes the definition file. A script of the type stays.
+- `Add field`: type a label, select a type of field, and press `Add`. A field of the type `asset` or `asset-list` also asks for an asset type. A field of the type `bytes` also asks for the media types that it accepts.
+- `Rename field <label>` and `Remove field <label>` in each row of `Fields`. When entities or assets have a value for the field, `Remove field` shows a check with the count. Press `Remove` to remove the field with its values.
+
+A label of a type or of a field must be new in its place. A message shows when the label exists.
+
+The controls work while the product runs. The running product gets the new definitions. A script that uses a removed field shows as `Script waits`, and the product runs on.
 
 The status of the script is one of these:
 
@@ -253,36 +317,50 @@ The panel has two tabs. Use the arrow keys to move between them.
 
 A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.
 
+### Make a component type
+
+1. In the product panel, press `New component type`. Type a label and press `Create`. The panel of the new type opens with `No fields`.
+2. Press `Add field` for each field of the type. Type a label, select a type of field, and press `Add`.
+3. Add entities with the type. Use a wish, or a script of the product.
+4. To remove a field, press `Remove field <label>` in its row. Read the check and press `Remove`.
+5. To remove the type, press `Remove component type` and then `Remove`.
+
+Select `Model` before step 1 to choose which model gets the type: the product or the workbench.
+
 ## Add images to your product
 
-You add PNG files to your product with an import. Use one of these two ways:
+You add PNG, JPEG, and WebP files to your product with an import. Use one of these two ways:
 
 - Drag the files from your file manager and drop them on the page of the workbench.
-- Press `Import PNG` in the assets section and select the files.
+- Press `Import images` in the assets section and select the files.
 
-An import needs a component type for PNG images. A new project has the type `Image` for PNG images. In a product without a type for PNG images, each file shows this result:
+An import needs a component type for images. A new project has the type `Image`. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
 
 ```
-The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
+The product has no component type for images. Make the wish "Add an image type for PNG, JPEG, and WebP files", and then import the file again.
 ```
+
+When the `bytes` fields of your product do not accept the media type of a file, the file shows `The product imports only <list> files.` The list holds the media types that your product accepts, for example `image/png` or `image/png and image/webp`. A file of a different type, such as a GIF file, shows this result with the list of the types that your product accepts. A file that is not a PNG, JPEG, or WebP image, or that is too large, shows `The file is not a PNG, JPEG, or WebP image, or the image is too large.`
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
 
+The pixel view below the header draws each pixel of the picture, with numbers for the columns and the rows. The numbers start at 0. They are the same as `x` and `y`. When the pixels show large, each column and row has a number. When they show small, only each 4th or 8th one has a number, and also the first and the last one. A 4th or 8th one that is too near the last one has no number. The pixel view shows images up to 64 × 64 pixels.
+
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
-Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
+Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.<extension>` in your product model folder. The extension is `png`, `jpg`, or `webp`, as the bytes give it. The name comes from the name of the file. If an asset file already holds the same bytes, the import still writes a new file for the new asset. If another file has the name, the new file gets `-2`, `-3`, and so on, before the extension.
 
 A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires. The list shows the last 8 items. With more than 8 items, a line above the list shows a count text such as `8 of 20 shown` and the button `Show all 20`. Press the button to see each item. Then press `Show the last 8` to see the last 8 items again.
 
 A field of the type `image-list` shows its images as a numbered list. Each item has a thumbnail, the asset that made the image (its name and short ID, or `no candidate`), and its notes as pairs of a name and a value (or `no notes`). The notes are in the order of their names. The list shows the last 8 images, and each image keeps its number. With more than 8 images, a line above the list shows a count text such as `8 of 20 shown` and the button `Show all 20`. Press the button to see each image. Then press `Show the last 8` to see the last 8 images again. The row shows `no value` when the field has no value, and `empty list` when the list has no item. Press `Clear` to remove the value of the field. The panel does not add, remove, or edit an item. The agent and the scripts of your product set the list.
 
-To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new PNG over its file in `assets/`. The thumbnail changes with no reload.
+To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new image over its file in `assets/`. The thumbnail changes with no reload.
 
 Limits:
 
-- Wishem imports only PNG files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
+- Wishem imports only PNG, JPEG, and WebP files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
 - The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
@@ -484,7 +562,7 @@ A script declares the secrets that it needs in the key `secrets` of its sidecar,
 
 ### The panel Settings
 
-The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
+The panel `Settings` is in the tab `Settings`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
 
 - `Replace` opens a field `New value of <name>`. Type the new key, and press `Save key`.
 - `Remove` asks first. Press `Remove` in the check to remove the secret. A script that declares it then shows `Needs a key` again.
@@ -552,7 +630,7 @@ An import of a package of the other side fails with `Cannot find package '<name>
 
 ### The panel Packages
 
-The page shows the panel `Packages` after the product panel. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
+The panel `Packages` is in the tab `Packages`. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
 
 To add a package, type the name and the range in the form, select the side, and press `Add package`. The first range is `latest`, and the first side is `Product`. The page shows a problem of the name or the range under its field and sends nothing. The workbench changes the `package.json` of the side and installs the packages. The panel needs no approval. The badge in the header shows `Installing`, and then `Installed`. An add that the workbench refuses shows `Not added.` and the reason, and the form keeps its values.
 
@@ -813,11 +891,15 @@ Each run of `wishem workbench` writes one session log: `<project>/.wishem/sessio
 | `generation`   | The first result of a generator. The line holds the generator and the number of new images.          |
 | `regeneration` | A later result of the same generator in the session, with its number of new images.                  |
 | `import`       | An asset that you add to the product from the page.                                                  |
-| `asset-change` | An asset of the product that you add, remove, or change from the page, or with a file in `assets/`.  |
+| `asset-change` | An asset of the product that changes. The line has `by`: who made the change (see below).            |
 | `select`       | A generated image that you pick with the field of a generator.                                       |
+| `picture`      | A new image in the bytes of an asset. The line has `by`, the hash, and the model (see below).        |
+| `image-call`   | An image that the agent keeps with a tool in a wish: the wish, the tool, and the hash.               |
 | `error`        | An error that the page shows (an alert, a red callout, a failed task, or the error text of a field). |
 
-The log holds no change that the agent makes in a wish, and no change that the start makes before it prints `workbench at`. It holds no click that changes no state.
+The field `by` of a change and of a picture names its source: `agent` (the agent in a wish, with the wish ID in `wish`), `script`, `task`, `page`, `storage` (a file in `assets/`), or `unknown`. A picture in the product that has the hash of a workbench asset has that asset in `from`. This shows a select step of a task.
+
+The log holds no other change that the agent makes in a wish, and no change that the start makes before it prints `workbench at`. It holds no click that changes no state.
 
 The page reports each error in each open tab. An error that two places of the page show, for example a failed task and its row in the list of problems, is two lines. Two tabs give two lines for one error. Use one tab when you count the errors.
 
@@ -839,8 +921,11 @@ regeneration   2   (2 images)
 import         1
 asset-change   2
 select         1
+picture        3   (agent 1, task 2)
+image-call     1
 undo           1
 error          2
+wish wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73: 1 image call
 time: 12m 31s (09:14:40 to 09:27:11 UTC)
 errors:
   09:20:03 The wish failed. The agent ended with no answer.

@@ -58,10 +58,12 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-art-judge](./nodejs/wishem/art-judge): Scores a set of PNG art files against a design brief for the asset designer trial.
 - [@thrashplay/wishem-bench](./nodejs/wishem/bench): The model of the full size of Wishem and the measurements that use it.
 - [@thrashplay/wishem-browser-server](./nodejs/wishem/browser-server): The browser server and the page server that the Wishem packages with a browser test share.
+- [@thrashplay/wishem-change-check](./nodejs/wishem/change-check): Checks that a change of PNG art landed and that no other pixel changed.
 - [@thrashplay/wishem-clock](./nodejs/wishem/clock): The time subsystem and the clock of a Wishem construct. Runs with no Node.js API.
 - [@thrashplay/wishem-command](./nodejs/wishem/command): The wishem command of Wishem. Runs a construct for a model folder, and runs the product constructs of a mounted product.
 - [@thrashplay/wishem-construct-manager](./nodejs/wishem/construct-manager): The construct manager of the Wishem workbench: the construct list, which holds each product construct that must run, and the changes of a product model. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-core](./nodejs/wishem/core): The model, the validation, and the store of Wishem. Runs with no Node.js API.
+- [@thrashplay/wishem-designer-driver](./nodejs/wishem/designer-driver): The command wishem-driver: an agent opens the workbench of a Wishem project in a browser, sends wishes, and reads the page.
 - [@thrashplay/wishem-docs-check](./nodejs/wishem/docs-check): Tests that the architecture document of Wishem agrees with the packages.
 - [@thrashplay/wishem-fake-image-service](./nodejs/wishem/fake-image-service): A local HTTP service that stands in for PixelLab in Wishem tests and test guides. Needs a key, gives one known PNG, and logs each request.
 - [@thrashplay/wishem-host-nodejs](./nodejs/wishem/host-nodejs): Runs a Wishem construct in a Node.js process. Reads and writes a model folder and serves the link of the hub over local WebSocket.

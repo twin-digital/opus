@@ -223,8 +223,52 @@ export type ToolResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
 
+/**
+ * One image that a tool of a wish kept.
+ */
+export interface ImageCall {
+  wish: string
+  tool: string
+  hash: string
+}
+
+/**
+ * The time of one tool call. `start` is `performance.now()` at the start of the call.
+ */
+export interface CallRow {
+  tool: string
+  start: number
+  /**
+   * The duration of the call in ms.
+   */
+  ms: number
+  /**
+   * The sum of the durations of the code checks of the call in ms.
+   */
+  checkMs: number
+  ok: boolean
+}
+
+/**
+ * The project folder of an installed workbench and the files in it that the tools never read.
+ */
+export interface ProjectFolder {
+  /**
+   * The absolute path of the project folder.
+   */
+  readonly root: string
+  /**
+   * The absolute paths of files that the tools never read, for example the secret store.
+   */
+  readonly hidden: readonly string[]
+}
+
 export interface ToolContext {
   readonly port: Port
+  /**
+   * The project folder. Only an installed workbench has it.
+   */
+  readonly project?: ProjectFolder
   /**
    * The wish ID: the source of each input of the session.
    */
@@ -280,6 +324,10 @@ export interface ToolContext {
   readonly setAnswer: (answer: WishAnswer) => void
   readonly holdBeforeSubmit?: (tool: string) => Promise<void>
   /**
+   * Called after a tool keeps an image in a byte storage, with the wish, the tool, and the hash.
+   */
+  readonly onImageCall?: (call: ImageCall) => void
+  /**
    * The play-tests of the tool server. Not set when the tool server has no launcher.
    */
   readonly playTest?: PlayTestRunner
@@ -287,6 +335,10 @@ export interface ToolContext {
    * The reader of `play`. Not set when the workbench cannot read the game.
    */
   readonly game?: GameReader
+  /**
+   * Gets the row of each tool call, also a call that throws.
+   */
+  readonly onCall?: (row: CallRow) => void
 }
 
 export type Tool<A> = (context: ToolContext, args: A) => Promise<ToolResult>

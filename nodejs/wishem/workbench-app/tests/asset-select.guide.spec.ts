@@ -150,7 +150,7 @@ test('steps 1 to 8: the selection of an asset and the asset inspector', async ({
 
     // Step 2: the import shows the asset with no reload.
     const chooser = page.waitForEvent('filechooser', { timeout: WAIT })
-    await page.getByRole('button', { name: 'Import PNG' }).click({ timeout: WAIT })
+    await page.getByRole('button', { name: 'Import images' }).click({ timeout: WAIT })
     await (await chooser).setFiles(HERO, { timeout: WAIT })
     await expect(assets(page).locator('[role="status"] li')).toContainText('hero.png')
     await expect(assets(page).locator('[role="status"] li')).toContainText('Imported')

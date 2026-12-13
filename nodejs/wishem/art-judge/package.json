@@ -41,6 +41,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@thrashplay/wishem-trial-game": "workspace:*",
     "fast-png": "catalog:"
   },
   "devDependencies": {

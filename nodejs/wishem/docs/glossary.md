@@ -56,9 +56,9 @@ Terms in each group are in alphabetical order.
 
 **Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` or `asset-list`, or the candidate of an image item, names it, and a renderer draws that use. An asset comes from an import of a file, or from a tool of the page that sends `product/add-asset`. Each model has its own assets: the workbench model and the product model. The agent adds an asset with `putImage` and `addAsset`, with the target `workbench` or `product`. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
 
-**Asset file**: The file in `assets/` of a model folder, of the workbench or of the product, that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash. An import of bytes that no asset file holds writes a new asset file with the stem of the file name. An import of equal bytes writes no new asset file.
+**Asset file**: The file in `assets/` of a model folder, of the workbench or of the product, that holds the current bytes of one `bytes` value of an asset, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash. An import of bytes that no asset file holds writes a new asset file with the stem of the file name. An import of equal bytes also writes a new asset file.
 
-**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
+**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each `bytes` value of an asset to its own asset file, with the asset, the component, and the field of the value. It holds no hash. Git holds it.
 
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
@@ -92,7 +92,7 @@ Terms in each group are in alphabetical order.
 
 **Image item**: One item of the value of an `image-list` field: `{ image, candidate?, notes }`. The `image` is a content hash. The `candidate` is the ID of an asset of the same model, and it is optional. The `notes` are an object of strings, numbers, and booleans. An image item has no asset file.
 
-**Import** (**Proposed**): The action of the designer that adds PNG files to the product. The designer drops files on the page or presses `Import PNG`. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
+**Import** (**Proposed**): The action of the designer that adds PNG, JPEG, and WebP files to the product. The designer drops files on the page or presses `Import images`. The media type comes from the bytes of the file. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
 
 **Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it. A change of a label does not change the name of a prop.
 
@@ -130,7 +130,7 @@ Terms in each group are in alphabetical order.
 
 **Replay**: To apply a record to a new construct, with or without a changed value.
 
-**Requirement**: The list `requires` of a `component` field: the fields that the target must have, each with a name and a type, and `accept` for a `bytes` field. A field of the target matches an item when its label is the name exactly and its type is the type.
+**Requirement**: The list `requires` of a `component` field: the fields that the target must have, each with a name and a type, and `accept` for a `bytes` field. A field of the target matches an item when its label is the name, or its prop name is the name, and its type is the type.
 
 **Restore**: To load a checkpoint into a construct.
 
@@ -280,7 +280,7 @@ Terms in each group are in alphabetical order.
 
 **PixiJS view** (**Proposed**): The kind of view that the PixiJS renderer runs: a file with a default export of `create` and `update`, and a sidecar of the kind `pixi`. A PixiJS view makes one display object for each component of its component type.
 
-**Player input subsystem**: The input subsystem of a page that reads the keys of the input maps and sends their values with `update/send`. `attachPlayerInput` of `renderer-react` provides it.
+**Player input subsystem**: The input subsystem of a page that reads the keys and the gamepad of the input maps and sends their values with `update/send`. `attachPlayerInput` of `renderer-react` provides it.
 
 **Port** (**Proposed**): The interface that an I/O subsystem uses to communicate with the hub. A port has three operations: `submit(input)` sends an input, `read()` gets the joined state, and `subscribe(listener)` gets the hub events. Only an input subsystem can use `submit`. A model subsystem gets no port. In the process of the hub, a port is direct calls.
 

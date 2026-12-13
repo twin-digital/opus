@@ -7,7 +7,7 @@
 // The run adds its ID to the list in the variable WISHEM_HEAVY_RUN, which a child process inherits. A nested run keeps
 // the IDs of the outer runs, so the sweep of an outer run also ends the leftovers of an inner run.
 // The number of slots: `heavySlots` of /workspace/.agent/wishem/control/limits.json is the maximum, and the file
-// /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 4).
+// /workspace/.agent/wishem/heavy-slots can give a lower number. With no `heavySlots`, the file applies (default 2, at most 10).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1 and at most 8, if it is not set.
 // A command with --maxWorkers or --no-file-parallelism gets no limit from this script, except a light run (below).
@@ -22,13 +22,19 @@
 // A request that finds each slot (or light lane) busy, or the anon memory at or above `stops.anonPct` of limits.json, waits in a
 // queue, first in, first out, at most QUEUE_WAIT_MS (100 seconds). Only the first request of the queue tries a slot, and it checks
 // the anon memory before each try. When the limit ends, it exits 75 with no run. One call lasts at most 250 seconds (100 + 140 + 10).
+// A full test suite of a package (a test task or `vitest` with no named test file) waits while the `cpu_pct` of the last
+// row of resources.csv is above CPU_STOP_PCT (85) percent. The row must be at most CPU_ROW_AGE_MS (180 seconds) old; with no
+// fresh row there is no wait. The request waits before it joins the queue, so a run of named files can start first.
+// The CPU wait and the queue wait share one deadline of QUEUE_WAIT_MS from the start. At the deadline the call exits 75 with no run
+// and logs the slot `cpu-busy`. A run with a named test file (also `file:12`), `--grep`, or `--project` is not a full test suite.
 // A retry gets a new ticket at the end of the queue (a known limit). A ticket file in WISHEM_LOCK_DIR marks each waiting request;
 // a ticket of a process that ended is ignored.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_WAIT_MS sets the queue limit in milliseconds (at least 1000). check-change.mjs and finish-change.mjs set it; a test sets it.
+// WISHEM_HEAVY_CPU_WAIT_MARK is the path of a file that the run creates when it first waits for the CPU. Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
-// no --project is a full UI run. It runs only at the gate: check-change.mjs sets WISHEM_UI_GATE=1 for each part.
+// no --project is a full UI run. It runs only through check-change.mjs (the gate and the sweep): it sets WISHEM_UI_GATE=1 for each part.
 // Any other call exits 2 with no run and no slot, and logs the slot `refused`.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv. A run whose time limit timer fired more than
 // 30 seconds late (the host stopped) has its run_ms reduced by the delay, and one more line with the slot `stopped` and the delay as run_ms.
@@ -46,15 +52,13 @@ import {
 } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
-import { heavySlotCount, loadLimits, limitsFile, testWorkerCount } from './limits.mjs'
+import { heavySlotCount, loadLimits, limitsFile, slotLockNames, testWorkerCount } from './limits.mjs'
 import { STATE_DIR as STATE } from './state-dir.mjs'
 
 const LOG = join(STATE, 'heavy-log.csv')
 const TURBO_FILE = join(STATE, 'turbo-concurrency')
 const LOCK_DIR = process.env.WISHEM_LOCK_DIR || '/tmp'
-export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-heavy-3.lock', 'wishem-heavy-4.lock'].map(
-  (name) => join(LOCK_DIR, name),
-)
+export const ALL_SLOTS = slotLockNames().map((name) => join(LOCK_DIR, name))
 const BUSY = 201
 export const QUEUE_WAIT_MS = 100_000
 const WAIT_OVERRIDE = Number(process.env.WISHEM_HEAVY_WAIT_MS)
@@ -177,6 +181,33 @@ if (command.length === 0) {
   process.exit(2)
 }
 
+const CPU_STOP_PCT = 85
+const CPU_ROW_AGE_MS = 180_000
+const TEST_TASK = /^(test(:[\w:-]+)?|vitest|--test)$/
+
+/** True when the command runs a test task or vitest and names no test file, --grep, or --project: a full test suite. */
+const isFullSuite = (words) => {
+  const tokens = words.flatMap((word) => word.split(/\s+/)).filter(Boolean)
+  return (
+    tokens.some((word) => TEST_TASK.test(word)) && !tokens.some((word) => TEST_FILE.test(word) || SELECTOR.test(word))
+  )
+}
+
+/** The `cpu_pct` of the last row of resources.csv, or undefined when the row is missing, old, or not valid. */
+const cpuPct = () => {
+  try {
+    const [header, ...rows] = readFileSync(join(STATE, 'resources.csv'), 'utf8').trimEnd().split('\n')
+    const cells = rows.at(-1)?.split(',') ?? []
+    const cell = cells[header.split(',').indexOf('cpu_pct')]
+    const age = Date.now() - Date.parse(cells[0])
+    return cell !== undefined && cell !== '' && Number.isFinite(Number(cell)) && age <= CPU_ROW_AGE_MS ?
+        Number(cell)
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const slotCount = () => heavySlotCount(STATE)
 
 const turboConcurrency = () => {
@@ -214,7 +245,7 @@ const isFullUiRun = () => {
 }
 if (process.env.WISHEM_UI_GATE !== '1' && isFullUiRun()) {
   console.error(
-    'heavy: a full UI run (test:ui or playwright test) is only for the gate. Run one spec file or --grep (a test file for a node --test package): `-- <file>` or `-- --grep <name>`.',
+    'heavy: a full UI run (test:ui or playwright test) is only for check-change.mjs (the gate and the sweep). Run one spec file or --grep (a test file for a node --test package): `-- <file>` or `-- --grep <name>`.',
   )
   log('refused', 0, 0, 2, 0)
   process.exit(2)
@@ -405,6 +436,21 @@ if (!light) command.splice(0, command.length, ...withConcurrency(command))
 const start = startedAt
 const deadline = start + QUEUE_LIMIT_MS
 const names = light ? lanes : slots
+
+// A full test suite waits here, before it joins the queue, while the CPU is high.
+if (!light && isFullSuite(command)) {
+  for (let cpu = cpuPct(); (cpu ?? 0) > CPU_STOP_PCT; cpu = cpuPct()) {
+    if (process.env.WISHEM_HEAVY_CPU_WAIT_MARK) writeFileSync(process.env.WISHEM_HEAVY_CPU_WAIT_MARK, '')
+    if (Date.now() >= deadline) {
+      log('cpu-busy', Date.now() - start, 0, 75, slots.length)
+      console.error(
+        `heavy: the CPU of the container is above ${CPU_STOP_PCT} % (cpu_pct ${cpu}). A full test suite does not start. Run the same command again later, or run named test files.`,
+      )
+      process.exit(75)
+    }
+    await delay(POLL_MS)
+  }
+}
 
 // The queue: one ticket file per waiting request. The ticket with the smallest name, of a live process, is first.
 const queuePrefix = `wishem-queue-${light ? 'light' : 'heavy'}-`

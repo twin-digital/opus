@@ -56,3 +56,38 @@ test('autonomous-flow "At a dispatch" links the brief head of the card', () => {
   assert.ok(item, 'no item "At a dispatch"')
   assert.ok(item.includes('(flow/lead-card.md#the-brief-head)'))
 })
+
+test('the section "The record" tells the lead agent to add its own faults', () => {
+  const from = lines.indexOf('## The record')
+  const to = lines.findIndex((line, i) => i > from && line.startsWith('## '))
+  assert.ok(from !== -1, 'no heading "## The record"')
+  const record = lines.slice(from, to === -1 ? undefined : to).join('\n')
+  assert.ok(record.includes('lead-fault.mjs add --source lead'))
+})
+
+const section = (file, heading) => {
+  const all = readFileSync(join(docs, file), 'utf8').split('\n')
+  const from = all.indexOf(heading)
+  assert.ok(from !== -1, `no heading "${heading}" in ${file}`)
+  const to = all.findIndex((line, i) => i > from && line.startsWith('## '))
+  return all.slice(from, to === -1 ? undefined : to).join('\n')
+}
+
+test('the section "The merge" names the folder of the flow scripts and the refusal', () => {
+  const merge = section('flow/lead-card.md', '## The merge')
+  assert.ok(merge.includes('<state>/flow-main/nodejs/wishem/docs/flow-scripts/'))
+  assert.ok(merge.includes('NOT run: copy of the flow scripts'))
+})
+
+test('flow/scripts.md names the scripts of the copy check', () => {
+  const scripts = readFileSync(join(docs, 'flow', 'scripts.md'), 'utf8')
+  for (const name of ['copy-check.mjs', 'flow-copies.mjs', 'refresh-flow-main.mjs']) {
+    assert.ok(scripts.includes(name), `flow/scripts.md does not name ${name}`)
+  }
+})
+
+test('starting-the-lead.md names the refresh and the list of the copies', () => {
+  const starting = readFileSync(join(docs, 'flow', 'starting-the-lead.md'), 'utf8')
+  assert.ok(starting.includes('refresh-flow-main.mjs'))
+  assert.ok(starting.includes('flow-copies.mjs'))
+})

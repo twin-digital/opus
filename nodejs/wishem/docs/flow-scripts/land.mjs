@@ -16,10 +16,12 @@
 // Work events (work-events.mjs): for each issue it writes `land-started` (after gate G3), `merged`, and `land-failed` (with the reason, for each exit code 1).
 // A fault of an event write does not change the output or the exit code. `--no-issue` writes no event.
 // `gates.G3` of `control/limits.json` turns the gate off with the value `false`.
+// Copy check: after the argument check it compares its own folder with origin/main (copy-check.mjs). For an old copy it prints `LAND <pr> NOT run: <reason>` (exit 1) and does nothing else.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMain } from './main-guard.mjs'
 import { afterMerge } from './after-merge.mjs'
+import { checkCopy, reasonOf } from './copy-check.mjs'
 import { reportFolder, rulingsFiles, STABILITY_MILESTONE } from './gates.mjs'
 import { gateOn } from './limits.mjs'
 import { mergeWhenGreen } from './merge-when-green.mjs'
@@ -35,6 +37,7 @@ const FAILED_STEP =
 const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim()
 
 const defaults = () => ({
+  copyCheck: () => checkCopy(import.meta.dirname),
   merge: mergeWhenGreen,
   after: afterMerge,
   watch: watchRun,
@@ -158,6 +161,8 @@ const landSteps = async (argv, deps) => {
     return { output: USAGE, code: 2 }
   }
   if (!noIssue && rest.indexOf('--issue') === -1) return { output: USAGE, code: 2 }
+  const copy = deps.copyCheck()
+  if (copy.state !== 'current') return { output: `LAND ${pr} NOT run: ${reasonOf(copy)}`, code: 1 }
   const log = []
   const finish = (text, code) => {
     deps.writeLog(pr, `${log.join('\n')}\n`)
@@ -190,7 +195,7 @@ const landSteps = async (argv, deps) => {
   if (noIssue) return finish(`merged${rerun}; no issue: after-merge not run`, 0)
   let after
   try {
-    after = await deps.after(argv)
+    after = await deps.after(argv, { copyCheck: () => copy })
   } catch (error) {
     after = { output: `after-merge: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`, code: 1 }
   }

@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { slotLockNames } from './limits.mjs'
 
 const script = join(import.meta.dirname, 'resource-log.mjs')
 const base = mkdtempSync(join(tmpdir(), 'resource-log-test-'))
@@ -125,4 +126,32 @@ test('an error that stops the logger gives its message in resource-log.out', asy
   const result = await Promise.race([exit, new Promise((_, no) => setTimeout(() => no(new Error('no exit')), 15_000))])
   assert.notEqual(result.code, 0)
   assert.match(readFileSync(out, 'utf8'), /^\S+ resource-log stopped: error: .*cpu\.stat/m)
+})
+
+test('heavy_lock_held counts the held locks of slots above 4', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const holders = []
+  try {
+    for (const name of [slotLockNames()[4], slotLockNames()[9]]) {
+      const ready = join(lockDir, `${name}.ready`)
+      const holder = spawn('flock', [join(lockDir, name), 'sh', '-c', `touch ${ready}; sleep 60`], {
+        detached: true,
+        stdio: 'ignore',
+      })
+      holders.push(holder)
+      const end = Date.now() + 10_000
+      while (!existsSync(ready) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.ok(existsSync(ready), `${name} is held`)
+    }
+    const [header, row] = await firstSample(undefined, { WISHEM_LOCK_DIR: lockDir })
+    assert.equal(row.split(',')[header.split(',').indexOf('heavy_lock_held')], '2')
+  } finally {
+    for (const holder of holders) {
+      try {
+        process.kill(-holder.pid, 'SIGKILL')
+      } catch {
+        // The holder has ended.
+      }
+    }
+  }
 })

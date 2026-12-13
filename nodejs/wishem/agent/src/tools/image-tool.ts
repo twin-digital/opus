@@ -82,6 +82,7 @@ export const putImage = async (context: ToolContext, args: PutImageArgs): Promis
     return { ok: false, text: NOT_KNOWN_SVG }
   }
   const { mediaType, size, width, height } = result.entry
+  context.onImageCall?.({ wish: context.wish, tool: 'putImage', hash: result.hash })
   return {
     ok: true,
     value: {

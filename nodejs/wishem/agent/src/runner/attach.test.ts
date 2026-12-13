@@ -6,12 +6,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScriptedAdapter } from '../adapters/scripted.js'
 import type { AgentScript } from '../adapters/scripted.js'
 import type { AdapterResult, AgentAdapter, WishRequest } from '../adapters/types.js'
-import { SET_COUNT, WRITE_COUNT, WRITE_HOLD, startAgentFixture, waitFor, wishemPath, within } from '../test-support.js'
+import {
+  EDIT_COUNT,
+  SET_COUNT,
+  WRITE_COUNT,
+  WRITE_HOLD,
+  startAgentFixture,
+  waitFor,
+  wishemPath,
+  within,
+} from '../test-support.js'
 import type { AgentFixture } from '../test-support.js'
 import { SYSTEM_PROMPT_FILE } from '../system-prompt.js'
 import type { ToolServer } from '../tool-server.js'
 import { attachAgent, WISH_TIME_LIMIT_MS } from './attach.js'
 import type { AgentRunner } from './attach.js'
+import type { WishTimes } from './times.js'
 import { newWishId } from '../wish-id.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
 import type { AgentPart, WishReport } from '../wishes/wish-list.js'
@@ -171,7 +181,11 @@ describe('a wish with changes', () => {
         'product-code/set-files',
         'product-code/set-files',
       ])
-      expect(f.logs).toEqual([`wishem: agent: wish ${wish} started`, `wishem: agent: wish ${wish} done, 3 changes`])
+      expect(f.logs).toEqual([
+        `wishem: agent: wish ${wish} started`,
+        `wishem: agent: wish ${wish} done, 3 changes`,
+        expect.stringMatching(new RegExp(`^wishem: agent: wish ${wish} times: total `)),
+      ])
       expect(await statusOfToken(requests[0])).toBe(401)
     },
     TEST_TIMEOUT,
@@ -226,6 +240,22 @@ describe('a wish with changes', () => {
   )
 
   it(
+    'a wish with one editScript call has the tool editScript and one change',
+    async () => {
+      const { f } = await start({ calls: [EDIT_COUNT], reply: 'Count adds 5.' })
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect(f.entry(wish)).toMatchObject({
+        status: 'done',
+        tools: ['editScript'],
+        changes: 1,
+        reply: 'Count adds 5.',
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'runs a second wish after the first',
     async () => {
       const { f } = await start({ calls: [QUERY], reply: 'ok' })
@@ -259,7 +289,7 @@ describe('the problems of the adapter', () => {
         problem: { code: 'not-installed', message: NOT_INSTALLED },
       })
       expect(entry.reply).toBeUndefined()
-      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} failed: ${NOT_INSTALLED}`)
+      expect(f.logs.at(-2)).toBe(`wishem: agent: wish ${wish} failed: ${NOT_INSTALLED}`)
     },
     TEST_TIMEOUT,
   )
@@ -273,6 +303,232 @@ describe('the problems of the adapter', () => {
       })
       const entry = await f.ended(await f.wish())
       expect(entry).toMatchObject({ status: 'failed', problem: { code: 'failed', message: 'The adapter broke.' } })
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the events of an adapter', () => {
+  it(
+    'keeps only the tool events in the tools of the entry, and ignores the turn and usage events',
+    async () => {
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const adapter: AgentAdapter = {
+        name: 'turns',
+        run: async (_request, { onEvent }) => {
+          onEvent({ type: 'turn', id: 'msg_1' })
+          onEvent({ type: 'usage', apiMs: 10, turns: 1, outputTokens: 5 })
+          onEvent({ type: 'tool', name: 'query' })
+          onEvent({ type: 'turn', id: 'msg_2', outputTokens: 5 })
+          await gate
+          return { ok: true, reply: 'ok' } satisfies AdapterResult
+        },
+      }
+      const { f } = await startWith(adapter)
+      const wish = await f.wish()
+      await waitFor(f.page, () => (f.entry(wish)?.tools.length === 1 ? true : undefined))
+      expect(f.entry(wish)).toMatchObject({ status: 'running', tools: ['query'] })
+      release()
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({ status: 'done', tools: ['query'] })
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the time record', () => {
+  const startTimes = async (
+    script: AgentScript | AgentAdapter,
+    onTimes?: (times: WishTimes) => void | Promise<void>,
+  ) => {
+    const adapter = 'run' in script ? script : createScriptedAdapter(script)
+    fixture = await startAgentFixture({ adapter, ...(onTimes === undefined ? {} : { onTimes }) })
+    return fixture
+  }
+  it(
+    'gives the entry the totals, onTimes the record one time, and the terminal the line after the end line',
+    async () => {
+      const records: WishTimes[] = []
+      const f = await startTimes({ calls: [QUERY, SET_COUNT, WRITE_COUNT], reply: 'ok' }, (times) => {
+        records.push(times)
+      })
+      const wish = await f.wish()
+      const entry = await f.ended(wish)
+      expect(records).toHaveLength(1)
+      const [record] = records
+      expect(record).toMatchObject({ version: 1, wish, droppedCalls: 0 })
+      expect(record.calls.map((call) => call.tool)).toEqual(['query', 'setField', 'writeScript'])
+      expect(record.turns).toEqual([])
+      expect(Number.isNaN(Date.parse(record.startedAt))).toBe(false)
+      const { totals } = record
+      expect(entry.times).toEqual(totals)
+      expect(totals.calls).toBe(3)
+      expect(totals.turns).toBe(0)
+      expect(totals.toolMs).toBe(record.calls.reduce((sum, call) => sum + call.ms, 0))
+      expect(totals.checkMs).toBe(record.calls.reduce((sum, call) => sum + call.checkMs, 0))
+      expect(totals.checkMs).toBeGreaterThan(0)
+      expect(totals.modelMs).toBe(Math.max(0, totals.totalMs - totals.toolMs))
+      const seconds = (ms: number): string => (ms / 1000).toFixed(1)
+      const line = `wishem: agent: wish ${wish} times: total ${seconds(totals.totalMs)} s, model ${seconds(totals.modelMs)} s, tools ${seconds(totals.toolMs)} s, checks ${seconds(totals.checkMs)} s, 3 calls, 0 turns`
+      expect(f.logs.slice(-2)).toEqual([`wishem: agent: wish ${wish} done, 2 changes`, line])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives a running report no totals',
+    async () => {
+      const f = await startTimes({ calls: [QUERY], reply: 'never', waitAfter: 1 })
+      const wish = await f.wish()
+      await waitFor(f.page, () => (f.entry(wish)?.tools.length === 1 ? true : undefined))
+      expect(f.entry(wish)?.status).toBe('running')
+      expect(f.entry(wish)?.times).toBeUndefined()
+      await f.page.submit(agentInputs.stop(wish))
+      await f.ended(wish)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'writes the line of onTimes that throws, and keeps the status',
+    async () => {
+      const f = await startTimes({ calls: [QUERY], reply: 'ok' }, () => {
+        throw new Error('disk full')
+      })
+      const wish = await f.wish()
+      const entry = await f.ended(wish)
+      await waitFor(f.page, () =>
+        f.logs.includes(`wishem: agent: the time record of wish ${wish} was not kept: disk full`) ? true : undefined,
+      )
+      expect(entry.status).toBe('done')
+      expect(f.entry(wish)?.status).toBe('done')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'writes the line of onTimes that rejects',
+    async () => {
+      const f = await startTimes({ calls: [], reply: 'ok' }, () => Promise.reject(new Error('no room')))
+      const wish = await f.wish()
+      await f.ended(wish)
+      await waitFor(f.page, () =>
+        f.logs.includes(`wishem: agent: the time record of wish ${wish} was not kept: no room`) ? true : undefined,
+      )
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'makes a record for a stop with the calls so far',
+    async () => {
+      const records: WishTimes[] = []
+      const f = await startTimes({ calls: [QUERY, QUERY, QUERY], reply: 'never', waitAfter: 2 }, (times) => {
+        records.push(times)
+      })
+      const wish = await f.wish()
+      await waitFor(f.page, () => (f.entry(wish)?.tools.length === 2 ? true : undefined))
+      await f.page.submit(agentInputs.stop(wish))
+      const entry = await f.ended(wish)
+      expect(entry.status).toBe('stopped')
+      expect(records).toHaveLength(1)
+      expect(records[0].calls).toHaveLength(2)
+      expect(entry.times?.calls).toBe(2)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'makes a record for a failed adapter',
+    async () => {
+      const records: WishTimes[] = []
+      const f = await startTimes(
+        { name: 'bad', run: () => Promise.resolve({ ok: false, problem: { code: 'failed', message: 'x' } }) },
+        (times) => {
+          records.push(times)
+        },
+      )
+      const wish = await f.wish()
+      const entry = await f.ended(wish)
+      expect(entry.status).toBe('failed')
+      expect(records).toHaveLength(1)
+      expect(entry.times).toEqual(records[0].totals)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'makes no record and no totals for a wish ID that is in use',
+    async () => {
+      const { f } = await start({ calls: [SET_COUNT], reply: 'ok' })
+      const wish = await f.wish()
+      const first = await f.ended(wish)
+      expect(first.times).toBeDefined()
+      await f.page.submit(hubInputs.rewind(first.seq - 1))
+      await f.page.submit(agentInputs.wish({ wish, text: 'again' }))
+      const entry = await f.ended(wish)
+      expect(entry.status).toBe('failed')
+      expect(entry.times).toBeUndefined()
+      expect(f.logs.filter((line) => line.includes(' times: '))).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'holds the turn rows apart from the tools, and takes the turns and the usage into the totals',
+    async () => {
+      const records: WishTimes[] = []
+      const adapter: AgentAdapter = {
+        name: 'turns',
+        run: () => {
+          throw new Error('replaced')
+        },
+      }
+      adapter.run = (_request, { onEvent }) => {
+        onEvent({ type: 'turn', id: 'msg_1', outputTokens: 4 })
+        onEvent({ type: 'turn', id: 'msg_1', outputTokens: 99 })
+        onEvent({ type: 'tool', name: 'query' })
+        onEvent({ type: 'turn', id: 'msg_2' })
+        onEvent({ type: 'turn', id: 'msg_2', outputTokens: 120 })
+        onEvent({ type: 'usage', apiMs: 10 })
+        onEvent({ type: 'usage', apiMs: 12.4, turns: 5, outputTokens: 40 })
+        return Promise.resolve({ ok: true, reply: 'ok' })
+      }
+      const f = await startTimes(adapter, (times) => {
+        records.push(times)
+      })
+      const entry = await f.ended(await f.wish())
+      expect(entry.tools).toEqual(['query'])
+      expect(records[0].turns.map((turn) => turn.id)).toEqual(['msg_1', 'msg_2'])
+      expect(records[0].turns[0]).toMatchObject({ outputTokens: 99 })
+      expect(records[0].turns[1]).toMatchObject({ id: 'msg_2', outputTokens: 120 })
+      expect(entry.times).toMatchObject({ turns: 5, apiMs: 12, outputTokens: 40 })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'caps the turn rows at 2000',
+    async () => {
+      const records: WishTimes[] = []
+      const adapter: AgentAdapter = {
+        name: 'many',
+        run: (_request, { onEvent }) => {
+          for (let index = 0; index < 2003; index += 1) {
+            onEvent({ type: 'turn', id: `m${String(index)}` })
+          }
+          return Promise.resolve({ ok: true, reply: 'ok' })
+        },
+      }
+      const f = await startTimes(adapter, (times) => {
+        records.push(times)
+      })
+      await f.ended(await f.wish())
+      expect(records[0].turns).toHaveLength(2000)
+      expect(records[0].totals.turns).toBe(2000)
     },
     TEST_TIMEOUT,
   )
@@ -320,7 +576,7 @@ describe('the stop', () => {
       expect(codeFile(f, 'scripts/Count.ts')).toContain('count + 10')
       expect(await statusOfToken(requests[0])).toBe(401)
       expect(finished()).toBe(1)
-      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} stopped, 1 change`)
+      expect(f.logs.at(-2)).toBe(`wishem: agent: wish ${wish} stopped, 1 change`)
     },
     TEST_TIMEOUT,
   )
@@ -372,7 +628,7 @@ describe('the stop', () => {
       release()
       const entry = await f.ended(wish)
       expect(entry).toMatchObject({ status: 'done', reply: 'The count is fast.' })
-      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} done, 0 changes`)
+      expect(f.logs.at(-2)).toBe(`wishem: agent: wish ${wish} done, 0 changes`)
     },
     TEST_TIMEOUT,
   )
@@ -411,7 +667,7 @@ describe('the time limit', () => {
       const entry = await f.ended(wish)
       expect(entry).toMatchObject({ status: 'stopped', problem: { code: 'time', message: TIME_PROBLEM } })
       expect(await statusOfToken(requests[0])).toBe(401)
-      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} stopped, 0 changes`)
+      expect(f.logs.at(-2)).toBe(`wishem: agent: wish ${wish} stopped, 0 changes`)
     },
     TEST_TIMEOUT,
   )
@@ -558,6 +814,20 @@ describe('the answer', () => {
       expect((await f.page.submit(agentInputs.undo({ wish }))).ok).toBe(true)
       await waitFor(f.page, () => (f.entry(wish)?.undone === undefined ? undefined : true))
       expect(f.entry(wish)).toMatchObject({ status: 'done', answer: ANSWER })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the times in the entry of an undone wish',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT], reply: 'Done.' })
+      const wish = await f.wish()
+      const ended = await f.ended(wish)
+      expect(ended.times?.calls).toBe(1)
+      expect((await f.page.submit(agentInputs.undo({ wish }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(wish)?.undone === undefined ? undefined : true))
+      expect(f.entry(wish)?.times).toEqual(ended.times)
     },
     TEST_TIMEOUT,
   )
@@ -889,6 +1159,7 @@ describe('a package request of a wish', () => {
         url: 'http://127.0.0.1:1/mcp',
         token: 'token',
         answer: () => undefined,
+        calls: () => ({ rows: [], dropped: 0 }),
         storeWish: () => Promise.resolve({ ok: false, text: 'No store.' }),
         close: () => Promise.resolve(),
       }),
@@ -973,6 +1244,7 @@ describe('a stop during the store of a wish', () => {
           url: 'http://127.0.0.1:1/mcp',
           token: 'token',
           answer: () => undefined,
+          calls: () => ({ rows: [], dropped: 0 }),
           storeWish: async () => {
             entered()
             await hold

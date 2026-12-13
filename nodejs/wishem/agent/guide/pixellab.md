@@ -60,11 +60,40 @@ One image of 64 by 64 pixels costs $0.00718. One image of 128 by 128 pixels cost
 
 ## Decisions
 
-- Size: a request asks for `64` by `64` pixels by default. Each side is from `32` to `400` pixels and a multiple of 4. The range is inside the limits of PixelLab.
+- Size: a request asks for `64` by `64` pixels by default. Each side is from `32` to `400` pixels and a multiple of 4, but a request of the section "Small sprites" is a square of 16, 20, 24, or 28 pixels. The range is inside the limits of PixelLab. A slot with a side below 32 pixels follows the section "Small sprites".
 - Size of a result: the size of a result comes from its PNG. No field holds the size. A renderer draws the PNG at that size times the `scale` of a use.
 - Sprite: a request for a sprite sets `no_background` to `true`. PixelLab then gives a transparent background. No filter is needed. The test of #976 got 4 of 4 results with a transparent background: 32 by 32 pixels, each pixel fully opaque or fully transparent, and no pixel in between.
 - Area: a transparent image has an area of at most `65,536` pixels (256 by 256). PixelLab refuses a larger one.
 - Background image: a request for a floor or a sky leaves `no_background` out. Each side can be up to 400.
+
+## Small sprites
+
+A slot is small when a side is below 32 pixels.
+
+The lower limit of the service is 16 pixels, and only for a square image. A request of 4 by 16 pixels gets a 422. The limit of 32 pixels is a choice of Wishem. It is the lower limit of a normal sprite, not a limit of the service.
+
+Do not crop or stretch a larger image to the slot. A crop cuts the subject. A stretch breaks the pixels.
+
+### A narrow slot
+
+A narrow slot is a slot that is not a square of 16, 20, 24, or 28 pixels. Examples are 4 by 16 and 8 by 16.
+
+1. Request a square image. Its side is the larger side of the slot, rounded up to a multiple of 4, and at least 16. Set `no_background` to `true`.
+2. Write the description of a thin subject in the middle, with empty space on each side.
+3. Add the step `Fit` of the topic `image-filters`, "A fit step". It trims the empty margin, puts the subject in the middle of the slot, and drops an image whose subject is larger than the slot.
+
+`Fit` removes only transparent pixels. It never crops or scales the subject.
+
+### A small square slot
+
+A small square slot is a square of 16, 20, 24, or 28 pixels. Request exactly that size, with `no_background` set to `true`. Use the PNG as it is. Do not scale it. Check the size of the PNG, and drop a result of a different size.
+
+### The outline
+
+PixelLab outline is a key that the agent does not send. An outline step of the designer adds one pixel on each side, so it takes 2 columns of the width.
+
+- Do not run an outline step on a slot that is narrower than 8 pixels, unless the designer asks for it.
+- When the designer wants an outline and the slot is 8 pixels wide or more, draw the outline with the option `outline` of the step `Fit`. `Fit` colors only transparent pixels next to a visible pixel. It changes no visible pixel, so the inner colors stay. `Fit` counts the 2 columns of the outline, and drops an image that does not fit with its outline.
 
 ## Facts
 
@@ -91,3 +120,5 @@ One image of 64 by 64 pixels costs $0.00718. One image of 128 by 128 pixels cost
 | A transparent request of `create-image-pixen` can come back with no transparent pixel                                                                                       | https://api.pixellab.ai/v2/openapi.json | not verified |
 | The limits of 429 and 529 (requests in each minute, jobs at the same time)                                                                                                  | https://api.pixellab.ai/v2/openapi.json | not verified |
 | The plan of PixelLab for the API, and the price of the plans                                                                                                                | https://www.pixellab.ai/pixellab-api    | not verified |
+| The method of "Small sprites" gives an acceptable image in a run of the service (only the step `Fit` is tested, with no service)                                            | https://api.pixellab.ai/v2/openapi.json | not verified |
+| A request of 16 by 16 pixels gives a PNG of exactly 16 by 16 pixels                                                                                                         | https://api.pixellab.ai/v2/openapi.json | not verified |

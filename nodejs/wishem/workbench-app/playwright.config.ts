@@ -50,6 +50,7 @@ const servers = [
   server('asset-list'),
   server('image-list'),
   server('stage-fit'),
+  server('type-edit'),
   server('input-map'),
   server('run-keys'),
   server('stage-keys'),
@@ -58,13 +59,16 @@ const servers = [
   server('session-errors'),
   server('secrets'),
   server('project-views'),
+  server('view-problems'),
   server('problems'),
+  server('tool-tabs'),
 ]
 
 // The servers that a project uses in addition to the server of its `baseURL`.
 const MORE_SERVERS: Record<string, string[]> = {
   run: ['workbench'],
   'project-views': ['workbench'],
+  'view-problems': ['workbench'],
 }
 
 const config = defineConfig({
@@ -234,7 +238,7 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts'],
+      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts', 'position.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
@@ -242,8 +246,28 @@ const config = defineConfig({
       },
     },
     {
+      name: 'type-edit',
+      testMatch: 'type-edit.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('type-edit'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'input-map',
       testMatch: 'input-map.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('input-map'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      // Runs on the server of `input-map` after its project, with the input map that the project left.
+      name: 'input-map-gamepad',
+      testMatch: 'gamepad.guide.spec.ts',
+      dependencies: ['input-map'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('input-map'),
@@ -350,6 +374,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'view-problems',
+      testMatch: 'view-problems.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('view-problems'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'project-views-files',
       testMatch: 'project-views-files.guide.spec.ts',
       use: {
@@ -363,8 +396,7 @@ const config = defineConfig({
       testMatch: 'tasks.*.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        // Each spec of the project starts its own server on this port.
-        baseURL: e2eUrl('tasks'),
+        // Each test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -373,8 +405,7 @@ const config = defineConfig({
       testMatch: 'task-wish.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        // The spec starts its own server on this port.
-        baseURL: e2eUrl('task-wish'),
+        // The test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -399,6 +430,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'import-types',
+      testMatch: 'import-image-types.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own servers, one at a time, on this port.
+        baseURL: e2eUrl('import-types'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'stage-restart',
       testMatch: 'stage-restart.guide.spec.ts',
       use: {
@@ -411,6 +452,15 @@ const config = defineConfig({
     {
       name: 'run',
       testMatch: 'run.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'live-values',
+      testMatch: 'live-values.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('run'),
@@ -487,6 +537,35 @@ const config = defineConfig({
         ...devices['Desktop Chrome'],
         // The spec starts its own server on this port.
         baseURL: e2eUrl('asset-select'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'pixel-view',
+      testMatch: 'pixel-view.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('pixel-view'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'list-filter',
+      testMatch: 'list-filter.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('list-filter'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'tool-tabs',
+      testMatch: 'tabs.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('tool-tabs'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

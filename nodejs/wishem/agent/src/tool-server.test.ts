@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Socket } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,7 +48,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the thirty tools, with their annotations', async () => {
+  it('names the tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -60,6 +61,8 @@ describe('tools/list', () => {
         'checkView',
         'writeScript',
         'writeView',
+        'editScript',
+        'editView',
         'readInputMap',
         'checkInputMap',
         'writeInputMap',
@@ -86,10 +89,17 @@ describe('tools/list', () => {
         'removePlayTest',
         'runPlayTests',
         'readGame',
+        'listProjectFiles',
+        'readProjectFile',
         'reply',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
+      const schemaOf = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema
+      expect(Object.keys(schemaOf('listProjectFiles')?.properties ?? {})).toEqual(['folder'])
+      expect(schemaOf('listProjectFiles')?.required ?? []).toEqual([])
+      expect(Object.keys(schemaOf('readProjectFile')?.properties ?? {})).toEqual(['path'])
+      expect(schemaOf('readProjectFile')?.required).toEqual(['path'])
       for (const tool of tools) {
         const reads =
           names.indexOf(tool.name) < 6 ||
@@ -101,6 +111,8 @@ describe('tools/list', () => {
             'readPlayTest',
             'runPlayTests',
             'readGame',
+            'listProjectFiles',
+            'readProjectFile',
             'reply',
           ].includes(tool.name)
         const removes = tool.name.startsWith('remove')
@@ -131,6 +143,22 @@ describe('the descriptions of the asset-list tools', () => {
       expect(JSON.stringify(tools.find((tool) => tool.name === 'setField')?.inputSchema)).toContain('candidate')
       expect(JSON.stringify(tools.find((tool) => tool.name === 'setField')?.inputSchema)).toContain('asset IDs')
       expect(JSON.stringify(tools.find((tool) => tool.name === 'addField')?.inputSchema)).toContain('asset-list')
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
+describe('the descriptions of requires', () => {
+  it('give the prop name of a label in addField and addComponentType', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const { tools } = await connection.client.listTools()
+      for (const name of ['addField', 'addComponentType']) {
+        expect(tools.find((tool) => tool.name === name)?.description ?? '', name).toContain(
+          'tileSize matches Tile size',
+        )
+      }
     } finally {
       await connection.close()
     }
@@ -272,6 +300,38 @@ describe('readScript through a session', () => {
       await connection.close()
     }
   }, 60_000)
+})
+
+describe('readProjectFile through a session', () => {
+  it('reads a project file through a session', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wishem-project-'))
+    try {
+      await writeFile(join(root, 'a.json'), '{"a": 1}\n')
+      await fixture.stop()
+      fixture = await startFixture({ project: { root, hidden: [] } })
+      const connection = await connect(fixture.server.openSession(newWishId()))
+      try {
+        const result = await connection.client.callTool({ name: 'readProjectFile', arguments: { path: 'a.json' } })
+        expect(result.isError).not.toBe(true)
+        expect(result.structuredContent).toMatchObject({ path: 'a.json', text: '{"a": 1}\n' })
+      } finally {
+        await connection.close()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('gives an error with no project folder', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const result = await connection.client.callTool({ name: 'readProjectFile', arguments: { path: 'a.json' } })
+      expect(result.isError).toBe(true)
+      expect(result.content).toEqual([{ type: 'text', text: 'The workbench has no project folder.' }])
+    } finally {
+      await connection.close()
+    }
+  })
 })
 
 describe('the tool guide through the transport', () => {
