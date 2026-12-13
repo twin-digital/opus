@@ -75,7 +75,7 @@ const notStageType = (type: Id): Plan => refuse(`"${type}" is not a stage type.`
 /**
  * The first image component of an asset of the product with the IDs of its fields.
  */
-const imageOf = ({ product }: PipelineState, asset: Id) => {
+export const imageOf = ({ product }: PipelineState, asset: Id) => {
   for (const component of product.assets.find(({ id }) => id === asset)?.components ?? []) {
     const definition = product.definitions.find(({ id }) => id === component.type)
     const image = definition === undefined ? undefined : meetsRequirement(definition, IMAGE_REQUIRES)
@@ -89,7 +89,7 @@ const imageOf = ({ product }: PipelineState, asset: Id) => {
 /**
  * The ID of a standard field of a stage type, or the problem of the type.
  */
-const standardField = (
+export const standardField = (
   state: PipelineState,
   type: Id,
   label: string,

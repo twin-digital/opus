@@ -477,6 +477,23 @@ describe('a pipeline is settled when no rule is open', () => {
     })
   })
 
+  describe('a result stage that is out of date at the current size', () => {
+    const size = { width: 8, height: 9 }
+    const afterFailure = (values: Record<string, string>) => {
+      const [source, last] = current()
+      const changed = withValues(last, { input: [item('h1')], sized: '8x9', made: 'old' })
+      return settled([source, changed], { c_result: failedEntry(changed, values) }, size)
+    }
+
+    it('is settled when its run failed at the current size', () => {
+      expect(afterFailure({ size: '8x9' })).toBe(true)
+    })
+
+    it('is not settled when its run failed at an earlier size', () => {
+      expect(afterFailure({ size: '8x8' })).toBe(false)
+    })
+  })
+
   it('is settled when only a manual stage is out of date', () => {
     expect(settled([generate(), made(result())])).toBe(true)
   })
