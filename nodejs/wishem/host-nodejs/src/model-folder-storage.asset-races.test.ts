@@ -99,6 +99,7 @@ describe('the writes of the asset files with real files', () => {
       byteFiles: new Map(),
       map: [mapEntry(A1)],
       edits: [],
+      held: [mapEntry(A1)],
       restores: [],
       problems: [],
       warnings: [],

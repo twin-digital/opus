@@ -233,6 +233,7 @@ describe('the storage subsystem and the asset files', () => {
       byteFiles: new Map(),
       map: withAsset ? [mapEntry(A1)] : [],
       edits: [],
+      held: withAsset ? [mapEntry(A1)] : [],
       restores: [],
       problems: [],
       warnings: [],

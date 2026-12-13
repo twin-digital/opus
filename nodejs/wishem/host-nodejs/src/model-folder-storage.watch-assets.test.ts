@@ -242,6 +242,7 @@ describe('the storage subsystem watches the asset files', () => {
       map: restore ? [] : map,
       edits,
       restores: restore ? map : [],
+      held: map,
       problems: [],
       warnings: [],
     }

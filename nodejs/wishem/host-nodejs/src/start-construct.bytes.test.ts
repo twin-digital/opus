@@ -599,6 +599,38 @@ describe('startConstruct gives each store a byte index', () => {
       expect(await readdir(p('assets'))).toEqual(['ring.png'])
     })
 
+    it('sends a save of the file of a project with no map that comes before the first write job', async () => {
+      await makeProduct([[A1, RING_HASH]])
+      await put('assets/ring.png', RING)
+
+      // The save is before the watch, so the first scan reads it before each write job.
+      const started = await start({ onStart: () => saveInOneStep('assets/ring.png', RING2) })
+      const scan = await scanAfter(0)
+
+      expect(scan.submitted.map((input) => input.type)).toEqual(['product-bytes/add', 'product/set-field'])
+      await until(() => hashOf(productPart(started), A1) === RING2_HASH, 'the new hash')
+    })
+
+    it('keeps the path of a changed file with no earlier bytes when a write job comes before the first scan', async () => {
+      await makeProduct([[A1, RING_HASH]], [mapEntry(A1, 'assets/ring.png')])
+      await put('assets/ring.png', RING2)
+
+      const started = await start({
+        onStart: async (hub) => {
+          const port = hub.attach({ id: 'page-input', kind: 'input' })
+          await port.submit(storeInputs().setField({ component: cid(E1, CT_TXT), field: FLD_TITLE, value: 'Bye' }))
+          port.close()
+          await writeAfter(0)
+        },
+      })
+      await until(() => hashOf(productPart(started), A1) === RING2_HASH, 'the new hash')
+
+      expect(await readdir(p('assets'))).toEqual(['ring.png'])
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png')],
+      })
+    })
+
     it('keeps the asset file of the model folder in the hidden store before it returns', async () => {
       await mkdir(path.join(base, 'assets'))
       await writeFile(path.join(base, 'assets', 'ring.png'), RING)

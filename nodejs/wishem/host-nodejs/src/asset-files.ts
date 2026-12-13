@@ -232,6 +232,10 @@ export interface FileTableStart {
   files?: ReadonlyMap<string, string>
   map?: readonly AssetFileEntry[]
   restores?: readonly AssetFileEntry[]
+  /**
+   * The file that each value holds at the start. `pathOf` gives these paths until the first commit.
+   */
+  held?: readonly AssetFileEntry[]
 }
 
 /**
@@ -245,6 +249,9 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
   for (const item of [...(start.map ?? []), ...(start.restores ?? [])]) {
     valuePaths.set(valueKey(item.asset, item.component, item.field), item.path)
   }
+  const heldPaths = new Map(
+    (start.held ?? []).map((item) => [valueKey(item.asset, item.component, item.field), item.path]),
+  )
 
   const plan = ({ values, existing, mediaTypeOf }: PlanOptions): AssetPlan => {
     const assigned = new Map<string, string>()
@@ -264,8 +271,11 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
         continue
       }
       const stem = stemOf(previous)
-      const extension = extensionOf(mediaTypeOf(item.hash))
-      const same = `${ASSETS_FOLDER}/${stem}${extension}`
+      const mediaType = mediaTypeOf(item.hash)
+      const extension = extensionOf(mediaType)
+      // A file of the same hash with no known media type keeps its extension.
+      const unknown = mediaType === OCTET_STREAM && files.get(previous) === item.hash
+      const same = unknown ? previous : `${ASSETS_FOLDER}/${stem}${extension}`
       if (same === previous) {
         claim(item, previous)
       } else if (!taken().has(same)) {
@@ -318,15 +328,18 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
     setName: (hash, name) => {
       names.set(hash, name)
     },
-    pathOf: (asset, component, field) => valuePaths.get(valueKey(asset, component, field)),
+    pathOf: (asset, component, field) => heldPaths.get(valueKey(asset, component, field)),
     plan,
     commit: (result) => {
       for (const [key, path] of result.paths) {
         lastPaths.set(key, path)
       }
       valuePaths.clear()
+      heldPaths.clear()
       for (const item of result.entries) {
-        valuePaths.set(valueKey(item.asset, item.component, item.field), item.path)
+        const key = valueKey(item.asset, item.component, item.field)
+        valuePaths.set(key, item.path)
+        heldPaths.set(key, item.path)
       }
     },
   }

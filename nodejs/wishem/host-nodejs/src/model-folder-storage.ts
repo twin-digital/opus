@@ -347,6 +347,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         files: options.firstBytes?.files,
         map: options.firstBytes?.map,
         restores: options.firstBytes?.restores,
+        held: options.firstBytes?.held,
       })
     )
   // The content of `asset-files.json` that the storage subsystem last read or wrote. `null`: not read yet.

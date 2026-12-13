@@ -510,8 +510,19 @@ describe('the file table', () => {
     expect(plan(table, [value(H2)]).entries[0].path).toBe('assets/image-5f0e1d2c.png')
   })
 
-  it('gives the path of a value of the map before a plan, for a start with a project on the disk', () => {
-    const table = createFileTable({ map: [entry()] })
+  it('keeps the path of a value whose hash has no known media type', () => {
+    const table = createFileTable({ files: new Map([['assets/a.png', H1]]), map: [entry()] })
+    const result = table.plan({
+      values: [value(H1)],
+      existing: new Set(['assets/a.png']),
+      mediaTypeOf: () => 'application/octet-stream',
+    })
+    expect(result.entries[0].path).toBe('assets/a.png')
+    expect(result.removes).toEqual([])
+  })
+
+  it('gives the file that a value holds before a plan, for a start with a project on the disk', () => {
+    const table = createFileTable({ held: [entry()] })
     expect(table.pathOf(A1, C1, FLD)).toBe('assets/a.png')
     expect(table.pathOf(A2, C1, FLD)).toBeUndefined()
   })
@@ -572,6 +583,7 @@ describe('firstAssetPaths', () => {
     existing: new Set(),
     byteFiles: new Map(),
     map: [],
+    held: [],
     edits: [],
     restores: [],
     problems: [],
