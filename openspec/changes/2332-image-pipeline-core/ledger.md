@@ -49,3 +49,8 @@ The scan found no conflict.
 - For the briefs of tasks 4 and 6: `copyBytes` must accept a hash that only the workbench holds.
 - Next: rulings for T2-I3 and T3-I1, then tasks 4 to 7. Task 5 depends on neither ruling.
 - Sublead 4: rulings R19 and R20 applied (6fd2ba295). R20 fix of Task 3: fd9a2122b, re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T3-r20-rereview-review.txt`). Task 3 is complete.
+
+## Task 4
+
+- Implementer: 284bb483c, report `.superpowers/T4-report.md`. Task review: 0 Critical, 1 Important, 8 Minor (`.superpowers/T4-review.txt`). Fix of T4-I1: b8d8ea291, re-review 0 Critical, 1 new Important (T4-I2), 0 Minor (`.superpowers/T4-rereview-review.txt`). Task 4 is built.
+- STOP before task 6 (design choice, lead rules), T4-I2: the inputs of the reconciler count as later changes, so a plain undo of a wish is refused (`agent/src/runner/undo.ts`), against the spec `wishem/agent/tool-server`. The review recommends that the undo does not count the inputs of the reconciler, in Task 6 or Task 7, with a test. Task 5 does not depend on it.

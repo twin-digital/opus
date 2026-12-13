@@ -10,7 +10,7 @@ T2-M1 | M | no problem for a stage after the result stage | deferred | follow-up
 T2-M2 | M | disabled stage input labels can name the wrong stage | deferred | follow-up in the minor log
 T2-M3 | M | no test pins the failed mark rule for interrupted | fixed | ruling R16 puts its tests in the fix round, commit 1323d82c8
 T2-M4 | M | no test for disabled working stage and sized rule | deferred | follow-up in the minor log
-T2-I3 | I | failed R2 run of Result leaves pipeline unsettled for good | escalated | plan gap of R2 and R16, the lead rules before task 4
+T2-I3 | I | failed R2 run of Result leaves pipeline unsettled for good | fixed | ruling R19, commit 284bb483c, reviewed in the task 4 review
 T2-M5 | M | settled requirement names only the mark, not the size | deferred | follow-up in the minor log
 T2-M6 | M | new R7 sentence reads as if for longer pipelines too | deferred | follow-up in the minor log
 T3-I1 | I | newImageAsset with a name is refused with no Name field | fixed | ruling R20, commit fd9a2122b, re-reviewed
@@ -23,3 +23,13 @@ T3-M5 | M | four tests have no failing run before the code | deferred | follow-u
 T3-M6 | M | no test has two settings with hashes in one setStage | deferred | follow-up in the minor log
 T3-M7 | M | name refused for own name field, type Name bare | deferred | follow-up in the minor log, literal text of R20
 T3-M8 | M | no test pins the empty name case of the refusal | deferred | follow-up in the minor log
+T4-I1 | I | a rewind keeps the failed mark, so no run | fixed | commit b8d8ea291, re-reviewed
+T4-I2 | I | the inputs of the reconciler make undo of a wish fail | escalated | design choice for Task 6 or 7, outside Task 4
+T4-M1 | M | R7 with a disabled File stage keeps the edit | deferred | follow-up in the minor log
+T4-M2 | M | a plain task stage type repeats the run with no end | deferred | follow-up in the minor log
+T4-M3 | M | close during a copy does not stop the input | deferred | follow-up in the minor log
+T4-M4 | M | a disabled pipeline entity gets a refused run each input | deferred | follow-up in the minor log
+T4-M5 | M | a stage type that is not loaded is skipped | deferred | follow-up in the minor log
+T4-M6 | M | a first picture after R5 is overwritten with magenta | deferred | follow-up in the minor log
+T4-M7 | M | two conditions of R2 and R7 have no test | deferred | follow-up in the minor log
+T4-M8 | M | one new test has no failing run | deferred | follow-up in the minor log
