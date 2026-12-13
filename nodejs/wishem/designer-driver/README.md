@@ -117,7 +117,7 @@ wishem-driver fill <label> <value> [--in <name>] [--project <folder>]
 - A slider: `fill` sets the number of a range field. For a slider with the role `slider`, `fill` presses the arrow keys until the value is reached.
 - A color field takes `#rrggbb`.
 
-`fill` waits until the page has no `[aria-busy="true"]` element (at most 5 s), reads the control again, and prints `fill: <label> = <value after the change>`. A new line in a value prints as `\n`. `fill` writes no file and sets no image bytes.
+`fill` waits until the page has no `[aria-busy="true"]` element (at most 5 s). Then `fill` reads the control until it has the asked value (at most 3 s), because an app can apply a value late. For a slider with the role `slider`, `fill` also waits at most 3 s for the value to change after each key. `fill` prints `fill: <label> = <value after the change>`. A new line in a value prints as `\n`. `fill` writes no file and sets no image bytes.
 
 Each of these ends with exit code 1 and prints on the error output:
 
