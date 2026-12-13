@@ -7,6 +7,7 @@ import type { ByteEntry, Problem } from '@thrashplay/wishem-core'
 import type { InputProblem, RejectionReason } from '@thrashplay/wishem-hub'
 
 import { contentHash } from './content-hash.js'
+import type { PictureVersion } from './picture-history.js'
 
 export interface PutBytesOptions {
   /**
@@ -39,6 +40,11 @@ export interface StoredBytes {
    * The asset file of a `bytes` value of an asset, for example `assets/iron-ring.png`. `undefined`: the value has none.
    */
   fileOf(asset: string, component: string, field: string): string | undefined
+  /**
+   * The versions of a `bytes` value of an asset, newest first. Adds the missing byte index entry of each version with
+   * bytes.
+   */
+  versions(asset: string, component: string, field: string): Promise<PictureVersion[]>
 }
 
 export interface ByteStoreOptions {

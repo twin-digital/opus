@@ -233,6 +233,7 @@ if (result.ok) {
 
 - `put(data, { mediaType?, name? })` writes the bytes to the hidden store, and sends `add` to the byte index when it has no entry for the hash. It gives `{ ok: true, hash, entry }`. When the hub refuses the input (for example, the hub is stopped), it gives `{ ok: false, reason, problems }`. Equal bytes give the same hash and at most one `add`. The `name` is the source of the name of the asset file of the hash, when the hash gets its first file.
 - `read(hash)` gives the bytes of `.wishem/blobs/<hash>`, or `undefined` when the hash has no file.
+- `versions(asset, component, field)` gives the versions of a `bytes` value of an asset from [the picture history](#the-picture-history), newest first. Each version has `hash`, `at`, `current` (whether the value has the hash now), and either `entry` (the byte index entry) or `missing: true`. For a version with bytes and no entry, the read first sends `add` to the byte index, as `put` does. So the bytes handler serves the hash, and the store accepts it. A version is `missing` when the hidden store has no bytes for its hash, or when the hub refuses the `add`. A value with no version gives an empty list.
 
 A read of a value that is not a content hash gives no value and reads no file. A read of a file whose bytes do not agree with its name gives no bytes and the warning `the bytes do not agree with the hash, so they are ignored` for the path `.wishem/blobs/<hash>`.
 
@@ -258,7 +259,7 @@ A response with status 200 has the `Content-Type` of the entry, `Content-Length`
 
 ## The asset files
 
-A storage subsystem with the option `byteIndex` (the ID of the byte index of its store) and the option `firstBytes` (the result of the read of the asset files for the first model) keeps one asset file for each `bytes` value of an asset. The file is in `assets/` of the model folder. The store `store` keeps its assets in the same way as the store `product`: the model folder of the workbench can hold `assets/`, `asset-files.json`, `bytes/`, and `.wishem/blobs/`, and the workbench keeps them with a product and with no product. A storage subsystem with no `byteIndex` writes no asset file, no byte file, no map, and no file of the hidden store. A model with no `bytes` value of an asset gets no `assets/` and no `asset-files.json`. A model with no item image and no `bytes` value of an entity gets no `bytes/`.
+A storage subsystem with the option `byteIndex` (the ID of the byte index of its store) and the option `firstBytes` (the result of the read of the asset files for the first model) keeps one asset file for each `bytes` value of an asset. The file is in `assets/` of the model folder. The store `store` keeps its assets in the same way as the store `product`: the model folder of the workbench can hold `assets/`, `asset-files.json`, `bytes/`, and `.wishem/blobs/`, and the workbench keeps them with a product and with no product. A storage subsystem with no `byteIndex` writes no asset file, no byte file, no map, no picture history, and no file of the hidden store. A model with no `bytes` value of an asset gets no `assets/` and no `asset-files.json`. A model with no item image and no `bytes` value of an entity gets no `bytes/`.
 
 ```
 model/
@@ -272,6 +273,7 @@ model/
     sha256-<hex>.png
   .wishem/
     blobs/
+    picture-history.json
 ```
 
 - Each `bytes` value of an asset has its own file. Two values with the same hash have two files with equal bytes. A `bytes` value of an entity has no asset file. An item image of an `image-list` value, of an entity or of an asset, is a hash of the model with no asset file and no entry in `asset-files.json`. Its bytes are in a byte file and in the hidden store.
@@ -305,6 +307,25 @@ A write job handles a failure in this way:
 - A removal of an asset file or of a byte file fails: the job prints `wishem: cannot remove <path>: <error>` and continues. A later job removes the file.
 
 A rewind is an input, so a rewind writes the bytes of the restored hash to the file.
+
+### The picture history
+
+A storage subsystem with a byte index records the earlier hashes of each `bytes` value of an asset in `.wishem/picture-history.json`. The file is local, as the hidden store is.
+
+```json
+{
+  "version": 1,
+  "values": {
+    "<asset>/<component>/<field>": [{ "hash": "sha256-<hex>", "at": "2026-01-01T00:00:00.000Z" }]
+  }
+}
+```
+
+- A list holds each hash one time, with the last time that the value got it, newest first. It holds at most 50 entries.
+- Each applied input that changes a value records the new hash. A clear of a value and a removal of an asset record nothing and keep the list.
+- The start records each value whose list does not hold its hash.
+- Each write is a temporary file and a rename. A failed write prints `wishem: cannot write .wishem/picture-history.json: <error>`, and the next change writes the whole file.
+- A file that does not have this form prints `wishem: .wishem/picture-history.json is not a picture history, so a new history starts`, and the next write replaces it. An entry with a hash that is not a content hash is left out. A file that cannot be read prints `wishem: cannot read .wishem/picture-history.json: <error>`, and the history starts empty.
 
 ### The parts of the asset files
 

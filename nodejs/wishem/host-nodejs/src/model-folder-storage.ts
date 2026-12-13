@@ -31,6 +31,8 @@ import type { PutBytesOptions, PutBytesResult, StoredBytes } from './byte-store.
 import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 import { describeCounts, formatProblem } from './format.js'
+import { attachPictureHistory } from './picture-history.js'
+import type { PictureVersion } from './picture-history.js'
 import type { ModelBytes } from './model-bytes.js'
 import { modelProblemRows, problemFile } from './model-problems.js'
 import { locateProblems, readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
@@ -329,6 +331,8 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   const current = () => hub.read()[storeId] as Model
+
+  const history = byteIndex === undefined ? undefined : attachPictureHistory({ hub, storeId, folder, log })
 
   const assetsFolder = path.join(folder, ASSETS_FOLDER)
   const mapFile = path.join(folder, ASSET_MAP_FILE)
@@ -1591,16 +1595,40 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const outcome = await files.submit(bytesInputs.add({ hash, ...entry }))
     return outcome.ok ? { ok: true, hash, entry } : { ok: false, reason: outcome.reason, problems: outcome.problems }
   }
+  const put = (data: Uint8Array, putOptions?: PutBytesOptions) => {
+    const result = putting.then(() => putBytes(data, putOptions))
+    putting = result.catch(() => undefined)
+    return result
+  }
+
+  /**
+   * Gives the versions of a value, and adds the byte index entry of each version that has bytes and no entry.
+   */
+  const versionsOf = async (asset: string, component: string, field: string): Promise<PictureVersion[]> => {
+    const now = assetValues(current()).find(
+      (value) => value.asset === asset && value.component === component && value.field === field,
+    )?.hash
+    const versions: PictureVersion[] = []
+    for (const { hash, at } of history?.list(asset, component, field) ?? []) {
+      const data = await hidden?.read(hash)
+      const added = data === undefined ? undefined : await put(data)
+      versions.push({
+        hash,
+        at,
+        current: hash === now,
+        ...(added?.ok === true ? { entry: added.entry } : { missing: true }),
+      })
+    }
+    return versions
+  }
+
   const stored: StoredBytes | undefined =
     hidden === undefined ? undefined : (
       {
-        put: (data, putOptions) => {
-          const result = putting.then(() => putBytes(data, putOptions))
-          putting = result.catch(() => undefined)
-          return result
-        },
+        put,
         read: (hash) => hidden.read(hash),
         fileOf: (asset, component, field) => table?.pathOf(asset, component, field),
+        versions: versionsOf,
       }
     )
 
@@ -1662,6 +1690,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         if (!sameDefinitionList(current().definitions, disk)) {
           log('wishem: the process stops, and the model folder does not hold the last changes of the store')
         }
+        await history?.close()
         files.close()
         writer.close()
       })()

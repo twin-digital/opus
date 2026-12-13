@@ -795,7 +795,14 @@ describe('startConstruct with a product', () => {
     })
     return closed
   }
-  const FOUR_IDS = [FILES_ID, 'files-writer', PRODUCT_FILES_ID, PRODUCT_FILES_WRITER_ID].sort()
+  const STORAGE_IDS = [
+    FILES_ID,
+    'files-writer',
+    'store-picture-history',
+    PRODUCT_FILES_ID,
+    PRODUCT_FILES_WRITER_ID,
+    'product-picture-history',
+  ].sort()
 
   beforeEach(async () => {
     lines = []
@@ -1387,17 +1394,17 @@ describe('startConstruct with a product', () => {
         return hub
       })
       await expect(start()).rejects.toThrow('no product writer')
-      expect([...closed].sort()).toEqual([FILES_ID, 'files-writer', PRODUCT_FILES_ID].sort())
+      expect([...closed].sort()).toEqual([FILES_ID, 'files-writer', 'store-picture-history', PRODUCT_FILES_ID].sort())
     })
 
-    it('gives one promise for close() called two times and closes each port of the four subsystems one time', async () => {
+    it('gives one promise for close() called two times and closes each port of the two storage subsystems one time', async () => {
       const closed = trackClosedPorts()
       const started = await start()
       const one = started.close()
       expect(started.close()).toBe(one)
       await one
       await started.close()
-      expect([...closed].sort()).toEqual(FOUR_IDS)
+      expect([...closed].sort()).toEqual(STORAGE_IDS)
     })
 
     it('waits for a read of the product folder', async () => {
@@ -1435,7 +1442,7 @@ describe('startConstruct with a product', () => {
       try {
         await expect(start({ port })).rejects.toMatchObject({ code: 'EADDRINUSE' })
         expect(vi.mocked(watch)).not.toHaveBeenCalled()
-        expect([...closed].sort()).toEqual(FOUR_IDS)
+        expect([...closed].sort()).toEqual(STORAGE_IDS)
       } finally {
         await new Promise<void>((resolve) =>
           blocker.close(() => {
@@ -1466,7 +1473,7 @@ describe('startConstruct with a product', () => {
         expect(watcher.close).toHaveBeenCalled()
       })
       expect(await canListen(port)).toBe(true)
-      expect([...closed].sort()).toEqual(FOUR_IDS)
+      expect([...closed].sort()).toEqual(STORAGE_IDS)
     })
   })
 
