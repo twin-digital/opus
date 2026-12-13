@@ -41,3 +41,10 @@ The scan found no conflict.
 - Next: after the ruling, fix T2-I2 (and re-review), then Task 3.
 - Sublead 3: rulings R16 to R18 applied (1323d82c8), re-review 0 Critical, 1 Important, 2 Minor (`.superpowers/T2-rereview-review.txt`). Task 2 is complete.
 - STOP before task 4 (plan gap, lead rules), T2-I3: the event `run` of R2 has no `size`, so a failed R2 run of `Result` leaves `settled` false while `sized` matches. The review recommends: `read.ts` needs the event `size` only when `sized` differs, and D6 and run-rules give the R2 wording. Task 3 does not depend on it.
+
+## Task 3
+
+- Implementer: 60065a326, report `.superpowers/T3-report.md`. Task review: 0 Critical, 2 Important, 5 Minor (`.superpowers/T3-review.txt`). Fix of T3-I2: a200491d1, re-review 0 Critical, 0 Important, 1 Minor (`.superpowers/T3-rereview-review.txt`). Task 3 is complete but for T3-I1.
+- STOP (plan gap, lead rules before task 6), T3-I1: `newImageAsset` with `name` is refused when the product has no field `Name`, and a `wishem new` project has none. The review recommends the kinds `componentType` and `field` in `NewId`, then `product/set-asset-name` after `add-asset`, with a test.
+- For the briefs of tasks 4 and 6: `copyBytes` must accept a hash that only the workbench holds.
+- Next: rulings for T2-I3 and T3-I1, then tasks 4 to 7. Task 5 depends on neither ruling.
