@@ -1,20 +1,24 @@
-import { createWriteStream, existsSync, rmSync } from 'node:fs'
+import fs, { createWriteStream, existsSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
+import { pathToFileURL } from 'node:url'
 import { makeRunBuild } from '@thrashplay/wishem-product-build/run/run-build'
 import type { RunBuild } from '@thrashplay/wishem-product-build/run/run-build'
 import { NtExecutable, NtExecutableResource, Resource } from 'resedit'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openPromise } from 'yauzl'
+import { ZipFile } from 'yazl'
 import { ExportError, exportWindows } from './export-windows.js'
 import type { ElectronRelease, ExportStep } from './export-windows.js'
-import { writeFakeRelease } from './testing.js'
+import { fakeExecutable, writeFakeRelease } from './testing.js'
 
 const BUILD_MS = 120_000
 const EXPORT_MS = 60_000
+const FAULT_MS = 20_000
 
 let fixture: RunBuild
 let root: string
@@ -87,6 +91,49 @@ const failure = async (promise: Promise<unknown>) => {
     throw new Error(`no ExportError: ${String(error)}`)
   }
   return { reason: error.reason, lines: error.lines }
+}
+
+/**
+ * Writes `bytes` as a release with a matching SHA-256.
+ */
+const releaseOf = async (bytes: Buffer): Promise<ElectronRelease> => {
+  const file = join(root, 'faulty.zip')
+  await writeFile(file, bytes)
+  return { ...release, url: pathToFileURL(file).href, sha256: createHash('sha256').update(bytes).digest('hex') }
+}
+
+/**
+ * Gives the offsets of an entry of a zip: its record in the central directory and its data.
+ */
+const offsetsOf = async (bytes: Buffer, name: string) => {
+  const file = join(root, 'offsets.zip')
+  await writeFile(file, bytes)
+  const zip = await openPromise(file, { autoClose: false })
+  let record = bytes.readUInt32LE(bytes.length - 22 + 16)
+  for await (const entry of zip.eachEntry()) {
+    if (entry.fileName === name) {
+      const header = entry.relativeOffsetOfLocalHeader
+      const data = header + 30 + bytes.readUInt16LE(header + 26) + bytes.readUInt16LE(header + 28)
+      zip.close()
+      return { record, data, size: entry.compressedSize }
+    }
+    record += 46 + entry.fileNameLength + entry.extraFieldLength + entry.fileCommentLength
+  }
+  throw new Error(`no entry ${name}`)
+}
+
+const fakeReleaseBytes = () => readFile(new URL(release.url))
+
+const failsAndKeepsTheOldZip = async (faulty: ElectronRelease, message: RegExp) => {
+  await mkdir(join(root, 'out'))
+  await writeFile(out, 'old')
+
+  const result = await failure(run({ release: faulty, replace: true }))
+
+  expect(result.reason).toBe('zip')
+  expect(result.lines[0]).toMatch(message)
+  await absent(`${out}.partial`)
+  expect(await readFile(out, 'utf8')).toBe('old')
 }
 
 describe('exportWindows', () => {
@@ -418,5 +465,89 @@ describe('exportWindows', () => {
       expect(await readFile(out, 'utf8')).toBe('old')
     },
     EXPORT_MS,
+  )
+
+  it.each(['LICENSE', 'electron.exe'])(
+    'fails with the reason zip for damaged data of %s in the release',
+    async (name) => {
+      const bytes = await fakeReleaseBytes()
+      const { data, size } = await offsetsOf(bytes, name)
+      bytes.fill(0xff, data, data + size)
+
+      await failsAndKeepsTheOldZip(await releaseOf(bytes), /^wishem: invalid block type$/)
+    },
+    FAULT_MS,
+  )
+
+  it.each(['LICENSE', 'electron.exe'])(
+    'fails with the reason zip for a wrong size of %s in the release',
+    async (name) => {
+      const bytes = await fakeReleaseBytes()
+      const { record } = await offsetsOf(bytes, name)
+      bytes.writeUInt32LE(bytes.readUInt32LE(record + 24) + 1, record + 24)
+
+      await failsAndKeepsTheOldZip(await releaseOf(bytes), /^wishem: not enough bytes in the stream/)
+    },
+    FAULT_MS,
+  )
+
+  it.each([
+    ['a compressed entry', true],
+    ['a stored entry', false],
+  ])(
+    'fails with the reason zip for a disk read error on %s of the release',
+    async (_kind, compress) => {
+      const zip = new ZipFile()
+      zip.addBuffer(fakeExecutable(), 'electron.exe')
+      zip.addBuffer(Buffer.from('license'), 'LICENSE', { compress })
+      zip.end()
+      const bytes = await buffer(zip.outputStream)
+      const faulty = await releaseOf(bytes)
+      const { data } = await offsetsOf(bytes, 'LICENSE')
+      const read = fs.read.bind(fs) as (...args: unknown[]) => void
+      // only the read of the data of LICENSE starts at this position
+      const spy = vi.spyOn(fs, 'read').mockImplementation((...args: unknown[]) => {
+        if (args[4] === data) {
+          const callback = args[5] as (error: Error, bytesRead: number) => void
+          process.nextTick(callback, new Error('EIO: i/o error, read'), 0)
+          return
+        }
+        read(...args)
+      })
+
+      try {
+        await failsAndKeepsTheOldZip(faulty, /^wishem: EIO: i\/o error, read$/)
+      } finally {
+        spy.mockRestore()
+      }
+    },
+    FAULT_MS,
+  )
+
+  it.each([
+    ['data', 'data', /^wishem: invalid block type$/],
+    ['local header', 'header', /^wishem: invalid local file header signature/],
+  ] as const)(
+    'fails with the reason zip for damaged %s of an entry that fails before the last entry is added',
+    async (_kind, part, message) => {
+      const zip = new ZipFile()
+      zip.addBuffer(Buffer.from('license'), 'LICENSE')
+      zip.addBuffer(fakeExecutable(), 'electron.exe')
+      for (let index = 0; index < 200; index += 1) {
+        zip.addBuffer(Buffer.from('locale'), `locales/${String(index)}.pak`)
+      }
+      zip.end()
+      const bytes = await buffer(zip.outputStream)
+      const { data, size } = await offsetsOf(bytes, 'LICENSE')
+      if (part === 'data') {
+        bytes.fill(0xff, data, data + size)
+      } else {
+        // LICENSE is the first entry, so its local header starts the file
+        bytes.fill(0, 0, 4)
+      }
+
+      await failsAndKeepsTheOldZip(await releaseOf(bytes), message)
+    },
+    FAULT_MS,
   )
 })

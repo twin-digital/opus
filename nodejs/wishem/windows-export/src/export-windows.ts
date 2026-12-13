@@ -113,6 +113,8 @@ const writeZip = async ({ releaseFile, build, name, file, createOutput }: ZipOpt
     zip.on('error', (error: Error) => {
       ;(zip.outputStream as unknown as Writable).destroy(error)
     })
+    // an error can come before `pipeline` listens; `pipeline` then rejects with it
+    zip.outputStream.on('error', () => undefined)
     for await (const entry of release.eachEntry()) {
       const { fileName } = entry
       if (fileName.endsWith('/') || fileName === 'resources/default_app.asar') {
@@ -124,7 +126,13 @@ const writeZip = async ({ releaseFile, build, name, file, createOutput }: ZipOpt
         continue
       }
       zip.addReadStreamLazy(`${name}/${fileName}`, { size: entry.uncompressedSize }, (callback) => {
-        release.openReadStream(entry, callback)
+        release.openReadStream(entry, (error, stream) => {
+          // yazl does not listen for an error of a lazy stream
+          if (!error) {
+            stream.on('error', (streamError) => zip.emit('error', streamError))
+          }
+          callback(error, stream)
+        })
       })
     }
     const app = `${name}/resources/app`
