@@ -365,6 +365,18 @@ Limits:
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
 - The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
 
+### The pipeline of an image
+
+Each image of your product has a **pipeline**: a list of stages in order, which the workbench makes and keeps. An image that you import, an image that the agent adds, and an image asset that a hand edit of `state.json` adds each get a pipeline. The last stage is the **result stage**. It puts the **active picture** into your product. A build holds only the active picture.
+
+The size of an image is the fields `width` and `height` of its component. A new project has these two fields in the type `Image`. With a size, the result stage crops a larger picture and pads a smaller picture with transparent pixels, each about its centre. It does not scale a picture. With no size, the picture keeps its size. A product whose image type has no field `width` and `height` has no pipelines.
+
+Ask the agent to read or change a pipeline. It can add a stage, change its settings, move it, turn it off, run it, stop it, and select the pictures that it gives. The page has no control for a pipeline.
+
+When you save a new picture over an asset file, the workbench does one of two things. A pipeline with only the stage `File` and the result stage takes your picture, and the result is your picture, cropped or padded to the size. Each other pipeline writes its own result over your file again, and the terminal shows `wishem: the picture of <file> was changed outside its pipeline, and the result of the pipeline is written again`.
+
+A pipeline needs a product and workbench scripts. A start with no script of the workbench runs no pipeline.
+
 ## Where each part of your product goes
 
 | Part                          | Place                                                                       |

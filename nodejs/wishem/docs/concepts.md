@@ -129,6 +129,18 @@ An image comes into a product in three ways. (**Proposed**)
 
 An import of equal bytes makes a second asset. An import accepts only PNG, JPEG, and WebP files. The media type comes from the bytes of the file, not from its name. The designer cannot select the type of the asset, and cannot rename or remove an asset in the product panel. The select of an `asset` field lists the assets of the product, and the designer selects the new asset there.
 
+### The image pipeline
+
+The picture of each image asset of the product comes from a **pipeline**: a list of stages in order. (**Agreed**, the owner, 2026-12-13, #2332)
+
+An **image asset** is an asset with a component of an **image type**: a component type of the product with a `bytes` field that accepts an image, and the `number` fields `width` and `height`. The two numbers are the size of the asset. The product holds only the **active picture**, so a build holds no stage, no setting, and no other picture.
+
+A pipeline is one entity of the workbench model, and each **stage** is one component of it. A **stage type** is a component type whose script sidecar has the key `stage`, so a stage has a script, settings, and a view as each other component has. Each stage gets the pictures of the stage before it, and gives pictures to the stage after it. The last stage is the **result stage**, which writes the active picture into the asset. Wishem comes with the stage types `File` (its output is the picture of its setting `file`) and `Result` (its output is one picture of its input, cropped or padded to the size of the asset, with no scale).
+
+A stage is **out of date** when its settings or its input changed after its last run. The **reconciler** of the workbench process keeps the rules after each input: the input of a stage is the output of the enabled stage before it, an automatic stage that is out of date runs, and each image asset gets a pipeline. A stage that costs money never runs by itself. The page, the agent, and the reconciler change a pipeline with the same kinds of input, so an undo and a rewind work for a pipeline as for each other part of the model.
+
+The pipeline is the source of the picture. When the picture of an asset changes outside its pipeline, for example by a hand edit of its asset file, a pipeline of only a `File` stage and the result stage takes the new picture into `file`. Each other pipeline writes its result again.
+
 ### Component references
 
 A field of the type `component` holds the ID of one component of an entity or of an asset. The component can be the component that holds the field. The definition of the field can have `requires`, a list of items `{ name, type, accept? }`. A component meets the requirement when, for each item, its component type has a field whose label is the `name`, or else whose prop name is the `name`, and whose type is the `type`. The prop name of a label is the name that a sidecar gets for it: `Tile size` gives `tileSize`. (**Agreed**)
