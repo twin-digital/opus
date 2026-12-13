@@ -124,6 +124,8 @@ The mode "keep going until N pictures reach stage X, with a limit of tries or of
 
 The reconciler is idempotent. A rewind, a replay, an undo of a wish, and a hand edit of `state.json` leave a state that the same rules repair. It keeps the mark of the last failed run of each component in memory only, with the value `size` for a result stage, so a restart tries a failed automatic stage one more time. A rewind clears this memory, and the reconciler then fills it from the part `tasks` of the state after the rewind.
 
+- The reconciler attaches to the hub with the source `reconciler` (`RECONCILER_SOURCE`). The undo of a wish does not count an input of this source as a later change. After the rewind, the reconciler sends the inputs again from the state.
+
 - Alternative: each stage pushes through a field `next` that the actions keep. Rejected: the order would be in two places, and a hand edit breaks it.
 - Alternative: the update subsystem writes the input of the next stage in the same input. Rejected for now: it changes the core path of each handler result. The reconciler can move there later with no change of the model.
 
@@ -136,6 +138,8 @@ The reconciler has three more rules, which D9, D10, and D11 give: **R5** (each i
 `File` and `Result` (and `Generate` of `2335`) have fixed IDs. Their scripts, sidecars, and views are in `image-pipeline/stages/`.
 
 - Each process that loads the workbench scripts gets the option `builtInScripts`: a second folder that it loads with the scripts folder of the project. These are the workbench script process (the script host) and the task process, which runs each stage. A script of the project with the name or the component type of a built-in script is a load problem of the project script.
+- An installed workbench has the stages folder in `node_modules`, where Node.js strips no types. The loader of `@thrashplay/wishem-scripts` strips the types of each `.ts` file of a load (the query `load`) under `node_modules` with `stripTypeScriptTypes` of `node:module` in its load hook. The checkout and the installed workbench load the same files.
+- The digest of a script set is the digest of the code files of the scripts folder of the project, as `codeDigests` of the code part gives it. A built-in script is not in it. The digest of each script (`digests`) holds the built-in scripts too.
 - These processes run under the permission model of Node.js. `scriptProcessOptions` adds a read path (`--allow-fs-read`) for the built-in folder and for the folders of the dependency closure of the package `image-pipeline`, for each process that loads the folder. The folder gets no write path. `scriptProcessOptions` finds the dependency closure from the `package.json` above the built-in folder; `construct-manager` gets no dependency on `image-pipeline`.
 - The code check of the agent does not load the built-in folder: no tool writes a script of it.
 - At the start, the workbench adds each missing definition of a stage type of Wishem, and each missing field, to the store `store` (`store/add-component-type`, `store/add-field`). The definition files of a project are data. The code is not in the project.

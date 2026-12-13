@@ -14,6 +14,11 @@ The package `@thrashplay/wishem-image-pipeline` SHALL hold the definition, the s
 - **WHEN** a person starts the workbench on a project that has no definition of `File`
 - **THEN** the start adds the two definitions, `workbench/model/definitions/` has exactly two new files and no other file of the project changes, and a second start adds nothing
 
+#### Scenario: The package is in node_modules
+
+- **WHEN** the package folder of `image-pipeline` is in a `node_modules` folder, and a process loads the scripts with `builtInScripts` of that folder
+- **THEN** the load holds `File` and `Result`, and the load has no problem
+
 #### Scenario: A project script with the name of a built-in script
 
 - **WHEN** the scripts folder of a project holds `File.ts` with a sidecar
