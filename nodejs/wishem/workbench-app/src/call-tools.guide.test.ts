@@ -12,6 +12,7 @@ const start = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 const wishemRoot = join(import.meta.dirname, '..', '..')
 const calls = join(import.meta.dirname, '..', 'tests', 'fixtures', 'guide-calls.json')
 const sample = join(import.meta.dirname, '..', '..', 'sample-product')
+const workbench = join(import.meta.dirname, '..', '..', 'workbench')
 
 // Measured on the development computer: the calls are done after 0.8 s, and the whole test takes 1.6 s.
 // Each limit is more than 3 times the measured time of its wait.
@@ -121,7 +122,12 @@ describe('the test guide of the tool server', () => {
     cpSync(join(sample, 'model'), join(folder, 'model'), { recursive: true })
     cpSync(join(sample, 'views'), join(folder, 'views'), { recursive: true })
     cpSync(join(sample, 'scripts'), join(folder, 'scripts'), { recursive: true })
+    cpSync(join(workbench, 'model'), join(folder, 'wb'), { recursive: true })
     const productArgs = [
+      '--model',
+      join(folder, 'wb'),
+      '--scripts',
+      join(workbench, 'scripts'),
       '--product',
       join(folder, 'model'),
       '--product-views',

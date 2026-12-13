@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const callTools = join(import.meta.dirname, '..', 'scripts', 'call-tools.ts')
 const sample = join(import.meta.dirname, '..', '..', 'sample-product')
+const workbench = join(import.meta.dirname, '..', '..', 'workbench')
 
 // Measured: one run is done after 2 s and stops after 1 s. Both limits are at least 3 times that time.
 const DONE_LIMIT_MS = 18000
@@ -101,10 +102,15 @@ describe('the test guide of the label with a space', () => {
     for (const part of ['model', 'views', 'scripts']) {
       cpSync(join(sample, part), join(folder, part), { recursive: true })
     }
+    cpSync(join(workbench, 'model'), join(root, 'wb'), { recursive: true })
     const file = join(root, 'calls.json')
     writeFileSync(file, JSON.stringify(calls))
     const args = [
       callTools,
+      '--model',
+      join(root, 'wb'),
+      '--scripts',
+      join(workbench, 'scripts'),
       '--product',
       join(folder, 'model'),
       '--product-views',
