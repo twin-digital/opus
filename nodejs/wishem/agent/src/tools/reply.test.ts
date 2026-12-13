@@ -6,6 +6,8 @@ import {
   addTryType,
   connect,
   COUNT_TEN,
+  heldAt,
+  holdingUpdate,
   sampleProductModel,
   SET_COUNT,
   startFixture,
@@ -206,6 +208,29 @@ describe('reply', () => {
       text: SESSION_CLOSED,
     })
     expect(answers).toEqual([])
+  })
+})
+
+describe('the result of reply with a held fault', () => {
+  const heldFault = { ...heldAt(1), script: 'ArtGenerator' }
+
+  it('holds the answer and the fault, and keeps the answer', async () => {
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      subsystems: [{ ...holdingUpdate(), initial: { fault: { ...heldFault, reference: 'target' } } }],
+    })
+    const { context, answers } = withAnswers(fixture.hub)
+    await setCount(context)
+    const answer = answerOf()
+    expect(await send(context, answer)).toStrictEqual({ ok: true, value: { answer, fault: heldFault } })
+    expect(answers).toEqual([answer])
+  })
+
+  it('holds no key fault when the part update holds no fault', async () => {
+    fixture = await startFixture({ product: await sampleProductModel(), subsystems: [holdingUpdate()] })
+    const { context } = withAnswers(fixture.hub)
+    const answer = { text: 'Nothing to change.', changes: [], assumptions: [] }
+    expect(await send(context, answer)).toStrictEqual({ ok: true, value: { answer } })
   })
 })
 

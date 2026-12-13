@@ -3,7 +3,7 @@ import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { liveInputs } from '../runner/undo.js'
 import { TAG_OF } from '../wishes/answer.js'
 import type { AnswerTarget, WishAnswer } from '../wishes/answer.js'
-import { SESSION_CLOSED } from './change.js'
+import { heldFault, SESSION_CLOSED } from './change.js'
 import type { ReplyArgs } from './schemas.js'
 import type { Tool, ToolContext } from './types.js'
 
@@ -91,7 +91,7 @@ export const answerProblem = (context: AnswerContext, answer: WishAnswer): strin
 }
 
 /**
- * Keeps the answer of the agent in the wish session. Sends no input.
+ * Keeps the answer of the agent in the wish session. Sends no input. The result gives the held fault.
  */
 export const reply: Tool<ReplyArgs> = (context, args) => {
   if (!context.isOpen()) {
@@ -103,5 +103,6 @@ export const reply: Tool<ReplyArgs> = (context, args) => {
     return Promise.resolve({ ok: false, text: problem })
   }
   context.setAnswer(answer)
-  return Promise.resolve({ ok: true, value: { answer } })
+  const fault = heldFault(context.port)
+  return Promise.resolve({ ok: true, value: { answer, ...(fault === undefined ? {} : { fault }) } })
 }

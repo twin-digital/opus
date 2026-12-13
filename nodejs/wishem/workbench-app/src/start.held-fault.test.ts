@@ -59,6 +59,7 @@ const processesOf = (text: string): number[] =>
 
 interface ToolValue {
   seq: number
+  answer?: unknown
   fault?: { seq: number; message: string }
 }
 
@@ -163,5 +164,24 @@ describe('a held fault in a tool result', () => {
     expect(faulted.fault?.message).toContain('the byte index "product-bytes" has no bytes with that hash')
     expect(reloaded.fault?.seq).toBe(faulted.seq)
     expect(reloaded.seq).toBeGreaterThan(faulted.seq)
+  })
+
+  it('is in the result of a reply', { timeout: 90_000 }, async () => {
+    const call = await start()
+    const setGenerator = (field: string, value: string) =>
+      call('setField', { target: 'workbench', component: C_GENERATOR, field, value })
+    const answer = {
+      text: 'The script Generator is stopped. Press Resume.',
+      changes: [{ target: 'workbench', text: 'The generator has a new prompt.' }],
+      assumptions: [],
+    }
+
+    await setGenerator(TARGET, C_ASSET)
+    const faulted = await setGenerator(PROMPT, NO_BYTES)
+    const replied = await call('reply', answer)
+
+    expect(replied.answer).toEqual(answer)
+    expect(replied.fault?.seq).toBe(faulted.seq)
+    expect(replied.fault?.message).toContain('the byte index "product-bytes" has no bytes with that hash')
   })
 })
