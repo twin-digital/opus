@@ -1,0 +1,6 @@
+# Ledger
+
+## Plan review
+
+- Ruling R1: Apply I1, I2, I3, M1, M2, M3 (find form), M4 (createByteStore form), M5 (designer-guide.md only), M7, M8 (spec text form), and M9 in the change. Make M6 a follow-up issue. Do not put nodejs/wishem/CLAUDE.md in a task or a Files list. The lead agent asks the owner for that edit in a Question issue.
+- Reason: I1, I2, I3, M1, M2, and M4 correct the design text so that the implementers and the gate get one exact contract. I3 also closes a session-close gap in the busy rule. M3 and M9 are needed by the spec ("the project has no new file"; "Random values in two runs" for a play-test that keepPlayTest kept). M8 makes the ADDED spec agree with D5 and with argumentProblem on main, which checks only `read` and the ticks. The text form is the smaller change, and a designer sees a fail line in both forms. M7 is one sentence in a section that Task 4.3 already writes. No spec rule or interface needs M6: the MCP tool limit on main is 900 s (MCP_TOOL_TIMEOUT_MS), which is 15 files at the 60 s limit, and a limit is easy to add later. An edit of CLAUDE.md needs the permission of the owner. No finding has two correct options that a user sees and that are hard to change later, so nothing goes to the owner as a design question.
