@@ -85,6 +85,10 @@ The code of a script runs in a child process, the workbench script process. The 
 
 The child process runs with the permission model: it reads only the code of the workbench packages and the scripts folder, writes no file, starts no child process and no worker thread, and gets none of the variables of the workbench process. It has no network. The permission model is not a boundary against code that attacks. The reply of the child process is trusted: a handler can send a message that looks like the answer of the call, so it can write a different component or name a different script. The IPC channel to the workbench process is open to the code. See "The trust model of the script process" in `construct-manager/README.md`.
 
+#### The image pipeline
+
+With `--product` and with scripts, the workbench runs the image pipeline of `@thrashplay/wishem-image-pipeline`. The script process and the task process also load the folder of the stage types of Wishem (`builtInScripts`). At the start, the workbench adds each missing definition and field of `File` and `Result` to the store `store`, and attaches the reconciler. The source of these inputs is `reconciler`, so the undo of the last change skips them. The tool server gets the stage types: those of Wishem, and each script of the workbench whose sidecar has the key `stage` (`scripts/pipelines.ts`). The test `src/start.image-pipeline.test.ts` shows this with real processes.
+
 #### The start again after an install
 
 The child process reads only the packages that the workbench side had at its start. After an install that adds a package or changes a version, the next save of a workbench script starts a new child process, also a save that changes no text. The hub, its record, and the state stay. The start waits for a later save while a task runs or the part `update` holds a fault. The callout `New versions` then drops the packages of the workbench.
