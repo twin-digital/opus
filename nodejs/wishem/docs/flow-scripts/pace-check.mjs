@@ -29,7 +29,7 @@ export const stepOf = (windowBand, weekBand) => STEPS[windowBand][weekBand]
 
 /** { implementers, total } */
 export const nextCaps = (earlier, hard, step) => {
-  const next = (kind) => Math.min(hard[kind], Math.max(1, earlier[kind] + DELTAS[step]))
+  const next = (kind) => Math.min(hard[kind], Math.max(0, earlier[kind] + DELTAS[step]))
   return { implementers: next('implementers'), total: next('total') }
 }
 
@@ -40,6 +40,8 @@ export const lastSoftCaps = (text) => {
     .filter((line) => line.trim() !== '')
     .at(-1)
   const cells = last?.split(',') ?? []
-  const [implementers, total] = [cells[4], cells[5]].map((cell) => (/^\d+$/.test(cell ?? '') ? Number(cell) : 0))
-  return implementers >= 1 && total >= 1 ? { implementers, total } : null
+  const caps = [cells[4], cells[5]]
+  if (!caps.every((cell) => /^\d+$/.test(cell ?? ''))) return null
+  const [implementers, total] = caps.map(Number)
+  return { implementers, total }
 }

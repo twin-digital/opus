@@ -60,17 +60,22 @@ The step SHALL come from this table (rows: window band; columns: week band ahead
 
 ### Requirement: The step moves each soft cap inside its hard cap
 
-The step `down` SHALL lower each soft cap by one, and `up` SHALL raise each soft cap by one. A soft cap SHALL stay from 1 to its hard cap (`caps.implementers`, `caps.total`). The earlier soft caps are those of the last row of `pace-log.csv`. With no valid last row, the earlier soft caps are the hard caps.
+The step `down` SHALL lower each soft cap by one, and `up` SHALL raise each soft cap by one. A soft cap SHALL stay from 0 to its hard cap (`caps.implementers`, `caps.total`). The earlier soft caps are those of the last row of `pace-log.csv`. When the last row has no soft caps that are whole numbers of 0 or more, the earlier soft caps are the hard caps.
 
 #### Scenario: A soft cap stays at its hard cap
 
 - **WHEN** the earlier soft caps are equal to the hard caps and the step is `up`
 - **THEN** the new soft caps are equal to the hard caps
 
-#### Scenario: A soft cap is never below 1
+#### Scenario: A soft cap is never below 0
 
-- **WHEN** the earlier soft implementer cap is 1 and the step is `down`
-- **THEN** the new soft implementer cap is 1
+- **WHEN** the earlier soft implementer cap is 0 and the step is `down`
+- **THEN** the new soft implementer cap is 0
+
+#### Scenario: A hold at 0 is kept
+
+- **WHEN** the last row has soft caps 0 and 0, the hard caps are 20 and 20, and the step is `none`
+- **THEN** the new soft caps are 0 and 0
 
 ### Requirement: Each pace check appends one row with both inputs and the result
 

@@ -19,7 +19,7 @@ Owner rule of 2026-12-09 at 21:05 UTC: the caps of `control/limits.json` are har
 | on            | down  | none | up     | none    |
 | low           | none  | up   | up     | up      |
 
-The step `down` lowers each soft cap by one, `up` raises each soft cap by one, and `none` keeps it. A soft cap stays from 1 to its hard cap. A soft cap above a lowered hard cap comes down to the hard cap, also at the step `none`. The earlier soft caps are those of the last row of `pace-log.csv`. When that row does not have two soft caps that are whole numbers of 1 or more, the earlier soft caps are the hard caps.
+The step `down` lowers each soft cap by one, `up` raises each soft cap by one, and `none` keeps it. A soft cap stays from 0 to its hard cap (0 is a hold). A soft cap above a lowered hard cap comes down to the hard cap, also at the step `none`. The earlier soft caps are those of the last row of `pace-log.csv`. When that row does not have two soft caps that are whole numbers of 0 or more, the earlier soft caps are the hard caps.
 
 After each measure, the lead agent adds one line to `<state>/pace-log.csv` with the columns `time,units_per_hour,window_hours,target,soft_implementers,soft_total,cap_implementers,cap_total,note`. `window_hours` is `pace.windowHours`. `target` is `pace.targetUnitsPerHour`. `cap_implementers` and `cap_total` are the hard caps of `control/limits.json` at the measure. `note` gives the step (down, up, or none), or is empty. The lead agent writes the header when the file does not exist. `dispatch-check.mjs` checks only the hard caps. The file `pace-log.csv` is the record of the soft caps and of the pace.
 

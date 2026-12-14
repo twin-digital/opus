@@ -72,8 +72,15 @@ test('nextCaps: up at the hard cap stays at the hard cap', () => {
   assert.deepEqual(nextCaps(hard, hard, 'up'), hard)
 })
 
-test('nextCaps: down at 1 stays at 1', () => {
-  assert.deepEqual(nextCaps({ implementers: 1, total: 1 }, { implementers: 5, total: 9 }, 'down'), {
+test('nextCaps: down at 0 stays at 0', () => {
+  assert.deepEqual(nextCaps({ implementers: 0, total: 0 }, { implementers: 5, total: 9 }, 'down'), {
+    implementers: 0,
+    total: 0,
+  })
+})
+
+test('nextCaps: up from 0 gives 1', () => {
+  assert.deepEqual(nextCaps({ implementers: 0, total: 0 }, { implementers: 5, total: 9 }, 'up'), {
     implementers: 1,
     total: 1,
   })
@@ -99,11 +106,17 @@ test('lastSoftCaps: the last row gives the soft caps, also with commas in the no
   assert.deepEqual(lastSoftCaps(log(row(4, 8), row(3, 7, 'one less, opus, reviews'))), { implementers: 3, total: 7 })
 })
 
+test('lastSoftCaps: a last row with soft caps 0,0 gives a hold that the step none keeps', () => {
+  const soft = lastSoftCaps(log(row(4, 8), '2026-12-14T02:45Z,11.3,2,10,0,0,20,20,hold'))
+  assert.deepEqual(soft, { implementers: 0, total: 0 })
+  assert.deepEqual(nextCaps(soft, { implementers: 20, total: 20 }, 'none'), { implementers: 0, total: 0 })
+})
+
 test('lastSoftCaps: a last row with no valid soft cap gives null', () => {
   for (const [implementers, total] of [
     ['', 7],
     [3, ''],
-    [0, 7],
+    ['-1', 7],
     [3, 2.5],
   ]) {
     assert.equal(lastSoftCaps(log(row(4, 8), row(implementers, total))), null, `${implementers},${total}`)
