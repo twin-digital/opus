@@ -2,7 +2,7 @@
 // `no-start` writes one line for each milestone in the block of no-start lines and removes its earlier no-start lines in that block.
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
-// `add` appends a row to the first table, or makes a table under `## Running agents`. It adds no row that the sheet holds. Each command sets the `Updated:` stamp (UTC) and prints the changed lines.
+// `add` appends a row to the first table, or makes a table under `## Running agents`. It adds no row that the sheet holds, and it prints that fact. Each command sets the `Updated:` stamp (UTC) and prints the changed lines.
 // A lock `<sheet>.lock` (5 s wait, a lock older than 30 s is removed) lets one writer at a time read, change, and rename the sheet.
 // A sheet above 6000 bytes gives one warning line on stderr. The exit code stays 0.
 //
@@ -156,7 +156,8 @@ const change = (lines) => {
     lines.splice(index, 1)
   } else {
     changed = asRow(first)
-    if (!lines.includes(changed)) addRow(lines, changed)
+    if (lines.includes(changed)) changed = `sheet: the sheet holds this row: ${changed}`
+    else addRow(lines, changed)
   }
 
   return { text: stamped(lines.join('\n')), changed }
