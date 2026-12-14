@@ -6,7 +6,8 @@
 // merge while the run of a release merge is not completed, or when the read fails or is not clear.
 // A pull request of the branch `changeset-release/main` needs `--release`. Without it, the script prints the
 // packages of the release and ends with merged=false.
-// A call that a rate limit refuses waits until the reset, at most 5 times, and uses no poll.
+// A call that a rate limit refuses waits until the reset, at most 5 times, and uses no poll. The reads of the
+// release hold and the merge in the lock are the exception: a refusal there ends that poll.
 // A failed check of GitHub Actions gets one rerun of its failed jobs. When a check fails again, the script
 // prints the failed checks, turns the auto-merge off, and stops. Each rerun adds one line to
 // /workspace/.agent/wishem/flakes.csv (time, pull request, run, checks, result) for the CI Stability triage.
@@ -181,7 +182,7 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
       const { hold, merge } = await inLock(async () => {
         const reason = await releaseHold(async (args) => deps.gh(args))
         if (reason !== undefined) return { hold: reason }
-        return { merge: await gh(mergeArguments(REPO, pr, checks.headSha)) }
+        return { merge: await deps.gh(mergeArguments(REPO, pr, checks.headSha)) }
       })
       if (hold !== undefined) {
         if (hold !== held) log(`waits: ${hold}`)

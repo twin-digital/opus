@@ -396,3 +396,32 @@ test('a refused read of the run of main holds the poll with no wait for the rese
   assert.ok(!sleeps.includes(605_000))
   assert.match(state.logs.at(-1), /the run of main is not clear/)
 })
+
+test('a refused merge frees the lock with no wait for the reset, and the next poll reads the runs again', async () => {
+  const events = []
+  const isMerge = (args) => {
+    const match = args.some((arg) => arg.endsWith('/pulls/7/merge'))
+    if (match) events.push('refused merge')
+    return match
+  }
+  const { state, sleeps, deps } = limited(isMerge)
+  const gh = (args) => {
+    if (args.some((arg) => arg.includes('ci.yaml/runs'))) events.push('read runs')
+    if (args.some((arg) => arg.endsWith('/pulls/7/merge'))) {
+      const answer = deps.gh(args)
+      if (answer.ok) events.push('merge')
+      return answer
+    }
+    return deps.gh(args)
+  }
+  const withLock = async (run) => {
+    events.push('lock')
+    const result = await run()
+    events.push('unlock')
+    return result
+  }
+  assert.equal(await mergeWhenGreen('7', { ...deps, gh, withLock, maxPolls: 2 }), true)
+  assert.ok(!sleeps.includes(605_000))
+  assert.deepEqual(events, ['lock', 'read runs', 'refused merge', 'unlock', 'lock', 'read runs', 'merge', 'unlock'])
+  assert.equal(merges(state), 1)
+})
