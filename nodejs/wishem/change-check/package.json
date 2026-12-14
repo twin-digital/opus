@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-change-check",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Checks that a change of PNG art landed and that no other pixel changed.",
   "type": "module",
   "exports": {
