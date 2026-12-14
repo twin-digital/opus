@@ -34,7 +34,7 @@ gh project item-list 6 --owner twin-digital --limit 200 --format json \
 
 ## finish-change.mjs
 
-`finish-change.mjs <change>` does the fixed steps of a finisher. Run it from the root of the worktree of the change, as its own command, with no pipe. Give the Bash call a long timeout.
+`finish-change.mjs <change>` does the fixed steps of a finisher. Run it from the root of the worktree of the change, as its own command, with no pipe. Give the Bash call a timeout of 600000 ms.
 
 ```bash
 node nodejs/wishem/docs/flow-scripts/finish-change.mjs <change> [--specs-checked] [--no-push]
@@ -43,6 +43,7 @@ node nodejs/wishem/docs/flow-scripts/finish-change.mjs <change> [--specs-checked
 - **Steps.** The script does these steps in order: check that the tree is clean, check that the branch adds a changeset, fetch and merge `origin/main`, compare the specs with `main`, archive the change with its specs (`openspec archive <change> --yes`) and check the result, run Prettier on the files of the branch, validate the changed specs, run `render.mjs --check`, commit, run `finish-check.mjs`, run `check-change.mjs run`, and push with `ship.mjs` (it reuses the receipt of that run and runs no second lint and test). Each heavy command goes through `heavy.mjs`.
 - **Validation.** The script runs `openspec validate --strict --json` with the binary of the repository. It counts only the changed specs. It runs the same command on the spec of `main`. An issue that the spec has on `main` does not stop the script. An error of a run stops the script with one line; the script never reads an error as "no issues".
 - **Resume.** The script writes each finished step and the head to `.superpowers/finish-<change>.json`. A second call continues after the last step that has the current head. A new commit changes the head, so each step runs again. If a run ends between the archive and the save, the next run checks the result of the archive again. A state file that is not valid JSON gives exit code 2: delete it and run again. The full output of each tool is in `.superpowers/finish-<change>-<step>.log`.
+- **Queue.** Each heavy step waits in the queue of `heavy.mjs` for a slot. All heavy steps of one call share one deadline: 420 seconds after the start of the call. A heavy step that starts after the deadline waits 1 second. Exit code 75 means that the deadline ended with each slot busy. Run the same command again: the script continues after the last finished step.
 - **Output.** One line for each step, at most 30 lines of at most 300 characters.
 - **Stops.** The last lines of the output give the cause of the stop and the next action of the agent.
 
