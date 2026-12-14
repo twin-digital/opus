@@ -145,9 +145,9 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
 - **The scope.** It checks only a call that has a non-empty `agent_id` in its input. A call of the lead agent has no `agent_id` and passes. A command in a script file, or in `node -e`, is not checked.
 - **It refuses** these commands, in this order. It finds the command in each part of a command line (`;`, `&&`, `||`, `|`, `$(...)`, `sh -c`, `eval`), and not in quoted text or in the body of a heredoc.
   - `pkill` and `killall`: stop a process by its PID with `kill <pid>`.
-  - R-009: `gh pr view`, `gh pr checks`, and `gh issue view`. Use `gh api repos/twin-digital/opus/...`.
   - R-001: a download of Node.js, and a selection of a Node.js other than 26 (`nvm`, `n`, `fnm`, `volta`, `asdf`, `pnpm env`, `npx node@<v>`, `npm i -g node@<v>`, a path of another version).
   - R-004: a lint, type check, test, or build command (`pnpm test`, `pnpm run lint`, `vitest`, `tsc`, `eslint`, `playwright`, `turbo run build`, `node --test`) that does not run through `heavy.mjs`.
+- **It permits `gh`.** This includes `gh pr view`, `gh pr checks`, and `gh issue view`. With `gh pr view` and `gh issue view`, use `--json <fields>`: without it, the command fails.
 - **The `heavy.mjs` unwrap.** For `node <path>/heavy.mjs <command>`, the hook checks `<command>` with no R-004 rule. The other rules apply to it.
 - **It records each refusal.** Each refusal adds one row to `hook-faults.csv` of the state folder with the hook `bash-hook`, the class `usage`, and the reason with no prefix.
 - **The way back.** The file `control/hook-off` makes the hook do nothing (`control.mjs switch hook-off on`). The switch also turns off `flow-hook`.
