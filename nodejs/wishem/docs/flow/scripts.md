@@ -27,7 +27,7 @@ gh api --paginate 'orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=45
 
 ## A call that a rate limit refuses
 
-- When a rate limit refuses a `gh` call of a flow script, the error starts with the limit, the points that are left, and the time of the reset: `GitHub GraphQL rate limit: 0 of 5000 left, reset at <time>`. `rate-limit.mjs` makes the line. It also reads the message `unknown owner type` of `gh project` as a refused call.
+- When a rate limit refuses a `gh` call of a flow script, the error starts with the limit, the points that are left, and the time of the reset: `GitHub GraphQL rate limit: 0 of 5000 left, reset at <time>`. `rate-limit.mjs` makes the line.
 - The line reads the GraphQL limit with the query `rateLimit`, because `gh api rate_limit` can show points that are left while the limit is used up.
 - Only `merge-when-green.mjs` waits and runs the call again. Each other script ends or skips the step. Run it again after the reset.
 
