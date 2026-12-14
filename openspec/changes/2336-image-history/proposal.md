@@ -11,9 +11,9 @@ A designer who tries prompts, picks, and steps needs a way back. The owner decid
 
 ## What Changes
 
-- The workbench keeps the earlier states of each image asset in the local file `.wishem/pipeline-history.json` of the workbench model folder: the stages, their settings, their outputs, and the active picture, with the time. At most 50 states for each asset. The owner confirmed this form on 2026-12-13.
+- The workbench keeps the earlier states of each image asset in the local file `.wishem/pipeline-history.json` of the workbench model folder: the pipeline component (with the list of the stages, the size, and the pick), the stages, their settings, their outputs, and the active picture, with the time. At most 50 states for each asset. The owner confirmed this form on 2026-12-13.
 - The image tab gets the item `Earlier states` in its list at the left, with a panel at the right: each state with its active picture, its time, and what changed, and `Restore`.
-- A restore replaces the pipeline entity with the entity of the state and sets the picture and the size of the asset. No stage runs after it.
+- A restore writes the pipeline component and the stages of the state, and sets the picture and the size of the asset. No stage runs after it.
 - A picture that a person selected for an output, and the input that gave a result, gets the note `picked`.
 - A person removes pictures of a stage. A removal of a picture that an output or a reference uses is refused. A removal of a picked picture, or of a picture of an earlier state, asks first.
 - The garbage collect gives the count of the pictures that nothing needs, and removes them after a confirmation, for one asset or for the project. It also removes each pipeline entity whose asset is gone.

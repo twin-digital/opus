@@ -2,7 +2,7 @@
 
 ## Context
 
-- `2332-image-pipeline-core` defines a stage type: a component type of the workbench with the standard fields, and a script made with `stage()` whose sidecar has the key `stage`. The reconciler and the page read the stage types from the sidecars of the loaded scripts and of the part `code`.
+- `2332-image-pipeline-core` defines a stage type: a component type of the workbench with the standard fields, and a script made with `stage()` whose sidecar has the key `stage`. A pipeline is a pipeline component with the ordered list `stages`, and the pipeline component gives the result: the type `Pipeline` is not a stage type. A stage costs money when its script has a secret. The system has no automatic kind and no manual kind. The reconciler and the page read the stage types from the sidecars of the loaded scripts and of the part `code`.
 - The agent writes a component type with `addComponentType`, a script with `writeScript` (a checked, live write with a stored wish), and a view with `writeView`. A write is one input of the wish, and the undo of the wish removes it.
 - The stage types of Wishem are in `image-pipeline/stages/`. No tool changes them.
 - The guide topics `generators` and `image-filters` teach the chain of targets of the milestone `[WSH] Static sprite pipeline`.
@@ -25,9 +25,11 @@
 
 ### D1. addStageType adds the type with its standard fields
 
-`addStageType` takes `label`, `run`, the optional `cost` and `each`, and `settings` (a list of `{ label, type, accept?, requires? }` in the form of `addComponentType`). It sends one `store/add-component-type` input: the standard fields first, then the settings. It refuses a setting with the label of a standard field, a label that a component type of the workbench has, and `cost` with `run` `automatic`.
+`addStageType` takes `label`, the optional `each` and `cost` (the price of one run in US dollars, for the run button), and `settings` (a list of `{ label, type, accept?, requires? }` in the form of `addComponentType`). It sends one `store/add-component-type` input: the standard fields first, then the settings. It refuses a setting with the label of a standard field, a label that a component type of the workbench has, and the label `Result`.
 
-The result gives the ID of the type, the ID of each field, and `sidecar`: `{ componentType, stage: { run, cost? } }`. The agent gives this object to `writeScript`.
+The result gives the ID of the type, the ID of each field, and `sidecar`: `{ componentType, stage: { each?, cost? } }`. The agent gives this object to `writeScript`.
+
+The tool has no argument that makes a stage type cost money. A stage type costs money when its script has a secret: the agent gives `secrets` in the argument `sidecar` of `writeScript`, as for each script. No argument declares such a stage type free. The money gate of the core design (D15) then lets only an action of a person start its run.
 
 - Alternative: the agent calls `addComponentType` with the eight standard fields. Rejected: one wrong label breaks the stage, and the guide would carry the list.
 
@@ -36,7 +38,7 @@ The result gives the ID of the type, the ID of each field, and `sidecar`: `{ com
 The argument `sidecar` of `writeScript` gets the optional key `stage`. A write with no `stage` keeps the key of the sidecar, as it keeps `secrets`. The check before the write (`checkScript`, and `checkScripts` of `2332`) gives these problems:
 
 - `the script of a stage type is made with stage()`
-- `a stage that costs money runs by hand ("run": "manual")`
+- `the entry "stage.run" is not an entry of "stage"`
 - `the component type has no field "<name>" of the type <type>` for a missing standard field
 
 ### D3. The generated type Settings
@@ -45,7 +47,7 @@ For a sidecar with the key `stage`, the generator writes into `<Name>.script.gen
 
 ### D4. deriveStageType copies a stage type of Wishem
 
-`deriveStageType` takes `from` (the label of a stage type of Wishem but `Result`) and `label`. It sends, as inputs of the wish:
+`deriveStageType` takes `from` (the label of a stage type of Wishem) and `label`. It sends, as inputs of the wish:
 
 1. `store/add-component-type` with the fields of the original and new IDs.
 2. The script of the original, with the new name, a sidecar with the new IDs and `stage.from`, and the stored wish `A copy of the stage type <from>.` (`by: "agent"`).
@@ -55,7 +57,7 @@ The script and the view go through the write path of `writeScript` and `writeVie
 
 The views and the scripts of Wishem follow the rules of a project file (a test of `2333` and of `2332` checks it), so a copy passes the check.
 
-`Result` cannot be derived: each pipeline ends with the result stage of Wishem.
+The type `Pipeline` cannot be derived: it is not a stage type, and each pipeline has the pipeline component of Wishem. A derived type keeps `secrets` of the original, so a copy of a stage type that costs money costs money.
 
 ### D5. A stage type shows with no restart
 
@@ -67,7 +69,7 @@ A write of a stage script reloads the scripts, and the part `code` gets the side
 
 ### D7. The guide
 
-- New topic `stage-types`: when a wish needs a stage type; the two tool calls; `stage()` with the request and the context; the standard fields and the reserved notes; automatic and manual; a stage that costs money; a stage that works on each picture alone (`each`), and a filter that gives the reason of a dropped picture in the note `dropped` of a picture that it keeps out of its output; a view of a stage type; a derived stage type; and the complete example `Flip`.
+- New topic `stage-types`: when a wish needs a stage type; the two tool calls; `stage()` with the request and the context; the standard fields and the reserved notes; when a stage runs (the source hash, and no automatic and no manual kind); a stage that costs money (a script with a secret, the money gate, and the price `cost`); a stage that works on each picture alone (`each`), and a filter that gives the reason of a dropped picture in the note `dropped` of a picture that it keeps out of its output; the outcome key `failed`, next to `dropped`, for the input pictures that the run did not handle; a view of a stage type; a derived stage type; and the complete example `Flip`.
 - The system prompt: a wish for a step, a filter, or a stage of an image makes a stage type of the topic `stage-types`, and the agent does not use the topics `generators` and `image-filters` for an image asset.
 
 ## Interfaces
@@ -77,8 +79,8 @@ A write of a stage script reloads the scripts, and the part `code` gets the side
 ```ts
 export const addStageTypeSchema = z.object({
   label: z.string().min(1).max(64),
-  run: z.enum(['automatic', 'manual']),
-  cost: z.boolean().optional(),
+  /** The price of one run in US dollars, for the run button. */
+  cost: z.number().min(0).optional(),
   /** The stage works on each picture alone (a repair or a filter). */
   each: z.boolean().optional(),
   settings: z.array(fieldSchema).max(32).default([]),
@@ -93,7 +95,7 @@ export interface AddStageTypeResult {
 }
 
 export const deriveStageTypeSchema = z.object({
-  from: z.string().describe('The label of a stage type that comes with Wishem, but not Result.'),
+  from: z.string().describe('The label of a stage type that comes with Wishem.'),
   label: z.string().min(1).max(64),
 })
 
@@ -132,7 +134,7 @@ sequenceDiagram
 
   Designer->>Agent: "Make a stage that flips the picture left to right"
   Agent->>Tools: guide stage-types
-  Agent->>Tools: addStageType { label: Flip, run: automatic }
+  Agent->>Tools: addStageType { label: Flip, each: true }
   Tools->>Hub: store/add-component-type (wish)
   Tools-->>Agent: componentType, fields, sidecar
   Agent->>Tools: writeScript { name: Flip, code, sidecar, wish }
@@ -162,16 +164,16 @@ sequenceDiagram
 ## Examples
 
 ```json
-{ "tool": "addStageType", "arguments": { "label": "Flip", "run": "automatic", "each": true, "settings": [] } }
+{ "tool": "addStageType", "arguments": { "label": "Flip", "each": true, "settings": [] } }
 → { "componentType": "ct_5b0e…", "fields": { "name": "fld_01…", "input": "fld_02…", "output": "fld_03…", "runs": "fld_04…",
     "run": "fld_05…", "made": "fld_06…", "taken": "fld_07…", "problem": "fld_08…", "spent": "fld_09…" },
-    "sidecar": { "componentType": "ct_5b0e…", "stage": { "run": "automatic", "each": true } } }
+    "sidecar": { "componentType": "ct_5b0e…", "stage": { "each": true } } }
 
-{ "tool": "addStageType", "arguments": { "label": "Flip", "run": "automatic", "settings": [{ "label": "input", "type": "string" }] } }
+{ "tool": "addStageType", "arguments": { "label": "Flip", "settings": [{ "label": "input", "type": "string" }] } }
 → error: "settings.0.label: \"input\" is a standard field of a stage."
 
-{ "tool": "deriveStageType", "arguments": { "from": "Result", "label": "My result" } }
-→ error: "from: The result stage has no derived stage type."
+{ "tool": "deriveStageType", "arguments": { "from": "Pipeline", "label": "My result" } }
+→ error: "from: Pipeline is not a stage type that comes with Wishem."
 ```
 
 The script of the wish:
@@ -233,7 +235,7 @@ No published package changes. No package and no dependency is new (`agent` depen
 Each result is the result after this change. Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot.
 
 1. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tools/stage-types.test.ts src/guide-topics.test.ts src/system-prompt.test.ts`. Result: each test passes.
-2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.stage-type.test.ts`. Result: the test passes. In its kept folder, `workbench/scripts/Flip.ts` and `Flip.script.json` exist, the sidecar has `"stage": { "run": "automatic" }`, and the picture of the asset `arrow` is the mirror of `tests/fixtures/stage-type/arrow.png`.
+2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.stage-type.test.ts`. Result: the test passes. In its kept folder, `workbench/scripts/Flip.ts` and `Flip.script.json` exist, the sidecar has `"stage": { "each": true }`, and the picture of the asset `arrow` is the mirror of `tests/fixtures/stage-type/arrow.png`.
 3. Run the same test with `-t "derived"`. Result: the project holds `MyFile.ts`, its sidecar has `"from": "File"`, and `git status` of `nodejs/wishem/image-pipeline/stages` shows no change.
 4. Only with a real agent run in the brief: make a new project, start the workbench, import `arrow.png`, and make the wish `Make a stage that flips the picture left to right`. Result: the reply names the stage type, and the dock shows no error.
 5. Select the asset `arrow`, press `Edit image`, and open `Add step`. Result: the menu lists `Flip`. Select it. Result: the row `Flip` shows `Working` and then no badge, and the picture of the head of the tab is the mirror of the file.

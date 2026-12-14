@@ -21,7 +21,7 @@ The left column SHALL be a tab list with the name `Workbench` and the panel of t
 
 ### Requirement: The tab of a tool
 
-Each top-level entity of the workbench model that draws at least one view, that has no view of a built-in component type, and that is not a pipeline entity SHALL have one tab. A pipeline entity is an entity with an enabled component of the stage type `Result`. The tab panel SHALL draw only that entity and the entities that it holds. The name of the tab SHALL be the value of the `Name` field of the entity, else the label of the component type of its first drawn component.
+Each top-level entity of the workbench model that draws at least one view, that has no view of a built-in component type, and that is not a pipeline entity SHALL have one tab. A pipeline entity is an entity with an enabled component of the type `Pipeline`. The tab panel SHALL draw only that entity and the entities that it holds. The name of the tab SHALL be the value of the `Name` field of the entity, else the label of the component type of its first drawn component.
 
 #### Scenario: A tool of two entities
 
@@ -59,7 +59,7 @@ The top-level entities that have a view of a component type with a built-in view
 
 #### Scenario: A pipeline entity with built-in views
 
-- **WHEN** the workbench model has a pipeline entity with a `File` stage and the result stage, whose views come with Wishem
+- **WHEN** the workbench model has a pipeline entity with a `File` stage, whose view comes with Wishem, and a pipeline component
 - **THEN** the app bar line draws no view of that entity
 
 ## ADDED Requirements

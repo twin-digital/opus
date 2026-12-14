@@ -12,10 +12,12 @@ milestone: https://github.com/twin-digital/opus/milestone/60
 ## What Changes
 
 - An image asset opens in its own tab of the left column (the owner selected this form on 2026-12-13). The inspector of an image asset gets the button `Edit image`, which opens the tab.
-- The image tab has a head with the picture, the size of the asset, and the enlarged picture; the list of the stages at the left; and the panel of the selected stage at the right.
+- The image tab has a head with the picture and the enlarged picture; a list at the left with the stages and the row `Result`; and the panel of the selected row at the right.
 - The list of the stages shows the name, the state, and the number of outputs of each stage. It has `Add step` (a menu of the stage types), and the controls to remove, to move, and to turn a step off and on.
-- The panel of a stage shows the status of its task with `Stop`, the run button of a manual stage, its problem, then the view of the stage type, or a row for each setting, or a zero-state message, and then the pictures of the stage with the control to select its output.
-- The stage types `File` and `Result` get views. They are files of the package and follow the rules of a project view.
+- The panel of a stage shows the status of its task with `Stop`, the run button of a stage that costs money or that failed, its problem, then the view of the stage type, or a row for each setting, or a zero-state message, and then the pictures of the stage with the control to select its output.
+- The stage type `File` gets a view. It is a file of the package and follows the rules of a project view.
+- The panel of the row `Result` shows the pick, the size, and the color of the blank picture of the pipeline component (owner, 2026-12-13).
+- The page sends a run of a view to a script with a secret only from a click.
 - The button `Import images` of the assets section becomes the menu `Add image` with `Add image from file...` and `New image asset...`.
 - A pipeline entity has no tool tab and no place in the app bar line.
 - The import route keeps the bytes of a file for a file stage in each byte storage, with no new asset.
@@ -25,7 +27,7 @@ milestone: https://github.com/twin-digital/opus/milestone/60
 
 ### New Capabilities
 
-- `wishem/image-pipeline/asset-view`: the image tab, the list of the stages, the panel of a stage, the output control, and the views of `File` and `Result`.
+- `wishem/image-pipeline/asset-view`: the image tab, the list of the stages, the panel of a stage, the panel of the result, the output control, and the view of `File`.
 
 ### Modified Capabilities
 
@@ -37,5 +39,5 @@ milestone: https://github.com/twin-digital/opus/milestone/60
 ## Impact
 
 - `workbench-app`: the image tabs and their components, the menu, the dialog, the import for a stage, the collection of the views of the package, the style guide, a browser test.
-- `image-pipeline`: the views of `File` and `Result` in `stages/views/`.
+- `image-pipeline`: the view of `File` in `stages/views/`.
 - `docs/`: the designer guide, The package `image-pipeline` gets the dependencies `ui` and `renderer-react`, so the package dependency view changes. No container and no relationship changes.

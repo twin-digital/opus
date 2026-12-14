@@ -13,7 +13,7 @@ Interfaces: produces the type `Settings` of `<Name>.script.gen.ts` for Tasks 2 a
 
 ## Task 2: The tool addStageType and the sidecar argument
 
-Read: design.md D1, D2, D5, D6, "Interfaces", "Examples"; spec `wishem/agent/tool-server`, "The tool addStageType adds a stage type", "The refusals of addStageType", "writeScript accepts the key stage of the sidecar", "removeComponentType keeps a stage type that a pipeline uses"; spec `wishem/image-pipeline/stage-types`, "A wish makes a stage type in the project", "A stage whose stage type is gone".
+Read: design.md D1, D2, D5, D6, "Interfaces", "Examples"; spec `wishem/agent/tool-server`, "The tool addStageType adds a stage type", "The refusals of addStageType", "writeScript accepts the key stage of the sidecar", "removeComponentType keeps a stage type that a pipeline uses"; spec `wishem/image-pipeline/stage-types`, "A wish makes a stage type in the project", "A stage type of a wish costs money by its secret", "A stage whose stage type is gone".
 
 Files: `agent`: `src/tools/stage-types.ts`, `src/tools/stage-types.test.ts`, `src/tools/schemas.ts`, `src/tools/write-code.ts`, `src/tools/write-code.test.ts`, the tool of `removeComponentType` and its test, `src/mcp.ts`, `src/tool-server.test.ts`, `README.md`; `image-pipeline`: `src/read.ts`, `src/read.test.ts`, `src/reconciler.ts`, `src/reconciler.test.ts` (a stage with no stage type); `.changeset/2334-02-add-stage-type.md`
 
@@ -22,7 +22,7 @@ Interfaces: consumes `STAGE_FIELDS` and `StageSidecar` of `2332`. Produces `addS
 - [ ] 2.1 In `src/tools/stage-types.test.ts`, write the tests of each scenario of the two requirements of `addStageType`. Check the record: one `store/add-component-type` with the source of the wish, and no input for a refusal. Show the failing run. Then write the tool, its schema, and its definition in `src/mcp.ts`. Verify that each test passes.
 - [ ] 2.2 In `src/tools/write-code.test.ts`, write the tests of "writeScript accepts the key stage of the sidecar". Show the failing run. Then add the key to the schema of the sidecar argument and to the write. Verify that each test passes.
 - [ ] 2.3 Write the test of "removeComponentType keeps a stage type that a pipeline uses". Show the failing run. Then add the refusal. Verify that each test passes.
-- [ ] 2.4 In `image-pipeline`, write the tests of "A stage whose stage type is gone" for `readPipeline` and for the feed of the reconciler. Show the failing run. Then write the code. Verify that each test passes.
+- [ ] 2.4 In `image-pipeline`, write the tests of "A stage whose stage type is gone" for `readPipeline` and for the feed of the reconciler, and the test of "A stage type of a wish costs money by its secret" with the reconciler and a hub that has the money gate. Show the failing run. Then write the code. Verify that each test passes.
 - [ ] 2.5 Add the changeset (minor of `-agent`, minor of `-image-pipeline`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
 
 ## Task 3: The tool deriveStageType
@@ -33,7 +33,7 @@ Files: `image-pipeline`: `src/node.ts`, `src/built-in-stage.ts`, `src/built-in-s
 
 Interfaces: produces `readBuiltInStage` and `deriveStageType`. When `2335` adds `Generate`, the tool offers it with no change.
 
-- [ ] 3.1 In `image-pipeline/src/built-in-stage.test.ts`, write the tests of `readBuiltInStage` for `File`, for `Result`, and for a label that is not a stage type of Wishem. Show the failing run. Then write it. Verify that each test passes.
+- [ ] 3.1 In `image-pipeline/src/built-in-stage.test.ts`, write the tests of `readBuiltInStage` for `File`, for `Pipeline` (no value: it is not a stage type), and for a label that is not a stage type of Wishem. Show the failing run. Then write it. Verify that each test passes.
 - [ ] 3.2 In `agent/src/tools/stage-types.test.ts`, write the tests of each scenario of the two requirements: the inputs and their source, the new IDs, `stage.from`, the stored wish, the refusals with no input, and the undo of the wish. Show the failing run. Then write the tool through the write path of `writeScript` and `writeView`. Verify that each test passes.
 - [ ] 3.3 Add the changeset (minor of `-agent` and `-image-pipeline`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
 

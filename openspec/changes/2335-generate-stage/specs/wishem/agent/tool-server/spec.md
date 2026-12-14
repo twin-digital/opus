@@ -14,9 +14,9 @@ The tool `setReferences` SHALL take `asset`, `stage`, the optional `setting`, an
 - **WHEN** the reference would make a loop
 - **THEN** the result is an error result that names `references.0.asset` and gives the loop, and the record holds no new input
 
-### Requirement: runStage asks the designer before a run that costs money
+### Requirement: The question of runStage gives the price of a Generate stage
 
-For a stage whose stage type has `cost` `true`, `runStage` SHALL ask the designer before it sends the event, with `Run <stage> of <file of the asset>? The estimated price is $<price>.`, or `The price is not known.` for a stage type with no price function. With no approval, the result SHALL be the error result `The designer did not approve the run.`, and the tool SHALL send no input. Each call SHALL ask.
+For a `Generate` stage, the question of `runStage` before a run that costs money SHALL give the estimate of `generatePrice` for the settings and the values of the run: `Run <stage> of <file of the asset>? This stage costs money. The price is about $<price>.` For a size with no row in the price table, it SHALL say `The price is not known.` in the place of the price.
 
 #### Scenario: An approved run
 

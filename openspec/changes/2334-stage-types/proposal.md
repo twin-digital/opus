@@ -14,7 +14,7 @@ The owner decided that the stage types are in the project, that a wish can make 
 - The agent gets the tool `addStageType`: it adds a component type of the workbench with the standard fields of a stage and the settings of the wish, and gives the sidecar that `writeScript` needs.
 - The argument `sidecar` of `writeScript` accepts the key `stage`. The check of a stage script names each disagreement between the script and its sidecar.
 - The generator of the script types writes the type `Settings` of a stage script.
-- The agent gets the tool `deriveStageType`: it copies the definition, the script, and the view of a stage type of Wishem (not `Result`) into the project, as a new stage type that the agent can change.
+- The agent gets the tool `deriveStageType`: it copies the definition, the script, and the view of a stage type of Wishem into the project, as a new stage type that the agent can change.
 - `removeComponentType` refuses a stage type that a pipeline uses, and names the assets.
 - The guide gets the topic `stage-types`. The system prompt says that a step of an image asset is a stage type. `2335-generate-stage` removes the topics `image-filters` and `generators`.
 - A test with the scripted adapter covers the wish "a stage that flips the picture left to right". The test guide has the same wish with the real agent.
