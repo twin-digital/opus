@@ -100,7 +100,7 @@ test('keeps a folder that a process names in its arguments, environment, directo
     { pid: 14, args: [], env: [], paths: [`${base}/${names[3]}/file`] },
   ]
   const got = verdicts(sweepFolders({ tmpRoot: base, processes }))
-  for (const [index, pid] of [11, 12, 13, 14].entries()) assert.equal(got[names[index]], `in use by process ${pid}`)
+  for (const name of names.slice(0, 4)) assert.equal(got[name], 'in use by a process')
   assert.equal(got[names[4]], 'remove')
 })
 
@@ -115,7 +115,7 @@ test('keeps each folder that was made after the start of a test runner that stil
     ['node (vitest 1)'],
     ['node', '/r/node_modules/@playwright/test/cli.js', 'test'],
   ]) {
-    assert.match(keep(runner(args, Date.now() - HOUR)), /test runner \(process 7\)/, args.join(' '))
+    assert.match(keep(runner(args, Date.now() - HOUR)), /test runner that still runs/, args.join(' '))
   }
   assert.equal(keep(runner(['node', '--test'], Date.now() + HOUR)), 'remove')
   assert.equal(keep(runner(['node', '/tmp/vitest-run-x/sleeper.mjs'], Date.now() - HOUR)), 'remove')
@@ -148,8 +148,8 @@ test('keeps a folder that a running test process uses', { timeout: 30_000 }, asy
     for (const { start } of processes) assert.ok(Math.abs(start - started) < 60_000, `start ${start}`)
 
     const got = verdicts(sweepFolders({ tmpRoot: base, processes }))
-    assert.equal(got['wishem-cwd-aaaaaa'], `in use by process ${children[0].pid}`)
-    assert.equal(got['wishem-open-bbbbbb'], `in use by process ${children[1].pid}`)
+    assert.equal(got['wishem-cwd-aaaaaa'], 'in use by a process')
+    assert.equal(got['wishem-open-bbbbbb'], 'in use by a process')
     assert.equal(got['wishem-free-cccccc'], 'remove')
     assert.ok(existsSync(inOpen))
   } finally {
@@ -233,7 +233,7 @@ const cli = ({ base, root }, gh, args = []) => {
   })
 }
 
-const NAMES = ['11-done', '12-open', '13-dirty', '14-later', '15-other', '16-reports', '17-stack', 'reaper-watcher']
+const NAMES = ['11-done', '12-open', '12-reports', '13-dirty', '14-later', '15-other', '17-stack', 'reaper-watcher']
 
 test('lists by default, and with --remove removes only what is safe', { timeout: 180_000 }, () => {
   const repo = makeRepo(NAMES)
@@ -241,21 +241,22 @@ test('lists by default, and with --remove removes only what is safe', { timeout:
   const pulls = Object.fromEntries(NAMES.map((name, index) => [name, { number: index + 1, head: trees[name].head }]))
   pulls['12-open'].merged = false
   pulls['15-other'].file = 'nodejs/football/a.ts'
-  pulls['17-stack'].base = '16-reports'
+  pulls['17-stack'].base = '12-reports'
   const gh = fakeGh(pulls)
   writeFileSync(join(trees['13-dirty'].path, 'new.txt'), 'x')
   git(trees['14-later'].path, 'commit', '-q', '--allow-empty', '-m', 'after the merge')
-  mkdirSync(join(trees['16-reports'].path, '.superpowers'))
-  writeFileSync(join(trees['16-reports'].path, '.superpowers', 'report.txt'), 'x')
+  mkdirSync(join(trees['12-reports'].path, '.superpowers'))
+  writeFileSync(join(trees['12-reports'].path, '.superpowers', 'report.txt'), 'x')
   mkdirSync(join(repo.base, 'tmp'))
   const folder = oldFolder(join(repo.base, 'tmp'), 'wishem-old-aaaaaa')
 
   const listed = cli(repo, gh)
   assert.equal(listed.status, 0, listed.stderr)
   assert.match(listed.stdout, /would remove 1 temporary folder/)
-  assert.match(listed.stdout, /would remove worktree .*11-done \(#1\)/)
-  assert.match(listed.stdout, /keep worktree .*16-reports \(#6\): .*\.superpowers/)
-  assert.match(listed.stdout, /keep worktree .*14-later \(#4\): .*not in the pull request/)
+  assert.match(listed.stdout, /^would remove 1 worktree: #1$/m)
+  assert.match(listed.stdout, /^keep 1 worktree: \.superpowers\/ holds files$/m)
+  assert.match(listed.stdout, /^keep 1 worktree: its head is not in the pull request$/m)
+  assert.match(listed.stdout, /^keep 3 more worktrees for other reasons$/m)
   assert.ok(existsSync(folder))
   for (const name of NAMES) assert.ok(existsSync(trees[name].path), name)
 
@@ -279,14 +280,40 @@ test('keeps a worktree that a process or the current directory uses, and a locke
 
   const inside = cli({ base: repo.base, root: trees['11-used'].path }, gh, ['--remove'])
   assert.equal(inside.status, 0, inside.stdout + inside.stderr)
-  assert.match(inside.stdout, /keep worktree .*11-used \(#1\): .*current directory/)
-  assert.match(inside.stdout, /keep worktree .*12-locked \(#2\): .*locked/)
+  assert.match(inside.stdout, /^keep 1 worktree: it is the worktree of the current directory$/m)
+  assert.match(inside.stdout, /^keep 1 worktree: it is locked$/m)
 
   mkdirSync(join(repo.base, 'proc', '999'))
   writeFileSync(join(repo.base, 'proc', '999', 'cmdline'), `node\0${trees['11-used'].path}/a.js\0`)
   const used = cli(repo, gh, ['--remove'])
-  assert.match(used.stdout, /keep worktree .*11-used \(#1\): in use by process 999/)
+  assert.match(used.stdout, /^keep 1 worktree: in use by a process$/m)
   assert.ok(existsSync(trees['11-used'].path))
+})
+
+test('prints the 3 largest prefixes and one line of reasons for the temporary folders', { timeout: 120_000 }, () => {
+  const repo = makeRepo([])
+  const tmp = join(repo.base, 'tmp')
+  mkdirSync(tmp)
+  for (const [index, prefix] of ['wishem-a', 'wishem-b', 'wishem-c', 'wishem-d'].entries()) {
+    for (let n = 0; n <= index; n++) oldFolder(tmp, `${prefix}-aaaaa${n}`)
+  }
+  for (const name of ['wishem-young-aaaaaa', 'wishem-young-bbbbbb']) oldFolder(tmp, name, 0.5)
+  for (const [pid, name] of [
+    [998, 'wishem-used-aaaaaa'],
+    [999, 'wishem-used-bbbbbb'],
+  ]) {
+    mkdirSync(join(repo.base, 'proc', String(pid)), { recursive: true })
+    writeFileSync(join(repo.base, 'proc', String(pid), 'cmdline'), `node\0${oldFolder(tmp, name)}\0`)
+  }
+
+  const listed = cli(repo, fakeGh({}))
+  assert.equal(listed.status, 0, listed.stderr)
+  assert.deepEqual(listed.stdout.trimEnd().split('\n'), [
+    `would remove 10 temporary folders of ${tmp}`,
+    '  most: 4 wishem-d, 3 wishem-c, 2 wishem-b',
+    'keep temporary folders: 2 in use by a process; 2 changed less than 2 hours ago',
+    'would remove 0 worktrees',
+  ])
 })
 
 test('refuses an argument that it does not know', () => {

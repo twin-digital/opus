@@ -105,8 +105,8 @@ export const sweepFolders = ({ tmpRoot, processes, now = Date.now() }) => {
       else {
         const user = userOf(processes, path)
         const runner = runners.find((entry) => made >= entry.start - 1000)
-        if (user) keep = `in use by process ${user.pid}`
-        else if (runner) keep = `made after the start of a test runner (process ${runner.pid}) that still runs`
+        if (user) keep = 'in use by a process'
+        else if (runner) keep = 'made after the start of a test runner that still runs'
       }
       return [{ name, path, keep }]
     })
@@ -219,18 +219,24 @@ const main = (argv) => {
       }
     })
   console.log(`${verb} ${plural(gone.length, 'temporary folder')} of ${tmpdir()}`)
-  for (const [prefix, count] of counts(gone.map(({ name }) => name.slice(0, -7)))) console.log(`  ${count} ${prefix}`)
-  for (const [reason, count] of counts(folders.flatMap(({ keep }) => keep ?? []))) {
-    console.log(`keep ${plural(count, 'temporary folder')}: ${reason}`)
-  }
-
+  const top = [...counts(gone.map(({ name }) => name.slice(0, -7)))].sort((a, b) => b[1] - a[1]).slice(0, 3)
+  if (top.length > 0) console.log(`  most: ${top.map(([prefix, count]) => `${count} ${prefix}`).join(', ')}`)
+  const kept = [...counts(folders.flatMap(({ keep }) => keep ?? []))].map(([reason, count]) => `${count} ${reason}`)
+  if (kept.length > 0) console.log(`keep temporary folders: ${kept.join('; ')}`)
   const trees = sweepWorktrees({ cwd: process.cwd(), processes, remove })
-  for (const { path, pr, keep } of trees.filter((tree) => tree.pr !== undefined)) {
-    console.log(keep === undefined ? `${verb} worktree ${path} (#${pr})` : `keep worktree ${path} (#${pr}): ${keep}`)
-  }
-  for (const [reason, count] of counts(trees.filter((tree) => tree.pr === undefined).map(({ keep }) => keep))) {
-    console.log(`keep ${plural(count, 'worktree')}: ${reason}`)
-  }
+  const done = trees.filter((tree) => tree.pr !== undefined && tree.keep === undefined)
+  console.log(
+    `${verb} ${plural(done.length, 'worktree')}${done.length > 0 ? `: ${done.map(({ pr }) => `#${pr}`).join(' ')}` : ''}`,
+  )
+  const why = (keep) =>
+    keep
+      .replace(/ \(.*$/, '')
+      .replace(/;.*$/, '')
+      .replace(/ by process \d+$/, ' by a process')
+  const reasons = [...counts(trees.flatMap(({ keep }) => (keep === undefined ? [] : [why(keep)])))]
+  for (const [reason, count] of reasons.slice(0, 4)) console.log(`keep ${plural(count, 'worktree')}: ${reason}`)
+  if (reasons.length > 4)
+    console.log(`keep ${reasons.slice(4).reduce((sum, [, count]) => sum + count, 0)} more worktrees for other reasons`)
   return code
 }
 
