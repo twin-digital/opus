@@ -22,6 +22,9 @@ import { fresh } from './control-fixture.mjs'
 const STATE = fresh()
 process.env.WISHEM_STATE_DIR = STATE
 const { land } = await import('./land.mjs')
+const { reviewRecord } = await import('./review-record.mjs')
+const REVIEWED = '1'.repeat(40)
+const PUSHED = '2'.repeat(40)
 
 const temps = []
 after(() => {
@@ -116,6 +119,9 @@ const make = (over = {}) => {
     ready: () => ({ ok: true, out: '' }),
     rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
     copyCheck: () => CURRENT,
+    prInfo: () => ({ sha: REVIEWED, ref: 'feature', files: [] }),
+    compare: () => ({ files: [], behind: 0 }),
+    readRecord: () => ({ head: REVIEWED, c: 0, i: 0 }),
     ...over,
   }
   return { deps, calls, log, evs }
@@ -618,4 +624,129 @@ test('the default copyCheck refuses a copy that differs from origin/main', { tim
   assert.equal(run.status, 1, `${run.stdout}${run.stderr}`)
   assert.match(run.stdout, /^LAND 7 NOT run: copy of the flow scripts/)
   assert.equal(existsSync(join(state, 'land')), false)
+})
+
+// The review record. These tests use the record that review-record.mjs writes.
+const record = (pr, head, ...ids) => {
+  const report = join(STATE, `report-${pr}.txt`)
+  const lines = [`Head: ${head}`, ...ids.map((id) => `Finding ${id}: a claim`), `Findings: ${ids.length}`]
+  writeFileSync(report, `${lines.join('\n')}\n`)
+  assert.equal(reviewRecord(['add', pr, report]).code, 0)
+}
+const reviewed = (over) => {
+  const made = make(over)
+  delete made.deps.readRecord
+  return made
+}
+const pull = (sha, files = [], ref = 'feature') => ({ prInfo: () => ({ sha, ref, files }) })
+const refusal = async (pr, made, text) => {
+  assert.deepEqual(await land([pr, '--issue', '12'], made.deps), {
+    output: `LAND ${pr} NOT merged: ${text}; log /state/land/${pr}.log`,
+    code: 1,
+  })
+  assert.deepEqual(made.calls, [])
+  assert.deepEqual(
+    made.evs.map((e) => e.ev),
+    ['land-failed'],
+  )
+}
+
+test('refuses when the newest review entry has an Important or Critical finding', async () => {
+  record('21', REVIEWED, 'I1', 'M1')
+  await refusal('21', reviewed(pull(REVIEWED)), 'review 11111111 has C=0 I=1: fix and re-review')
+  record('22', REVIEWED, 'T1-C1')
+  await refusal('22', reviewed(pull(REVIEWED)), 'review 11111111 has C=1 I=0: fix and re-review')
+})
+
+test('merges when the re-review of the head has no Important or Critical finding', async () => {
+  record('23', REVIEWED, 'I1')
+  record('23', PUSHED, 'M2')
+  const made = reviewed(pull(PUSHED))
+  assert.deepEqual(await land(['23', '--no-issue'], made.deps), {
+    output: 'LAND 23 merged; no issue: after-merge not run; log /state/land/23.log',
+    code: 0,
+  })
+})
+
+test('refuses when a change of code is pushed after the re-review', async () => {
+  record('24', REVIEWED)
+  const seen = []
+  const made = reviewed({
+    ...pull(PUSHED, ['openspec/x.json', `${FLOW}/land.mjs`]),
+    compare: (from, to) => {
+      seen.push([from, to])
+      return { files: ['openspec/x.json', `${FLOW}/land.mjs`], behind: 0 }
+    },
+  })
+  await refusal('24', made, 'no review read 22222222 (last review 11111111)')
+  assert.deepEqual(seen, [[REVIEWED, PUSHED]])
+})
+
+test('merges when only text files changed after the review', async () => {
+  record('25', REVIEWED)
+  const files = ['openspec/changes/x/tasks.json', '.changeset/config.json', 'nodejs/wishem/CLAUDE.md']
+  const made = reviewed({ ...pull(PUSHED, files), compare: () => ({ files, behind: 0 }) })
+  assert.equal((await land(['25', '--issue', '12'], made.deps)).code, 0)
+})
+
+test('merges when a merge of main changed only files that the pull request does not change', async () => {
+  record('29', REVIEWED)
+  const made = reviewed({
+    ...pull(PUSHED, [`${FLOW}/land.mjs`]),
+    compare: () => ({ files: ['nodejs/wishem/hub/src/index.ts', `${FLOW}/scripts.mjs`], behind: 0 }),
+  })
+  assert.equal((await land(['29', '--no-issue'], made.deps)).code, 0)
+})
+
+test('refuses when a flow .md file of the pull request changed after the review', async () => {
+  record('30', REVIEWED)
+  const files = ['nodejs/wishem/docs/flow/x.md']
+  const made = reviewed({ ...pull(PUSHED, files), compare: () => ({ files, behind: 0 }) })
+  await refusal('30', made, 'no review read 22222222 (last review 11111111)')
+})
+
+test('refuses a head that is behind the reviewed head', async () => {
+  record('31', REVIEWED)
+  const made = reviewed({ ...pull(PUSHED), compare: () => ({ files: [], behind: 1 }) })
+  await refusal('31', made, 'no review read 22222222 (last review 11111111)')
+})
+
+test('refuses a pull request with no entry that changes a flow file or code of Wishem', async () => {
+  for (const file of [
+    'nodejs/wishem/docs/autonomous-flow.md',
+    'nodejs/wishem/docs/flow/scripts.md',
+    'nodejs/wishem/docs/flow-scripts/land.mjs',
+    'nodejs/wishem/docs/break-test-rules.md',
+    '.claude/hooks/on-session-start',
+    '.claude/settings.json',
+    'nodejs/wishem/hub/src/index.ts',
+  ]) {
+    const made = reviewed(pull(REVIEWED, ['openspec/x.md', file]))
+    await refusal('26', made, 'no review record: run review-record.mjs add 26 <report>')
+  }
+})
+
+test('merges a pull request with no entry that needs no review, and says so', async () => {
+  const docs = reviewed(
+    pull(REVIEWED, ['nodejs/wishem/docs/architecture/a.svg', 'nodejs/wishem/hub/README.md', 'openspec/x.md']),
+  )
+  assert.deepEqual(await land(['27', '--no-issue'], docs.deps), {
+    output: 'LAND 27 merged; no issue: after-merge not run; review: not needed; log /state/land/27.log',
+    code: 0,
+  })
+})
+
+test('merges Version Packages with no entry', async () => {
+  const made = reviewed(pull(REVIEWED, ['nodejs/wishem/hub/package.json'], 'changeset-release/main'))
+  assert.equal((await land(['28', '--no-issue'], made.deps)).code, 0)
+})
+
+test('a read of the pull request that fails stops the merge', async () => {
+  const made = reviewed({
+    prInfo: () => {
+      throw new Error('HTTP 502')
+    },
+  })
+  assert.deepEqual(await land(ARGS, made.deps), { output: 'LAND 7 FAILED: HTTP 502', code: 1 })
+  assert.deepEqual(made.calls, [])
 })

@@ -39,7 +39,7 @@ const startLogger = (outFile) => {
   closeSync(fd)
 }
 
-/** Returns the note line when it started the logger, else the empty text. */
+/** Returns a note line when it started the logger or cannot read /proc, else the empty text. */
 export const ensureLogger = ({
   stateDir = STATE_DIR,
   running = () => loggerRuns(stateDir),
@@ -51,7 +51,8 @@ export const ensureLogger = ({
     appendFileSync(out, `${new Date().toISOString()} resource-log started again by the hook\n`)
     start(out)
     return 'RESOURCE LOG started again: no logger ran. See resource-log.out for the reason of the last stop.'
-  } catch {
-    return ''
+  } catch (error) {
+    if (error.path !== '/proc') return ''
+    return `RESOURCE LOG not checked: /proc cannot be read (${error.message}). The hook started no logger.`
   }
 }
