@@ -1,5 +1,6 @@
 // Usage: node --test lead-slot-hook.test.mjs
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
@@ -8,12 +9,14 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { briefHead } from './brief-head.mjs'
 import { fresh, run } from './control-fixture.mjs'
+import { NO_START_HEADING, writeNoStart } from './sheet-lib.mjs'
 
 // The drain files come from this state folder; each `hook` call takes its own `deps.state`.
 const DRAIN_STATE = resolve(mkdtempSync(join('.superpowers', 'drain-hook-test-')))
@@ -287,6 +290,7 @@ test('missingLines names each released milestone with no fresh line, in the orde
   assert.deepEqual(missingLines({ released: [], times: new Map(), block }), [])
 })
 
+const SHEET = join(import.meta.dirname, 'sheet.mjs')
 const LINES = { missing: [49, 51], block: new Date('2026-12-12T09:00:30.000Z'), linesMissing: 0 }
 const SLOTS = { free: 1, limit: 2, used: 1 }
 
@@ -295,7 +299,7 @@ test('decide: a stop after a block names the missing lines', () => {
   assert.equal(out.decision, 'block')
   assert.equal(
     out.reason,
-    'No-start lines are missing in lead.md for M49, M51 (each line "- M<number>: <HH:MM>Z <reason>", not older than 09:00Z of the block). Dispatch work into a free slot, or write the missing lines; then end the turn.',
+    `No-start lines are missing in lead.md for M49, M51 (not older than 09:00Z of the block). Dispatch work into a free slot, or run \`node ${SHEET} no-start 49 "<reason>" 51 "<reason>"\`; then end the turn. Do not edit these lines by hand.`,
   )
   assert.ok(decide({ stop_hook_active: true }, SLOTS, { ...LINES, linesMissing: 1 }))
 })
@@ -310,7 +314,8 @@ test('decide: a stop after a block passes with no gap, at the bound, with no che
 
 test('decide: the first block shows the form of a no-start line and keeps the brief head', () => {
   const { reason } = decide({}, SLOTS, null)
-  assert.ok(reason.includes('"- M<number>: <HH:MM>Z <reason>" (one milestone for each line)'))
+  assert.ok(reason.includes(`run \`node ${SHEET} no-start <number> "<reason>" [<number> "<reason>"]...\``))
+  assert.ok(reason.includes('Do not edit these lines by hand.'))
   assert.ok(reason.includes('in the order of control/milestones.json'))
   assert.ok(reason.endsWith(`A valid brief head:\n${briefHead()}`))
 })
@@ -323,12 +328,13 @@ const setup = (state, { released = [45, 51], sheet, csv = `${CSV_HEAD}${T},block
   if (sheet != null) writeFileSync(join(state, 'lead.md'), sheet)
   if (csv != null) writeFileSync(join(state, 'lead-stops.csv'), csv)
 }
+const block = (lines) => `# Lead\n\n${NO_START_HEADING}\n\n${lines}`
 const later = (state, over = {}) => deps(state, { now: () => CLOCK, ...over })
 const ACTIVE = { stop_hook_active: true }
 
 test('hook: all lines present passes with the row passed', async () => {
   const state = fresh()
-  setup(state, { sheet: '- M45: 09:01Z a\n- M51: 09:00Z b\n' })
+  setup(state, { sheet: block('- M45: 09:01Z a\n- M51: 09:00Z b\n') })
   assert.equal(await hook(ACTIVE, later(state)), null)
   assert.match(lastRow(state), /^2026-12-12T09:03:10\.000Z,passed,2,0,2$/)
   assert.equal(rows(state).length, 0)
@@ -336,7 +342,7 @@ test('hook: all lines present passes with the row passed', async () => {
 
 test('hook: a missing line blocks with the row lines-missing and one stop fault row', async () => {
   const state = fresh()
-  setup(state, { sheet: '- M45: 09:01Z a\n- M51: 08:40Z b\n' })
+  setup(state, { sheet: block('- M45: 09:01Z a\n- M51: 08:40Z b\n') })
   const out = await hook(ACTIVE, later(state))
   assert.equal(out.decision, 'block')
   assert.match(out.reason, /for M51 \(/)
@@ -350,7 +356,7 @@ test('hook: a missing line blocks with the row lines-missing and one stop fault 
 test('hook: two lines-missing rows after the block give passed-no-lines and no fault row', async () => {
   const state = fresh()
   const csv = `${CSV_HEAD}${T},blocked,2,0,2\n2026-12-12T09:01:00.000Z,lines-missing,2,0,2\n2026-12-12T09:02:00.000Z,lines-missing,2,0,2\n`
-  setup(state, { sheet: '- M45: 09:01Z a\n', csv })
+  setup(state, { sheet: block('- M45: 09:01Z a\n'), csv })
   assert.equal(await hook(ACTIVE, later(state)), null)
   assert.match(lastRow(state), /,passed-no-lines,2,0,2$/)
   assert.equal(rows(state).length, 0)
@@ -416,6 +422,57 @@ test('hook: a stop after a block with no free slot reads no file and writes no r
   assert.equal(await hook(ACTIVE, later(state, { lib: full })), null)
   assert.equal(read(state, 'lead-stops.csv'), '')
   assert.equal(read(state, 'control/hook-errors.log'), '')
+})
+
+test('hook: the second block of lines replaces the first', async () => {
+  const state = fresh()
+  const first = writeNoStart(
+    '# Lead\n',
+    [
+      [45, 'a'],
+      [51, 'b'],
+    ],
+    new Date('2026-12-12T08:00:00.000Z'),
+  )
+  const second = writeNoStart(
+    first,
+    [
+      [45, 'c'],
+      [51, 'd'],
+    ],
+    new Date('2026-12-12T09:01:00.000Z'),
+  )
+  setup(state, { sheet: second })
+  assert.equal(second.split('\n').filter((line) => line.startsWith('- M')).length, 2)
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.match(lastRow(state), /,passed,2,0,2$/)
+})
+
+test('hook: a line outside the no-start block does not count', async () => {
+  const state = fresh()
+  setup(state, { released: [45], sheet: `- M45: 09:01Z stray\n${block('')}## Next\n- M45: 09:02Z stray\n` })
+  assert.equal((await hook(ACTIVE, later(state))).decision, 'block')
+})
+
+test('hook: 50 blocks leave lead.md at the same size as one block', { timeout: 120_000 }, async () => {
+  const state = fresh()
+  setup(state, { sheet: '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n', csv: null })
+  const sheet = join(state, 'lead.md')
+  const real = deps(state, { now: () => new Date() })
+  const sizes = []
+  for (let at = 0; at < 50; at += 1) {
+    assert.equal((await hook({}, real)).decision, 'block')
+    const written = spawnSync(process.execPath, [SHEET, 'no-start', '45', 'held', '51', 'held'], {
+      encoding: 'utf8',
+      env: { ...process.env, WISHEM_LEAD_SHEET: sheet },
+      timeout: 10_000,
+    })
+    assert.equal(written.status, 0, written.stderr)
+    assert.equal(await hook(ACTIVE, real), null)
+    assert.match(lastRow(state), /,passed,2,0,2$/)
+    sizes.push(statSync(sheet).size)
+  }
+  assert.equal(sizes[49], sizes[0])
 })
 
 // --- the drain step (D7) ---
