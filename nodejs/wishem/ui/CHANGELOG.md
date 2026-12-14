@@ -1,5 +1,44 @@
 # @thrashplay/wishem-ui
 
+## 0.3.0
+
+### Minor Changes
+
+- de04ca2: Add the `Splitter` component, and the `folded` and `onFold` props of `Panel`. The style guide shows the splitter and the folded panel.
+- c07c6b8: Add the component `MenuButton`: a button that opens a menu of actions. Add the style guide group `menu-button`.
+- e76bc22: `Thumbnail` has the prop `size`. The value `large` draws a square of 128 pixels.
+- c0014e4: The `Menu` component: a menu of actions that a right click, Shift+F10, or the menu key opens on a target.
+- 92ee6c7: `Tabs` can fill its container and put the tabs that do not fit in a menu `More`.
+
+### Patch Changes
+
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- 9f7ff4d: Depend on a package that now reads and draws the `Position` component of an entity.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 6074a76: A key in the open menu does not reach the key handlers of the ancestors of the menu.
+- 6074a76: Type-ahead in the menu skips a disabled item.
+- 3cf4751: `Callout` with the variant `danger`, `TaskStatus` with the status `failed`, and the error text of `Field` have the attribute `data-shown-error`.
+- 53538e1: Use the new versions of the packages of Wishem.
+- a698a5b: The dark `danger-text` role is `#f47377`, so a refusal line on a warning callout has a contrast ratio of 4.5 or more.
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [10db05b]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [53538e1]
+  - @thrashplay/wishem-core@0.5.0
+
 ## 0.2.0
 
 ### Minor Changes

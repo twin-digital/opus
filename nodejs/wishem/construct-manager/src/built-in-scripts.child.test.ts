@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
+import { readScriptDigests } from '@thrashplay/wishem-scripts/node'
 import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startScriptHost } from './script-host/host.js'
@@ -189,41 +190,53 @@ describe('the script host with a built-in scripts folder', () => {
     expect(await execute(host.tasks, await requestOf(folder, 'run', { file: HASH }, 1, 'File'))).toEqual(fileResult)
   }, 120_000)
 
+  /**
+   * Answers each scan of the watch as it comes, so that the watch continues. Gives the scans.
+   */
+  const answerScans = (host: ScriptHost, apply: (scan: HostScanMessage) => void = () => undefined) => {
+    const scans: HostScanMessage[] = []
+    host.onScan((scan) => {
+      scans.push(scan)
+      apply(scan)
+      host.scanned(scan.scan, { ok: true, version: scan.version, changed: scan.changed } as never)
+    })
+    return scans
+  }
+
   it('keeps the built-in scripts in a scan of the watch, and gives a new problem', async () => {
     const { host, folder, lines } = await open(false)
-    const scans: HostScanMessage[] = []
-    host.onScan((scan) => scans.push(scan))
+    const scans = answerScans(host)
     writeFileSync(join(folder, 'Widget.ts'), `${HANDLERS}\n// a save\n`)
     await vi.waitFor(
       () => {
-        expect(scans).toHaveLength(1)
+        expect(scans).toContainEqual(expect.objectContaining({ version: 2, changed: ['Widget'] }))
       },
       { timeout: 15_000 },
     )
-    expect(scans[0]).toMatchObject({ version: 2, changed: ['Widget'] })
-    host.scanned(scans[0].scan, { ok: true, version: 2, changed: ['Widget'] } as never)
     clashingScript(folder, 'Pipeline')
     await waitForLines(lines, PIPELINE_PROBLEM, 1)
   }, 90_000)
 
   /**
-   * Starts the scripts, does `save`, and applies the reload of its scan. Gives the digest that the host then holds.
+   * Starts the scripts, does `save`, and applies the reload of each scan until the host holds the digest of the saved
+   * folder. A scan can read a save in progress and give an error. Gives the digest.
    */
-  const digestAfter = async (host: ScriptHost, save: () => void): Promise<string> => {
-    const started = host.update.apply(host.update.initial, input('update/start'), context())
-    const scans: HostScanMessage[] = []
-    host.onScan((scan) => scans.push(scan))
+  const digestAfter = async (host: ScriptHost, folder: string, save: () => void): Promise<string> => {
+    let state = host.update.apply(host.update.initial, input('update/start'), context())
+    answerScans(host, ({ version, digest, changed }) => {
+      if (version !== undefined) {
+        state = host.update.apply(state, input('update/reload', { version, digest, changed }), context())
+      }
+    })
     save()
+    const saved = await readScriptDigests(folder, { builtInScripts: STAGES })
     await vi.waitFor(
       () => {
-        expect(scans).toHaveLength(1)
+        expect(state.digest).toBe(saved.digest)
       },
       { timeout: 15_000 },
     )
-    const [{ scan, version, digest, changed }] = scans
-    const reloaded = host.update.apply(started, input('update/reload', { version, digest, changed }), context())
-    host.scanned(scan, { ok: true, version, changed } as never)
-    return reloaded.digest
+    return state.digest
   }
 
   const expectBothRun = async (host: ScriptHost, folder: string, digest: string) => {
@@ -237,7 +250,7 @@ describe('the script host with a built-in scripts folder', () => {
 
   it('runs each task after a save that adds a clashing script', async () => {
     const { host, folder } = await open(false)
-    const digest = await digestAfter(host, () => {
+    const digest = await digestAfter(host, folder, () => {
       clashingScript(folder, 'File')
     })
     await expectBothRun(host, folder, digest)
@@ -245,7 +258,7 @@ describe('the script host with a built-in scripts folder', () => {
 
   it('runs each task after a save that removes a clashing script', async () => {
     const { host, folder } = await open(true)
-    const digest = await digestAfter(host, () => {
+    const digest = await digestAfter(host, folder, () => {
       rmSync(join(folder, 'File.script.json'))
       rmSync(join(folder, 'File.ts'))
     })

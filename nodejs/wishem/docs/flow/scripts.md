@@ -27,7 +27,7 @@ gh api --paginate 'orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=45
 
 ## A call that a rate limit refuses
 
-- When a rate limit refuses a `gh` call of a flow script, the error starts with the limit, the points that are left, and the time of the reset: `GitHub GraphQL rate limit: 0 of 5000 left, reset at <time>`. `rate-limit.mjs` makes the line. It also reads the message `unknown owner type` of `gh project` as a refused call.
+- When a rate limit refuses a `gh` call of a flow script, the error starts with the limit, the points that are left, and the time of the reset: `GitHub GraphQL rate limit: 0 of 5000 left, reset at <time>`. `rate-limit.mjs` makes the line.
 - The line reads the GraphQL limit with the query `rateLimit`, because `gh api rate_limit` can show points that are left while the limit is used up.
 - Only `merge-when-green.mjs` waits and runs the call again. Each other script ends or skips the step. Run it again after the reset.
 
@@ -93,6 +93,7 @@ node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit
 - **Node.js version.** Each part must run on the Node.js major of `engines` (or `.nvmrc`) in the root `package.json`. Before the first part, `run` compares the Node.js of `PATH` with that major. On a mismatch, `run` prints one line with the required major, the found version, and the prefix `PATH=<folder>:$PATH` (when a matching Node.js is in the folder `versions/node` of nvm in the home folder), and exits with code 2. No part runs. Each part records its Node.js version.
 - **Count of tests.** The receipt holds the number of tests that passed or failed for each `test` part. Skipped and todo tests are not in the count. The count comes from the vitest line `Tests ...` or from the `pass` and `fail` lines of `node --test`. A `ui` part counts the tests from the Playwright lines `N passed`, `N failed`, and `N flaky`, and from the `ℹ pass` and `ℹ fail` lines of `node --test`. A `test` part or a `ui` part with 0 counted tests has the result `zero` and fails, when git tracks a test file in the package. The failure line names the number of skipped and todo tests. When git tracks no test file, the part has the result `notests` and does not block.
 - **No scripts.** A changed package with none of the scripts `build`, `typecheck`, `lint`, and `test` is recorded as `no scripts`. It does not block.
+- **Room for a UI part.** Before each try of a UI part, `run` runs the room check of `ui-room.mjs`. The browser container of the package folder of the part does not count. On a refusal, `run` prints `CHECK ui-room: <reason>; <reason>` and waits 60 seconds, or the rest of the queue wait when that is shorter. A refusal counts as a try with no slot (see **Slots**). After 40 refusals, the part has the result `noslot`, and its log holds the line of the last refusal. When the time of `--max-minutes` ends during the wait, `run` stops with exit code 3. A stop signal does not end the wait: `run` stops after the wait. A part of a different kind has no room check.
 - **Slots.** Exit code 75 of `heavy.mjs` (no slot, the anon stop, or the CPU stop) is tried again, at most 40 times. Exit code 124 is a failed part with the word `CUT`. Each try gives `heavy.mjs` a queue wait of at most 100 seconds and at most the rest of `--max-minutes` less 140 seconds. When less than 1 second remains, `run` stops with exit code 3. The other limits of `heavy.mjs` do not change.
 - **Long unit tests.** The table `TEST_SPLITS` in the script names each package whose `test` or `repeat` is longer than the 140 s cut of `heavy.mjs`. Such a package always has at least that number of test groups, also with no `--test-groups`. `workbench-app` has 6 groups. The time of a group is an estimate, not measured. The files are dealt out by name in turn, so one group can take longer than the average. `--test-groups <n>` with a higher `n` gives more groups. `verify` rejects one whole `test` or `repeat` part for such a package, and accepts a group set with at least that number of groups.
 - **A test that is too long.** When a `test` part prints `CUT`, run the same command again with `--test-groups <n>`. The script sorts the test files of the package and sends each file to one of `n` groups. Each group is one part (`test:g1of3`) that passes its files to vitest after `--`. Use a higher `n` until no group is cut. The command list is different, so the new run has its own receipt.
@@ -132,7 +133,8 @@ node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs bug
 node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs status
 ```
 
-- **`start`.** `start` starts `run` as a detached process and returns in less than 10 seconds. It prints `UI-SWEEP started <short sha> log <path>`. When a run is active, it starts no second run and prints `UI-SWEEP running since <time> (<short sha>)`.
+- **`start`.** `start` starts `run` as a detached process and returns in less than 10 seconds. It prints `UI-SWEEP started <short sha> log <path>`. When a run is active, it starts no second run and prints `UI-SWEEP running since <time> (<short sha>)`. With no active run, it runs the room check of [`ui-room.mjs`](#ui-roommjs). On a refusal, it prints `UI-SWEEP no room: <reason>; <reason>`, writes no lock, starts no run, and exits with code 75. `run` does not run this check: its `check-change.mjs` runs the check before each UI part.
+- **Exit codes.** 0: the command ended, which includes a `start` during an active run. 1: `bug` filed no bug. 2: a usage error. 75: `start` has no room.
 - **`run`.** `run` fetches `origin/main` and sets its own worktree to that commit (detached HEAD). It runs `pnpm install --frozen-lockfile`. Then it runs `check-change.mjs run --ui-only --ui-all --packages <names>` from that worktree. After exit code 3, it runs the command again, until the run is 3 hours old. `--packages` gives fewer packages. The default is each package with `test:ui`. Each part goes through `heavy.mjs`. `run` appends one row to `ui-sweep.csv`, files the bug, sends the mail, and removes the lock.
 - **`bug`.** `bug` files the bug of the newest row with `not-filed` and writes its number in that row. The body of that bug names the failing spec files and no test titles. `bug` exits with code 1 when no row has `not-filed`, or when the issue is not filed.
 - **`status`.** `status` prints `UI-SWEEP idle` or the active run, and then the last 5 rows, the newest first.
@@ -170,6 +172,38 @@ node nodejs/wishem/docs/flow-scripts/ui-run-metrics.mjs [--days <n>]
 - **Exit codes.** 0 with the JSON, also when a source fails. 2 for a usage error: the usage line goes to stderr.
 - **The fixture.** `node nodejs/wishem/docs/flow-scripts/ui-run-metrics-fixture.mjs <dir>` writes a fixture state folder with a stub of `token-log.mjs`.
 - Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-run-metrics.test.mjs`.
+
+## ui-room.mjs
+
+`ui-room.mjs` is the room check of the Docker host before a UI start. It reads only, and it writes nothing.
+
+```bash
+node nodejs/wishem/docs/flow-scripts/ui-room.mjs check [--own <container name>]...
+```
+
+It prints one line:
+
+- `UI-ROOM yes: <count> Playwright containers (cap <cap>), mem_pct <value> (limit <limit>)`
+- `UI-ROOM no: <reason>; <reason>`
+
+The line of a refusal gives each reason that applies:
+
+- `<count> Playwright containers run (cap <cap>)`: the count is `caps.uiRuns` or more. Each running container with a name that starts with `wishem-playwright-` counts. A container that `--own` names does not count.
+- `docker host mem_pct <value> above <limit> at <time>`: `mem_pct` of the newest row is above `stops.dockerMemPct`. A value at the limit is room.
+- `docker-host.csv has no row`: the file is missing or has no data row.
+- `the newest row of docker-host.csv is <n> min old (limit <m>)`: the row is older than `stops.maxLogAgeMinutes`. A row with a time that is not valid gives `NaN`.
+- `the newest row of docker-host.csv has no mem_pct`: the value is not a number.
+- `docker ps failed: <first line>`: `docker ps` fails, does not end in 30 seconds, or is not installed.
+
+| Exit code | Meaning |
+| --------- | ------- |
+| 0         | Room    |
+| 75        | No room |
+| 2         | Usage   |
+
+The inputs are `docker ps`, `<state>/docker-host.csv` (the columns `time` and `mem_pct`), and `<state>/control/limits.json`.
+
+A missing file or an old row stops each UI start: a UI part of `check-change.mjs` stops after 40 refusals or at the end of the run time. Thus the sampler `tools/docker-host-log.mjs` of the state folder must run. The lead agent starts it with `nohup node <state>/tools/docker-host-log.mjs >> <state>/docker-host-log.log 2>&1 &`.
 
 ## The scripts
 
