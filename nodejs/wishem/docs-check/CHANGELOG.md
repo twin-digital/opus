@@ -1,5 +1,11 @@
 # @thrashplay/wishem-docs-check
 
+## 0.1.6
+
+### Patch Changes
+
+- aacfb41: Take the new version of the workbench page, which has the image tab.
+
 ## 0.1.5
 
 ### Patch Changes

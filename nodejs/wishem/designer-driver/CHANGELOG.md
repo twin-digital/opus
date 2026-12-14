@@ -1,5 +1,11 @@
 # @thrashplay/wishem-designer-driver
 
+## 0.1.2
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+
 ## 0.1.1
 
 ### Patch Changes

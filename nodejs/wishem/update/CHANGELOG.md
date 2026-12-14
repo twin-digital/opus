@@ -1,5 +1,13 @@
 # @thrashplay/wishem-update
 
+## 0.6.1
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-scripts@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
