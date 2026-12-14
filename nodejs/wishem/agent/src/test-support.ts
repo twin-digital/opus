@@ -470,6 +470,10 @@ export interface AgentFixtureOptions {
    * The option `onTimes` of the agent subsystem. Default: none.
    */
   onTimes?: AgentOptions['onTimes']
+  /**
+   * The packages that a view of the workbench imports. Default: none.
+   */
+  viewPackages?: Readonly<Record<string, string>>
 }
 
 /**
@@ -478,7 +482,11 @@ export interface AgentFixtureOptions {
  */
 export const startAgentFixture = async (options: AgentFixtureOptions): Promise<AgentFixture> => {
   const folders = {
-    workbench: { scripts: wishemPath('workbench/scripts'), views: wishemPath('workbench-app/src/views') },
+    workbench: {
+      scripts: wishemPath('workbench/scripts'),
+      views: wishemPath('workbench-app/src/views'),
+      ...(options.viewPackages === undefined ? {} : { viewPackages: options.viewPackages }),
+    },
     product: {
       scripts: wishemPath('sample-product/scripts'),
       views: wishemPath('sample-product/views/react'),

@@ -33,9 +33,9 @@ Files: `image-pipeline`: `src/node.ts`, `src/built-in-stage.ts`, `src/built-in-s
 
 Interfaces: produces `readBuiltInStage` and `deriveStageType`. When `2335` adds `Generate`, the tool offers it with no change.
 
-- [ ] 3.1 In `image-pipeline/src/built-in-stage.test.ts`, write the tests of `readBuiltInStage` for `File`, for `Pipeline` (no value: it is not a stage type), and for a label that is not a stage type of Wishem. Show the failing run. Then write it. Verify that each test passes.
-- [ ] 3.2 In `agent/src/tools/stage-types.test.ts`, write the tests of each scenario of the two requirements: the inputs and their source, the new IDs, `stage.from`, the stored wish, the refusals with no input, and the undo of the wish. Show the failing run. Then write the tool through the write path of `writeScript` and `writeView`. Verify that each test passes.
-- [ ] 3.3 Add the changeset (minor of `-agent` and `-image-pipeline`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
+- [x] 3.1 In `image-pipeline/src/built-in-stage.test.ts`, write the tests of `readBuiltInStage` for `File`, for `Pipeline` (no value: it is not a stage type), and for a label that is not a stage type of Wishem. Show the failing run. Then write it. Verify that each test passes.
+- [x] 3.2 In `agent/src/tools/stage-types.test.ts`, write the tests of each scenario of the two requirements: the inputs and their source, the new IDs, `stage.from`, the stored wish, the refusals with no input, and the undo of the wish. Show the failing run. Then write the tool through the write path of `writeScript` and `writeView`. Verify that each test passes.
+- [x] 3.3 Add the changeset (minor of `-agent` and `-image-pipeline`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
 
 ## Task 4: The guide, the system prompt, and the proof
 

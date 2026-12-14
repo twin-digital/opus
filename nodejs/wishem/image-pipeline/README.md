@@ -8,20 +8,21 @@ An item of the list is a stage when its component is a component of the workbenc
 
 ## Exports
 
-| Name                          | What it gives                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `FILE_TYPE`, `PIPELINE_TYPE`  | The fixed IDs of the stage type `File` and of the type `Pipeline`.                          |
-| `builtInDefinitions`          | The component type definitions of `File` and `Pipeline`.                                    |
-| `stagesFolder` (`./node`)     | The folder of the scripts of `File` and `Pipeline`: the value of `builtInScripts`.          |
-| `readStageFiles()` (`./node`) | The text of each code file of that folder, for `stageTypesOf`.                              |
-| `imageType(product)`          | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`. |
-| `componentMark(c, type)`      | The source hash of a stage component of the stage type.                                     |
-| `stageTypesOf(files, d, b)`   | The type of each script of the file texts of a scripts folder, with the definitions `d`.    |
-| `readPipeline(state, asset)`  | The `PipelineView` of an image asset, or no value.                                          |
-| `readPipelines(state)`        | The pipeline of each image asset that has one, in the order of the assets.                  |
-| `attachPipelines(options)`    | The reconciler of the pipelines of a hub.                                                   |
-| `actions`                     | The actions of the pipeline. Each action gives a `Plan` and sends no input.                 |
-| `runPlan(plan, host)`         | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.           |
+| Name                                 | What it gives                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `FILE_TYPE`, `PIPELINE_TYPE`         | The fixed IDs of the stage type `File` and of the type `Pipeline`.                          |
+| `builtInDefinitions`                 | The component type definitions of `File` and `Pipeline`.                                    |
+| `stagesFolder` (`./node`)            | The folder of the scripts of `File` and `Pipeline`: the value of `builtInScripts`.          |
+| `readStageFiles()` (`./node`)        | The text of each code file of that folder, for `stageTypesOf`.                              |
+| `readBuiltInStage(label)` (`./node`) | The definition, script, and view of a stage type of Wishem, for a copy.                     |
+| `imageType(product)`                 | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`. |
+| `componentMark(c, type)`             | The source hash of a stage component of the stage type.                                     |
+| `stageTypesOf(files, d, b)`          | The type of each script of the file texts of a scripts folder, with the definitions `d`.    |
+| `readPipeline(state, asset)`         | The `PipelineView` of an image asset, or no value.                                          |
+| `readPipelines(state)`               | The pipeline of each image asset that has one, in the order of the assets.                  |
+| `attachPipelines(options)`           | The reconciler of the pipelines of a hub.                                                   |
+| `actions`                            | The actions of the pipeline. Each action gives a `Plan` and sends no input.                 |
+| `runPlan(plan, host)`                | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.           |
 
 `offered` of a `StageType` is `true` when the sidecar has the key `stage`. `addStage` and each list of stage types offer only these types.
 

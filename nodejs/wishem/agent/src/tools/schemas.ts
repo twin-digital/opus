@@ -229,6 +229,13 @@ export const addStageTypeSchema = z.object({
 
 export type AddStageTypeArgs = z.infer<typeof addStageTypeSchema>
 
+export const deriveStageTypeSchema = z.object({
+  from: z.string().describe('The label of a stage type that comes with Wishem.'),
+  label: z.string().min(1).max(64).describe('The label of the new stage type, for example "My file".'),
+})
+
+export type DeriveStageTypeArgs = z.infer<typeof deriveStageTypeSchema>
+
 export const removeComponentTypeSchema = z.object({
   target: targetSchema,
   componentType: idSchema('the component type'),

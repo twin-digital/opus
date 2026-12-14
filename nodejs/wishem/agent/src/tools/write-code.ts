@@ -186,12 +186,27 @@ const storedWishChoice = (
   )
 }
 
+/**
+ * What a copy of code of Wishem adds to a write.
+ */
+interface Copy {
+  /**
+   * The stored wish of the script, in each place of the wish.
+   */
+  readonly wish?: StoredWish
+  /**
+   * Helper files of the folder that the same input writes, by their names.
+   */
+  readonly helpers?: Readonly<Record<string, string>>
+}
+
 const write = async (
   context: ToolContext,
   tool: string,
   args: Args,
   kind: Kind,
   source: CodeSource,
+  copy: Copy = {},
 ): Promise<ToolResult> => {
   const { target, name } = args
   if (!isCodeName(name)) {
@@ -276,16 +291,10 @@ const write = async (
       `The ${kind.kind} ${name} has no sidecar. Give the argument sidecar with the ID of its component type.`,
     )
   }
-  const choice = storedWishChoice(
-    context,
-    kind,
-    name,
-    target,
-    first[sidecarPath],
-    checkText,
-    args.wish,
-    first[codePath] !== code,
-  )
+  const choice =
+    copy.wish === undefined ?
+      storedWishChoice(context, kind, name, target, first[sidecarPath], checkText, args.wish, first[codePath] !== code)
+    : { ok: true as const, wish: copy.wish }
   if (!choice.ok) {
     return refusal(choice.text)
   }
@@ -304,7 +313,7 @@ const write = async (
         folder,
         ...(importRoot === undefined ? {} : { importRoot }),
         ...(packages === undefined ? {} : { packages }),
-        texts,
+        texts: { ...texts, ...copy.helpers },
       },
       { isWanted: context.isOpen },
     )
@@ -331,7 +340,9 @@ const write = async (
     choice.wish,
     first[codePath] !== code,
   )
-  const files: Record<string, string> = {}
+  const files: Record<string, string> = Object.fromEntries(
+    Object.entries(copy.helpers ?? {}).map(([file, text]) => [`${role}/${file}`, text]),
+  )
   if (first[codePath] !== code) {
     files[codePath] = code
   }
@@ -360,6 +371,26 @@ const write = async (
   }
   return submit(context, tool, target, () => codeInputs(partId).setFiles(files), extra, undefined, { verify })
 }
+
+/**
+ * `writeScript` for a copy of a script of Wishem.
+ */
+export const writeScriptCopy = (
+  context: ToolContext,
+  tool: string,
+  args: WriteScriptArgs,
+  wish: StoredWish,
+): Promise<ToolResult> => write(context, tool, args, SCRIPT, { code: args.code }, { wish })
+
+/**
+ * `writeView` for a copy of a view of Wishem and its helper files.
+ */
+export const writeViewCopy = (
+  context: ToolContext,
+  tool: string,
+  args: WriteViewArgs,
+  helpers: Readonly<Record<string, string>>,
+): Promise<ToolResult> => write(context, tool, args, VIEW, { code: args.code }, { helpers })
 
 /**
  * Writes the code of the script `<name>.ts` after a check. One input holds the code and the sidecar.

@@ -17,7 +17,7 @@ import {
   stopStage,
 } from './tools/pipeline.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
-import { addStageType } from './tools/stage-types.js'
+import { addStageType, deriveStageType } from './tools/stage-types.js'
 import {
   addComponent,
   addEntity,
@@ -73,6 +73,7 @@ import {
   addImageAssetSchema,
   addStageSchema,
   addStageTypeSchema,
+  deriveStageTypeSchema,
   stageArgsSchema,
   moveStageSchema,
   setStageSchema,
@@ -239,6 +240,13 @@ const TOOLS = [
       'Adds a stage type to the workbench: a component type with the standard fields of a stage of an image pipeline, then the settings. Gives the ID of the type, the field IDs by label, and sidecar: give it to writeScript as the argument sidecar, with the script of the stage type, made with stage(). A stage type costs money when its sidecar of writeScript also has secrets.',
     schema: addStageTypeSchema,
     run: addStageType,
+  }),
+  defineTool({
+    name: 'deriveStageType',
+    description:
+      'Makes a stage type of the project from a stage type that comes with Wishem: it copies the component type, the script, and the view under new IDs and the new label. Gives componentType, and the names of the new script and view. Change the copy with editScript and editView. A stage type that comes with Wishem cannot be changed. Pipeline is not a stage type.',
+    schema: deriveStageTypeSchema,
+    run: deriveStageType,
   }),
   defineTool({
     name: 'removeComponentType',

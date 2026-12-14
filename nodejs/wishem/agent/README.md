@@ -593,6 +593,27 @@ The tool refuses these arguments, and sends no input:
 - `label: The name Result is the name of the result of the pipeline.`
 - `label: The workbench has a component type with the label <label>.`
 
+### The tool deriveStageType
+
+`deriveStageType` makes a stage type of the project from a stage type of Wishem. It takes `from` (the label of a stage type of Wishem) and `label` (1 to 64 characters). The name of the new script and view is the words of `label`, each with a capital first letter (`My file` gives `MyFile`). The words are the runs of ASCII letters and digits.
+
+The tool sends these inputs of the wish:
+
+1. The component type, with the fields of the original and new IDs.
+2. The script, with `stage.from` (the label of the original), the `secrets` of the original, and the stored wish `A copy of the stage type <from>.` with `by: "agent"`.
+3. The view, when the original has one, with each helper file of its folder that the workbench does not have.
+
+The script and the view pass the check of `writeScript` and `writeView`. The result is `{ ok, seq, componentType, script, view? }`, where `script` and `view` are names. When the second or third write fails, the error result names what the call added.
+
+The tool refuses these arguments, and sends no input:
+
+- `from: <from> is not a stage type that comes with Wishem.` (also for `Pipeline`)
+- `label: The name Result is the name of the result of the pipeline.`
+- `label: The workbench has a component type with the label <label>.`
+- `label: The label "<label>" gives no name for a script. A name starts with a letter.`
+- `label: The name <name> comes with Wishem.`
+- `label: The workbench has a script or a view with the name <name>.`
+
 While the part `update` holds a fault, an accepted result also holds `fault`. The keys of `fault` are `script`, `event`, `entity`, `component`, `message`, and `seq`. `seq` is the input that caused the fault, so it can be earlier than the `seq` of the result. A fault with no entity or no component holds the empty string there. The rule applies to each tool that sends one input, for example `writeScript` and `writeView`.
 
 A refused change is an error result. Its text is `The store refused the change.` and one line for each problem: `- <message> (at <path>)`. `structuredContent` is `{ "ok": false, "reason": "invalid", "problems": [...] }`. The store refuses a change that makes the model not correct, for example `removeComponentType` of a type that a component has, or `addField` of a `bytes` field with no `accept`. A refused change is not in the record.
