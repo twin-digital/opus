@@ -2,6 +2,7 @@ import {
   isEqual,
   meetsRequirement,
   taskView,
+  type AssetFilesPart,
   type Component,
   type ComponentTypeDefinition,
   type Entity,
@@ -28,6 +29,10 @@ export interface PipelineState {
    * `digest` of the part `update`: the script set that is loaded.
    */
   readonly digest: string
+  /**
+   * The part `product-asset-files`.
+   */
+  readonly files: AssetFilesPart
   readonly stageTypes: readonly StageType[]
 }
 
@@ -116,17 +121,25 @@ interface Stage {
   readonly problems: readonly string[]
 }
 
+/**
+ * The first path of the asset, or else the ID of the asset.
+ */
+export const fileOfAsset = (files: AssetFilesPart, asset: Id): string =>
+  (files as Partial<AssetFilesPart>)[asset]?.[0] ?? asset
+
 export const itemsOf = (value: FieldValue | undefined): readonly ImageItem[] =>
   Array.isArray(value) ? (value as readonly ImageItem[]) : []
 
 const textOf = (value: FieldValue | undefined): string => (typeof value === 'string' ? value : '')
 
-const stageOf = (state: PipelineState, component: Component): Stage | undefined => {
+/**
+ * The type of a component, the values of its standard fields, and the problem of each field that the type does not
+ * have, then of a type with no script.
+ */
+const checkedOf = (state: PipelineState, component: Component) => {
   const type = state.stageTypes.find((candidate) => candidate.componentType === component.type)
-  if (type === undefined) {
-    return undefined
-  }
   const definition = state.workbench.definitions.find((candidate) => candidate.id === component.type)
+  const label = definition?.label ?? component.type
   const values: Partial<Record<StandardName, FieldValue>> = {}
   const problems: string[] = []
   for (const field of STANDARD_FIELDS) {
@@ -134,11 +147,33 @@ const stageOf = (state: PipelineState, component: Component): Stage | undefined 
     if (found?.ok === true) {
       values[field.name] = component.fields[found.props[field.name]]
     } else {
-      problems.push(`The stage type ${type.label} has no field "${field.name}" of the type ${field.type}.`)
+      problems.push(`The stage type ${label} has no field "${field.name}" of the type ${field.type}.`)
     }
   }
-  return { component, type, definition, values, problems }
+  if (type === undefined) {
+    problems.push(`The stage type ${label} has no script.`)
+  }
+  return { type, definition, values, problems }
 }
+
+const stageOf = (state: PipelineState, component: Component): Stage | undefined => {
+  const { type, ...checked } = checkedOf(state, component)
+  return type === undefined ? undefined : { component, type, ...checked }
+}
+
+/**
+ * The IDs of the field `stages` of a pipeline component, in their order.
+ */
+export const listOf = (component: Component): readonly Id[] => {
+  const value = component.fields[PIPELINE_FIELDS.stages]
+  return Array.isArray(value) ? (value as readonly Id[]) : []
+}
+
+/**
+ * The components of the entities of a model, by their IDs.
+ */
+export const componentsOf = (model: Model): ReadonlyMap<Id, Component> =>
+  new Map(model.entities.flatMap((entity) => entity.components).map((component) => [component.id, component]))
 
 /**
  * The pictures of a list, each with its label when `stageName` and its notes give one.
@@ -232,16 +267,96 @@ export const pipelineOf = (product: Model, workbench: Model, asset: Id) => {
 }
 
 /**
+ * The one enabled pipeline component of an entity, or no value.
+ */
+const pipelineComponentOf = (entity: Entity): Component | undefined => {
+  const held = entity.components.filter((candidate) => candidate.enabled && candidate.type === PIPELINE_TYPE)
+  return held.length === 1 ? held[0] : undefined
+}
+
+/**
  * The first entity with one enabled pipeline component whose `target` is the component.
  */
 const entityOf = (workbench: Model, target: Id): { entity: Entity; component: Component } | undefined => {
   for (const entity of workbench.entities) {
-    const held = entity.components.filter((candidate) => candidate.enabled && candidate.type === PIPELINE_TYPE)
-    if (held.length === 1 && held[0].fields[PIPELINE_FIELDS.target] === target) {
-      return { entity, component: held[0] }
+    const component = pipelineComponentOf(entity)
+    if (component?.fields[PIPELINE_FIELDS.target] === target) {
+      return { entity, component }
     }
   }
   return undefined
+}
+
+/**
+ * The asset of the first pipeline before the entity that has each stage. A pipeline whose asset is gone has none.
+ */
+const claimedBefore = (
+  state: PipelineState,
+  before: Entity,
+  components: ReadonlyMap<Id, Component>,
+): ReadonlyMap<Id, Id> => {
+  const assetOf = new Map(
+    state.product.assets.flatMap((asset) => asset.components.map((component) => [component.id, asset.id] as const)),
+  )
+  const claimed = new Map<Id, Id>()
+  for (const entity of state.workbench.entities) {
+    if (entity.id === before.id) {
+      break
+    }
+    const own = pipelineComponentOf(entity)
+    const asset = own && assetOf.get(own.fields[PIPELINE_FIELDS.target] as Id)
+    if (own === undefined || asset === undefined) {
+      continue
+    }
+    for (const id of listOf(own)) {
+      const component = components.get(id)
+      const isStage =
+        component !== undefined && component.type !== PIPELINE_TYPE && checkedOf(state, component).problems.length === 0
+      if (isStage && !claimed.has(id)) {
+        claimed.set(id, asset)
+      }
+    }
+  }
+  return claimed
+}
+
+/**
+ * The stages of the list of a pipeline, in its order, and the problem of each item that is not a stage. An item whose
+ * component is gone has no problem.
+ */
+const listedStages = (state: PipelineState, entity: Entity, own: Component) => {
+  const components = componentsOf(state.workbench)
+  const ofProduct = new Set(
+    [...state.product.entities, ...state.product.assets].flatMap((held) => held.components.map(({ id }) => id)),
+  )
+  const claimed = claimedBefore(state, entity, components)
+  const stages: Stage[] = []
+  const problems: string[] = []
+  for (const id of listOf(own)) {
+    if (ofProduct.has(id)) {
+      problems.push('The stage list names a component of the product.')
+      continue
+    }
+    const component = components.get(id)
+    if (component === undefined) {
+      continue
+    }
+    if (component.type === PIPELINE_TYPE) {
+      problems.push('The stage list names a pipeline.')
+      continue
+    }
+    const { type, ...checked } = checkedOf(state, component)
+    const asset = claimed.get(id)
+    if (asset !== undefined) {
+      const file = fileOfAsset(state.files, asset)
+      problems.push(`The stage ${textOf(checked.values.name)} is a stage of the pipeline of ${file} too.`)
+    } else if (type === undefined || checked.problems.length > 0) {
+      problems.push(checked.problems[0])
+    } else {
+      stages.push({ component, type, ...checked })
+    }
+  }
+  return { stages, problems }
 }
 
 /**
@@ -262,7 +377,8 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
 
   let settled = true
   let feed: Stage | undefined
-  const problems = new Set<string>()
+  const listed = listedStages(state, entity, own)
+  const problems = new Set(listed.problems)
   const check = (stage: Stage) => {
     stage.problems.forEach((problem) => problems.add(problem))
     if (taskView(state.tasks, stage.component.id).status === 'working') {
@@ -280,14 +396,10 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
   }
 
   const stages: StageView[] = []
-  for (const component of entity.components) {
-    const stage = component.type === PIPELINE_TYPE ? undefined : stageOf(state, component)
-    if (stage === undefined) {
-      continue
-    }
+  for (const stage of listed.stages) {
     stages.push(viewOf(state, stage, feed))
     check(stage)
-    if (component.enabled) {
+    if (stage.component.enabled) {
       feed = stage
     }
   }

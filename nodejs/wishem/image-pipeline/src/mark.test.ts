@@ -37,6 +37,7 @@ const typeOf = (props: Record<string, string> = PROPS, code = CODE): StageType =
   props,
   cost: false,
   code,
+  offered: true,
 })
 
 const markOf = (fields: Record<string, FieldValue> = {}, code = CODE) =>

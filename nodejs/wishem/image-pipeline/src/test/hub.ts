@@ -5,6 +5,7 @@ import {
   PRODUCT_ASSET_FILES_ID,
   TASKS_ID,
   TASKS_STOP,
+  type AssetFilesPart,
   type Component,
   type ComponentTypeDefinition,
   type FieldType,
@@ -85,6 +86,7 @@ const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageT
     props,
     cost,
     code: `fnv1a64-${componentType}`,
+    offered: true,
   }
 }
 
@@ -184,7 +186,7 @@ export const fileAndResult = (name: string): Component[] => {
         run: 1,
       }),
     ),
-    made(pipelineComponent({ input: items, output: items, run: 1, pushed: picture(name) })),
+    made(pipelineComponent({ stages: [shipIds.first], input: items, output: items, run: 1, pushed: picture(name) })),
   ]
 }
 
@@ -313,20 +315,26 @@ export interface TestHubOptions {
    * The option of the money gate. With no option, the hub has no gate.
    */
   readonly isPerson?: (source: string) => boolean
+  /**
+   * False: the hub has no part with the asset files of the product.
+   */
+  readonly assetFiles?: boolean
 }
 
 /**
  * A real hub with the stores `store` and `product`, the asset files of the product, and a fake task runner that answers
  * each `run` with a result. `attach` adds the reconciler with a fake `copyBytes`.
  */
-export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions = {}) => {
+export const createTestHub = ({ ship, refused = [], isPerson, assetFiles = true }: TestHubOptions = {}) => {
   const refusedTypes = new Set(refused)
   const models = ship === undefined ? emptyModels() : shipModels(ship)
   const hub = createHub({
     subsystems: [
       createStore({ model: models.workbench }),
       createStore({ id: 'product', model: models.product }),
-      createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths: { [shipIds.asset]: ['assets/ship.png'] } }),
+      ...(assetFiles ?
+        [createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths: { [shipIds.asset]: ['assets/ship.png'] } })]
+      : []),
       fakeUpdate,
       createFakeTasks(refusedTypes, isPerson),
     ] as ModelSubsystem[],
@@ -342,6 +350,7 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
     workbench: runnerReader.read().store as Model,
     tasks: runnerReader.read()[TASKS_ID],
     digest: (runnerReader.read()[UPDATE_ID] as Update).digest,
+    files: (runnerReader.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined) ?? {},
     stageTypes: types,
   })
   const component = (id: Id): Component => componentOf(state().workbench, id) as Component

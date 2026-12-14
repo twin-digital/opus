@@ -29,6 +29,7 @@ describe('stageTypesOf', () => {
         props: { name: 'fld_1' },
         cost: false,
         code: codeHash(FILES, 'Flip'),
+        offered: true,
       },
       {
         componentType: 'ct_paint',
@@ -38,6 +39,7 @@ describe('stageTypesOf', () => {
         props: { name: 'fld_1' },
         cost: true,
         code: codeHash(FILES, 'Paint'),
+        offered: true,
       },
     ])
   })
@@ -46,14 +48,34 @@ describe('stageTypesOf', () => {
     expect(stageTypesOf(FILES, DEFINITIONS, true).map(({ builtIn }) => builtIn)).toEqual([true, true])
   })
 
-  it('leaves out a script with no key stage, a type with no definition, and a sidecar that is not correct', () => {
+  it('does not offer a script with no key stage, which gets an empty key', () => {
+    const files = { 'Plain.script.json': sidecar('ct_note'), 'Plain.ts': 'export default {}\n' }
+
+    expect(stageTypesOf(files, DEFINITIONS, false)).toStrictEqual([
+      {
+        componentType: 'ct_note',
+        label: 'Note',
+        builtIn: false,
+        stage: {},
+        props: { name: 'fld_1' },
+        cost: false,
+        code: codeHash(files, 'Plain'),
+        offered: false,
+      },
+    ])
+  })
+
+  it('leaves out a type with no definition and a sidecar that is not correct', () => {
     const files = {
-      'Plain.script.json': sidecar('ct_note'),
       'Lost.script.json': sidecar('ct_lost', { stage: {} }),
       'Run.script.json': sidecar('ct_flip', { stage: { run: 'manual' } }),
       'Text.script.json': 'not JSON',
       'notes.md': '',
     }
     expect(stageTypesOf(files, DEFINITIONS, false)).toEqual([])
+  })
+
+  it('has no type for a type with no script', () => {
+    expect(stageTypesOf(FILES, DEFINITIONS, false).map(({ componentType }) => componentType)).not.toContain('ct_note')
   })
 })

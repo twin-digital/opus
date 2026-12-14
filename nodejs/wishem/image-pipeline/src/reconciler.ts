@@ -15,7 +15,16 @@ import type { PropValue } from '@thrashplay/wishem-scripts'
 import { actions, imageOf, standardField, type NewId } from './actions.js'
 import { FILE_TYPE, PIPELINE_FIELDS } from './ids.js'
 import { componentMark, propsMark } from './mark.js'
-import { itemsOf, pipelineOf, readPipeline, type PipelineState, type PipelineView, type RunView } from './read.js'
+import {
+  componentsOf,
+  fileOfAsset,
+  itemsOf,
+  pipelineOf,
+  readPipeline,
+  type PipelineState,
+  type PipelineView,
+  type RunView,
+} from './read.js'
 import { runPlan, type Input, type InputOutcome } from './run-plan.js'
 import type { StageType } from './stage-types.js'
 
@@ -113,6 +122,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       workbench: joined.store as Model,
       tasks: joined[TASKS_ID],
       digest: (joined[UPDATE_ID] as { readonly digest: string } | undefined)?.digest ?? '',
+      files: (joined[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined) ?? {},
       stageTypes: stageTypes(),
     }
   }
@@ -174,11 +184,9 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     if (view === undefined) {
       return undefined
     }
-    const { components } = current.workbench.entities.find(({ id }) => id === view.entity) as {
-      components: Component[]
-    }
+    const components = componentsOf(current.workbench)
     const partOf = (run: RunView) => {
-      const component = components.find(({ id }) => id === run.component) as Component
+      const component = components.get(run.component) as Component
       const type = current.stageTypes.find(({ componentType }) => componentType === component.type) as StageType
       return { view: run, component, type }
     }
@@ -269,12 +277,6 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
-   * The path of the asset file, or else the ID of the asset.
-   */
-  const fileOf = (asset: Id): string =>
-    (reader.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined)?.[asset]?.[0] ?? asset
-
-  /**
    * R7: a settled pipeline whose asset has a picture that is not `pushed` of its pipeline component.
    */
   const repair = async (asset: Id) => {
@@ -303,7 +305,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     const value = storeInputs().setField({ component: file.component, field: setting.field, value: picture })
     const outcome = await runPlan({ ok: true, copy: [picture], inputs: [value], made: {} }, { submit, copyBytes })
     if (!outcome.ok) {
-      report(`the new picture of ${fileOf(asset)} was not taken: ${outcome.problem}`)
+      report(`the new picture of ${fileOfAsset(state().files, asset)} was not taken: ${outcome.problem}`)
     }
   }
 
@@ -313,7 +315,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     if (owned === undefined) {
       return
     }
-    const file = fileOf(asset)
+    const file = fileOfAsset(state().files, asset)
     const value = storeInputs('product').setField({
       component: owned.target.id,
       field: owned.fields.bytes,

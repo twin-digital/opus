@@ -2,6 +2,7 @@ import { storeInputs, TASKS_STOP, type FieldValue, type Id } from '@thrashplay/w
 import { SEND_INPUT } from '@thrashplay/wishem-scripts'
 import { REWIND_INPUT_TYPE, type Input } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
+import { actions } from './actions.js'
 import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
 import {
   BYTES_FIELD,
@@ -86,7 +87,7 @@ const manual = () => {
       stages: [
         made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
         made(stageComponent(PICK_TYPE, second, { name: 'Pick', input: items, output: items, runs: items })),
-        made(pipelineComponent({ input: items, output: items, pushed: picture('g1') })),
+        made(pipelineComponent({ stages: [first, second], input: items, output: items, pushed: picture('g1') })),
       ],
       bytes: picture('g1'),
     },
@@ -136,13 +137,9 @@ describe('the input of a stage is the output of the stage before it', () => {
   it('follows the new order of a moved stage with one input', async () => {
     const test = await manual()
     await test.submit(set(second, PICK_TYPE, 'output', [item(picture('p1'))]))
-    const moved = test.component(second)
     const before = test.hub.seq
 
-    await test.submitAll([
-      storeInputs().removeComponent({ component: second }),
-      storeInputs().addComponent({ entity: shipIds.entity, component: moved, index: 0 }),
-    ])
+    await test.submit(set(result, PIPELINE_TYPE, 'stages', [second, first]))
 
     expect(test.sent(before).filter((input) => input.type === 'store/write-fields')).toHaveLength(1)
     expect([second, first, result].map((id) => test.value(id, 'input'))).toEqual([
@@ -150,6 +147,39 @@ describe('the input of a stage is the output of the stage before it', () => {
       [item(picture('p1'))],
       [item(picture('g1'))],
     ])
+    expect(test.state().workbench.entities[0].components.map(({ id }) => id)).toEqual([first, second, result])
+  })
+
+  it('feeds and runs a listed stage of a different entity', async () => {
+    const test = await plain()
+    await test.submit(
+      storeInputs().addEntity({
+        id: uid('e', 600),
+        components: [stageComponent(FLIP_TYPE, second, { name: 'Flip' })],
+      }),
+    )
+
+    const seq = await test.submit(set(result, PIPELINE_TYPE, 'stages', [first, second]))
+
+    expect(test.runs(seq).map((run) => run.component)).toContain(second)
+    expect(test.value(second, 'input')).toEqual([item(picture('h1'))])
+    expect(test.view()?.settled).toBe(true)
+    expect(test.logs).toEqual([])
+  })
+
+  it.each([
+    ['with the asset files', true],
+    ['with no asset files', false],
+  ])('gives no input of a shared stage to the later pipeline, %s', async (_, assetFiles) => {
+    const test = await plain({ assetFiles })
+    const later = stageComponent(PIPELINE_TYPE, uid('c', 21), { name: 'Result', target: uid('c', 20), stages: [first] })
+    await test.submit(storeInputs().addEntity({ id: uid('e', 601), components: [later] }))
+
+    await test.submit(addAsset())
+
+    expect(test.value(uid('c', 21), 'input')).toBeUndefined()
+    expect(test.bytes(uid('a', 2))).toBe(picture('magenta'))
+    expect(test.logs).toEqual([])
   })
 
   it('sends no input for an entity that is not a pipeline', async () => {
@@ -158,6 +188,42 @@ describe('the input of a stage is the output of the stage before it', () => {
     const seq = await test.submit(unrelated())
 
     expect(test.sent(seq)).toEqual([])
+  })
+})
+
+const ids = (): Parameters<typeof actions.addStage>[2] => {
+  const prefixes = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' } as const
+  let number = 700
+  return (kind) => uid(prefixes[kind], (number += 1))
+}
+
+describe('the list of an action and the reconciler', () => {
+  const apply = async (test: Awaited<ReturnType<typeof running>>, plan: ReturnType<typeof actions.addStage>) => {
+    expect(plan).toMatchObject({ ok: true })
+    for (const input of (plan as Extract<typeof plan, { ok: true }>).inputs) {
+      await test.submit(input)
+    }
+  }
+  const flipOf = (test: Awaited<ReturnType<typeof running>>) => test.view()?.stages[1]
+
+  it('runs an added step, and then the pipeline component', async () => {
+    const test = await plain()
+
+    await apply(test, actions.addStage(test.state(), { asset: shipIds.asset, type: FLIP_TYPE }, ids()))
+
+    expect(flipOf(test)).toMatchObject({ name: 'Flip', outOfDate: false })
+    expect(test.value(result, 'input')).toEqual(flipOf(test)?.output.map(({ image, notes }) => ({ image, notes })))
+    expect(test.view()?.settled).toBe(true)
+  })
+
+  it('feeds the pipeline component from File again after a removed step', async () => {
+    const test = await withStep()
+
+    await apply(test, actions.removeStage(test.state(), { asset: shipIds.asset, stage: 'Flip' }, ids()))
+
+    expect(test.component(second)).toBeUndefined()
+    expect(test.value(result, 'input')).toEqual([item(picture('h1'))])
+    expect(test.view()?.settled).toBe(true)
   })
 })
 
@@ -196,7 +262,7 @@ describe('a stage that is out of date and does not cost money runs', () => {
         stages: [
           stageComponent(GENERATE_TYPE, first, { name: 'Generate' }),
           made(stageComponent(FLIP_TYPE, second, { name: 'Flip' })),
-          made(pipelineComponent({ pushed: picture('g1') })),
+          made(pipelineComponent({ stages: [first, second], pushed: picture('g1') })),
         ],
         bytes: picture('g1'),
       },
@@ -234,9 +300,14 @@ describe('a stage that is out of date and does not cost money runs', () => {
   })
 
   it('sends no run to a disabled stage', async () => {
+    const [source] = fileAndResult('h1')
+    const items = [item(picture('h1'))]
+    const last = made(
+      pipelineComponent({ stages: [first, second], input: items, output: items, run: 1, pushed: picture('h1') }),
+    )
     const test = await running({
       ship: {
-        stages: [...fileAndResult('h1'), stageComponent(FLIP_TYPE, second, { name: 'Flip' }, false)],
+        stages: [source, stageComponent(FLIP_TYPE, second, { name: 'Flip' }, false), last],
         bytes: picture('h1'),
       },
     })
@@ -250,13 +321,15 @@ describe('a stage that is out of date and does not cost money runs', () => {
  */
 const withStep = () => {
   const items = [item(picture('h1'))]
-  const [source, last] = fileAndResult('h1')
+  const [source] = fileAndResult('h1')
   return running({
     ship: {
       stages: [
         source,
         made(stageComponent(FLIP_TYPE, second, { name: 'Flip', input: items, output: items, taken: items })),
-        last,
+        made(
+          pipelineComponent({ stages: [first, second], input: items, output: items, run: 1, pushed: picture('h1') }),
+        ),
       ],
       bytes: picture('h1'),
     },
@@ -615,6 +688,8 @@ describe('each image asset gets a pipeline entity', () => {
     })
     expect(test.bytes(uid('a', 2))).toBe(picture('hero'))
     expect(test.copies).toEqual([picture('hero')])
+    const view = test.view(uid('a', 2))
+    expect(test.value(view?.result.component as Id, 'stages')).toEqual(view?.stages.map((stage) => stage.component))
   })
 
   it('sends no second entity after a different input', async () => {
@@ -632,6 +707,7 @@ describe('each image asset gets a pipeline entity', () => {
     await test.submit(addAsset())
 
     expect(test.view(uid('a', 2))?.stages).toEqual([])
+    expect(test.value(test.view(uid('a', 2))?.result.component as Id, 'stages')).toEqual([])
     expect(test.bytes(uid('a', 2))).toBe(picture('magenta'))
   })
 
@@ -703,9 +779,19 @@ describe('a picture that changed outside its pipeline', () => {
     ])
   })
 
+  it('takes the picture into the file of a list of one File stage, also with a component that is not listed', async () => {
+    const [source, last] = fileAndResult('h1')
+    const test = await running({
+      ship: { stages: [source, stageComponent(FLIP_TYPE, second, { name: 'Flip' }), last], bytes: picture('edit') },
+    })
+
+    expect(test.value(first, 'file')).toBe(picture('edit'))
+    expect(test.bytes()).toBe(picture('edit'))
+  })
+
   it('writes the blank picture again for a pipeline with no stage', async () => {
     const test = await running({
-      ship: { stages: [made(pipelineComponent({ pushed: picture('b1') }))], bytes: picture('b1') },
+      ship: { stages: [made(pipelineComponent({ stages: [], pushed: picture('b1') }))], bytes: picture('b1') },
     })
 
     await test.submit(setPicture(picture('edit')))
@@ -764,7 +850,7 @@ describe('the rules hold after a rewind and an undo', () => {
         stages: [
           made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
           stageComponent(PICK_TYPE, second, { name: 'Pick', input: [item(picture('g1'))] }),
-          made(pipelineComponent({ pushed: picture('g1') })),
+          made(pipelineComponent({ stages: [first, second], pushed: picture('g1') })),
         ],
         bytes: picture('g1'),
       },

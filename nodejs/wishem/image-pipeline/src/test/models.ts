@@ -57,7 +57,17 @@ const stageType = (componentType: string, stage: StageSidecar, kind: Partial<Sta
   const definition = workbenchDefinitions.find(({ id }) => id === componentType) as ComponentTypeDefinition
   const code = `fnv1a64-${componentType}`
   const { props } = newPropMap(definition)
-  return { componentType, label: definition.label, builtIn: false, stage, props, cost: false, code, ...kind }
+  return {
+    componentType,
+    label: definition.label,
+    builtIn: false,
+    stage,
+    props,
+    cost: false,
+    code,
+    offered: true,
+    ...kind,
+  }
 }
 
 export const stageTypes: readonly StageType[] = [
@@ -119,10 +129,16 @@ export const imageAsset = (name: string, values: { bytes?: string; width?: numbe
 
 export const pipelineEntity = (id: string, ...components: Component[]) => ({ id, enabled: true, components })
 
-export const stateOf = (assets: Model['assets'], entities: Model['entities'], tasks: unknown = {}): PipelineState => ({
+export const stateOf = (
+  assets: Model['assets'],
+  entities: Model['entities'],
+  tasks: unknown = {},
+  files: PipelineState['files'] = {},
+): PipelineState => ({
   product: { definitions: [...productDefinitions], entities: [], assets },
   workbench: { definitions: [...workbenchDefinitions], entities, assets: [] },
   tasks,
   digest: 'd1',
+  files,
   stageTypes,
 })

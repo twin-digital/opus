@@ -18,6 +18,7 @@ import {
   PIPELINE_TYPE,
   readPipeline,
   readPipelines,
+  stageTypesOf,
   type NewId,
   type PipelineState,
   type Plan,
@@ -100,6 +101,7 @@ const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageT
     props,
     cost,
     code: `fnv1a64-${componentType}`,
+    offered: true,
   }
 }
 
@@ -128,7 +130,7 @@ const flip = (values: Record<string, FieldValue> = {}) => stageComponent(FLIP_TY
 const generate = (values: Record<string, FieldValue> = {}) =>
   stageComponent(GENERATE_TYPE, GENERATE, { name: 'Generate', ...values })
 const result = (values: Record<string, FieldValue> = {}) =>
-  stageComponent(PIPELINE_TYPE, RESULT, { name: 'Result', target: SHIP_IMAGE, ...values })
+  stageComponent(PIPELINE_TYPE, RESULT, { name: 'Result', target: SHIP_IMAGE, stages: [FILE], ...values })
 const note: Component = { id: OTHER, type: OTHER_TYPE, enabled: true, fields: {} }
 
 const imageValues = (values: { bytes?: string; width?: number; height?: number }) =>
@@ -186,6 +188,7 @@ const world = ({
     workbench: parts.store,
     tasks,
     digest: 'd1',
+    files: {},
     stageTypes,
   })
   let seq = 0
@@ -217,6 +220,9 @@ const view = (state: PipelineState, id: Id = SHIP) => {
 }
 
 const names = (state: PipelineState) => view(state).stages.map((stage) => stage.name)
+const listOf = (state: PipelineState) => values(state, RESULT).stages
+const componentIds = (state: PipelineState) =>
+  state.workbench.entities.flatMap((entity) => entity.components).map((component) => component.id)
 
 /**
  * The component as its last successful run left it: not out of date.
@@ -289,7 +295,11 @@ describe('newImageAsset makes an asset and its pipeline', () => {
     const [pipeline] = only(state())
     expect(plan).toMatchObject({ copy: [], made: { asset: pipeline.asset, entity: pipeline.entity } })
     expect(pipeline.stages).toEqual([])
-    expect(values(state(), pipeline.result.component)).toMatchObject({ name: 'Result', target: pipeline.target })
+    expect(values(state(), pipeline.result.component)).toMatchObject({
+      name: 'Result',
+      target: pipeline.target,
+      stages: [],
+    })
     expect(state().product.assets.at(-1)?.components).toEqual([
       { id: pipeline.target, type: IMAGE_TYPE, enabled: true, fields: {} },
     ])
@@ -304,7 +314,10 @@ describe('newImageAsset makes an asset and its pipeline', () => {
     expect(plan).toMatchObject({ copy: [H2] })
     expect(pipeline.stages.map((stage) => stage.name)).toEqual(['File'])
     expect(pipeline.stages[0].settings).toMatchObject([{ name: 'file', value: H2 }])
-    expect(values(state(), pipeline.result.component).target).toBe(pipeline.target)
+    expect(values(state(), pipeline.result.component)).toMatchObject({
+      target: pipeline.target,
+      stages: [pipeline.stages[0].component],
+    })
     expect(pipeline.active).toBeUndefined()
   })
 
@@ -412,6 +425,7 @@ describe('adopt gives the inputs of the rule R5', () => {
     expect(values(state(), pipeline.result.component)).toEqual({
       name: 'Result',
       target: ROCK_IMAGE,
+      stages: [pipeline.stages[0].component],
       input: [item(H1)],
       output: [item(H1)],
       runs: [item(H1)],
@@ -437,6 +451,7 @@ describe('adopt gives the inputs of the rule R5', () => {
 
     expect(plan).toMatchObject({ copy: [] })
     expect(view(state(), ROCK).stages).toEqual([])
+    expect(values(state(), view(state(), ROCK).result.component).stages).toEqual([])
     expect(view(state(), ROCK).result.outOfDate).toBe(true)
   })
 
@@ -565,6 +580,8 @@ describe('the actions of the stages: addStage', () => {
     expect(names(state())).toEqual(['File', 'Flip'])
     expect(view(state()).stages[1]).toMatchObject({ outOfDate: true })
     expect(plan).toMatchObject({ made: { component: view(state()).stages[1].component }, copy: [] })
+    expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/add-component', 'store/write-fields'])
+    expect(listOf(state())).toEqual([FILE, view(state()).stages[1].component])
   })
 
   it.each([
@@ -579,24 +596,27 @@ describe('the actions of the stages: addStage', () => {
   })
 
   it('adds a stage to a pipeline with no stage', () => {
-    const { state, apply } = world({ stages: [result()] })
+    const { state, apply } = world({ stages: [result({ stages: [] })] })
 
     apply(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE, position: 0 }, ids()))
 
     expect(names(state())).toEqual(['Flip'])
   })
 
-  it('counts the position in stages, not in components', () => {
-    const { state, apply } = world({ stages: [note, result(), file()] })
+  const gone = `c_${uuid(99)}`
 
-    apply(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE, position: 0 }, ids()))
+  it.each([
+    [0, (added: Id) => [gone, added, FILE]],
+    [1, (added: Id) => [gone, FILE, added]],
+  ])('counts the position %i in stages, and keeps an item that is no stage in the list', (position, expected) => {
+    const { state, apply } = world({ stages: [note, result({ stages: [gone, FILE] }), file()] })
+    const plan = actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE, position }, ids())
 
-    expect(state().workbench.entities[0].components.map((component) => component.type)).toEqual([
-      OTHER_TYPE,
-      PIPELINE_TYPE,
-      FLIP_TYPE,
-      FILE_TYPE,
-    ])
+    apply(plan)
+
+    const added = (plan as Extract<Plan, { ok: true }>).made.component
+    expect(listOf(state())).toEqual(expected(added))
+    expect(componentIds(state())).toEqual([OTHER, RESULT, FILE, added])
   })
 
   it('gives a second stage of a type a different name', () => {
@@ -654,26 +674,51 @@ describe('the actions of the stages: addStage', () => {
     )
   })
 
-  it('refuses a stage type with no field name', () => {
+  it.each([
+    ['name', 'string'],
+    ['runs', 'image-list'],
+  ])('refuses a stage type with no field %s', (label, type) => {
     const { state } = world()
     const broken = {
       ...state(),
       workbench: {
         ...state().workbench,
         definitions: workbenchDefinitions.map((definition) =>
-          definition.id === FLIP_TYPE ? { ...definition, fields: definition.fields.slice(1) } : definition,
+          definition.id === FLIP_TYPE ?
+            { ...definition, fields: definition.fields.filter((candidate) => candidate.label !== label) }
+          : definition,
         ),
       },
     }
 
     expect(actions.addStage(broken, { asset: SHIP, type: FLIP_TYPE }, ids())).toEqual(
-      refusal('The stage type Flip has no field "name" of the type string.'),
+      refusal(`The stage type Flip has no field "${label}" of the type ${type}.`),
     )
+  })
+
+  it('refuses a type whose script has no key stage, and changes no store', () => {
+    const { state, parts } = world()
+    const before = { ...parts }
+    const scripts = {
+      'Flip.script.json': JSON.stringify({ componentType: FLIP_TYPE, props: typeOf(FLIP_TYPE).props }),
+      'Flip.ts': 'export default {}\n',
+    }
+    const unoffered = stageTypesOf(scripts, workbenchDefinitions, false)
+
+    const plan = actions.addStage(
+      { ...state(), stageTypes: [...stageTypes.filter((type) => type.componentType !== FLIP_TYPE), ...unoffered] },
+      { asset: SHIP, type: FLIP_TYPE },
+      ids(),
+    )
+
+    expect(unoffered).toHaveLength(1)
+    expect(plan).toEqual(refusal(`"${FLIP_TYPE}" is not a stage type.`))
+    expect(parts).toEqual(before)
   })
 })
 
 describe('the actions of the stages: removeStage and moveStage', () => {
-  const three = () => world({ stages: [file(), flip(), generate(), result()] })
+  const three = () => world({ stages: [file(), flip(), generate(), result({ stages: [FILE, FLIP, GENERATE] })] })
 
   it.each([FLIP, 'Flip'])('removes the stage %s', (stage) => {
     const { state, apply } = three()
@@ -683,17 +728,29 @@ describe('the actions of the stages: removeStage and moveStage', () => {
     expect(names(state())).toEqual(['File', 'Generate'])
   })
 
+  it('writes the list with no item of the stage, and then removes the component', () => {
+    const { state, apply } = three()
+    const plan = actions.removeStage(state(), { asset: SHIP, stage: 'Flip' }, ids())
+
+    apply(plan)
+
+    expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/write-fields', 'store/remove-component'])
+    expect(listOf(state())).toEqual([FILE, GENERATE])
+    expect(componentIds(state())).toEqual([FILE, GENERATE, RESULT])
+  })
+
   it('removes the only stage', () => {
     const { state, apply } = world()
 
     apply(actions.removeStage(state(), { asset: SHIP, stage: 'File' }, ids()))
 
     expect(names(state())).toEqual([])
+    expect(listOf(state())).toEqual([])
     expect(view(state()).result.component).toBe(RESULT)
   })
 
   it('takes a component ID before a name', () => {
-    const { state, apply } = world({ stages: [file({ name: FLIP }), flip(), result()] })
+    const { state, apply } = world({ stages: [file({ name: FLIP }), flip(), result({ stages: [FILE, FLIP] })] })
 
     apply(actions.removeStage(state(), { asset: SHIP, stage: FLIP }, ids()))
 
@@ -706,10 +763,15 @@ describe('the actions of the stages: removeStage and moveStage', () => {
     [2, ['File', 'Flip', 'Generate']],
   ])('moves a stage to position %i and keeps its values and its flag', (position, expected) => {
     const held = { ...generate({ prompt: 'a ship' }), enabled: false }
-    const { state, apply } = world({ stages: [file(), flip(), held, result()] })
+    const { state, apply } = world({
+      stages: [file(), flip(), held, result({ stages: [FILE, FLIP, GENERATE] })],
+    })
+    const plan = actions.moveStage(state(), { asset: SHIP, stage: 'Generate', position }, ids())
 
-    apply(actions.moveStage(state(), { asset: SHIP, stage: 'Generate', position }, ids()))
+    apply(plan)
 
+    expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/write-fields'])
+    expect(componentIds(state())).toEqual([FILE, FLIP, GENERATE, RESULT])
     expect(names(state())).toEqual(expected)
     expect(state().workbench.entities[0].components.find((component) => component.id === GENERATE)).toEqual(held)
   })
@@ -720,6 +782,23 @@ describe('the actions of the stages: removeStage and moveStage', () => {
     apply(actions.moveStage(state(), { asset: SHIP, stage: 'File', position: 2 }, ids()))
 
     expect(names(state())).toEqual(['Flip', 'Generate', 'File'])
+  })
+
+  it('keeps an item that is no stage in the list', () => {
+    const gone = `c_${uuid(99)}`
+    const { state, apply } = world({ stages: [file(), flip(), result({ stages: [FILE, gone, FLIP] })] })
+
+    apply(actions.moveStage(state(), { asset: SHIP, stage: 'Flip', position: 0 }, ids()))
+
+    expect(listOf(state())).toEqual([FLIP, FILE, gone])
+  })
+
+  it('refuses the position 9 of a pipeline of two stages', () => {
+    const { state } = world({ stages: [file(), flip(), result({ stages: [FILE, FLIP] })] })
+
+    expect(actions.moveStage(state(), { asset: SHIP, stage: 'Flip', position: 9 }, ids())).toEqual(
+      refusal('The position is not from 0 to 1.'),
+    )
   })
 
   it.each([3, 9, -1, 1.5])('refuses a move to position %s', (position) => {
@@ -748,7 +827,7 @@ describe('the actions of the stages: removeStage and moveStage', () => {
 })
 
 describe('the actions of the stages: setStage', () => {
-  const pipeline = () => world({ stages: [file(), flip({ axis: 'x' }), result()] })
+  const pipeline = () => world({ stages: [file(), flip({ axis: 'x' }), result({ stages: [FILE, FLIP] })] })
 
   it('sets the name and the settings in one input, and the flag in one more', () => {
     const { state, apply } = pipeline()
@@ -776,7 +855,7 @@ describe('the actions of the stages: setStage', () => {
   })
 
   it('writes the values before it turns a stage on', () => {
-    const { state } = world({ stages: [file(), { ...flip(), enabled: false }, result()] })
+    const { state } = world({ stages: [file(), { ...flip(), enabled: false }, result({ stages: [FILE, FLIP] })] })
 
     const plan = actions.setStage(
       state(),
@@ -812,7 +891,7 @@ describe('the actions of the stages: setStage', () => {
   })
 
   it('copies each picture of an image-list setting', () => {
-    const { state } = world({ stages: [file(), generate(), result()] })
+    const { state } = world({ stages: [file(), generate(), result({ stages: [FILE, GENERATE] })] })
     const references = [item(H1), item(H2, 1, 2)]
 
     expect(
@@ -825,13 +904,38 @@ describe('the actions of the stages: setStage', () => {
     ['an item with no picture', ['text']],
     ['an item that is null', [null]],
   ])('copies nothing for an image-list setting with the value %s', (_, references) => {
-    const { state } = world({ stages: [file(), generate(), result()] })
+    const { state } = world({ stages: [file(), generate(), result({ stages: [FILE, GENERATE] })] })
     const settings = { references: references as FieldValue | null }
 
     expect(actions.setStage(state(), { asset: SHIP, stage: 'Generate', settings }, ids())).toMatchObject({
       ok: true,
       copy: [],
     })
+  })
+
+  it.each(['', '   '])('refuses the name "%s", and the stage keeps its name', (name) => {
+    const { state } = pipeline()
+
+    expect(actions.setStage(state(), { asset: SHIP, stage: 'Flip', name }, ids())).toEqual(
+      refusal('The name of a stage is empty.'),
+    )
+    expect(names(state())).toEqual(['File', 'Flip'])
+  })
+
+  it('refuses an empty name before the name of a different stage', () => {
+    const { state } = world({ stages: [file({ name: '' }), flip(), result({ stages: [FILE, FLIP] })] })
+
+    expect(actions.setStage(state(), { asset: SHIP, stage: FLIP, name: '' }, ids())).toEqual(
+      refusal('The name of a stage is empty.'),
+    )
+  })
+
+  it('takes a name with spaces at its ends with no change', () => {
+    const { state, apply } = pipeline()
+
+    apply(actions.setStage(state(), { asset: SHIP, stage: 'Flip', name: ' Flip ' }, ids()))
+
+    expect(names(state())).toEqual(['File', ' Flip '])
   })
 
   it('keeps the name of the stage for its own name', () => {
@@ -920,7 +1024,12 @@ describe('the actions that run a stage and select its output', () => {
 
   const four = [1, 2, 3, 4].map((number) => item(hash(String(number)), 1, number))
   const generated = () =>
-    world({ stages: [generate({ runs: four, output: four, made: 'fnv1a64-old' }), result({ input: four })] })
+    world({
+      stages: [
+        generate({ runs: four, output: four, made: 'fnv1a64-old' }),
+        result({ stages: [GENERATE], input: four }),
+      ],
+    })
 
   it('writes the named pictures into output in the order of runs', () => {
     const { state, apply } = generated()
@@ -952,7 +1061,8 @@ describe('the actions that run a stage and select its output', () => {
 describe('keepOutput writes the source hash with no run', () => {
   const two = [item(H1), item(H2, 1, 2)]
   const paid = () => made(generate({ prompt: 'a ship', output: two, runs: two }))
-  const pipelineOfPaid = (stage = paid()) => world({ stages: [stage, made(result({ input: two }))] })
+  const pipelineOfPaid = (stage = paid()) =>
+    world({ stages: [stage, made(result({ stages: [GENERATE], input: two }))] })
   const keep = (state: PipelineState) => actions.keepOutput(state, { asset: SHIP, stage: 'Generate' })
   const recoded = (state: PipelineState): PipelineState => ({
     ...state,
@@ -991,35 +1101,18 @@ describe('keepOutput writes the source hash with no run', () => {
   })
 
   it('refuses a stage with no output', () => {
-    const { state } = world({ stages: [generate(), result()] })
+    const { state } = world({ stages: [generate(), result({ stages: [GENERATE] })] })
 
     expect(keep(state())).toEqual(refusal('The stage Generate has no output.'))
   })
 
   it('refuses a stage whose task works', () => {
     const { state } = world({
-      stages: [withValues(paid(), { prompt: 'a rock' }), result()],
+      stages: [withValues(paid(), { prompt: 'a rock' }), result({ stages: [GENERATE] })],
       tasks: { [GENERATE]: { status: 'working' } },
     })
 
     expect(keep(state())).toEqual(refusal('The stage Generate works.'))
-  })
-
-  it('refuses a stage type with no field made', () => {
-    const { state } = pipelineOfPaid()
-    const broken = {
-      ...state(),
-      workbench: {
-        ...state().workbench,
-        definitions: workbenchDefinitions.map((definition) =>
-          definition.id === GENERATE_TYPE ?
-            { ...definition, fields: definition.fields.filter((candidate) => candidate.label !== 'made') }
-          : definition,
-        ),
-      },
-    }
-
-    expect(keep(broken)).toEqual(refusal('The stage type Generate has no field "made" of the type string.'))
   })
 })
 
@@ -1048,18 +1141,12 @@ describe('a stage type that is not complete', () => {
       ),
     },
   })
-  const pipeline = () => world({ stages: [file(), flip(), result()] }).state()
+  const pipeline = () => world({ stages: [file(), flip(), result({ stages: [FILE, FLIP] })] }).state()
 
-  it('refuses a new name with no field name', () => {
-    expect(actions.setStage(without(pipeline(), 'name'), { asset: SHIP, stage: FLIP, name: 'Turn' }, ids())).toEqual(
-      refusal('The stage type Flip has no field "name" of the type string.'),
+  it.each(['name', 'output', 'runs', 'made'])('has no stage of a type with no field %s', (label) => {
+    expect(actions.keepOutput(without(pipeline(), label), { asset: SHIP, stage: FLIP })).toEqual(
+      refusal(`The pipeline has no stage "${FLIP}".`),
     )
-  })
-
-  it.each(['output', 'runs'])('refuses a selected output with no field %s', (label) => {
-    expect(
-      actions.selectOutput(without(pipeline(), label), { asset: SHIP, stage: 'Flip', pictures: [] }, ids()),
-    ).toEqual(refusal(`The stage type Flip has no field "${label}" of the type image-list.`))
   })
 
   it('refuses to adopt a picture when the stage type File is not loaded', () => {

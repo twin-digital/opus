@@ -2,7 +2,9 @@
 
 The image pipeline of Wishem. The root entry uses no Node.js API. The package is private.
 
-A pipeline is an entity of the workbench model that has exactly one enabled component of the type `Pipeline`, the pipeline component. Each other component of the entity with a stage type is a stage, in the order of the components. The pipeline component is not a stage: it gives the result, and it holds the size. The pipeline belongs to the product asset that has the component that the field `target` of the pipeline component names.
+A pipeline is an entity of the workbench model that has exactly one enabled component of the type `Pipeline`, the pipeline component. The field `stages` of the pipeline component holds the IDs of the stage components, and the order of that list is the order of the stages. A stage component can be on a different entity of the workbench model. The pipeline component is not a stage: it gives the result, and it holds the size. The pipeline belongs to the product asset that has the component that the field `target` of the pipeline component names.
+
+An item of the list is a stage when its component is a component of the workbench with a script and with the standard fields. The key `stage` of the sidecar does not decide this.
 
 ## Exports
 
@@ -14,17 +16,19 @@ A pipeline is an entity of the workbench model that has exactly one enabled comp
 | `readStageFiles()` (`./node`) | The text of each code file of that folder, for `stageTypesOf`.                              |
 | `imageType(product)`          | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`. |
 | `componentMark(c, type)`      | The source hash of a stage component of the stage type.                                     |
-| `stageTypesOf(files, d, b)`   | The stage types of the file texts of a scripts folder, with the definitions `d`.            |
+| `stageTypesOf(files, d, b)`   | The type of each script of the file texts of a scripts folder, with the definitions `d`.    |
 | `readPipeline(state, asset)`  | The `PipelineView` of an image asset, or no value.                                          |
 | `readPipelines(state)`        | The pipeline of each image asset that has one, in the order of the assets.                  |
 | `attachPipelines(options)`    | The reconciler of the pipelines of a hub.                                                   |
 | `actions`                     | The actions of the pipeline. Each action gives a `Plan` and sends no input.                 |
 | `runPlan(plan, host)`         | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.           |
 
+`offered` of a `StageType` is `true` when the sidecar has the key `stage`. `addStage` and each list of stage types offer only these types.
+
 The types are `StageType`, `PipelineState`, `PipelineView`, `RunView`, `StageView`, `AttachPipelinesOptions`, `HubReader`, `InputPort`, `Actions`, `NewId`, `Plan`, `Input`, `InputOutcome`, and `PipelineHost`.
 
 ```ts
-const view = readPipeline({ product, workbench, tasks, digest, stageTypes }, asset)
+const view = readPipeline({ product, workbench, tasks, digest, files, stageTypes }, asset)
 view?.stages.map((stage) => `${stage.name}: ${stage.outOfDate ? 'out of date' : 'current'}`)
 ```
 
@@ -45,13 +49,23 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 ## The view of a pipeline
 
 - A stage, or the pipeline component, is out of date when its field `made` is not its source hash. `codeChanged` is `true` when only the code part differs.
-- `stages` holds the stages. `result` holds the values of a run of the pipeline component.
+- `stages` holds the stages in the order of the list. `result` holds the values of a run of the pipeline component.
 - `size`, `blank`, and `pick` are values of the pipeline component.
 - `cost` is `true` when the script of the type has a secret. `price` is the key `cost` of the sidecar.
 - `settled` is `true` when no stage and no pipeline component has a working task, each `input` follows the feed rule, and each enabled stage and pipeline component that is out of date and does not cost money has a failed or interrupted task whose props give its source hash and whose `digest` is `digest` of the part `update`.
 - A picture of `output` and of `runs` has the label `<name of the stage> <run>.<number>`. The name of a pipeline component is `Result`. A picture of `input` has the name of the enabled stage before.
-- `problems` names each standard field that a stage type, or the type `Pipeline`, of the pipeline does not have.
+- `problems` names each standard field that the type `Pipeline` does not have, and each item of the list that is not a stage. An item whose component is gone has no problem.
 - There is no view when the stage type `Pipeline` is not loaded.
+
+| Problem of an item of the list                                     | When                                                              |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `The stage list names a component of the product.`                 | The ID is of a component of the product.                          |
+| `The stage list names a pipeline.`                                 | The component is of the type `Pipeline`.                          |
+| `The stage <name> is a stage of the pipeline of <file> too.`       | A pipeline before this one, in the order of the entities, has it. |
+| `The stage type <label> has no field "<name>" of the type <type>.` | The type does not have a standard field.                          |
+| `The stage type <label> has no script.`                            | The type has no script.                                           |
+
+`<file>` is the first path of the asset of the earlier pipeline, or the asset ID when the asset has no path. A pipeline whose asset is gone has no stage of its own for this rule.
 
 ## The reconciler
 
@@ -68,11 +82,13 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 A `Plan` holds the hashes that the workbench byte storage needs from the product (`copy`), the inputs in order (`inputs`), and the new IDs by their kind (`made`). A plan that is not possible holds a `problem`. The caller gives the new IDs through `newId`.
 
 ```ts
-const plan = actions.addStage({ product, workbench, tasks, digest, stageTypes }, { asset, type }, newId)
+const plan = actions.addStage({ product, workbench, tasks, digest, files, stageTypes }, { asset, type }, newId)
 const sent = await runPlan(plan, { submit, copyBytes })
 ```
 
 `runPlan` sends no input when a copy fails. It stops at the first input that the hub refuses, and its problem then gives the number of applied inputs.
+
+`addStage`, `removeStage`, and `moveStage` write the field `stages`. An item that is not a stage stays in the list.
 
 `setResult` writes `width`, `height`, `blank`, and `pick` of the pipeline component. A value `null` clears a field. `runStage` and `stopStage` with no `stage` act on the pipeline component. `keepOutput` writes the source hash of a stage into `made`, with no run.
 
@@ -89,8 +105,9 @@ const sent = await runPlan(plan, { submit, copyBytes })
 | `"<type>" is not a stage type.`                                                             | The type is not a stage type.                                              |
 | `Pipeline is not a stage type.`                                                             | `addStage` gets the type `Pipeline`.                                       |
 | `The position is not from 0 to <number>.`                                                   | `addStage` or `moveStage` gets a position that is not permitted.           |
-| `The stage type <label> has no field "<name>" of the type <type>.`                          | The action needs a standard field that the type does not have.             |
+| `The stage type <label> has no field "<name>" of the type <type>.`                          | `addStage` gets a type that does not have a standard field.                |
 | `The stage type <label> has no setting "<name>".`                                           | `setStage` gets a name that is not a setting.                              |
+| `The name of a stage is empty.`                                                             | `setStage` gets a name that is empty or has only white space.              |
 | `The pipeline has a stage with the name "<name>".`                                          | `setStage` gets the name of a different stage.                             |
 | `The name Result is the name of the result of the pipeline.`                                | `setStage` gets the name `Result`.                                         |
 | `The stage <name> works.`                                                                   | `runStage` or `keepOutput` gets a component whose task works.              |

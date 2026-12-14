@@ -8,6 +8,7 @@ import {
   PIPELINE_TYPE,
   readPipeline,
   readPipelines,
+  stageTypesOf,
   type PipelineState,
   type StageType,
 } from './index.js'
@@ -94,6 +95,10 @@ describe('imageType', () => {
 
 const result = (values: Record<string, FieldValue> = {}) =>
   stageComponent(PIPELINE_TYPE, 'c_result', { name: 'Result', target: 'c_ship', ...values })
+/**
+ * The pipeline component whose list names the components.
+ */
+const listing = (stages: readonly string[], values: Record<string, FieldValue> = {}) => result({ stages, ...values })
 const file = (values: Record<string, FieldValue> = {}) =>
   stageComponent(FILE_TYPE, 'c_file', { name: 'File', file: 'h1', ...values })
 const flip = (values: Record<string, FieldValue> = {}) =>
@@ -119,12 +124,32 @@ const stageOf = (state: PipelineState, component: string) =>
   >
 
 describe('a pipeline is an entity of the workbench model', () => {
-  it('gives the stages of the pipeline of an asset in the order of the components', () => {
-    const view = read(shipOf([file(), result(), flip()]))
+  it('gives the stages of the pipeline of an asset in the order of the list, not of the components', () => {
+    const view = read(shipOf([flip(), listing(['c_file', 'c_flip']), file()]))
 
     expect(view).toMatchObject({ asset: 'ship', target: 'c_ship', entity: 'e_1', active: 'h1', problems: [] })
     expect(view.stages.map((shown) => shown.typeLabel)).toEqual(['File', 'Flip'])
     expect(view.result.component).toBe('c_result')
+  })
+
+  it('gives a changed order with no component moved', () => {
+    const state = shipOf([file(), flip(), listing(['c_flip', 'c_file'])])
+
+    expect(read(state).stages.map((shown) => shown.typeLabel)).toEqual(['Flip', 'File'])
+    expect(state.workbench.entities[0].components.map((component) => component.id)).toEqual([
+      'c_file',
+      'c_flip',
+      'c_result',
+    ])
+  })
+
+  it('takes a stage that is on a different entity', () => {
+    const state = stateOf(
+      [imageAsset('ship')],
+      [pipelineEntity('e_1', listing(['c_flip'])), pipelineEntity('e_2', flip())],
+    )
+
+    expect(read(state).stages.map((shown) => shown.component)).toEqual(['c_flip'])
   })
 
   it('does not list a pipeline whose asset is gone', () => {
@@ -152,21 +177,18 @@ describe('a pipeline is an entity of the workbench model', () => {
     expect(readPipeline(shipOf(components), 'ship')).toBeUndefined()
   })
 
-  it('has no stage for a disabled second pipeline component', () => {
-    const view = read(shipOf([result(), { ...result(), id: 'c_other', enabled: false }]))
-
-    expect(view.stages).toEqual([])
-    expect(view.result.component).toBe('c_result')
+  it('has no stage for a component that the list does not name', () => {
+    expect(read(shipOf([flip(), file(), listing(['c_file'])])).stages.map((shown) => shown.component)).toEqual([
+      'c_file',
+    ])
   })
 
-  it('has no stage for a component whose type is not a stage type', () => {
-    const other = { id: 'c_other', type: 'ct_other', enabled: true, fields: {} }
-
-    expect(read(shipOf([other, file(), result()])).stages.map((shown) => shown.component)).toEqual(['c_file'])
+  it('has no stage with no list', () => {
+    expect(read(shipOf([file(), result()])).stages).toEqual([])
   })
 
   it('is not there when the type Pipeline is not loaded', () => {
-    const state = shipOf([file(), result()])
+    const state = shipOf([file(), listing(['c_file'])])
 
     expect(
       readPipeline(
@@ -177,12 +199,119 @@ describe('a pipeline is an entity of the workbench model', () => {
   })
 })
 
+describe('the list skips an item that is gone or disabled', () => {
+  const pictures = [item('h1')]
+  const source = () => made(file({ output: pictures }))
+  const last = () => made(generate({ input: pictures }))
+
+  it('skips a removed component with no problem, and the stage before feeds the stage after', () => {
+    const view = read(shipOf([last(), source(), made(listing(['c_file', 'c_flip', 'c_generate'], { input: [] }))]))
+
+    expect(view.stages.map((shown) => shown.component)).toEqual(['c_file', 'c_generate'])
+    expect(view.problems).toEqual([])
+    expect(view.settled).toBe(true)
+  })
+
+  it('gives a disabled stage with enabled false, and the stage before feeds the stage after', () => {
+    const off = { ...flip(), enabled: false }
+    const view = read(shipOf([last(), off, source(), made(listing(['c_file', 'c_flip', 'c_generate'], { input: [] }))]))
+
+    expect(view.stages.map((shown) => [shown.component, shown.enabled])).toEqual([
+      ['c_file', true],
+      ['c_flip', false],
+      ['c_generate', true],
+    ])
+    expect(view.settled).toBe(true)
+  })
+})
+
+describe('the list accepts only a stage component', () => {
+  const refused = (state: PipelineState) => {
+    const view = read(state)
+    return [view.stages.map((shown) => shown.component), view.problems]
+  }
+
+  it('skips a component of the product', () => {
+    expect(refused(shipOf([file(), listing(['c_ship', 'c_file'])]))).toEqual([
+      ['c_file'],
+      ['The stage list names a component of the product.'],
+    ])
+  })
+
+  it('skips a component of an entity of the product', () => {
+    const state = shipOf([listing(['c_loose'])])
+    const loose = { id: 'c_loose', type: SOUND_TYPE, enabled: true, fields: {} }
+
+    expect(
+      refused({
+        ...state,
+        product: { ...state.product, entities: [{ id: 'e_p', enabled: true, components: [loose] }] },
+      }),
+    ).toEqual([[], ['The stage list names a component of the product.']])
+  })
+
+  it.each([
+    ['the pipeline itself', [], 'c_result'],
+    ['a different pipeline component', [{ ...result(), id: 'c_other', enabled: false }], 'c_other'],
+  ])('skips %s', (_, extra, id) => {
+    expect(refused(shipOf([...extra, listing([id])]))).toEqual([[], ['The stage list names a pipeline.']])
+  })
+
+  const two = (files: PipelineState['files'], order = ['e_hero', 'e_ship']) => {
+    const shared = flip()
+    const entities = {
+      e_hero: pipelineEntity('e_hero', shared, { ...listing(['c_flip'], { target: 'c_hero' }), id: 'c_hero_result' }),
+      e_ship: pipelineEntity('e_ship', listing(['c_flip'])),
+    }
+    return stateOf(
+      [imageAsset('hero'), imageAsset('ship')],
+      order.map((id) => entities[id as keyof typeof entities]),
+      {},
+      files,
+    )
+  }
+  const stagesOf = (state: PipelineState, asset: string) =>
+    readPipeline(state, asset)?.stages.map((shown) => shown.component)
+
+  it('gives a stage of two pipelines to the earlier one, with the path of its asset in the problem', () => {
+    const state = two({ hero: ['assets/hero.png'], ship: ['assets/ship.png'] })
+
+    expect(stagesOf(state, 'hero')).toEqual(['c_flip'])
+    expect(refused(state)).toEqual([[], ['The stage Flip is a stage of the pipeline of assets/hero.png too.']])
+  })
+
+  it('takes the order of the entities, not of the assets', () => {
+    const state = two({ hero: ['assets/hero.png'], ship: ['assets/ship.png'] }, ['e_ship', 'e_hero'])
+
+    expect(stagesOf(state, 'ship')).toEqual(['c_flip'])
+    expect(readPipeline(state, 'hero')?.problems).toEqual([
+      'The stage Flip is a stage of the pipeline of assets/ship.png too.',
+    ])
+  })
+
+  it('gives the asset ID for an asset with no path', () => {
+    expect(refused(two({}))).toEqual([[], ['The stage Flip is a stage of the pipeline of hero too.']])
+  })
+
+  it('does not give a stage to a pipeline whose asset is gone', () => {
+    const state = stateOf(
+      [imageAsset('ship')],
+      [
+        pipelineEntity('e_gone', flip(), { ...listing(['c_flip'], { target: 'c_gone' }), id: 'c_gone_result' }),
+        pipelineEntity('e_1', listing(['c_flip'])),
+      ],
+    )
+
+    expect(refused(state)).toEqual([['c_flip'], []])
+  })
+})
+
 describe('the view of the pipeline component', () => {
   it('gives the values of a run', () => {
     const state = shipOf(
       [
         file({ output: [item('h1')] }),
-        result({
+        listing(['c_file'], {
           input: [item('h1')],
           output: [item('h2', 2, 1)],
           runs: [item('h2', 2, 1)],
@@ -262,16 +391,17 @@ describe('each stage type has the standard fields', () => {
     },
   })
 
-  it('gives the problem of a missing field one time', () => {
-    const state = shipOf([flip(), { ...flip(), id: 'c_flip2' }, result()])
+  it('skips a stage of a type with a missing field, and gives the problem one time', () => {
+    const state = shipOf([flip(), { ...flip(), id: 'c_flip2' }, listing(['c_flip', 'c_flip2'])])
 
+    expect(read(without(state, 'runs')).stages).toEqual([])
     expect(read(without(state, 'runs')).problems).toEqual([
       'The stage type Flip has no field "runs" of the type image-list.',
     ])
   })
 
   it('gives the problem of a field of a different type', () => {
-    expect(read(without(shipOf([flip(), result()]), 'spent', 'other')).problems).toEqual([
+    expect(read(without(shipOf([flip(), listing(['c_flip'])]), 'spent', 'other')).problems).toEqual([
       'The stage type Flip has no field "spent" of the type number.',
     ])
   })
@@ -289,8 +419,42 @@ describe('each stage type has the standard fields', () => {
     ])
   })
 
+  const bare = (state: PipelineState, componentType = FLIP_TYPE): PipelineState => ({
+    ...state,
+    stageTypes: state.stageTypes.filter((type) => type.componentType !== componentType),
+  })
+
+  it('gives a component as a stage for a type whose script has no key stage', () => {
+    const { props } = stageTypeOf(FLIP_TYPE)
+    const files = {
+      'Flip.script.json': JSON.stringify({ componentType: FLIP_TYPE, props }),
+      'Flip.ts': 'export default {}\n',
+    }
+    const [type] = stageTypesOf(files, workbenchDefinitions, false)
+    const state = bare(shipOf([flip({ axis: 'x' }), listing(['c_flip'])]))
+
+    const view = read({ ...state, stageTypes: [...state.stageTypes, type] })
+
+    expect(view.stages.map((shown) => [shown.component, shown.cost])).toEqual([['c_flip', false]])
+    expect(view.stages[0].settings.map((setting) => setting.name)).toEqual(['axis'])
+    expect(view.problems).toEqual([])
+  })
+
+  it('skips a component whose type has no script', () => {
+    const view = read(bare(shipOf([flip(), listing(['c_flip'])])))
+
+    expect(view.stages).toEqual([])
+    expect(view.problems).toEqual(['The stage type Flip has no script.'])
+  })
+
+  it('gives one problem for an item with a missing field and no script', () => {
+    expect(read(bare(without(shipOf([flip(), listing(['c_flip'])]), 'runs'))).problems).toEqual([
+      'The stage type Flip has no field "runs" of the type image-list.',
+    ])
+  })
+
   it('gives each other field that state does not name as a setting', () => {
-    const state = retyped(shipOf([flip({ axis: 'x' }), result()]), FLIP_TYPE, { stage: { state: [] } })
+    const state = retyped(shipOf([flip({ axis: 'x' }), listing(['c_flip'])]), FLIP_TYPE, { stage: { state: [] } })
 
     expect(stageOf(state, 'c_flip').settings).toEqual([
       { field: stageTypeOf(FLIP_TYPE).props.axis, name: 'axis', type: 'string', value: 'x' },
@@ -304,7 +468,7 @@ describe('the view of a stage', () => {
     const state = shipOf([
       { ...generate({ problem: 'One picture is not there.', spent: 0.25 }), enabled: false },
       file(),
-      result(),
+      listing(['c_generate', 'c_file']),
     ])
 
     expect(stageOf(state, 'c_generate')).toMatchObject({
@@ -334,13 +498,16 @@ describe('the view of a stage', () => {
     ['a price and no secret', false, 0.02],
     ['a secret and the price 0', true, 0],
   ])('gives cost from the secret and price from the sidecar, with %s', (_, cost, price) => {
-    const state = retyped(shipOf([generate(), result()]), GENERATE_TYPE, { cost, stage: { cost: price } })
+    const state = retyped(shipOf([generate(), listing(['c_generate'])]), GENERATE_TYPE, {
+      cost,
+      stage: { cost: price },
+    })
 
     expect(stageOf(state, 'c_generate')).toMatchObject({ cost, price })
   })
 
   it('gives the status, the progress, and the error of the task', () => {
-    const state = shipOf([flip(), result()], {
+    const state = shipOf([flip(), listing(['c_flip'])], {
       c_flip: { status: 'working', progress: 'half' },
       c_result: { status: 'failed', error: 'No.' },
     })
@@ -377,7 +544,7 @@ describe('a picture has a label', () => {
     const before = generate({ run: 2 })
 
     const shown = stageOf(
-      shipOf([await ran(before, [{ image: Uint8Array.of(7) }, { image: Uint8Array.of(8) }]), result()]),
+      shipOf([await ran(before, [{ image: Uint8Array.of(7) }, { image: Uint8Array.of(8) }]), listing(['c_generate'])]),
       'c_generate',
     )
 
@@ -391,7 +558,7 @@ describe('a picture has a label', () => {
   it('keeps the label of a picture that a later run makes again', async () => {
     const before = flip({ run: 1, runs: [item('h7', 1, 1)] })
 
-    const shown = stageOf(shipOf([await ran(before, [{ image: Uint8Array.of(7) }]), result()]), 'c_flip')
+    const shown = stageOf(shipOf([await ran(before, [{ image: Uint8Array.of(7) }]), listing(['c_flip'])]), 'c_flip')
 
     expect(labels(shown.runs)).toEqual([['Flip 1.1', 'h7']])
     expect(shown.output).toEqual(shown.runs)
@@ -402,7 +569,7 @@ describe('a picture has a label', () => {
       file(),
       flip({ name: 'Flip 2' }),
       { ...generate(), enabled: false },
-      result({ input: [item('h7', 3, 2)] }),
+      listing(['c_file', 'c_flip', 'c_generate'], { input: [item('h7', 3, 2)] }),
     ])
 
     expect(labels(read(state).result.input)).toEqual([['Flip 2 3.2', 'h7']])
@@ -410,7 +577,7 @@ describe('a picture has a label', () => {
   })
 
   it('gives no label to a picture with no run and number', () => {
-    const state = shipOf([file({ output: [{ image: 'h7', notes: {} }] }), result()])
+    const state = shipOf([file({ output: [{ image: 'h7', notes: {} }] }), listing(['c_file'])])
 
     expect(stageOf(state, 'c_file').output).toEqual([{ image: 'h7', notes: {} }])
   })
@@ -443,14 +610,19 @@ describe('the mark of a stage tells if it is out of date', () => {
 
   it('is out of date after a changed setting, and not after the old value', () => {
     const current = made(flip({ axis: 'x' }))
+    const last = made(listing(['c_flip']))
 
-    expect(outOfDate([current, made(result())])).toEqual([false, false])
-    expect(outOfDate([withValues(current, { axis: 'y' }), made(result())])).toEqual([true, false])
-    expect(outOfDate([withValues(current, { axis: 'x' }), made(result())])).toEqual([false, false])
+    expect(outOfDate([current, last])).toEqual([false, false])
+    expect(outOfDate([withValues(current, { axis: 'y' }), last])).toEqual([true, false])
+    expect(outOfDate([withValues(current, { axis: 'x' }), last])).toEqual([false, false])
   })
 
   it('is out of date with no run', () => {
     expect(outOfDate([result()])).toEqual([true])
+  })
+
+  it('is out of date for a pipeline component after a change of the list', () => {
+    expect(outOfDate([withValues(made(listing(['c_flip'])), { stages: [] })])).toEqual([true])
   })
 
   it('does not change for a field of state', () => {
@@ -478,7 +650,7 @@ describe('codeChanged tells that only the code part of the source hash differs',
   })
 
   const view = (component: Component, code?: string) => {
-    const state = shipOf([component, made(result())])
+    const state = shipOf([component, made(listing(['c_flip']))])
     const shown = stageOf(code === undefined ? state : retyped(state, FLIP_TYPE, { code }), 'c_flip')
     return [shown.outOfDate, shown.codeChanged]
   }
@@ -506,9 +678,9 @@ describe('codeChanged tells that only the code part of the source hash differs',
 })
 
 describe('a pipeline is settled when no stage waits for a run', () => {
-  const current = () => {
+  const current = (stages: readonly string[] = ['c_file']) => {
     const source = made(file({ output: [item('h1')] }))
-    return [source, made(result({ input: [item('h1')] }))] as const
+    return [source, made(listing(stages, { input: [item('h1')] }))] as const
   }
   const settled = (components: readonly Component[], tasks?: unknown) => read(shipOf([...components], tasks)).settled
   // A task entry holds a JSON copy: its props have no key for an unset value.
@@ -534,7 +706,7 @@ describe('a pipeline is settled when no stage waits for a run', () => {
   })
 
   it('is not settled while the task of a disabled stage works', () => {
-    const [source, last] = current()
+    const [source, last] = current(['c_file', 'c_flip'])
 
     expect(settled([source, { ...flip(), enabled: false }, last], { c_flip: { status: 'working' } })).toBe(false)
   })
@@ -542,13 +714,13 @@ describe('a pipeline is settled when no stage waits for a run', () => {
   it('is not settled when an input does not agree with the output before', () => {
     const [source] = current()
 
-    expect(settled([source, made(result({ input: [item('h2')] }))])).toBe(false)
-    expect(settled([made(file({ input: [item('h2')] })), made(result())])).toBe(false)
+    expect(settled([source, made(listing(['c_file'], { input: [item('h2')] }))])).toBe(false)
+    expect(settled([made(file({ input: [item('h2')] })), made(listing(['c_file']))])).toBe(false)
     expect(settled([made(result({ input: [item('h2')] }))])).toBe(false)
   })
 
   it('takes the input from the enabled stage before', () => {
-    const [source, last] = current()
+    const [source, last] = current(['c_file', 'c_flip'])
 
     expect(settled([source, { ...flip({ input: [item('h3')] }), enabled: false }, last])).toBe(true)
   })
@@ -592,23 +764,26 @@ describe('a pipeline is settled when no stage waits for a run', () => {
   })
 
   it('is settled when the failed task props have no key for an unset setting', () => {
-    const [source, last] = current()
+    const [source, last] = current(['c_file', 'c_flip'])
     const unset = flip({ input: [item('h1')], output: [item('h1')] })
 
     expect(settled([source, unset, last], { c_flip: entryOf(unset) })).toBe(true)
   })
 
   it('is settled when only a stage with a secret is out of date', () => {
-    expect(settled([generate(), made(result())])).toBe(true)
+    expect(settled([generate(), made(listing(['c_generate']))])).toBe(true)
   })
 
   it('is not settled when a stage with a price and no secret is out of date', () => {
-    const state = retyped(shipOf([generate(), made(result())]), GENERATE_TYPE, { cost: false, stage: { cost: 2 } })
+    const state = retyped(shipOf([generate(), made(listing(['c_generate']))]), GENERATE_TYPE, {
+      cost: false,
+      stage: { cost: 2 },
+    })
 
     expect(read(state).settled).toBe(false)
   })
 
   it('is settled when only a disabled stage is out of date', () => {
-    expect(settled([{ ...flip(), enabled: false }, made(result())])).toBe(true)
+    expect(settled([{ ...flip(), enabled: false }, made(listing(['c_flip']))])).toBe(true)
   })
 })

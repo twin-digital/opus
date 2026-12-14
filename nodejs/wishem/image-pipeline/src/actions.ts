@@ -4,7 +4,6 @@ import {
   storeInputs,
   TASKS_STOP,
   type Component,
-  type Entity,
   type FieldType,
   type FieldValue,
   type FieldWrite,
@@ -16,7 +15,16 @@ import { SEND_INPUT, type EventValues } from '@thrashplay/wishem-scripts'
 import { IMAGE_REQUIRES, imageType } from './definitions.js'
 import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
 import { componentMark } from './mark.js'
-import { itemsOf, pipelineOf, readPipeline, type PipelineState, type PipelineView, type StageView } from './read.js'
+import {
+  componentsOf,
+  itemsOf,
+  listOf,
+  pipelineOf,
+  readPipeline,
+  type PipelineState,
+  type PipelineView,
+  type StageView,
+} from './read.js'
 import type { Plan } from './run-plan.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
@@ -119,26 +127,48 @@ export const standardField = (
     : { problem: `The stage type ${label} has no field "${name}" of the type ${field.type}.` }
 }
 
+/**
+ * The ID of a standard field of the type of a stage. A stage has each of them.
+ */
+const stageFieldId = (state: PipelineState, { type, typeLabel }: StageView, name: StandardName): Id =>
+  (standardField(state, type, typeLabel, name) as { id: Id }).id
+
 interface Found {
-  readonly entity: Entity
   readonly view: PipelineView
   readonly stages: readonly StageView[]
+  /**
+   * The field `stages` of the pipeline component, also with the items that are not stages.
+   */
+  readonly list: readonly Id[]
 }
+
+const componentOf = (state: PipelineState, id: Id): Component => componentsOf(state.workbench).get(id) as Component
 
 const pipeline = (state: PipelineState, asset: Id): Found | undefined => {
   const view = readPipeline(state, asset)
   if (view === undefined) {
     return undefined
   }
-  return {
-    entity: state.workbench.entities.find(({ id }) => id === view.entity) as Entity,
-    view,
-    stages: view.stages,
-  }
+  return { view, stages: view.stages, list: listOf(componentOf(state, view.result.component)) }
 }
 
-const componentOf = (entity: Entity, id: Id): Component =>
-  entity.components.find((candidate) => candidate.id === id) as Component
+const writeList = ({ view }: Found, list: readonly Id[]) =>
+  storeInputs().writeFields({
+    writes: [
+      {
+        type: 'set-field',
+        payload: { component: view.result.component, field: PIPELINE_FIELDS.stages, value: list },
+      },
+    ],
+  })
+
+/**
+ * The list with the ID before the stage at the position of `stages`, or at the end.
+ */
+const listedAt = (list: readonly Id[], stages: readonly StageView[], position: number, id: Id): readonly Id[] => {
+  const index = position === stages.length ? list.length : list.indexOf(stages[position].component)
+  return [...list.slice(0, index), id, ...list.slice(index)]
+}
 
 /**
  * Runs `plan` with the stage that `stage` names by its component ID, or else by its name.
@@ -146,7 +176,7 @@ const componentOf = (entity: Entity, id: Id): Component =>
 const atStage = (
   state: PipelineState,
   { asset, stage }: { asset: Id; stage: string },
-  plan: (found: { entity: Entity; stages: readonly StageView[]; view: StageView; component: Component }) => Plan,
+  plan: (found: { found: Found; view: StageView; component: Component }) => Plan,
 ): Plan => {
   const found = pipeline(state, asset)
   if (found === undefined) {
@@ -158,7 +188,7 @@ const atStage = (
   if (view === undefined) {
     return refuse(`The pipeline has no stage "${stage}".`)
   }
-  return plan({ ...found, view, component: componentOf(found.entity, view.component) })
+  return plan({ found, view, component: componentOf(state, view.component) })
 }
 
 /**
@@ -190,9 +220,6 @@ const hashesOf = (type: FieldType, value: FieldValue | null): string[] => {
     : []
   return images.filter((image) => typeof image === 'string')
 }
-
-const componentIndex = (components: readonly Component[], stage: StageView): number =>
-  components.findIndex(({ id }) => id === stage.component)
 
 /**
  * The problem of a position that is not from 0 to `last`, or no value.
@@ -251,9 +278,10 @@ const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '
           ids: { componentType: newId('componentType'), field: newId('field'), component: newId('component') },
         }),
       ]
+  const stages = source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })] : []
   const parts = [
-    ...(source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })] : []),
-    pipelineComponent(newId('component'), target),
+    ...stages,
+    pipelineComponent(newId('component'), target, { [PIPELINE_FIELDS.stages]: stages.map(({ id }) => id) }),
   ]
   return planOf({
     copy: source === 'file' ? [file as string] : [],
@@ -281,7 +309,7 @@ const adopt: Actions['adopt'] = (state, asset, newId) => {
   const plan = (copy: readonly string[], components: Component[]) =>
     planOf({ copy, inputs: [storeInputs().addEntity({ id: entity, components })], made: { entity } })
   if (typeof picture !== 'string') {
-    return plan([], [pipelineComponent(newId('component'), target.id)])
+    return plan([], [pipelineComponent(newId('component'), target.id, { [PIPELINE_FIELDS.stages]: [] })])
   }
   const [fileType, pipelineType] = [FILE_TYPE, PIPELINE_TYPE].map((id) =>
     state.stageTypes.find((type) => type.componentType === id),
@@ -302,6 +330,7 @@ const adopt: Actions['adopt'] = (state, asset, newId) => {
     [FILE_FIELDS.taken]: [],
   })
   const result = pipelineComponent(newId('component'), target.id, {
+    [PIPELINE_FIELDS.stages]: [source.id],
     [PIPELINE_FIELDS.input]: items,
     [PIPELINE_FIELDS.output]: items,
     [PIPELINE_FIELDS.runs]: items,
@@ -361,13 +390,16 @@ const addStage: Actions['addStage'] = (state, { asset, type, position }, newId) 
     return refuse('Pipeline is not a stage type.')
   }
   const stageType = state.stageTypes.find((candidate) => candidate.componentType === type)
-  if (stageType === undefined) {
+  if (!stageType?.offered) {
     return notStageType(type)
   }
-  const nameField = standardField(state, type, stageType.label, 'name')
-  if ('problem' in nameField) {
-    return refuse(nameField.problem)
+  const missing = STANDARD_FIELDS.map(({ name }) => standardField(state, type, stageType.label, name)).find(
+    (field) => 'problem' in field,
+  )
+  if (missing !== undefined) {
+    return refuse(missing.problem)
   }
+  const nameField = standardField(state, type, stageType.label, 'name') as { id: Id }
   const at = position ?? found.stages.length
   const problem = positionProblem(at, found.stages.length)
   if (problem !== undefined) {
@@ -377,43 +409,41 @@ const addStage: Actions['addStage'] = (state, { asset, type, position }, newId) 
   return planOf({
     inputs: [
       storeInputs().addComponent({
-        entity: found.entity.id,
+        entity: found.view.entity,
         component: { id: component, type, fields: { [nameField.id]: uniqueName(stageType.label, found.stages) } },
-        ...(at === found.stages.length ? {} : { index: componentIndex(found.entity.components, found.stages[at]) }),
       }),
+      writeList(found, listedAt(found.list, found.stages, at, component)),
     ],
     made: { component },
   })
 }
 
 const removeStage: Actions['removeStage'] = (state, args) =>
-  atStage(state, args, ({ component }) =>
-    planOf({ inputs: [storeInputs().removeComponent({ component: component.id })] }),
+  atStage(state, args, ({ found, component }) =>
+    planOf({
+      inputs: [
+        writeList(
+          found,
+          found.list.filter((id) => id !== component.id),
+        ),
+        storeInputs().removeComponent({ component: component.id }),
+      ],
+    }),
   )
 
-// The store has no input that moves a component.
 const moveStage: Actions['moveStage'] = (state, args) =>
-  atStage(state, args, ({ entity, stages, view, component }) => {
-    const others = stages.filter((stage) => stage !== view)
+  atStage(state, args, ({ found, view, component }) => {
+    const others = found.stages.filter((stage) => stage !== view)
     const problem = positionProblem(args.position, others.length)
     if (problem !== undefined) {
       return refuse(problem)
     }
-    const remaining = entity.components.filter(({ id }) => id !== component.id)
-    return planOf({
-      inputs: [
-        storeInputs().removeComponent({ component: component.id }),
-        storeInputs().addComponent({
-          entity: entity.id,
-          component,
-          index: args.position === others.length ? remaining.length : componentIndex(remaining, others[args.position]),
-        }),
-      ],
-    })
+    const remaining = found.list.filter((id) => id !== component.id)
+    return planOf({ inputs: [writeList(found, listedAt(remaining, others, args.position, component.id))] })
   })
 
 const setStage: Actions['setStage'] = (state, args) =>
-  atStage(state, args, ({ stages, view, component }) => {
+  atStage(state, args, ({ found, view, component }) => {
     const { enabled, name, settings = {} } = args
     const writes: FieldWrite[] = []
     const copy: string[] = []
@@ -425,17 +455,16 @@ const setStage: Actions['setStage'] = (state, args) =>
       )
     }
     if (name !== undefined) {
+      if (name.trim() === '') {
+        return refuse('The name of a stage is empty.')
+      }
       if (name === RESULT_NAME) {
         return refuse(`The name ${RESULT_NAME} is the name of the result of the pipeline.`)
       }
-      if (stages.some((stage) => stage !== view && stage.name === name)) {
+      if (found.stages.some((stage) => stage !== view && stage.name === name)) {
         return refuse(`The pipeline has a stage with the name "${name}".`)
       }
-      const nameField = standardField(state, view.type, view.typeLabel, 'name')
-      if ('problem' in nameField) {
-        return refuse(nameField.problem)
-      }
-      write(nameField.id, name)
+      write(stageFieldId(state, view, 'name'), name)
     }
     for (const [key, value] of Object.entries(settings)) {
       const setting = view.settings.find((candidate) => candidate.name === key)
@@ -479,16 +508,17 @@ const keepOutput: Actions['keepOutput'] = (state, args) =>
     if (view.output.length === 0) {
       return refuse(`The stage ${view.name} has no output.`)
     }
-    const made = standardField(state, view.type, view.typeLabel, 'made')
-    if ('problem' in made) {
-      return refuse(made.problem)
-    }
     const type = state.stageTypes.find(({ componentType }) => componentType === view.type) as StageType
     const value = componentMark(component, type)
     return planOf({
       inputs: [
         storeInputs().writeFields({
-          writes: [{ type: 'set-field', payload: { component: component.id, field: made.id, value } }],
+          writes: [
+            {
+              type: 'set-field',
+              payload: { component: component.id, field: stageFieldId(state, view, 'made'), value },
+            },
+          ],
         }),
       ],
     })
@@ -496,14 +526,8 @@ const keepOutput: Actions['keepOutput'] = (state, args) =>
 
 const selectOutput: Actions['selectOutput'] = (state, args) =>
   atStage(state, args, ({ view, component }) => {
-    const output = standardField(state, view.type, view.typeLabel, 'output')
-    const runs = standardField(state, view.type, view.typeLabel, 'runs')
-    if ('problem' in output) {
-      return refuse(output.problem)
-    }
-    if ('problem' in runs) {
-      return refuse(runs.problem)
-    }
+    const output = stageFieldId(state, view, 'output')
+    const runs = stageFieldId(state, view, 'runs')
     const named = new Set(args.pictures)
     const missing = args.pictures.find(
       (picture) => !view.runs.some(({ image, label }) => image === picture || label === picture),
@@ -512,11 +536,11 @@ const selectOutput: Actions['selectOutput'] = (state, args) =>
       return refuse(`The stage ${view.name} has no picture "${missing}".`)
     }
     // `view.runs` has the items of the field `runs` in their order, each with its label.
-    const value = itemsOf(component.fields[runs.id]).filter((_, index) => {
+    const value = itemsOf(component.fields[runs]).filter((_, index) => {
       const { image, label } = view.runs[index]
       return named.has(image) || (label !== undefined && named.has(label))
     })
-    return planOf({ inputs: [storeInputs().setField({ component: component.id, field: output.id, value })] })
+    return planOf({ inputs: [storeInputs().setField({ component: component.id, field: output, value })] })
   })
 
 /**

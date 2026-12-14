@@ -4,7 +4,7 @@ import { codeHash, parseScriptSidecar, type ScriptSidecar, type StageSidecar } f
 const SIDECAR_SUFFIX = '.script.json'
 
 /**
- * A component type whose script sidecar has the key `stage`.
+ * A component type of a script. It is a stage type for `addStage` when `offered` is `true`.
  */
 export interface StageType {
   readonly componentType: Id
@@ -20,6 +20,10 @@ export interface StageType {
    * The code hash of the script.
    */
   readonly code: string
+  /**
+   * The sidecar has the key `stage`: `addStage` offers the type. With no key, `stage` is `{}`.
+   */
+  readonly offered: boolean
 }
 
 /**
@@ -51,8 +55,8 @@ const sidecarOf = (file: string, text: string): ScriptSidecar | undefined => {
 }
 
 /**
- * The stage types of a record of the files of a scripts folder, by their names, in the order of the file names. A
- * script whose type has no definition is left out, because the definition gives the label.
+ * The type of each script of a record of the files of a scripts folder, in the order of the file names, with `offered`
+ * for a stage type. A script whose type has no definition is left out, because the definition gives the label.
  */
 export const stageTypesOf = (
   files: Readonly<Record<string, string>>,
@@ -65,10 +69,11 @@ export const stageTypesOf = (
     .flatMap((file) => {
       const sidecar = sidecarOf(file, files[file])
       const label = definitions.find(({ id }) => id === sidecar?.componentType)?.label
-      if (sidecar?.stage === undefined || label === undefined) {
+      if (sidecar === undefined || label === undefined) {
         return []
       }
       const { componentType, stage, props, secrets } = sidecar
       const code = codeHash(files, file.slice(0, -SIDECAR_SUFFIX.length))
-      return [{ componentType, label, builtIn, stage, props, cost: secrets !== undefined, code }]
+      const offered = stage !== undefined
+      return [{ componentType, label, builtIn, stage: stage ?? {}, props, cost: secrets !== undefined, code, offered }]
     })
