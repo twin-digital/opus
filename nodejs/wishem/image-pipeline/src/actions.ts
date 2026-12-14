@@ -33,7 +33,7 @@ export type NewId = (kind: 'asset' | 'entity' | 'component' | 'componentType' | 
 export interface Actions {
   newImageAsset(
     state: PipelineState,
-    args: { source: 'empty' | 'file'; file?: string; name?: string },
+    args: { source: 'empty' | 'file'; file?: string; name?: string; width?: number; height?: number },
     newId: NewId,
   ): Plan
   /**
@@ -85,6 +85,11 @@ const RESULT_NAME = 'Result'
 const MAX_SIZE = 1024
 
 const refuse = (problem: string): Plan => ({ ok: false, problem })
+
+const SIZE_PROBLEM = `The size is not from 1 to ${MAX_SIZE} pixels.`
+
+const isSize = (value: number | undefined): value is number =>
+  value !== undefined && Number.isInteger(value) && value >= 1 && value <= MAX_SIZE
 
 const planOf = (plan: Partial<Omit<Extract<Plan, { ok: true }>, 'ok'>>): Plan => ({
   ok: true,
@@ -250,7 +255,7 @@ const pipelineComponent = (id: Id, target: Id, fields: Component['fields'] = {})
   fields: { [PIPELINE_FIELDS.name]: RESULT_NAME, [PIPELINE_FIELDS.target]: target, ...fields },
 })
 
-const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '' }, newId) => {
+const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '', width, height }, newId) => {
   const { definitions } = state.product
   const type = imageType(state.product)
   if (type === undefined) {
@@ -259,6 +264,12 @@ const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '
   if (source === 'file' && file === undefined) {
     return refuse('The source file needs a file.')
   }
+  const sized = width !== undefined || height !== undefined
+  if (sized && !(isSize(width) && isSize(height))) {
+    return refuse(SIZE_PROBLEM)
+  }
+  const size: Component['fields'] =
+    sized ? { [PIPELINE_FIELDS.width]: width as number, [PIPELINE_FIELDS.height]: height as number } : {}
   const trimmed = name.trim()
   const nameType = definitions.find((definition) => definition.label.trim().toLowerCase() === 'name')
   if (trimmed !== '' && nameType !== undefined && !nameType.fields.some(isNameField)) {
@@ -281,7 +292,7 @@ const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '
   const stages = source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })] : []
   const parts = [
     ...stages,
-    pipelineComponent(newId('component'), target, { [PIPELINE_FIELDS.stages]: stages.map(({ id }) => id) }),
+    pipelineComponent(newId('component'), target, { [PIPELINE_FIELDS.stages]: stages.map(({ id }) => id), ...size }),
   ]
   return planOf({
     copy: source === 'file' ? [file as string] : [],
@@ -341,9 +352,6 @@ const adopt: Actions['adopt'] = (state, asset, newId) => {
   return plan([picture], [made(source, fileType, FILE_FIELDS.made), made(result, pipelineType, PIPELINE_FIELDS.made)])
 }
 
-const isSize = (value: number | undefined): value is number =>
-  value !== undefined && Number.isInteger(value) && value >= 1 && value <= MAX_SIZE
-
 const setResult: Actions['setResult'] = (state, { asset, width, height, blank, pick }) => {
   const found = pipeline(state, asset)
   if (found === undefined) {
@@ -356,7 +364,7 @@ const setResult: Actions['setResult'] = (state, { asset, width, height, blank, p
     const given = [width, height].filter((value) => typeof value === 'number')
     const empty = next.filter((value) => value === undefined || value === null).length
     if (!given.every(isSize) || empty === 1) {
-      return refuse(`The size is not from 1 to ${MAX_SIZE} pixels.`)
+      return refuse(SIZE_PROBLEM)
     }
   }
   if (typeof blank === 'string' && !/^#[0-9a-f]{6}$/i.test(blank)) {

@@ -329,6 +329,34 @@ describe('newImageAsset makes an asset and its pipeline', () => {
     expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/add-entity', 'product/add-asset'])
   })
 
+  it.each(['empty', 'file'] as const)(
+    'writes the size of the arguments into the pipeline component, with the source %s',
+    (source) => {
+      const { state, apply } = world()
+
+      apply(actions.newImageAsset(state(), { source, file: H2, width: 16, height: 1024 }, ids()))
+
+      const [pipeline] = only(state())
+      expect(values(state(), pipeline.result.component)).toMatchObject({ width: 16, height: 1024 })
+      expect(pipeline.size).toEqual({ width: 16, height: 1024 })
+      expect(state().product.assets.at(-1)?.components[0].fields).toEqual({})
+    },
+  )
+
+  it.each([
+    ['only a width', { width: 8 }],
+    ['only a height', { height: 8 }],
+    ['a width of 0', { width: 0, height: 8 }],
+    ['a height of 1025', { width: 8, height: 1025 }],
+    ['a width that is not an integer', { width: 1.5, height: 8 }],
+  ])('refuses %s', (_, size) => {
+    const { state } = world()
+
+    expect(actions.newImageAsset(state(), { source: 'empty', ...size }, ids())).toEqual(
+      refusal('The size is not from 1 to 1024 pixels.'),
+    )
+  })
+
   it('has no file for the source file', () => {
     const { state } = world()
 

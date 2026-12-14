@@ -336,7 +336,7 @@ const TOOLS = [
   defineTool({
     name: 'addImageAsset',
     description:
-      'Adds an image asset to the product, with its pipeline. source "file" takes the hash of a picture, for example from putImage. source "empty" makes an asset with no picture yet. Gives the ID of the asset and of the pipeline entity.',
+      'Adds an image asset to the product, with its pipeline. source "file" takes the hash of a picture, for example from putImage. source "empty" makes an asset with no picture yet. width and height set the size of the result. Gives the ID of the asset and of the pipeline entity.',
     schema: addImageAssetSchema,
     run: addImageAsset,
   }),

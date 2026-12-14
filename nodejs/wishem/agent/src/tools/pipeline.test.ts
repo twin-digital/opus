@@ -918,6 +918,36 @@ describe('addImageAsset', () => {
   )
 
   it(
+    'writes the size of the arguments into the pipeline and the image of the asset',
+    async () => {
+      const h = await start()
+      const result = values(await addImageAsset(h.context, { source: 'empty', width: 16, height: 8 }))
+      await h.settled(result.asset as Id)
+      expect((await view(h, result.asset as Id)).size).toEqual({ width: 16, height: 8 })
+      const made = (h.construct.hub.read().product as Model).assets.find(({ id }) => id === result.asset)
+      expect(Object.values(made?.components[0].fields ?? {})).toEqual(expect.arrayContaining([16, 8]))
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['only a width', { width: 8 }, 'width'],
+    ['only a height', { height: 8 }, 'height'],
+    ['a width of 0', { width: 0, height: 8 }, 'width'],
+    ['a height of 1025', { width: 8, height: 1025 }, 'height'],
+  ])(
+    'refuses %s, names the argument, and the record holds no new input',
+    async (_, size, argument) => {
+      const h = await start()
+      expect(errorOf(await addImageAsset(h.context, { source: 'empty', ...size }))).toBe(
+        `${argument}: The size is not from 1 to 1024 pixels.`,
+      )
+      expect(h.sent()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'adds the type Name with the name when the product has none, and an empty asset has no stage',
     async () => {
       const h = await start()

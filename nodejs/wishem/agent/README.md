@@ -611,7 +611,7 @@ The tools of the image pipeline read and change the pipeline of an image asset o
 | Tool            | Arguments                                          | Result                               |
 | --------------- | -------------------------------------------------- | ------------------------------------ |
 | `readPipeline`  | `asset?`, `wait?`, `timeout?`                      | The pipeline, or `assets`            |
-| `addImageAsset` | `source` (`empty` or `file`), `file?`, `name?`     | `seq`, `asset`, `pipeline`           |
+| `addImageAsset` | `source`, `file?`, `name?`, `width?`, `height?`    | `seq`, `asset`, `pipeline`           |
 | `setResult`     | `asset`, `width?`, `height?`, `blank?`, `pick?`    | `seq`                                |
 | `addStage`      | `asset`, `type`, `position?`                       | `seq`, `component`                   |
 | `removeStage`   | `asset`, `stage`                                   | `seq`                                |

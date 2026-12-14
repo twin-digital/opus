@@ -304,17 +304,38 @@ const change = async (
   return applied.ok ? { ok: true, value: { ok: true, seq: applied.seq, ...applied.made } } : applied.result
 }
 
+const isSide = (value: number): boolean => Number.isInteger(value) && value >= 1 && value <= 1024
+
+/**
+ * The argument of a problem of the size: the value that is not correct, or else the value that the call gives.
+ */
+const sizeArgument = ({ width, height }: Pick<SetResultArgs, 'width' | 'height'>): string => {
+  if (typeof width === 'number' && !isSide(width)) {
+    return 'width'
+  }
+  if (typeof height === 'number' && !isSide(height)) {
+    return 'height'
+  }
+  return width === undefined ? 'height' : 'width'
+}
+
 export const addImageAsset: Tool<AddImageAssetArgs> = async (context, args) => {
   if (args.source === 'empty' && args.file !== undefined) {
     return { ok: false, text: 'file: The argument file is only for the source "file".' }
   }
-  const applied = await apply(context, 'addImageAsset', args.source === 'file' ? 'file' : 'source', (state) =>
+  const fallback =
+    args.width !== undefined || args.height !== undefined ? sizeArgument(args)
+    : args.source === 'file' ? 'file'
+    : 'source'
+  const applied = await apply(context, 'addImageAsset', fallback, (state) =>
     actions.newImageAsset(
       state,
       {
         source: args.source,
         ...(args.file === undefined ? {} : { file: args.file }),
         ...(args.name === undefined ? {} : { name: args.name }),
+        ...(args.width === undefined ? {} : { width: args.width }),
+        ...(args.height === undefined ? {} : { height: args.height }),
       },
       newPipelineId,
     ),
@@ -378,21 +399,6 @@ export const selectOutput: Tool<SelectOutputArgs> = (context, args) =>
 
 export const keepOutput: Tool<StageArgs> = (context, args) =>
   change(context, 'keepOutput', 'stage', (state) => actions.keepOutput(state, args))
-
-const isSide = (value: number): boolean => Number.isInteger(value) && value >= 1 && value <= 1024
-
-/**
- * The argument of a problem of the size: the value that is not correct, or else the value that the call gives.
- */
-const sizeArgument = ({ width, height }: SetResultArgs): string => {
-  if (typeof width === 'number' && !isSide(width)) {
-    return 'width'
-  }
-  if (typeof height === 'number' && !isSide(height)) {
-    return 'height'
-  }
-  return width === undefined ? 'height' : 'width'
-}
 
 export const setResult: Tool<SetResultArgs> = (context, args) => {
   const { asset, width, height, blank, pick } = args

@@ -89,29 +89,31 @@ const sent = await runPlan(plan, { submit, copyBytes })
 
 `runPlan` sends no input when a copy fails. It stops at the first input that the hub refuses, and its problem then gives the number of applied inputs.
 
+`newImageAsset` writes its `width` and `height`, when given, into the pipeline component.
+
 `addStage`, `removeStage`, and `moveStage` write the field `stages`. An item that is not a stage stays in the list.
 
 `setResult` writes `width`, `height`, `blank`, and `pick` of the pipeline component. A value `null` clears a field. `runStage` and `stopStage` with no `stage` act on the pipeline component. `keepOutput` writes the source hash of a stage into `made`, with no run.
 
-| Problem                                                                                     | When                                                                       |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `The asset has no picture.`                                                                 | The asset is not an image asset, or an action finds no pipeline.           |
-| `The product has no image type: a component type with the fields bytes, width, and height.` | `newImageAsset` finds no image type.                                       |
-| `The source file needs a file.`                                                             | `newImageAsset` gets the source `file` and no hash.                        |
-| `The component type Name has no field Name.`                                                | `newImageAsset` gets a name, and the type `Name` has no field `Name`.      |
-| `The size is not from 1 to 1024 pixels.`                                                    | `setResult` gives a size with one value, or a value that is not permitted. |
-| `The color of the blank picture is not of the form #rrggbb.`                                | `setResult` gets a color of a different form.                              |
-| `The picture <pick> is not an input of the result.`                                         | `setResult` gets a `pick` that the input does not hold.                    |
-| `The pipeline has no stage "<stage>".`                                                      | No stage has the component ID or the name.                                 |
-| `"<type>" is not a stage type.`                                                             | The type is not a stage type.                                              |
-| `Pipeline is not a stage type.`                                                             | `addStage` gets the type `Pipeline`.                                       |
-| `The position is not from 0 to <number>.`                                                   | `addStage` or `moveStage` gets a position that is not permitted.           |
-| `The stage type <label> has no field "<name>" of the type <type>.`                          | `addStage` gets a type that does not have a standard field.                |
-| `The stage type <label> has no setting "<name>".`                                           | `setStage` gets a name that is not a setting.                              |
-| `The name of a stage is empty.`                                                             | `setStage` gets a name that is empty or has only white space.              |
-| `The pipeline has a stage with the name "<name>".`                                          | `setStage` gets the name of a different stage.                             |
-| `The name Result is the name of the result of the pipeline.`                                | `setStage` gets the name `Result`.                                         |
-| `The stage <name> works.`                                                                   | `runStage` or `keepOutput` gets a component whose task works.              |
-| `The stage <name> is not out of date.`                                                      | `keepOutput` gets a current stage.                                         |
-| `The stage <name> has no output.`                                                           | `keepOutput` gets a stage with an empty `output`.                          |
-| `The stage <name> has no picture "<picture>".`                                              | `selectOutput` gets a picture that `runs` does not hold.                   |
+| Problem                                                                                     | When                                                                      |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `The asset has no picture.`                                                                 | The asset is not an image asset, or an action finds no pipeline.          |
+| `The product has no image type: a component type with the fields bytes, width, and height.` | `newImageAsset` finds no image type.                                      |
+| `The source file needs a file.`                                                             | `newImageAsset` gets the source `file` and no hash.                       |
+| `The component type Name has no field Name.`                                                | `newImageAsset` gets a name, and the type `Name` has no field `Name`.     |
+| `The size is not from 1 to 1024 pixels.`                                                    | `newImageAsset` or `setResult` gives one value, or a value not permitted. |
+| `The color of the blank picture is not of the form #rrggbb.`                                | `setResult` gets a color of a different form.                             |
+| `The picture <pick> is not an input of the result.`                                         | `setResult` gets a `pick` that the input does not hold.                   |
+| `The pipeline has no stage "<stage>".`                                                      | No stage has the component ID or the name.                                |
+| `"<type>" is not a stage type.`                                                             | The type is not a stage type.                                             |
+| `Pipeline is not a stage type.`                                                             | `addStage` gets the type `Pipeline`.                                      |
+| `The position is not from 0 to <number>.`                                                   | `addStage` or `moveStage` gets a position that is not permitted.          |
+| `The stage type <label> has no field "<name>" of the type <type>.`                          | `addStage` gets a type that does not have a standard field.               |
+| `The stage type <label> has no setting "<name>".`                                           | `setStage` gets a name that is not a setting.                             |
+| `The name of a stage is empty.`                                                             | `setStage` gets a name that is empty or has only white space.             |
+| `The pipeline has a stage with the name "<name>".`                                          | `setStage` gets the name of a different stage.                            |
+| `The name Result is the name of the result of the pipeline.`                                | `setStage` gets the name `Result`.                                        |
+| `The stage <name> works.`                                                                   | `runStage` or `keepOutput` gets a component whose task works.             |
+| `The stage <name> is not out of date.`                                                      | `keepOutput` gets a current stage.                                        |
+| `The stage <name> has no output.`                                                           | `keepOutput` gets a stage with an empty `output`.                         |
+| `The stage <name> has no picture "<picture>".`                                              | `selectOutput` gets a picture that `runs` does not hold.                  |

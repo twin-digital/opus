@@ -46,10 +46,14 @@ Each tool takes the ID of the asset in `asset`. `stage` is the name or the compo
 [{ "tool": "readPipeline", "arguments": { "asset": "<asset ID>", "wait": true } }]
 ```
 
-`addImageAsset` makes an image asset with its pipeline. With `source` `file`, `file` is the hash of a picture, for example from `putImage`. With `source` `empty`, the pipeline has no stage.
+`addImageAsset` makes an image asset with its pipeline. With `source` `file`, `file` is the hash of a picture, for example from `putImage`. With `source` `empty`, the pipeline has no stage. `width` and `height` set the size of the result (each from 1 to 1024 pixels, always together). With no size, an empty asset gives a picture of 32 by 32 pixels.
 
 ```json
 [{ "tool": "addImageAsset", "arguments": { "source": "file", "file": "<hash>", "name": "ship" } }]
+```
+
+```json
+[{ "tool": "addImageAsset", "arguments": { "source": "empty", "name": "block", "width": 16, "height": 16 } }]
 ```
 
 `setResult` sets the result of the pipeline: `width` and `height` (each from 1 to 1024 pixels, always together), `blank` (a color `#rrggbb`), and `pick` (the label or the hash of a picture of the input of the pipeline component). The value `null` clears a value. With no size, the picture keeps the size of the input.
