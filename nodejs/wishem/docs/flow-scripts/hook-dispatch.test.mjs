@@ -496,7 +496,8 @@ describe('the dispatcher process', () => {
     const state = stubbed({ gone: '', bad: "console.log('{bad')", deny: DENY })
     rmSync(join(state, 'gone.mjs'))
     assert.deepEqual(dispatchStubs(state), DENIED)
-    assertFaults(state, ['gone: exit 1: Error [ERR_MODULE_NOT_FOUND]: Cannot find module', 'bad: bad JSON'])
+    assertFaults(state, ['gone: exit 1: Error', 'bad: bad JSON'])
+    assert.match(rows(state)[0], /Cannot find module/)
   })
 
   it('gives the block of one rule with exit code 2', SLOW, () => {
