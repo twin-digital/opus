@@ -60,7 +60,7 @@ The reconciler SHALL send `update/send` with the event `run` to each enabled sta
 
 ### Requirement: A stage that failed or was stopped waits
 
-The reconciler SHALL keep, in its memory only, the source hash of the last try of each component: the hash of the last run that it sent, and of the working, failed, or interrupted entry of the part `tasks`. It SHALL NOT send the event `run` to a component whose source hash is the hash of its last try. A rewind SHALL clear this memory, and the reconciler SHALL then fill it from the part `tasks` of the state after the rewind.
+The reconciler SHALL keep, in its memory only, the source hash of the last try of each component, and SHALL NOT send the event `run` to a component whose source hash is that hash. At its start, the memory SHALL be empty. It SHALL get the hash of each run that the reconciler sends, and of each working, failed, or interrupted entry of the part `tasks` that changes after the start. After a rewind, the reconciler SHALL fill it from the part `tasks` of the state after the rewind.
 
 #### Scenario: A failed run
 
@@ -91,6 +91,11 @@ The reconciler SHALL keep, in its memory only, the source hash of the last try o
 
 - **WHEN** a run of a stage failed, and a rewind goes to an input before that run
 - **THEN** the reconciler sends the run again
+
+#### Scenario: A rewind to an input after a failed run
+
+- **WHEN** a run of a stage failed, a later input changed an entity that has no pipeline, a rewind goes to an input after the failed run, and a different input is then applied
+- **THEN** the part `tasks` of the state after the rewind holds the failed entry at the source hash of the stage, and the reconciler sends no run to the stage
 
 ### Requirement: Each image asset gets a pipeline entity
 
@@ -162,9 +167,9 @@ The reconciler SHALL check the rules after a rewind, after the undo of a wish, a
 - **WHEN** a person changes `output` of a stage in `state.json` while no workbench runs, and starts the workbench
 - **THEN** the `input` of the stage after it gets the new value
 
-### Requirement: A pipeline is settled when no rule is open
+### Requirement: A pipeline is settled when no stage waits for a run
 
-`readPipeline` SHALL give `settled` `true` when no stage and no pipeline component has a working task, each `input` agrees with the feed rule, and each enabled stage that is out of date either costs money or has a failed or interrupted task entry whose props give its source hash. The same rule SHALL apply to the pipeline component.
+`readPipeline` SHALL give `settled` `true` when no stage and no pipeline component has a working task, each `input` agrees with the feed rule, and each enabled stage that is out of date either costs money or has a failed or interrupted task entry whose props give its source hash. The same rule SHALL apply to the pipeline component. `settled` SHALL NOT tell if the rule of an asset with no pipeline, or the rule of a picture that changed outside its pipeline, has work to do.
 
 #### Scenario: During a run
 

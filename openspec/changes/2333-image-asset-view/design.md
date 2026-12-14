@@ -89,7 +89,7 @@ The fields `Width` and `Height` of the panel of the result show the size of the 
 
 ### D10. A view starts a run that costs money only from a click
 
-The money gate of the core design (D15) takes each `update/send` of a page as an action of a person. A view of a wish could send the event `run` with no click, for example in an effect. So the `ViewTools.send` of the page sends the input for a component whose script has a secret only while `navigator.userActivation.isActive` is `true`. Else it sends nothing, and the view gets the error `A run that costs money starts only from a click.` The check is one function of the page with an injected read of the activation, so a test can set it. The owner decided this on 2026-12-14.
+The money gate of the core design (D15) takes each `update/send` of a page as an action of a person. A view of a wish could send the event `run` with no click, for example in an effect. A view can also give the same input to `ViewTools.submit`. So the page sends an `update/send` input of `ViewTools.send` or of `ViewTools.submit` for a component whose script has a secret only while `navigator.userActivation.isActive` is `true`. For `submit`, the component is the component that the payload of the input names. Else the page sends nothing, and the view gets the error `A run that costs money starts only from a click.` The check is one function of the page (`paidSend`) with an injected read of the activation, so a test can set it. It wraps `send` and `submit` of the `ViewTools` of each view. The owner decided this on 2026-12-14.
 
 ## Interfaces
 

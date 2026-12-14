@@ -47,3 +47,33 @@ With the option `isPerson`, for each event but `update/send` that a task handler
 
 - **WHEN** a record holds an accepted `update/send` of a person for a script with a secret, and a hub replays the record with the same `isPerson`
 - **THEN** the replay accepts the input, and the task runner runs no task
+
+### Requirement: The context of a task gives the sidecar of its script
+
+The context of a task SHALL hold `sidecar`: the prop names of the sidecar of the script of the task (`props`), its key `stage` when the sidecar has one, and the code hash of the script (`code`). `runTask` SHALL set it from the loaded script.
+
+#### Scenario: A task of a stage script
+
+- **WHEN** a task runs for a script whose sidecar has the props `file` and `output` and the key `stage` with `state` `["pushed"]`
+- **THEN** `sidecar.props` of the context holds `file` and `output`, `sidecar.stage.state` is `["pushed"]`, and `sidecar.code` is the code hash that the loader gave for the script
+
+## MODIFIED Requirements
+
+### Requirement: The update subsystem marks a task and does not run it
+
+When the update subsystem gives an event to a handler that `task()` marks, it SHALL NOT call the handler. It SHALL put a mark in `marks` of the part `update`: the component, the entity, the script, the event, a copy of the props, the version of the scripts, and the sequence number of the input. With the option `isPerson`, it SHALL put a mark for a script with a secret only for an `update/send` input of a person. The input SHALL apply no write of that handler.
+
+#### Scenario: A custom event of a task
+
+- **WHEN** the script `Generator` has `generate: task(async () => ({ image: 'sha256-…' }))`, and the input `update/send` with `{ component: C, name: 'generate' }` has the sequence number 41
+- **THEN** the input is accepted, the handler does not run, `marks` of the part `update` holds one mark with the component `C`, the event `{ type: 'generate' }`, the props of `C`, and `seq` `41`, and `writes` is empty
+
+#### Scenario: A pure handler in the same input
+
+- **WHEN** one input gives `changed` to a component of a task handler and to a component of a pure handler
+- **THEN** the pure handler runs and writes, and the task gets a mark
+
+#### Scenario: A script with a secret and an event that is not of a person
+
+- **WHEN** the update subsystem has the option `isPerson`, and an input gives `changed` to a component whose script has a secret and a task handler `changed`
+- **THEN** the handler does not run, and `marks` holds no mark of that script

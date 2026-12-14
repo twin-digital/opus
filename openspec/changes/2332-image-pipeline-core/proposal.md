@@ -41,7 +41,7 @@ The owner changed the model on 2026-12-13, after a first build of this change (#
 ### Modified Capabilities
 
 - `wishem/core/model`: the field type `component-list`.
-- `wishem/update/tasks`: the option `isPerson` and the money gate.
+- `wishem/update/tasks`: the option `isPerson`, the money gate, the mark of a task with the gate, and the sidecar of the task context.
 - `wishem/agent/tool-server`: the eleven pipeline tools, the question of `runStage`, the refusal of a change of a type of Wishem, and the field type in the field tools.
 - `wishem/agent/guide`: the topic `image-pipeline` and the system prompt.
 - `wishem/agent/agent-subsystem`: an input of the reconciler and a `bytes/` input are no later change.
@@ -58,4 +58,4 @@ The owner changed the model on 2026-12-13, after a first build of this change (#
 - No container and no store changes. An image type of the product has the fields `width` and `height`. No project of an earlier version must keep working (owner, 2026-12-13): the fixture projects of the repository that have image assets get the two fields in the task that needs them.
 - The gate changes a rule of each task of the workbench construct: a script with a secret gets a task only from `update/send` of a person source.
 - The chain of targets (`generators`, `image-filters`) keeps working. `2334-stage-types` and `2335-generate-stage` retire its guide topics.
-- Open bugs, not changed by this plan: #2090 (a secret with quotes shows unmasked in a task log; a generate stage runs tasks with the secret `pixellab`) and #1761 (the lint of `workbench-archive` fails before its build; Task 15 changes a test of `workbench-archive` and runs its lint).
+- Open bugs, not changed by this plan: #2090 (a secret with quotes shows unmasked in a task log; a generate stage runs tasks with the secret `pixellab`), #1058 (a list value with `toJSON` or a Proxy in a handler result ends the process; a `component-list` value in a write of a stage or in a `setField` of a view is such a list value, and this plan adds no check for it), and #1761 (the lint of `workbench-archive` fails before its build; Task 15 changes a test of `workbench-archive` and runs its lint).
