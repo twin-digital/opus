@@ -61,6 +61,20 @@ The tools `addStage`, `removeStage`, `moveStage`, `setStage`, `stopStage`, and `
 - **WHEN** a client calls `moveStage` with `position` 9 for a pipeline of two stages
 - **THEN** the result is an error result that names the argument `position`, and the record holds no new input
 
+### Requirement: The tool keepOutput keeps the output of a stage
+
+The tool `keepOutput` SHALL take `asset` and `stage`, and SHALL run the plan of the action `keepOutput` with the source of the wish. It SHALL send no event `run`, and SHALL ask the designer no question. A problem of the plan SHALL be an error result that names the argument `stage`.
+
+#### Scenario: A stage that costs money
+
+- **WHEN** a stage whose script has a secret is out of date and has an output, and a client calls `keepOutput` for it
+- **THEN** the record holds one `store/write-fields` input of the wish and no `update/send` input, the tool asks no question, and `readPipeline` gives `outOfDate` `false` for the stage
+
+#### Scenario: A stage that is not out of date
+
+- **WHEN** a client calls `keepOutput` for a current `File` stage
+- **THEN** the result is an error result that names the argument `stage`, and the record holds no new input
+
 ### Requirement: The arguments of the tools of the stages
 
 `stage` SHALL be the name or the component ID of a stage. `stage` of `runStage` and of `stopStage` SHALL be optional: with no `stage`, the tool SHALL act on the pipeline component. `type` of `addStage` SHALL be the label or the ID of a stage type. `settings` of `setStage` SHALL map the name of a setting to its value, and `null` SHALL clear the setting.

@@ -48,7 +48,7 @@ A control calls an action of `@thrashplay/wishem-image-pipeline` and gives the p
 The panel has four parts, in this order:
 
 1. The head: the name of the stage (a text field that renames it), the label of its type, the text `costs money` for a stage that costs money, and the badge of its state.
-2. The run line: `TaskStatus` with `Stop` while the task works; the run button when the stage costs money, when the last run failed or was stopped or interrupted, or when the stage has a problem. The label is `action` of the stage type for a stage that costs money, else `Run again`, and it ends with the price when the stage type has `cost` (`Generate · about $0.02`). Then the problem of the stage in a warning callout, and `The stage type changed after the last run.` when only the code part of the source hash differs.
+2. The run line: `TaskStatus` with `Stop` while the task works; the run button when the stage costs money, when the last run failed or was stopped or interrupted, or when the stage has a problem. The label is `action` of the stage type for a stage that costs money, else `Run again`, and it ends with the price when the stage type has `cost` (`Generate · about $0.02`). Then the problem of the stage in a warning callout, and `The stage type changed after the last run.` when only the code part of the source hash differs. The button `Keep the output` is after the run button when the stage costs money, is out of date, has a picture in `output`, and has no working task. It runs the plan of `keepOutput` of `2332`: the stage is then not out of date, and nothing runs. The owner decided this on 2026-12-14.
 3. The body: the view of the stage type, when the view table has one. Else one field row for each setting. Else the zero state `This stage has no settings.`
 4. The pictures: the pictures of `runs`, newest first, each with its label and a check box `In the output`. The first 8 show, with `Show all <count>`.
 
@@ -63,7 +63,7 @@ The owner decided on 2026-12-13 that the result is part of the pipeline, and tha
 - one thumbnail for each input with its label; the picked input has the text `Result`, and each other input has the button `Use`, which runs the plan of `setResult` with `pick`; with no input, the text `No input. The result is a blank picture.`;
 - the pictures of the result, with no check box.
 
-`ResultPanel` is a component of the page, not a view of the package: its controls run plans of actions, and no stage type derives from the type `Pipeline`. **The place of the size fields is a recommendation that the owner did not confirm (question 6 of the questions file):** the wireframe that the owner selected had them in the head of the tab.
+`ResultPanel` is a component of the page, not a view of the package: its controls run plans of actions, and no stage type derives from the type `Pipeline`. The owner accepted the row `Result` and the place of the size fields on 2026-12-14. The size, the color, and the pick are plain props of the pipeline component (D9 of the core design). The panel keeps its own fields and the plan of `setResult`, which checks the two size values as one size.
 
 ### D6. The view of File
 
@@ -89,7 +89,7 @@ The fields `Width` and `Height` of the panel of the result show the size of the 
 
 ### D10. A view starts a run that costs money only from a click
 
-The money gate of the core design (D15) takes each `update/send` of a page as an action of a person. A view of a wish could send the event `run` with no click, for example in an effect. So the `ViewTools.send` of the page sends the input for a component whose script has a secret only while `navigator.userActivation.isActive` is `true`. Else it sends nothing, and the view gets the error `A run that costs money starts only from a click.` The check is one function of the page with an injected read of the activation, so a test can set it. **Recommendation, not confirmed by the owner (question 4).**
+The money gate of the core design (D15) takes each `update/send` of a page as an action of a person. A view of a wish could send the event `run` with no click, for example in an effect. So the `ViewTools.send` of the page sends the input for a component whose script has a secret only while `navigator.userActivation.isActive` is `true`. Else it sends nothing, and the view gets the error `A run that costs money starts only from a click.` The check is one function of the page with an injected read of the activation, so a test can set it. The owner decided this on 2026-12-14.
 
 ## Interfaces
 
@@ -271,18 +271,18 @@ The list of the stages has a fixed width of 240 pixels. The panel takes the othe
 
 ### States
 
-| Component        | States                                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ImageTabPanel`  | reading (no pipeline entity yet); two stages; three stages; problem of the pipeline (error callout); disabled (no port)                                             |
-| Image tab        | not selected; selected; with focus on `Close`; in the menu `More`                                                                                                   |
-| `StageRow`       | idle; selected; working; out of date; failed; off; the row `Result` (no controls); first and last (one move disabled)                                               |
-| `StagePanel`     | with a view; setting rows; zero state; working with progress; costs money with its run button and a price; failed; stopped; problem; stage type changed; view error |
-| `ResultPanel`    | no input (blank); one input; three inputs with a pick; working; failed with `Run again`; a color that is not valid; disabled                                        |
-| `StagePictures`  | empty (`No pictures yet.`); 1 picture; 12 pictures (8 shown); all in the output; none in the output; saving; not saved                                              |
-| `AddStepMenu`    | closed; open with two stage types of the project; only the types of Wishem; disabled                                                                                |
-| `AssetSize`      | empty; a size; one value not valid (`From 1 to 1024`); saving; not saved; disabled                                                                                  |
-| `NewImageDialog` | empty; with values; a size that is not valid; creating; failed                                                                                                      |
-| `AddImageMenu`   | closed; open; disabled                                                                                                                                              |
+| Component        | States                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ImageTabPanel`  | reading (no pipeline entity yet); two stages; three stages; problem of the pipeline (error callout); disabled (no port)                                                                     |
+| Image tab        | not selected; selected; with focus on `Close`; in the menu `More`                                                                                                                           |
+| `StageRow`       | idle; selected; working; out of date; failed; off; the row `Result` (no controls); first and last (one move disabled)                                                                       |
+| `StagePanel`     | with a view; setting rows; zero state; working with progress; costs money with its run button and a price; failed; stopped; problem; stage type changed, with `Keep the output`; view error |
+| `ResultPanel`    | no input (blank); one input; three inputs with a pick; working; failed with `Run again`; a color that is not valid; disabled                                                                |
+| `StagePictures`  | empty (`No pictures yet.`); 1 picture; 12 pictures (8 shown); all in the output; none in the output; saving; not saved                                                                      |
+| `AddStepMenu`    | closed; open with two stage types of the project; only the types of Wishem; disabled                                                                                                        |
+| `AssetSize`      | empty; a size; one value not valid (`From 1 to 1024`); saving; not saved; disabled                                                                                                          |
+| `NewImageDialog` | empty; with values; a size that is not valid; creating; failed                                                                                                                              |
+| `AddImageMenu`   | closed; open; disabled                                                                                                                                                                      |
 
 Each state is in the style guide in light and dark.
 

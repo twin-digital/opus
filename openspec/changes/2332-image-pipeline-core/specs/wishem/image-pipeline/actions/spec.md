@@ -123,6 +123,30 @@ Each action of `@thrashplay/wishem-image-pipeline` SHALL be a function of the st
 - **WHEN** the `runs` of a stage hold four pictures, and a caller runs `selectOutput` with `Generate 1.2` and `Generate 1.4`
 - **THEN** `output` holds these two pictures, `made` does not change, and the stage after it gets the two pictures
 
+### Requirement: keepOutput writes the source hash with no run
+
+`keepOutput` SHALL give one `store/write-fields` input that writes the source hash of the stage into its field `made`. It SHALL send no event, and SHALL change no other field. It SHALL refuse a stage that is not out of date with `The stage <name> is not out of date.`, a stage with an empty `output` with `The stage <name> has no output.`, and a stage whose task works with `The stage <name> works.`
+
+#### Scenario: A changed code of a stage type that costs money
+
+- **WHEN** a stage that costs money has two pictures in `output`, the code of its stage type changes, and a caller runs the plan of `keepOutput` for it
+- **THEN** the record holds one `store/write-fields` input and no `update/send` input of the plan, `readPipeline` gives `outOfDate` `false` for the stage, `output` and `runs` hold the same pictures, and no task of the stage starts
+
+#### Scenario: A changed setting
+
+- **WHEN** a setting of a stage that costs money changed after its last run, and a caller runs the plan of `keepOutput`
+- **THEN** the stage is not out of date, and the stage after it keeps its input
+
+#### Scenario: A stage that is not out of date
+
+- **WHEN** a caller runs `keepOutput` for a stage whose `made` is its source hash
+- **THEN** the plan is the problem `The stage <name> is not out of date.`
+
+#### Scenario: A stage with no output
+
+- **WHEN** a caller runs `keepOutput` for a new stage that has no picture in `output`
+- **THEN** the plan is the problem `The stage <name> has no output.`
+
 ### Requirement: The refusals of the actions of the stages
 
 The actions SHALL refuse a position that is not from 0 to the number of the stages, a type that is not a stage type, the type `Pipeline`, a name that a different stage has, the name `Result`, an empty name, and a setting that is not a setting of the type. A standard field and a field of state SHALL NOT be a setting.

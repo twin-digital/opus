@@ -2,7 +2,7 @@
 
 ### Requirement: The topic image-pipeline gives the pipeline of an image asset
 
-The guide SHALL have the topic `image-pipeline`. It SHALL give the terms of the pipeline and the ten tools with one example call of each. It SHALL tell the agent to change the picture of an image asset only through the pipeline tools, and SHALL say what the reconciler does with a picture that changes outside its pipeline. It SHALL say that no tool changes a type of Wishem, and that `runStage` asks the designer before a run that costs money. Each example call SHALL pass the schema of its tool.
+The guide SHALL have the topic `image-pipeline`. It SHALL give the terms of the pipeline and the eleven tools with one example call of each. It SHALL tell the agent to change the picture of an image asset only through the pipeline tools, and SHALL say what the reconciler does with a picture that changes outside its pipeline. It SHALL say that no tool changes a type of Wishem, and that `runStage` asks the designer before a run that costs money. Each example call SHALL pass the schema of its tool.
 
 #### Scenario: The list of topics
 
@@ -13,6 +13,11 @@ The guide SHALL have the topic `image-pipeline`. It SHALL give the terms of the 
 
 - **WHEN** a test reads the topic
 - **THEN** it holds the terms pipeline, pipeline component, stage, stage type, active picture, label, source hash, out of date, and costs money, and the sentence that the agent does not change the picture of an image asset with `setField` on the asset
+
+#### Scenario: The tool keepOutput
+
+- **WHEN** a test reads the topic
+- **THEN** it holds the sentence that `keepOutput` starts no run, and that the agent calls it only when the wish asks to keep the output of a stage
 
 #### Scenario: No automatic and no manual stage
 

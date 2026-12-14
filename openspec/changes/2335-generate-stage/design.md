@@ -79,7 +79,7 @@ A stage script gets each reference as a `StagePicture` with `image` and `notes.n
 
 The action `setReferences` writes the setting. An argument names the followed component by its asset: `asset` alone is the pipeline component of that image asset, and `asset` with `stage` is that stage of its pipeline. The picture of a followed component is an output of a run, so the workbench byte storage holds it, and the plan names no copy.
 
-A followed stage can have more than one picture in its output. The item takes the first. **Recommendation, not confirmed by the owner (question 7 of the questions file).** The page offers `An image asset...` and `A picture of this asset...`, as before. The form with `stage` is for the agent tool.
+A followed stage can have more than one picture in its output. The item takes the first. The owner decided this on 2026-12-14. The page offers `An image asset...` and `A picture of this asset...`, as before. The form with `stage` is for the agent tool.
 
 ### D5. A reference that follows a component
 

@@ -28,13 +28,13 @@ Interfaces: consumes `readPipeline`, the actions, and `Plan` of `2332`. Produces
 
 ## Task 3: The panel of a stage and the pictures
 
-Read: design.md D5, "UI"; spec `wishem/image-pipeline/asset-view`, "The panel of a stage shows its run", "The run button of a stage", "The body of the panel", "A view that fails stays in the body", "The pictures of a stage and its output".
+Read: design.md D5, "UI"; spec `wishem/image-pipeline/asset-view`, "The panel of a stage shows its run", "The run button of a stage", "The button Keep the output", "The body of the panel", "A view that fails stays in the body", "The pictures of a stage and its output".
 
 Files: `workbench-app`: `src/components/StagePanel.tsx`, `StagePictures.tsx`, their test files, `src/style-guide/sections/components/StagePanelSpecimens.tsx`, its specimen test; `.changeset/2333-03-stage-panel.md`
 
-Interfaces: consumes `StageView` of `2332`. Produces `StagePanel` with the props `renderView` and `renderSetting` for Task 4.
+Interfaces: consumes `StageView` and the action `keepOutput` of `2332`. Produces `StagePanel` with the props `run`, `renderView`, and `renderSetting` for Task 4.
 
-- [ ] 3.1 Write the component tests of each scenario of the five requirements: the text `costs money`, the run button of a stage that costs money with `action` and the price, `Run again` after a failed and after a stopped run, no run button for a current stage that does not cost money, and the text of a changed stage type. Show the failing run. Then write the two components. Verify that each test passes.
+- [ ] 3.1 Write the component tests of each scenario of the six requirements: the text `costs money`, the run button of a stage that costs money with `action` and the price, `Run again` after a failed and after a stopped run, no run button for a current stage that does not cost money, the text of a changed stage type, and the button `Keep the output` (the plan of `keepOutput` that `run` gets, and no button for a new stage, for a current stage, for a working stage, and for a stage that does not cost money). Show the failing run. Then write the two components. Verify that each test passes.
 - [ ] 3.2 Add the specimens in each state of "States", in light and dark. Add each specimen to the axe test. Verify that the axe test passes.
 - [ ] 3.3 Add the changeset. Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-workbench-app`, each in a slot.
 
@@ -71,6 +71,6 @@ Read: design.md "The test guide", "Risks / Trade-offs", "Rules of the tests".
 Files: `workbench-app`: `tests/image-tab.guide.spec.ts`, `tests/e2e-urls.ts`, `playwright.config.ts`; `nodejs/wishem/docs/designer-guide.md`; `nodejs/wishem/agent/guide/image-pipeline.md` (the names of the controls); `.changeset/2333-06-documents.md`
 
 - [ ] 6.1 Write `tests/image-tab.guide.spec.ts` with steps 2 to 9 of "The test guide", with the port name `image-tab` and its own project. Run only this spec file: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/image-tab.guide.spec.ts`, and only when the brief of the task gives a UI test run. Else record it as "not run: no UI test run in the brief". With a UI test run, do five runs of the spec file: three plain, and two under load.
-- [ ] 6.2 Describe the image tab, the menu, and the dialog in `docs/designer-guide.md`.
+- [ ] 6.2 Describe the image tab, the menu, the dialog, and the button `Keep the output` in `docs/designer-guide.md`.
 - [ ] 6.3 When `1907-asset-row-actions` is on `main`: write the test that `Replace image` of an image asset sets `file` of its file stage (the first stage of the list, when it is a `File` stage), show the failing run, and change the action. When it is not on `main`, record this in the report for the lead agent, and change nothing.
 - [ ] 6.4 Add the changeset. Run Prettier. Run typecheck and lint with the filter `@thrashplay/wishem-workbench-app`, each in a slot.

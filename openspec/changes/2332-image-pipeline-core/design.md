@@ -88,7 +88,7 @@ A **stage type** is a component type of the workbench with the standard fields (
 
 - `state` lists the prop names that hold state and that are not settings. The source hash needs it (D4).
 - `each: true` says that the stage works on each picture alone, so a run can work on only the new pictures of its input (D14).
-- `cost` is the price of one run in US dollars, for the run button and for the question of the agent. It does not decide if the stage costs money (D15). **Recommendation, not confirmed by the owner (question 1 of the questions file):** `cost` is a number. The first build had a boolean.
+- `cost` is the price of one run in US dollars, for the run button and for the question of the agent. It does not decide if the stage costs money (D15). The owner decided on 2026-12-14: `cost` is a number. The first build had a boolean.
 - `action` is the label of the run button of a stage that costs money, for example `Generate`. `references` lists the prop names of the `image-list` settings that hold reference pictures (`2335`). `from` names the stage type of Wishem that a derived type comes from (`2334`).
 - The key has no entry `run`. The system has no automatic kind and no manual kind (D6). A sidecar with `stage.run` is a load problem.
 - The label of the component type is the label of the stage type.
@@ -131,10 +131,12 @@ A stage is **out of date** when its `made` is not its source hash. A new stage h
 
 - The hash does not hold the values of a run event.
 - A stage follows a different component only through a reference setting (`2335`): the reconciler writes the current picture of the followed component into the item of the setting. So the settings part holds the value of each reference that the stage follows.
-- A change of the code of a stage type puts each stage of the type out of date. A stage that does not cost money then runs again. A stage that costs money shows out of date and waits for its button. `StageView.codeChanged` is `true` when only the code part differs, so the page can say why.
+- A change of the code of a stage type puts each stage of the type out of date. A stage that does not cost money then runs again. A stage that costs money shows out of date and waits for a person: a run, or the action `Keep the output`. `StageView.codeChanged` is `true` when only the code part differs, so the page can say why.
 - The functions `stageMark` of `@thrashplay/wishem-scripts` and `componentMark` of `@thrashplay/wishem-image-pipeline` compute the source hash. The run computes it from the props that the task got: for each prop name of the sidecar (`context.sidecar.props`) that is not a standard field and that `state` does not name, the pair of the name and its value, `null` when the task got no value, and with `context.sidecar.code`. `componentMark` uses the same names from the prop map of the sidecar, `null` for a field with no value, and `code` of the stage type. So a setting with no value gives the same hash on each side, also when the process boundary drops the key. A view can thus send the event `run` with no knowledge of the hash.
 - Each reader gets the code hash in `StageType.code`. `stageTypesOf` of `@thrashplay/wishem-image-pipeline` gives the stage types from a record of file texts, with `codeHash`. The workbench process gives it the files of the stages folder and the scripts of the part `code`. The page gives it the same two sets (`2333`).
 - When a setting changes while a run works, the run writes the old hash, and the stage is still out of date. This is correct.
+- **Keep the output.** The owner decided on 2026-12-14: the action `keepOutput` writes the source hash of a stage into its `made`, with no run. The stage is then not out of date, and its `output`, `runs`, and `taken` do not change. So a designer does not pay for a new run after an update of Wishem that changes the code of a stage type. The page has the button `Keep the output` (`2333`), and the agent has the tool `keepOutput`. The action sends no event, so the money gate (D15) has no part in it.
+- The action does not ask why the stage is out of date: it also keeps the output after a change of a setting or of the input. The output then comes from the earlier settings. A later run of a stage with `each` adds only the new pictures of its input (D14).
 - Alternative: `outOfDate` of the part `tasks`. Rejected: it compares with the last run only, so a restore of an earlier state (`2336`) would show a stage as out of date that is not.
 
 ### D5. stage() makes the script of a stage type
@@ -266,6 +268,7 @@ Each action reads the state and gives a plan: the hashes that the workbench byte
 - `moveStage` is one write of `stages`.
 - `setResult` writes `width`, `height`, `blank`, and `pick` of the pipeline component.
 - `runStage` and `stopStage` with no `stage` act on the pipeline component.
+- `keepOutput` is one write of `made` of a stage with its source hash (D4). It refuses a stage that is not out of date, a stage with an empty `output`, and a stage whose task works. It has no form for the pipeline component, which does not cost money.
 
 No action has a special case for a last stage: each stage can be removed, moved, and turned off.
 
@@ -283,8 +286,8 @@ The owner decided on 2026-12-13: a stage type costs money when its script declar
 - So the reconciler, a start after a restart, a replay, a rewind, an undo, and a write of a different script never start a task that can read a secret. A replay applies the recorded `update/send` of a person again, and the task runner runs no task of a replay, as before.
 - **The persons.** The start of the workbench gives `isPerson`: `true` for the input source of a page, for the source of a wish, and for the source of `call-tools.ts`. It is `false` for each other source, also `reconciler`.
 - **The agent.** The tool `runStage` asks the designer before it sends the event to a stage that costs money, with the question path of `addPackage`: `Run <stage> of <file of the asset>? This stage costs money.`, and with the price when the stage type has `cost`. A refusal gives the error result `The designer did not approve the run.` and no input. Each run asks. `2335` adds the estimate of `Generate` to the question.
-- **The page.** A view sends a run with `ViewTools.send`. `2333` lets the page send the event for a script with a secret only during a user activation of the browser, so that code of a view cannot start a run with no click. **Recommendation, not confirmed by the owner (question 4).**
-- **The scope.** A construct whose update subsystem gets no `isPerson` has no gate, as before. Only the workbench construct gives it. **Recommendation, not confirmed by the owner (question 2):** the product constructs get the gate in a later change.
+- **The page.** A view sends a run with `ViewTools.send`. `2333` lets the page send the event for a script with a secret only during a user activation of the browser, so that code of a view cannot start a run with no click. The owner decided this on 2026-12-14.
+- **The scope.** A construct whose update subsystem gets no `isPerson` has no gate, as before. Only the workbench construct gives it. The owner decided on 2026-12-14: the product constructs get the gate in a later change.
 - The key `cost` of the sidecar gives only the price on the button. `StageView.cost` is `true` when the script has a secret.
 - For "generate until" (#2342): the grant of one click is in the memory of the reconciler only (D14).
 
@@ -297,7 +300,7 @@ The model gets the field type `component-list`: an ordered list of distinct comp
 - The validation finds the target of an item as it finds the target of a `component` value: in the model first, and then in the models of `targets`.
 - A removal of a component does not depend on a list that names it. The item stays, and a reader skips it.
 - The type of a `component-list` prop in a script and in a view is `readonly string[]`. `ref` and `through` do not take a `component-list` prop.
-- The inspector shows a `component-list` field as a read-only list (see "UI"). **Recommendation, not confirmed by the owner (question 3).**
+- The inspector shows a `component-list` field as a read-only list (see "UI"). The owner selected this form on 2026-12-14.
 - The check of a cycle of component references does not follow a `component-list` value.
 
 ### D17. A tool can wait for a settled pipeline
@@ -592,6 +595,8 @@ export const actions: {
   /** With no `stage`: the pipeline component. */
   runStage(state: PipelineState, args: { asset: Id; stage?: string; values?: EventValues }, newId: NewId): Plan
   stopStage(state: PipelineState, args: { asset: Id; stage?: string }): Plan
+  /** Writes the source hash of the stage into `made`. Sends no event. */
+  keepOutput(state: PipelineState, args: { asset: Id; stage: string }): Plan
   selectOutput(
     state: PipelineState,
     args: { asset: Id; stage: string; pictures: readonly string[] },
@@ -755,6 +760,12 @@ The feed, the run event for one source hash, a copy of bytes, and the rules R5 a
 { "tool": "setResult", "arguments": { "asset": "a_3f9c21d0-…", "width": 16 } }
 → error: "width: The size is not from 1 to 1024 pixels."
 
+{ "tool": "keepOutput", "arguments": { "asset": "a_3f9c21d0-…", "stage": "Generate" } }
+→ { "ok": true, "seq": 440 }
+
+{ "tool": "keepOutput", "arguments": { "asset": "a_3f9c21d0-…", "stage": "File" } }
+→ error: "stage: The stage File is not out of date."
+
 { "tool": "writeScript", "arguments": { "target": "workbench", "name": "File", "code": "…" } }
 → error: "name: The stage type File comes with Wishem and cannot be changed. Make a derived stage type."
 ```
@@ -776,7 +787,7 @@ The refusal of the gate, as an outcome of the hub:
 | `@thrashplay/wishem-update`            | private              | minor | The task context gives the sidecar of the script. The option `isPerson` and the money gate.                                                                                                                                    |
 | `@thrashplay/wishem-renderer-react`    | private              | minor | The type of a `component-list` prop in a view.                                                                                                                                                                                 |
 | `@thrashplay/wishem-construct-manager` | private              | minor | The option `builtInScripts` of the script host, of the task process, and of the read paths.                                                                                                                                    |
-| `@thrashplay/wishem-agent`             | private              | minor | The ten tools, the question of `runStage`, the refusals, the topic `image-pipeline`, the system prompt, the field type in the schemas and the guide.                                                                           |
+| `@thrashplay/wishem-agent`             | private              | minor | The eleven tools, the question of `runStage`, the refusals, the topic `image-pipeline`, the system prompt, the field type in the schemas and the guide.                                                                        |
 | `@thrashplay/wishem-workbench-app`     | private              | minor | The start: the definitions, the built-in scripts, the reconciler, and `isPerson`. The field row of a `component-list` field.                                                                                                   |
 | `@thrashplay/wishem`                   | private              | minor | The archive holds the new package. The type `Image` of a new project has `width` and `height`.                                                                                                                                 |
 | `@thrashplay/wishem-workbench`         | private              | patch | The workbench model of the repository holds the definitions of `File` and `Pipeline`.                                                                                                                                          |
@@ -789,8 +800,8 @@ No published package changes. The new package and its dependencies change the pa
 
 This change has one UI part: the field row of a `component-list` field in the inspector. The image tab is in `2333`.
 
-- **Option A (planned, a recommendation that the owner did not confirm, question 3):** a read-only list. Each item shows the text that the select of a `component` field shows for that component (the name of its entity, and the label of its type). An item with no target shows `Not found` in the muted role. The row has no control. The image tab of `2333` and the pipeline tools change `stages`.
-- **Option B:** a list control as a `reference-list` field has, with add, remove, and move. Not planned: `stages` has rules that a generic control does not know (D1a).
+- **Option A (selected by the owner, 2026-12-14):** a read-only list. Each item shows the text that the select of a `component` field shows for that component (the name of its entity, and the label of its type). An item with no target shows `Not found` in the muted role. The row has no control. The image tab of `2333` and the pipeline tools change `stages`.
+- **Option B:** a list control as a `reference-list` field has, with add, remove, and move. Not selected: `stages` has rules that a generic control does not know (D1a).
 
 ```
  Stages      ship · File
@@ -835,8 +846,8 @@ Gone from the build: the rule R6, the state field `sized`, the event value `size
 - `runs` grows with each new picture. One item is about 150 bytes in the model, and each picture is a byte file of the workbench model folder. `2336` gives the removal and the garbage collect.
 - The definitions of the types of Wishem are in the model of the project. A later version of Wishem can add a field. It never removes or renames one.
 - A stage script runs in the task process, so each run costs the start of a task. A pipeline of many stages runs them one after the other.
-- The code hash of a script covers each helper file of its scripts folder, as the digest of a script does. So a change of one helper file of a project puts each stage of each stage type of the project out of date. An update of Wishem that changes a file of the stages folder puts each stage of a type of Wishem out of date: each `File` stage and each pipeline component runs one time, and each stage that costs money shows out of date until a person runs it (question 5).
-- The gate takes each `update/send` of a page as an action of a person. `2333` closes the path of a view that sends with no click (question 4).
+- The code hash of a script covers each helper file of its scripts folder, as the digest of a script does. So a change of one helper file of a project puts each stage of each stage type of the project out of date. An update of Wishem that changes a file of the stages folder puts each stage of a type of Wishem out of date: each `File` stage and each pipeline component runs one time, and each stage that costs money shows out of date until a person runs it or presses `Keep the output` (D4).
+- The gate takes each `update/send` of a page as an action of a person. `2333` closes the path of a view that sends with no click.
 - A test or a script that sends `update/send` to a script with a secret from a source that is not a person is refused after this change. Task 10 finds each such test of the repository and gives it a person source.
 - A component of the list whose script has no handler `run` stays out of date with no task entry, so its pipeline is never settled, and `readPipeline` with `wait` ends at its limit. `readPipeline` gives no problem for it in this change.
 - A new field type changes `@thrashplay/wishem-core`, which each package depends on. The type is additive: no value of an existing model changes.

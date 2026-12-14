@@ -42,7 +42,7 @@ The owner changed the model on 2026-12-13, after a first build of this change (#
 
 - `wishem/core/model`: the field type `component-list`.
 - `wishem/update/tasks`: the option `isPerson` and the money gate.
-- `wishem/agent/tool-server`: the ten pipeline tools, the question of `runStage`, the refusal of a change of a type of Wishem, and the field type in the field tools.
+- `wishem/agent/tool-server`: the eleven pipeline tools, the question of `runStage`, the refusal of a change of a type of Wishem, and the field type in the field tools.
 - `wishem/agent/guide`: the topic `image-pipeline` and the system prompt.
 - `wishem/agent/agent-subsystem`: an input of the reconciler and a `bytes/` input are no later change.
 - `wishem/scripts/script-contract`: the key `stage` of a sidecar, the built-in scripts folder of a load, and the type of a `component-list` prop.

@@ -131,7 +131,7 @@ The panel SHALL show the name of the stage in a text field that renames it, and 
 #### Scenario: A changed stage type
 
 - **WHEN** a wish changed the script of the stage type of a stage that costs money
-- **THEN** the panel shows `The stage type changed after the last run.` and the run button
+- **THEN** the panel shows `The stage type changed after the last run.`, the run button, and `Keep the output`
 
 ### Requirement: The run button of a stage
 
@@ -156,6 +156,25 @@ The panel SHALL show the run button when the stage costs money, when its last ru
 
 - **WHEN** a stage with `each` gave `failed` pictures and a problem, and the designer presses `Run again`
 - **THEN** the stage runs, and `make` gets only the failed pictures
+
+### Requirement: The button Keep the output
+
+The panel SHALL show the button `Keep the output` after the run button for a stage that costs money, is out of date, has one picture or more in `output`, and has no working task. The button SHALL run the plan of the action `keepOutput`. It SHALL send no `update/send`. The panel SHALL NOT show the button for each other stage.
+
+#### Scenario: The output is kept
+
+- **WHEN** the code of the stage type of a stage that costs money changed, the stage has two pictures in its output, and the designer presses `Keep the output`
+- **THEN** the hub records one `store/write-fields` input for the component of the stage and no `update/send`, the badge `Out of date` and the button `Keep the output` go away, and the two pictures stay in the output
+
+#### Scenario: A new stage
+
+- **WHEN** the designer selects a new stage that costs money and has no picture
+- **THEN** the panel shows the run button and no button `Keep the output`
+
+#### Scenario: A stage that does not cost money
+
+- **WHEN** the last run of a stage that does not cost money failed
+- **THEN** the panel shows `Run again` and no button `Keep the output`
 
 ### Requirement: A view starts a run that costs money only from a click
 
