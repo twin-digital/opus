@@ -48,6 +48,7 @@ const TEXTS = ['a', 'b', 'c', 'd', 'a', 'b']
 const setOf = (version: number, text: string, log: string[]): ScriptSet => {
   const script: LoadedScript = {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: {

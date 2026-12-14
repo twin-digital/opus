@@ -79,6 +79,7 @@ import {
 } from '@thrashplay/wishem-host-nodejs'
 import { createSecretStore, SecretStoreError, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
+import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { createSessionLog, type SessionLog } from '@thrashplay/wishem-host-nodejs/session-log'
 import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
@@ -92,6 +93,7 @@ import { attachSessionLog } from './session/attach.ts'
 import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
+import { attachWorkbenchPipelines, isPerson, PAGE_INPUT_ID, type WorkbenchPipelines } from './pipelines.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
@@ -360,7 +362,6 @@ const SIDECAR_SUFFIX = '.view.json'
 const VIEW_SUFFIX = '.tsx'
 const TEST_VIEW_SUFFIX = '.test.tsx'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
-const PAGE_INPUT_ID = /^page-[0-9a-f]{16}-input$/
 
 /**
  * The sources of the inputs: the input port of the page (`hub-client.ts`), the storage of the product folder, and the agent.
@@ -1120,8 +1121,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       const hostLinks = linksOf(resolve(scripts))
       host = await startScriptHost({
         folder: resolve(scripts),
+        builtInScripts: stagesFolder,
         ...(hostLinks === undefined ? {} : { links: hostLinks }),
         byteIndex: 'bytes',
+        isPerson,
         taskBytes: () => taskBytes,
         readSecrets: (names) => secretStore.get(names),
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
@@ -1284,10 +1287,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
   let changeUndo: ChangeUndoRunner | undefined
-  // The change runner ends first, then the task storage writes its last facts, then the hub stops.
+  let pipelines: WorkbenchPipelines | undefined
+  // The reconciler and the change runner end first, then the task storage writes its last facts, then the hub stops.
   const closeConstruct = async () => {
     try {
       try {
+        await pipelines?.close()
         await changeUndo?.close()
       } finally {
         await taskStorage?.close()
@@ -1298,6 +1303,14 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
   try {
     changeUndo = attachChangeUndo({ hub: construct.hub, log })
+    // A pipeline needs the image assets of a product and the scripts that run its stages.
+    if (product !== undefined && scriptHost !== undefined) {
+      pipelines = await attachWorkbenchPipelines({
+        hub: construct.hub,
+        bytes: { workbench: construct.bytes.store, product: construct.bytes.product },
+        log,
+      })
+    }
   } catch (error) {
     await closeConstruct()
     await closeScripts().catch(() => undefined)
@@ -1395,6 +1408,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       : { packages: { root: projectPackages.root, view: projectPackages.view } }),
       ...(projectPackages === undefined ? {} : { project: { root: projectPackages.root, hidden: [secretStore.file] } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
+      ...(pipelines === undefined ? {} : { stageTypes: pipelines.stageTypes }),
       ...(constructs === undefined ? {} : { game: { read: () => constructs.running.get('play')?.reader.read() } }),
       ...(launch === undefined ?
         {}

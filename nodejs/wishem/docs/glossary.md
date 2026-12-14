@@ -48,7 +48,7 @@ Terms in each group are in alphabetical order.
 
 **Run controls** (**Proposed**): The tool of the workbench page that runs, pauses, resumes, steps, steps back, and stops the product construct `play`. It reads the part `constructs` and sends `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind` through the input port of the page. It shows the status, the tick, and the time of the product construct.
 
-**Stage** (**Proposed**): The area of the workbench page that draws the product construct `play` with the React renderer and the React views of the product. The stage reads the product construct through a link of its own, and it sends no input to it.
+**Stage** (**Proposed**): The area of the workbench page that draws the product construct `play` with the React renderer and the React views of the product. The stage reads the product construct through a link of its own, and it sends no input to it. Not the same as the **stage** of a pipeline.
 
 **Workbench**: The part of a project that the designer uses to make the product. The workbench shows and changes the product. It holds the tools. A workbench is a model that is made with Wishem. It is not a game. The workbench runs as its own construct, and that construct does not hold the subsystems of the product. The workbench construct can have scripts of its own.
 
@@ -191,6 +191,26 @@ Terms in each group are in alphabetical order.
 **Run**: One time that the agent carries out an asset prompt. A run produces things.
 
 **Select step** (**Agreed**, the owner, 2026-11-29, #492): A step that takes one image of a list and pushes it into an image.
+
+## The image pipeline
+
+**Active picture** (**Agreed**, the owner, 2026-12-13, #2332): The picture that an image asset has now, in the `bytes` field of its image component. A build of the product holds only the active picture.
+
+**Costs money** (of a stage) (**Agreed**, the owner, 2026-12-13, #2332): The script of the stage type has a secret. Only an action of a person starts a run of such a stage.
+
+**Label** (of a picture) (**Agreed**, the owner, 2026-12-13, #2332): The name of one picture of a stage or of the pipeline component, `<stage name> <run>.<number>`, for example `Generate 3.2`. The pipeline component has the name `Result`. Not the same as the **Label** of a component type or a field.
+
+**Out of date** (of a stage) (**Agreed**, the owner, 2026-12-13, #2332): The **source hash** of the stage is not the hash that the output was made from. The pipeline component can also be out of date.
+
+**Pipeline** (**Agreed**, the owner, 2026-12-13, #2332): The stages that make the picture of one image asset, in order, and the pipeline component. It is one entity of the workbench model. Each image asset has one pipeline.
+
+**Pipeline component** (**Agreed**, the owner, 2026-12-13, #2332): The component of the type `Pipeline` that gives the result of a pipeline. It holds the list of the stages and the size of the picture. It is not a stage.
+
+**Source hash** (**Agreed**, the owner, 2026-12-13, #2332): A hash of the settings, the input, and the code of the stage type of a stage.
+
+**Stage** (of a pipeline) (**Agreed**, the owner, 2026-12-13, #2332): One step of a pipeline: a component that the list of the pipeline component names. It gets pictures from the stage before it, and gives pictures to the stage after it. Not the same as the **Stage** of the workbench page.
+
+**Stage type** (**Agreed**, the owner, 2026-12-13, #2332): The kind of a stage: a component type of the workbench with the standard fields whose script sidecar has the key `stage`. The stage type `File` comes with Wishem.
 
 ## Checking
 

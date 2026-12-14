@@ -4,7 +4,7 @@ import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { modelFolder } from './index.js'
 
 describe('the base workbench model', () => {
-  it('is a correct model with one AppBar entity', async () => {
+  it('is a correct model with one AppBar entity and the types of Wishem', async () => {
     const folder = await readModelFolder(modelFolder)
     expect(folder.problems).toEqual([])
 
@@ -14,9 +14,8 @@ describe('the base workbench model', () => {
     }
 
     expect(result.warnings).toEqual([])
-    expect(result.model.definitions).toHaveLength(1)
-    const type = result.model.definitions[0]
-    expect(type.label).toBe('AppBar')
+    expect(result.model.definitions.map((definition) => definition.label)).toEqual(['AppBar', 'Pipeline', 'File'])
+    const type = result.model.definitions.find((definition) => definition.label === 'AppBar')!
     expect(type.fields).toHaveLength(2)
     expect(type.fields[0]).toMatchObject({ label: 'title', type: 'string' })
     expect(type.fields[1]).toEqual({ id: 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45', label: 'renames', type: 'number' })
@@ -35,7 +34,7 @@ describe('the base workbench model', () => {
       expect.fail(JSON.stringify(result.problems))
     }
 
-    const type = result.model.definitions[0]
+    const type = result.model.definitions.find((definition) => definition.label === 'AppBar')!
     const title = type.fields[0]
     expect(result.model.entities[0].components[0].fields).toEqual({ [title.id]: 'Wishem' })
   })

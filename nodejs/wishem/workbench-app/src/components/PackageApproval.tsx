@@ -1,8 +1,8 @@
-import type { PackageRequest } from '@thrashplay/wishem-agent/wishes'
+import type { PackageRequest, WishRequest } from '@thrashplay/wishem-agent/wishes'
 import { Badge, Button, Callout } from '@thrashplay/wishem-ui'
 
 export interface PackageApprovalProps {
-  request: PackageRequest
+  request: WishRequest
   /**
    * The answer in flight. Both buttons are disabled, and the selected button shows its loading state.
    */
@@ -40,10 +40,41 @@ export const formatSize = (size: number | null): string => {
 const termClass = 'font-mono text-label text-fg-muted uppercase'
 const valueClass = 'min-w-0 font-mono text-ui break-words text-fg'
 
+const PackageTerms = ({ request }: { request: PackageRequest }) => (
+  <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5'>
+    <dt className={termClass}>Version</dt>
+    <dd className={valueClass}>{request.version}</dd>
+    <dt className={termClass}>Range</dt>
+    <dd className={valueClass}>{request.range}</dd>
+    <dt className={termClass}>Size</dt>
+    <dd className={valueClass}>{formatSize(request.size)}</dd>
+    <dt className={termClass}>Dependencies</dt>
+    <dd className={valueClass}>{String(request.dependencies)}</dd>
+    <dt className={termClass}>Install script</dt>
+    <dd className={valueClass}>
+      {request.installScript ?
+        <span className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
+          <Badge variant='warning'>Install script</Badge>
+          <span className='min-w-0 font-sans text-small text-fg'>
+            The workbench installs it with no install script, so it can fail.
+          </span>
+        </span>
+      : 'None in the package'}
+    </dd>
+  </dl>
+)
+
+const titleOf = (request: WishRequest): string =>
+  request.kind === 'run' ? `Run ${request.stage} of ${request.file}?` : `Add ${request.name} to the ${request.side}?`
+
+const runText = (price: number | null): string =>
+  price === null ? 'This stage costs money.' : `This stage costs money. The price is about $${String(price)}.`
+
 /**
- * The question to add a package: the title, the version, the range that goes into `package.json`, the size, the
- * count of dependencies, the install script, and the buttons `Allow` and `Deny`. All content comes from props, and
- * each text shows as a string child. The component moves no focus. The wrapper is a polite live region.
+ * The question of a wish to the designer. A package request shows the title, the version, the range that goes into
+ * `package.json`, the size, the count of dependencies, and the install script. A run request shows the stage, the
+ * file, and the price. Each question has the buttons `Allow` and `Deny`. All content comes from props, and each text
+ * shows as a string child. The component moves no focus. The wrapper is a polite live region.
  */
 export const PackageApproval = ({
   request,
@@ -56,29 +87,11 @@ export const PackageApproval = ({
   const inert = answering !== undefined || disabledReason !== undefined
   return (
     <div aria-live='polite' data-package-request=''>
-      <Callout variant='warning' title={`Add ${request.name} to the ${request.side}?`}>
+      <Callout variant='warning' title={titleOf(request)}>
         <div className='mt-1 grid gap-2'>
-          <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5'>
-            <dt className={termClass}>Version</dt>
-            <dd className={valueClass}>{request.version}</dd>
-            <dt className={termClass}>Range</dt>
-            <dd className={valueClass}>{request.range}</dd>
-            <dt className={termClass}>Size</dt>
-            <dd className={valueClass}>{formatSize(request.size)}</dd>
-            <dt className={termClass}>Dependencies</dt>
-            <dd className={valueClass}>{String(request.dependencies)}</dd>
-            <dt className={termClass}>Install script</dt>
-            <dd className={valueClass}>
-              {request.installScript ?
-                <span className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
-                  <Badge variant='warning'>Install script</Badge>
-                  <span className='min-w-0 font-sans text-small text-fg'>
-                    The workbench installs it with no install script, so it can fail.
-                  </span>
-                </span>
-              : 'None in the package'}
-            </dd>
-          </dl>
+          {request.kind === 'run' ?
+            <p className='text-small break-words text-fg'>{runText(request.price)}</p>
+          : <PackageTerms request={request} />}
           <div className='flex flex-wrap gap-2'>
             <Button
               variant='maker'

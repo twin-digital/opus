@@ -1,0 +1,107 @@
+# The image pipeline
+
+The picture of an image asset of the game comes from a pipeline of stages. This topic gives the terms, the tools, and the rules of a pipeline.
+
+An **image asset** is an asset of the product with a component of an image type: a component type with a `bytes` field that accepts an image, and the `number` fields `width` and `height`. Each image asset has one pipeline. An asset that `addAsset` makes, or that the designer imports, also gets one.
+
+## The terms
+
+- **pipeline**: the list of stages of one image asset, and its pipeline component.
+- **pipeline component**: the part that gives the result of the pipeline, from the output of the last stage. It holds the size, the color of the blank picture, and the pick. It is not a stage. The name of its pictures is `Result`.
+- **stage**: one step of a pipeline. It gets pictures from the stage before it, and gives pictures to the stage after it.
+- **stage type**: the kind of a stage, for example `File`. It gives the script and the settings of the stage.
+- **active picture**: the picture that the asset has now.
+- **label**: the name of one picture, `<stage name> <run>.<number>`, for example `File 1.1`.
+- **source hash**: a hash of the settings, the input, and the code of the stage type.
+- **out of date**: the source hash is not the hash of the last run.
+- **costs money**: the script of the stage type has a secret.
+
+## The types of Wishem
+
+- The stage type `File`: its output is the picture of its setting `file`. It does not use its input.
+- The type `Pipeline`, the type of the pipeline component: it gives the picture of its setting `pick`, or the first picture of its input. With no input, it gives the blank picture, which is magenta when `blank` has no value. It crops or pads the picture to the size. It scales no picture.
+
+No tool changes a type of Wishem. `writeScript`, `editScript`, `writeView`, `editView`, `addField`, `removeField`, and `removeComponentType` refuse them. `readScript` gives their code. When a wish needs a different behaviour, make a derived stage type.
+
+## When a stage runs
+
+A stage, or the pipeline component, that is out of date and does not cost money runs by itself. A stage that costs money runs only when `runStage` or the designer starts it. `runStage` asks the designer before a run that costs money. A run that failed or that a person stopped waits for a change of its sources, or for `runStage`.
+
+## Change a picture only through the pipeline
+
+The pipeline is the source of the picture. Do not change the picture of an image asset with `setField` on the asset. Use the tools below.
+
+When a picture changes outside its pipeline, for example after an edit of the asset file, the workbench does one of these:
+
+- A pipeline with exactly one `File` stage takes the new picture into `file` of the `File` stage.
+- Each other pipeline writes the result of the pipeline again, so the edit is lost.
+
+## The tools
+
+Each tool takes the ID of the asset in `asset`. `stage` is the name or the component ID of a stage. The values in `<...>` below are placeholders.
+
+`readPipeline` reads a pipeline, with the settings and the pictures of each stage and of the result. With no `asset`, it gives one line for each image asset. It changes nothing. With `wait`, it gives the pipeline when it is settled, or after `timeout` seconds (60 when not given, at most 900). Call it with `wait` after a change.
+
+```json
+[{ "tool": "readPipeline", "arguments": { "asset": "<asset ID>", "wait": true } }]
+```
+
+`addImageAsset` makes an image asset with its pipeline. With `source` `file`, `file` is the hash of a picture, for example from `putImage`. With `source` `empty`, the pipeline has no stage.
+
+```json
+[{ "tool": "addImageAsset", "arguments": { "source": "file", "file": "<hash>", "name": "ship" } }]
+```
+
+`setResult` sets the result of the pipeline: `width` and `height` (each from 1 to 1024 pixels, always together), `blank` (a color `#rrggbb`), and `pick` (the label or the hash of a picture of the input of the pipeline component). The value `null` clears a value. With no size, the picture keeps the size of the input.
+
+```json
+[{ "tool": "setResult", "arguments": { "asset": "<asset ID>", "width": 16, "height": 16 } }]
+```
+
+`addStage` adds a stage at the end, or at `position` (from 0). `type` is the label or the ID of a stage type.
+
+```json
+[{ "tool": "addStage", "arguments": { "asset": "<asset ID>", "type": "File", "position": 0 } }]
+```
+
+`setStage` changes the settings of a stage by name, its `name`, or `enabled`. The value `null` clears a setting. A stage cannot have the name `Result`.
+
+```json
+[{ "tool": "setStage", "arguments": { "asset": "<asset ID>", "stage": "File", "settings": { "file": "<hash>" } } }]
+```
+
+`moveStage` moves a stage to a new position.
+
+```json
+[{ "tool": "moveStage", "arguments": { "asset": "<asset ID>", "stage": "File 2", "position": 0 } }]
+```
+
+`removeStage` removes a stage. With no stage, the pipeline gives the blank picture.
+
+```json
+[{ "tool": "removeStage", "arguments": { "asset": "<asset ID>", "stage": "File 2" } }]
+```
+
+`runStage` runs a stage, or with no `stage` the pipeline component. It waits until the pipeline is settled, or until a task of the pipeline fails, and gives the pipeline. Set `wait` to `false` to get no pipeline and no wait. `values` are the values of the event `run`.
+
+```json
+[{ "tool": "runStage", "arguments": { "asset": "<asset ID>", "stage": "File" } }]
+```
+
+`stopStage` stops the task of a stage, or with no `stage` that of the pipeline component.
+
+```json
+[{ "tool": "stopStage", "arguments": { "asset": "<asset ID>", "stage": "File" } }]
+```
+
+`selectOutput` selects the output of a stage from the pictures of its runs, by label or by hash. It starts no run of that stage.
+
+```json
+[{ "tool": "selectOutput", "arguments": { "asset": "<asset ID>", "stage": "File", "pictures": ["File 1.1"] } }]
+```
+
+`keepOutput` starts no run. Call it only when the wish asks to keep the output of a stage. The stage is then not out of date, and keeps its pictures. It refuses a stage that is not out of date, and a stage with no output.
+
+```json
+[{ "tool": "keepOutput", "arguments": { "asset": "<asset ID>", "stage": "File" } }]
+```

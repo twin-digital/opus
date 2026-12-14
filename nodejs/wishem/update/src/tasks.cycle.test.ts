@@ -70,6 +70,7 @@ const open = (record?: HubRecord) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Stage',
+      code: '',
       componentType: STAGE,
       props: { image: IMAGE, round: ROUND, seen: SEEN, next: NEXT },
       handlers: {

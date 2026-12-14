@@ -42,6 +42,19 @@ The nine results that this work gives are **Agreed**. See the [architecture brie
 
 These GitHub milestones are not rows of the roadmap. `concepts.md` gives the design that this work builds.
 
+## Image pipeline
+
+The GitHub milestone `[WSH] Image pipeline` gives each image asset a pipeline: a list of stages with a source, steps, and an active picture (**Agreed**, the owner, 2026-12-13). It takes the place of the chain of targets of the milestone `[WSH] Static sprite pipeline`.
+
+| Issue                                                     | Result                                                                                                                |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [#2330](https://github.com/twin-digital/opus/issues/2330) | The design and the plan of the milestone.                                                                             |
+| [#2332](https://github.com/twin-digital/opus/issues/2332) | The model, the stage contract, the run rules, the stage type `File`, the type `Pipeline`, and the tools of the agent. |
+| [#2333](https://github.com/twin-digital/opus/issues/2333) | The asset view of a pipeline and the menu of new image assets.                                                        |
+| [#2334](https://github.com/twin-digital/opus/issues/2334) | A wish makes a stage type and a derived stage type.                                                                   |
+| [#2335](https://github.com/twin-digital/opus/issues/2335) | The generate stage: references, refine, price, progress, and stop.                                                    |
+| [#2336](https://github.com/twin-digital/opus/issues/2336) | Earlier states of an image, removal of results, garbage collect, and promote.                                         |
+
 ## Order
 
 **Proposed:** do not finish one milestone before the next one starts. Let the first game pull a thin thread through milestones 1 to 4 early: one room, one hero, one behavior prompt, one generated sprite, one change made from a paused game. Then widen each milestone.

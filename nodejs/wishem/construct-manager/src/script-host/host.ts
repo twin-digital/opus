@@ -32,6 +32,11 @@ export interface ScriptHostOptions {
    */
   folder: string
   /**
+   * The absolute path of a second scripts folder, which the script process and the task process load with `folder`.
+   * The watch does not watch it.
+   */
+  builtInScripts?: string | undefined
+  /**
    * Default 5000.
    */
   callTimeoutMs?: number
@@ -59,6 +64,11 @@ export interface ScriptHostOptions {
    * The IDs of the other stores that a workbench script can name, for example `['product']`. Default: none.
    */
   targets?: readonly string[]
+  /**
+   * The option `isPerson` of the update subsystem. The host calls it, and the script process gets the result with
+   * each input. Default: none, so each input starts the tasks.
+   */
+  isPerson?: (source: string) => boolean
   /**
    * The byte services of the tasks. A task process calls it at each put and get, so it can resolve after the start
    * of the host. Default: a put or a get of a task rejects.
@@ -229,6 +239,8 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       console.log(line)
     })
 
+  const builtIn = options.builtInScripts === undefined ? {} : { builtInScripts: options.builtInScripts }
+
   const scanListeners = new Set<(scan: HostScanMessage) => void>()
   const watchListeners = new Set<(line: string) => void>()
   const scanBacklog: HostScanMessage[] = []
@@ -302,6 +314,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     const { execArgv, env, readPaths } = scriptProcessOptions(options.folder, {
       link: false,
       slots: true,
+      ...builtIn,
       ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
       ...(options.platform === undefined ? {} : { platform: options.platform }),
       ...(links === undefined ? {} : { links }),
@@ -339,8 +352,10 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     child.bridge.post({
       type: 'start',
       folder: options.folder,
+      ...builtIn,
       targets: options.targets ?? [],
       ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+      ...(options.isPerson === undefined ? {} : { gated: true }),
       ...(options.quietMs === undefined ? {} : { quietMs: options.quietMs }),
       ...(options.warnEvery === undefined ? {} : { warnEvery: options.warnEvery }),
       ...restart,
@@ -398,6 +413,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   const makeTasks = (links: readonly PackageLink[] | undefined): TaskProcess =>
     startTaskProcess({
       folder: options.folder,
+      ...builtIn,
       slots: true,
       ...(links === undefined ? {} : { links }),
       targets: options.targets ?? [],
@@ -427,6 +443,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     call: (request, limitMs) => initialChild.bridge.callSync(request, limitMs),
     callTimeoutMs,
     ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+    ...(options.isPerson === undefined ? {} : { isPerson: options.isPerson }),
     ...(options.targets === undefined ? {} : { targets: options.targets }),
     onRefused: (input, problems) => {
       for (const listener of [...refusedListeners]) {

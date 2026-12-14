@@ -7,7 +7,7 @@ import type { ToolServer } from '../tool-server.js'
 import { waitFor, within } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
-import type { AgentPart, PackageRequest } from '../wishes/wish-list.js'
+import type { AgentPart, WishRequest } from '../wishes/wish-list.js'
 import { APPROVAL_LIMIT_MS, attachAgent } from './attach.js'
 import type { AgentRunner } from './attach.js'
 
@@ -35,7 +35,7 @@ interface Held {
    * Sends a wish, and gives its ID and the `seq` of its request when the request waits.
    */
   wishWithRequest: () => Promise<{ wish: string; seq: number }>
-  requests: (wish: string) => readonly PackageRequest[]
+  requests: (wish: string) => readonly WishRequest[]
   /**
    * Each `agent/approve` that the runner tries to send, also when the hub refuses it.
    */

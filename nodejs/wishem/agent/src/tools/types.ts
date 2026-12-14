@@ -1,6 +1,7 @@
 import type { ByteEntry } from '@thrashplay/wishem-core'
 import type { InputProblem, JoinedState, Port, RecordedInput } from '@thrashplay/wishem-hub'
 import type { PlayTestLauncher, PlayTestValue } from '@thrashplay/wishem-construct-manager/node'
+import type { StageType } from '@thrashplay/wishem-image-pipeline'
 import type { CodeChecker } from '../check/checker.js'
 import type { WishAnswer } from '../wishes/answer.js'
 
@@ -54,6 +55,10 @@ export type PutBytesResult =
  */
 export interface ByteWriter {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
+  /**
+   * The bytes of a hash, or `undefined` when the storage does not have them.
+   */
+  read(hash: string): Promise<Uint8Array | undefined>
   /**
    * The asset file of a `bytes` value of an asset, or `undefined` when the value has none.
    */
@@ -135,11 +140,59 @@ export interface AskingRequest {
 }
 
 /**
- * The state that the package tools keep in a wish session between two calls.
+ * The end of the send of the event `run`: the `seq` of its input, or the error result.
+ */
+export type RunSend = { ok: true; seq: number } | { ok: false; result: ToolResult }
+
+/**
+ * The run that the designer is asked about.
+ */
+export interface AskedRun {
+  component: string
+  /**
+   * The name of the stage.
+   */
+  stage: string
+  file: string
+  price: number | null
+  /**
+   * The source hash of the component.
+   */
+  mark: string
+  values?: Record<string, unknown>
+}
+
+/**
+ * The run question of a wish session that a call of `runStage` has not ended.
+ */
+export interface OpenRun {
+  /**
+   * The `seq` of the input `agent/ask`.
+   */
+  seq: number
+  asset: string
+  /**
+   * The argument `stage` of the call.
+   */
+  stage: string
+  /**
+   * The component of the stage that the designer is asked about.
+   */
+  component: string
+  run: AskedRun
+  /**
+   * The send of the event `run`, in flight or done. A failure when the run of the approval changed.
+   */
+  sending?: Promise<RunSend>
+}
+
+/**
+ * The state that the package tools and `runStage` keep in a wish session between two calls.
  */
 export interface SessionState {
   openRequest?: OpenRequest
   asking?: AskingRequest
+  openRun?: OpenRun
   /**
    * The code paths that an accepted input of the session set, as `<part id>:<path>`.
    */
@@ -310,7 +363,7 @@ export interface ToolContext {
    */
   readonly whenClosed: Promise<void>
   /**
-   * The state of the wish session that the package tools keep between calls.
+   * The state of the wish session that the package tools and `runStage` keep between calls.
    */
   readonly session: SessionState
   /**
@@ -318,7 +371,7 @@ export interface ToolContext {
    */
   readonly installLimitMs?: number
   /**
-   * The limit of one call of `addPackage`, in ms. Default `CALL_LIMIT_MS`. For tests.
+   * The limit of one call of `addPackage`, and of the wait of `runStage` for the designer, in ms. Default `CALL_LIMIT_MS`. For tests.
    */
   readonly callLimitMs?: number
   readonly isOpen: () => boolean
@@ -343,6 +396,10 @@ export interface ToolContext {
    * The reader of `play`. Not set when the workbench cannot read the game.
    */
   readonly game?: GameReader
+  /**
+   * The stage types of the workbench now. Not set: the workbench has none.
+   */
+  readonly stageTypes?: () => readonly StageType[]
   /**
    * Gets the row of each tool call, also a call that throws.
    */

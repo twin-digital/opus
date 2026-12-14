@@ -49,6 +49,7 @@ const fakeWriter = (override?: () => Promise<PutBytesResult>) => {
   const calls: Call[] = []
   const writer: ByteWriter = {
     fileOf: () => undefined,
+    read: () => Promise.resolve(undefined),
     put: (data, options) => {
       calls.push({ data, options })
       if (override !== undefined) {
@@ -357,6 +358,7 @@ describe('putImage for the workbench and the product', () => {
     const calls: unknown[] = []
     const named = (name: string, fake: ReturnType<typeof fakeWriter>): ByteWriter => ({
       fileOf: fake.writer.fileOf,
+      read: fake.writer.read,
       put: (data, options) => {
         order.push(name)
         return fake.writer.put(data, options)

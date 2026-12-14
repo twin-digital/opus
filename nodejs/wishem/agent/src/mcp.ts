@@ -3,6 +3,19 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import { guide } from './tools/guide.js'
 import { addAsset, removeAsset } from './tools/assets.js'
+import {
+  addImageAsset,
+  addStage,
+  keepOutput,
+  moveStage,
+  readPipeline,
+  removeStage,
+  runStage,
+  selectOutput,
+  setResult,
+  setStage,
+  stopStage,
+} from './tools/pipeline.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
 import {
   addComponent,
@@ -55,6 +68,16 @@ import {
   readInputMapSchema,
   checkInputMapSchema,
   writeInputMapSchema,
+  readPipelineSchema,
+  addImageAssetSchema,
+  addStageSchema,
+  stageArgsSchema,
+  moveStageSchema,
+  setStageSchema,
+  runStageSchema,
+  selectOutputSchema,
+  setResultSchema,
+  stopStageSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
 import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
@@ -204,7 +227,7 @@ const TOOLS = [
   defineTool({
     name: 'addComponentType',
     description:
-      'Adds a component type with its fields to the workbench or to the product. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the type and the ID of each field.',
+      'Adds a component type with its fields to the workbench or to the product. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component or component-list can have requires. A value of a component-list field is a list of component IDs. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the type and the ID of each field.',
     schema: addComponentTypeSchema,
     run: addComponentType,
   }),
@@ -219,7 +242,7 @@ const TOOLS = [
   defineTool({
     name: 'addField',
     description:
-      'Adds a field to a component type. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires: a list of the fields that its target component must have. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the field.',
+      'Adds a field to a component type. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component or component-list can have requires: a list of the fields that each target component must have. A value of a component-list field is a list of component IDs. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the field.',
     schema: addFieldSchema,
     run: addField,
   }),
@@ -301,6 +324,85 @@ const TOOLS = [
     schema: removeAssetSchema,
     run: removeAsset,
     destructive: true,
+  }),
+  defineTool({
+    name: 'readPipeline',
+    description:
+      'Reads the image pipeline of an image asset of the product: the stages in their order, with their settings by name, their status, and their pictures with a label, a hash, a size, and notes, and the result. With no asset, gives one line for each image asset. With wait, waits until the pipeline is settled. Changes nothing.',
+    schema: readPipelineSchema,
+    run: readPipeline,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'addImageAsset',
+    description:
+      'Adds an image asset to the product, with its pipeline. source "file" takes the hash of a picture, for example from putImage. source "empty" makes an asset with no picture yet. Gives the ID of the asset and of the pipeline entity.',
+    schema: addImageAssetSchema,
+    run: addImageAsset,
+  }),
+  defineTool({
+    name: 'setResult',
+    description:
+      'Sets the result of the pipeline of an image asset: width and height in pixels, the blank color, and pick, the input picture that the result gives. The result crops or pads the picture to the size, and scales nothing. null clears a value.',
+    schema: setResultSchema,
+    run: setResult,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'addStage',
+    description:
+      'Adds a stage of a stage type to the pipeline of an image asset, at the end or at position. Gives the component ID of the stage.',
+    schema: addStageSchema,
+    run: addStage,
+  }),
+  defineTool({
+    name: 'removeStage',
+    description: 'Removes a stage of the pipeline of an image asset.',
+    schema: stageArgsSchema,
+    run: removeStage,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'moveStage',
+    description: 'Moves a stage of the pipeline of an image asset.',
+    schema: moveStageSchema,
+    run: moveStage,
+  }),
+  defineTool({
+    name: 'setStage',
+    description:
+      'Changes a stage of the pipeline of an image asset: its settings by name (null clears a setting), its name, or enabled.',
+    schema: setStageSchema,
+    run: setStage,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'runStage',
+    description:
+      'Runs a stage of the pipeline of an image asset, or with no stage its result. With wait (the default), gives the pipeline when it is settled or a task of it failed. Refused while the task works.',
+    schema: runStageSchema,
+    run: runStage,
+  }),
+  defineTool({
+    name: 'stopStage',
+    description: 'Stops the task of a stage of the pipeline of an image asset, or with no stage that of its result.',
+    schema: stopStageSchema,
+    run: stopStage,
+  }),
+  defineTool({
+    name: 'selectOutput',
+    description:
+      'Selects the output of a stage from the pictures of its runs, by label (for example "Paint 1.1") or by hash. Starts no run.',
+    schema: selectOutputSchema,
+    run: selectOutput,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'keepOutput',
+    description:
+      'Keeps the output of a stage that is out of date: the stage is current with no run, so it costs no money. Use it only when the wish asks to keep the output.',
+    schema: stageArgsSchema,
+    run: keepOutput,
   }),
   defineTool({
     name: 'addPackage',

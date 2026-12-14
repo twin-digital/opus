@@ -217,7 +217,8 @@ describe('the test guide: a chain of image filters', () => {
       const client = connectLink({
         url: linkUrl,
         createSocket: (address) => new WebSocket(address),
-        subsystems: [{ prefix: 'guide-page', kind: 'input' }],
+        // The ID form of the page: a person, so the send starts a task of a script with a secret.
+        subsystems: [{ prefix: 'page', suffix: '-input', kind: 'input' }],
         onLink: ([port]) => {
           resolve(port)
         },

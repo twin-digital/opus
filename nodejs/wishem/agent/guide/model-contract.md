@@ -34,7 +34,7 @@ The ID of a component is unique in the whole model.
 
 ## The field types
 
-A field has one of ten types. The type of the field decides which values the field can hold.
+A field has one of eleven types. The type of the field decides which values the field can hold.
 
 | Type             | Value                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------- |
@@ -48,8 +48,9 @@ A field has one of ten types. The type of the field decides which values the fie
 | `asset-list`     | A list of asset IDs of the model, with no ID two times. The order is a value.                |
 | `image-list`     | A list of items with the keys `image`, `candidate`, and `notes`. See "The image-list field". |
 | `component`      | The ID of a component of an entity or of an asset.                                           |
+| `component-list` | A list of component IDs, with no ID two times. The order is a value.                         |
 
-A `reference-list` value of `[]` is a correct value. It is different from a field with no value. The same is true for an `asset-list` value of `[]`.
+A `reference-list` value of `[]` is a correct value. It is different from a field with no value. The same is true for an `asset-list` value of `[]` and for a `component-list` value of `[]`.
 
 A `bytes` field must have `accept`. The value of `accept` is a list of one media type or more, for example `["image/*"]`. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The model holds the hash, never the bytes. Only a `bytes` field has `accept`. The store refuses a `bytes` value whose hash has no entry in the byte index, and a value whose media type `accept` does not accept.
 
@@ -66,7 +67,7 @@ export const x: FieldDefinition = {
 }
 ```
 
-An `asset` field and an `asset-list` field can have `requires`. The value of `requires` is the ID of a component type. The asset that the field names, or each asset in the list, must then have a component of that type. Only an `asset` field, an `asset-list` field, and a `component` field have `requires`.
+An `asset` field and an `asset-list` field can have `requires`. The value of `requires` is the ID of a component type. The asset that the field names, or each asset in the list, must then have a component of that type. Only an `asset` field, an `asset-list` field, a `component` field, and a `component-list` field have `requires`.
 
 ## The image-list field
 
@@ -82,13 +83,21 @@ A value of `[]` is correct. An item can repeat. The field has no `accept` and no
 
 A `component` field names one component. The value is the ID of a component, with the prefix `c_`. The component can be in an entity or in an asset.
 
-A `component` field can have `requires`. The value of `requires` is a list of items. Each item has a `name`, a `type`, and an optional `accept`. The `name` is a prop name: a letter, then letters and digits. The `type` is a field type. The `accept` is one media type, and only an item of the type `bytes` has it. Only a `component` field has a list in `requires`.
+A `component` field can have `requires`. The value of `requires` is a list of items. Each item has a `name`, a `type`, and an optional `accept`. The `name` is a prop name: a letter, then letters and digits. The `type` is a field type. The `accept` is one media type, and only an item of the type `bytes` has it. Only a `component` field and a `component-list` field have a list in `requires`.
 
 A component meets the requirement when, for each item, its matching field has the `type` of the item. The matching field is the first field of the component type whose label is equal to the `name`. When no label is equal to the `name`, it is the first field whose prop name is equal to the `name`. The prop name of a label is the name that a sidecar gets for it (see the topic `sidecars`): the label `Tile size` gives the name `tileSize`, and the label `Image` gives `image`. The first match compares the label character for character. The match by the prop name can find a label in a different case: the name `image` finds the label `Image`. An item with `accept` also needs a `bytes` field whose `accept` list covers the media type of the item. `*/*` covers each media type, `image/*` covers `image/*` and `image/png`, and `image/png` covers only itself. A field with `requires: []` or with no `requires` accepts each component.
 
 A reference that is not valid is a warning, not an error. The target does not exist, or it does not meet the requirement. The value stays in the model. The store does not refuse a removal because of such a reference. `query` gives a line in `warnings` for each one.
 
 A `component` field of the workbench can name a component of the product. A `component` field of the product names only a component of the product.
+
+## The component-list field
+
+A `component-list` field names a list of components. The value is a list of component IDs, with no ID two times. The order is a value, and `[]` is correct. A component can be in an entity or in an asset.
+
+A `component-list` field can have `requires`, with the same items and rules as for a `component` field. An item with no target, and an item whose target does not meet the requirement, is a warning. A reader skips such an item. The store does not refuse the removal of a component that a list names, and the value does not change.
+
+Set the whole list with `setField`.
 
 ## The type Position
 

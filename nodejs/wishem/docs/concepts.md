@@ -86,7 +86,7 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
-A field of the type `asset` is also a relation, but it names an asset and not an entity. A field of the type `asset-list` names a list of assets. A field of the type `image-list` holds a list of image items, and an item can name an asset as its candidate. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
+A field of the type `asset` is also a relation, but it names an asset and not an entity. A field of the type `asset-list` names a list of assets. A field of the type `image-list` holds a list of image items, and an item can name an asset as its candidate. See "Assets". A field of the type `component` is a relation that names a component. A field of the type `component-list` names a list of components. See "Component references".
 
 Which relations exist in every product, and which a product adds, is an open question.
 
@@ -129,6 +129,22 @@ An image comes into a product in three ways. (**Proposed**)
 
 An import of equal bytes makes a second asset. An import accepts only PNG, JPEG, and WebP files. The media type comes from the bytes of the file, not from its name. The designer cannot select the type of the asset, and cannot rename or remove an asset in the product panel. The select of an `asset` field lists the assets of the product, and the designer selects the new asset there.
 
+### The image pipeline
+
+The picture of each image asset of the product comes from a **pipeline**: a list of stages in order. (**Agreed**, the owner, 2026-12-13, #2332)
+
+An **image asset** is an asset with a component of an **image type**: a component type of the product with a `bytes` field that accepts an image, and the `number` fields `width` and `height`. The two numbers are the size of the asset. The product holds only the **active picture**, so a build holds no stage, no setting, and no other picture.
+
+A pipeline is one entity of the workbench model. Its **pipeline component**, of the type `Pipeline`, holds the list of the stages, and each **stage** is a component that the list names. The list is a field of the type `component-list` (see "Component references"), so its order is the order of the stages. A **stage type** is a component type with the standard fields whose script sidecar has the key `stage`, so a stage has a script, settings, and a view as each other component has. Each stage gets the pictures of the stage before it, and gives pictures to the stage after it. Wishem comes with the stage type `File`: its output is the picture of its setting `file`.
+
+The pipeline component gives the result, and it is not a stage. It takes one picture of the output of the last stage, or a blank picture with no input. It crops or pads that picture to the size of the pipeline, with no scale. Then it writes the active picture and the size into the asset. The size goes only from the pipeline into the asset.
+
+A stage is **out of date** when its **source hash**, over its settings, its input, and the code of its stage type, is not the hash that its output was made from. The **reconciler** of the workbench process keeps the rules after each input: the input of a stage is the output of the enabled stage before it, a stage that is out of date and does not cost money runs, and each image asset gets a pipeline. The page, the agent, and the reconciler change a pipeline with the same kinds of input, so an undo and a rewind work for a pipeline as for each other part of the model.
+
+A stage **costs money** when its script has a secret. The **money gate** of the update subsystem starts the task of such a script only for an `update/send` of a person: the page, a wish, or `call-tools.ts`. No rule of the reconciler, no start, no rewind, and no undo starts it. The agent asks the designer before each run of a stage that costs money. The action `keepOutput` marks the output of a stage as current with no run.
+
+The pipeline is the source of the picture. When the picture of an asset changes outside its pipeline, for example by a hand edit of its asset file, a pipeline with exactly one `File` stage takes the new picture into `file`. Each other pipeline writes its result again.
+
 ### Component references
 
 A field of the type `component` holds the ID of one component of an entity or of an asset. The component can be the component that holds the field. The definition of the field can have `requires`, a list of items `{ name, type, accept? }`. A component meets the requirement when, for each item, its component type has a field whose label is the `name`, or else whose prop name is the `name`, and whose type is the `type`. The prop name of a label is the name that a sidecar gets for it: `Tile size` gives `tileSize`. (**Agreed**)
@@ -140,6 +156,8 @@ The scope of a reference: a value finds its target in its own model first. In th
 A reference that is not valid is a warning and not an error. The store accepts an input that sets a value that names no component, and an input that removes the target, a required field, or the asset of the target. The value stays. A value that is not a component ID (`c_` and a UUID) is an error. (**Agreed**)
 
 `checkComponentReference(scope, field, value)` gives the target and the map `props` from each name of the requirement to the ID of a field of the target. `componentTargets(scope, field)` gives each component that meets the requirement. A script that reads or writes through a reference uses `props`.
+
+A field of the type `component-list` holds a list of distinct component IDs, in an order that is part of the value. `[]` is a value that differs from no value. The definition can have `requires`, with the rules of a `component` field, and it applies to each item. An item with no target, or whose target does not meet the requirement, is a warning, and a reader skips it. A removal of a component does not depend on a list that names it. The check of a cycle does not follow a list. A script and a view get the value as a list of strings. `ref` and `through` do not take the field. (**Agreed**)
 
 #### Reads and writes
 

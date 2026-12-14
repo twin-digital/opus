@@ -68,7 +68,7 @@ const IMAGE_ITEM =
  */
 const propType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string | undefined'
-  : type === 'reference-list' || type === 'asset-list' ? 'readonly string[] | undefined'
+  : type === 'reference-list' || type === 'asset-list' || type === 'component-list' ? 'readonly string[] | undefined'
   : type === 'image-list' ? `readonly ${IMAGE_ITEM}[] | undefined`
   : `${type} | undefined`
 

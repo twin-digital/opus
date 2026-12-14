@@ -1,0 +1,561 @@
+import {
+  isNameField,
+  meetsRequirement,
+  storeInputs,
+  TASKS_STOP,
+  type Component,
+  type FieldType,
+  type FieldValue,
+  type FieldWrite,
+  type Id,
+  type ImageItem,
+  type NewComponent,
+} from '@thrashplay/wishem-core'
+import { SEND_INPUT, type EventValues } from '@thrashplay/wishem-scripts'
+import { IMAGE_REQUIRES, imageType } from './definitions.js'
+import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
+import { componentMark } from './mark.js'
+import {
+  componentsOf,
+  itemsOf,
+  listOf,
+  pipelineOf,
+  readPipeline,
+  type PipelineState,
+  type PipelineView,
+  type StageView,
+} from './read.js'
+import type { Plan } from './run-plan.js'
+import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
+
+export type NewId = (kind: 'asset' | 'entity' | 'component' | 'componentType' | 'field') => Id
+
+export interface Actions {
+  newImageAsset(
+    state: PipelineState,
+    args: { source: 'empty' | 'file'; file?: string; name?: string },
+    newId: NewId,
+  ): Plan
+  /**
+   * The inputs of the rule R5 for one asset. The reconciler uses it.
+   */
+  adopt(state: PipelineState, asset: Id, newId: NewId): Plan
+  /**
+   * Writes the settings of the pipeline component. A value `null` clears the field.
+   */
+  setResult(
+    state: PipelineState,
+    args: { asset: Id; width?: number | null; height?: number | null; blank?: string | null; pick?: string | null },
+  ): Plan
+  addStage(state: PipelineState, args: { asset: Id; type: Id; position?: number }, newId: NewId): Plan
+  removeStage(state: PipelineState, args: { asset: Id; stage: string }, newId: NewId): Plan
+  moveStage(state: PipelineState, args: { asset: Id; stage: string; position: number }, newId: NewId): Plan
+  setStage(
+    state: PipelineState,
+    args: {
+      asset: Id
+      stage: string
+      enabled?: boolean
+      name?: string
+      settings?: Readonly<Record<string, FieldValue | null>>
+    },
+    newId: NewId,
+  ): Plan
+  /**
+   * With no `stage`, the pipeline component.
+   */
+  runStage(state: PipelineState, args: { asset: Id; stage?: string; values?: EventValues }, newId: NewId): Plan
+  /**
+   * With no `stage`, the pipeline component.
+   */
+  stopStage(state: PipelineState, args: { asset: Id; stage?: string }): Plan
+  /**
+   * Writes the source hash of a stage into its field `made`, with no run.
+   */
+  keepOutput(state: PipelineState, args: { asset: Id; stage: string }): Plan
+  selectOutput(
+    state: PipelineState,
+    args: { asset: Id; stage: string; pictures: readonly string[] },
+    newId: NewId,
+  ): Plan
+}
+
+const NO_PICTURE = 'The asset has no picture.'
+const RESULT_NAME = 'Result'
+const MAX_SIZE = 1024
+
+const refuse = (problem: string): Plan => ({ ok: false, problem })
+
+const planOf = (plan: Partial<Omit<Extract<Plan, { ok: true }>, 'ok'>>): Plan => ({
+  ok: true,
+  copy: [],
+  inputs: [],
+  made: {},
+  ...plan,
+})
+
+const notStageType = (type: Id): Plan => refuse(`"${type}" is not a stage type.`)
+
+/**
+ * The first image component of an asset of the product with the IDs of its fields.
+ */
+export const imageOf = ({ product }: PipelineState, asset: Id) => {
+  for (const component of product.assets.find(({ id }) => id === asset)?.components ?? []) {
+    const definition = product.definitions.find(({ id }) => id === component.type)
+    const image = definition === undefined ? undefined : meetsRequirement(definition, IMAGE_REQUIRES)
+    if (image?.ok === true) {
+      return { target: component, fields: image.props }
+    }
+  }
+  return undefined
+}
+
+/**
+ * The ID of a standard field of a stage type, or the problem of the type.
+ */
+export const standardField = (
+  state: PipelineState,
+  type: Id,
+  label: string,
+  name: StandardName,
+): { id: Id } | { problem: string } => {
+  const field = STANDARD_FIELDS.find((candidate) => candidate.name === name) as (typeof STANDARD_FIELDS)[number]
+  const definition = state.workbench.definitions.find(({ id }) => id === type)
+  const found = definition === undefined ? undefined : meetsRequirement(definition, [field])
+  return found?.ok === true ?
+      { id: found.props[name] }
+    : { problem: `The stage type ${label} has no field "${name}" of the type ${field.type}.` }
+}
+
+/**
+ * The ID of a standard field of the type of a stage. A stage has each of them.
+ */
+const stageFieldId = (state: PipelineState, { type, typeLabel }: StageView, name: StandardName): Id =>
+  (standardField(state, type, typeLabel, name) as { id: Id }).id
+
+interface Found {
+  readonly view: PipelineView
+  readonly stages: readonly StageView[]
+  /**
+   * The field `stages` of the pipeline component, also with the items that are not stages.
+   */
+  readonly list: readonly Id[]
+}
+
+const componentOf = (state: PipelineState, id: Id): Component => componentsOf(state.workbench).get(id) as Component
+
+const pipeline = (state: PipelineState, asset: Id): Found | undefined => {
+  const view = readPipeline(state, asset)
+  if (view === undefined) {
+    return undefined
+  }
+  return { view, stages: view.stages, list: listOf(componentOf(state, view.result.component)) }
+}
+
+const writeList = ({ view }: Found, list: readonly Id[]) =>
+  storeInputs().writeFields({
+    writes: [
+      {
+        type: 'set-field',
+        payload: { component: view.result.component, field: PIPELINE_FIELDS.stages, value: list },
+      },
+    ],
+  })
+
+/**
+ * The list with the ID before the stage at the position of `stages`, or at the end.
+ */
+const listedAt = (list: readonly Id[], stages: readonly StageView[], position: number, id: Id): readonly Id[] => {
+  const index = position === stages.length ? list.length : list.indexOf(stages[position].component)
+  return [...list.slice(0, index), id, ...list.slice(index)]
+}
+
+/**
+ * Runs `plan` with the stage that `stage` names by its component ID, or else by its name.
+ */
+const atStage = (
+  state: PipelineState,
+  { asset, stage }: { asset: Id; stage: string },
+  plan: (found: { found: Found; view: StageView; component: Component }) => Plan,
+): Plan => {
+  const found = pipeline(state, asset)
+  if (found === undefined) {
+    return refuse(NO_PICTURE)
+  }
+  const view =
+    found.stages.find((candidate) => candidate.component === stage) ??
+    found.stages.find((candidate) => candidate.name === stage)
+  if (view === undefined) {
+    return refuse(`The pipeline has no stage "${stage}".`)
+  }
+  return plan({ found, view, component: componentOf(state, view.component) })
+}
+
+/**
+ * As `atStage`, and with no `stage` for the pipeline component.
+ */
+const atRun = (
+  state: PipelineState,
+  { asset, stage }: { asset: Id; stage?: string },
+  plan: (found: { component: Id; name: string; status: StageView['status'] }) => Plan,
+): Plan => {
+  if (stage !== undefined) {
+    return atStage(state, { asset, stage }, ({ view }) => plan(view))
+  }
+  const found = pipeline(state, asset)
+  if (found === undefined) {
+    return refuse(NO_PICTURE)
+  }
+  const { component, status } = found.view.result
+  return plan({ component, name: RESULT_NAME, status })
+}
+
+/**
+ * The hashes of a setting value. A value of a wrong shape gives none, and the store refuses its write.
+ */
+const hashesOf = (type: FieldType, value: FieldValue | null): string[] => {
+  const images: readonly unknown[] =
+    type === 'bytes' ? [value]
+    : type === 'image-list' ? itemsOf(value ?? undefined).map((item) => (item as ImageItem | null)?.image)
+    : []
+  return images.filter((image) => typeof image === 'string')
+}
+
+/**
+ * The problem of a position that is not from 0 to `last`, or no value.
+ */
+const positionProblem = (position: number, last: number): string | undefined =>
+  Number.isInteger(position) && position >= 0 && position <= last ? undefined : `The position is not from 0 to ${last}.`
+
+const uniqueName = (label: string, stages: readonly StageView[]): string => {
+  const taken = new Set([RESULT_NAME, ...stages.map((stage) => stage.name)])
+  let name = label
+  for (let number = 2; taken.has(name); number += 1) {
+    name = `${label} ${number}`
+  }
+  return name
+}
+
+const fileStage = (id: Id, fields: Component['fields']): Component => ({
+  id,
+  type: FILE_TYPE,
+  enabled: true,
+  fields: { [FILE_FIELDS.name]: 'File', ...fields },
+})
+
+const pipelineComponent = (id: Id, target: Id, fields: Component['fields'] = {}): Component => ({
+  id,
+  type: PIPELINE_TYPE,
+  enabled: true,
+  fields: { [PIPELINE_FIELDS.name]: RESULT_NAME, [PIPELINE_FIELDS.target]: target, ...fields },
+})
+
+const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '' }, newId) => {
+  const { definitions } = state.product
+  const type = imageType(state.product)
+  if (type === undefined) {
+    return refuse('The product has no image type: a component type with the fields bytes, width, and height.')
+  }
+  if (source === 'file' && file === undefined) {
+    return refuse('The source file needs a file.')
+  }
+  const trimmed = name.trim()
+  const nameType = definitions.find((definition) => definition.label.trim().toLowerCase() === 'name')
+  if (trimmed !== '' && nameType !== undefined && !nameType.fields.some(isNameField)) {
+    return refuse('The component type Name has no field Name.')
+  }
+  const asset = newId('asset')
+  const entity = newId('entity')
+  const target = newId('component')
+  const components: NewComponent[] = [{ id: target, type: type.id, fields: {} }]
+  const naming =
+    trimmed === '' ?
+      []
+    : [
+        storeInputs('product').setAssetName({
+          asset,
+          name: trimmed,
+          ids: { componentType: newId('componentType'), field: newId('field'), component: newId('component') },
+        }),
+      ]
+  const stages = source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })] : []
+  const parts = [
+    ...stages,
+    pipelineComponent(newId('component'), target, { [PIPELINE_FIELDS.stages]: stages.map(({ id }) => id) }),
+  ]
+  return planOf({
+    copy: source === 'file' ? [file as string] : [],
+    // The pipeline is first: the rule R5 must not see the asset with no pipeline.
+    inputs: [
+      storeInputs().addEntity({ id: entity, components: parts }),
+      storeInputs('product').addAsset({ id: asset, components }),
+      ...naming,
+    ],
+    made: { asset, entity },
+  })
+}
+
+const adopt: Actions['adopt'] = (state, asset, newId) => {
+  if (pipelineOf(state.product, state.workbench, asset) !== undefined) {
+    return planOf({})
+  }
+  const image = imageOf(state, asset)
+  if (image === undefined) {
+    return refuse(NO_PICTURE)
+  }
+  const { target, fields } = image
+  const entity = newId('entity')
+  const picture = target.fields[fields.bytes]
+  const plan = (copy: readonly string[], components: Component[]) =>
+    planOf({ copy, inputs: [storeInputs().addEntity({ id: entity, components })], made: { entity } })
+  if (typeof picture !== 'string') {
+    return plan([], [pipelineComponent(newId('component'), target.id, { [PIPELINE_FIELDS.stages]: [] })])
+  }
+  const [fileType, pipelineType] = [FILE_TYPE, PIPELINE_TYPE].map((id) =>
+    state.stageTypes.find((type) => type.componentType === id),
+  )
+  if (fileType === undefined || pipelineType === undefined) {
+    return notStageType(fileType === undefined ? FILE_TYPE : PIPELINE_TYPE)
+  }
+  const items: readonly ImageItem[] = [{ image: picture, notes: { run: 1, number: 1 } }]
+  const made = (component: Component, type: StageType, field: Id): Component => ({
+    ...component,
+    fields: { ...component.fields, [field]: componentMark(component, type) },
+  })
+  const source = fileStage(newId('component'), {
+    [FILE_FIELDS.file]: picture,
+    [FILE_FIELDS.output]: items,
+    [FILE_FIELDS.runs]: items,
+    [FILE_FIELDS.run]: 1,
+    [FILE_FIELDS.taken]: [],
+  })
+  const result = pipelineComponent(newId('component'), target.id, {
+    [PIPELINE_FIELDS.stages]: [source.id],
+    [PIPELINE_FIELDS.input]: items,
+    [PIPELINE_FIELDS.output]: items,
+    [PIPELINE_FIELDS.runs]: items,
+    [PIPELINE_FIELDS.run]: 1,
+    [PIPELINE_FIELDS.taken]: items,
+    [PIPELINE_FIELDS.pushed]: picture,
+  })
+  return plan([picture], [made(source, fileType, FILE_FIELDS.made), made(result, pipelineType, PIPELINE_FIELDS.made)])
+}
+
+const isSize = (value: number | undefined): value is number =>
+  value !== undefined && Number.isInteger(value) && value >= 1 && value <= MAX_SIZE
+
+const setResult: Actions['setResult'] = (state, { asset, width, height, blank, pick }) => {
+  const found = pipeline(state, asset)
+  if (found === undefined) {
+    return refuse(NO_PICTURE)
+  }
+  const { size, result } = found.view
+  if (width !== undefined || height !== undefined) {
+    // The size after the write: a value that the caller does not give stays.
+    const next = [width === undefined ? size.width : width, height === undefined ? size.height : height]
+    const given = [width, height].filter((value) => typeof value === 'number')
+    const empty = next.filter((value) => value === undefined || value === null).length
+    if (!given.every(isSize) || empty === 1) {
+      return refuse(`The size is not from 1 to ${MAX_SIZE} pixels.`)
+    }
+  }
+  if (typeof blank === 'string' && !/^#[0-9a-f]{6}$/i.test(blank)) {
+    return refuse('The color of the blank picture is not of the form #rrggbb.')
+  }
+  if (typeof pick === 'string' && !result.input.some(({ image }) => image === pick)) {
+    return refuse(`The picture ${pick} is not an input of the result.`)
+  }
+  const component = result.component
+  const writes = (
+    [
+      [PIPELINE_FIELDS.width, width],
+      [PIPELINE_FIELDS.height, height],
+      [PIPELINE_FIELDS.blank, blank],
+      [PIPELINE_FIELDS.pick, pick],
+    ] as const
+  ).flatMap(([field, value]): FieldWrite[] =>
+    value === undefined ? []
+    : value === null ? [{ type: 'clear-field', payload: { component, field } }]
+    : [{ type: 'set-field', payload: { component, field, value } }],
+  )
+  return planOf({ inputs: writes.length === 0 ? [] : [storeInputs().writeFields({ writes })] })
+}
+
+const addStage: Actions['addStage'] = (state, { asset, type, position }, newId) => {
+  const found = pipeline(state, asset)
+  if (found === undefined) {
+    return refuse(NO_PICTURE)
+  }
+  if (type === PIPELINE_TYPE) {
+    return refuse('Pipeline is not a stage type.')
+  }
+  const stageType = state.stageTypes.find((candidate) => candidate.componentType === type)
+  if (!stageType?.offered) {
+    return notStageType(type)
+  }
+  const missing = STANDARD_FIELDS.map(({ name }) => standardField(state, type, stageType.label, name)).find(
+    (field) => 'problem' in field,
+  )
+  if (missing !== undefined) {
+    return refuse(missing.problem)
+  }
+  const nameField = standardField(state, type, stageType.label, 'name') as { id: Id }
+  const at = position ?? found.stages.length
+  const problem = positionProblem(at, found.stages.length)
+  if (problem !== undefined) {
+    return refuse(problem)
+  }
+  const component = newId('component')
+  return planOf({
+    inputs: [
+      storeInputs().addComponent({
+        entity: found.view.entity,
+        component: { id: component, type, fields: { [nameField.id]: uniqueName(stageType.label, found.stages) } },
+      }),
+      writeList(found, listedAt(found.list, found.stages, at, component)),
+    ],
+    made: { component },
+  })
+}
+
+const removeStage: Actions['removeStage'] = (state, args) =>
+  atStage(state, args, ({ found, component }) =>
+    planOf({
+      inputs: [
+        writeList(
+          found,
+          found.list.filter((id) => id !== component.id),
+        ),
+        storeInputs().removeComponent({ component: component.id }),
+      ],
+    }),
+  )
+
+const moveStage: Actions['moveStage'] = (state, args) =>
+  atStage(state, args, ({ found, view, component }) => {
+    const others = found.stages.filter((stage) => stage !== view)
+    const problem = positionProblem(args.position, others.length)
+    if (problem !== undefined) {
+      return refuse(problem)
+    }
+    const remaining = found.list.filter((id) => id !== component.id)
+    return planOf({ inputs: [writeList(found, listedAt(remaining, others, args.position, component.id))] })
+  })
+
+const setStage: Actions['setStage'] = (state, args) =>
+  atStage(state, args, ({ found, view, component }) => {
+    const { enabled, name, settings = {} } = args
+    const writes: FieldWrite[] = []
+    const copy: string[] = []
+    const write = (field: Id, value: FieldValue | null) => {
+      writes.push(
+        value === null ?
+          { type: 'clear-field', payload: { component: component.id, field } }
+        : { type: 'set-field', payload: { component: component.id, field, value } },
+      )
+    }
+    if (name !== undefined) {
+      if (name.trim() === '') {
+        return refuse('The name of a stage is empty.')
+      }
+      if (name === RESULT_NAME) {
+        return refuse(`The name ${RESULT_NAME} is the name of the result of the pipeline.`)
+      }
+      if (found.stages.some((stage) => stage !== view && stage.name === name)) {
+        return refuse(`The pipeline has a stage with the name "${name}".`)
+      }
+      write(stageFieldId(state, view, 'name'), name)
+    }
+    for (const [key, value] of Object.entries(settings)) {
+      const setting = view.settings.find((candidate) => candidate.name === key)
+      if (setting === undefined) {
+        return refuse(`The stage type ${view.typeLabel} has no setting "${key}".`)
+      }
+      write(setting.field, value)
+      copy.push(...hashesOf(setting.type, value))
+    }
+    const values = storeInputs().writeFields({ writes })
+    const flag =
+      enabled === undefined || enabled === component.enabled ?
+        []
+      : [storeInputs().setComponentEnabled({ component: component.id, enabled })]
+    // A stage is turned off before its values change, and turned on after.
+    return planOf({ copy, inputs: enabled === false ? [...flag, values] : [values, ...flag] })
+  })
+
+const runStage: Actions['runStage'] = (state, args) =>
+  atRun(state, args, ({ component, name, status }) => {
+    if (status === 'working') {
+      return refuse(`The stage ${name} works.`)
+    }
+    const { values } = args
+    return planOf({
+      inputs: [{ type: SEND_INPUT, payload: { component, name: 'run', ...(values === undefined ? {} : { values }) } }],
+    })
+  })
+
+const stopStage: Actions['stopStage'] = (state, args) =>
+  atRun(state, args, ({ component }) => planOf({ inputs: [{ type: TASKS_STOP, payload: { component } }] }))
+
+const keepOutput: Actions['keepOutput'] = (state, args) =>
+  atStage(state, args, ({ view, component }) => {
+    if (view.status === 'working') {
+      return refuse(`The stage ${view.name} works.`)
+    }
+    if (!view.outOfDate) {
+      return refuse(`The stage ${view.name} is not out of date.`)
+    }
+    if (view.output.length === 0) {
+      return refuse(`The stage ${view.name} has no output.`)
+    }
+    const type = state.stageTypes.find(({ componentType }) => componentType === view.type) as StageType
+    const value = componentMark(component, type)
+    return planOf({
+      inputs: [
+        storeInputs().writeFields({
+          writes: [
+            {
+              type: 'set-field',
+              payload: { component: component.id, field: stageFieldId(state, view, 'made'), value },
+            },
+          ],
+        }),
+      ],
+    })
+  })
+
+const selectOutput: Actions['selectOutput'] = (state, args) =>
+  atStage(state, args, ({ view, component }) => {
+    const output = stageFieldId(state, view, 'output')
+    const runs = stageFieldId(state, view, 'runs')
+    const named = new Set(args.pictures)
+    const missing = args.pictures.find(
+      (picture) => !view.runs.some(({ image, label }) => image === picture || label === picture),
+    )
+    if (missing !== undefined) {
+      return refuse(`The stage ${view.name} has no picture "${missing}".`)
+    }
+    // `view.runs` has the items of the field `runs` in their order, each with its label.
+    const value = itemsOf(component.fields[runs]).filter((_, index) => {
+      const { image, label } = view.runs[index]
+      return named.has(image) || (label !== undefined && named.has(label))
+    })
+    return planOf({ inputs: [storeInputs().setField({ component: component.id, field: output, value })] })
+  })
+
+/**
+ * Each action gives a plan from the state, and sends nothing.
+ */
+export const actions: Actions = {
+  newImageAsset,
+  adopt,
+  setResult,
+  addStage,
+  removeStage,
+  moveStage,
+  setStage,
+  runStage,
+  stopStage,
+  keepOutput,
+  selectOutput,
+}

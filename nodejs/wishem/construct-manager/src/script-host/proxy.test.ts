@@ -58,6 +58,38 @@ const input = (seq: number, type = 'store/set-field'): RecordedInput => ({ seq, 
 const context = (joined: Record<string, unknown>): ApplyContext => ({ read: () => joined })
 
 describe('the proxy of the update subsystem', () => {
+  it('sends with each apply if the source of the input is a person', () => {
+    const requests: ApplyRequest[] = []
+    const proxy = createUpdateProxy({
+      initial,
+      inputs: INPUTS,
+      callTimeoutMs: 1000,
+      isPerson: (source) => source === 'page',
+      call: (request) => {
+        requests.push(request)
+        return { kind: 'reply', reply: { id: request.id, type: 'same' } }
+      },
+    })
+    proxy.update.apply(initial, input(1), context({ store: model }))
+    proxy.update.apply(initial, { ...input(2), source: 'reconciler' }, context({ store: model }))
+    expect(requests.map((request) => request.person)).toEqual([true, false])
+  })
+
+  it('sends no key person with no isPerson', () => {
+    const requests: ApplyRequest[] = []
+    const proxy = createUpdateProxy({
+      initial,
+      inputs: INPUTS,
+      callTimeoutMs: 1000,
+      call: (request) => {
+        requests.push(request)
+        return { kind: 'reply', reply: { id: request.id, type: 'same' } }
+      },
+    })
+    proxy.update.apply(initial, input(1), context({ store: model }))
+    expect(Object.keys(requests[0] ?? {})).not.toContain('person')
+  })
+
   const make = (
     answer: (request: ApplyRequest) => CallResult<HostReply>,
     byteIndex?: string,

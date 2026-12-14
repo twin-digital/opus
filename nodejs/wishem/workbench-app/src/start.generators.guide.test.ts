@@ -60,6 +60,8 @@ const NO_PROCESS_MS = 10_000
 const TEST_MS = 360_000
 const HOOK_MS = 60_000
 
+// The ID of an input port of the page: a person, so its send starts a task of a script with a secret.
+const PAGE = 'page-0123456789abcdef-input'
 const KEY = 'fake-key-5f2c'
 const FIXTURE = join(import.meta.dirname, '..', 'tests', 'fixtures', 'generators')
 const REPLAY_PROGRAM = join(import.meta.dirname, 'test', 'replay-record.ts')
@@ -206,7 +208,7 @@ describe('the test guide: the example of the topic generators', () => {
   const openWorkbench = async (folders: GuideFolders) => {
     starting = startGuide(folders)
     const guide = await starting
-    return { guide, link: await guide.connect(guide.pageLink) }
+    return { guide, link: await guide.connect(guide.pageLink, PAGE) }
   }
 
   it(

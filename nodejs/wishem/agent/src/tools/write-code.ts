@@ -5,6 +5,7 @@ import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
 import type { StoredWish } from '@thrashplay/wishem-scripts'
 import { checkSizes, CodeCheckError } from '../check/checker.js'
 import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
+import { builtInNameRefusal, builtInTypeRefusal } from './built-in-types.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
 import { codeEntryExists, FolderError, isCodeName } from './folders.js'
@@ -195,6 +196,13 @@ const write = async (
   const { target, name } = args
   if (!isCodeName(name)) {
     return refusal(`The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
+  }
+  const builtIn =
+    target === 'workbench' ?
+      (builtInNameRefusal(name) ?? builtInTypeRefusal('sidecar', args.sidecar?.componentType))
+    : undefined
+  if (builtIn !== undefined) {
+    return refusal(builtIn)
   }
   const resolved = resolveTarget(context, target)
   if (!resolved.ok) {

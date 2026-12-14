@@ -82,6 +82,17 @@ describe('tools/list', () => {
         'putImage',
         'addAsset',
         'removeAsset',
+        'readPipeline',
+        'addImageAsset',
+        'setResult',
+        'addStage',
+        'removeStage',
+        'moveStage',
+        'setStage',
+        'runStage',
+        'stopStage',
+        'selectOutput',
+        'keepOutput',
         'addPackage',
         'removePackage',
         'playTest',
@@ -102,10 +113,15 @@ describe('tools/list', () => {
       expect(schemaOf('listProjectFiles')?.required ?? []).toEqual([])
       expect(Object.keys(schemaOf('readProjectFile')?.properties ?? {})).toEqual(['path'])
       expect(schemaOf('readProjectFile')?.required).toEqual(['path'])
+      expect(schemaOf('runStage')?.required).toEqual(['asset'])
+      expect(schemaOf('stopStage')?.required).toEqual(['asset'])
+      expect(schemaOf('keepOutput')?.required).toEqual(['asset', 'stage'])
+      expect(Object.keys(schemaOf('readPipeline')?.properties ?? {})).toEqual(['asset', 'wait', 'timeout'])
       for (const tool of tools) {
         const reads =
           names.indexOf(tool.name) < 6 ||
           [
+            'readPipeline',
             'readInputMap',
             'checkInputMap',
             'playTest',
@@ -122,7 +138,16 @@ describe('tools/list', () => {
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          [...writes, 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
+          [
+            ...writes,
+            'setField',
+            'clearField',
+            'setEnabled',
+            'putImage',
+            'setStage',
+            'selectOutput',
+            'setResult',
+          ].includes(tool.name),
         )
       }
     } finally {
@@ -209,6 +234,7 @@ describe('putImage through the transport', () => {
       bytes: {
         product: {
           fileOf: () => undefined,
+          read: () => Promise.resolve(undefined),
           put: (_data, options) => {
             puts.push(options?.name ?? '')
             return Promise.resolve({ ok: true, hash: `sha256-${'0'.repeat(64)}`, entry })

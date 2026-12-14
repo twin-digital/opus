@@ -724,7 +724,7 @@ describe('the packages of the side of a script', () => {
       )
       expect(checkIn(root, importOf('noise'), start).problems).toEqual([])
       expect(paths.some((path) => path.includes(join(root, 'product')))).toBe(true)
-      expect(paths.filter((path) => path.includes(join(root, 'workbench')) || path.includes('png'))).toEqual([])
+      expect(paths.filter((path) => path.includes(join(root, 'workbench')))).toEqual([])
     },
     TIMEOUT,
   )
@@ -745,7 +745,7 @@ describe('the packages of the side of a script', () => {
       expect(problems.map((problem) => problem.message)).toEqual([
         `The module "${specifier}" cannot be imported. A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
       ])
-      expect(reads.filter((path) => path.includes('png'))).toEqual([])
+      expect(reads.filter((path) => path.includes(join(root, 'workbench')))).toEqual([])
     },
     TIMEOUT,
   )

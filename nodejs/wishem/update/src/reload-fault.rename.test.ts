@@ -22,6 +22,7 @@ const model = (): Model => ({
 
 const script = (prop: string, handlers: LoadedScript['handlers']): LoadedScript => ({
   name: 'Color',
+  code: '',
   componentType: COLORED,
   props: { [prop]: COLOR },
   handlers,
@@ -130,6 +131,7 @@ const twoTypes = (): Model => ({
 
 const faulting = (name: string, componentType: string, props: LoadedScript['props']): LoadedScript => ({
   name,
+  code: '',
   componentType,
   props,
   handlers: {
@@ -141,6 +143,7 @@ const faulting = (name: string, componentType: string, props: LoadedScript['prop
 
 const named = (name: string, componentType: string, props: LoadedScript['props']): LoadedScript => ({
   name,
+  code: '',
   componentType,
   props,
   handlers: {},

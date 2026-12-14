@@ -1,14 +1,18 @@
 // Starts the workbench, opens one wish session, and sends the tool calls and the inputs of a file, or the tool calls of
 // a guide topic.
-// Usage: node call-tools.ts (--calls <file> | --topic <name> --service <url>) [the options of start.ts]
+// Each question that a tool of the session asks gets the answer of --answer. The default is deny.
+// Usage: node call-tools.ts (--calls <file> | --topic <name> --service <url>) [--answer allow|deny]
+//   [the options of start.ts]
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId, readGuideTopic } from '@thrashplay/wishem-agent'
+import { AGENT_ID, agentInputs, type AgentPart } from '@thrashplay/wishem-agent/wishes'
 import { CONSTRUCTS_ID, type ConstructList, type PassResult } from '@thrashplay/wishem-construct-manager'
 import type { Hub, Input, Port, SubmitResult } from '@thrashplay/wishem-hub'
 import { resolveArguments, UnresolvedReference, type Results } from '../src/test/call-references.ts'
+import { CALL_TOOLS_SOURCE } from './pipelines.ts'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, type Workbench } from './start.ts'
 import { toolCallOf } from './tool-call.ts'
 import { topicCalls, TopicCallsError } from './topic-calls.ts'
@@ -39,8 +43,17 @@ export type Send = (tool: string, args: Record<string, unknown>) => Promise<Call
 
 export interface InputSender {
   send(input: Input): Promise<CallResult>
+  /**
+   * The input port `call-tools`, which the first use attaches.
+   */
+  port(): Port
   close(): void
 }
+
+/**
+ * The answer to a question of a tool.
+ */
+export type QuestionAnswer = 'allow' | 'deny'
 
 // Longer than the 30 s that a construct start can take to fail.
 const WAIT_LIMIT_MS = 40_000
@@ -105,9 +118,11 @@ const waitOf = (port: Port, input: Input, seq: number) => {
  */
 export const inputSender = (hub: Pick<Hub, 'attach'>): InputSender => {
   let port: Port | undefined
+  const attach = () => (port ??= hub.attach({ id: CALL_TOOLS_SOURCE, kind: 'input' }))
   return {
+    port: attach,
     send: async (input) => {
-      const attached = (port ??= hub.attach({ id: 'call-tools', kind: 'input' }))
+      const attached = attach()
       const accepted = await attached.submit(input)
       if (!accepted.ok) {
         return failure(textOf(accepted))
@@ -137,6 +152,48 @@ export const inputSender = (hub: Pick<Hub, 'attach'>): InputSender => {
       port?.close()
     },
   }
+}
+
+/**
+ * A `send` that answers each waiting request of the wish while a call runs.
+ */
+export const answeringSend =
+  (send: Send, inputs: Pick<InputSender, 'port'>, wish: string, answer: QuestionAnswer): Send =>
+  async (tool, args) => {
+    const port = inputs.port()
+    const answered = new Set<number>()
+    const check = () => {
+      const entry = (port.read()[AGENT_ID] as AgentPart | undefined)?.wishes.find((item) => item.wish === wish)
+      const seq = entry?.requests?.find((request) => request.status === 'waiting')?.seq
+      if (seq !== undefined && !answered.has(seq)) {
+        answered.add(seq)
+        void port.submit(agentInputs.approve({ wish, seq, answer }))
+      }
+    }
+    const unsubscribe = port.subscribe((event) => {
+      if (event.type === 'applied') {
+        check()
+      }
+    })
+    try {
+      check()
+      return await send(tool, args)
+    } finally {
+      unsubscribe()
+    }
+  }
+
+/**
+ * The value of the option `--answer`. Throws `CallsFileError`.
+ */
+export const parseAnswer = (value: string | undefined): QuestionAnswer => {
+  if (value === undefined) {
+    return 'deny'
+  }
+  if (value !== 'allow' && value !== 'deny') {
+    throw new CallsFileError('--answer is "allow" or "deny"')
+  }
+  return value
 }
 
 /**
@@ -227,15 +284,16 @@ export const runCalls = async (
 /**
  * Sends the calls of the workbench through a client of its tool server, with a new wish session.
  */
-const sendThroughClient = async (workbench: Workbench): Promise<Send> => {
-  const session = workbench.tools.openSession(newWishId())
+const sendThroughClient = async (workbench: Workbench, inputs: InputSender, answer: QuestionAnswer): Promise<Send> => {
+  const wish = newWishId()
+  const session = workbench.tools.openSession(wish)
   const client = new Client({ name: 'wishem-call-tools', version: '0.0.0' })
   await client.connect(
     new StreamableHTTPClientTransport(new URL(session.url), {
       requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
     }),
   )
-  return async (tool, args) => {
+  const send: Send = async (tool, args) => {
     const result = await client.callTool({ name: tool, arguments: args })
     const content = result.content as { type: string; text?: string }[]
     return {
@@ -244,6 +302,7 @@ const sendThroughClient = async (workbench: Workbench): Promise<Send> => {
       structured: result.structuredContent,
     }
   }
+  return answeringSend(send, inputs, wish, answer)
 }
 
 /**
@@ -254,16 +313,17 @@ export const callThroughClient = async (
   workbench: Workbench,
   calls: readonly CallItem[],
   log: (line: string) => void,
-  connect: (workbench: Workbench) => Promise<Send> = sendThroughClient,
+  connect: (workbench: Workbench, inputs: InputSender) => Promise<Send> = (target, inputs) =>
+    sendThroughClient(target, inputs, 'deny'),
 ): Promise<number> => {
   let send: Send
+  const inputs = inputSender(workbench.hub)
   try {
-    send = await connect(workbench)
+    send = await connect(workbench, inputs)
   } catch (error) {
     log(`wishem: error: cannot connect to the tool server: ${error instanceof Error ? error.message : String(error)}`)
     return 1
   }
-  const inputs = inputSender(workbench.hub)
   await runCalls(calls, send, log, inputs)
   inputs.close()
   log('wishem: the calls are done')
@@ -302,11 +362,19 @@ const callsOfTopic = async (topic: string, service: string | undefined): Promise
 const main = async () => {
   let calls: CallItem[]
   let options
+  let answer: QuestionAnswer
   try {
     const { values } = parseArgs({
-      options: { ...OPTION_SPEC, calls: { type: 'string' }, topic: { type: 'string' }, service: { type: 'string' } },
+      options: {
+        ...OPTION_SPEC,
+        calls: { type: 'string' },
+        topic: { type: 'string' },
+        service: { type: 'string' },
+        answer: { type: 'string' },
+      },
     })
     options = optionsFromValues(values)
+    answer = parseAnswer(values.answer)
     if (values.topic !== undefined && values.calls !== undefined) {
       throw new CallsFileError('--topic and --calls cannot be used together')
     }
@@ -319,9 +387,14 @@ const main = async () => {
     process.exit(1)
   }
   await runWorkbench(options, async (workbench) => {
-    const code = await callThroughClient(workbench, calls, (line) => {
-      console.log(line)
-    })
+    const code = await callThroughClient(
+      workbench,
+      calls,
+      (line) => {
+        console.log(line)
+      },
+      (target, inputs) => sendThroughClient(target, inputs, answer),
+    )
     if (code !== 0) {
       await workbench.close().catch(() => undefined)
       process.exit(code)

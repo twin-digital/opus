@@ -65,6 +65,7 @@ const open = (ran: string[], record?: HubRecord) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Stage',
+      code: '',
       componentType: STAGE,
       props: { round: ROUND, seen: SEEN, next: NEXT },
       handlers: {

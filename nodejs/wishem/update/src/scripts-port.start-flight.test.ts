@@ -28,7 +28,7 @@ const flush = async () => {
 }
 
 const build = (handlers: LoadedScript['handlers'] = {}) => {
-  const script: LoadedScript = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }
+  const script: LoadedScript = { name: 'Thing', code: '', componentType: THING, props: { count: COUNT }, handlers }
   const library = createScriptLibrary({ scripts: [script], digests: { Thing: 'v1' }, digest: 'v1' } satisfies ScriptSet)
   /**
    * While `gate.rejecting` is true, the hub library throws and the hub rejects each input.

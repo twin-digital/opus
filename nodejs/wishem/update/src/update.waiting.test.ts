@@ -63,6 +63,7 @@ const open = (colorHandlers?: LoadedScript['handlers']) => {
       void calls.push(`${name}:${event.type}`)
   const color: LoadedScript = {
     name: 'Color',
+    code: '',
     componentType: COLORED,
     props: { color: COLOR, phase: PHASE },
     handlers: colorHandlers ?? {
@@ -78,6 +79,7 @@ const open = (colorHandlers?: LoadedScript['handlers']) => {
   }
   const count: LoadedScript = {
     name: 'Count',
+    code: '',
     componentType: COUNTER,
     props: { count: COUNT },
     handlers: {

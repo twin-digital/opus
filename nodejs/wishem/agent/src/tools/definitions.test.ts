@@ -1,11 +1,14 @@
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
+import { builtInDefinitions, FILE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { FILE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { addFieldSchema, setFieldSchema } from './schemas.js'
 import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
-import type { ToolResult } from './types.js'
+import { setField } from './entities.js'
+import type { ToolContext, ToolResult } from './types.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -44,6 +47,44 @@ const values = (result: ToolResult): Record<string, unknown> => {
 }
 
 const definitionsOf = (fixtureValue: Fixture) => (fixtureValue.hub.read().product as Model).definitions
+
+describe('No tool changes a type of Wishem', () => {
+  const REFUSAL =
+    'componentType: The stage type File comes with Wishem and cannot be changed. Make a derived stage type.'
+
+  const startWorkbench = async () => {
+    fixture = await startFixture({ model: { ...MODEL, definitions: [...MODEL.definitions, ...builtInDefinitions] } })
+    return fixture
+  }
+
+  it.each([
+    [
+      'removeComponentType',
+      (context: ToolContext) => removeComponentType(context, { target: 'workbench', componentType: FILE_TYPE }),
+    ],
+    [
+      'addField',
+      (context: ToolContext) =>
+        addField(context, { target: 'workbench', componentType: FILE_TYPE, label: 'x', type: 'string' }),
+    ],
+    [
+      'removeField',
+      (context: ToolContext) =>
+        removeField(context, { target: 'workbench', componentType: FILE_TYPE, field: FILE_FIELDS.file }),
+    ],
+  ])('%s refuses the type File, and sends no input', async (_tool, call) => {
+    const f = await startWorkbench()
+    expect(await call(toolContext(f.hub))).toEqual({ ok: false, text: REFUSAL })
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('says that the type Pipeline cannot be changed', async () => {
+    const f = await startWorkbench()
+    expect(
+      await removeComponentType(toolContext(f.hub), { target: 'workbench', componentType: PIPELINE_TYPE }),
+    ).toEqual({ ok: false, text: 'componentType: The type Pipeline comes with Wishem and cannot be changed.' })
+  })
+})
 
 describe('addComponentType', () => {
   it('gives IDs with their prefixes, and the fields keep their order', async () => {
@@ -417,5 +458,39 @@ describe('the schema of an image-list value', () => {
   it('refuses an item with no notes and a note that is not a plain value', () => {
     expect(setFieldSchema.safeParse(call([{ image: HASH }])).success).toBe(false)
     expect(setFieldSchema.safeParse(call([{ image: HASH, notes: { size: { width: 1 } } }])).success).toBe(false)
+  })
+})
+
+describe('a field of the type component-list', () => {
+  it('adds the field with its requirement, and sets a list of component IDs', async () => {
+    const f = await start()
+    const context = toolContext(f.hub)
+    const requires = [{ name: 'output', type: 'image-list' }] as const
+    const added = values(
+      await addField(
+        context,
+        addFieldSchema.parse({
+          target: 'product',
+          componentType: COLOR,
+          label: 'stages',
+          type: 'component-list',
+          requires,
+        }),
+      ),
+    )
+    const color = definitionsOf(f).find((definition) => definition.id === COLOR)
+    expect(color?.fields.at(-1)).toEqual({ id: added.field, label: 'stages', type: 'component-list', requires })
+
+    const list = [COLOR_COMPONENT]
+    values(
+      await setField(
+        context,
+        setFieldSchema.parse({ target: 'product', component: COLOR_COMPONENT, field: added.field, value: list }),
+      ),
+    )
+    const component = (f.hub.read().product as Model).entities
+      .flatMap((entity) => entity.components)
+      .find((candidate) => candidate.id === COLOR_COMPONENT)
+    expect(component?.fields[added.field as string]).toEqual(list)
   })
 })

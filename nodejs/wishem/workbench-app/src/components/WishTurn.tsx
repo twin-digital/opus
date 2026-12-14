@@ -1,4 +1,4 @@
-import { TAG_OF, type PackageRequest, type WishAnswer, type WishStatus } from '@thrashplay/wishem-agent/wishes'
+import { TAG_OF, type WishAnswer, type WishRequest, type WishStatus } from '@thrashplay/wishem-agent/wishes'
 import { Badge, Callout } from '@thrashplay/wishem-ui'
 import { MakerLine } from './MakerLine.js'
 import { PackageApproval, type PackageApprovalProps } from './PackageApproval.js'
@@ -17,9 +17,9 @@ export interface WishTurnProps {
   problem?: string
   undone: boolean
   /**
-   * The package requests of the wish. The request that waits shows with `approval`, and each other request shows as a line.
+   * The package and run requests of the wish. The request that waits shows with `approval`, and each other request shows as a line.
    */
-  requests?: readonly PackageRequest[]
+  requests?: readonly WishRequest[]
   /**
    * The state and the handlers of the request that waits.
    */
@@ -48,19 +48,24 @@ const ToolList = ({ tools }: { tools: readonly string[] }) => (
   </ol>
 )
 
-const REQUEST_LINE: Record<Exclude<PackageRequest['status'], 'waiting'>, string> = {
+const REQUEST_LINE: Record<Exclude<WishRequest['status'], 'waiting'>, string> = {
   allowed: 'Allowed',
   denied: 'Denied',
   expired: 'No answer in 10 minutes',
   stopped: 'Not answered',
 }
 
-const RequestLines = ({ requests }: { requests: readonly PackageRequest[] }) =>
+const subjectOf = (request: WishRequest) =>
+  request.kind === 'run' ?
+    `run ${request.stage} of ${request.file}`
+  : `${request.name} ${request.version} (${request.side})`
+
+const RequestLines = ({ requests }: { requests: readonly WishRequest[] }) =>
   requests.map((request) =>
     request.status === 'waiting' ?
       null
     : <p key={request.seq} className={`text-small text-fg-muted ${plain}`}>
-        {`${REQUEST_LINE[request.status]}: ${request.name} ${request.version} (${request.side}).`}
+        {`${REQUEST_LINE[request.status]}: ${subjectOf(request)}.`}
       </p>,
   )
 

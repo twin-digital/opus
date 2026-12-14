@@ -31,6 +31,10 @@ An image has three layers. Each layer holds different data.
 
 The bytes hold only the data. The asset holds settings that are true in each use. A component of an entity holds the settings of one use. An entity that draws an image has a component with an `asset` field. The value is the ID of the asset.
 
+## The picture of an image asset
+
+An image asset of the game gets its picture from a pipeline: the stages, and then the pipeline component, which gives the result and holds the size. Change that picture and its size only with the tools of the pipeline, not with `setField`. Read the topic `image-pipeline`.
+
 ## Files of the designer
 
 The import of the workbench accepts only PNG files. No tool reads a file of the designer. An audio file cannot be imported. When a wish needs a file of the designer that is not a PNG, say in the reply that it cannot be imported. Do not tell the designer to import it, and do not add a component type for it.

@@ -2,7 +2,7 @@
 
 The contract of a Wishem script. The package holds the types of a script, the check of the scripts of a folder, the lookups of the context of a handler, and `random`. The root entry uses no Node.js API. The test `no-node-types.test.ts` fails when a source file of the root entry uses a Node.js module or global.
 
-The package is private. It depends only on `@thrashplay/wishem-core`.
+The package is private. It depends on `@thrashplay/wishem-core` and `fast-png`.
 
 ## The files of a script
 
@@ -42,6 +42,36 @@ A secret name matches `^[a-z0-9][a-z0-9-]{0,63}$`: 1 to 64 characters, each a lo
 - `<file>: the secret name "Retro_Diffusion" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
 - `<file>: a secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
 - `<file>: the secret "retro-diffusion" is in the list two times`
+
+### The stage type
+
+The key `stage` is optional. It marks the script as the script of a stage type (see "The stages"):
+
+```json
+{ "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d", "props": {}, "stage": { "each": true } }
+```
+
+| Key          | Value                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `cost`       | A number from 0: the price of one run in US dollars.                                   |
+| `each`       | A boolean: the stage works on each picture alone.                                      |
+| `state`      | A list of prop names that hold state and that are not settings.                        |
+| `references` | A list of prop names of the `image-list` settings that hold reference pictures.        |
+| `from`       | A text: the stage type of Wishem that a derived type comes from.                       |
+| `action`     | A text of at most 24 characters: the label of the run button of a stage with a secret. |
+
+Each key is optional. A stage costs money when the sidecar of its script has a secret. `cost` does not decide this.
+
+`parseScriptSidecar` ignores other keys of `stage`. `ScriptSidecar.stage` and `LoadedScript.stage` give the value. `checkScripts` fails for a script with the key `stage` whose handler `run` is not a task: `<name>: the script of a stage type is made with stage()`. Each problem of the key starts with the name of the file:
+
+- `<file>: the entry "stage" is not an object`
+- `<file>: the entry "stage.run" is not an entry of "stage"`
+- `<file>: the entry "stage.cost" is not a number from 0`
+- `<file>: the entry "stage.each" is not true or false`
+- `<file>: the entry "stage.state" is not a list of prop names` (also for `references`)
+- `<file>: the entry "stage.state" names "pushed", which is not a prop` (also for `references`)
+- `<file>: the entry "stage.from" is not a text`
+- `<file>: the entry "stage.action" is not a text of at most 24 characters`
 
 ### The stored wish and the code mark
 
@@ -171,10 +201,11 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, `TaskSignal`, `EachImage`, `EachImageOptions`, `ImageListItem`, and `ImageResult`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, `newId`, and `eachImage` (see "The images of a list"). `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, `TaskSignal`, `EachImage`, `EachImageOptions`, `ImageListItem`, and `ImageResult`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `sidecar`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, `newId`, and `eachImage` (see "The images of a list"). `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
 - A task uses the network with `context.fetch` (`TaskFetch`). The input is a string or a `URL`. The options are `TaskRequestInit`: `method`, `headers`, `body`, and `signal`. The result is a promise of `TaskResponse`: the global `Response` in a project that declares it, else an object with `ok`, `status`, `statusText`, `url`, `arrayBuffer()`, `json()`, and `text()`. A stop, the time limit, a rewind that ends the run, and the `signal` of the call abort the request. After the task ends, a call rejects and sends no request. A pure handler has no `fetch`.
 - A helper file that sends a request gets the `fetch` of the task as a parameter of the type `TaskFetch`.
+- `context.sidecar` holds `props` (the prop names of the sidecar of the script) and `stage` (its key `stage`, when it has one). `runTask` sets it. A pure handler has no `sidecar`.
 - `context.secrets` holds the values of the secrets that the sidecar of the script declares, by name. It is a frozen object. A script with no declared secret gets an empty object. A pure handler has no `secrets`.
 - The type parameter `S` (default `never`) is the last parameter of `TaskContext`, `TaskHandler`, `Task`, `task`, and `Script`. It is the union of the declared names. `context.secrets` has the type `Readonly<Record<S, string>>`, so a name that the sidecar does not declare is a type error. For a sidecar with secrets, the generated `Handlers` passes `Secrets` to `Script`: `Script<Props, Custom, Refs, Secrets>`.
 
@@ -239,6 +270,60 @@ changed: task(async ({ images }, { eachImage }) => ({
 It also rejects with `The bytes of the image <hash> are not in the store.`, with `The task was stopped.` before the next item of a stopped task, and with the error of `fn` or of `bytes.put`.
 
 A task process can keep the results of `eachImage` in a cache. For an item in the cache, `eachImage` does not call `fn`. The key of the cache holds the script, its digest, the event, the position of the call in the run, the media type, the image, and each prop that is not an `image-list` or a `component` field. Thus the result of `fn` must depend only on the image and these props. `fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`.
+
+## The stages
+
+`stage(make, options?)` makes the script of a stage type: one task for the custom event `run`. No other event starts a run. `options` are the options of `task`.
+
+```ts
+import { stage } from '@thrashplay/wishem-scripts'
+
+export default stage(async ({ input }, { bytes, png }) => ({
+  pictures: await Promise.all(
+    input.map(async ({ image }) => {
+      const data = await bytes.get(image)
+      if (data === undefined) {
+        throw new Error('The picture is missing.')
+      }
+      return { image: png.encode(png.decode(data)) }
+    }),
+  ),
+}))
+```
+
+A stage type has the standard fields (`STAGE_FIELDS`): `name`, `input`, `output`, `runs`, `run`, `made`, `taken`, `problem`, and `spent`.
+
+`make` gets the request and the context:
+
+- `input` and `runs`: pictures (`StagePicture`: `image`, `notes`, and `label`). A picture of `runs` with the notes `run` and `number` has the label `<name> <run>.<number>`. A picture of `input` has no label.
+- `settings`: each prop that is not a standard field.
+- `values`: the values of the event.
+- `run`: the number of this run, from 1.
+- `add`: `true` for a run that adds to the output. For a stage with `each` `true`, `input` then holds only the new pictures.
+- The context: `self`, the lookups (but not `bytes(hash)`), `ref`, `bytes`, `fetch`, `secrets`, `signal`, `progress(message)`, and `png`. `png.decode` gives the width, the height, and the RGBA data of a PNG picture, 8 bits for each channel. It throws `The picture is not a PNG file.` for other bytes. `png.encode` gives the bytes of a PNG picture.
+
+`make` returns:
+
+- `pictures`: new bytes (with `mediaType`, default `image/png`), or the hash of a picture of `input` or `runs`. Another hash fails the run: `The picture <hash> is not a picture of this stage.`
+- `dropped`: input pictures that stay out of the output, each with a `reason`. `runs` holds each one with the note `dropped`.
+- `failed`: the hashes of the input pictures that this run did not handle. `taken` leaves them out, and thus the next run of a stage with `each` `true` gives them to `make` again. A hash that is not in `input` of the request fails the run: `The picture <hash> is not a picture of this stage.`
+- `problem`, `spent` (US dollars), `write` (settings and state), and `through`. A value `null` in `write` or `through` clears the field.
+
+The run writes `output`, `runs`, `run`, `made`, `taken` (the full input, less `failed`), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. `output` holds each hash one time, at its first place. The run clears the note `dropped` of an item that it puts into `output`.
+
+The handler reads the prop names, the key `stage`, and the code hash from `context.sidecar`. With no key `stage`, the handler reads the key as `{}`. A run with no `context.sidecar` fails: `The script has no key stage in its sidecar.`
+
+A run replaces the output or adds to it:
+
+- A run of a stage with no `each` and the event value `add` `true` adds: `output` is the old output and then the pictures of the run.
+- A run of a stage with `each` `true` adds when the settings part and the code part of the field `made` are the parts of the source hash and `input` holds each picture of `taken`. `make` then gets only the pictures of `input` that `taken` does not hold. The event value `add` does not change a run of a stage with `each` `true`.
+- Each other run replaces: `make` gets the full input, and `output` is the pictures of the run.
+
+Each name of `RESERVED_NOTES` has one meaning for each stage type. The pipeline writes the names of `PIPELINE_NOTES`: `run`, `number`, `picked`, `dropped`, `name`, `follows`, and `source`. A note of `make` with one of these names fails the run: `The note "run" is reserved.` `make` can give the notes `prompt` (the text that made the picture), `references` (the names of the references, with commas), `from` (the labels of the pictures that it came from), and `price` (US dollars, a number). A failed run writes no field.
+
+`stageMark(props, state?, code?)` gives the source hash of a stage: the mark of its settings, `/`, the mark of the hashes of `input`, `/`, and the code hash of its script. The names of `state` are not settings. The first two parts are each a `codeMark`. As `made`, the run writes `stageMark` of each prop name of the sidecar, with `null` for no value, with the `state` of the sidecar and the code hash. The props are the props after the writes of `write`.
+
+`codeHash(files, script)` gives the code hash of a script: the `codeMark` of the names and the texts of its code file, its sidecar, and each helper file of the folder. `files` holds the text of each file of the folder by its name. `LoadedScript.code` holds the code hash that the loader computes. It is empty for a script that a bundle or a test gives.
 
 ## The context
 
@@ -315,6 +400,17 @@ The loader gives this text only when all of these conditions are true:
 - The links of `<side>/node_modules`, and of each slot that the process reads, reach the refused package folder.
 
 Else the message has `<errorText>`. Thus a read of a package of the other side, also of another version of a package of this side, gives `ERR_ACCESS_DENIED: <message>`. To find the folders, the loader reads links only. It reads no file of a refused folder.
+
+### The built-in scripts folder
+
+`loadScriptSet`, `loadScripts`, and `readScriptDigests` take the optional folder `builtInScripts`. A load with it holds the scripts of that folder and of the scripts folder, in the order of the names. A script of the scripts folder with the name or the component type of a built-in script does not load, and `problems` of the set holds one text for it:
+
+- `<name>: the name is the name of a script that comes with Wishem`
+- `<name>: the component type has a script that comes with Wishem`
+
+`digests` of the set holds the scripts that load, the built-in scripts too. `digest` is the digest of the code files of the scripts folder alone, also of each script that a built-in script keeps out, so it equals the digest of `codeDigests`. With no `builtInScripts`, the load is the load of the scripts folder.
+
+Node.js strips no types under `node_modules`. The loader strips the types of each `.ts` file of a load there, for example of a built-in folder of an installed package.
 
 ### The packages of a project
 

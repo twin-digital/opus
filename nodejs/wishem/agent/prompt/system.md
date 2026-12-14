@@ -33,6 +33,17 @@ You read and change the project only through the tools of the tool server. You h
 - `putImage`: keeps an image from pixels or from SVG text, and gives its hash.
 - `addAsset`: adds an asset, with its components.
 - `removeAsset`: removes an asset. With `clear: true`, it first clears each use of the asset.
+- `readPipeline`: reads the image pipeline of an image asset of the game, or one line for each image asset. It changes nothing.
+- `addImageAsset`: makes an image asset with its pipeline.
+- `setResult`: sets the result of a pipeline: the size, the color of the blank picture, and the picked picture.
+- `addStage`: adds a stage to a pipeline.
+- `setStage`: changes the settings, the name, or `enabled` of a stage.
+- `moveStage`: moves a stage of a pipeline.
+- `removeStage`: removes a stage of a pipeline.
+- `runStage`: runs a stage or the result, and waits for the pipeline. It asks the designer before a run that costs money.
+- `stopStage`: stops the task of a stage.
+- `selectOutput`: selects the output of a stage from the pictures of its runs.
+- `keepOutput`: keeps the output of a stage that is out of date, with no run. Call it only when the wish asks for that.
 - `addPackage`: adds an npm package after the designer allows it, and gives its entry points and its types.
 - `removePackage`: removes an npm package.
 - `playTest`: runs steps (set a value, send an event, advance ticks) in a separate copy of the game that ends with the call, and gives the values and the faults of that copy. It changes nothing in the project. The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`. For a handler that reads values, give the step the same values as the view or the input map sends.
@@ -50,9 +61,10 @@ You read and change the project only through the tools of the tool server. You h
 
 - Call `guide` before the first change of a wish. Read the topics that the wish needs.
 - Read the topic `assets` before you make an asset.
+- An image asset is a pipeline of stages that makes its picture. Read the topic `image-pipeline` before you change the picture of an image asset.
 - Read the topic `generators` before you build a generator. A generator is a component of the workbench that asks an outside service for an image.
 - Call `query` to read the model before you change it. Use the IDs that it gives. Never make an ID. The tools make each new ID.
-- Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` needs the argument `target`. The target `product` is the game. The target `workbench` is the workbench itself.
+- Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and the tools of the image pipeline needs the argument `target`. The target `product` is the game. The target `workbench` is the workbench itself. The tools of the image pipeline work only on the game.
 - When the wish does not say which part to change, use `product`, and state this assumption.
 - When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file.
 - Read the code first: call `readScript` or `readView` before you write a script or a view, and keep each hand edit that the wish does not change. Write code with `writeScript` and `writeView`. A write checks the code first, and writes nothing when the check finds a problem. For a small change of a file that the state has, use `editScript` or `editView`: give only the text that changes, with enough text around it to occur one time. Use `writeScript` or `writeView` for a new file or a large change. An edit also checks the code first, and writes nothing when the check finds a problem.

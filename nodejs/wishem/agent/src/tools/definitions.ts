@@ -1,4 +1,5 @@
 import type { CodePart, FieldDefinition } from '@thrashplay/wishem-core'
+import { builtInTypeRefusal } from './built-in-types.js'
 import { submit } from './change.js'
 import { readCodeSidecars } from './code-state.js'
 import { newId } from './new-id.js'
@@ -9,7 +10,7 @@ import type {
   RemoveComponentTypeArgs,
   RemoveFieldArgs,
 } from './schemas.js'
-import type { Target, Tool, ToolContext } from './types.js'
+import type { Target, Tool, ToolContext, ToolResult } from './types.js'
 
 const toField = (field: NewFieldArgs): FieldDefinition => ({
   id: newId('fld'),
@@ -19,6 +20,18 @@ const toField = (field: NewFieldArgs): FieldDefinition => ({
   ...(field.smooth === undefined ? {} : { smooth: field.smooth }),
   ...(field.requires === undefined ? {} : { requires: field.requires }),
 })
+
+/**
+ * Runs `change`, or refuses it for a type of Wishem in the workbench.
+ */
+const unlessBuiltIn = (
+  target: Target,
+  componentType: string,
+  change: () => Promise<ToolResult>,
+): Promise<ToolResult> => {
+  const refused = target === 'workbench' ? builtInTypeRefusal('componentType', componentType) : undefined
+  return refused === undefined ? change() : Promise.resolve({ ok: false, text: refused })
+}
 
 /**
  * One line for each sidecar of the target that `describe` names. The input is already accepted.
@@ -56,52 +69,58 @@ export const addComponentType: Tool<AddComponentTypeArgs> = (context, args) => {
 }
 
 export const removeComponentType: Tool<RemoveComponentTypeArgs> = (context, args) =>
-  submit(
-    context,
-    'removeComponentType',
-    args.target,
-    (inputs) => inputs.removeComponentType({ componentType: args.componentType }),
-    {},
-    () =>
-      Promise.resolve(
-        sidecarWarnings(context, args.target, (kind, entry) =>
-          entry.componentType === args.componentType ?
-            `The ${kind} ${entry.name} names the removed component type.`
-          : undefined,
+  unlessBuiltIn(args.target, args.componentType, () =>
+    submit(
+      context,
+      'removeComponentType',
+      args.target,
+      (inputs) => inputs.removeComponentType({ componentType: args.componentType }),
+      {},
+      () =>
+        Promise.resolve(
+          sidecarWarnings(context, args.target, (kind, entry) =>
+            entry.componentType === args.componentType ?
+              `The ${kind} ${entry.name} names the removed component type.`
+            : undefined,
+          ),
         ),
-      ),
+    ),
   )
 
 export const addField: Tool<AddFieldArgs> = (context, args) => {
   const field = toField(args)
-  return submit(
-    context,
-    'addField',
-    args.target,
-    (inputs) =>
-      inputs.addField({
-        componentType: args.componentType,
-        field,
-        ...(args.index === undefined ? {} : { index: args.index }),
-      }),
-    { field: field.id },
+  return unlessBuiltIn(args.target, args.componentType, () =>
+    submit(
+      context,
+      'addField',
+      args.target,
+      (inputs) =>
+        inputs.addField({
+          componentType: args.componentType,
+          field,
+          ...(args.index === undefined ? {} : { index: args.index }),
+        }),
+      { field: field.id },
+    ),
   )
 }
 
 export const removeField: Tool<RemoveFieldArgs> = (context, args) =>
-  submit(
-    context,
-    'removeField',
-    args.target,
-    (inputs) => inputs.removeField({ componentType: args.componentType, field: args.field }),
-    {},
-    () =>
-      Promise.resolve(
-        sidecarWarnings(context, args.target, (kind, entry) => {
-          const prop = Object.entries(entry.props).find(([, field]) => field === args.field)?.[0]
-          return prop === undefined ? undefined : (
-              `The ${kind} ${entry.name} maps the prop ${prop} to the removed field.`
-            )
-        }),
-      ),
+  unlessBuiltIn(args.target, args.componentType, () =>
+    submit(
+      context,
+      'removeField',
+      args.target,
+      (inputs) => inputs.removeField({ componentType: args.componentType, field: args.field }),
+      {},
+      () =>
+        Promise.resolve(
+          sidecarWarnings(context, args.target, (kind, entry) => {
+            const prop = Object.entries(entry.props).find(([, field]) => field === args.field)?.[0]
+            return prop === undefined ? undefined : (
+                `The ${kind} ${entry.name} maps the prop ${prop} to the removed field.`
+              )
+          }),
+        ),
+    ),
   )
