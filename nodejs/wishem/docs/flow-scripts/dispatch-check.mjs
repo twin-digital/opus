@@ -363,7 +363,7 @@ export const dispatch = (argv, overrides = {}) => {
     if (value >= cap) reasons.push(`${name} ${value} (cap ${cap})`)
   }
   if (heavy && deps.freeBytes() < stops.minFreeGb * 1024 ** 3)
-    reasons.push(`less than ${stops.minFreeGb} GB free in /tmp`)
+    reasons.push(`less than ${stops.minFreeGb} GB free in /tmp (run cleanup.mjs: it lists, and --remove removes)`)
   let milestone
   const marks = []
   if (issueNumber !== undefined && (fableSlot || WORK_ROLES.has(role))) {
