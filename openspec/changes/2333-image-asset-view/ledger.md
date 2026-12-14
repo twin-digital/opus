@@ -27,3 +27,6 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 
 - Task 2: step 2.2 done (1d750ca61). Steps 2.1, 2.3, 2.4 open.
 - For Task 4: the stages glob also needs `../../wishem-image-pipeline/stages/*` for the workbench archive layout; `Page.tsx` gives `PagePartsContext` to the image tab.
+- Task 2: complete (commits 1d750ca61..1dcea2948, review clean after one fix round). The Playwright axe test was not run; no one has seen the layout in a browser.
+- For Task 3: `StagePictures.tsx` exists without check boxes; `RunLine.tsx` and `use-plan-action.tsx` exist.
+- For Task 4: key `StageList` and `ResultPanel` by asset; the list is 240 px wide.
