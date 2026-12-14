@@ -1,5 +1,7 @@
-import type { FieldType, Id, PropMap } from '@thrashplay/wishem-core'
-import type { StageSidecar } from '@thrashplay/wishem-scripts'
+import type { ComponentTypeDefinition, FieldType, Id, PropMap } from '@thrashplay/wishem-core'
+import { codeHash, parseScriptSidecar, type ScriptSidecar, type StageSidecar } from '@thrashplay/wishem-scripts'
+
+const SIDECAR_SUFFIX = '.script.json'
 
 /**
  * A component type whose script sidecar has the key `stage`.
@@ -10,6 +12,14 @@ export interface StageType {
   readonly builtIn: boolean
   readonly stage: StageSidecar
   readonly props: PropMap
+  /**
+   * The script has one secret or more: the stage costs money.
+   */
+  readonly cost: boolean
+  /**
+   * The code hash of the script.
+   */
+  readonly code: string
 }
 
 /**
@@ -28,3 +38,37 @@ export const STANDARD_FIELDS = [
 ] as const satisfies readonly { readonly name: string; readonly type: FieldType }[]
 
 export type StandardName = (typeof STANDARD_FIELDS)[number]['name']
+
+/**
+ * The sidecar of a text, or no value for a text that is not a correct sidecar.
+ */
+const sidecarOf = (file: string, text: string): ScriptSidecar | undefined => {
+  try {
+    return parseScriptSidecar(file, JSON.parse(text))
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The stage types of a record of the files of a scripts folder, by their names, in the order of the file names. A
+ * script whose type has no definition is left out, because the definition gives the label.
+ */
+export const stageTypesOf = (
+  files: Readonly<Record<string, string>>,
+  definitions: readonly ComponentTypeDefinition[],
+  builtIn: boolean,
+): readonly StageType[] =>
+  Object.keys(files)
+    .filter((file) => file.endsWith(SIDECAR_SUFFIX))
+    .sort()
+    .flatMap((file) => {
+      const sidecar = sidecarOf(file, files[file])
+      const label = definitions.find(({ id }) => id === sidecar?.componentType)?.label
+      if (sidecar?.stage === undefined || label === undefined) {
+        return []
+      }
+      const { componentType, stage, props, secrets } = sidecar
+      const code = codeHash(files, file.slice(0, -SIDECAR_SUFFIX.length))
+      return [{ componentType, label, builtIn, stage, props, cost: secrets !== undefined, code }]
+    })

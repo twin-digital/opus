@@ -254,9 +254,9 @@ const adopt: Actions['adopt'] = (state, asset, newId) => {
   const items: readonly ImageItem[] = [{ image: picture, notes: { run: 1, number: 1 } }]
   const width = target.fields[fields.width]
   const height = target.fields[fields.height]
-  const made = (component: Component, { stage, props }: StageType, field: Id): Component => ({
+  const made = (component: Component, type: StageType, field: Id): Component => ({
     ...component,
-    fields: { ...component.fields, [field]: componentMark(component, stage, props) },
+    fields: { ...component.fields, [field]: componentMark(component, type) },
   })
   const source = fileStage(newId('component'), {
     [FILE_FIELDS.file]: picture,

@@ -21,7 +21,7 @@ export const RESERVED_NOTES: readonly string[] = [
   'from',
   'references',
   'name',
-  'asset',
+  'follows',
   'source',
   'dropped',
 ]
@@ -29,7 +29,7 @@ export const RESERVED_NOTES: readonly string[] = [
 /**
  * The reserved note names that `make` cannot give: the pipeline writes them.
  */
-export const PIPELINE_NOTES: readonly string[] = ['run', 'number', 'picked', 'dropped', 'name', 'asset', 'source']
+export const PIPELINE_NOTES: readonly string[] = ['run', 'number', 'picked', 'dropped', 'name', 'follows', 'source']
 
 export type PictureNotes = Readonly<Record<string, string | number | boolean>>
 
@@ -90,10 +90,13 @@ export interface StageOutcome<S, R extends object = ScriptRefs> {
    */
   readonly spent?: number
   /**
-   * Settings and state of the stage to write.
+   * Settings and state of the stage to write. `null` clears a field.
    */
-  readonly write?: Partial<S>
-  readonly through?: { readonly [K in keyof R]?: Partial<R[K]> }
+  readonly write?: { readonly [K in keyof S]?: S[K] | null }
+  /**
+   * Props of the targets of the `component` props to write. `null` clears a field.
+   */
+  readonly through?: { readonly [K in keyof R]?: { readonly [P in keyof R[K]]?: R[K][P] | null } }
 }
 
 export interface StageContext<R extends object = ScriptRefs, Secrets extends string = never> extends Omit<
@@ -120,19 +123,29 @@ const numberOf = (value: PropValue): number => (typeof value === 'number' ? valu
 const isStandard = (name: string): boolean => (STAGE_FIELDS as readonly string[]).includes(name)
 
 /**
- * The mark of the props of a stage: `input` and each setting. The caller gives a key for each prop name of the sidecar,
- * with `null` for no value.
+ * The source hash of a stage: the mark of its settings, `/`, the mark of the hashes of `input`, `/`, and the code hash
+ * of its script. The caller gives a key for each prop name of the sidecar, with `null` for no value.
  */
-export const stageMark = (props: Readonly<Record<string, PropValue>>, state: readonly string[] = []): string => {
+export const stageMark = (
+  props: Readonly<Record<string, PropValue>>,
+  state: readonly string[] = [],
+  code = '',
+): string => {
   const settings = Object.keys(props)
     .filter((name) => !isStandard(name) && !state.includes(name))
     .sort()
     .map((name) => [name, props[name] ?? null])
   const input = itemsOf(props.input).map((item) => item.image)
-  return `${codeMark(JSON.stringify(settings))}/${codeMark(JSON.stringify(input))}`
+  return `${codeMark(JSON.stringify(settings))}/${codeMark(JSON.stringify(input))}/${code}`
 }
 
-const settingsMarkOf = (mark: string): string => mark.slice(0, mark.indexOf('/'))
+/**
+ * The parts of a source hash that a run with `add` of a stage with `each` keeps.
+ */
+const keptPartsOf = (mark: string): string => {
+  const [settings, , code] = mark.split('/')
+  return `${settings}/${code}`
+}
 
 /**
  * The input pictures that a stage with `each` did not take, or no value when the run takes the full input.
@@ -142,11 +155,25 @@ const newInputOf = (props: Readonly<Record<string, PropValue>>, mark: string): r
   const input = itemsOf(props.input)
   const held = new Set(input.map((item) => item.image))
   const taken = new Set(itemsOf(props.taken).map((item) => item.image))
-  if (typeof made !== 'string' || settingsMarkOf(made) !== settingsMarkOf(mark)) {
+  if (typeof made !== 'string' || keptPartsOf(made) !== keptPartsOf(mark)) {
     return undefined
   }
   return [...taken].every((image) => held.has(image)) ? input.filter((item) => !taken.has(item.image)) : undefined
 }
+
+/**
+ * `record` with `undefined` in place of `null`: a result of a task clears a field with `undefined`.
+ */
+const clearsOf = (record: object): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(record).map(([key, value]) => [key, value ?? undefined]))
+
+const throughOf = (through: object): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(through as Record<string, unknown>).map(([prop, fields]) => [
+      prop,
+      typeof fields === 'object' && fields !== null ? clearsOf(fields) : fields,
+    ]),
+  )
 
 const contextOf = <R extends object, Secrets extends string>(
   context: TaskContext<CustomEvent<'run'>, R, Secrets>,
@@ -232,17 +259,18 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
 ): Script<Record<string, PropValue>, 'run', R, Secrets> => ({
   run: task<Record<string, PropValue>, CustomEvent<'run'>, R, Secrets>(async (props, context) => {
     const { sidecar } = context
-    if (sidecar?.stage === undefined) {
+    if (sidecar === undefined) {
       throw new Error('The script has no key stage in its sidecar.')
     }
-    const { state } = sidecar.stage
+    const key = sidecar.stage ?? {}
     const markOf = (values: Readonly<Record<string, PropValue>>): string =>
       stageMark(
         { ...Object.fromEntries(sidecar.props.map((name) => [name, values[name]])), input: values.input },
-        state,
+        key.state,
+        sidecar.code,
       )
     const mark = markOf(props)
-    const each = sidecar.stage.each === true
+    const each = key.each === true
     const newInput = each ? newInputOf(props, mark) : undefined
     const request = requestOf<S>(props, context.event.values, each, newInput)
     const outcome = await make(request, contextOf(context))
@@ -283,7 +311,8 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
 
     const failed = new Set(outcome.failed)
 
-    const written = outcome.write as Readonly<Record<string, PropValue>> | undefined
+    const written =
+      outcome.write === undefined ? undefined : (clearsOf(outcome.write) as Readonly<Record<string, PropValue>>)
 
     return {
       ...written,
@@ -294,7 +323,10 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
       taken: itemsOf(props.input).filter((item) => !failed.has(item.image)),
       problem: outcome.problem,
       ...(outcome.spent === undefined ? {} : { spent: numberOf(props.spent) + outcome.spent }),
-      ...(outcome.through === undefined ? {} : { through: outcome.through }),
+      ...(outcome.through === undefined ?
+        {}
+        // A value `undefined` of a name of a target is a clear.
+      : { through: throughOf(outcome.through) as { readonly [K in keyof R]?: Partial<R[K]> } }),
     }
   }, options),
 })

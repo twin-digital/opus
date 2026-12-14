@@ -8,8 +8,9 @@ import { png } from '@thrashplay/wishem-scripts/png'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtInDefinitions } from './definitions.js'
 import { FILE_TYPE, RESULT_TYPE } from './ids.js'
-import { stagesFolder } from './node.js'
+import { readStageFiles, stagesFolder } from './node.js'
 import { sizeText } from './read.js'
+import { stageTypesOf } from './stage-types.js'
 
 type Props = Record<string, PropValue>
 type Pixel = readonly [number, number, number, number]
@@ -103,8 +104,29 @@ describe('the folder of the stage types of Wishem', () => {
       const definition = builtInDefinitions.find((each) => each.id === script.componentType)
       expect(script.props).toEqual(Object.fromEntries((definition?.fields ?? []).map(({ label, id }) => [label, id])))
     }
-    expect(scriptNamed('File').stage).toEqual({ run: 'automatic' })
-    expect(scriptNamed('Result').stage).toEqual({ run: 'automatic', state: ['pushed', 'sized'] })
+    expect(scriptNamed('File').stage).toEqual({})
+    expect(scriptNamed('Result').stage).toEqual({ state: ['pushed', 'sized'] })
+    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined])
+  })
+})
+
+describe('the loader and a reader of the stages folder', () => {
+  it('gives the text of each code file of the folder', async () => {
+    expect(Object.keys(await readStageFiles()).sort()).toEqual([
+      'File.script.json',
+      'File.ts',
+      'Result.script.json',
+      'Result.ts',
+      'result-picture.ts',
+    ])
+  })
+
+  it('agrees on the code of each script', async () => {
+    const types = stageTypesOf(await readStageFiles(), builtInDefinitions, true)
+
+    expect(types.map(({ componentType, code }) => [componentType, code])).toEqual(
+      scripts.map(({ componentType, code }) => [componentType, code]),
+    )
   })
 })
 

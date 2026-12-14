@@ -27,7 +27,7 @@ const model: Model = {
 }
 
 const open = (handlers: Handlers, record?: { start: Checkpoint; inputs: readonly RecordedInput[] }) => {
-  const script: LoadedScript = { name: 'Count', componentType: THING, props: { count: COUNT }, handlers }
+  const script: LoadedScript = { name: 'Count', code: '', componentType: THING, props: { count: COUNT }, handlers }
   return createHub({
     subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), scripts: [script] })],
     ...(record ? { record } : {}),

@@ -1,4 +1,5 @@
 import { checkScripts } from './check.js'
+import { codeHash } from './code-hash.js'
 import {
   clashProblem,
   codeDigests,
@@ -59,6 +60,14 @@ const readFolder = async (folder: string, options: ReadScriptSourcesOptions) => 
   return { files, sources }
 }
 
+const textsOf = (files: Readonly<Record<string, string | Uint8Array>>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(files).map(([file, content]) => [
+      file,
+      typeof content === 'string' ? content : new TextDecoder('utf-8', { ignoreBOM: true }).decode(content),
+    ]),
+  )
+
 const componentTypeOf = (sidecar: unknown): string | undefined => {
   const componentType = (sidecar as { componentType?: unknown } | null)?.componentType
   return typeof componentType === 'string' ? componentType : undefined
@@ -93,7 +102,14 @@ export const loadScriptSet = async (folder: string, options: LoadScriptsOptions 
     : left.name > right.name ? 1
     : 0,
   )
-  const scripts = checkScripts(sources, { inScript: (source, body) => inScript(source.scope ?? source, body) })
+  const ownTexts = textsOf(own.files)
+  const builtInTexts = textsOf(builtIn?.files ?? {})
+  const scripts = checkScripts(sources, { inScript: (source, body) => inScript(source.scope ?? source, body) }).map(
+    (script) => ({
+      ...script,
+      code: codeHash(builtIns.some(({ name }) => name === script.name) ? builtInTexts : ownTexts, script.name),
+    }),
+  )
   return {
     scripts,
     ...digestLoadFiles(own.files, builtIn?.files),

@@ -95,6 +95,7 @@ export const checkScripts = (
       ...(scope === undefined ? {} : { scope }),
       componentType,
       props,
+      code: '',
       ...(secrets === undefined ? {} : { secrets }),
       ...(stage === undefined ? {} : { stage }),
       handlers,

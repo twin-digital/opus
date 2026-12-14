@@ -33,10 +33,20 @@ export interface StageView {
   readonly typeLabel: string
   readonly name: string
   readonly builtIn: boolean
-  readonly run: 'automatic' | 'manual'
+  /**
+   * The script of the type has a secret.
+   */
   readonly cost: boolean
+  /**
+   * The key `cost` of the sidecar: the price of one run in US dollars.
+   */
+  readonly price?: number
   readonly enabled: boolean
   readonly outOfDate: boolean
+  /**
+   * Out of date, and only the code part of the source hash differs.
+   */
+  readonly codeChanged: boolean
   readonly status: 'idle' | 'working' | 'failed' | 'interrupted'
   readonly progress?: string
   readonly error?: string
@@ -134,8 +144,15 @@ export const sizeText = ({ width, height }: PipelineView['size']): string =>
   width === undefined || height === undefined ? '' : `${width}x${height}`
 
 const isOutOfDate = ({ component, type, values }: Stage, size: PipelineView['size']): boolean =>
-  values.made !== componentMark(component, type.stage, type.props) ||
+  values.made !== componentMark(component, type) ||
   (component.type === RESULT_TYPE && textOf(component.fields[RESULT_FIELDS.sized]) !== sizeText(size))
+
+const isCodeChanged = ({ component, type, values }: Stage): boolean => {
+  const mark = componentMark(component, type)
+  const [settings, input] = mark.split('/')
+  const [madeSettings, madeInput] = textOf(values.made).split('/')
+  return values.made !== mark && madeSettings === settings && madeInput === input
+}
 
 const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined, outOfDate: boolean): StageView => {
   const { component, type, values } = stage
@@ -148,10 +165,11 @@ const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined, o
     typeLabel: type.label,
     name,
     builtIn: type.builtIn,
-    run: type.stage.run,
-    cost: type.stage.cost === true,
+    cost: type.cost,
+    ...(type.stage.cost === undefined ? {} : { price: type.stage.cost }),
     enabled: component.enabled,
     outOfDate,
+    codeChanged: isCodeChanged(stage),
     status: task.status,
     ...(task.progress === null ? {} : { progress: task.progress }),
     ...(task.error === null ? {} : { error: task.error }),
@@ -176,9 +194,7 @@ const failedAtMark = (tasks: unknown, { component, type }: Stage, size: Pipeline
   if (component.type === RESULT_TYPE && textOf(event?.values.size) !== sizeText(size)) {
     return false
   }
-  return (
-    props !== undefined && propsMark(props, type.stage, type.props) === componentMark(component, type.stage, type.props)
-  )
+  return props !== undefined && propsMark(props, type) === componentMark(component, type)
 }
 
 export const pipelineOf = (product: Model, workbench: Model, asset: Id) => {
@@ -240,7 +256,7 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
       if (!isEqual(itemsOf(stage.values.input), itemsOf(feed?.values.output))) {
         settled = false
       }
-      if (outOfDate && stage.type.stage.run === 'automatic' && !failedAtMark(state.tasks, stage, size)) {
+      if (outOfDate && !stage.type.cost && !failedAtMark(state.tasks, stage, size)) {
         settled = false
       }
       feed = stage

@@ -29,7 +29,7 @@ const model = (): Model => ({
 })
 
 const setOf = (label: string, handlers: LoadedScript['handlers']): ScriptSet => ({
-  scripts: [{ name: 'Color', componentType: COLORED, props: { color: COLOR }, handlers }],
+  scripts: [{ name: 'Color', code: '', componentType: COLORED, props: { color: COLOR }, handlers }],
   digests: { Color: `Color:${label}` },
   digest: label,
 })

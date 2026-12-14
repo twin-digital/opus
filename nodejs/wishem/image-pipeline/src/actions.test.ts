@@ -89,16 +89,25 @@ const OTHER_DEFINITION: ComponentTypeDefinition = { id: OTHER_TYPE, label: 'Note
 
 const workbenchDefinitions = [...builtInDefinitions, FLIP_DEFINITION, GENERATE_DEFINITION, OTHER_DEFINITION]
 
-const stageType = (componentType: Id, stage: StageSidecar): StageType => {
+const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageType => {
   const definition = workbenchDefinitions.find(({ id }) => id === componentType) as ComponentTypeDefinition
-  return { componentType, label: definition.label, builtIn: false, stage, props: newPropMap(definition).props }
+  const { props } = newPropMap(definition)
+  return {
+    componentType,
+    label: definition.label,
+    builtIn: false,
+    stage,
+    props,
+    cost,
+    code: `fnv1a64-${componentType}`,
+  }
 }
 
 const stageTypes: readonly StageType[] = [
-  stageType(FILE_TYPE, { run: 'automatic' }),
-  stageType(RESULT_TYPE, { run: 'automatic', state: ['pushed', 'sized'] }),
-  stageType(FLIP_TYPE, { run: 'automatic', each: true }),
-  stageType(GENERATE_TYPE, { run: 'manual', cost: true }),
+  stageType(FILE_TYPE, {}),
+  stageType(RESULT_TYPE, { state: ['pushed', 'sized'] }),
+  stageType(FLIP_TYPE, { each: true }),
+  stageType(GENERATE_TYPE, {}, true),
 ]
 
 const typeOf = (componentType: Id) => stageTypes.find((type) => type.componentType === componentType) as StageType
@@ -861,8 +870,7 @@ describe('the marks of adopt', () => {
     apply(actions.adopt(state(), ROCK, ids()))
 
     for (const component of state().workbench.entities[0].components) {
-      const { stage, props } = typeOf(component.type)
-      expect(values(state(), component.id).made).toBe(componentMark(component, stage, props))
+      expect(values(state(), component.id).made).toBe(componentMark(component, typeOf(component.type)))
     }
   })
 })

@@ -132,9 +132,10 @@ export interface TaskContext<
   readonly event: E
   readonly self: ScriptSelf
   /**
-   * The sidecar of the script of the task: its prop names and its key `stage`. `runTask` sets it.
+   * The sidecar of the script of the task: its prop names and its key `stage`, and the code hash of the script.
+   * `runTask` sets it.
    */
-  readonly sidecar?: { readonly props: readonly string[]; readonly stage?: StageSidecar }
+  readonly sidecar?: { readonly props: readonly string[]; readonly stage?: StageSidecar; readonly code?: string }
   /**
    * The props of the target of the `component` prop `name`. No value when the field has no value.
    */

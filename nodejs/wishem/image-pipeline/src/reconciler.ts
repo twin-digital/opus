@@ -53,7 +53,7 @@ interface TaskEntry {
 const textOf = (value: PropValue | undefined): string => (typeof value === 'string' ? value : '')
 
 /**
- * Keeps the rules of the pipelines of a hub: the feed of each stage (R1), the runs of the automatic stages (R2 and R6),
+ * Keeps the rules of the pipelines of a hub: the feed of each stage (R1), the runs of the stages that do not cost money (R2 and R6),
  * a pipeline for each image asset (R5), and a picture that changed outside its pipeline (R7). It checks the rules at
  * the attach, at the start of the hub, and after each applied input. Attach it one time to a hub.
  *
@@ -120,7 +120,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       const { props, event } = (tasks as Record<Id, TaskEntry>)[component.id]
       if (props !== undefined) {
         failures.set(component.id, {
-          mark: propsMark(props, type.stage, type.props),
+          mark: propsMark(props, type),
           size: textOf(event?.values.size),
         })
       }
@@ -129,10 +129,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
 
   const failed = (component: Component, type: StageType, size: string): boolean => {
     const failure = failures.get(component.id)
-    return (
-      failure?.mark === componentMark(component, type.stage, type.props) &&
-      (component.type !== RESULT_TYPE || failure.size === size)
-    )
+    return failure?.mark === componentMark(component, type) && (component.type !== RESULT_TYPE || failure.size === size)
   }
 
   /**
@@ -204,7 +201,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
-   * R2 and R6: a run of each automatic stage that is out of date. A result stage is out of date also at a new size.
+   * R2 and R6: a run of each stage that is out of date and does not cost money. A result stage is out of date also at a new size.
    */
   const run = async (asset: Id) => {
     const found = pipeline(asset)
@@ -215,7 +212,6 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     for (const { stage, component, type } of found.stages) {
       if (
         !stage.enabled ||
-        stage.run !== 'automatic' ||
         stage.cost ||
         !stage.outOfDate ||
         stage.status === 'working' ||

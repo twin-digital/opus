@@ -1,10 +1,21 @@
 // @vitest-environment node
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { registerHooks } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { codeHash } from './index.js'
 import { codeDigests, loadScripts, loadScriptSet, readScriptDigests } from './node.js'
 
 const FILE = 'ct_11111111-1111-4111-8111-111111111111'
@@ -141,6 +152,10 @@ describe('a load with a built-in scripts folder', () => {
       const set = await loadScriptSet(folder, { builtInScripts: installed })
       expect(set.scripts.map(({ name }) => name)).toEqual(['File', 'Result'])
       expect(set.problems).toBeUndefined()
+      // The load strips the types under node_modules. The hashes are those of the files.
+      const texts = Object.fromEntries(readdirSync(installed).map((f) => [f, readFileSync(join(installed, f), 'utf8')]))
+      expect(set.scripts.map(({ code }) => code)).toEqual(['File', 'Result'].map((name) => codeHash(texts, name)))
+      expect(set.digests).toEqual((await readScriptDigests(folder, { builtInScripts: installed })).digests)
     } finally {
       sources.deregister()
     }

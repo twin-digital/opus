@@ -12,7 +12,5 @@
     "spent": "fld_096791e6-996d-494c-8807-7fe3988597fc",
     "file": "fld_fcf8662c-f25e-4ba8-8e5f-607ed0d888ac"
   },
-  "stage": {
-    "run": "automatic"
-  }
+  "stage": {}
 }

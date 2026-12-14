@@ -27,11 +27,11 @@ import {
   RESULT_TYPE,
   type StageType,
 } from '@thrashplay/wishem-image-pipeline'
-import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
+import { readStageFiles, stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { FILE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { propsMark } from '@thrashplay/wishem-image-pipeline/mark'
 import { STANDARD_FIELDS, type StandardName } from '@thrashplay/wishem-image-pipeline/stage-types'
-import { parseScriptSidecar, SEND_INPUT, type PropValue, type StageSidecar } from '@thrashplay/wishem-scripts'
+import { codeHash, parseScriptSidecar, SEND_INPUT, type PropValue, type StageSidecar } from '@thrashplay/wishem-scripts'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScriptedAdapter } from '../adapters/scripted.js'
@@ -124,7 +124,9 @@ const WORKBENCH_DEFINITIONS = [...builtInDefinitions, flip.definition, paint.def
 const builtInType = async (name: 'File' | 'Result', componentType: Id): Promise<StageType> => {
   const file = `${name}.script.json`
   const sidecar = parseScriptSidecar(file, JSON.parse(await readFile(join(stagesFolder, file), 'utf8')))
-  return { componentType, label: name, builtIn: true, stage: sidecar.stage as StageSidecar, props: sidecar.props }
+  const stage = sidecar.stage as StageSidecar
+  const code = codeHash(await readStageFiles(), name)
+  return { componentType, label: name, builtIn: true, stage, props: sidecar.props, cost: false, code }
 }
 
 const STAGE_TYPES: readonly StageType[] = [
@@ -134,15 +136,19 @@ const STAGE_TYPES: readonly StageType[] = [
     componentType: FLIP,
     label: 'Flip',
     builtIn: false,
-    stage: { run: 'automatic' },
+    stage: {},
     props: { ...flip.standard, axis: AXIS },
+    cost: false,
+    code: 'fnv1a64-00000000000000f1',
   },
   {
     componentType: PAINT,
     label: 'Paint',
     builtIn: false,
-    stage: { run: 'manual' },
+    stage: { cost: 0.04 },
     props: { ...paint.standard, color: COLOR },
+    cost: true,
+    code: 'fnv1a64-00000000000000a1',
   },
 ]
 
@@ -319,7 +325,8 @@ const start = async (): Promise<Harness> => {
       })
       return
     }
-    const { stage, props } = typeOf(component.type)
+    const type = typeOf(component.type)
+    const { props } = type
     const input = (entry.props.input ?? []) as readonly ImageItem[]
     const previous = (component.fields[props.runs] ?? []) as readonly ImageItem[]
     const run = Number(component.fields[props.run] ?? 0) + 1
@@ -361,7 +368,7 @@ const start = async (): Promise<Harness> => {
       output,
       runs: [...previous, ...output],
       run,
-      made: propsMark(entry.props, stage, props),
+      made: propsMark(entry.props, type),
     })
     const payload: ResultPayload = {
       component: id,
@@ -508,6 +515,10 @@ interface Stage {
   name: string
   enabled: boolean
   outOfDate: boolean
+  typeLabel: string
+  cost: boolean
+  price?: number
+  codeChanged: boolean
   status: string
   error?: string
   settings: Record<string, unknown>
@@ -581,6 +592,24 @@ describe('readPipeline', () => {
       ])
       expect(result.ok && result.text?.split('\n')).toHaveLength(2)
       expect(h.sent()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the cost, the price, and codeChanged of each stage, and no kind run',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage(1)
+      await addStage(h.context, { asset, type: PAINT })
+      await h.settled(asset)
+      const { stages } = await view(h, asset)
+      expect(stages.map((stage) => [stage.typeLabel, stage.cost, stage.price, stage.codeChanged])).toEqual([
+        ['File', false, undefined, false],
+        ['Paint', true, 0.04, false],
+        ['Result', false, undefined, false],
+      ])
+      expect(stages.filter((stage) => 'run' in stage)).toEqual([])
     },
     TEST_TIMEOUT,
   )

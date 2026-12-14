@@ -6,17 +6,19 @@ A pipeline is an entity of the workbench model that has exactly one enabled comp
 
 ## Exports
 
-| Name                         | What it gives                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------- |
-| `FILE_TYPE`, `RESULT_TYPE`   | The fixed IDs of the stage types `File` and `Result`.                                       |
-| `builtInDefinitions`         | The component type definitions of `File` and `Result`.                                      |
-| `stagesFolder` (`./node`)    | The folder of the scripts of `File` and `Result`: the value of `builtInScripts`.            |
-| `imageType(product)`         | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`. |
-| `componentMark(c, stage, p)` | The mark of a stage component. `p` is the prop map of the sidecar.                          |
-| `readPipeline(state, asset)` | The `PipelineView` of an image asset, or no value.                                          |
-| `readPipelines(state)`       | The pipeline of each image asset that has one, in the order of the assets.                  |
-| `actions`                    | The actions of the pipeline. Each action gives a `Plan` and sends no input.                 |
-| `runPlan(plan, host)`        | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.           |
+| Name                          | What it gives                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `FILE_TYPE`, `RESULT_TYPE`    | The fixed IDs of the stage types `File` and `Result`.                                       |
+| `builtInDefinitions`          | The component type definitions of `File` and `Result`.                                      |
+| `stagesFolder` (`./node`)     | The folder of the scripts of `File` and `Result`: the value of `builtInScripts`.            |
+| `readStageFiles()` (`./node`) | The text of each code file of that folder, for `stageTypesOf`.                              |
+| `imageType(product)`          | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`. |
+| `componentMark(c, type)`      | The source hash of a stage component of the stage type.                                     |
+| `stageTypesOf(files, d, b)`   | The stage types of the file texts of a scripts folder, with the definitions `d`.            |
+| `readPipeline(state, asset)`  | The `PipelineView` of an image asset, or no value.                                          |
+| `readPipelines(state)`        | The pipeline of each image asset that has one, in the order of the assets.                  |
+| `actions`                     | The actions of the pipeline. Each action gives a `Plan` and sends no input.                 |
+| `runPlan(plan, host)`         | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.           |
 
 The types are `StageType`, `PipelineState`, `PipelineView`, `StageView`, `Actions`, `NewId`, `Plan`, `Input`, `InputOutcome`, and `PipelineHost`.
 
@@ -40,8 +42,9 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 
 ## The view of a pipeline
 
-- A stage is out of date when its field `made` is not its mark. A result stage is also out of date when its field `sized` is not the size of the asset. The size is `<width>x<height>`, or the empty text when one of the two values is missing.
-- `settled` is `true` when no stage has a working task, the `input` of each enabled stage is the `output` of the enabled stage before it (`[]` for the first), and each enabled automatic stage that is out of date has a failed task for its current mark. For a result stage, the value `size` of the event of that task must also be the size of the asset.
+- A stage is out of date when its field `made` is not its source hash. `codeChanged` is `true` when only the code part differs.
+- `cost` is `true` when the script of the type has a secret. `price` is the key `cost` of the sidecar. A result stage is also out of date when its field `sized` is not the size of the asset. The size is `<width>x<height>`, or the empty text when one of the two values is missing.
+- `settled` is `true` when no stage has a working task, the `input` of each enabled stage is the `output` of the enabled stage before it (`[]` for the first), and each enabled stage that is out of date and does not cost money has a failed task for its current source hash. For a result stage, the value `size` of the event of that task must also be the size of the asset.
 - A picture of `output` and of `runs` has the label `<name of the stage> <run>.<number>`. A picture of `input` has the name of the enabled stage before.
 - `problems` names each standard field that a stage type of the pipeline does not have.
 

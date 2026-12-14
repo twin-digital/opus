@@ -199,7 +199,7 @@ const imageKeyOf = (
  * Runs the handler of one task. The context reads the joined state of the request, takes `bytes`, `signal`, and
  * `progress` from the services, and makes random IDs with `newId`. The context has no `random`, no handle on the hub,
  * and no lookup `bytes(hash)`. `eachImage` uses the cache of `services.images`. The outcome of a successful run that
- * called it has the counts in `images`. `sidecar` of the context holds the prop names and the key `stage` of `script`.
+ * called it has the counts in `images`. `sidecar` of the context holds the prop names, the key `stage`, and the code hash of `script`.
  *
  * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
  * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
@@ -288,6 +288,7 @@ export const runTask = async (
     sidecar: Object.freeze({
       props: Object.keys(script.props),
       ...(script.stage === undefined ? {} : { stage: script.stage }),
+      code: script.code,
     }),
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,

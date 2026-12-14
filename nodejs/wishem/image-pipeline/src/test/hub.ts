@@ -74,17 +74,29 @@ const workbenchDefinitions: readonly ComponentTypeDefinition[] = [
   stageDefinition(PICK_TYPE, 'Pick', 300),
 ]
 
-const stageType = (componentType: Id, stage: StageSidecar): StageType => {
+const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageType => {
   const definition = workbenchDefinitions.find(({ id }) => id === componentType) as ComponentTypeDefinition
-  return { componentType, label: definition.label, builtIn: false, stage, props: newPropMap(definition).props }
+  const { props } = newPropMap(definition)
+  return {
+    componentType,
+    label: definition.label,
+    builtIn: false,
+    stage,
+    props,
+    cost,
+    code: `fnv1a64-${componentType}`,
+  }
 }
 
+/**
+ * `Generate` and `Pick` cost money.
+ */
 export const stageTypes: readonly StageType[] = [
-  stageType(FILE_TYPE, { run: 'automatic' }),
-  stageType(RESULT_TYPE, { run: 'automatic', state: ['pushed', 'sized'] }),
-  stageType(FLIP_TYPE, { run: 'automatic', each: true }),
-  stageType(GENERATE_TYPE, { run: 'manual', cost: true }),
-  stageType(PICK_TYPE, { run: 'manual' }),
+  stageType(FILE_TYPE, {}),
+  stageType(RESULT_TYPE, { state: ['pushed', 'sized'] }),
+  stageType(FLIP_TYPE, { each: true }),
+  stageType(GENERATE_TYPE, { cost: 0.02 }, true),
+  stageType(PICK_TYPE, {}, true),
 ]
 
 const typeOf = (componentType: Id): StageType =>
@@ -111,10 +123,10 @@ export const stageComponent = (
  * The component as its last successful run left it: not out of date.
  */
 export const made = (component: Component): Component => {
-  const { stage, props } = typeOf(component.type)
+  const type = typeOf(component.type)
   return {
     ...component,
-    fields: { ...component.fields, [props.made]: componentMark(component, stage, props) },
+    fields: { ...component.fields, [type.props.made]: componentMark(component, type) },
   }
 }
 
@@ -280,11 +292,12 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
   const runnerInput = hub.attach({ id: 'runner', kind: 'input' })
   const runnerReader = hub.attach({ id: 'runner-reader', kind: 'output' })
 
+  let types = stageTypes
   const state = (): PipelineState => ({
     product: runnerReader.read().product as Model,
     workbench: runnerReader.read().store as Model,
     tasks: runnerReader.read()[TASKS_ID],
-    stageTypes,
+    stageTypes: types,
   })
   const component = (id: Id): Component => componentOf(state().workbench, id) as Component
 
@@ -306,7 +319,8 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
       send(TEST_RESULT, { component: id, error: 'No.' })
       return
     }
-    const { stage, props } = typeOf(target.type)
+    const type = types.find(({ componentType }) => componentType === target.type) as StageType
+    const { props } = type
     const input = (entry.props.input ?? []) as readonly ImageItem[]
     const size = typeof entry.event.values.size === 'string' ? entry.event.values.size : ''
     let output: readonly ImageItem[] = input
@@ -320,7 +334,7 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
       writes.pushed = result
       writes.sized = size
     }
-    Object.assign(writes, { output, made: propsMark(entry.props, stage, props) })
+    Object.assign(writes, { output, made: propsMark(entry.props, type) })
     send('store/write-fields', {
       writes: Object.entries(writes).map(([name, value]) => ({
         type: 'set-field',
@@ -367,7 +381,7 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
     attached = attachPipelines({
       reader: hub.attach({ id: `reconciler-reader-${number}`, kind: 'output' }),
       input: limited(hub.attach({ id: 'reconciler', kind: 'input' })),
-      stageTypes: () => stageTypes,
+      stageTypes: () => types,
       copyBytes: (hash) => {
         if (copyFailure.message !== undefined) {
           return Promise.reject(new Error(copyFailure.message))
@@ -405,6 +419,12 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
      * A run of a stage of the type keeps working.
      */
     hold: (type: Id) => holding.add(type),
+    /**
+     * Changes the code hash of a stage type, as a write of its script does.
+     */
+    recode: (componentType: Id) => {
+      types = types.map((type) => (type.componentType === componentType ? { ...type, code: 'fnv1a64-new' } : type))
+    },
     /**
      * Sends the input, and waits for the reconciler.
      */

@@ -26,7 +26,7 @@ const message = (sources: ScriptSource[]): string => {
 }
 
 describe('checkScripts', () => {
-  const stageSidecar = { componentType: TYPE_A, props: {}, stage: { run: 'manual' } }
+  const stageSidecar = { componentType: TYPE_A, props: {}, stage: {} }
 
   it.each([
     ['no handler', {}],
@@ -46,12 +46,13 @@ describe('checkScripts', () => {
   it('gives the stage of the sidecar in the loaded script, and no member for none', () => {
     const scripts = checkScripts([
       source('Flip', {
-        sidecar: { componentType: TYPE_B, props: {}, stage: { run: 'manual' } },
+        sidecar: { componentType: TYPE_B, props: {}, stage: {} },
         code: { default: { run: task(() => Promise.resolve(undefined)) } },
       }),
       source('Count'),
     ])
-    expect(scripts[0].stage).toEqual({ run: 'manual' })
+    expect(scripts[0].stage).toEqual({})
+    expect(scripts.map(({ code }) => code)).toEqual(['', ''])
     expect('stage' in scripts[1]).toBe(false)
   })
 

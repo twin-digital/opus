@@ -22,15 +22,15 @@ const parseStage = (file: string, value: unknown, props: PropMap): StageSidecar 
   if (!isObject(value)) {
     return fail('the entry "stage" is not an object')
   }
-  const { run, from, action } = value
-  if (run !== 'automatic' && run !== 'manual') {
-    return fail('the entry "stage.run" is not "automatic" or "manual"')
+  if ('run' in value) {
+    return fail('the entry "stage.run" is not an entry of "stage"')
   }
-  const flag = (key: 'cost' | 'each'): boolean | undefined => {
-    const given = value[key]
-    return given === undefined || typeof given === 'boolean' ?
-        given
-      : fail(`the entry "stage.${key}" is not true or false`)
+  const { cost, each, from, action } = value
+  if (cost !== undefined && !(typeof cost === 'number' && Number.isFinite(cost) && cost >= 0)) {
+    return fail('the entry "stage.cost" is not a number from 0')
+  }
+  if (each !== undefined && typeof each !== 'boolean') {
+    return fail('the entry "stage.each" is not true or false')
   }
   const names = (key: 'state' | 'references'): string[] | undefined => {
     const given = value[key]
@@ -43,13 +43,8 @@ const parseStage = (file: string, value: unknown, props: PropMap): StageSidecar 
     const missing = given.find((name) => !Object.hasOwn(props, name))
     return missing === undefined ? [...given] : fail(`the entry "stage.${key}" names "${missing}", which is not a prop`)
   }
-  const cost = flag('cost')
-  const each = flag('each')
   const state = names('state')
   const references = names('references')
-  if (cost === true && run === 'automatic') {
-    return fail('a stage that costs money runs by hand ("run": "manual")')
-  }
   if (from !== undefined && typeof from !== 'string') {
     return fail('the entry "stage.from" is not a text')
   }
@@ -57,7 +52,6 @@ const parseStage = (file: string, value: unknown, props: PropMap): StageSidecar 
     return fail(`the entry "stage.action" is not a text of at most ${MAX_ACTION_LENGTH} characters`)
   }
   return {
-    run,
     ...(cost === undefined ? {} : { cost }),
     ...(state === undefined ? {} : { state }),
     ...(from === undefined ? {} : { from }),

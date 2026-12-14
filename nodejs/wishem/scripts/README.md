@@ -48,27 +48,28 @@ A secret name matches `^[a-z0-9][a-z0-9-]{0,63}$`: 1 to 64 characters, each a lo
 The key `stage` is optional. It marks the script as the script of a stage type (see "The stages"):
 
 ```json
-{ "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d", "props": {}, "stage": { "run": "manual", "cost": true } }
+{ "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d", "props": {}, "stage": { "each": true } }
 ```
 
-| Key          | Value                                                                           |
-| ------------ | ------------------------------------------------------------------------------- |
-| `run`        | Required. `automatic` or `manual`.                                              |
-| `cost`       | A boolean. `true` needs `run` `manual`.                                         |
-| `each`       | A boolean: the stage works on each picture alone.                               |
-| `state`      | A list of prop names that hold state and that are not settings.                 |
-| `references` | A list of prop names of the `image-list` settings that hold reference pictures. |
-| `from`       | A text: the stage type of Wishem that a derived type comes from.                |
-| `action`     | A text of at most 24 characters: the label of the run button of a manual stage. |
+| Key          | Value                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `cost`       | A number from 0: the price of one run in US dollars.                                   |
+| `each`       | A boolean: the stage works on each picture alone.                                      |
+| `state`      | A list of prop names that hold state and that are not settings.                        |
+| `references` | A list of prop names of the `image-list` settings that hold reference pictures.        |
+| `from`       | A text: the stage type of Wishem that a derived type comes from.                       |
+| `action`     | A text of at most 24 characters: the label of the run button of a stage with a secret. |
+
+Each key is optional. A stage costs money when the sidecar of its script has a secret. `cost` does not decide this.
 
 `parseScriptSidecar` ignores other keys of `stage`. `ScriptSidecar.stage` and `LoadedScript.stage` give the value. `checkScripts` fails for a script with the key `stage` whose handler `run` is not a task: `<name>: the script of a stage type is made with stage()`. Each problem of the key starts with the name of the file:
 
 - `<file>: the entry "stage" is not an object`
-- `<file>: the entry "stage.run" is not "automatic" or "manual"`
-- `<file>: the entry "stage.cost" is not true or false` (also for `each`)
+- `<file>: the entry "stage.run" is not an entry of "stage"`
+- `<file>: the entry "stage.cost" is not a number from 0`
+- `<file>: the entry "stage.each" is not true or false`
 - `<file>: the entry "stage.state" is not a list of prop names` (also for `references`)
 - `<file>: the entry "stage.state" names "pushed", which is not a prop` (also for `references`)
-- `<file>: a stage that costs money runs by hand ("run": "manual")`
 - `<file>: the entry "stage.from" is not a text`
 - `<file>: the entry "stage.action" is not a text of at most 24 characters`
 
@@ -306,21 +307,23 @@ A stage type has the standard fields (`STAGE_FIELDS`): `name`, `input`, `output`
 - `pictures`: new bytes (with `mediaType`, default `image/png`), or the hash of a picture of `input` or `runs`. Another hash fails the run: `The picture <hash> is not a picture of this stage.`
 - `dropped`: input pictures that stay out of the output, each with a `reason`. `runs` holds each one with the note `dropped`.
 - `failed`: the hashes of the input pictures that this run did not handle. `taken` leaves them out, and thus the next run of a stage with `each` `true` gives them to `make` again. A hash that is not in `input` of the request fails the run: `The picture <hash> is not a picture of this stage.`
-- `problem`, `spent` (US dollars), `write` (settings and state), and `through`.
+- `problem`, `spent` (US dollars), `write` (settings and state), and `through`. A value `null` in `write` or `through` clears the field.
 
 The run writes `output`, `runs`, `run`, `made`, `taken` (the full input, less `failed`), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. `output` holds each hash one time, at its first place. The run clears the note `dropped` of an item that it puts into `output`.
 
-The handler reads the prop names and the key `stage` of the sidecar from `context.sidecar`. A run with no `context.sidecar.stage` fails: `The script has no key stage in its sidecar.`
+The handler reads the prop names, the key `stage`, and the code hash from `context.sidecar`. With no key `stage`, the handler reads the key as `{}`. A run with no `context.sidecar` fails: `The script has no key stage in its sidecar.`
 
 A run replaces the output or adds to it:
 
 - A run of a stage with no `each` and the event value `add` `true` adds: `output` is the old output and then the pictures of the run.
-- A run of a stage with `each` `true` adds when the settings part of the field `made` is the settings part of the mark and `input` holds each picture of `taken`. `make` then gets only the pictures of `input` that `taken` does not hold. The event value `add` does not change a run of a stage with `each` `true`.
+- A run of a stage with `each` `true` adds when the settings part and the code part of the field `made` are the parts of the source hash and `input` holds each picture of `taken`. `make` then gets only the pictures of `input` that `taken` does not hold. The event value `add` does not change a run of a stage with `each` `true`.
 - Each other run replaces: `make` gets the full input, and `output` is the pictures of the run.
 
-Each name of `RESERVED_NOTES` has one meaning for each stage type. The pipeline writes the names of `PIPELINE_NOTES`: `run`, `number`, `picked`, `dropped`, `name`, `asset`, and `source`. A note of `make` with one of these names fails the run: `The note "run" is reserved.` `make` can give the notes `prompt` (the text that made the picture), `references` (the names of the references, with commas), `from` (the labels of the pictures that it came from), and `price` (US dollars, a number). A failed run writes no field.
+Each name of `RESERVED_NOTES` has one meaning for each stage type. The pipeline writes the names of `PIPELINE_NOTES`: `run`, `number`, `picked`, `dropped`, `name`, `follows`, and `source`. A note of `make` with one of these names fails the run: `The note "run" is reserved.` `make` can give the notes `prompt` (the text that made the picture), `references` (the names of the references, with commas), `from` (the labels of the pictures that it came from), and `price` (US dollars, a number). A failed run writes no field.
 
-`stageMark(props, state?)` gives the mark of a stage: the mark of its settings, `/`, and the mark of the hashes of `input`. The names of `state` are not settings. Each part is a `codeMark`. As `made`, the run writes `stageMark` of each prop name of the sidecar, with `null` for no value, with the `state` of the sidecar. The props are the props after the writes of `write`.
+`stageMark(props, state?, code?)` gives the source hash of a stage: the mark of its settings, `/`, the mark of the hashes of `input`, `/`, and the code hash of its script. The names of `state` are not settings. The first two parts are each a `codeMark`. As `made`, the run writes `stageMark` of each prop name of the sidecar, with `null` for no value, with the `state` of the sidecar and the code hash. The props are the props after the writes of `write`.
+
+`codeHash(files, script)` gives the code hash of a script: the `codeMark` of the names and the texts of its code file, its sidecar, and each helper file of the folder. `files` holds the text of each file of the folder by its name. `LoadedScript.code` holds the code hash that the loader computes. It is empty for a script that a bundle or a test gives.
 
 ## The context
 

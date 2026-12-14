@@ -37,6 +37,7 @@ const build = (withLibrary = false) => {
   const setOf = (version: number): ScriptSet => {
     const script: LoadedScript = {
       name: 'Thing',
+      code: '',
       componentType: THING,
       props: { count: COUNT },
       handlers: {
@@ -391,7 +392,9 @@ const refusedWorld = async () => {
     entities: [{ id: E_SPR, enabled: true, components: [{ id: C_SPR, type: SPRITE, enabled: true, fields: {} }] }],
   }
   const setOf = (label: string, handlers: LoadedScript['handlers']): ScriptSet => ({
-    scripts: [{ name: 'Generator', componentType: GENERATOR, props: { target: TARGET, prompt: PROMPT }, handlers }],
+    scripts: [
+      { name: 'Generator', code: '', componentType: GENERATOR, props: { target: TARGET, prompt: PROMPT }, handlers },
+    ],
     digests: { Generator: label },
     digest: label,
   })

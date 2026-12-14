@@ -92,6 +92,7 @@ const request: TaskRequest = { component: C1, mark: entry, state: { store: workb
 
 const scriptOf = (generate: LoadedScript['handlers'][string]): LoadedScript => ({
   name: 'Generator',
+  code: '',
   componentType: GEN,
   props: { image: IMAGE, prompt: PROMPT, target: TARGET },
   handlers: { generate },
@@ -187,15 +188,20 @@ describe('runTask and the sidecar of the script', () => {
     return sidecar
   }
 
-  it('gives context.sidecar with the prop names and the key stage of the loaded script', async () => {
-    expect(await sidecarOf({ stage: { run: 'manual', each: true } })).toStrictEqual({
+  it('gives context.sidecar with the prop names, the key stage, and the code hash of the loaded script', async () => {
+    const stage = { state: ['prompt'], each: true }
+    expect(await sidecarOf({ stage, code: 'fnv1a64-0123456789abcdef' })).toStrictEqual({
       props: ['image', 'prompt', 'target'],
-      stage: { run: 'manual', each: true },
+      stage,
+      code: 'fnv1a64-0123456789abcdef',
     })
   })
 
   it('gives no member stage for a script with no key stage', async () => {
-    expect(await sidecarOf({})).toStrictEqual({ props: ['image', 'prompt', 'target'] })
+    expect(await sidecarOf({ code: 'fnv1a64-0123456789abcdef' })).toStrictEqual({
+      props: ['image', 'prompt', 'target'],
+      code: 'fnv1a64-0123456789abcdef',
+    })
   })
 })
 
@@ -745,6 +751,7 @@ const snap = async (body: (eachImage: EachImage) => Promise<unknown>, options: S
   const event = options.event ?? 'changed'
   const script: LoadedScript = {
     name: options.name ?? 'Snap',
+    code: '',
     componentType: SNAP,
     props: { images: LIST, palette: PALETTE, target: SNAP_TARGET },
     handlers: {

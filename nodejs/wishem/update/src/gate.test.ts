@@ -78,14 +78,21 @@ interface OpenOptions {
 const open = ({ handlers = { run: aTask() }, gate, plainStart, record }: OpenOptions = {}) => {
   const calls: string[] = []
   const scripts: LoadedScript[] = [
-    { name: 'Generate', componentType: GEN, props: { note: NOTE }, secrets: ['pixellab'], handlers },
+    { name: 'Generate', code: '', componentType: GEN, props: { note: NOTE }, secrets: ['pixellab'], handlers },
     {
       name: 'Plain',
+      code: '',
       componentType: PLAIN,
       props: { note: NOTE },
       handlers: { run: aTask(), ...(plainStart === true ? { start: aTask() } : {}) },
     },
-    { name: 'Maker', componentType: MAKER, props: { note: NOTE, next: NEXT }, handlers: { generate: aTask() } },
+    {
+      name: 'Maker',
+      code: '',
+      componentType: MAKER,
+      props: { note: NOTE, next: NEXT },
+      handlers: { generate: aTask() },
+    },
   ]
   const store = createStore({ model: model() })
   const [update, wrapped] = createUpdate({

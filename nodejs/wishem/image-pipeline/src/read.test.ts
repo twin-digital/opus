@@ -9,6 +9,7 @@ import {
   readPipelines,
   RESULT_TYPE,
   type PipelineState,
+  type StageType,
 } from './index.js'
 import {
   FLIP_TYPE,
@@ -154,6 +155,14 @@ describe('a pipeline is an entity of the workbench model', () => {
   })
 })
 
+/**
+ * The state with other values of one stage type.
+ */
+const retyped = (state: PipelineState, type: string, values: Partial<StageType>): PipelineState => ({
+  ...state,
+  stageTypes: state.stageTypes.map((held) => (held.componentType === type ? { ...held, ...values } : held)),
+})
+
 describe('each stage type has the standard fields', () => {
   const without = (state: PipelineState, label: string, type = 'string'): PipelineState => ({
     ...state,
@@ -209,7 +218,6 @@ describe('the view of a stage', () => {
       typeLabel: 'Generate',
       name: 'Generate',
       builtIn: false,
-      run: 'manual',
       cost: true,
       enabled: false,
       status: 'idle',
@@ -223,6 +231,18 @@ describe('the view of a stage', () => {
     expect(stageOf(state, 'c_result')).not.toHaveProperty('problem')
     expect(stageOf(state, 'c_result')).not.toHaveProperty('error')
     expect(stageOf(state, 'c_result')).not.toHaveProperty('progress')
+    expect(stageOf(state, 'c_generate')).not.toHaveProperty('run')
+    expect(stageOf(state, 'c_generate')).not.toHaveProperty('price')
+  })
+
+  it.each([
+    ['a secret and a price', true, 0.02],
+    ['a price and no secret', false, 0.02],
+    ['a secret and the price 0', true, 0],
+  ])('gives cost from the secret and price from the sidecar, with %s', (_, cost, price) => {
+    const state = retyped(shipOf([generate(), result()]), GENERATE_TYPE, { cost, stage: { cost: price } })
+
+    expect(stageOf(state, 'c_generate')).toMatchObject({ cost, price })
   })
 
   it('gives the status, the progress, and the error of the task', () => {
@@ -240,10 +260,10 @@ describe('the view of a stage', () => {
  * The component with the writes of one run of `stage()`, whose `make` gives the pictures. `put` gives `h<first byte>`.
  */
 const ran = async (component: Component, pictures: readonly MadePicture[]): Promise<Component> => {
-  const { props, stage: sidecar } = stageTypeOf(component.type)
+  const { props, stage: sidecar, code } = stageTypeOf(component.type)
   const values = Object.fromEntries(Object.entries(props).map(([name, id]) => [name, component.fields[id]]))
   const context = {
-    sidecar: { props: Object.keys(props), stage: sidecar },
+    sidecar: { props: Object.keys(props), stage: sidecar, code },
     event: { type: 'run', values: {} },
     bytes: { put: (data: Uint8Array) => Promise.resolve(`h${String(data[0])}`) },
   }
@@ -357,6 +377,35 @@ describe('the mark of a stage tells if it is out of date', () => {
   })
 })
 
+describe('codeChanged tells that only the code part of the source hash differs', () => {
+  const view = (component: Component, code?: string) => {
+    const state = shipOf([component, made(result())])
+    const shown = stageOf(code === undefined ? state : retyped(state, FLIP_TYPE, { code }), 'c_flip')
+    return [shown.outOfDate, shown.codeChanged]
+  }
+  const current = made(flip({ axis: 'x', input: [item('h1')] }))
+
+  it('is false for a current stage', () => {
+    expect(view(current)).toEqual([false, false])
+  })
+
+  it('is true after a change of the code of the type', () => {
+    expect(view(current, 'fnv1a64-new')).toEqual([true, true])
+  })
+
+  it.each([
+    ['a setting', { axis: 'y' }],
+    ['the input', { input: [item('h2')] }],
+  ])('is false after a change of %s, also with a change of the code', (_, values) => {
+    expect(view(withValues(current, values))).toEqual([true, false])
+    expect(view(withValues(current, values), 'fnv1a64-new')).toEqual([true, false])
+  })
+
+  it('is false for a stage with no run', () => {
+    expect(view(flip())).toEqual([true, false])
+  })
+})
+
 describe('a pipeline is settled when no rule is open', () => {
   const current = () => {
     const source = made(file({ output: [item('h1')] }))
@@ -398,7 +447,7 @@ describe('a pipeline is settled when no rule is open', () => {
     expect(settled([source, { ...flip({ input: [item('h3')] }), enabled: false }, last])).toBe(true)
   })
 
-  it('is not settled when an automatic stage is out of date', () => {
+  it('is not settled when a stage with no secret is out of date', () => {
     const [source, last] = current()
 
     expect(settled([withValues(source, { file: 'h2' }), last])).toBe(false)
@@ -493,8 +542,14 @@ describe('a pipeline is settled when no rule is open', () => {
     })
   })
 
-  it('is settled when only a manual stage is out of date', () => {
+  it('is settled when only a stage with a secret is out of date', () => {
     expect(settled([generate(), made(result())])).toBe(true)
+  })
+
+  it('is not settled when a stage with a price and no secret is out of date', () => {
+    const state = retyped(shipOf([generate(), made(result())]), GENERATE_TYPE, { cost: false, stage: { cost: 2 } })
+
+    expect(read(state).settled).toBe(false)
   })
 
   it('is settled when only a disabled stage is out of date', () => {

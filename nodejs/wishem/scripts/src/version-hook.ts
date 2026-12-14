@@ -37,9 +37,11 @@ const folderOf = (url: string): string | undefined => {
  */
 const strippedLoad = (url: string) => {
   const path = url.startsWith('file:') && url.includes('?load=') ? fileURLToPath(url) : ''
-  return path.endsWith('.ts') && path.split(sep).includes('node_modules') ?
-      { format: 'module' as const, source: stripTypeScriptTypes(readFileSync(path, 'utf8')), shortCircuit: true }
-    : undefined
+  if (!path.endsWith('.ts') || !path.split(sep).includes('node_modules')) {
+    return undefined
+  }
+  const text = readFileSync(path, 'utf8')
+  return { text, loaded: { format: 'module' as const, source: stripTypeScriptTypes(text), shortCircuit: true } }
 }
 
 /**
@@ -66,10 +68,12 @@ export const registerVersionHook = (): void => {
       return { ...resolved, url: `${resolved.url}${query}` }
     },
     load: (url, context, next) => {
-      const loaded = strippedLoad(url) ?? next(url, context)
+      const stripped = strippedLoad(url)
+      const loaded = stripped?.loaded ?? next(url, context)
       const query = url.indexOf('?')
       const onRead = query === -1 ? undefined : listeners.get(url.slice(query))
-      const { source } = loaded
+      // The content of the file, not the stripped source: a reader of the folder gets the same content.
+      const source = stripped?.text ?? loaded.source
       if (onRead !== undefined && source != null && url.startsWith('file:')) {
         const content = typeof source === 'string' || ArrayBuffer.isView(source) ? source : new Uint8Array(source)
         onRead(basename(fileURLToPath(url)), content as string | Uint8Array)

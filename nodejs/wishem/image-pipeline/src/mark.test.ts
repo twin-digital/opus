@@ -1,9 +1,10 @@
 import { newPropMap, type Component, type FieldValue } from '@thrashplay/wishem-core'
 import { stage, type StageSidecar } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
-import { componentMark } from './index.js'
+import { componentMark, type StageType } from './index.js'
 
-const SIDECAR: StageSidecar = { run: 'automatic', state: ['pushed'] }
+const SIDECAR: StageSidecar = { state: ['pushed'] }
+const CODE = 'fnv1a64-00000000000000c0'
 
 const PROPS = {
   input: 'f-input',
@@ -28,12 +29,27 @@ const FIELDS = {
   'f-target': 'c_9',
 }
 
-const markOf = (fields: Record<string, FieldValue> = {}) =>
-  componentMark(componentOf({ ...FIELDS, ...fields }), SIDECAR, PROPS)
+const typeOf = (props: Record<string, string> = PROPS, code = CODE): StageType => ({
+  componentType: 'ct_1',
+  label: 'Fake',
+  builtIn: false,
+  stage: SIDECAR,
+  props,
+  cost: false,
+  code,
+})
+
+const markOf = (fields: Record<string, FieldValue> = {}, code = CODE) =>
+  componentMark(componentOf({ ...FIELDS, ...fields }), typeOf(PROPS, code))
 
 describe('componentMark', () => {
-  it('gives the mark of the settings, a slash, and the mark of the input', () => {
-    expect(markOf()).toMatch(/^fnv1a64-[0-9a-f]{16}\/fnv1a64-[0-9a-f]{16}$/)
+  it('gives the mark of the settings, the mark of the input, and the code of the type', () => {
+    expect(markOf()).toMatch(/^fnv1a64-[0-9a-f]{16}\/fnv1a64-[0-9a-f]{16}\/fnv1a64-00000000000000c0$/)
+  })
+
+  it('changes only the third part with the code of the type', () => {
+    const [settings, input] = markOf().split('/')
+    expect(markOf({}, 'other').split('/')).toEqual([settings, input, 'other'])
   })
 
   it('changes the first part for a changed setting', () => {
@@ -51,10 +67,11 @@ describe('componentMark', () => {
 
   it('changes the second part for a new input picture, and not for its notes', () => {
     const [settings, input] = markOf().split('/')
-    expect(markOf({ 'f-input': [{ image: 'h1', notes: {} }] })).toBe(`${settings}/${input}`)
+    expect(markOf({ 'f-input': [{ image: 'h1', notes: {} }] })).toBe(`${settings}/${input}/${CODE}`)
     expect(markOf({ 'f-input': [{ image: 'h2', notes: {} }] }).split('/')).toEqual([
       settings,
       expect.not.stringMatching(input),
+      CODE,
     ])
   })
 
@@ -78,7 +95,7 @@ describe('componentMark', () => {
     ) as Record<string, FieldValue>
     expect(Object.keys(props)).not.toContain('unset')
     const context = {
-      sidecar: { props: Object.keys(propMap), stage: SIDECAR },
+      sidecar: { props: Object.keys(propMap), stage: SIDECAR, code: CODE },
       event: { type: 'run', values: {} },
     }
     const run = stage(() => ({ pictures: [] })).run as unknown as (
@@ -88,6 +105,6 @@ describe('componentMark', () => {
 
     const { made } = await run(props, context)
 
-    expect(made).toBe(componentMark(component, SIDECAR, propMap))
+    expect(made).toBe(componentMark(component, typeOf(propMap)))
   })
 })

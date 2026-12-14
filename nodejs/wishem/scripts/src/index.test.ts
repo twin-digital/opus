@@ -17,6 +17,7 @@ describe('the root entry', () => {
         'changedScripts',
         'checkScripts',
         'createLookups',
+        'codeHash',
         'codeMark',
         'createRandom',
         'deniedPackage',

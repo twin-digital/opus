@@ -60,6 +60,7 @@ const throwing: Handlers[string] = () => {
 
 const generator = (handlers: Handlers): LoadedScript => ({
   name: 'Generator',
+  code: '',
   componentType: GENERATOR,
   props: { target: TARGET, prompt: PROMPT },
   handlers,

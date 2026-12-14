@@ -130,7 +130,7 @@ describe('the input of a stage is the output of the stage before it', () => {
   })
 })
 
-describe('an automatic stage that is out of date runs', () => {
+describe('a stage that is out of date and does not cost money runs', () => {
   it('runs File, feeds the result stage, and runs it after a new file', async () => {
     const test = await plain()
 
@@ -144,13 +144,39 @@ describe('an automatic stage that is out of date runs', () => {
     expect(test.view()?.settled).toBe(true)
   })
 
-  it('starts no task for a manual stage', async () => {
+  it('starts no task for a stage with a secret, with a price or with no price', async () => {
     const test = await manual()
 
     const seq = await test.submit(set(first, GENERATE_TYPE, 'output', [item(picture('n1'))]))
 
     expect(test.view()?.stages[1].outOfDate).toBe(true)
     expect(test.runs(seq)).toEqual([])
+
+    await test.submit(set(first, GENERATE_TYPE, 'axis', 'x'))
+
+    expect(test.view()?.stages[0].outOfDate).toBe(true)
+    expect(test.runs(seq)).toEqual([])
+  })
+
+  it('runs a stage again after a change of the code of its type', async () => {
+    const test = await plain()
+    test.recode(FILE_TYPE)
+
+    const seq = await test.submit(unrelated())
+
+    expect(test.runs(seq)).toEqual([{ component: first, name: 'run' }])
+    expect(test.view()?.stages[0]).toMatchObject({ outOfDate: false, codeChanged: false })
+  })
+
+  it('runs no stage with a secret after a change of the code of its type', async () => {
+    const test = await manual()
+    test.recode(GENERATE_TYPE)
+
+    const seq = await test.submit(unrelated())
+
+    expect(test.view()?.stages[0]).toMatchObject({ outOfDate: true, codeChanged: true })
+    expect(test.runs(seq)).toEqual([])
+    expect(test.view()?.settled).toBe(true)
   })
 
   it('sends no run to a disabled stage', async () => {

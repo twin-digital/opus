@@ -19,7 +19,10 @@ type Props = Record<string, PropValue>
 interface Sidecar {
   props: readonly string[]
   stage?: StageSidecar
+  code?: string
 }
+
+const CODE = 'fnv1a64-00000000000000c0'
 
 const item = (image: string, notes: ImageItem['notes'] = {}): ImageItem => ({ image, notes })
 const bytes = (...values: number[]) => new Uint8Array(values)
@@ -63,7 +66,8 @@ const fakeContext = (values: Record<string, string | number | boolean> = {}, sid
  */
 const sidecarOf = (props: Props, stageKey: Partial<StageSidecar> = {}): Sidecar => ({
   props: Object.keys(props),
-  stage: { run: 'automatic', ...stageKey },
+  stage: stageKey,
+  code: CODE,
 })
 
 const start = async (
@@ -97,15 +101,24 @@ describe('stageMark', () => {
   const settings = { amount: 2, mode: 'x' }
   const input = [item('a'), item('b')]
 
-  it('gives the mark of the settings, "/", and the mark of the input', () => {
-    expect(stageMark({ mode: 'x', amount: 2, input })).toBe(
-      `${codeMark('[["amount",2],["mode","x"]]')}/${codeMark('["a","b"]')}`,
+  it('gives the mark of the settings, the mark of the input, and the code hash, with "/" between them', () => {
+    expect(stageMark({ mode: 'x', amount: 2, input }, [], CODE)).toBe(
+      `${codeMark('[["amount",2],["mode","x"]]')}/${codeMark('["a","b"]')}/${CODE}`,
     )
+  })
+
+  it('gives an empty code part with no code hash', () => {
+    expect(stageMark({ input })).toBe(`${codeMark('[]')}/${codeMark('["a","b"]')}/`)
+  })
+
+  it('changes only the third part with the code hash', () => {
+    const [settingsPart, inputPart] = stageMark({ ...settings, input }, [], CODE).split('/')
+    expect(stageMark({ ...settings, input }, [], 'other').split('/')).toEqual([settingsPart, inputPart, 'other'])
   })
 
   it('gives null for a setting with no value, and no hash for no input', () => {
     expect(stageMark({ amount: undefined, input: undefined })).toBe(
-      `${codeMark('[["amount",null]]')}/${codeMark('[]')}`,
+      `${codeMark('[["amount",null]]')}/${codeMark('[]')}/`,
     )
   })
 
@@ -123,7 +136,7 @@ describe('stageMark', () => {
 
 describe('the standard fields and the reserved notes', () => {
   it('gives the reserved notes that make cannot give', () => {
-    expect(PIPELINE_NOTES).toEqual(['run', 'number', 'picked', 'dropped', 'name', 'asset', 'source'])
+    expect(PIPELINE_NOTES).toEqual(['run', 'number', 'picked', 'dropped', 'name', 'follows', 'source'])
   })
 
   it('gives the names', () => {
@@ -137,7 +150,7 @@ describe('the standard fields and the reserved notes', () => {
       'from',
       'references',
       'name',
-      'asset',
+      'follows',
       'source',
       'dropped',
     ])
@@ -248,7 +261,7 @@ describe('the result of a run', () => {
       output: items,
       runs: items,
       run: 1,
-      made: stageMark(props),
+      made: stageMark(props, [], CODE),
       taken: input,
       problem: undefined,
     })
@@ -379,7 +392,21 @@ describe('the other writes of a run', () => {
       note: 'x',
     })
 
-    expect(result.made).toBe(stageMark({ input, seed: 3, note: undefined }))
+    expect(result.made).toBe(stageMark({ input, seed: 3, note: undefined }, [], CODE))
+  })
+
+  it('clears a field with null in write and in through', async () => {
+    const input = [item('a')]
+    const { result } = await start(
+      () => ({ pictures: [], write: { seed: null, note: 'y' }, through: { target: { width: null, height: 4 } } }),
+      { input, seed: 2, note: 'x' },
+    )
+
+    expect(Object.keys(result)).toContain('seed')
+    expect(result.seed).toBeUndefined()
+    expect(result.note).toBe('y')
+    expect(result.through).toStrictEqual({ target: { width: undefined, height: 4 } })
+    expect(result.made).toBe(stageMark({ input, seed: undefined, note: 'y' }, [], CODE))
   })
 
   it('writes no through with none', async () => {
@@ -450,7 +477,7 @@ describe('a dropped picture', () => {
 describe('the outcomes of make', () => {
   it('writes an empty output for no picture', async () => {
     const { result } = await start(() => ({ pictures: [] }), { output: [item('a')], runs: [item('a')], run: 1 })
-    expect(result).toMatchObject({ output: [], runs: [item('a')], run: 2, made: stageMark({}) })
+    expect(result).toMatchObject({ output: [], runs: [item('a')], run: 2, made: stageMark({}, [], CODE) })
   })
 
   it('writes a part of the pictures and the problem', async () => {
@@ -486,11 +513,8 @@ describe('the outcomes of make', () => {
 })
 
 describe('the sidecar of the script', () => {
-  it.each([
-    ['no sidecar', undefined],
-    ['a sidecar with no key stage', { props: ['input'] }],
-  ])('fails for %s, and writes nothing', async (_label, sidecar) => {
-    const fake = fakeContext({}, sidecar)
+  it('fails with no sidecar, and writes nothing', async () => {
+    const fake = fakeContext({})
     let calls = 0
     const run = stage(() => {
       calls += 1
@@ -502,13 +526,31 @@ describe('the sidecar of the script', () => {
     expect(fake.puts).toEqual([])
   })
 
+  it('reads no key stage as an empty object: no prop is state, and the stage has no each', async () => {
+    const props = { input: [item('a'), item('b')], taken: [item('a')], pushed: 'now' }
+    let given: readonly string[] | undefined
+    const { result } = await start(
+      (request) => {
+        given = request.input.map((picture) => picture.image)
+        return { pictures: [] }
+      },
+      { ...props, made: stageMark({ input: [item('a')], pushed: 'now' }, [], CODE) },
+      undefined,
+      { props: ['input', 'pushed'], code: CODE },
+    )
+
+    expect(given).toEqual(['a', 'b'])
+    expect(result.made).toBe(`${codeMark('[["pushed","now"]]')}/${codeMark('["a","b"]')}/${CODE}`)
+  })
+
   it('writes the mark of the prop names of the sidecar, with no standard field and no name of state', async () => {
     const props = { name: 'Result', input: [item('a')], output: [item('b')], amount: 2, pushed: 'now' }
     const { result } = await start(() => ({ pictures: [] }), props, undefined, {
       props: ['name', 'input', 'output', 'amount', 'pushed', 'unset'],
-      stage: { run: 'automatic', state: ['pushed'] },
+      stage: { state: ['pushed'] },
+      code: CODE,
     })
-    expect(result.made).toBe(`${codeMark('[["amount",2],["unset",null]]')}/${codeMark('["a"]')}`)
+    expect(result.made).toBe(`${codeMark('[["amount",2],["unset",null]]')}/${codeMark('["a"]')}/${CODE}`)
   })
 })
 
@@ -524,7 +566,7 @@ describe('a stage with each', () => {
     output: passed,
     runs: passed,
     run: 1,
-    made: stageMark({ ...settings, input: [a, b] }),
+    made: stageMark({ ...settings, input: [a, b] }, [], CODE),
   })
 
   const filter = async (props: Props, each = true, values: Record<string, string | number | boolean> = {}) => {
@@ -548,7 +590,7 @@ describe('a stage with each', () => {
     expect(result.output).toEqual([...passed, ...next])
     expect(result.runs).toEqual([...passed, ...next])
     expect(result.taken).toEqual([a, b, c, d])
-    expect(result.made).toBe(stageMark({ amount: 2, input: [a, b, c, d] }))
+    expect(result.made).toBe(stageMark({ amount: 2, input: [a, b, c, d] }, [], CODE))
   })
 
   it('gives make no picture and keeps the output when the input holds no new picture', async () => {
@@ -563,6 +605,17 @@ describe('a stage with each', () => {
     expect(add).toBe(false)
     expect(result.output).toEqual([...passed, ...next])
     expect(result.output).toHaveLength(4)
+  })
+
+  it.each([
+    ['an other code hash', stageMark({ amount: 2, input: [a, b] }, [], 'fnv1a64-00000000000000c1')],
+    ['no code part', stageMark({ amount: 2, input: [a, b] }).slice(0, -1)],
+  ])('gives make the full input and replaces the output when made has %s', async (_label, made) => {
+    const { result, given, add } = await filter({ ...before([a, b, c, d]), made })
+    expect(given).toEqual(['a', 'b', 'c', 'd'])
+    expect(add).toBe(false)
+    expect(result.output).toHaveLength(4)
+    expect(result.made).toBe(stageMark({ amount: 2, input: [a, b, c, d] }, [], CODE))
   })
 
   it('gives make the full input and replaces the output when a picture of taken left the input', async () => {
@@ -687,7 +740,11 @@ describe('the pictures that a run did not handle', () => {
   it.each([
     ['is not a picture of the stage', 'other', { input: [a, b] }],
     ['is in runs and not in the input', 'r', { input: [a], runs: [item('r')] }],
-    ['is a taken picture that make did not get', 'a', { input: [a, b], taken: [a], made: stageMark({ input: [a] }) }],
+    [
+      'is a taken picture that make did not get',
+      'a',
+      { input: [a, b], taken: [a], made: stageMark({ input: [a] }, [], CODE) },
+    ],
   ])('fails for a hash of failed that %s, with no put', async (_label, image, props: Props) => {
     const fake = fakeContext({}, sidecarOf(props, { each: true }))
     const script = stage(() => ({ pictures: [{ image: bytes(1) }], failed: [image] })).run as unknown as (

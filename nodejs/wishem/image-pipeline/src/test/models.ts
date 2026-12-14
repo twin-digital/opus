@@ -53,16 +53,18 @@ export const workbenchDefinitions: readonly ComponentTypeDefinition[] = [
   stageDefinition(GENERATE_TYPE, 'Generate', ['prompt']),
 ]
 
-const stageType = (componentType: string, stage: StageSidecar, builtIn = false): StageType => {
+const stageType = (componentType: string, stage: StageSidecar, kind: Partial<StageType> = {}): StageType => {
   const definition = workbenchDefinitions.find(({ id }) => id === componentType) as ComponentTypeDefinition
-  return { componentType, label: definition.label, builtIn, stage, props: newPropMap(definition).props }
+  const code = `fnv1a64-${componentType}`
+  const { props } = newPropMap(definition)
+  return { componentType, label: definition.label, builtIn: false, stage, props, cost: false, code, ...kind }
 }
 
 export const stageTypes: readonly StageType[] = [
-  stageType(FILE_TYPE, { run: 'automatic' }, true),
-  stageType(RESULT_TYPE, { run: 'automatic', state: ['pushed', 'sized'] }, true),
-  stageType(FLIP_TYPE, { run: 'automatic', each: true }),
-  stageType(GENERATE_TYPE, { run: 'manual', cost: true }),
+  stageType(FILE_TYPE, {}, { builtIn: true }),
+  stageType(RESULT_TYPE, { state: ['pushed', 'sized'] }, { builtIn: true }),
+  stageType(FLIP_TYPE, { each: true }),
+  stageType(GENERATE_TYPE, {}, { cost: true }),
 ]
 
 export const stageTypeOf = (componentType: string): StageType =>
@@ -94,8 +96,7 @@ export const withValues = (component: Component, values: Readonly<Record<string,
  * The component as its last successful run left it: not out of date.
  */
 export const made = (component: Component): Component => {
-  const { stage, props } = stageTypeOf(component.type)
-  return withValues(component, { made: componentMark(component, stage, props) })
+  return withValues(component, { made: componentMark(component, stageTypeOf(component.type)) })
 }
 
 export const item = (image: string, run = 1, number = 1) => ({ image, notes: { run, number } })

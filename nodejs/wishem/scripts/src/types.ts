@@ -196,19 +196,21 @@ export type Script<
  * The key `stage` of a script sidecar: the script is the script of a stage type.
  */
 export interface StageSidecar {
-  readonly run: 'automatic' | 'manual'
-  readonly cost?: boolean
   /**
    * The prop names that hold state and that are not settings.
    */
   readonly state?: readonly string[]
+  /**
+   * The price of one run in US dollars. The secrets of the script decide if the stage costs money.
+   */
+  readonly cost?: number
   readonly from?: string
   /**
    * The stage works on each picture alone.
    */
   readonly each?: boolean
   /**
-   * The label of the run button of a manual stage. At most 24 characters.
+   * The label of the run button of a stage that costs money. At most 24 characters.
    */
   readonly action?: string
   /**
@@ -267,6 +269,11 @@ export interface LoadedScript {
   readonly scope?: ScriptScope
   readonly componentType: Id
   readonly props: PropMap
+  /**
+   * The code hash of the script (`codeHash`), from the files of its load. Empty for a script that a bundle or a test
+   * gives.
+   */
+  readonly code: string
   /**
    * The names of the declared secrets, in the order of the sidecar. No value: none.
    */

@@ -37,7 +37,7 @@ const flush = async () => {
 }
 
 const build = (handlers: LoadedScript['handlers']) => {
-  const script: LoadedScript = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }
+  const script: LoadedScript = { name: 'Thing', code: '', componentType: THING, props: { count: COUNT }, handlers }
   const hub = createHub({
     subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), scripts: [script] })],
     checkpointInterval: 1000,
@@ -281,7 +281,7 @@ describe('attachScripts', () => {
 const countOf = (hub: Hub) => (hub.read().store as Model).entities[0]?.components[0]?.fields[COUNT]
 
 const setOf = (label: string, handlers: LoadedScript['handlers']): ScriptSet => ({
-  scripts: [{ name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }],
+  scripts: [{ name: 'Thing', code: '', componentType: THING, props: { count: COUNT }, handlers }],
   digests: { Thing: label },
   digest: label,
 })
@@ -410,7 +410,7 @@ describe('a product construct with a part time', () => {
 
 describe('reloaded', () => {
   const setOf = (label: string): ScriptSet => ({
-    scripts: [{ name: 'Thing', componentType: THING, props: { count: COUNT }, handlers: {} }],
+    scripts: [{ name: 'Thing', code: '', componentType: THING, props: { count: COUNT }, handlers: {} }],
     digests: { Thing: label },
     digest: label,
   })

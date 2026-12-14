@@ -16,7 +16,6 @@
     "sized": "fld_b80fe031-c4d9-42e5-95d1-5465ca5c7434"
   },
   "stage": {
-    "run": "automatic",
     "state": ["pushed", "sized"]
   }
 }

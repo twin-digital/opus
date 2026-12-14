@@ -29,6 +29,7 @@ const flush = async () => {
 const scripts = (label = 'v1', value = 100, breaks = false): ScriptSet => {
   const script: LoadedScript = {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: {

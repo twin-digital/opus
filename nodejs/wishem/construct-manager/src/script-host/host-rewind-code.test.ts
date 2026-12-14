@@ -352,6 +352,7 @@ describe('a rewind during the load of the undone code (fake host)', () => {
   const setOf = (title: string, text: string): ScriptSet => {
     const script: LoadedScript = {
       name: 'AppBar',
+      code: '',
       componentType: BAR,
       props: { title: TITLE },
       handlers: { reload: () => ({ title }) },
