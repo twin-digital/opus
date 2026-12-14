@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -18,6 +19,7 @@ import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
 import { isTestFolder, readProcesses, sweepFolders } from './cleanup.mjs'
+import { appendEvent } from './work-events.mjs'
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'cleanup.mjs')
 const temps = []
@@ -220,16 +222,27 @@ else process.exit(1)
   return dir
 }
 
-const cli = ({ base, root }, gh, args = []) => {
+const cli = ({ base, root }, gh, args = [], env = {}) => {
   const tmp = join(base, 'tmp')
   const proc = join(base, 'proc')
   mkdirSync(tmp, { recursive: true })
   mkdirSync(proc, { recursive: true })
+  const state = join(base, 'state')
+  mkdirSync(join(state, 'work'), { recursive: true })
+  const snapshot = join(state, 'work', 'state.json')
+  if (!existsSync(snapshot)) writeFileSync(snapshot, JSON.stringify({ current: [] }))
   return spawnSync(process.execPath, [script, ...args], {
     cwd: root,
     encoding: 'utf8',
     timeout: 60_000,
-    env: { ...process.env, TMPDIR: tmp, WISHEM_CLEANUP_PROC: proc, PATH: `${gh}:${process.env.PATH}` },
+    env: {
+      ...process.env,
+      TMPDIR: tmp,
+      WISHEM_CLEANUP_PROC: proc,
+      WISHEM_STATE_DIR: state,
+      PATH: `${gh}:${process.env.PATH}`,
+      ...env,
+    },
   })
 }
 
@@ -253,12 +266,12 @@ test('lists by default, and with --remove removes only what is safe', { timeout:
   const listed = cli(repo, gh)
   assert.equal(listed.status, 0, listed.stderr)
   assert.match(listed.stdout, /would remove 1 temporary folder/)
-  assert.match(listed.stdout, /^would remove 1 worktree: #1$/m)
-  assert.match(listed.stdout, /^keep 1 worktree: \.superpowers\/ holds files$/m)
+  assert.match(listed.stdout, /^would remove 2 worktrees: #1 #3$/m)
   assert.match(listed.stdout, /^keep 1 worktree: its head is not in the pull request$/m)
-  assert.match(listed.stdout, /^keep 3 more worktrees for other reasons$/m)
+  assert.match(listed.stdout, /^keep 2 more worktrees for other reasons$/m)
   assert.ok(existsSync(folder))
   for (const name of NAMES) assert.ok(existsSync(trees[name].path), name)
+  assert.ok(!existsSync(join(repo.base, 'state', 'reports')), 'the list run copies nothing')
 
   const removed = cli(repo, gh, ['--remove'])
   assert.equal(removed.status, 0, removed.stdout + removed.stderr)
@@ -266,7 +279,140 @@ test('lists by default, and with --remove removes only what is safe', { timeout:
   assert.ok(!existsSync(folder))
   assert.ok(!existsSync(trees['11-done'].path))
   assert.equal(git(repo.root, 'branch', '--list', '11-done'), '')
-  for (const name of NAMES.slice(1)) assert.ok(existsSync(trees[name].path), name)
+  for (const name of NAMES.filter((name) => !['11-done', '12-reports'].includes(name)))
+    assert.ok(existsSync(trees[name].path), name)
+  assert.ok(!existsSync(trees['12-reports'].path))
+})
+
+const withReport = (tree, text = tree.path) => {
+  mkdirSync(join(tree.path, '.superpowers', 'sdd'), { recursive: true })
+  writeFileSync(join(tree.path, '.superpowers', 'sdd', 'report.txt'), text)
+}
+
+test(
+  'copies the reports to the state folder before the removal; a failed copy keeps the worktree',
+  { timeout: 120_000 },
+  () => {
+    const repo = makeRepo(['11-copied', 'fix-12-blocked'])
+    const { trees } = repo
+    const gh = fakeGh({
+      '11-copied': { number: 1, head: trees['11-copied'].head },
+      'fix-12-blocked': { number: 2, head: trees['fix-12-blocked'].head },
+    })
+    withReport(trees['11-copied'], 'the report')
+    withReport(trees['fix-12-blocked'])
+    const reports = join(repo.base, 'state', 'reports')
+    mkdirSync(reports, { recursive: true })
+    // A file at the folder of issue 12 makes the copy fail.
+    writeFileSync(join(reports, '12'), 'x')
+
+    const removed = cli(repo, gh, ['--remove'])
+    assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+    assert.match(removed.stdout, /^removed 1 worktree: #1$/m)
+    assert.match(removed.stdout, /^keep 1 worktree: the copy of its reports failed$/m)
+    assert.ok(!existsSync(trees['11-copied'].path))
+    assert.equal(readFileSync(join(reports, '11', '11-copied', 'sdd', 'report.txt'), 'utf8'), 'the report')
+    assert.ok(existsSync(join(trees['fix-12-blocked'].path, '.superpowers', 'sdd', 'report.txt')))
+    assert.notEqual(git(repo.root, 'branch', '--list', 'fix-12-blocked'), '')
+  },
+)
+
+test('keeps a worktree with reports when the state folder does not exist', { timeout: 120_000 }, () => {
+  const repo = makeRepo(['11-nostate'])
+  const { trees } = repo
+  const gh = fakeGh({ '11-nostate': { number: 1, head: trees['11-nostate'].head } })
+  withReport(trees['11-nostate'])
+  const state = join(repo.base, 'absent')
+
+  const removed = cli(repo, gh, ['--remove'], { WISHEM_STATE_DIR: state })
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /^keep 1 worktree: work\/state\.json cannot be read$/m)
+  assert.ok(existsSync(trees['11-nostate'].path))
+  assert.ok(!existsSync(state))
+})
+
+const mergedRepo = (names) => {
+  const repo = makeRepo(names)
+  const pulls = names.map((name, index) => [name, { number: index + 1, head: repo.trees[name].head }])
+  return { repo, gh: fakeGh(Object.fromEntries(pulls)) }
+}
+
+test(
+  'keeps a worktree with a file that the copy leaves out, unless it is in a disposable folder',
+  { timeout: 120_000 },
+  () => {
+    const { repo, gh } = mergedRepo(['11-big', '12-link', '13-disposable'])
+    const { trees } = repo
+    for (const tree of Object.values(trees)) withReport(tree)
+    const big = 'x'.repeat(2 * 1024 * 1024)
+    writeFileSync(join(trees['11-big'].path, '.superpowers', 'big.log'), big)
+    symlinkSync('report.txt', join(trees['12-link'].path, '.superpowers', 'sdd', 'link'))
+    for (const folder of ['triage-test-a', 'ci', 'quiet', 'node_modules']) {
+      mkdirSync(join(trees['13-disposable'].path, '.superpowers', folder))
+      writeFileSync(join(trees['13-disposable'].path, '.superpowers', folder, 'big.log'), big)
+    }
+
+    const removed = cli(repo, gh, ['--remove'])
+    assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+    assert.match(removed.stdout, /^removed 1 worktree: #3$/m)
+    assert.match(removed.stdout, /^keep 2 worktrees: the copy of its reports failed$/m)
+    assert.ok(existsSync(join(trees['11-big'].path, '.superpowers', 'big.log')))
+    assert.ok(existsSync(trees['12-link'].path))
+    assert.ok(!existsSync(trees['13-disposable'].path))
+  },
+)
+
+test('keeps a worktree whose issue has a running agent in work/state.json', { timeout: 120_000 }, () => {
+  const { repo, gh } = mergedRepo(['11-running', 'fix-12-idle'])
+  const { trees } = repo
+  const work = join(repo.base, 'state', 'work')
+  mkdirSync(work, { recursive: true })
+  const current = [
+    { number: 11, agents: [{ name: 'flow-review' }] },
+    { number: 12, agents: [] },
+  ]
+  writeFileSync(join(work, 'state.json'), JSON.stringify({ current }))
+
+  const listed = cli(repo, gh)
+  assert.match(listed.stdout, /^would remove 1 worktree: #2$/m)
+  const removed = cli(repo, gh, ['--remove'])
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /^keep 1 worktree: its issue has a running agent$/m)
+  assert.ok(existsSync(trees['11-running'].path))
+  assert.ok(!existsSync(trees['fix-12-idle'].path))
+})
+
+test('keeps a worktree whose issue has an open claim in the event log', { timeout: 120_000 }, () => {
+  const { repo, gh } = mergedRepo(['11-claimed', 'fix-12-returned'])
+  const { trees } = repo
+  const state = join(repo.base, 'state')
+  mkdirSync(join(state, 'work'), { recursive: true })
+  writeFileSync(join(state, 'work', 'state.json'), JSON.stringify({ current: [] }))
+  appendEvent(state, { ev: 'dispatched', issue: 11, agent: 'a1', by: 'flow-hook' })
+  appendEvent(state, { ev: 'dispatched', issue: 12, agent: 'a2', by: 'flow-hook' })
+  appendEvent(state, { ev: 'returned', agent: 'a2', by: 'subagent-stop-hook' })
+
+  const removed = cli(repo, gh, ['--remove'])
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /^removed 1 worktree: #2$/m)
+  assert.match(removed.stdout, /^keep 1 worktree: its issue has a running agent$/m)
+  assert.ok(existsSync(trees['11-claimed'].path))
+  assert.ok(!existsSync(trees['fix-12-returned'].path))
+})
+
+test('a work/state.json that cannot be read keeps each worktree with reports', { timeout: 120_000 }, () => {
+  const { repo, gh } = mergedRepo(['11-reports', '12-bare'])
+  const { trees } = repo
+  withReport(trees['11-reports'])
+  const work = join(repo.base, 'state', 'work')
+  mkdirSync(work, { recursive: true })
+  writeFileSync(join(work, 'state.json'), '{')
+
+  const removed = cli(repo, gh, ['--remove'])
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /^removed 1 worktree: #2$/m)
+  assert.match(removed.stdout, /^keep 1 worktree: work\/state\.json cannot be read$/m)
+  assert.ok(existsSync(trees['11-reports'].path))
 })
 
 test('keeps a worktree that a process or the current directory uses, and a locked one', { timeout: 120_000 }, () => {

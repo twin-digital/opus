@@ -80,6 +80,8 @@ test('a first stop with a free slot blocks and adds one stop row', async () => {
   assert.equal(out.decision, 'block')
   assert.ok(out.reason.startsWith('2 implementation slot(s) are free'))
   assert.ok(out.reason.endsWith(`\nA valid brief head:\n${briefHead()}`))
+  assert.ok(out.reason.includes('The dispatch hook runs the check with the line `Check:` of the brief.'))
+  assert.ok(!out.reason.includes('dispatch-check.mjs first'))
   const lines = rows(state)
   assert.equal(lines.length, 2)
   assert.match(lines[1], /^2026-12-11T09:00:00\.000Z,lead-slot-hook,stop,"2 implementation slot\(s\) are free/)

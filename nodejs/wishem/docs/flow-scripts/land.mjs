@@ -13,6 +13,12 @@
 // Gate G3: before the merge, it reads the milestone of each issue of --issue. For an issue of the milestone `[WSH] CI Stability`,
 // it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
 // With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
+// Review record (review-record.mjs): before the merge, it reads the pull request and the newest entry of `reviews/<pr>.log`.
+// It refuses (`NOT merged`, exit 1) an entry with a Critical or Important finding, a head that is behind the reviewed
+// head, and a head after which a file of the pull request changed that is a flow file, or that is not in openspec/ or
+// .changeset/ and not `.md`. With no entry, it refuses a pull request that
+// changes a flow file or a non-`.md` file of nodejs/wishem/ outside docs/, except Version Packages. Each other pull
+// request with no entry merges, and the line has `; review: not needed`.
 // Work events (work-events.mjs): for each issue it writes `land-started` (after gate G3), `merged`, and `land-failed` (with the reason, for each exit code 1).
 // A fault of an event write does not change the output or the exit code. `--no-issue` writes no event.
 // `gates.G3` of `control/limits.json` turns the gate off with the value `false`.
@@ -26,6 +32,7 @@ import { reportFolder, rulingsFiles, STABILITY_MILESTONE } from './gates.mjs'
 import { gateOn } from './limits.mjs'
 import { mergeWhenGreen } from './merge-when-green.mjs'
 import { execGh } from './rate-limit.mjs'
+import { readRecord } from './review-record.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { watchRun } from './watch-run.mjs'
 import { appendEvent } from './work-events.mjs'
@@ -35,6 +42,21 @@ const USAGE =
 const FAILED_STEP =
   /^(row not dropped|worktree kept|worktree removed; branch|after-merge failed|after-merge:|break-test step failed|no run of main)/
 const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim()
+const FLOW_FILE =
+  /^(nodejs\/wishem\/docs\/(autonomous-flow\.md$|break-test-rules\.md$|flow\/|flow-scripts\/)|\.claude\/(hooks\/|settings\.json$))/
+const needsReview = (file) =>
+  FLOW_FILE.test(file) ||
+  (file.startsWith('nodejs/wishem/') && !file.startsWith('nodejs/wishem/docs/') && !file.endsWith('.md'))
+const TEXT_ONLY = [/^openspec\//, /^\.changeset\//, /\.md$/]
+const COMPARE_LIMIT = 300
+const readApi = (args) =>
+  execGh(['api', ...args], {
+    env: { ...process.env, GH_ORG: 'twin-digital' },
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
+const names = (text) => text.split('\n').filter((line) => line !== '')
 
 const defaults = () => ({
   copyCheck: () => checkCopy(import.meta.dirname),
@@ -42,6 +64,20 @@ const defaults = () => ({
   after: afterMerge,
   watch: watchRun,
   event: (fields) => appendEvent(STATE_DIR, fields),
+  readRecord,
+  prInfo: (pr) => {
+    const path = `repos/twin-digital/opus/pulls/${pr}`
+    const { sha, ref } = JSON.parse(readApi([path, '--jq', '{sha: .head.sha, ref: .head.ref}']))
+    const jq = '.[] | .filename, (.previous_filename // empty)'
+    return { sha, ref, files: names(readApi(['--paginate', `${path}/files?per_page=100`, '--jq', jq])) }
+  },
+  compare: (from, to) => {
+    const jq = '{files: .files, behind: .behind_by}'
+    const { files, behind } = JSON.parse(readApi([`repos/twin-digital/opus/compare/${from}...${to}`, '--jq', jq]))
+    // GitHub cuts the list of files at this size.
+    if (files.length >= COMPARE_LIMIT) throw new Error(`compare ${from}...${to} has too many files to read`)
+    return { files: files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)), behind }
+  },
   gateOn: () => gateOn('G3'),
   milestone: (issue) =>
     execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '.milestone.title // ""'], {
@@ -111,6 +147,25 @@ const closeGate = (issues, deps) => {
   return undefined
 }
 
+/** Returns `{ refused }` with the reason, or `{ note }` for the output line. */
+const reviewGate = (pr, deps) => {
+  const { sha, ref, files } = deps.prInfo(pr)
+  const entry = deps.readRecord(pr)
+  if (entry === undefined) {
+    if (ref === 'changeset-release/main' || !files.some(needsReview)) return { note: '; review: not needed' }
+    return { refused: `no review record: run review-record.mjs add ${pr} <report>` }
+  }
+  const reviewed = entry.head.slice(0, 8)
+  if (entry.c + entry.i > 0) return { refused: `review ${reviewed} has C=${entry.c} I=${entry.i}: fix and re-review` }
+  if (sha === entry.head) return { note: '' }
+  const since = deps.compare(entry.head, sha)
+  const unread = since.files.some(
+    (file) => files.includes(file) && (FLOW_FILE.test(file) || !TEXT_ONLY.some((pattern) => pattern.test(file))),
+  )
+  if (since.behind > 0 || unread) return { refused: `no review read ${sha.slice(0, 8)} (last review ${reviewed})` }
+  return { note: '' }
+}
+
 /**
  * Returns `{ output, code }` with one output line.
  * The overrides replace the merge, the steps after it, the watch of the run of `main`, and the log.
@@ -164,10 +219,11 @@ const landSteps = async (argv, deps) => {
   const copy = deps.copyCheck()
   if (copy.state !== 'current') return { output: `LAND ${pr} NOT run: ${reasonOf(copy)}`, code: 1 }
   const log = []
+  let note = ''
   const finish = (text, code) => {
     deps.writeLog(pr, `${log.join('\n')}\n`)
     if (code !== 0) emit(deps, argv, 'land-failed', text)
-    return { output: `LAND ${pr} ${text}; log ${deps.logPath(pr)}`, code }
+    return { output: `LAND ${pr} ${text}${note}; log ${deps.logPath(pr)}`, code }
   }
   const issues = []
   for (let at = rest.indexOf('--issue') + 1; !noIssue && at < rest.length && /^\d+$/.test(rest[at]); at += 1)
@@ -177,6 +233,12 @@ const landSteps = async (argv, deps) => {
     log.push(refused)
     return finish(`NOT merged: ${refused}`, 1)
   }
+  const review = reviewGate(pr, deps)
+  if (review.refused !== undefined) {
+    log.push(review.refused)
+    return finish(`NOT merged: ${review.refused}`, 1)
+  }
+  note = review.note
   emit(deps, argv, 'land-started')
   const notReady = markReady(pr, deps, log)
   if (notReady !== undefined) return finish(`NOT merged: draft (${notReady})`, 1)
