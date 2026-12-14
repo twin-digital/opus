@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fresh } from './control-fixture.mjs'
-import { loadRules, scriptPath, selectRules } from './hook-dispatch.mjs'
+import { classify, loadRules, mergeResults, scriptPath, selectRules } from './hook-dispatch.mjs'
 
 const TABLE = join(import.meta.dirname, 'hook-rules.json')
 
@@ -135,5 +135,216 @@ describe('scriptPath', () => {
 
   it('joins a state: path with the state folder', () => {
     assert.equal(scriptPath(row({ script: 'state:tools/a.mjs' }), dirs), '/s/state/tools/a.mjs')
+  })
+})
+
+const result = (extra) => ({
+  rule: row({ timeout: 7 }),
+  code: 0,
+  signal: null,
+  stdout: '',
+  stderr: '',
+  timedOut: false,
+  ...extra,
+})
+
+describe('classify', () => {
+  const kind = (extra) => classify(result(extra)).kind
+  const message = (extra) => {
+    const item = classify(result(extra))
+    assert.equal(item.kind, 'fault')
+    return item.message
+  }
+
+  it('gives none for exit 0 with no output, also with standard error', () => {
+    assert.equal(kind({}), 'none')
+    assert.equal(kind({ stdout: ' \n\t\n', stderr: 'note' }), 'none')
+  })
+
+  it('gives json with the parsed object', () => {
+    const input = result({ stdout: '\n {"decision":"block"}\n' })
+    assert.deepEqual(classify(input), { kind: 'json', result: input, value: { decision: 'block' } })
+  })
+
+  it('gives text for other output', () => {
+    const input = result({ stdout: 'UTC now: {x}\n' })
+    assert.deepEqual(classify(input), { kind: 'text', result: input })
+    assert.equal(kind({ stdout: '[1]' }), 'text')
+  })
+
+  it('gives block for exit 2, with any standard output', () => {
+    const input = result({ code: 2, stdout: '{', stderr: 'no' })
+    assert.deepEqual(classify(input), { kind: 'block', result: input })
+  })
+
+  it('gives a fault for another exit code, with the first line of standard error', () => {
+    assert.equal(message({ code: 1, stderr: 'TypeError: x\n    at a\n' }), 'exit 1: TypeError: x')
+    assert.equal(message({ code: 3, stdout: '{"decision":"block"}' }), 'exit 3')
+    assert.equal(message({ code: 1, stderr: '\nlater' }), 'exit 1')
+  })
+
+  it('gives a fault for a signal', () => {
+    assert.equal(message({ code: null, signal: 'SIGKILL' }), 'signal SIGKILL')
+  })
+
+  it('gives a fault for a timeout, also with a signal or exit 0', () => {
+    assert.equal(message({ code: null, signal: 'SIGKILL', timedOut: true }), 'timeout 7 s')
+    assert.equal(message({ timedOut: true, stderr: 'slow' }), 'timeout 7 s: slow')
+  })
+
+  it('gives a fault for a spawn error', () => {
+    assert.equal(message({ code: null, error: new Error('spawn ENOENT') }), 'spawn spawn ENOENT')
+  })
+
+  it('gives a fault for bad JSON', () => {
+    assert.equal(message({ stdout: '{"a":' }), 'bad JSON')
+    assert.equal(message({ stdout: '{} more', stderr: 'why\nmore' }), 'bad JSON: why')
+  })
+
+  it('limits the message to 200 characters', () => {
+    const text = message({ code: 1, stderr: 'x'.repeat(500) })
+    assert.equal(text, `exit 1: ${'x'.repeat(192)}`)
+  })
+})
+
+describe('mergeResults', () => {
+  const none = () => classify(result({}))
+  const text = (stdout) => classify(result({ stdout }))
+  const json = (value) => classify(result({ stdout: JSON.stringify(value) }))
+  const block = (stderr) => classify(result({ code: 2, stderr }))
+  const tool = (permissionDecision, extra) => ({
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, ...extra },
+  })
+  const merged = (event, items) => {
+    const output = mergeResults(event, items)
+    assert.equal(output.code, 0)
+    assert.equal(output.stderr, '')
+    return JSON.parse(output.stdout)
+  }
+  const EMPTY = { stdout: '', stderr: '', code: 0 }
+
+  it('gives no output for no results and for only none results', () => {
+    assert.deepEqual(mergeResults('PreToolUse', []), EMPTY)
+    assert.deepEqual(mergeResults('PreToolUse', [none(), classify(result({ stderr: 'note' }))]), EMPTY)
+  })
+
+  it('passes one JSON output with no change', () => {
+    const stdout = '  { "decision" : "block",  "reason": "r  " }\n\n'
+    const items = [none(), classify(result({ stdout, stderr: 'warn\n' })), none()]
+    assert.deepEqual(mergeResults('Stop', items), { stdout, stderr: 'warn\n', code: 0 })
+  })
+
+  it('passes one text output with no change, also for another event', () => {
+    const items = [text('UTC now: test\n'), none()]
+    assert.deepEqual(mergeResults('Stop', items), { stdout: 'UTC now: test\n', stderr: '', code: 0 })
+  })
+
+  it('passes one block with no change and exit 2', () => {
+    const items = [none(), classify(result({ code: 2, stdout: 'out\n', stderr: 'no  \n' }))]
+    assert.deepEqual(mergeResults('PreCompact', items), { stdout: 'out\n', stderr: 'no  \n', code: 2 })
+  })
+
+  it('gives the reasons of a block and of the JSON refusals on standard error', () => {
+    const items = [
+      json(tool('deny', { permissionDecisionReason: 'deny one\n' })),
+      block('block one\n'),
+      json({ decision: 'block', reason: 'stop one' }),
+      json(tool('allow', { permissionDecisionReason: 'allow one', additionalContext: 'context' })),
+      text('a text'),
+      block('block two'),
+    ]
+    assert.deepEqual(mergeResults('PreToolUse', items), {
+      stdout: '',
+      stderr: 'block one\nblock two\ndeny one\nstop one',
+      code: 2,
+    })
+  })
+
+  it('gives the deny over the allow, with the context of the allow', () => {
+    const items = [
+      json(tool('allow', { permissionDecisionReason: 'fine', additionalContext: 'context\n' })),
+      json(tool('deny', { permissionDecisionReason: 'no\n' })),
+    ]
+    assert.deepEqual(
+      merged('PreToolUse', items),
+      tool('deny', { permissionDecisionReason: 'no', additionalContext: 'context' }),
+    )
+  })
+
+  it('gives no reason of a weaker decision', () => {
+    const items = [json(tool('allow', { permissionDecisionReason: 'fine' })), json(tool('deny'))]
+    assert.deepEqual(merged('PreToolUse', items), tool('deny'))
+  })
+
+  it('gives the ask over the allow, and joins the reasons of the winner', () => {
+    const items = [
+      json(tool('ask', { permissionDecisionReason: 'first' })),
+      json(tool('allow', { permissionDecisionReason: 'fine' })),
+      json(tool('ask', { permissionDecisionReason: 'second' })),
+    ]
+    assert.deepEqual(merged('PreToolUse', items), tool('ask', { permissionDecisionReason: 'first\nsecond' }))
+  })
+
+  it('joins two block decisions and adds no hookSpecificOutput', () => {
+    const items = [json({ decision: 'block', reason: 'one\n' }), json({ decision: 'block', reason: 'two' })]
+    assert.deepEqual(merged('Stop', items), { decision: 'block', reason: 'one\ntwo' })
+  })
+
+  it('gives continue false with the first stopReason', () => {
+    const items = [
+      json({ continue: true }),
+      json({ continue: false, stopReason: 'first' }),
+      json({ continue: false, stopReason: 'second' }),
+    ]
+    assert.deepEqual(merged('Stop', items), { continue: false, stopReason: 'first' })
+  })
+
+  it('joins each systemMessage and keeps the first value of another key', () => {
+    const items = [
+      json({ systemMessage: 'one\n', other: 1, hookSpecificOutput: { updatedInput: { a: 1 } } }),
+      json({ systemMessage: 'two', other: 2, more: 3, hookSpecificOutput: { updatedInput: { a: 2 } } }),
+    ]
+    assert.deepEqual(merged('PreToolUse', items), {
+      systemMessage: 'one\ntwo',
+      other: 1,
+      more: 3,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: { a: 1 } },
+    })
+  })
+
+  it('gives suppressOutput true only when each result that has it has true', () => {
+    const on = json({ suppressOutput: true })
+    assert.deepEqual(merged('Stop', [on, json({})]), { suppressOutput: true })
+    assert.deepEqual(merged('Stop', [on, json({ suppressOutput: false })]), { suppressOutput: false })
+  })
+
+  for (const event of ['SessionStart', 'UserPromptSubmit']) {
+    it(`puts each text at the end of additionalContext for ${event}`, () => {
+      const items = [
+        text('clock one\n'),
+        json({ hookSpecificOutput: { hookEventName: event, additionalContext: 'resume' } }),
+        text('clock two'),
+      ]
+      assert.deepEqual(merged(event, items), {
+        hookSpecificOutput: { hookEventName: event, additionalContext: 'resume\nclock one\nclock two' },
+      })
+    })
+  }
+
+  it('makes hookSpecificOutput for a text when no JSON result has one', () => {
+    assert.deepEqual(merged('SessionStart', [json({ systemMessage: 'm' }), text('t')]), {
+      systemMessage: 'm',
+      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 't' },
+    })
+  })
+
+  it('drops a text next to JSON for Stop', () => {
+    const items = [text('clock'), json({ decision: 'block', reason: 'r' })]
+    assert.deepEqual(merged('Stop', items), { decision: 'block', reason: 'r' })
+  })
+
+  it('joins two texts', () => {
+    const items = [text('one\n\n'), none(), text('two\n')]
+    assert.deepEqual(mergeResults('Stop', items), { stdout: 'one\ntwo', stderr: '', code: 0 })
   })
 })
