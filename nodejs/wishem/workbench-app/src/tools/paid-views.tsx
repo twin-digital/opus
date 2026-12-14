@@ -65,11 +65,24 @@ const paidView = (View: ComponentType<ViewProps>, hasSecret: (component: Id) => 
   return PaidView
 }
 
+type Wrapped = WeakMap<ComponentType<ViewProps>, ComponentType<ViewProps>>
+
+const wrappers = new WeakMap<PortReader, Wrapped>()
+
 /**
  * The table with the money check around the tools of each view: an `update/send` for a component whose script has a
  * secret goes out only from a trusted click inside the element of the view.
  */
 export const paidViews = (table: ViewTable, port: PortReader): ViewTable => {
   const hasSecret = secretOf(port)
-  return new Map([...table].map(([id, entry]) => [id, { ...entry, view: paidView(entry.view, hasSecret) }]))
+  const known: Wrapped = wrappers.get(port) ?? new WeakMap()
+  wrappers.set(port, known)
+  return new Map(
+    [...table].map(([id, entry]) => {
+      // The same wrapper for the same view: React keeps the state of a view when the table changes.
+      const view = known.get(entry.view) ?? paidView(entry.view, hasSecret)
+      known.set(entry.view, view)
+      return [id, { ...entry, view }]
+    }),
+  )
 }

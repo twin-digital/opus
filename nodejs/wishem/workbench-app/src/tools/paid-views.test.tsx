@@ -179,6 +179,13 @@ describe('paidViews', () => {
     expect(errors).toHaveBeenCalled()
   })
 
+  it('gives one view one wrapper for each port, so that a new table keeps the state of the view', () => {
+    const table = tableOf(PAID, Buttons)
+    const first = paidViews(table, port).get(PAID)?.view
+    expect(paidViews(new Map(table), port).get(PAID)?.view).toBe(first)
+    expect(paidViews(table, { ...port }).get(PAID)?.view).not.toBe(first)
+  })
+
   it('removes the listener of a view that goes away', () => {
     draw(PAID, Buttons)
     screen.draw(null)
