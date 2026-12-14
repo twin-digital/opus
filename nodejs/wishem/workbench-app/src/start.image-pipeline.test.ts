@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Steps 3 to 11 of "The test guide" of the change 2332-image-pipeline-core, with the real processes of the workbench.
+// Steps 3 to 12 of "The test guide" of the change 2332-image-pipeline-core, with the real processes of the workbench.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -7,10 +7,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId } from '@thrashplay/wishem-agent'
+import { PIPELINE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseCalls, runCalls, type CallResult } from '../scripts/call-tools.js'
-import { startWorkbench, type Workbench } from '../scripts/start.js'
+import { startWorkbench, type Workbench, type WorkbenchOptions } from '../scripts/start.js'
 import { untilNoProcess } from './test/code-guide.js'
 
 const START_MS = 30_000
@@ -20,7 +21,13 @@ const FILE_MS = 15_000
 const BUILD_MS = 60_000
 const CLOSE_MS = 20_000
 const NO_PROCESS_MS = 10_000
-const TEST_MS = 1_100_000
+const TEST_MS = 900_000
+const CHECKOUT_TEST_MS = 150_000
+const GIT_MS = 15_000
+/**
+ * The limit of a `readPipeline` with `wait`, in seconds.
+ */
+const WAIT_S = 30
 const HOOK_MS = 75_000
 
 const packageRoot = join(import.meta.dirname, '..')
@@ -29,6 +36,8 @@ const WISHEM = join(packageRoot, '..', 'command', 'bin', 'wishem.js')
 
 const IMAGE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
 const BYTES = 'fld_88820135-b958-4773-8066-73a2691fafa5'
+const WIDTH = 'fld_3d0f6c1e-9a7b-4e52-8c41-6b2f9d0a7e13'
+const HEIGHT = 'fld_a4c82f57-1b3d-4c9e-95f0-7e6a1d2b8c44'
 
 interface ProjectPaths {
   root: string
@@ -44,7 +53,7 @@ interface Picture {
 }
 
 interface Stage {
-  type: string
+  component: string
   typeLabel: string
   outOfDate: boolean
   settings: Record<string, unknown>
@@ -53,9 +62,11 @@ interface Stage {
 
 interface View {
   asset: string
+  entity: string
   active?: string
   size: { width?: number; height?: number }
   settled: boolean
+  result: { component: string; outOfDate: boolean }
   stages: Stage[]
 }
 
@@ -63,6 +74,14 @@ interface Listed {
   asset: string
   stages: number
   settled: boolean
+}
+
+interface ProductFile {
+  assets: { id: string; components: { fields: Record<string, unknown> }[] }[]
+}
+
+interface StateFile {
+  entities: { id: string; components: { id: string; fields: Record<string, unknown> }[] }[]
 }
 
 const within = <T>(promise: Promise<T>, ms: number, what: string) => {
@@ -102,12 +121,12 @@ const filesUnder = (folder: string): string[] =>
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as unknown
 
 /**
- * The test waits for a settled pipeline before each `runStage`, because the tool refuses a stage whose task works.
- *
- * Expected times (local): start 2 s, each call under 1 s, a settled pipeline 2 s, a build 2 s, close 1 s. Limits:
- * start 30 s (2 starts), call 40 s (10 calls, and 2 connects), settled 30 s (7 waits), file 15 s (3 waits), build
- * 60 s, close 20 s (2 closes in the test). The sum of the waits is 895 s, and the timeout is 1100 s. The hook has 2
- * closes of 20 s and a wait of 10 s for no process, and its timeout is 75 s.
+ * Expected times (local): start 2 s, each call under 1 s, a `readPipeline` with `wait` 2 s, a build 2 s, close 1 s.
+ * Limits of the first test: start 30 s (2 starts), call 40 s (11 calls, and 2 connects), settled 30 s (2 reads of
+ * steps 10 and 11), file 15 s (4 waits), build 60 s, close 20 s (2 closes). The sum of the waits is 790 s, and the
+ * timeout is 900 s. A `wait` of a call has a limit of 30 s, below the limit of a call. The second test: start 30 s,
+ * connect 40 s, close 20 s, git 15 s, and a timeout of 150 s. The hook has 2 closes of 20 s and a wait of 10 s for no
+ * process, and its timeout is 75 s.
  */
 describe('the start of the workbench with the image pipeline', () => {
   let root = ''
@@ -140,20 +159,57 @@ describe('the start of the workbench with the image pipeline', () => {
     }
   }, HOOK_MS)
 
+  const newGame = async (name: string) => {
+    // The launcher is not a dependency of this package, so the path is a value that TypeScript does not follow.
+    const { newProject } = (await import(LAUNCHER)) as { newProject: (folder: string) => Promise<ProjectPaths> }
+    return newProject(join(root, name))
+  }
+
+  /**
+   * Starts a workbench and a client of its tool server with a new wish session.
+   */
+  const open = async (options: WorkbenchOptions, lines: string[]) => {
+    const workbench = await within(
+      startWorkbench({ ...options, port: 0, hubPort: 0, viewTypes: false, log: (line) => lines.push(line) }),
+      START_MS,
+      'the start of the workbench',
+    )
+    workbenches.push(workbench)
+    const session = workbench.tools.openSession(newWishId())
+    const client = new Client({ name: 'image-pipeline-start', version: '1.0.0' })
+    await within(
+      client.connect(
+        new StreamableHTTPClientTransport(new URL(session.url), {
+          requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
+        }),
+      ),
+      CALL_MS,
+      'the connect of the client',
+    )
+    clients.push(client)
+    return async (tool: string, args: Record<string, unknown>): Promise<CallResult> => {
+      const result = await within(client.callTool({ name: tool, arguments: args }), CALL_MS, `the call of ${tool}`)
+      const content = result.content as { type: string; text?: string }[]
+      return {
+        isError: result.isError === true,
+        text: content.map((part) => part.text ?? '').join('\n'),
+        structured: result.structuredContent,
+      }
+    }
+  }
+
   it(
     'steps 3 to 11: the pipeline of each image asset, the build, and a picture that a person saves',
     { timeout: TEST_MS },
     async () => {
-      // The launcher is not a dependency of this package, so the path is a value that TypeScript does not follow.
-      const { newProject } = (await import(LAUNCHER)) as { newProject: (folder: string) => Promise<ProjectPaths> }
-      const project = await newProject(join(root, 'game'))
+      const project = await newGame('game')
       const productScripts = join(project.root, 'product', 'scripts')
       const workbenchScripts = join(project.root, 'workbench', 'scripts')
       const lines: string[] = []
 
-      const start = async () => {
-        const workbench = await within(
-          startWorkbench({
+      const start = () =>
+        open(
+          {
             model: project.workbenchModel,
             scripts: workbenchScripts,
             views: project.workbenchViews,
@@ -161,40 +217,12 @@ describe('the start of the workbench with the image pipeline', () => {
             productScripts,
             productViews: project.productViews,
             productTests: project.productTests,
-            port: 0,
-            hubPort: 0,
-            viewTypes: false,
-            log: (line) => lines.push(line),
-          }),
-          START_MS,
-          'the start of the workbench',
+          },
+          lines,
         )
-        workbenches.push(workbench)
-        const session = workbench.tools.openSession(newWishId())
-        const client = new Client({ name: 'image-pipeline-start', version: '1.0.0' })
-        await within(
-          client.connect(
-            new StreamableHTTPClientTransport(new URL(session.url), {
-              requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
-            }),
-          ),
-          CALL_MS,
-          'the connect of the client',
-        )
-        clients.push(client)
-        return async (tool: string, args: Record<string, unknown>): Promise<CallResult> => {
-          const result = await within(client.callTool({ name: tool, arguments: args }), CALL_MS, `the call of ${tool}`)
-          const content = result.content as { type: string; text?: string }[]
-          return {
-            isError: result.isError === true,
-            text: content.map((part) => part.text ?? '').join('\n'),
-            structured: result.structuredContent,
-          }
-        }
-      }
       type Call = Awaited<ReturnType<typeof start>>
 
-      const settled = (call: Call, asset: string, check: (view: View) => boolean = () => true) =>
+      const settled = (call: Call, asset: string, check: (view: View) => boolean) =>
         vi.waitFor(
           async () => {
             const result = await call('readPipeline', { asset })
@@ -214,16 +242,17 @@ describe('the start of the workbench with the image pipeline', () => {
         JSON.stringify([
           { tool: 'putImage', arguments: { target: 'workbench', pixels: pixels(4, 2, '#3060c0') } },
           { tool: 'addImageAsset', arguments: { source: 'file', file: '$1.hash' } },
-          { tool: 'runStage', arguments: { asset: '$2.asset', stage: 'Result', wait: true } },
-          { tool: 'setAssetSize', arguments: { asset: '$2.asset', width: 2, height: 2 } },
-          { tool: 'runStage', arguments: { asset: '$2.asset', stage: 'Result', wait: true } },
+          { tool: 'readPipeline', arguments: { asset: '$2.asset', wait: true, timeout: WAIT_S } },
+          { tool: 'setResult', arguments: { asset: '$2.asset', width: 2, height: 2 } },
+          { tool: 'readPipeline', arguments: { asset: '$2.asset', wait: true, timeout: WAIT_S } },
           { tool: 'addImageAsset', arguments: { source: 'empty' } },
-          { tool: 'runStage', arguments: { asset: '$6.asset', stage: 'Result', wait: true } },
+          { tool: 'readPipeline', arguments: { asset: '$6.asset', wait: true, timeout: WAIT_S } },
           { tool: 'putImage', arguments: { target: 'product', pixels: pixels(3, 3, '#20a040') } },
           {
             tool: 'addAsset',
             arguments: { target: 'product', components: [{ type: IMAGE, fields: { [BYTES]: '$8.hash' } }] },
           },
+          { tool: 'readPipeline', arguments: { asset: '$9.asset', wait: true, timeout: WAIT_S } },
           { tool: 'readPipeline', arguments: {} },
         ]),
       )
@@ -233,20 +262,11 @@ describe('the start of the workbench with the image pipeline', () => {
       const call = await start()
       const results: CallResult[] = []
       const resultLines: string[] = []
-      let added = ''
       await runCalls(
         calls,
         async (tool, args) => {
-          if (tool === 'runStage') {
-            await settled(call, args.asset as string)
-          } else if (tool === 'readPipeline') {
-            await settled(call, added)
-          }
           const result = await call(tool, args)
           results.push(result)
-          if (tool === 'addAsset') {
-            added = (result.structured as { asset?: string } | undefined)?.asset ?? ''
-          }
           return result
         },
         (line) => resultLines.push(line),
@@ -255,13 +275,14 @@ describe('the start of the workbench with the image pipeline', () => {
         resultLines.filter((line) => line.includes(' error: ')),
         lines.join('\n'),
       ).toEqual([])
-      expect(resultLines).toHaveLength(10)
+      expect(resultLines).toHaveLength(11)
       resultLines.forEach((line, index) => {
         expect(line).toMatch(new RegExp(`^wishem: call ${String(index + 1)} \\w+: ok `))
       })
       const structured = (number: number) => results[number - 1]?.structured
       const first = (structured(2) as { asset: string }).asset
       const second = (structured(6) as { asset: string }).asset
+      const third = (structured(9) as { asset: string }).asset
 
       const assetsFolder = join(project.productModel, 'assets')
       const assetFile = (asset: string) => {
@@ -285,45 +306,64 @@ describe('the start of the workbench with the image pipeline', () => {
           { timeout: FILE_MS, interval: 100 },
         )
 
-      // Step 5: the second run of the first asset.
-      const sized = (structured(5) as { pipeline: View }).pipeline
+      // Step 5: the pipeline with its size.
+      const sized = structured(5) as View
       expect(sized.settled).toBe(true)
-      expect(sized.stages.filter((stage) => stage.outOfDate)).toEqual([])
+      expect([sized.result, ...sized.stages].filter((run) => run.outOfDate)).toEqual([])
       expect(sized.size).toEqual({ width: 2, height: 2 })
       expect(await assetPicture(first, sized.active)).toMatchObject({ width: 2, height: 2 })
       expect(assetFile(first).startsWith(`${assetsFolder}/`)).toBe(true)
       expect(assetFile(first).endsWith('.png')).toBe(true)
       await vi.waitFor(
         () => {
-          const state = json(join(project.productModel, 'state.json')) as {
-            assets: { id: string; components: { fields: Record<string, unknown> }[] }[]
-          }
-          const fields = state.assets.find(({ id }) => id === first)?.components[0]?.fields ?? {}
-          expect(Object.values(fields).filter((value) => value === 2)).toHaveLength(2)
+          const product = json(join(project.productModel, 'state.json')) as ProductFile
+          const fields = product.assets.find(({ id }) => id === first)?.components[0]?.fields ?? {}
+          expect(fields).toMatchObject({ [WIDTH]: 2, [HEIGHT]: 2 })
+
+          const workbench = json(join(project.workbenchModel, 'state.json')) as StateFile
+          const pipeline = workbench.entities
+            .find(({ id }) => id === sized.entity)
+            ?.components.find(({ id }) => id === sized.result.component)
+          expect(pipeline?.fields).toMatchObject({
+            [PIPELINE_FIELDS.width]: 2,
+            [PIPELINE_FIELDS.height]: 2,
+            [PIPELINE_FIELDS.stages]: sized.stages.map((stage) => stage.component),
+          })
         },
         { timeout: FILE_MS, interval: 100 },
       )
+      expect(sized.stages.map((stage) => stage.typeLabel)).toEqual(['File'])
 
-      // Step 6: the empty asset.
-      const empty = (structured(7) as { pipeline: View }).pipeline
-      expect(empty.stages.map((stage) => stage.typeLabel)).toEqual(['Result'])
+      // Step 6: the empty asset has no stage.
+      const empty = structured(7) as View
+      expect(empty.stages).toEqual([])
       const magenta = await assetPicture(second, empty.active)
       expect(magenta).toMatchObject({ width: 32, height: 32 })
       expect([...magenta.data]).toEqual(Array.from({ length: 32 * 32 }, () => [255, 0, 255, 255]).flat())
 
-      // Step 7: three lines, and the pipeline of the asset of `addAsset`.
-      const listed = (structured(10) as { assets: Listed[] }).assets
-      expect(results[9]?.text.split('\n')).toHaveLength(3)
-      expect(listed).toHaveLength(3)
-      const third = added
-      expect(listed[2]).toMatchObject({ asset: third, stages: 2 })
+      // Step 7: the pipeline of the asset of `addAsset`, and three lines.
       const given = (structured(8) as { hash: string }).hash
-      const adopted = await settled(call, third)
+      const adopted = structured(10) as View
+      expect(adopted.stages.map((stage) => stage.typeLabel)).toEqual(['File'])
       expect(adopted.active).toBe(given)
+      const listed = (structured(11) as { assets: Listed[] }).assets
+      expect(results[10]?.text.split('\n')).toHaveLength(3)
+      expect(listed).toHaveLength(3)
+      expect(listed[2]).toMatchObject({ asset: third, stages: 1 })
+      // The storage writes the files after the hub holds the asset, and the build of step 9 reads the files.
+      await assetPicture(third, adopted.active)
+      await vi.waitFor(
+        () => {
+          const product = json(join(project.productModel, 'state.json')) as ProductFile
+          const fields = product.assets.find(({ id }) => id === third)?.components[0]?.fields
+          expect(fields).toMatchObject({ [BYTES]: adopted.active })
+        },
+        { timeout: FILE_MS, interval: 100 },
+      )
 
       // Step 8: the scripts of the project.
       expect(readdirSync(workbenchScripts)).not.toContain('File.ts')
-      expect(readdirSync(workbenchScripts)).not.toContain('Result.ts')
+      expect(readdirSync(workbenchScripts)).not.toContain('Pipeline.ts')
 
       // Step 9: the build holds the three active pictures, and no other picture of a pipeline. A build needs a view.
       writeFileSync(join(project.productViews, 'Blank.tsx'), 'const Blank = () => null\n\nexport default Blank\n')
@@ -371,6 +411,27 @@ describe('the start of the workbench with the image pipeline', () => {
       renameSync(`${file}.save`, file)
       await settled(again, third, taken(hashOf(running)))
       expect(hashOf(readFileSync(file))).toBe(hashOf(running))
+    },
+  )
+
+  it(
+    'step 12: a start of the checkout with the product of a new project changes no file of its workbench',
+    { timeout: CHECKOUT_TEST_MS },
+    async () => {
+      const project = await newGame('checkout-game')
+
+      // The model, the scripts, and the views are those of the checkout.
+      await open({ product: project.productModel }, [])
+      await stop()
+
+      const status = spawnSync('git', ['status', '--short', '--', join('..', 'workbench')], {
+        cwd: packageRoot,
+        encoding: 'utf8',
+        timeout: GIT_MS,
+        killSignal: 'SIGKILL',
+      })
+      expect(status.status, status.stderr).toBe(0)
+      expect(status.stdout).toBe('')
     },
   )
 })
