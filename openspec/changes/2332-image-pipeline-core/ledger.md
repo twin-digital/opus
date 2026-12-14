@@ -102,3 +102,5 @@ The scan found no conflict.
   - R29: an item with an unmet requirement shows `optionText` of its target; only `no-target` shows `Not found`.
   - R30: the row shows the first 8 items; the open button is `Show the first 8`.
   - R31: in the run mode, a different live value shows `Saved value: <n> items` with no `Keep live value`.
+- Task 9: complete (2a74f54b1, task review 0 Critical, 0 Important, 4 Minor, `.superpowers/T9-review2.txt`). The package test ran in 4 shards, all pass. A full run in one command does not fit 140 s.
+- For the gate: a full `workbench-app` test run leaves two untracked definition files in `workbench/model/definitions/` (Task 15 adds them).

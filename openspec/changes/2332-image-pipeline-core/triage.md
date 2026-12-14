@@ -50,3 +50,7 @@ T6-I4 | I | change bar undo picks the write of the reconciler | escalated | desi
 T6-M3 | M | refusal requirement still names the asset bytes | deferred | follow-up in the minor log
 T8-M1 | M | three documents still give ten field types | deferred | follow-up in the minor log
 T8-M2 | M | core README warning path text reads as contradiction | deferred | follow-up in the minor log
+T9-M1 | M | no panel test covers files or other models of scope | deferred | follow-up logged by the reviewer
+T9-M2 | M | README says each changed row shows Keep live value | deferred | follow-up logged by the reviewer
+T9-M3 | M | focus goes to the body when Show all goes away | deferred | follow-up logged, the specs give no rule
+T9-M4 | M | step 9.2 is ticked but axe did not run | deferred | follow-up logged, CI of PR 2347 runs axe
