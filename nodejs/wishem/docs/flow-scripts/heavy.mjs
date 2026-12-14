@@ -486,11 +486,11 @@ const isAlive = (pid) => {
     return error.code === 'EPERM'
   }
 }
+const isUnitLocked = () => spawnSync('flock', ['-n', '-E', String(BUSY), UNIT_LOCK, 'true']).status === BUSY
 /** True when this request is the first of the queue. Removes the tickets of ended processes. */
 const isFirst = () => {
   let unitBusy
-  const unitHeld = () =>
-    (unitBusy ??= spawnSync('flock', ['-n', '-E', String(BUSY), UNIT_LOCK, 'true']).status === BUSY)
+  const unitHeld = () => (unitBusy ??= isUnitLocked())
   for (const name of safeList(LOCK_DIR)
     .filter((item) => item.startsWith(queuePrefix))
     .sort()) {
@@ -521,9 +521,15 @@ for (;;) {
   await delay(POLL_MS)
 }
 log(light ? 'light-busy' : 'busy', Date.now() - start, 0, 75, slots.length)
-if (memoryHigh) console.error(`heavy: the anon memory is at or above ${anonStop} %. Run the same command again later.`)
+// check-change.mjs reads "wishem-unit.lock is held".
+if (UNIT && isUnitLocked())
+  console.error(
+    `heavy: waited ${Math.round((Date.now() - start) / 1000)} seconds in the queue. The lock wishem-unit.lock is held by a different unit-test part. Run the same command again.`,
+  )
+else if (memoryHigh)
+  console.error(`heavy: the anon memory is at or above ${anonStop} %. Run the same command again later.`)
 else
   console.error(
-    `heavy: waited ${Math.round((Date.now() - start) / 1000)} seconds in the queue. Each ${light ? 'light lane' : 'slot'} is busy${UNIT ? ', or a different unit-test part runs' : ''}. Run the same command again.`,
+    `heavy: waited ${Math.round((Date.now() - start) / 1000)} seconds in the queue. Each ${light ? 'light lane' : 'slot'} is busy. Run the same command again.`,
   )
 process.exit(75)

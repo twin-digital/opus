@@ -506,7 +506,8 @@ test('exit 75 is tried again until a slot is free', async () => {
 })
 
 test('exit 75 for 40 tries fails the part', async () => {
-  const world = makeWorld()
+  // The 43 calls stay in the start window of the unit-test part.
+  const world = makeWorld({ stepMs: 100 })
   world.script = Array.from({ length: 40 }, () => 75)
   const code = await main(['run', '--packages', '@t/d'], world.io)
   assert.equal(code, 1)
@@ -823,14 +824,99 @@ test('a unit-test part that the time limit cuts fails as one part, and is not sp
   cleanup(world)
 })
 
-test('a unit-test part starts only in the first 45 seconds of a run, so that it ends within 10 minutes', async () => {
-  const world = makeWorld({ stepMs: 16_000 })
+test('a unit-test part starts only in the first 30 seconds of a run, so that it ends within 10 minutes', async () => {
+  const world = makeWorld({ stepMs: 11_000 })
   assert.equal(await main(['run', '--packages', '@t/a,@t/d'], world.io), 3)
   assert.ok(!world.execCalls.some((call) => call.command.includes('test')))
   world.out.length = 0
   assert.equal(await main(['run', '--packages', '@t/a,@t/d'], world.io), 0, world.out.join('\n'))
   const last = world.execCalls.at(-1)
-  assert.equal(last.wait, 45_000)
+  assert.equal(last.wait, 30_000)
+  cleanup(world)
+})
+
+test('the start window of a unit-test part counts the time before the parts', async () => {
+  const world = makeWorld()
+  world.io.endOrphans = async () => {
+    world.now += 31_000
+    return false
+  }
+  assert.equal(await main(['run', '--packages', '@t/a,@t/d'], world.io), 3)
+  assert.ok(!world.execCalls.some((call) => call.command.includes('test')))
+  cleanup(world)
+})
+
+test('a unit-test part that waits for the unit lock says so', async () => {
+  const held = 'heavy: The lock wishem-unit.lock is held by a different unit-test part.\n'
+  const world = makeWorld({ stepMs: 8000 })
+  world.script = [0, 0, 0, { status: 75, output: held }]
+  assert.equal(await main(['run', '--packages', '@t/a,@t/d'], world.io), 3, world.out.join('\n'))
+  assert.equal(world.out.at(-1), 'WAIT unit lock wishem-unit.lock is held; run the same command again')
+  cleanup(world)
+})
+
+test('with deferred unit-test parts, run does the other parts and names the call for the rest', async () => {
+  for (const [flags, again, caller] of [
+    [['--lint-test'], 'run --lint-test', 'ship.mjs'],
+    [[], 'run', 'finish-change.mjs'],
+  ]) {
+    const world = makeWorld()
+    world.io.deferUnits = true
+    const args = ['run', '--packages', '@t/a,@t/d', ...flags]
+    assert.equal(await main(args, world.io), 3, world.out.join('\n'))
+    assert.ok(world.execCalls.length > 0)
+    assert.ok(!world.execCalls.some((call) => call.command.includes('test')))
+    assert.equal(
+      world.out.at(-1),
+      `run check-change.mjs ${again} in its own Bash call (timeout 600000 ms), then run ${caller} again`,
+    )
+    world.io.deferUnits = false
+    assert.equal(await main(args, world.io), 0, world.out.join('\n'))
+    world.execCalls.length = 0
+    world.io.deferUnits = true
+    assert.equal(await main(args, world.io), 0, world.out.join('\n'))
+    assert.equal(world.execCalls.length, 0)
+    cleanup(world)
+  }
+})
+
+test('with deferred unit-test parts, a failed part ends run with exit code 1', async () => {
+  const world = makeWorld({ script: [1] })
+  world.io.deferUnits = true
+  assert.equal(await main(['run', '--packages', '@t/a,@t/d'], world.io), 1, world.out.join('\n'))
+  cleanup(world)
+})
+
+test('a resume does not count the result of one repeat for a different repeat', async () => {
+  const scope = ['run', '--packages', '@t/a,@t/d', '--repeat', '2']
+  const bothFilters = ['--filter', '@t/a', '--filter', '@t/d'].join(' ')
+  for (const first of [0, { status: 1, output: FAILED_GROUP }]) {
+    const world = makeWorld()
+    // build, typecheck, lint, test, repeat 1, then repeat 2 is cut.
+    world.script = [0, 0, 0, 0, first, 124]
+    assert.equal(await main(scope, world.io), 1, world.out.join('\n'))
+    world.execCalls.length = 0
+    assert.equal(await main(scope, world.io), 0, world.out.join('\n'))
+    const last = world.execCalls.at(-1).command.join(' ')
+    assert.equal(world.execCalls.length, first === 0 ? 1 : 3)
+    assert.ok(last.includes(bothFilters), last)
+    cleanup(world)
+  }
+})
+
+test('verify refuses a test group part that holds workbench-app', async () => {
+  const { world, code } = await runUnits()
+  assert.equal(code, 0, world.out.join('\n'))
+  const { path, json } = lastReceipt(world)
+  const group = json.parts.find((part) => part.kind === 'test' && part.packages)
+  group.packages.push(ROOT_APP)
+  group.command = commandFor('test', group.packages)
+  group.packageTests[ROOT_APP] = { tests: 3, skipped: 0, failed: 0, result: 'passed' }
+  json.parts = json.parts.filter((part) => part.kind !== 'test' || part === group)
+  writeFileSync(path, JSON.stringify(json))
+  const result = verify(world, path, '--packages', `@t/a,@t/d,${ROOT_APP}`)
+  assert.equal(result.code, 1, result.text)
+  assert.match(result.text, /workbench-app: command of part test differs/)
   cleanup(world)
 })
 
@@ -1986,6 +2072,7 @@ const makeRealWorld = ({ holdTask = 'build', extraEnv = {}, moreScripts = {} } =
     join(dir, 'bin', 'pnpm'),
     `#!/usr/bin/env node
 const fs = require('node:fs')
+fs.appendFileSync(${JSON.stringify(join(dir, 'deferenv'))}, (process.env.WISHEM_UNIT_DEFER ?? '') + '\\n')
 if (process.argv.includes('test'))
   fs.appendFileSync(${JSON.stringify(join(dir, 'testenv'))}, [process.env.WISHEM_HEAVY_UNIT, process.env.VITEST_MAX_WORKERS].join() + '\\n')
 if (fs.existsSync(${JSON.stringify(hold)}) && process.argv.includes(${JSON.stringify(holdTask)})) {
@@ -2117,18 +2204,60 @@ test('a real run gives the unit-test part its workers, and records the peak memo
     extraEnv: { WISHEM_CGROUP_DIR: cgroup, VITEST_MAX_WORKERS: '2' },
     moreScripts: { test: 'x' },
   })
-  rmSync(world.hold)
-  const run = world.start()
-  assert.deepEqual(await run.ended, { code: 0, signal: null }, await run.done)
-  // The command of the part has no WISHEM_HEAVY_UNIT, and the workers of the part replace the value of the caller.
-  assert.equal(readFileSync(join(world.dir, 'testenv'), 'utf8'), ',4\n')
-  const row = readFileSync(join(world.dir, 'state', 'unit-parts.csv'), 'utf8')
-    .trimEnd()
-    .split('\n')[1]
-    .split(',')
-  assert.equal(row[6], '3000')
-  rmSync(cgroup, { recursive: true, force: true })
-  cleanup(world)
+  let run
+  let timer
+  try {
+    rmSync(world.hold)
+    run = world.start()
+    const late = new Promise((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('the run did not end in 60 s')), 60_000)
+    })
+    assert.deepEqual(await Promise.race([run.ended, late]), { code: 0, signal: null }, await run.done)
+    // The command of the part has no WISHEM_HEAVY_UNIT, and the workers of the part replace the value of the caller.
+    assert.equal(readFileSync(join(world.dir, 'testenv'), 'utf8'), ',4\n')
+    const row = readFileSync(join(world.dir, 'state', 'unit-parts.csv'), 'utf8')
+      .trimEnd()
+      .split('\n')[1]
+      .split(',')
+    assert.equal(row[6], '3000')
+  } finally {
+    clearTimeout(timer)
+    if (run && run.child.exitCode === null && run.child.signalCode === null) {
+      run.child.kill('SIGTERM')
+      // run sends SIGKILL to its part after 15 s.
+      const stuck = setTimeout(() => run.child.kill('SIGKILL'), 20_000)
+      await run.ended
+      clearTimeout(stuck)
+    }
+    rmSync(cgroup, { recursive: true, force: true })
+    cleanup(world)
+  }
+})
+
+test('a real run reads WISHEM_UNIT_DEFER and does not give it to its parts', async () => {
+  const world = makeRealWorld({ extraEnv: { WISHEM_UNIT_DEFER: '1' }, moreScripts: { test: 'x' } })
+  let run
+  let timer
+  try {
+    rmSync(world.hold)
+    run = world.start()
+    const late = new Promise((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('the run did not end in 60 s')), 60_000)
+    })
+    assert.deepEqual(await Promise.race([run.ended, late]), { code: 3, signal: null }, await run.done)
+    assert.match(await run.done, /in its own Bash call/)
+    assert.equal(existsSync(join(world.dir, 'testenv')), false)
+    assert.equal(readFileSync(join(world.dir, 'deferenv'), 'utf8').includes('1'), false)
+  } finally {
+    clearTimeout(timer)
+    if (run && run.child.exitCode === null && run.child.signalCode === null) {
+      run.child.kill('SIGTERM')
+      const stuck = setTimeout(() => run.child.kill('SIGKILL'), 20_000)
+      await run.ended
+      clearTimeout(stuck)
+    }
+    cleanup(world)
+  }
 })
 
 const PIXI = '@thrashplay/wishem-pixi-page'

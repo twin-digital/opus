@@ -100,7 +100,7 @@ if (wip) {
     spawnSync(process.execPath, [checkChange, ...args], {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
-      env: process.env,
+      env: { ...process.env, WISHEM_UNIT_DEFER: '1' },
     })
   const tests = hasReceipt(run) ? { status: 0 } : run('run', '--lint-test')
   if (tests.status !== 0) {

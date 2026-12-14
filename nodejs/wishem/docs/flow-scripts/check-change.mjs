@@ -6,15 +6,16 @@
 // Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages.
 // The tests run as unit-test parts, with no cache: one part for all packages but workbench-app (turbo --concurrency=4,
 // 4 vitest workers), then one part for workbench-app (8 workers). Each repeat has the same two parts. heavy.mjs gives such a
-// part 9 minutes, and runs one at a time on the machine. A unit-test part starts only in the first 45 seconds of a run, so
-// that the run ends within 10 minutes; else the run stops with exit code 3. --test-groups above 1 runs each package alone
+// part 9 minutes, and runs one at a time on the machine. A unit-test part starts only in the first 30 seconds of the process, so
+// that the call ends within 10 minutes; else the run stops with exit code 3. With WISHEM_UNIT_DEFER=1 (ship.mjs and
+// finish-change.mjs), run does only the other parts, and exits 3 when a unit-test part remains. --test-groups above 1 runs each package alone
 // in file groups, with the limits of each other part.
 // Each unit-test part adds a line to <state>/unit-parts.csv: its time, peak anon memory of the container, and failed tests.
 // Before each try of a UI part, the room check of ui-room.mjs can refuse: the run waits, and the try counts as no slot.
 // --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
 // --lint-test plans the scripts part, lint, and the tests only (ship.mjs uses it), with the build of the test config.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
-// 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
+// 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes or a unit-test part rule,
 // 128 plus the signal number after SIGHUP, SIGINT, or SIGTERM (run again).
 // `verify` accepts a receipt of an earlier commit when only `.changeset/*.md` files differ since that commit.
 // `verify` exits 0 for a valid receipt, 1 for each other case, 2 for a usage error, 3 when no part is needed.
@@ -54,8 +55,8 @@ const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
 // Same as heavy.mjs
 const QUEUE_WAIT_MS = 100_000
-// The 600 s of one call, less the 540 s of a unit-test part and the time to end it.
-const UNIT_START_MS = 45_000
+// From the process start: the 600 s of one call, less the 540 s of a unit-test part and the time to end it.
+const UNIT_START_MS = 30_000
 const WORKBENCH_APP = '@thrashplay/wishem-workbench-app'
 const UNIT_WORKERS = 4
 const APP_WORKERS = 8
@@ -820,7 +821,7 @@ const fail = (io, text, code) => {
   return code
 }
 
-const run = async (options, io) => {
+const run = async (options, io, processStart) => {
   const usage = usageError(io, options)
   if (usage !== undefined) return fail(io, usage, 2)
   const packages = discoverPackages(io.root)
@@ -865,7 +866,8 @@ const run = async (options, io) => {
   const path = join(io.receiptsDir, `${key}.json`)
   if (!acquireLock(io, `${path}.lock`)) return fail(io, `another run writes ${path}`, 2)
   try {
-    return await runParts({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection })
+    const context = { io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection, processStart }
+    return await runParts(context)
   } finally {
     unlinkSync(`${path}.lock`)
   }
@@ -970,7 +972,8 @@ const erroredPackages = (raw, names) => {
   return names.filter((name) => named.has(name))
 }
 
-const runParts = async ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection }) => {
+const runParts = async (context) => {
+  const { io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection, processStart } = context
   const { names } = found
   const started = io.now()
   const needed = requiredMajor(io.root)
@@ -988,6 +991,8 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
   const queue = queueOf(plan, parts, kept).filter(
     (item) => item.packages || !parts.some((part) => part.package === item.package && part.id === item.id),
   )
+  const deferred = io.deferUnits ? queue.filter((item) => item.unit) : []
+  for (const item of deferred) queue.splice(queue.indexOf(item), 1)
   const noScripts = names.filter((name) => !SCRIPT_KINDS.some((script) => script in packages.get(name).scripts))
   const logDir = join(io.receiptsDir, 'logs', key)
   const save = () => {
@@ -1021,7 +1026,7 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     Math.min(
       QUEUE_WAIT_MS,
       queue[0].unit ?
-        UNIT_START_MS - (io.now() - started)
+        UNIT_START_MS - (io.now() - processStart)
       : maxMinutes * 60_000 - (io.now() - started) - PART_BUDGET_MS,
     )
   while (queue.length > 0) {
@@ -1062,7 +1067,10 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     }
     if (result === undefined || (result.status === 75 && tries < MAX_TRIES)) {
       state.stopped = true
-      return finish(3)
+      const code = finish(3)
+      if (item.unit && result?.output.includes('wishem-unit.lock is held'))
+        io.out('WAIT unit lock wishem-unit.lock is held; run the same command again')
+      return code
     }
     // A resume plans a unit-test part again, so a cut one is not split.
     if (result.status === 124 && item.packages?.length > 1 && !item.unit) {
@@ -1186,7 +1194,15 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     save()
     if (!cleanAfter) return finish(2)
   }
-  return finish(parts.some((part) => !isPassed(part)) ? 1 : 0)
+  const failed = parts.some((part) => !isPassed(part))
+  if (failed || deferred.length === 0) return finish(failed ? 1 : 0)
+  queue.push(...deferred)
+  state.stopped = true
+  const code = finish(3)
+  const [again, caller] =
+    options.flags.has('--lint-test') ? ['run --lint-test', 'ship.mjs'] : ['run', 'finish-change.mjs']
+  io.out(`run check-change.mjs ${again} in its own Bash call (timeout 600000 ms), then run ${caller} again`)
+  return code
 }
 
 /** True when `commit` is an ancestor of `target` and only `.changeset/*.md` files differ between them. */
@@ -1413,12 +1429,13 @@ const verify = (options, io) => {
 
 /** Runs one command of the script. Returns the exit code, or for `run` a promise of it. */
 export const main = (argv, io) => {
+  const processStart = io.now?.()
   const [command, ...rest] = argv
   const options = parseOptions(rest)
   const stray = options.positional.slice(command === 'verify' ? 1 : 0)
   if ((command === 'run' || command === 'verify') && stray.length > 0)
     options.errors.push(`unexpected argument ${stray[0]}`)
-  if (command === 'run') return run(options, io)
+  if (command === 'run') return run(options, io, processStart)
   if (command === 'verify') return verify(options, io)
   io.out('usage: node check-change.mjs run [options] | verify <receipt> [options]')
   return 2
@@ -1573,6 +1590,9 @@ const isAlive = (pid) => {
 }
 
 if (isMain(import.meta.url)) {
+  // The parts that run do not get the variable.
+  const deferUnits = process.env.WISHEM_UNIT_DEFER === '1'
+  delete process.env.WISHEM_UNIT_DEFER
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' })
   const root = top.status === 0 ? top.stdout.trim() : process.cwd()
   const io = {
@@ -1583,6 +1603,7 @@ if (isMain(import.meta.url)) {
     endOrphans: () => endOrphans(root),
     removeBrowser,
     unitLog: join(STATE_DIR, 'unit-parts.csv'),
+    deferUnits,
     uiRoom: checkRoom,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     nodeVersion,

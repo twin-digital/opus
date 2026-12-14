@@ -43,7 +43,7 @@ const world = (checkExit, verifyExit = 1) => {
   fakeScript(finish, `#!${process.execPath}\nconsole.log('PASS fake')`)
   fakeScript(
     check,
-    `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(join(root, 'calls.log'))}, process.argv.slice(2).join(' ') + '\\n')\nconsole.log('CHECK fake')\nprocess.exit(process.argv[2] === \x27verify\x27 ? ${verifyExit} : ${checkExit})`,
+    `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(join(root, 'calls.log'))}, process.argv.slice(2).join(' ') + '\\n')\nif (process.argv[2] === \x27run\x27) appendFileSync(${JSON.stringify(join(root, 'defer.log'))}, process.env.WISHEM_UNIT_DEFER ?? \x27\x27)\nconsole.log('CHECK fake')\nprocess.exit(process.argv[2] === \x27verify\x27 ? ${verifyExit} : ${checkExit})`,
   )
   const ship = (...args) => {
     writeFileSync(join(work, 'a.txt'), `${Math.random()}\n`)
@@ -77,9 +77,10 @@ const world = (checkExit, verifyExit = 1) => {
   }
   const pushed = () => git(remote, 'branch', '--list', 'topic').stdout.trim() !== ''
   const calls = () => (existsSync(join(root, 'calls.log')) ? readFileSync(join(root, 'calls.log'), 'utf8') : '')
+  const deferred = () => readFileSync(join(root, 'defer.log'), 'utf8')
   const wipLog = () =>
     existsSync(join(state, 'ship-wip.log')) ? readFileSync(join(state, 'ship-wip.log'), 'utf8') : ''
-  return { ship, shipCommitted, pushed, calls, wipLog }
+  return { ship, shipCommitted, pushed, calls, deferred, wipLog }
 }
 
 test('a push runs lint and tests of the changed packages first', () => {
@@ -130,6 +131,13 @@ test('--no-push runs no check', () => {
   const result = w.ship('change', '--all', '--no-push')
   assert.equal(result.status, 0, result.text)
   assert.equal(w.calls(), '')
+})
+
+test('lint and tests run with the unit-test parts deferred', () => {
+  const { ship, deferred } = world(0)
+  const result = ship('change a', '--all')
+  assert.equal(result.status, 0, result.text)
+  assert.equal(deferred(), '1')
 })
 
 test('a valid receipt of the same HEAD with lint and tests skips the second run', () => {

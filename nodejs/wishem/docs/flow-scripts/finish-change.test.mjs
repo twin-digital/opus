@@ -419,6 +419,25 @@ test('check-change that ends with 3 gives exit code 7 and continues there', () =
   assert.equal(count(world, 'checkChange'), 2)
 })
 
+test('check-change that leaves the unit-test parts gives its step, not a plain repeat', () => {
+  const world = makeWorld()
+  const step = 'run check-change.mjs run in its own Bash call (timeout 600000 ms), then run finish-change.mjs again'
+  const result = run(world, [CHANGE], { checkChange: () => ({ status: 3, out: `stopped\n${step}` }) })
+  assert.equal(result.code, 7)
+  assert.ok(result.output.includes(step), result.output)
+  assert.doesNotMatch(result.output, /Run the same command again/)
+})
+
+test('check-change gets WISHEM_UNIT_DEFER from finish-change', () => {
+  const calls = []
+  const tools = defaultTools('/repo', (_command, args, options) => {
+    calls.push([args.at(-1), options.env.WISHEM_UNIT_DEFER])
+    return { status: 0, stdout: '', stderr: '' }
+  })
+  tools.checkChange()
+  assert.deepEqual(calls, [['run', '1']])
+})
+
 test('a failed check command stops with the last lines only', () => {
   const world = makeWorld()
   const out = Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n')
