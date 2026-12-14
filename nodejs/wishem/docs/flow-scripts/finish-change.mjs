@@ -32,7 +32,7 @@ const STEPS = [
 ]
 const HERE = import.meta.dirname
 const HEAVY = join(HERE, 'heavy.mjs')
-// The queue limit of one run. With one heavy run after the wait, it stays in a 600 second Bash call.
+// The queue deadline of one call, from its start. The wait and one heavy run (at most 150 s) stay in 600 s.
 const QUEUE_LIMIT_MS = 420_000
 
 class Stop extends Error {
