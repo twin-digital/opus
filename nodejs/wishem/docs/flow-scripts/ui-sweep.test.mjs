@@ -1,6 +1,7 @@
 // Usage: node --test ui-sweep.test.mjs
 // No test starts a process, reads the real state folder, or calls GitHub: `io` is a fake.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -473,4 +474,72 @@ test('testsOfPart reads a node --test "test at" line with the turbo prefix', () 
 
 test('testsOfPart gives the part id when the log is missing', () => {
   assert.deepEqual(testsOfPart({ id: 'ui-part', log: join(folder(), 'none.log') }), [{ file: 'ui-part', title: '' }])
+})
+
+/** A fake of the workflow run: `passed` are the successful runs of the workflow, newest first. */
+const ci = ({ passed = [], open = '', logs = {} } = {}) => {
+  const made = setup({ env: { GITHUB_SHA: SHA } })
+  const outputs = []
+  made.io.output = (line) => outputs.push(line)
+  made.io.gh = (args) => {
+    made.calls.push(`gh ${args.join(' ')}`)
+    if (args.some((arg) => arg.includes('ui-sweep.yaml/runs')))
+      return `${JSON.stringify(passed.filter((sha) => !args.includes(`head_sha=${SHA}`) || sha === SHA))}\n`
+    if (args.includes('--paginate')) return open
+    return args.includes('PATCH') ? '' : '2100\n'
+  }
+  const dir = join(made.dir, 'logs')
+  mkdirSync(dir)
+  for (const [name, text] of Object.entries(logs)) writeFileSync(join(dir, name), text)
+  return { ...made, outputs, logs: dir }
+}
+
+test('ci-check skips a commit that already passed the workflow', async () => {
+  const made = ci({ passed: [SHA] })
+  assert.equal(await main(['ci-check'], made.io), 0)
+  assert.deepEqual(made.outputs, ['skip=true'])
+})
+
+test('ci-check runs a commit that did not pass yet', async () => {
+  const made = ci({ passed: [GREEN] })
+  assert.equal(await main(['ci-check'], made.io), 0)
+  assert.deepEqual(made.outputs, ['skip=false'])
+})
+
+test('ci-report files the bug with the failed specs of each log and the range from the last green run', async () => {
+  const made = ci({
+    passed: [GREEN],
+    logs: { 'a.log': SPEC_LOG(['tests/a.spec.ts']), 'b.log': SPEC_LOG(['tests/b.spec.ts']) },
+  })
+  assert.equal(await main(['ci-report', '--logs', made.logs], made.io), 0)
+  const create = made.calls.find((call) => call.includes('title=UI sweep fails on main at abc1234'))
+  assert.match(create, /tests\/a\.spec\.ts/)
+  assert.match(create, /tests\/b\.spec\.ts/)
+  assert.match(create, /def5678\.\.abc1234/)
+  assert.match(create, /labels\[\]=app:wishem/)
+})
+
+test('ci-report uses the open bug of the commit and creates no second one', async () => {
+  const made = ci({ open: '2090\n' })
+  assert.equal(await main(['ci-report', '--logs', made.logs], made.io), 0)
+  assert.equal(made.calls.filter((call) => call.includes('title=')).length, 0)
+  assert.ok(made.lines.some((line) => line.includes('#2090')))
+})
+
+test('ci-report exits 1 when the bug is not filed, with no log folder too', async () => {
+  const made = ci()
+  made.io.gh = () => {
+    throw new Error('gh: 403')
+  }
+  assert.equal(await main(['ci-report', '--logs', join(made.dir, 'none')], made.io), 1)
+})
+
+test('the process of ui-sweep.mjs exits with the code of the command', { timeout: 30_000 }, () => {
+  const script = join(import.meta.dirname, 'ui-sweep.mjs')
+  const made = spawnSync(process.execPath, [script, 'ci-report'], {
+    env: { PATH: process.env.PATH, WISHEM_SWEEP_NO_GITHUB: '1' },
+    encoding: 'utf8',
+    timeout: 20_000,
+  })
+  assert.equal(made.status, 2, made.stderr)
 })

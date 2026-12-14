@@ -1,10 +1,22 @@
-// Usage: node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs   (run from the repository)
+// Usage: node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs
 // Fetches origin/main, extracts the flow scripts and agent files into <state>/flow-main-<UTC time>,
 // checks them with agents.mjs and the rule table, and switches the link <state>/flow-main to the new folder (one rename).
+// The repository is that of the current folder, else WISHEM_REPO_DIR, else the main checkout of the repository of
+// the last refresh that succeeded (<state>/flow-repo.txt).
+// After the switch it records the control change with control.mjs.
 // It does not run the copy check. On a fault it removes the new folder and leaves flow-main as it was.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
@@ -12,6 +24,7 @@ import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 const SCRIPTS = 'nodejs/wishem/docs/flow-scripts'
 const PATHS = [SCRIPTS, 'nodejs/wishem/docs/flow/agents']
 const KEEP_OLDER = 3
+const REPO_FILE = 'flow-repo.txt'
 const STAMP_NAME = /^flow-main-\d{8}T\d{15}Z$/
 
 const run = (cmd, args, cwd) =>
@@ -46,8 +59,44 @@ try {
 }`
 }
 
+const repositoryOf = (cwd, stateDir) => {
+  const top = (dir) => run('git', ['rev-parse', '--show-toplevel'], dir).trim()
+  try {
+    return top(cwd)
+  } catch {
+    // The current folder is in no repository.
+  }
+  if (process.env.WISHEM_REPO_DIR) return top(process.env.WISHEM_REPO_DIR)
+  let saved
+  try {
+    saved = readFileSync(join(stateDir, REPO_FILE), 'utf8').trim()
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  if (!saved) throw new Error('no repository: run it from the repository or set WISHEM_REPO_DIR')
+  return top(saved)
+}
+
+/** Records the control change. Returns the text to add to the output line: empty, or the fault. */
+const recordChange = (stateDir, what) => {
+  const control = join(import.meta.dirname, 'control.mjs')
+  try {
+    execFileSync(process.execPath, [control, 'commit', '--by', 'lead', what], {
+      env: { ...process.env, WISHEM_STATE_DIR: stateDir },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 120000,
+    })
+    return ''
+  } catch (error) {
+    return `; control change NOT written: ${firstLine(error)}`
+  }
+}
+
 /**
- * Refreshes `<stateDir>/flow-main` from `origin/main` of the repository of `cwd`.
+ * Refreshes `<stateDir>/flow-main` from `origin/main` of the repository of `cwd`, else of `WISHEM_REPO_DIR`, else the
+ * main checkout of the repository of the last refresh that succeeded (`<stateDir>/flow-repo.txt`). A refresh that
+ * succeeded writes that file and records the control change of `stateDir`.
  * Returns `{ output, code }`: one line, and 0 or 1.
  */
 export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = {}) => {
@@ -56,16 +105,19 @@ export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = 
   const tmpLink = join(stateDir, `${name}.tmp`)
   const tar = join(stateDir, `${name}.tar`)
   let previous
+  let commit
+  let repo
   try {
     previous = readlinkSync(join(stateDir, 'flow-main'))
   } catch {
     previous = undefined
   }
   try {
-    const repo = run('git', ['rev-parse', '--show-toplevel'], cwd).trim()
+    repo = repositoryOf(cwd, stateDir)
     mkdirSync(dir)
     run('git', ['fetch', '-q', 'origin', 'main'], repo)
-    run('git', ['archive', '-o', tar, 'origin/main', ...PATHS], repo)
+    commit = run('git', ['rev-parse', '--short=9', 'origin/main'], repo).trim()
+    run('git', ['archive', '-o', tar, commit, ...PATHS], repo)
     run('tar', ['-x', '-f', tar, '-C', dir], repo)
     run('node', [join(dir, SCRIPTS, 'agents.mjs')], repo)
     run('node', ['--input-type=module', '-e', rulesCheck(dir)], repo)
@@ -91,7 +143,15 @@ export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = 
     removed += 1
   }
   rmSync(tar, { force: true })
-  return { output: `refresh-flow-main: flow-main -> ${name} (removed ${removed})`, code: 0 }
+  let note = ''
+  try {
+    const main = dirname(run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], repo).trim())
+    writeFileSync(join(stateDir, REPO_FILE), `${main}\n`)
+  } catch (error) {
+    note = `; flow-repo.txt NOT written: ${firstLine(error)}`
+  }
+  const fault = recordChange(stateDir, `flow-main refreshed to origin/main ${commit} (${name})`)
+  return { output: `refresh-flow-main: flow-main -> ${name} (removed ${removed})${note}${fault}`, code: 0 }
 }
 
 if (isMain(import.meta.url)) {

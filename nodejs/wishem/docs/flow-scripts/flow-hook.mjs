@@ -15,7 +15,7 @@
 // The brief (the prompt, then each brief file that the prompt names) gives the counts in one line:
 //   Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> [--row "<row>"]
 // The line holds the options of dispatch-check.mjs. In a row, write `\"` for a `"`. The hook gives --role, --model, --owner-rule,
-// --issue-number, and, with --row, --issue. It refuses the dispatch with the reasons on `DISPATCH no`, with a brief that has no
+// --issue-number, --repo (the `cwd` of the input), and, with --row, --issue. It refuses the dispatch with the reasons on `DISPATCH no`, with a brief that has no
 // such line, and with a line that is not valid. On `DISPATCH yes` the check adds the sheet row and writes the hand-off file.
 // Each refusal adds one row to `hook-faults.csv` of the state folder, with the class `usage`, `correct`, `gate`, or `crash` (hook-faults.mjs).
 // A subagent that starts an agent gets no check. `gates.hookCheck` of `control/limits.json` turns the check off with the value `false`.
@@ -163,7 +163,16 @@ const fixerFault = (call, input, gates) => {
   return null
 }
 
-const HOOK_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue-number', '--issue']
+const HOOK_OPTIONS = [
+  '--agent',
+  '--role',
+  '--model',
+  '--owner-rule',
+  '--issue-number',
+  '--issue',
+  '--change-line',
+  '--repo',
+]
 
 /** Returns the words of a `Check:` line. A word in `"` can have spaces, and `\"` in it is a `"`. Throws on a `"` with no end. */
 const checkWords = (text) => {
@@ -235,6 +244,8 @@ const dispatchCheck = async (call, role, models, input = {}) => {
     call.model === undefined ? models[0] : String(call.model),
     ...(ownerRule === undefined || ownerRule === null ? [] : ['--owner-rule', ownerRule]),
     ...(issue === undefined ? [] : ['--issue-number', String(issue)]),
+    ...(/^[ \t]*Change:[ \t]*\S/m.test(brief) ? ['--change-line'] : []),
+    ...(typeof input.cwd === 'string' ? ['--repo', input.cwd] : []),
     ...(issue !== undefined && words.includes('--row') ? ['--issue', String(issue)] : []),
   ]
   const { argvFaults, dispatch } = await import('./dispatch-check.mjs')

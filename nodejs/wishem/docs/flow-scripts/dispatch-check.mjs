@@ -1,6 +1,6 @@
 // Usage: node dispatch-check.mjs [--agent <agent>] --role <role> --model <model> [--owner-rule <YYYY-MM-DD>]
 //   [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>]
-//   [--stability | --stability-running <n> --stability-ready <n>] [--issue <issue> --row "<row>"]
+//   [--stability | --stability-running <n> --stability-ready <n>] [--change-line] [--repo <path>] [--issue <issue> --row "<row>"]
 // The resource stop (the resource log and the free disk) does not apply to the roles of NO_HEAVY_ROLES.
 // Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1). Only on yes, --issue and --row
 // add the row, with the role and the model, to the lead sheet. A dispatch makes no board write (`board-sync.mjs` does).
@@ -21,6 +21,9 @@
 // sublead, implementer, fixer, plan-fix, finisher) in each mode, with --near-merge, and with --issue. The work roles refuse an
 // issue with that label. A work role with a model that is not opus refuses an issue with the label plan:milestone.
 // The review, gate, and ruling roles do not read the labels.
+// With --issue-number, the check reads the ref origin/main of the repository of --repo (default: the working directory), and does not
+// fetch. It prints the newest 5 commits that name #<n>, and the count of the others. A sublead, an implementer, and a fixer are refused when origin/main has `openspec/changes/<n>-*` and there is no
+// --change-line (the brief has a line `Change:`). A read that fails adds `(origin/main not readable)` and refuses nothing.
 // Each answer of GitHub (the labels of an issue, the state of main) is saved in `control/last-known/` of the state folder.
 // Each saved value has the time of the save. When GitHub gives no answer, the check uses the saved value and ends the line with
 // `(saved labels of #<n>, <age> old)` or `(saved state of main, <age> old)`. A saved value has no age limit.
@@ -50,6 +53,10 @@ export const CAPS = DEFAULT_LIMITS.caps
 const WORK_ROLES = new Set(['planner', 'sublead', 'implementer', 'fixer', 'plan-fix', 'finisher'])
 // The roles whose briefs permit no heavy command.
 const NO_HEAVY_ROLES = new Set(['ruling', 'ab-judge', 'scout-runner', 'scout'])
+// The roles that write the code of a change.
+const IMPLEMENTING_ROLES = new Set(['sublead', 'implementer', 'fixer'])
+const GIT_TIMEOUT_MS = 2000
+const MAX_COMMITS = 5
 const FABLE_LABEL = 'agent:fable'
 const FABLE_ROLE = 'fable-slot'
 const PLAN_LABEL = 'plan:milestone'
@@ -75,7 +82,26 @@ export const fileStore = (dir) => ({
 // The time limit of the label read. It is less than the time limit of the dispatch hook (10 s).
 const LABELS_TIMEOUT_MS = 5000
 
+/** Returns `{ plans, commits }` of origin/main of the repository at `repo` for an issue: the change folders, and one line for each commit that names `#<issue>`. */
+const readIssueOnMain = (issue, repo) => {
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', repo, ...args], {
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
+    })
+    if (result.status !== 0) throw new Error(`git ${args[0]} failed`)
+    return result.stdout.split('\n').filter((line) => line !== '')
+  }
+  const folders = git('ls-tree', '--full-tree', '-d', '--name-only', 'origin/main', 'openspec/changes/')
+  return {
+    plans: folders.filter((folder) => folder.startsWith(`openspec/changes/${issue}-`)),
+    commits: git('log', '--extended-regexp', `--grep=#${issue}([^0-9]|$)`, '--format=%h %s', 'origin/main'),
+  }
+}
+
 const defaults = () => ({
+  issueOnMain: readIssueOnMain,
   now: () => Date.now(),
   readLog: () => {
     const file = join(STATE_DIR, 'resources.csv')
@@ -125,7 +151,7 @@ const defaults = () => ({
     ),
 })
 
-const USAGE = `usage: node dispatch-check.mjs [--agent <agent>] --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --near-merge | --stability-running <n> --stability-ready <n>] [--fable-running <n>] [--issue-number <n>] [--issue <issue> --row "<row>"]
+const USAGE = `usage: node dispatch-check.mjs [--agent <agent>] --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --near-merge | --stability-running <n> --stability-ready <n>] [--fable-running <n>] [--change-line] [--repo <path>] [--issue-number <n>] [--issue <issue> --row "<row>"]
 roles: ${Object.keys(ROLE_MODELS).join(', ')}`
 
 const validLabels = (value) =>
@@ -210,7 +236,7 @@ const shadow = (deps, limits, lead) => {
 }
 
 const COUNT_OPTIONS = ['--milestone-slot', '--implementers', '--total', '--issue-number']
-const TEXT_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue', '--row']
+const TEXT_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue', '--row', '--repo']
 // The order of the texts: the order of the options of USAGE.
 const FAULT_ORDER = [
   '--agent',
@@ -227,6 +253,7 @@ const FAULT_ORDER = [
   '--issue-number',
   '--issue',
   '--row',
+  '--repo',
 ]
 
 /**
@@ -411,9 +438,29 @@ export const dispatch = (argv, overrides = {}) => {
       }),
     )
   }
+  let commits = ''
+  if (issueNumber !== undefined) {
+    try {
+      const onMain = deps.issueOnMain(issueNumber, option('--repo') ?? process.cwd())
+      const plans = onMain.plans.join(', ')
+      if (plans !== '' && IMPLEMENTING_ROLES.has(role) && !argv.includes('--change-line')) {
+        reasons.push(`origin/main has ${plans} and the brief has no line Change: add the line "Change: ${plans}"`)
+      }
+      if (onMain.commits.length > 0) {
+        const shown = onMain.commits.slice(0, MAX_COMMITS)
+        const more = onMain.commits.length - shown.length
+        if (more > 0) shown.push(`(+${more} more: git log --grep=#${issueNumber} origin/main)`)
+        commits = [`\ncommits of origin/main that name #${issueNumber}:`, ...shown].join('\n  ')
+      }
+    } catch {
+      marks.push('(origin/main not readable)')
+    }
+  }
   const found = milestone === undefined ? {} : { milestone }
   const mark = marks.map((text) => ` ${text}`).join('')
-  if (reasons.length > 0) return { output: `DISPATCH no: ${reasons.join('; ')}${mark}`, code: 1, ...found }
+  if (reasons.length > 0) {
+    return { output: `DISPATCH no: ${reasons.join('; ')}${mark}${commits}`, code: 1, ...found }
+  }
   // A hand-off file of an earlier dispatch of the same issue and role does not reach this dispatch.
   if (issueNumber !== undefined) {
     try {
@@ -435,7 +482,7 @@ export const dispatch = (argv, overrides = {}) => {
       deps.handOff({ issue: Number(issueNumber), role, next: text })
     } catch {}
   }
-  return { output: `DISPATCH yes${mark}`, code: 0, ...found }
+  return { output: `DISPATCH yes${mark}${commits}`, code: 0, ...found }
 }
 
 if (isMain(import.meta.url)) {

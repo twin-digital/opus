@@ -82,7 +82,7 @@ export const gateLines = () => {
     `dispatch (dispatch-check.mjs): caps ${pairs(caps, ['implementers', 'total', 'fableSlots', 'milestoneSlot'])}; stops ${pairs(stops, ['anonPct', 'memoryPsi', 'minFreeGb', 'maxLogAgeMinutes'])}; switch: none`,
     `heavy-slot (heavy.mjs): ${heavySlotCount()} slots (heavySlots of limits.json: ${ownerSlots ?? 'not set'}; file heavy-slots: ${fileSlots ?? 'none'}); switch: none`,
     `ui-runs (ui-room.mjs: check-change.mjs UI parts, ui-sweep.mjs start): uiRuns ${caps.uiRuns}; stops ${pairs(stops, ['dockerMemPct', 'maxLogAgeMinutes'])}; switch: none`,
-    'change-checks (check-change.mjs run, verify): the receipt is for the head commit; switch: none',
+    'change-checks (check-change.mjs run, verify): the receipt is for the head commit, or only changesets differ since its commit; switch: none',
     'review-gate (review-gate.mjs): tasks, changesets, receipt, test guide, clean worktree; switch: none',
     'triage (triage-check.mjs): one disposition for each finding ID; switch: none',
     'push (ship.mjs, finish-check.mjs): install, sync, README, format, no token; switch: none',

@@ -83,7 +83,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 - No opus agent writes implementation code.
 - Start no break-test while the standing rule of the owner says so.
 - Run no pre-commit hook and no pre-push hook.
-- Use the REST API (`gh api repos/...`) before GraphQL. Do not poll with `gh pr checks`.
+- Use `gh` or `gh api repos/...`. With `gh pr view` and `gh issue view`, use `--json <fields>`. Do not poll with these commands or `gh pr checks`.
 - Each new package is private. Do not publish to npm.
 - Do not close or rewrite an issue that this work did not create.
 - Run each lint, type check, test, and build command through `heavy.mjs`.
@@ -129,7 +129,7 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 - A review returns findings: `flow/briefs-and-reviews.md` > "Fix rounds"
 - A finding is not in the scope of the task: `autonomous-flow.md` > "The scope of a task"
 - You create a follow-up issue: `flow/briefs-and-reviews.md` > "Follow-up issues"
-- A sweep bug arrives, or the due item `ui-sweep` is due: `autonomous-flow.md` > "The UI sweep"
+- A sweep bug arrives, `due.mjs lines` prints `FIRST WORK`, or the due item `ui-sweep` is due: `autonomous-flow.md` > "The UI sweep"
 - You start a sublead: `flow/sublead.md` > "The split of the work"
 - A sublead ends: `flow/sublead.md` > "When the sublead ends"
 - `dispatch-check.mjs` answers `DISPATCH no`, or you start a Fable slot: `autonomous-flow.md` > "Limits on agents"
@@ -155,5 +155,5 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 
 ## Wake and crons
 
-- At each session start, create again one cron with CronCreate: a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, does each item (skip 'For the concierge only'), then runs `due.mjs done <id>` (for `board-sync`, add `--step2 <text>`: the result of step 2). The heartbeat ends with a dispatch into each free slot (`dispatch-check.mjs` first).
+- At each session start, create again one cron with CronCreate: a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, puts each `FIRST WORK` line before each milestone item (a fixer at once or in the next free slot), does each item (skip 'For the concierge only'), then runs `due.mjs done <id>` (for `board-sync`, add `--step2 <text>`: the result of step 2). The heartbeat ends with a dispatch into each free slot (`dispatch-check.mjs` first).
 - Do not end a turn unless a cron, a ScheduleWakeup, or a running background job will wake you.

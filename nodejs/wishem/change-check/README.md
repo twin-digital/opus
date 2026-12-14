@@ -24,8 +24,8 @@ wishem-change-trial status <run folder>
 - The sentence of a failed try comes from `sentences` of the request, then of the file. The keys are `damage`, the name of a failed rule, `play-tests`, and `default`.
 - A request has 3 tries. After the third failed try, the command saves the reference pieces over the pieces of the project, and shows the next request.
 - The pieces of the project are `<copy>/product/model/assets/*.png`. The play tests run as `<command> test <copy>`. The command is `wishem` unless `--wishem` gives another one.
-- The quiet state is a time of 3 seconds in which no file of the pictures changes, `<driver> state --project <copy>` shows `agent: idle`, and no row has the mark `[saving]`. The driver is `wishem-driver` unless `--driver` gives another one. When the state does not hold at the limit of 60 seconds, or the state cannot be read, `done` says why, ends with exit code 2, and counts no try.
-- A workbench task that a person starts by a click, that writes only at its end, and that shows no busy mark, is not seen by the quiet state.
+- The quiet state is a time of 3 seconds in which no file of the pictures changes, `<driver> state --project <copy>` shows `agent: idle` and no line `tasks: working`, and no row has the mark `[saving]`. The driver is `wishem-driver` unless `--driver` gives another one. When the state does not hold at the limit of 60 seconds, or the state cannot be read, `done` says why, ends with exit code 2, and counts no try.
+- The quiet state does not see a task whose status the page does not show. When such a task writes only at its end, `done` can count a try before the task ends.
 - Exit codes: 0 done, 1 refusal or error, 2 the workbench is not quiet, or the state of the driver cannot be read.
 - Each try adds one line to `<run folder>/tries.jsonl`: time, request, try, pass, damage, failures, the hash of each piece, and after a replacement the pieces that it wrote.
 - The state of the run is `<run folder>/trial-run.json`. A new start of the command keeps the open request and the count of tries.

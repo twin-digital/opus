@@ -1,5 +1,11 @@
 # @thrashplay/wishem-ui
 
+## 0.3.1
+
+### Patch Changes
+
+- 403d88b: `wishem-driver state` prints `tasks: working` or `tasks: idle`, and `wishem-change-trial done` counts no try while a task works.
+
 ## 0.3.0
 
 ### Minor Changes

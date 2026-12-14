@@ -53,6 +53,15 @@ describe('TaskStatus', () => {
     expect(marked).toEqual(['failed'])
   })
 
+  it('marks only the working state with the attribute that wishem-driver reads', () => {
+    const states = ['idle', 'working', 'failed', 'interrupted'] as const
+    const marked = states.filter((status) => {
+      view.draw(<TaskStatus task={task({ status })} />)
+      return view.container.querySelector('[data-task-working]') !== null
+    })
+    expect(marked).toEqual(['working'])
+  })
+
   it('shows an idle task with a neutral badge, no event, and no Stop', () => {
     view.draw(<TaskStatus task={task()} onStop={accept} />)
     expect(badge('Idle')?.classList.contains('text-fg-muted')).toBe(true)

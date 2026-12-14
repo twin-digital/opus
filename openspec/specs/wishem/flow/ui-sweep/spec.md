@@ -2,13 +2,63 @@
 
 ## Purpose
 
-A periodic run checks the full UI suite on `origin/main` every 2 hours. It records each run, and a failed run gets a bug and a fixer at once.
+The full UI suite of `origin/main` runs on a schedule: in a GitHub Actions workflow and, until that workflow passed one time, in a local run that the lead agent starts. A failed run gets a bug, and the bug is the first work.
 
 ## Requirements
 
-### Requirement: The lead agent starts a sweep every 2 hours
+### Requirement: A scheduled workflow runs the full UI suite of main
 
-The control folder SHALL hold the due item `ui-sweep` with `every: 2h`. Its body tells the lead agent to run `ui-sweep.mjs start` from `flow-main`, and then, after exit code 0, `due.mjs done ui-sweep`. `ui-sweep.mjs start` SHALL start the run as a detached process, when the room check gives room, and return in less than 10 seconds.
+The workflow `.github/workflows/ui-sweep.yaml` SHALL run the full `test:ui` of each package of `main` every 2 hours, and on `workflow_dispatch`. A dispatch on another branch SHALL run no test. The workflow SHALL restore no turbo cache. Only the job that files the bug SHALL have the permission to write issues.
+
+#### Scenario: The schedule
+
+- **WHEN** the time of the schedule comes and the head of `main` did not pass the workflow
+- **THEN** the UI parts run the full suite
+
+### Requirement: The workflow skips a commit that already passed
+
+`ui-sweep.mjs ci-check` SHALL write `skip=true` when a successful run of the workflow on `main` has the commit `GITHUB_SHA`, else `skip=false`. With `skip=true`, the workflow SHALL run no UI part.
+
+#### Scenario: A passed commit
+
+- **WHEN** the head of `main` already passed the workflow
+- **THEN** the run has no UI part and files no bug
+
+### Requirement: A failed run of the workflow files the bug
+
+When a job of the workflow fails or reaches its time limit, `ui-sweep.mjs ci-report` SHALL create the `Bug` issue `UI sweep fails on main at <short sha>` with the label `app:wishem`, or use the open issue with that title. The failing specs come from the logs of the failed parts. The commit range starts at the newest commit that passed the workflow. The token of the workflow cannot add the issue to the project 6. When the issue is not filed, the command SHALL end with exit code 1.
+
+#### Scenario: A failed part
+
+- **WHEN** a UI part of the workflow fails
+- **THEN** an open issue with the title of the commit names the failing specs
+
+### Requirement: The heartbeat shows each open sweep bug
+
+`due.mjs lines` without `--mark` SHALL print one line `FIRST WORK (R-052): #<n> <title>` for each open issue with the label `app:wishem` and a title that starts with `UI sweep fails on main at `. When the read fails, it SHALL print one line that starts with `unknown:`.
+
+#### Scenario: A bug of the workflow
+
+- **WHEN** an open sweep bug exists and the lead agent runs `due.mjs lines` at its heartbeat
+- **THEN** the output holds one `FIRST WORK` line with the number of the bug
+
+### Requirement: A failed full UI run is the first work
+
+A failure of the full UI run of `main` SHALL be the first work, before each milestone item (owner rule R-052). A fixer of the bug SHALL start at once, or in the next free slot, with one UI run in its brief.
+
+#### Scenario: A sweep bug and a free slot
+
+- **WHEN** the lead agent reads a `FIRST WORK` line or the `request` mail of a sweep bug, and no agent works on the bug
+- **THEN** its next dispatch is the fixer of that bug, before each other dispatch
+
+#### Scenario: No free slot
+
+- **WHEN** a sweep bug is open and no slot is free
+- **THEN** the fixer of the bug takes the next free slot
+
+### Requirement: The lead agent starts a local sweep every 2 hours
+
+Until the workflow passed one time on `main`, the control folder SHALL hold the due item `ui-sweep` with `every: 2h`. Its body tells the lead agent to run `ui-sweep.mjs start` from `flow-main`, and then, after exit code 0, `due.mjs done ui-sweep`. `ui-sweep.mjs start` SHALL start the run as a detached process, when the room check gives room, and return in less than 10 seconds.
 
 #### Scenario: A start with no active run
 
@@ -115,15 +165,6 @@ After the bug step of a `fail` run, the run SHALL send a mail from `sweep` to `l
 
 - **WHEN** a run fails and the creation of the issue fails
 - **THEN** the mail tells the lead agent to run `ui-sweep.mjs bug`
-
-### Requirement: The lead agent puts the bug first and starts a fixer
-
-The lead agent SHALL put a sweep bug first in the order of work. Its next dispatch SHALL be a fixer of the bug, with one UI run in its brief.
-
-#### Scenario: A sweep bug and a free slot
-
-- **WHEN** the lead agent reads the `request` mail of a sweep bug
-- **THEN** its next dispatch is the fixer of that bug, before each other dispatch
 
 ### Requirement: The sweep starts only with room
 
