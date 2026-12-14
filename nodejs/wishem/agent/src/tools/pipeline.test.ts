@@ -1907,6 +1907,20 @@ describe('runStage asks the designer before a run that costs money', () => {
       },
     ],
     [
+      'input: the bytes of the File stage',
+      (h, args) => ({
+        context: h.context,
+        args,
+        apply: async () => {
+          const file = stage(await view(h, args.asset), 'File').component
+          const value = await h.put('workbench', picture(4, 2, 9))
+          const set = await h.person.submit(storeInputs().setField({ component: file, field: FILE_FIELDS.file, value }))
+          expect(set.ok).toBe(true)
+          await h.settled(args.asset)
+        },
+      }),
+    ],
+    [
       'stage: its name, for a call with the component ID',
       (h, args, component) => ({
         context: h.context,
@@ -1937,6 +1951,50 @@ describe('runStage asks the designer before a run that costs money', () => {
       values(await within(again, WAIT))
       expect(inputsOf(h, 'agent/ask')).toHaveLength(2)
       expect(inputsOf(h, SEND_INPUT)).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  /**
+   * The context, which reads no file path of the asset until `publish`.
+   */
+  const noPath = (h: Harness, asset: Id) => {
+    let paths: string[] = []
+    const read = h.context.port.read.bind(h.context.port)
+    const port = { ...h.context.port, read: () => ({ ...read(), [PRODUCT_ASSET_FILES_ID]: { [asset]: paths } }) }
+    return { context: { ...h.context, port }, publish: () => void (paths = ['assets/ship.png']) }
+  }
+
+  it(
+    'runs the stage when the file path of the asset appears after the question',
+    async () => {
+      const h = await start()
+      const { asset, component, args } = await paid(h)
+      const { context, publish } = noPath(h, asset)
+      const call = runStage(context, args)
+      const seq = await waiting(h)
+      publish()
+      await answer(h, seq, 'allow')
+      values(await within(call, WAIT))
+      expect(inputsOf(h, 'agent/ask')).toHaveLength(1)
+      expect(inputsOf(h, SEND_INPUT).map(({ payload }) => payload)).toEqual([{ component, name: 'run' }])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'sends no input when a setting changes and the file path of the asset appears after the question',
+    async () => {
+      const h = await start()
+      const { asset, args } = await paid(h)
+      const { context, publish } = noPath(h, asset)
+      const call = runStage(context, args)
+      const seq = await waiting(h)
+      publish()
+      await promptChange(h, args)
+      await answer(h, seq, 'allow')
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: RUN_CHANGED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
     },
     TEST_TIMEOUT,
   )
