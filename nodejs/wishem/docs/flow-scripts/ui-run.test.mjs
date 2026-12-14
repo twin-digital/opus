@@ -1,6 +1,9 @@
 // Usage: node --test ui-run.test.mjs
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import { discoverPackages } from './check-change.mjs'
 import { main } from './ui-run.mjs'
@@ -89,6 +92,45 @@ test('run of a node --test package gives the exit code of a failed test step', (
   const made = world([])
   made.io.exec = (command) => (command.includes('build') ? 0 : 3)
   assert.equal(main(['run', '@thrashplay/wishem-bench', 'tests/frame-case.ui.test.ts'], made.io), 3)
+})
+
+test('run of a Playwright package gives the exit code of a failed test step', () => {
+  assert.equal(main(['run', PIXI, 'tests/reconnect.spec.ts'], world([], { status: 3 }).io), 3)
+})
+
+test('matrix fails when git diff fails, and writes no part', () => {
+  const made = world([])
+  made.io.git = (args) => ({ status: args[0] === 'diff' ? 128 : 0, stdout: 'm0\n' })
+  assert.equal(main(['matrix', '--base', 'abc'], made.io), 1)
+  assert.deepEqual(made.outputs, [])
+})
+
+test('run of a package with no test:ui gives exit code 2 and runs nothing', () => {
+  const made = world([])
+  assert.equal(main(['run', '@thrashplay/wishem-command', 'tests/a.ui.test.ts'], made.io), 2)
+  assert.deepEqual(made.calls, [])
+})
+
+/** Runs the script as a process, with a `pnpm` that is the shell text `body`. */
+const cli = (t, body) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ui-run-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  writeFileSync(join(dir, 'pnpm'), `#!/bin/sh\n${body}\n`)
+  chmodSync(join(dir, 'pnpm'), 0o755)
+  const script = join(import.meta.dirname, 'ui-run.mjs')
+  return spawnSync(process.execPath, [script, 'run', PIXI, 'tests/reconnect.spec.ts'], {
+    env: { PATH: `${dir}${delimiter}${process.env.PATH}` },
+    encoding: 'utf8',
+    timeout: 20_000,
+  }).status
+}
+
+test('the process exits with the code of a failed command', { timeout: 30_000 }, (t) => {
+  assert.equal(cli(t, 'exit 3'), 3)
+})
+
+test('the process exits with 1 when a signal stops a command', { timeout: 30_000 }, (t) => {
+  assert.equal(cli(t, 'kill -9 $$'), 1)
 })
 
 test('a usage error gives exit code 2', () => {

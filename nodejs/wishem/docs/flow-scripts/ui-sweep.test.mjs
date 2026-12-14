@@ -1,6 +1,7 @@
 // Usage: node --test ui-sweep.test.mjs
 // No test starts a process, reads the real state folder, or calls GitHub: `io` is a fake.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -531,4 +532,14 @@ test('ci-report exits 1 when the bug is not filed, with no log folder too', asyn
     throw new Error('gh: 403')
   }
   assert.equal(await main(['ci-report', '--logs', join(made.dir, 'none')], made.io), 1)
+})
+
+test('the process of ui-sweep.mjs exits with the code of the command', { timeout: 30_000 }, () => {
+  const script = join(import.meta.dirname, 'ui-sweep.mjs')
+  const made = spawnSync(process.execPath, [script, 'ci-report'], {
+    env: { PATH: process.env.PATH, WISHEM_SWEEP_NO_GITHUB: '1' },
+    encoding: 'utf8',
+    timeout: 20_000,
+  })
+  assert.equal(made.status, 2, made.stderr)
 })

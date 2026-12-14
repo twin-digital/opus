@@ -158,6 +158,24 @@ test('the scheduled workflow skips a passed commit and files a bug for a failed 
   assert.match(job('report', text), /ui-sweep\.mjs ci-report/)
 })
 
+/** The text of one named step of a job of the scheduled workflow. */
+const sweepStep = (id, name) => {
+  const text = job(id, SWEEP())
+  const start = text.indexOf(`- name: ${name}\n`)
+  assert.ok(start !== -1, `the step ${name} exists`)
+  return text.slice(start).split(/\n {6}- /)[0]
+}
+
+test('the test step of the full run keeps the exit code of the tests through tee', () => {
+  const step = sweepStep('ui-part', 'Test')
+  assert.match(step, /\| tee /)
+  assert.match(step, /\n {8}shell: bash\n/)
+})
+
+test('a failed log download does not stop the bug of the full run', () => {
+  assert.match(sweepStep('report', 'Download the logs of the failed parts'), /\n {8}continue-on-error: true\n/)
+})
+
 test('the report job of the scheduled workflow runs after a failed or cancelled part', () => {
   const condition = /^ {4}if: (.*)$/m.exec(job('report', SWEEP()))?.[1]
   assert.equal(
