@@ -195,6 +195,13 @@ describe('the toolkit section of the topic view-api', () => {
     const section = sectionOf((await topics()).find((topic) => topic.name === 'view-api')?.text ?? '')
     expect(section).toContain('A view of the target `product` has no toolkit')
   })
+
+  it('has a rule for the preview of an image', async () => {
+    const section = sectionOf((await topics()).find((topic) => topic.name === 'view-api')?.text ?? '')
+    expect(section).toContain(
+      "- Show the preview of an image with `Thumbnail` and `size='large'`. It does not smooth the pixels. An image with a width or a height of more than 126 pixels becomes smaller, and that preview does not show each pixel. Do not use `img` for this preview.",
+    )
+  })
 })
 
 describe('the tsx blocks of the guide that import the toolkit', () => {
