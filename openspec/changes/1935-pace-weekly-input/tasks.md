@@ -9,8 +9,8 @@ Read: design.md "Context", D1, D2, D5, "Interfaces", "Tests and fixtures"; spec 
 Files: `pace-check.mjs`, `pace-check.test.mjs`, `nodejs/wishem/docs/flow/limits.md` ("Hard caps and soft caps")
 Interfaces: produces `STEPS`, `windowBand(unitsPerHour, pace)`, `weekBand(status, pace)`, `stepOf(windowBand, weekBand)`, `nextCaps(earlier, hard, step)`, `lastSoftCaps(text)`.
 
-- [ ] 1.1 Write the tests of design.md "Tests and fixtures" for `stepOf`, `windowBand`, `weekBand`, `nextCaps`, and `lastSoftCaps`, and show the failing run. Add the pure functions to `pace-check.mjs` (D1, D2, D5); the file has no top-level side effect on import. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/pace-check.test.mjs`.
-- [ ] 1.2 In `limits.md` "Hard caps and soft caps", replace the window-only step with the two inputs, the two bands, the table of D1, the soft-cap limits of D5, and the values `pace.windowHours` and `pace.weekBandPoints` with their defaults. Keep the rest of the section. Verify that the table in the file has the same 12 steps as `STEPS`.
+- [x] 1.1 Write the tests of design.md "Tests and fixtures" for `stepOf`, `windowBand`, `weekBand`, `nextCaps`, and `lastSoftCaps`, and show the failing run. Add the pure functions to `pace-check.mjs` (D1, D2, D5); the file has no top-level side effect on import. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/pace-check.test.mjs`.
+- [x] 1.2 In `limits.md` "Hard caps and soft caps", replace the window-only step with the two inputs, the two bands, the table of D1, the soft-cap limits of D5, and the values `pace.windowHours` and `pace.weekBandPoints` with their defaults. Keep the rest of the section. Verify that the table in the file has the same 12 steps as `STEPS`.
 
 ## Task 2: The pace check command and its row
 
