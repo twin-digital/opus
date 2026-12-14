@@ -28,6 +28,7 @@ interface Args {
     readonly componentType: string
     readonly props?: Readonly<Record<string, string>>
     readonly secrets?: readonly string[]
+    readonly stage?: Readonly<Record<string, unknown>>
   }
 }
 

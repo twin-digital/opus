@@ -134,7 +134,7 @@ const textOf = (value: FieldValue | undefined): string => (typeof value === 'str
 
 /**
  * The type of a component, the values of its standard fields, and the problem of each field that the type does not
- * have, then of a type with no script.
+ * have, then of a stage whose type has no script.
  */
 const checkedOf = (state: PipelineState, component: Component) => {
   const type = state.stageTypes.find((candidate) => candidate.componentType === component.type)
@@ -151,7 +151,7 @@ const checkedOf = (state: PipelineState, component: Component) => {
     }
   }
   if (type === undefined) {
-    problems.push(`The stage type ${label} has no script.`)
+    problems.push(`The stage ${textOf(values.name)} has no stage type. Its script is gone.`)
   }
   return { type, definition, values, problems }
 }

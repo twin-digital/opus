@@ -28,6 +28,10 @@ export interface DefaultExportInput {
    * The names of the prop map.
    */
   propNames: ReadonlySet<string>
+  /**
+   * The sidecar has the key `stage`.
+   */
+  isStage: boolean
 }
 
 const isObjectLike = (type: ts.Type): boolean =>
@@ -178,11 +182,32 @@ const inferredResults = (checker: ts.TypeChecker, target: ts.Symbol): [string, t
   })
 }
 
+const isTaskType = (checker: ts.TypeChecker, type: ts.Type): boolean =>
+  checker.getPropertiesOfType(type).some((property) => property.name.startsWith('__@TASK_MARK@'))
+
+/**
+ * True when the handler `run` can be a task. The handler of an object literal counts, not its declared type.
+ */
+const hasTaskRun = (checker: ts.TypeChecker, found: NonNullable<ReturnType<typeof defaultExportOf>>): boolean => {
+  const { declaration, target, type } = found
+  const written = objectLiteral(valueOf(target))?.properties.find(
+    (property) => property.name !== undefined && nameOf(checker, property.name) === 'run',
+  )
+  const declared = checker.getPropertyOfType(type, 'run')
+  const run =
+    written ? checker.getTypeAtLocation(written)
+    : declared ? checker.getTypeOfSymbolAtLocation(declared, declaration)
+    : undefined
+  return (
+    run !== undefined && constituents(checker.getNonNullableType(run)).some((member) => isTaskType(checker, member))
+  )
+}
+
 /**
  * Checks the default export of the code of a script with the checker, and then with the probe.
  */
 export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem[] => {
-  const { program, name, codePath, probePath, propNames } = input
+  const { program, name, codePath, probePath, propNames, isStage } = input
   const checker = program.getTypeChecker()
   const file = program.getSourceFile(codePath)
   if (!file) {
@@ -223,6 +248,9 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
   }
   if (!isHandlerObject(checker, type)) {
     return [notObject]
+  }
+  if (isStage && !hasTaskRun(checker, found)) {
+    return [at(declaration, `${label}: the script of a stage type is made with stage()`)]
   }
 
   const problems: CodeProblem[] = []

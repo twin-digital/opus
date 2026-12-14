@@ -17,6 +17,7 @@ import {
   stopStage,
 } from './tools/pipeline.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
+import { addStageType } from './tools/stage-types.js'
 import {
   addComponent,
   addEntity,
@@ -71,6 +72,7 @@ import {
   readPipelineSchema,
   addImageAssetSchema,
   addStageSchema,
+  addStageTypeSchema,
   stageArgsSchema,
   moveStageSchema,
   setStageSchema,
@@ -232,9 +234,16 @@ const TOOLS = [
     run: addComponentType,
   }),
   defineTool({
+    name: 'addStageType',
+    description:
+      'Adds a stage type to the workbench: a component type with the standard fields of a stage of an image pipeline, then the settings. Gives the ID of the type, the field IDs by label, and sidecar: give it to writeScript as the argument sidecar, with the script of the stage type, made with stage(). A stage type costs money when its sidecar of writeScript also has secrets.',
+    schema: addStageTypeSchema,
+    run: addStageType,
+  }),
+  defineTool({
     name: 'removeComponentType',
     description:
-      'Removes a component type that no component has. Gives a warning for each script and view that names it.',
+      'Removes a component type that no component has. Gives a warning for each script and view that names it. Refuses a stage type that a pipeline uses, and names the files of the assets.',
     schema: removeComponentTypeSchema,
     run: removeComponentType,
     destructive: true,

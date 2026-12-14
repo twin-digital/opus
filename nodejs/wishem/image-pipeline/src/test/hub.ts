@@ -68,7 +68,7 @@ const stageDefinition = (id: Id, label: string, first: number): ComponentTypeDef
   })),
 })
 
-const workbenchDefinitions: readonly ComponentTypeDefinition[] = [
+export const workbenchDefinitions: readonly ComponentTypeDefinition[] = [
   ...builtInDefinitions,
   stageDefinition(FLIP_TYPE, 'Flip', 100),
   stageDefinition(GENERATE_TYPE, 'Generate', 200),
@@ -263,6 +263,7 @@ const fakeUpdate: ModelSubsystem<Update> = {
  * part does. With `isPerson`, it refuses a run of a stage with a secret as the money gate of the update subsystem does.
  */
 const createFakeTasks = (
+  types: readonly StageType[],
   refused: ReadonlySet<Id>,
   isPerson: ((source: string) => boolean) | undefined,
 ): ModelSubsystem<Tasks> => ({
@@ -278,7 +279,7 @@ const createFakeTasks = (
       if (component === undefined || refused.has(component.type)) {
         throw refuse(`The component ${id} has no script.`)
       }
-      const type = typeOf(component.type)
+      const type = types.find(({ componentType }) => componentType === component.type) as StageType
       if (type.cost && isPerson?.(input.source) === false) {
         throw refuse(`The script ${type.label} uses a secret. Only an action of a person starts its task.`)
       }
@@ -316,6 +317,10 @@ export interface TestHubOptions {
    */
   readonly isPerson?: (source: string) => boolean
   /**
+   * Stage types that replace those of the same component type.
+   */
+  readonly replaced?: readonly StageType[]
+  /**
    * False: the hub has no part with the asset files of the product.
    */
   readonly assetFiles?: boolean
@@ -325,7 +330,16 @@ export interface TestHubOptions {
  * A real hub with the stores `store` and `product`, the asset files of the product, and a fake task runner that answers
  * each `run` with a result. `attach` adds the reconciler with a fake `copyBytes`.
  */
-export const createTestHub = ({ ship, refused = [], isPerson, assetFiles = true }: TestHubOptions = {}) => {
+export const createTestHub = ({
+  ship,
+  refused = [],
+  isPerson,
+  replaced = [],
+  assetFiles = true,
+}: TestHubOptions = {}) => {
+  const ownTypes = stageTypes.map(
+    (type) => replaced.find(({ componentType }) => componentType === type.componentType) ?? type,
+  )
   const refusedTypes = new Set(refused)
   const models = ship === undefined ? emptyModels() : shipModels(ship)
   const hub = createHub({
@@ -336,7 +350,7 @@ export const createTestHub = ({ ship, refused = [], isPerson, assetFiles = true 
         [createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths: { [shipIds.asset]: ['assets/ship.png'] } })]
       : []),
       fakeUpdate,
-      createFakeTasks(refusedTypes, isPerson),
+      createFakeTasks(ownTypes, refusedTypes, isPerson),
     ] as ModelSubsystem[],
   })
 
@@ -344,7 +358,7 @@ export const createTestHub = ({ ship, refused = [], isPerson, assetFiles = true 
   const runnerInput = hub.attach({ id: 'runner', kind: 'input' })
   const runnerReader = hub.attach({ id: 'runner-reader', kind: 'output' })
 
-  let types = stageTypes
+  let types: readonly StageType[] = ownTypes
   const state = (): PipelineState => ({
     product: runnerReader.read().product as Model,
     workbench: runnerReader.read().store as Model,
@@ -360,7 +374,7 @@ export const createTestHub = ({ ship, refused = [], isPerson, assetFiles = true 
   /**
    * The code of the fake runner: the types at the start, or at the last `update/reload`.
    */
-  let loaded = stageTypes
+  let loaded: readonly StageType[] = ownTypes
   let loads = 1
 
   const send = (type: string, payload: unknown) => {
@@ -529,6 +543,12 @@ export const createTestHub = ({ ship, refused = [], isPerson, assetFiles = true 
     /**
      * Changes the code hash of a stage type for the reader, as a write of its script does. The runner keeps its code.
      */
+    /**
+     * The stage type is gone for the reader, as after the removal of its script.
+     */
+    forget: (componentType: Id) => {
+      types = types.filter((type) => type.componentType !== componentType)
+    },
     recode: (componentType: Id) => {
       types = types.map((type) => (type.componentType === componentType ? { ...type, code: 'fnv1a64-new' } : type))
     },

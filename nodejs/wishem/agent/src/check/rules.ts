@@ -70,7 +70,12 @@ const TYPE_PACKAGES = ['@thrashplay/wishem-scripts', '@thrashplay/wishem-rendere
 const SCRIPTS_PACKAGE = '@thrashplay/wishem-scripts'
 
 /**
- * True for a declaration with only named items that are type-only or the value `task`.
+ * The values that a script imports from the scripts package.
+ */
+const SCRIPT_VALUES = ['task', 'stage']
+
+/**
+ * True for a declaration with only named items that are type-only or a value of `SCRIPT_VALUES`.
  */
 const importsOnlyTask = (declaration: ts.ImportDeclaration | undefined): boolean => {
   const clause = declaration?.importClause
@@ -81,7 +86,7 @@ const importsOnlyTask = (declaration: ts.ImportDeclaration | undefined): boolean
     bindings !== undefined &&
     ts.isNamedImports(bindings) &&
     bindings.elements.length > 0 &&
-    bindings.elements.every((item) => item.isTypeOnly || (item.propertyName ?? item.name).text === 'task')
+    bindings.elements.every((item) => item.isTypeOnly || SCRIPT_VALUES.includes((item.propertyName ?? item.name).text))
   )
 }
 

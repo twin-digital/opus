@@ -441,10 +441,23 @@ describe('each stage type has the standard fields', () => {
   })
 
   it('skips a component whose type has no script', () => {
-    const view = read(bare(shipOf([flip(), listing(['c_flip'])])))
+    const view = read(bare(shipOf([flip({ name: 'Flip' }), listing(['c_flip'])])))
 
     expect(view.stages).toEqual([])
-    expect(view.problems).toEqual(['The stage type Flip has no script.'])
+    expect(view.problems).toEqual(['The stage Flip has no stage type. Its script is gone.'])
+  })
+
+  it('gives the problem of each stage of a type with no script, by its name', () => {
+    const state = shipOf([
+      flip({ name: 'Left' }),
+      { ...flip({ name: 'Right' }), id: 'c_flip2' },
+      listing(['c_flip', 'c_flip2']),
+    ])
+
+    expect(read(bare(state)).problems).toEqual([
+      'The stage Left has no stage type. Its script is gone.',
+      'The stage Right has no stage type. Its script is gone.',
+    ])
   })
 
   it('gives one problem for an item with a missing field and no script', () => {

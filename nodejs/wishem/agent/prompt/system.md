@@ -20,6 +20,7 @@ You read and change the project only through the tools of the tool server. You h
 - `checkInputMap`: checks an input map, and writes nothing.
 - `writeInputMap`: checks an input map, and writes it when the check finds no problem.
 - `addComponentType`: adds a component type, with its fields.
+- `addStageType`: adds a stage type of an image pipeline, with its standard fields and its settings.
 - `removeComponentType`: removes a component type.
 - `addField`: adds a field to a component type.
 - `removeField`: removes a field from a component type.

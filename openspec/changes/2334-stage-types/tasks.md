@@ -19,11 +19,11 @@ Files: `agent`: `src/tools/stage-types.ts`, `src/tools/stage-types.test.ts`, `sr
 
 Interfaces: consumes `STAGE_FIELDS` and `StageSidecar` of `2332`. Produces `addStageType` for Task 4.
 
-- [ ] 2.1 In `src/tools/stage-types.test.ts`, write the tests of each scenario of the two requirements of `addStageType`. Check the record: one `store/add-component-type` with the source of the wish, and no input for a refusal. Show the failing run. Then write the tool, its schema, and its definition in `src/mcp.ts`. Verify that each test passes.
-- [ ] 2.2 In `src/tools/write-code.test.ts`, write the tests of "writeScript accepts the key stage of the sidecar". Show the failing run. Then add the key to the schema of the sidecar argument and to the write. Verify that each test passes.
-- [ ] 2.3 Write the test of "removeComponentType keeps a stage type that a pipeline uses". Show the failing run. Then add the refusal. Verify that each test passes.
-- [ ] 2.4 In `image-pipeline`, write the tests of "A stage whose stage type is gone" for `readPipeline` and for the feed of the reconciler, and the test of "A stage type of a wish costs money by its secret" with the reconciler and a hub that has the money gate. Show the failing run. Then write the code. Verify that each test passes.
-- [ ] 2.5 Add the changeset (minor of `-agent`, minor of `-image-pipeline`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
+- [x] 2.1 In `src/tools/stage-types.test.ts`, write the tests of each scenario of the two requirements of `addStageType`. Check the record: one `store/add-component-type` with the source of the wish, and no input for a refusal. Show the failing run. Then write the tool, its schema, and its definition in `src/mcp.ts`. Verify that each test passes.
+- [x] 2.2 In `src/tools/write-code.test.ts`, write the tests of "writeScript accepts the key stage of the sidecar". Show the failing run. Then add the key to the schema of the sidecar argument and to the write. Verify that each test passes.
+- [x] 2.3 Write the test of "removeComponentType keeps a stage type that a pipeline uses". Show the failing run. Then add the refusal. Verify that each test passes.
+- [x] 2.4 In `image-pipeline`, write the tests of "A stage whose stage type is gone" for `readPipeline` and for the feed of the reconciler, and the test of "A stage type of a wish costs money by its secret" with the reconciler and a hub that has the money gate. Show the failing run. Then write the code. Verify that each test passes.
+- [x] 2.5 Add the changeset (minor of `-agent`, minor of `-image-pipeline`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
 
 ## Task 3: The tool deriveStageType
 

@@ -270,7 +270,7 @@ The sources of a file have this order: the arguments `code` and `sidecar`, then 
 
 A script in a project (`<root>/<side>/scripts` with `<root>/pnpm-workspace.yaml`) can import the packages of `<side>/package.json`. The check resolves a package of `dependencies` or `devDependencies` from `<side>/node_modules`, and reads only the files that TypeScript resolves there. A package of `devDependencies` gives types only. A package of the other side, and a name of a Node.js module, is a problem. When `node_modules/.pnpm/lock.yaml` changes, the next check of the process resolves the packages again.
 
-A script imports the types and the value `task` of `@thrashplay/wishem-scripts`. The value import has one form: `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+A script imports the types and the values `task` and `stage` of `@thrashplay/wishem-scripts`. A value import is an import with named items, for example `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
 
 The check of a script declares `console` and the web globals of a task: `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The declarations are in `AMBIENT_SCRIPT` of `src/check/host.ts`. No other global of Node.js or of a browser is declared, so `fetch`, `process`, `Buffer`, `setTimeout`, and `document` are unknown names.
 
@@ -396,6 +396,13 @@ The sidecar of a write always has a prop map:
 - With no argument `sidecar`, the tool uses the sidecar of the state, and adds the prop map of the check when it has none.
 - `secrets` (script only): `sidecar.secrets` of `checkScript` and `writeScript` is a list of secret names. A list gives the key `secrets` after `props`. `[]` removes the key. With no `secrets`, the key of the state stays. The check gives each problem of a name (a bad name, a name two times, 0 or more than 16 names) for the sidecar file, and a refused list writes nothing. `checkView` and `writeView` take no `secrets`.
 - A sidecar that is equal in value to the sidecar of the state keeps its text.
+- `stage` (script only): `sidecar.stage` of `checkScript` and `writeScript` is the key `stage` of a stage script. An argument with no `stage` keeps the key of the state.
+
+For a script sidecar with the key `stage`, the check also gives these problems:
+
+- `<name>.ts: the script of a stage type is made with stage()`, when the handler `run` of the default export is not a task.
+- `<name>.script.json: <problem of the key stage>`, for example `the entry "stage.run" is not an entry of "stage"`.
+- `<name>.script.json: the component type has no field "<field>" of the type <type>`, for each standard field of a stage that the component type does not have.
 
 A script sidecar also holds the keys `wish` and `wishCode`, after its other keys:
 
@@ -573,6 +580,18 @@ A field is `{ label, type, accept?, requires? }`. `type` is one of the ten field
 `setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, `set-asset-enabled` for an ID that starts with `a_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
 
 Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
+
+`removeComponentType` of the target `workbench` refuses a type that a stage of a pipeline has: `The stage type <label> is used by the pipelines of: <files of the assets>. Remove these stages first.`
+
+### The tool addStageType
+
+`addStageType` adds a stage type: one component type of the workbench with the standard fields of a stage and then the settings. It takes `label` (1 to 64 characters), the optional `cost` (the price of one run in US dollars) and `each`, and `settings` (at most 32 fields, each as in `addComponentType`). It takes no `target`. The result is `{ ok, seq, componentType, fields, sidecar }`. `fields` maps each label to its field ID. `sidecar` is `{ componentType, stage: { each?, cost? } }`, the argument `sidecar` of `writeScript`. A stage type costs money when its script has a secret.
+
+The tool refuses these arguments, and sends no input:
+
+- `settings.<n>.label: "<label>" is a standard field of a stage.`
+- `label: The name Result is the name of the result of the pipeline.`
+- `label: The workbench has a component type with the label <label>.`
 
 While the part `update` holds a fault, an accepted result also holds `fault`. The keys of `fault` are `script`, `event`, `entity`, `component`, `message`, and `seq`. `seq` is the input that caused the fault, so it can be earlier than the `seq` of the result. A fault with no entity or no component holds the empty string there. The rule applies to each tool that sends one input, for example `writeScript` and `writeView`.
 

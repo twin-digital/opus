@@ -69,6 +69,7 @@ describe('tools/list', () => {
         'checkInputMap',
         'writeInputMap',
         'addComponentType',
+        'addStageType',
         'removeComponentType',
         'addField',
         'removeField',

@@ -64,7 +64,7 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 | `The stage list names a pipeline.`                                 | The component is of the type `Pipeline`.                          |
 | `The stage <name> is a stage of the pipeline of <file> too.`       | A pipeline before this one, in the order of the entities, has it. |
 | `The stage type <label> has no field "<name>" of the type <type>.` | The type does not have a standard field.                          |
-| `The stage type <label> has no script.`                            | The type has no script.                                           |
+| `The stage <name> has no stage type. Its script is gone.`          | The type has each standard field and no script.                   |
 
 `<file>` is the first path of the asset of the earlier pipeline, or the asset ID when the asset has no path. A pipeline whose asset is gone has no stage of its own for this rule.
 
