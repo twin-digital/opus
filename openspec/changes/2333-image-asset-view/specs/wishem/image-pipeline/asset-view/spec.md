@@ -178,7 +178,7 @@ The panel SHALL show the button `Keep the output` after the run button for a sta
 
 ### Requirement: A view starts a run that costs money only from a click
 
-The page SHALL send an `update/send` input of `ViewTools.send` or of `ViewTools.submit` for a component whose script has a secret only during a user activation of the browser. For `ViewTools.submit`, the component SHALL be the component that the payload of the input names. Else the page SHALL send no input, and the view SHALL get the error `A run that costs money starts only from a click.`
+The page SHALL send an `update/send` input of `ViewTools.send` or of `ViewTools.submit` for a component whose script has a secret only while the page dispatches a trusted click inside the element of the view. For `ViewTools.submit`, the component SHALL be the component that the payload of the input names. Else the page SHALL send no input, and the view SHALL get the error `A run that costs money starts only from a click.`
 
 #### Scenario: A view that sends at each draw
 
@@ -194,6 +194,12 @@ The page SHALL send an `update/send` input of `ViewTools.send` or of `ViewTools.
 
 - **WHEN** the designer presses a button of that view that calls `wishem.send('run')`
 - **THEN** the hub records one `update/send` with the event `run`
+
+#### Scenario: A view that sends in an effect after the click that selects its stage
+
+- **WHEN** the designer clicks the row of a stage of a stage type with a secret, and the view of the stage calls `wishem.send('run')` in an effect when it mounts
+- **THEN** the page sends no input
+- **AND** the view gets the error `A run that costs money starts only from a click.`
 
 ### Requirement: The body of the panel
 

@@ -17,8 +17,8 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - For Task 4: the `File` view sends `name` with `store=workbench`. `paidSend` throws synchronously.
 - Not pushed: the GitHub credentials are stalled.
 
-## Stop
+## Rulings
 
-T1-I1 (design choice): `navigator.userActivation.isActive` is true for some seconds after any click. A view that sends in an effect after the click that shows it can start a run that costs money. The correction changes design D10, an owner decision. It needs a ruling before Task 4 connects `paidSend`. Tasks 2 and 3 do not use `paidSend`.
+- Ruling: T1-I1 is correct; the page reads the activation from a trusted click inside the body of the view while the click is dispatched (`viewClick`, Task 4) — D10 keeps the owner decision of Q4, only the mechanism changes — one page function to change if wrong.
 
 Next: Task 2.
