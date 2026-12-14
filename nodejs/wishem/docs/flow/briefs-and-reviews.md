@@ -152,6 +152,16 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
 - **The way back.** The file `control/hook-off` makes the hook do nothing (`control.mjs switch hook-off on`). The switch also turns off `flow-hook`.
 - **A crash permits the command.** When the hook cannot read its input or fails, it writes one line (`<ISO time> bash-hook: <message>`) to `control/hook-errors.log`, prints nothing, and permits the command. It always exits with code 0.
 
+### The hook dispatcher
+
+Each hook entry of the lead session runs `hook-dispatch.mjs` (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). A settings file thus does not name a hook script.
+
+- **The table.** `flow-scripts/hook-rules.json` holds one row for each hook of the lead. A row gives `id`, `event`, an optional `match`, `script`, and `timeout` (see [The scripts](scripts.md#the-scripts)). The dispatcher reads the table at each call. A new row has an effect at the next call of its event, after a refresh of `flow-main`.
+- **The selection.** It selects the rows of the event of the input whose `match` applies, in table order. The match is anchored: `Bash` does not match `BashOutput`. The selected rules run at the same time.
+- **The merge.** A rule that gives no output adds nothing. When one rule gives a result, the dispatcher passes its output and its exit code with no change. When a rule exits with code 2, the dispatcher exits with code 2, and standard error holds the reason of each rule that refuses. Else it makes one JSON object from the JSON results: the strongest `permissionDecision` wins (`deny`, then `ask`, then `allow`), and the contexts and the messages are joined. Text output joins the context only for `SessionStart` and `UserPromptSubmit`. Two or more text results with no JSON result are joined.
+- **The record of a fault.** A rule fault is a spawn error, a signal, a timeout, an exit code other than 0 and 2, or output that starts with `{` and is not JSON. Each fault adds one `crash` row of `hook-dispatch` to `hook-faults.csv` and one line `<ISO time> hook-dispatch: <id>: <message>` to `control/hook-errors.log`. The other rules apply.
+- **A bad table permits the call.** When the dispatcher cannot read its input or the table, it writes one line `<ISO time> hook-dispatch: <message>` to `control/hook-errors.log`, prints nothing, and exits with code 0. No rule runs, so no gate applies. `refresh-flow-main.mjs` refuses a copy with a bad table.
+
 ### The facts of the machine in a brief
 
 A rebuild of the devcontainer changes these facts. The control folder holds their values (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)). The dispatch hook adds them to each brief from the rules of the control folder, so a brief does not repeat them. While the hook does nothing (see [The dispatch hook](#the-dispatch-hook)), a brief gives them as they are here, with the value of each name.
