@@ -33,6 +33,23 @@ const folderOf = (url: string): string | undefined => {
 }
 
 /**
+ * `stripTypeScriptTypes` without its experimental warning, which the person who starts the workbench cannot use.
+ */
+const stripTypes = (text: string): string => {
+  const emit = Reflect.get(process, 'emitWarning') as (...args: unknown[]) => void
+  process.emitWarning = (...args: unknown[]) => {
+    if (!String(args[0]).startsWith('stripTypeScriptTypes ')) {
+      emit.apply(process, args)
+    }
+  }
+  try {
+    return stripTypeScriptTypes(text)
+  } finally {
+    process.emitWarning = emit
+  }
+}
+
+/**
  * A `.ts` file of a load under `node_modules`, with its types stripped. Node.js strips no type there.
  */
 const strippedLoad = (url: string) => {
@@ -41,7 +58,7 @@ const strippedLoad = (url: string) => {
     return undefined
   }
   const text = readFileSync(path, 'utf8')
-  return { text, loaded: { format: 'module' as const, source: stripTypeScriptTypes(text), shortCircuit: true } }
+  return { text, loaded: { format: 'module' as const, source: stripTypes(text), shortCircuit: true } }
 }
 
 /**
