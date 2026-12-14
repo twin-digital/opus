@@ -168,7 +168,7 @@ The designer of a trial run gets the change requests one at a time, from the req
 
 - **The requests file.** The lead puts it at `requests.json` in a folder above the run folder. `start` finds it there with no `--requests`.
 - **The brief and the dispatch values** do not name the requests file.
-- **The dispatch.** Use the role `fable-slot`, or give the designer brief in a line `- Brief: <path>`. The designer brief starts with `You are the designer of run`. Give the run folder in a line `- Run folder: <path>`.
+- **The dispatch.** Give the designer brief in the dispatch, or in a line `- Brief: <path>`. The designer brief starts with `You are the designer of run`. Give the run folder in a line `- Run folder: <path>`.
 - **The guard.** `designer-guard.mjs` is a `PreToolUse` hook on `Read`, `Grep`, and `Bash`. It refuses the designer a `requests*.json` file, and a folder that holds one. Each refusal adds one line to `designer-guard.log` of the run folder, and one row to `hook-faults.csv`. It does not check `Glob`, and it does not find a path that a command builds at run time.
 - **The dry run.** The designer of the dry run does one `Read` of the requests file, whose path the dry run dispatch gives. The report gives the refusal and the line of `designer-guard.log`. With no refusal, do not start the run.
 - **A void before the start** is a fault of the dispatch, not of the designer. Check that the brief and the dispatch values do not name the requests file, and that the dry run shows the refusal.

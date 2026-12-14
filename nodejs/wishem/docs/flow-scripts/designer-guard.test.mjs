@@ -29,9 +29,10 @@ const agent = (id, content) =>
     join(root, `projects/s1/subagents/agent-${id}.jsonl`),
     `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`,
   )
-agent('role', `Role: fable-slot\n- Run folder: ${run}\n`)
+agent('designer', `Role: fable-slot\nYou are the designer of run r1.\n- Run folder: ${run}\n`)
+agent('slot', `Role: fable-slot\nIssue: #2330\nRead and follow your brief.\n`)
 agent('brief', [{ type: 'text', text: `Read your brief.\n- Run folder: \`${run}\`\n- Brief: ${brief}\n` }])
-agent('bare', 'Role: fable-slot\nNo values.\n')
+agent('bare', 'You are the designer of a trial.\nNo values.\n')
 agent('impl', `Role: implementer\nRun folder: ${run}\n`)
 
 const input = (id, tool_name, tool_input, cwd = run) => ({
@@ -63,12 +64,12 @@ describe('a designer of a trial', () => {
   ]
   for (const [tool, args] of refused) {
     it(`is refused: ${tool} ${JSON.stringify(args).replaceAll(root, '')}`, () => {
-      assert.equal(decide(input('role', tool, args)), 'deny')
+      assert.equal(decide(input('designer', tool, args)), 'deny')
     })
   }
 
   it('is refused for a Grep with no path in the folder of the requests file', () => {
-    assert.equal(decide(input('role', 'Grep', { pattern: 'x' }, change)), 'deny')
+    assert.equal(decide(input('designer', 'Grep', { pattern: 'x' }, change)), 'deny')
   })
 
   const permitted = [
@@ -80,17 +81,17 @@ describe('a designer of a trial', () => {
   ]
   for (const [tool, args] of permitted) {
     it(`is permitted: ${tool} ${JSON.stringify(args).replaceAll(root, '')}`, () => {
-      assert.equal(decide(input('role', tool, args)), null)
+      assert.equal(decide(input('designer', tool, args)), null)
     })
   }
 
   it('is permitted a recursive glob word in a folder with no requests file', () => {
-    assert.equal(decide(input('role', 'Bash', { command: 'echo **' }, state)), null)
+    assert.equal(decide(input('designer', 'Bash', { command: 'echo **' }, state)), null)
   })
 
-  it('is known by the agent type in a hook input with no transcript path', () => {
+  it('is not known by the agent type in a hook input with no transcript path', () => {
     const value = { ...input('gone', 'Read', { file_path: requests }), transcript_path: undefined }
-    assert.equal(decide({ ...value, agent_type: 'fable-slot' }), 'deny')
+    assert.equal(decide({ ...value, agent_type: 'fable-slot' }), null)
     assert.equal(decide(value), null)
   })
 
@@ -119,14 +120,18 @@ describe('other callers', () => {
     assert.equal(decide(input('impl', 'Read', { file_path: requests })), null)
   })
 
+  it('permits a Fable slot with no designer brief a Grep of the folder that holds the requests file', () => {
+    assert.equal(decide(input('slot', 'Grep', { pattern: 'x', path: change })), null)
+  })
+
   it('permits the lead', () => {
-    assert.equal(decide({ ...input('role', 'Read', { file_path: requests }), agent_id: undefined }), null)
+    assert.equal(decide({ ...input('designer', 'Read', { file_path: requests }), agent_id: undefined }), null)
   })
 
   it('permits each call while control/hook-off exists', () => {
     const off = join(root, 'off')
     put(join(off, 'control/hook-off'), '')
-    assert.equal(hook(input('role', 'Read', { file_path: requests }), { state: off }), null)
+    assert.equal(hook(input('designer', 'Read', { file_path: requests }), { state: off }), null)
   })
 })
 
@@ -141,7 +146,7 @@ describe('the process', () => {
     })
 
   it('refuses through the dispatcher with the rule table', { timeout: 40_000 }, () => {
-    const result = call('hook-dispatch.mjs', input('role', 'Grep', { pattern: 'x', path: change }))
+    const result = call('hook-dispatch.mjs', input('designer', 'Grep', { pattern: 'x', path: change }))
     assert.equal(result.status, 0)
     assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, 'deny')
   })

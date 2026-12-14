@@ -15,7 +15,6 @@ import {
 import { basename, join, resolve } from 'node:path'
 import { appendFault } from './hook-faults.mjs'
 import { isMain } from './main-guard.mjs'
-import { briefRole } from './role.mjs'
 
 const REQUESTS_NAME = /^requests[\w.-]*\.json$/
 const REQUESTS_TEXT = /(^|[\s/'"`=<>(])requests[\w.-]*\.json/
@@ -50,7 +49,7 @@ const readText = (file) => {
 }
 
 const isDesigner = (input, text) => {
-  if (input.agent_type === 'fable-slot' || briefRole(text) === 'fable-slot' || DESIGNER_BRIEF.test(text)) return true
+  if (DESIGNER_BRIEF.test(text)) return true
   const brief = value(text, 'Brief')
   return brief !== undefined && DESIGNER_BRIEF.test(readText(brief))
 }
