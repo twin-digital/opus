@@ -380,3 +380,19 @@ test('does not merge when the branch of the pull request is not readable', async
   assert.equal(await mergeWhenGreen('7', deps), false)
   assert.equal(merges(state), 0)
 })
+
+test('merges when an open commit is only associated with a release pull request', async () => {
+  const pulls = answer([{ merge_commit_sha: RELEASE, head: { ref: 'changeset-release/main' } }])
+  const { state, deps } = fake({ mainHead: OTHER, broken: { pulls }, runs: [[{ head_sha: OTHER, status: 'queued' }]] })
+  assert.equal(await mergeWhenGreen('7', { ...deps, maxPolls: 2 }), true)
+  assert.equal(merges(state), 1)
+})
+
+test('a refused read of the run of main holds the poll with no wait for the reset', async () => {
+  const isRuns = (args) => args.some((arg) => arg.includes('ci.yaml/runs'))
+  const { state, sleeps, deps } = limited(isRuns)
+  assert.equal(await mergeWhenGreen('7', { ...deps, maxPolls: 1 }), false)
+  assert.equal(merges(state), 0)
+  assert.ok(!sleeps.includes(605_000))
+  assert.match(state.logs.at(-1), /the run of main is not clear/)
+})

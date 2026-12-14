@@ -7,7 +7,7 @@ Read this file before you merge the Version Packages pull request, and before yo
   - Merge it when a milestone is complete (step 4 of [When a milestone is complete](milestone-complete.md#when-a-milestone-is-complete)).
   - Merge it one time when the change `550-release-workflow` is merged, to test the release from CI and to give the first build. Then do the steps of its test guide that check the release `@thrashplay/wishem@<version>` and its files, and record the result on #550.
 - Merge it only with the argument `--release` (`merge-when-green.mjs <number> --release`, or `land.mjs <number> --no-issue --release`). Without the argument, the script does not merge and prints the packages of the release. Use the argument only when your task or a mail of the owner permits the release of each of these packages.
-- After the merge, `merge-when-green.mjs` and `land.mjs` hold each merge to `main` until the run of `main` for the release merge ends. Do not merge by hand in that time: a new run can cancel a run that waits, and then there is no release.
+- After the merge, `merge-when-green.mjs` and `land.mjs` hold each merge to `main` until the run of `main` for the release merge ends. The scripts do not hold a merge by hand or a Renovate automerge: each can make a new run that cancels a run that waits, and then there is no release. Do not merge by hand in that time. Merge the release pull request when no Renovate pull request with automerge has checks that are near the end. When a run was cancelled, follow [A cancelled run of a release merge](#a-cancelled-run-of-a-release-merge).
 
 ## A cancelled run of a release merge
 

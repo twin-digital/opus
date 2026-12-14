@@ -179,7 +179,7 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
         continue
       }
       const { hold, merge } = await inLock(async () => {
-        const reason = await releaseHold(gh)
+        const reason = await releaseHold(async (args) => deps.gh(args))
         if (reason !== undefined) return { hold: reason }
         return { merge: await gh(mergeArguments(REPO, pr, checks.headSha)) }
       })
