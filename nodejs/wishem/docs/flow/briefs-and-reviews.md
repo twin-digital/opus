@@ -174,6 +174,25 @@ The designer of a trial run gets the change requests one at a time, from the req
 - **The guard.** `designer-guard.mjs` is a `PreToolUse` hook on `Read`, `Grep`, and `Bash`. It refuses the designer a `requests*.json` file, and a folder that holds one. Each refusal adds one line to `designer-guard.log` of the run folder, and one row to `hook-faults.csv`. It does not check `Glob`, and it does not find a path that a command builds at run time.
 - **The dry run.** The designer of the dry run does one `Read` of the requests file, whose path the dry run dispatch gives. The report gives the refusal and the line of `designer-guard.log`. With no refusal, do not start the run.
 - **A void before the start** is a fault of the dispatch, not of the designer. Check that the brief and the dispatch values do not name the requests file, and that the dry run shows the refusal.
+- **The settings entry** is an owner step. The guard is the row `designer-guard` of `hook-rules.json`, and runs through [the hook dispatcher](#the-hook-dispatcher). The object `hooks` of `<state>/lead-settings.json` needs this entry of `PreToolUse`, with no `matcher`. A file that has the entry needs no change. A file with no such entry gets it from the owner or the concierge, and the lead session starts again.
+
+  ```json
+  {
+    "hooks": {
+      "PreToolUse": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+              "timeout": 30
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
 
 ### The facts of the machine in a brief
 

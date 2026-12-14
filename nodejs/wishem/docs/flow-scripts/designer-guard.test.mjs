@@ -157,3 +157,14 @@ describe('the process', () => {
     assert.match(readFileSync(join(state, 'control/hook-errors.log'), 'utf8'), / designer-guard: .*ENOENT/)
   })
 })
+
+describe('the flow text of the trial', () => {
+  const doc = (name) => readFileSync(join(import.meta.dirname, '../flow', name), 'utf8')
+  const json = (text) => JSON.parse(/```json\n([\s\S]*?)\n *```/.exec(text)[1])
+
+  it('gives the PreToolUse settings entry that runs the guard', () => {
+    const section = doc('briefs-and-reviews.md').split('### The designer of a trial\n')[1].split('\n### ')[0]
+    assert.match(section, /```json\n/)
+    assert.deepEqual(json(section).hooks, { PreToolUse: json(doc('starting-the-lead.md')).hooks.PreToolUse })
+  })
+})
