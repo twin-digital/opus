@@ -1476,12 +1476,17 @@ test('a copy of the command outside a repository reads the repository of --repo 
     cpSync(import.meta.dirname, copy, { recursive: true })
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
     env.WISHEM_STATE_DIR = state
+    // A fake gh: no call goes to GitHub.
+    mkdirSync(join(state, 'bin'))
+    writeFileSync(join(state, 'bin/gh'), `#!/bin/sh\necho '{"labels":[],"milestone":1}'\n`, { mode: 0o755 })
+    env.PATH = `${join(state, 'bin')}:${env.PATH}`
     assert.notEqual(spawnSync('git', ['-C', copy, 'rev-parse'], { env, timeout: 10_000 }).status, 0)
     for (const [cwd, extra] of [
       [copy, ['--repo', join(state, 'repo')]],
       [join(state, 'repo'), []],
     ]) {
-      const args = [join(copy, 'dispatch-check.mjs'), ...base, ...who, ...extra]
+      const role = ['--role', 'implementer', '--model', 'sonnet', '--stability', '--issue-number', '51']
+      const args = [join(copy, 'dispatch-check.mjs'), ...base, ...role, ...extra]
       const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 10_000, env })
       const [first, head, ...commits] = result.stdout.trim().split('\n')
       assert.equal(
