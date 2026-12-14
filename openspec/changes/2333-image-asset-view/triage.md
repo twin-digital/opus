@@ -23,3 +23,10 @@ T4-M1 | M | with no code part a paid send needs no click | deferred | follow-up 
 T4-M2 | M | a saved click dispatched again counts as a click | deferred | follow-up logged
 T4-M3 | M | a focus assertion passes without the focus code | deferred | follow-up logged
 T4-M4 | M | no test checks the uses count of the tab head | deferred | follow-up logged
+T5-I1 | I | a second Escape closes the dialog during Create | fixed | re-review passed
+T5-I2 | I | a size call names width for another problem | fixed | re-review passed
+T5-I3 | I | main specs still name Import images after the archive | escalated | the fix changes the delta specs
+T5-M1 | M | disabled controls lose the focus during Create | deferred | follow-up logged
+T5-M2 | M | no test fails when the new asset ID stays | deferred | follow-up logged
+T5-M3 | M | no test checks the invalid mark and first focus | deferred | follow-up logged
+T5-M4 | M | a refusal can be lost before the close event | deferred | follow-up logged

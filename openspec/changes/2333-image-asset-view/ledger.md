@@ -34,3 +34,10 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - For Task 4: `renderView` uses `guardViews`; `renderSetting` disables itself with no port; the image tab needs `relative [translate:0]`.
 - Task 4: complete (commits c6c1732d4..df86e6092, review clean after one fix round). Not run: the Playwright axe test (4.4), and the look at the dependency view in each theme (4.5, no SVG renderer). The five-runs rule does not apply (jsdom).
 - Ruling: after a close of the last image tab, the focus goes to `Packages` — the spec says "the tab at its place" — small change if wrong.
+- Task 5: steps 5.1 to 5.4 done (commits a5e0a5600..93b1f1834); T5-I1 and T5-I2 fixed and re-reviewed. Not run: the Playwright axe test and the changed Playwright specs.
+
+## Stop
+
+T5-I3 (specification): the delta specs do not modify the main requirements that name `Import images` (`design-system/component-catalog` lines 1191 and 1618, `workbench/product-panel` 914-915, `workbench/import` 257). The correction changes the delta specs. It needs a ruling.
+
+Next: the ruling of T5-I3, then Task 6.
