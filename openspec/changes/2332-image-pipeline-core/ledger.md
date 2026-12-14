@@ -123,3 +123,6 @@ The scan found no conflict.
 - Task 13: complete (391c946c8, task review 0 Critical, 0 Important, 5 Minor, `.superpowers/T13-review.txt`). No fix round.
 - For the lead: D1a and the spec `pipeline-model` do not say that a pipeline whose asset is gone claims no stage. The code and the review accept it.
 - For Task 14: `addStage` of `agent/src/tools/pipeline.ts` finds a type by label among all `stageTypes`; filter on `offered` (R2).
+- Task 14: built (cd8a552ed, report `.superpowers/sdd/tasks/task-14-report.md`), but not complete. No task review yet. Steps 14.1, 14.3, 14.4, 14.5, and the `keepOutput` part of 14.2 are done. `agent` typecheck, lint, and test pass.
+- STOP in Task 14 (design choice, lead rules), step 14.2: `runStage` must ask "with the question path of `addPackage`", but `agent/ask`, `PackageRequest`, the limit of 20 requests, and the card ("Add <name> to the <side>?") hold only a package request. The plan has no delta spec for `wish-list` or the wish box, and no file of them. Open: the payload of a run question, its limit, the card and the answered line, and then `workbench-app/scripts/call-tools.ts`.
+- State at the stop: `runStage` starts a paid run with no question, while the guide and the system prompt say that it asks. Task 15 is not started. The PR body does not give the final model yet.
