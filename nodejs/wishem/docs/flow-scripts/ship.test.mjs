@@ -19,7 +19,7 @@ const fakeScript = (path, body) => {
 }
 
 /** Makes a repository on a branch with a bare remote and fake scripts. `checkExit` is the exit code of the fake check-change. */
-const world = (checkExit, verifyExit = 1) => {
+const world = (checkExit, verifyExit = 1, lastLine = 'CHECK fake') => {
   const root = mkdtempSync(join(tmpdir(), 'ship-test-'))
   roots.push(root)
   const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 30_000 })
@@ -43,7 +43,7 @@ const world = (checkExit, verifyExit = 1) => {
   fakeScript(finish, `#!${process.execPath}\nconsole.log('PASS fake')`)
   fakeScript(
     check,
-    `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(join(root, 'calls.log'))}, process.argv.slice(2).join(' ') + '\\n')\nif (process.argv[2] === \x27run\x27) appendFileSync(${JSON.stringify(join(root, 'defer.log'))}, process.env.WISHEM_UNIT_DEFER ?? \x27\x27)\nconsole.log('CHECK fake')\nprocess.exit(process.argv[2] === \x27verify\x27 ? ${verifyExit} : ${checkExit})`,
+    `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(join(root, 'calls.log'))}, process.argv.slice(2).join(' ') + '\\n')\nif (process.argv[2] === \x27run\x27) appendFileSync(${JSON.stringify(join(root, 'defer.log'))}, process.env.WISHEM_UNIT_DEFER ?? \x27\x27)\nconsole.log(${JSON.stringify(lastLine)})\nprocess.exit(process.argv[2] === \x27verify\x27 ? ${verifyExit} : ${checkExit})`,
   )
   const ship = (...args) => {
     writeFileSync(join(work, 'a.txt'), `${Math.random()}\n`)
@@ -103,7 +103,19 @@ test('a check that stops with exit 3 stops the push and tells to run again', () 
   const w = world(3)
   const result = w.ship('change', '--all')
   assert.equal(result.status, 1)
-  assert.match(result.text, /run ship\.mjs again/)
+  assert.match(result.stderr, /ship: lint and tests stopped before the end: run ship\.mjs again$/m)
+  assert.equal(w.pushed(), false)
+})
+
+test('a check that leaves the unit-test parts stops the push and names that call first', () => {
+  const step = 'run check-change.mjs run --lint-test in its own Bash call (timeout 600000 ms), then run ship.mjs again'
+  const w = world(3, 1, step)
+  const result = w.ship('change', '--all')
+  assert.equal(result.status, 1)
+  assert.equal(
+    result.stderr.trimEnd().split('\n').at(-1),
+    'ship: unit-test parts remain: run check-change.mjs run --lint-test in its own Bash call (timeout 600000 ms); on exit 3 run it again, on exit 0 run ship.mjs again',
+  )
   assert.equal(w.pushed(), false)
 })
 

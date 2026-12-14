@@ -720,6 +720,7 @@ const report = (io, state) => {
   const head =
     state.signal ?
       `CHECK STOPPED by ${state.signal}: the part ${pending[0].id} was not run. ${pending.length} parts remain. Run the same command again to resume.`
+    : state.deferred ? `CHECK DEFERRED: ${pending.length} unit-test part(s) left for their own call`
     : stopped ? `CHECK STOPPED: ${pending.length} parts remain. Run the same command again to resume.`
     : failed.length > 0 ?
       `CHECK FAILED: ${failed.length} of ${total} parts failed${unknown.length > 0 ? `, ${unknown.length} not known` : ''}`
@@ -1031,6 +1032,7 @@ const runParts = async (context) => {
     )
   while (queue.length > 0) {
     const item = queue[0]
+    if (item.unit && queueWait() < 1000 && parts.some((part) => !isPassed(part))) return finish(1)
     if (queueWait() < 1000) {
       state.stopped = true
       return finish(3)
@@ -1066,6 +1068,7 @@ const runParts = async (context) => {
       return finish(128 + SIGNALS[signal])
     }
     if (result === undefined || (result.status === 75 && tries < MAX_TRIES)) {
+      if (item.unit && parts.some((part) => !isPassed(part))) return finish(1)
       state.stopped = true
       const code = finish(3)
       if (item.unit && result?.output.includes('wishem-unit.lock is held'))
@@ -1198,6 +1201,7 @@ const runParts = async (context) => {
   if (failed || deferred.length === 0) return finish(failed ? 1 : 0)
   queue.push(...deferred)
   state.stopped = true
+  state.deferred = true
   const code = finish(3)
   const [again, caller] =
     options.flags.has('--lint-test') ? ['run --lint-test', 'ship.mjs'] : ['run', 'finish-change.mjs']

@@ -855,6 +855,39 @@ test('a unit-test part that waits for the unit lock says so', async () => {
   cleanup(world)
 })
 
+test('a failed unit-test part ends run with exit code 1 when the start window stops the next one', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  const { exec } = world.io
+  world.io.exec = async (call) => {
+    if (!call.command.includes('test')) return exec(call)
+    world.now += 31_000
+    return { ...(await exec(call)), status: 1, output: FAILED_GROUP }
+  }
+  assert.equal(await main(['run', '--packages', `@t/a,@t/d,${ROOT_APP}`], world.io), 1, world.out.join('\n'))
+  const output = world.out.join('\n')
+  assert.match(world.out[0], /^CHECK FAILED/)
+  assert.ok(output.includes(`${ROOT_APP}: 0/1 parts passed, 1 not run`), output)
+  assert.doesNotMatch(output, /CHECK STOPPED|WAIT/)
+  cleanup(world)
+})
+
+test('a failed unit-test part ends run with exit code 1 when the unit lock stops the next one', async () => {
+  const held = 'heavy: The lock wishem-unit.lock is held by a different unit-test part.\n'
+  const world = makeWorld({ withWorkbench: true, stepMs: 2000 })
+  const { exec } = world.io
+  let units = 0
+  world.io.exec = async (call) => {
+    const result = await exec(call)
+    if (!call.command.includes('test')) return result
+    units += 1
+    return units === 1 ? { ...result, status: 1, output: FAILED_GROUP } : { ...result, status: 75, output: held }
+  }
+  assert.equal(await main(['run', '--packages', `@t/a,@t/d,${ROOT_APP}`], world.io), 1, world.out.join('\n'))
+  assert.ok(units > 1, world.out.join('\n'))
+  assert.doesNotMatch(world.out.join('\n'), /WAIT/)
+  cleanup(world)
+})
+
 test('with deferred unit-test parts, run does the other parts and names the call for the rest', async () => {
   for (const [flags, again, caller] of [
     [['--lint-test'], 'run --lint-test', 'ship.mjs'],
@@ -866,6 +899,8 @@ test('with deferred unit-test parts, run does the other parts and names the call
     assert.equal(await main(args, world.io), 3, world.out.join('\n'))
     assert.ok(world.execCalls.length > 0)
     assert.ok(!world.execCalls.some((call) => call.command.includes('test')))
+    assert.ok(world.out.includes('CHECK DEFERRED: 1 unit-test part(s) left for their own call'), world.out.join('\n'))
+    assert.doesNotMatch(world.out.join('\n'), /Run the same command again/)
     assert.equal(
       world.out.at(-1),
       `run check-change.mjs ${again} in its own Bash call (timeout 600000 ms), then run ${caller} again`,

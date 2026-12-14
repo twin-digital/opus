@@ -422,7 +422,13 @@ test('check-change that ends with 3 gives exit code 7 and continues there', () =
 test('check-change that leaves the unit-test parts gives its step, not a plain repeat', () => {
   const world = makeWorld()
   const step = 'run check-change.mjs run in its own Bash call (timeout 600000 ms), then run finish-change.mjs again'
-  const result = run(world, [CHANGE], { checkChange: () => ({ status: 3, out: `stopped\n${step}` }) })
+  const out = [
+    'CHECK DEFERRED: 1 unit-test part(s) left for their own call',
+    '@t/a: 3/4 parts passed, 1 not run',
+    '/state/receipts/abc.json',
+    step,
+  ].join('\n')
+  const result = run(world, [CHANGE], { checkChange: () => ({ status: 3, out }) })
   assert.equal(result.code, 7)
   assert.ok(result.output.includes(step), result.output)
   assert.doesNotMatch(result.output, /Run the same command again/)
