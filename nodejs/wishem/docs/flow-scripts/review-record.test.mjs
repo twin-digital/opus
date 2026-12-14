@@ -93,3 +93,26 @@ test('the command line prints the line, or the refusal on stderr', () => {
   assert.equal(bad.status, 2)
   assert.match(bad.stderr, /^usage: /)
 })
+
+test('--ruling refuses a newest entry with no Critical or Important finding', () => {
+  add('17', file('r5.txt', [`Head: ${HEAD}`, 'Finding M1: a', 'Findings: 1']))
+  const refused = add('17', '--ruling', file('rule3.txt', ['Ruling R1: reject M1.']))
+  assert.equal(refused.code, 2)
+  assert.match(refused.output, /no Critical or Important finding$/)
+})
+
+test('--ruling refuses when the report of the newest entry has another head now', () => {
+  const report = file('r6.txt', [`Head: ${HEAD}`, 'Finding I1: a', 'Findings: 1'])
+  add('18', report)
+  file('r6.txt', [`Head: ${'b'.repeat(40)}`, 'Finding I1: a', 'Findings: 1'])
+  const refused = add('18', '--ruling', file('rule4.txt', ['Ruling R1: reject I1.']))
+  assert.equal(refused.code, 2)
+  assert.match(refused.output, /is not the report of the newest entry$/)
+})
+
+test('--ruling does not read a task ID as the ID without the task number', () => {
+  add('19', file('r7.txt', [`Head: ${HEAD}`, 'Finding I1: a', 'Findings: 1']))
+  const refused = add('19', '--ruling', file('rule5.txt', ['Ruling R1: reject T3-I1.']))
+  assert.equal(refused.code, 2)
+  assert.match(refused.output, /no "Ruling" line names I1$/)
+})

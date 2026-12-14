@@ -120,7 +120,7 @@ const make = (over = {}) => {
     rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
     copyCheck: () => CURRENT,
     prInfo: () => ({ sha: REVIEWED, ref: 'feature', files: [] }),
-    compare: () => [],
+    compare: () => ({ files: [], behind: 0 }),
     readRecord: () => ({ head: REVIEWED, c: 0, i: 0 }),
     ...over,
   }
@@ -672,10 +672,10 @@ test('refuses when a change of code is pushed after the re-review', async () => 
   record('24', REVIEWED)
   const seen = []
   const made = reviewed({
-    ...pull(PUSHED),
+    ...pull(PUSHED, ['openspec/x.json', `${FLOW}/land.mjs`]),
     compare: (from, to) => {
       seen.push([from, to])
-      return ['openspec/x.json', `${FLOW}/land.mjs`]
+      return { files: ['openspec/x.json', `${FLOW}/land.mjs`], behind: 0 }
     },
   })
   await refusal('24', made, 'no review read 22222222 (last review 11111111)')
@@ -684,11 +684,31 @@ test('refuses when a change of code is pushed after the re-review', async () => 
 
 test('merges when only text files changed after the review', async () => {
   record('25', REVIEWED)
-  const made = reviewed({
-    ...pull(PUSHED),
-    compare: () => ['openspec/changes/x/tasks.json', '.changeset/a.md', 'nodejs/wishem/CLAUDE.md'],
-  })
+  const files = ['openspec/changes/x/tasks.json', '.changeset/config.json', 'nodejs/wishem/CLAUDE.md']
+  const made = reviewed({ ...pull(PUSHED, files), compare: () => ({ files, behind: 0 }) })
   assert.equal((await land(['25', '--issue', '12'], made.deps)).code, 0)
+})
+
+test('merges when a merge of main changed only files that the pull request does not change', async () => {
+  record('29', REVIEWED)
+  const made = reviewed({
+    ...pull(PUSHED, [`${FLOW}/land.mjs`]),
+    compare: () => ({ files: ['nodejs/wishem/hub/src/index.ts', `${FLOW}/scripts.mjs`], behind: 0 }),
+  })
+  assert.equal((await land(['29', '--no-issue'], made.deps)).code, 0)
+})
+
+test('refuses when a flow .md file of the pull request changed after the review', async () => {
+  record('30', REVIEWED)
+  const files = ['nodejs/wishem/docs/flow/x.md']
+  const made = reviewed({ ...pull(PUSHED, files), compare: () => ({ files, behind: 0 }) })
+  await refusal('30', made, 'no review read 22222222 (last review 11111111)')
+})
+
+test('refuses a head that is behind the reviewed head', async () => {
+  record('31', REVIEWED)
+  const made = reviewed({ ...pull(PUSHED), compare: () => ({ files: [], behind: 1 }) })
+  await refusal('31', made, 'no review read 22222222 (last review 11111111)')
 })
 
 test('refuses a pull request with no entry that changes a flow file or code of Wishem', async () => {

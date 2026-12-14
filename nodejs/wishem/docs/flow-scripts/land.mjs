@@ -14,8 +14,9 @@
 // it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
 // With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
 // Review record (review-record.mjs): before the merge, it reads the pull request and the newest entry of `reviews/<pr>.log`.
-// It refuses (`NOT merged`, exit 1) an entry with a Critical or Important finding, and an entry of a head after which a
-// file changed that is not in openspec/ or .changeset/ and not `.md`. With no entry, it refuses a pull request that
+// It refuses (`NOT merged`, exit 1) an entry with a Critical or Important finding, a head that is behind the reviewed
+// head, and a head after which a file of the pull request changed that is a flow file, or that is not in openspec/ or
+// .changeset/ and not `.md`. With no entry, it refuses a pull request that
 // changes a flow file or a non-`.md` file of nodejs/wishem/ outside docs/, except Version Packages. Each other pull
 // request with no entry merges, and the line has `; review: not needed`.
 // Work events (work-events.mjs): for each issue it writes `land-started` (after gate G3), `merged`, and `land-failed` (with the reason, for each exit code 1).
@@ -71,10 +72,11 @@ const defaults = () => ({
     return { sha, ref, files: names(readApi(['--paginate', `${path}/files?per_page=100`, '--jq', jq])) }
   },
   compare: (from, to) => {
-    const files = JSON.parse(readApi([`repos/twin-digital/opus/compare/${from}...${to}`, '--jq', '.files']))
+    const jq = '{files: .files, behind: .behind_by}'
+    const { files, behind } = JSON.parse(readApi([`repos/twin-digital/opus/compare/${from}...${to}`, '--jq', jq]))
     // GitHub cuts the list of files at this size.
     if (files.length >= COMPARE_LIMIT) throw new Error(`compare ${from}...${to} has too many files to read`)
-    return files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean))
+    return { files: files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)), behind }
   },
   gateOn: () => gateOn('G3'),
   milestone: (issue) =>
@@ -155,9 +157,12 @@ const reviewGate = (pr, deps) => {
   }
   const reviewed = entry.head.slice(0, 8)
   if (entry.c + entry.i > 0) return { refused: `review ${reviewed} has C=${entry.c} I=${entry.i}: fix and re-review` }
-  const unread =
-    sha !== entry.head && deps.compare(entry.head, sha).some((file) => !TEXT_ONLY.some((pattern) => pattern.test(file)))
-  if (unread) return { refused: `no review read ${sha.slice(0, 8)} (last review ${reviewed})` }
+  if (sha === entry.head) return { note: '' }
+  const since = deps.compare(entry.head, sha)
+  const unread = since.files.some(
+    (file) => files.includes(file) && (FLOW_FILE.test(file) || !TEXT_ONLY.some((pattern) => pattern.test(file))),
+  )
+  if (since.behind > 0 || unread) return { refused: `no review read ${sha.slice(0, 8)} (last review ${reviewed})` }
   return { note: '' }
 }
 
