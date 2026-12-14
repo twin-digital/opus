@@ -80,6 +80,7 @@ const REFUSED = [
   'node /x/sheet.mjs row 7 x',
   'node /x/sheet.mjs add x',
   'node /x/sheet.mjs drop 7',
+  'node /x/sheet.mjs no-start 45 why',
   'echo x > /w/state/lead.md',
   'echo x | tee lead.md',
   'sed -i s/a/b/ lead.md',

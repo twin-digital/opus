@@ -23,6 +23,42 @@ const run = (...args) => {
   }
 }
 
+test('no-start writes the lines of the milestones and replaces the earlier ones', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sheet-no-start-test-'))
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, `${sheet}\n## Open promises\n\n- M45: 09:00Z wait\n`)
+    const call = (...args) =>
+      spawnSync(process.execPath, [script, 'no-start', ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, WISHEM_LEAD_SHEET: file },
+        timeout: 10_000,
+      })
+    assert.equal(call('M45', 'first', '51', 'other').status, 0)
+    const second = call('45', 'second')
+    assert.equal(second.status, 0, second.stderr)
+    assert.match(second.stdout, /^- M45: \d\d:\d\dZ second\n$/)
+    const lines = readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('- M'))
+    assert.deepEqual(
+      lines.map((line) => line.replace(/ \d\d:\d\dZ/, '')),
+      ['- M45: wait', '- M51: other', '- M45: second'],
+    )
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /2026-01-01/)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+test('no-start refuses a call that is not valid and changes no sheet', () => {
+  for (const args of [[], ['45'], ['x', 'why'], ['45', ''], ['45', 'a\nb'], ['45', 'a', 'M45', 'b']]) {
+    const result = run('no-start', ...args)
+    assert.equal(result.status, 2, JSON.stringify(args))
+    assert.equal(result.text, sheet)
+    assert.match(result.stderr, /usage:/)
+  }
+})
+
 test('row does not match the header row', () => assert.equal(run('row', 'Agent id', 'x').status, 1))
 test('drop does not match the header row', () => assert.equal(run('drop', 'Status').status, 1))
 test('row changes a body row', () => assert.match(run('row', 'a1', 'a1 | done').text, /\| a1 \| done \|/))
