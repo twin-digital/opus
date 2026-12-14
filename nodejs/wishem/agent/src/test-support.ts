@@ -182,6 +182,28 @@ export interface Fixture {
 }
 
 /**
+ * The fault that `holdingUpdate` holds for the input `seq`.
+ */
+export const heldAt = (seq: number) => ({
+  script: 'Generator',
+  event: 'changed',
+  entity: 'e_1',
+  component: 'c_1',
+  message: 'The byte index "product-bytes" has no bytes with that hash',
+  seq,
+})
+
+/**
+ * A part `update` that holds the fault of the first `product/set-field` input. The held fault has a `reference` too.
+ */
+export const holdingUpdate = (): ModelSubsystem<{ fault: unknown }> => ({
+  id: 'update',
+  inputs: ['product/set-field'],
+  initial: { fault: null },
+  apply: (part, input) => (part.fault === null ? { fault: { ...heldAt(input.seq), reference: 'target' } } : part),
+})
+
+/**
  * A hub with a store, code parts, a tool server on port 0, and a guide folder of `mkdtemp`.
  */
 export const startFixture = async (

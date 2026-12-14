@@ -58,6 +58,7 @@
     "@thrashplay/wishem-three-renderers": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
     "pnpm": "11.25.0",

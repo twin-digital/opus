@@ -22,7 +22,7 @@ The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket
 | `--product-scripts` | none                                               | The folder of the scripts of the product.                                                                   |
 | `--product-views`   | none                                               | The folder of the React views of the product.                                                               |
 | `--product-tests`   | none                                               | The folder of the kept play-tests of the product. Needs `--product`.                                        |
-| `--project`         | none                                               | The project root. Needs `--product`. Adds the part `build`.                                                 |
+| `--project`         | none                                               | The project root. Needs `--product`. Adds the parts `build` and `export`.                                   |
 | `--port`            | `5173`                                             | The port of the page. `0`: the system selects.                                                              |
 | `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.                                                               |
 | `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files.                                                             |
@@ -150,6 +150,31 @@ The part `build` is `{ project, state }`. `project` is the name of the project f
 The build runner attaches to the hub after the construct manager. When the state is `running`, it calls `buildProductInChild` with `--product`, `--product-scripts`, and `--product-views`, `name` = the name of the project, `out` = `<root>/build/<name>`, and `replace: true`. It sets `done` with `build/<name>`, or `failed` with the lines of the `BuildError`. It removes the project root from each line. A part that is `running` at the start gets `failed` with `wishem: the workbench stopped during the build. Build again.` The stop of the script waits for a build that runs.
 
 The view `src/views/AppBar.tsx` reads the part and gives the app bar the name, the state, and `onBuild`. `onBuild` submits the input that starts the build. The tests are `scripts/build-runner.test.ts` and `src/start.project.test.ts`. The mode `--project-build` of `scripts/e2e-server.ts` starts the server of `tests/project-build.guide.spec.ts`, with the options `--build-root` and `--hold-build`.
+
+### The Windows export of a project
+
+With `--project`, the construct also keeps the part `export` of `@thrashplay/wishem-windows-export/part`, and the script runs the exports. With no `--project`, the joined state has no part `export`, and the page server has no download route.
+
+The export runner (`scripts/export-runner.ts`) attaches to the hub next to the build runner. When the state is `running`, it does these steps:
+
+1. It builds the product as the build runner does, into a new folder `wishem-export-*` of the temporary folder of the system.
+2. It exports that build to `<root>/build/<name>-windows.zip` with replace, and reports the steps `electron` and `zip`.
+3. It sets `done` with `build/<name>-windows.zip`, or `failed` with the lines of the failure. It removes the project root and the temporary folder from each line.
+4. It removes the temporary folder.
+
+An export does not write `build/<name>`, so a build and an export can run at the same time. A part that is `running` at the start gets `failed` with `wishem: the workbench stopped during the export. Export again.` The stop of the script waits for an export that runs.
+
+`GET /@wishem/export/download` of the page server (`scripts/export-routes.ts`) sends the file of the `done` state as an attachment, with `Content-Type: application/zip` and `Cache-Control: no-store`. `HEAD` sends the headers only.
+
+| Status | Condition                                                                          |
+| ------ | ---------------------------------------------------------------------------------- |
+| 405    | The method is not `GET` or `HEAD`.                                                 |
+| 403    | The `Host` header is not the host of the page.                                     |
+| 404    | The state is not `done`, or the file is not a regular file below the project root. |
+
+The view `src/views/AppBar.tsx` also reads the part `export`, and gives the app bar the state, `onExport`, and the address of the download. With a part, the menu `Project` has `Export to Windows`.
+
+The tests are `scripts/export-runner.test.ts`, `scripts/export-routes.test.ts`, and `src/start.project.test.ts`. `tests/project-export.guide.spec.ts` runs the export from the page on its own server `--project-build`, which uses a fake Electron release and a cache of its own.
 
 ### Product constructs
 

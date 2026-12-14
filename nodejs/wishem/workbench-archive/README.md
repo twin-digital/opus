@@ -39,13 +39,13 @@ The top folder of the archive is `wishem-workbench-<version>`. npm removes the f
 | `GUIDE.md`                | A copy of `nodejs/wishem/docs/designer-guide.md`                                                                    |
 | `node_modules/<package>/` | Each workspace package that the launcher uses at run time, with `agent` and its guide and system prompt             |
 
-Each package in `node_modules/` holds `package.json` (name, version, type, exports, bin, and engines only), `dist/` (when the package has an entry point), `src/` with no test file, and the files of a table in `src/archive/copy-rules.ts` (`guide/` and `prompt/` of `agent`, `stages/` of `image-pipeline`, `model/` and `scripts/` of `workbench`, `godot/` and `docker/` of `renderer-godot`, and `index.html`, `vite.config.ts`, and `vite.config.d/` of `workbench-app`). The folder has no `tsconfig*.json` file.
+Each package in `node_modules/` holds `package.json` (name, version, type, exports, bin, and engines only), `dist/` (when the package has an entry point), `src/` with no test file, and the files of a table in `src/archive/copy-rules.ts` (`guide/` and `prompt/` of `agent`, `stages/` of `image-pipeline`, `model/` and `scripts/` of `workbench`, `godot/` and `docker/` of `renderer-godot`, `shell/` of `windows-export`, and `index.html`, `vite.config.ts`, and `vite.config.d/` of `workbench-app`). The folder has no `tsconfig*.json` file.
 
 The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/start-script.ts`). Node.js does not run a TypeScript file in a `node_modules` folder.
 
 ## The launcher
 
-`bin/wishem.js` checks that Node.js has major version 26 or later, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints six usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
+`bin/wishem.js` checks that Node.js has major version 26 or later, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints seven usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
 
 | Subcommand  | What it does                                                                                                                                                                        |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -53,6 +53,7 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 | `workbench` | `prepareProject` makes the project a workspace and installs its packages. Then `runWorkbench` of `workbench-app` runs with the paths that `projectPaths` gives for the project.     |
 | `start`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                                   |
 | `build`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                                   |
+| `export`    | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                                   |
 
 ```
 $ wishem new my-game
@@ -81,7 +82,7 @@ The copy of a folder of the workbench holds no file of the code storage: no fold
 
 `newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty`, and a path that is a file (or below a file) gives `wishem: <path> is not a folder, or a part of its path is a file`. Both end with exit code 1. An empty folder is replaced. After a fault, `newProject` removes the staging folder and the parent folders that it made.
 
-`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productScripts` `<project>/product/scripts` (when the folder exists), `productViews` `<project>/product/views/react`, `productTests` `<project>/product/tests`, `scripts` `<project>/workbench/scripts` (when the folder exists), `viewTypes: false` (the sidecars of the product views still get their prop maps), `cacheDir` `<project>/.wishem/vite`, `sessions` `<project>/.wishem/sessions`, and `serveFolders` the folder of the installed workbench and the project. The command makes `product/tests/` when it does not exist. An unknown option or a bad port gives the error line, the six usage lines, and exit code 2. A project of an earlier version has no `workbench/scripts/`: the workbench starts with no script and prints no line of scripts. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
+`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productScripts` `<project>/product/scripts` (when the folder exists), `productViews` `<project>/product/views/react`, `productTests` `<project>/product/tests`, `scripts` `<project>/workbench/scripts` (when the folder exists), `viewTypes: false` (the sidecars of the product views still get their prop maps), `cacheDir` `<project>/.wishem/vite`, `sessions` `<project>/.wishem/sessions`, and `serveFolders` the folder of the installed workbench and the project. The command makes `product/tests/` when it does not exist. An unknown option or a bad port gives the error line, the seven usage lines, and exit code 2. A project of an earlier version has no `workbench/scripts/`: the workbench starts with no script and prints no line of scripts. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
 
 ## wishem test
 

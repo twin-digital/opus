@@ -83,3 +83,8 @@ The scan found no conflict.
 - Sublead 7: Task 7 is built, `58d4d5906` to `8d7f0ca27`, report `.superpowers/T7-report.md`. It has no task review. The owner holds PR 2347, which stays a draft.
 - Not done: the task review of Task 7 and its fixes, the task boxes 7.0 to 7.5, the PR body (it names tasks 1 to 6), the break-tests, the gate, the final review, the UI runs, and the merge.
 - For the lead: the test guide of `design.md` fails at steps 3 and 10 as written, because `runStage` refuses `Result` while the reconciler runs it. Also open: the two definition files that a checkout start writes into `workbench/model/definitions/`.
+
+## Rework (plan of PR 2359, Tasks 8 to 15)
+
+- Sublead 8 (brief `sublead-2332h.md`, sublead sonnet). "Before Task 8" done: merged `origin/main`, took the plan files of `main`, kept `ledger.md` and `triage.md`.
+- The old Task 7 has no task review. The reviews of the rework tasks cover its parts.

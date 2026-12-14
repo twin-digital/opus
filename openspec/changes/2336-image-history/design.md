@@ -2,7 +2,7 @@
 
 ## Context
 
-- A pipeline is an entity of the workbench model (`2332-image-pipeline-core`). Each stage keeps each picture of each run in `runs`, and the picture of an item is a byte file of the workbench model folder (`bytes/`). The storage removes a byte file that no value names. The hidden store `.wishem/blobs/` never removes a file.
+- A pipeline is a pipeline component with the ordered list `stages`, on an entity of the workbench model (`2332-image-pipeline-core`). The pipeline component gives the result, and holds the size, the color of the blank picture, and the pick. The pipeline has no result stage. Each stage keeps each picture of each run in `runs`, and the picture of an item is a byte file of the workbench model folder (`bytes/`). The storage removes a byte file that no value names. The hidden store `.wishem/blobs/` never removes a file.
 - The byte index is joined state. A start rebuilds it from the hashes of the model, so a hash that no value names has no entry after a restart: the bytes handler does not serve it, and the store refuses a value with it.
 - The record of the hub holds no time, and a rewind of the workbench rewinds the model.
 - The plan `2280-picture-versions` gave a local file with the earlier hashes of each `bytes` value of an asset. The owner cancelled it. Its decisions D1 (a local file), D2 (one entry for each content), D3 (the writer follows the applied inputs), D4 (the start fills in), and D5 (a read adds the byte index entries) are used here for the full state of a pipeline.
@@ -15,7 +15,7 @@
 - Actions 11, 12, and 17 of #2330: make a result its own asset, delete a result, collect the garbage, see the earlier states, and restore one.
 - A restore gives back the pipeline and the picture of the state, with no run and no cost.
 - The garbage collect never removes a picture that a restore of a listed state needs.
-- A plain image (a file stage and the result stage) has earlier pictures and a restore in the same way (the need of #2280).
+- A plain image (a pipeline with one file stage) has earlier pictures and a restore in the same way (the need of #2280).
 
 **Non-Goals:**
 
@@ -28,15 +28,15 @@
 
 `attachPipelineHistory` writes `.wishem/pipeline-history.json` of the workbench model folder. The file is local, as the hidden store is.
 
-- Alternative: a field of the result stage. Rejected: the model has no time, a rewind would rewind the history, and each state would go over the link to each page.
+- Alternative: a field of the pipeline component. Rejected: the model has no time, a rewind would rewind the history, and each state would go over the link to each page.
 - Alternative: a committed file. Rejected: a state names pictures whose byte files the storage removes when no value names them, so a clone would have states with no bytes.
 
 ### D2. What a state holds
 
-A state holds the ID of the pipeline entity, the active picture, the size of the asset (`width` and `height` of its image component), and each stage: the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`.
+A state holds the ID of the pipeline entity, the active picture, the pipeline component (its ID and each field but `input`, `runs`, `run`, `spent`, and `hold`), and each stage that its list names: the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`. So the state holds the list `stages` with its order, the size, the color of the blank picture, and the pick, as fields of the pipeline component.
 
 - `input` follows from the outputs. `runs` only grows, and a restore keeps the current value. `run` never goes back, so a label is never used two times. `spent` never goes back, so a total does not fall.
-- The key of a state is the mark of its content. The list of an asset holds each key one time, newest first, with the last time. At most 50 states for each asset. The write removes the oldest.
+- The key of a state is an FNV-1a hash of 64 bits of its content. The list of an asset holds each key one time, newest first, with the last time. At most 50 states for each asset. The write removes the oldest.
 
 ### D3. When the writer records a state
 
@@ -50,17 +50,17 @@ A restore calls `ensure` for each picture of the state (the outputs, the fixed r
 
 ### D5. A restore writes the pipeline of the state, under a hold
 
-A restore changes the product (the picture and the size) and the workbench (the stages). These are inputs of two stores, and the reconciler acts after each applied input. So the result stage gets the state field `hold` (`boolean`), and the reconciler applies no rule to a pipeline whose result stage has `hold`.
+A restore changes the product (the picture and its size) and the workbench (the pipeline component and the stages). These are inputs of two stores, and the reconciler acts after each applied input. So the pipeline component gets the state field `hold` (`boolean`), and the reconciler applies no rule to a pipeline whose pipeline component has `hold`.
 
 The action `restoreState` gives this plan:
 
 1. `ensure` for each hash of the state.
-2. `store/set-field`: `hold` of the result stage is `true`.
-3. One `product/write-fields` with the active picture and the size of the state.
-4. The inputs that make the list of the stages the list of the state: a removal of each component that the state does not have, an add of each component that the pipeline does not have (with its ID of the state, at its place), a move for a wrong order, and a flag input for a wrong flag. The entity and the result stage stay.
-5. One `store/write-fields` with each field of each stage of the state, and with `hold` cleared. A component that the plan added gets `runs` with the pictures of its output, with their notes. Each other component keeps `runs`, `run`, and `spent`.
+2. `store/set-field`: `hold` of the pipeline component is `true`.
+3. One `product/write-fields` with the active picture and the size of the state (`bytes`, `width`, and `height` of the image component, as a run of the pipeline component writes them).
+4. The inputs that make the stage components the components of the state: a removal of each stage component that the state does not have, an add of each component that the entity does not have (with its ID of the state), and a flag input for a wrong flag. The entity and the pipeline component stay. No input moves a component: the order is the value of `stages`.
+5. One `store/write-fields` with each field of the pipeline component of the state (with `stages`, the size, and the pick), each field of each stage of the state, and with `hold` cleared. A component that the plan added gets `runs` with the pictures of its output, with their notes. Each other component keeps `runs`, `run`, and `spent`.
 
-After input 5, each `made` is the mark of the restored settings and of the input that the reconciler feeds from the restored outputs, `sized` of the result stage is the restored size, and `pushed` is the active picture. So no stage is out of date, no stage runs, and no rule of the reconciler changes the picture.
+After input 5, each `made` is the source hash of the restored settings and of the input that the reconciler feeds from the restored outputs, and `pushed` is the active picture. So no stage is out of date, no stage runs, and no rule of the reconciler changes the picture. The one exception is a stage type whose code changed after the state: its code hash differs, so its stage is out of date after the restore, as the core design gives it (D4). The designer can keep its output with `Keep the output`.
 
 When an input of the plan is refused, `runPlan` sends one `store/set-field` that clears `hold`, and gives the problem. The reconciler then repairs the pipeline with its rules. Each other action on a pipeline with a hold clears the hold first, so a hold of a plan that did not end does not stay.
 
@@ -72,8 +72,8 @@ The owner confirmed the local history with 50 states on 2026-12-13.
 ### D6. The note picked
 
 - The action `selectOutput` gives the note `picked` to each picture that it puts into an output.
-- The reconciler gets the rule **R4**: the picture of `runs` of the stage before the result stage whose hash is the input that gives the result has the note `picked`.
-- Each picture of `runs` of the result stage was the active picture. The garbage collect keeps it with no note.
+- The reconciler gets the rule **R4**: the picture of `runs` of the last enabled stage whose hash is the input that gives the result has the note `picked`.
+- Each picture of `runs` of the pipeline component was the active picture. The garbage collect keeps it with no note.
 
 ### D7. The removal of pictures
 
@@ -83,7 +83,7 @@ The owner confirmed the local history with 50 states on 2026-12-13.
 
 `garbagePlan` gives the pictures of `runs` that nothing needs. A picture is needed when it is:
 
-1. in the `input` or the `output` of a stage, or in `runs` of the result stage;
+1. in the `input` or the `output` of a stage or of a pipeline component, or in `runs` of a pipeline component;
 2. picked;
 3. a reference of a stage of a pipeline of the project;
 4. a picture of a state of the history of its asset;
@@ -95,7 +95,7 @@ The owner confirmed the keep rule and the confirmation with the count on 2026-12
 
 ### D9. Promote
 
-`promotePicture` gives the plan of `newImageAsset` with the source `file` and the picture: it copies the bytes into the product byte storage, and adds an asset and its pipeline entity with a file stage and the result stage.
+`promotePicture` gives the plan of `newImageAsset` with the source `file` and the picture: it copies the bytes into the product byte storage, and adds an asset and its pipeline entity with one file stage.
 
 ### D10. The routes and the tools read the history through one interface
 
@@ -115,13 +115,16 @@ export interface StageSnapshot {
 }
 
 export interface PipelineSnapshot {
-  /** The mark of the content. */
+  /** A hash of the content. */
   readonly key: string
   /** ISO 8601, the last time that the asset had this state. */
   readonly at: string
   readonly active?: string
   readonly size: { readonly width?: number; readonly height?: number }
   readonly entity: Id
+  /** The pipeline component: its ID, and each field but `input`, `runs`, `run`, `spent`, and `hold`. */
+  readonly pipeline: { readonly component: Id; readonly fields: Readonly<Record<Id, FieldValue>> }
+  /** The stages that the list of the pipeline component names, in order. */
   readonly stages: readonly StageSnapshot[]
 }
 
@@ -197,7 +200,7 @@ erDiagram
   }
   PipelineState {
     string asset PK "the ID of the product asset"
-    string key PK "the mark of the content"
+    string key PK "a hash of the content"
     string at
     string active
   }
@@ -235,7 +238,7 @@ sequenceDiagram
   Page->>Route: POST /@wishem/pipeline-bytes?hash=…&ensure=1 (each hash of K3)
   Page->>Hub: store/set-field hold = true
   Page->>Hub: product/write-fields bytes and size of K3
-  Page->>Hub: the inputs of the list of the stages
+  Page->>Hub: the inputs of the stage components
   alt the hub refuses an input
     Page->>Hub: store/set-field hold cleared
     Page-->>Person: Not restored, with the problem
@@ -343,6 +346,7 @@ The look follows the image tab of `2333-image-asset-view`, which the owner selec
 - The history is for each computer. A clone has no earlier state, and its garbage collect can remove a picture that a state of a different computer names. The designer guide says so. Earlier states on a second computer are in the draft issue #2344 and not in this design.
 - A restore is several inputs. `Undo last change` of the page undoes them one at a time. An undo of a wish removes each of them.
 - The writer reads each image asset after each applied input. It skips an input that changes neither the store `store` nor the store `product`.
+- A restore gives back a state with no run only when the code of each stage type is the code of the time of the state. After a change of a stage type, a stage of that type that does not cost money runs again after the restore, and a stage that costs money shows out of date.
 - A state does not hold `runs`. A picture that a person removed with `force` is not in a restored stage, and a state that names it as an output gets it back only from the hidden store, through `ensure`.
 
 ## Rules of the tests
@@ -351,7 +355,7 @@ The look follows the image tab of `2333-image-asset-view`, which the owner selec
 - A test of the history uses a real temporary model folder and a real construct of `startConstruct`, or a real hub, with a fixed `now`, and waits on `idle()`.
 - A test of the garbage plan uses plain model objects. A test covers each of the five rules of D8 with one picture that only that rule keeps.
 - A test of a restore after a restart stops the construct (`stop()` resolved) and starts it again on the same folder.
-- A test of a restore changes each value that the restore gives back, before the restore: the `file` of the file stage, the size of the asset, the list of the stages, and the active picture. The test checks each of these values after the restore, so a restore that does nothing fails.
+- A test of a restore changes each value that the restore gives back, before the restore: the `file` of the file stage, the size of the pipeline, the list of the stages and its order, and the active picture. The test checks each of these values after the restore, so a restore that does nothing fails.
 - A test of a route uses a real HTTP server, in the form of `secret-routes.test.ts`.
 - A test of a tool checks the record: the type, the payload, and the source of each input.
 - Each new specimen is in the axe test of its file. Only CI compares screenshots.
@@ -366,9 +370,9 @@ Each result is the result after this change. Each step uses the root of the work
 2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-history.test.ts`. Result: the test passes. Its kept folder has `workbench/model/.wishem/pipeline-history.json` with three states of the asset `hero`, newest first.
 3. Make a new project, start the workbench, and import `hero.png`. Select `hero`, press `Edit image`, and select the item `Earlier states`. Result: the panel shows `No earlier states. Each change of this image adds one.`
 4. Copy `Gold Ring.png` over the asset file of `hero` (a hand edit). Result: the picture of the head is the ring, and the panel shows one row with the picture of `hero.png`.
-5. Add a stage of the stage type `Flip` of the fixture of this change, and set the size of the asset to 8 by 8. Result: after the runs, the panel shows three rows, and the first row has the text `Flip added`.
-6. Press `Restore` on the row of `hero.png`. Result: the picture is `hero.png`, the list `Stages` shows `File` and `Result`, the size of the asset is empty, and no stage ran.
-7. Stop the workbench and start it again. Open the tab of `hero`. Result: the rows show their thumbnails, and `Restore` on the newest row gives the flipped ring of 8 by 8 pixels and the three stages.
+5. Add a stage of the stage type `Flip` of the fixture of this change, and set the size to 8 by 8 in the panel of the row `Result`. Result: after the runs, the panel shows three rows, and the first row has the text `Flip added`.
+6. Press `Restore` on the row of `hero.png`. Result: the picture is `hero.png`, the list `Stages` shows `File` and `Result`, the size of the pipeline is empty, and no stage ran.
+7. Stop the workbench and start it again. Open the tab of `hero`. Result: the rows show their thumbnails, and `Restore` on the newest row gives the flipped ring of 8 by 8 pixels and the rows `File`, `Flip`, and `Result`.
 8. Open the menu of a picture of `Flip` that is not in the output and select `Make its own asset`. Result: the assets section has a new asset with that picture.
 9. Press `Collect garbage...`. Result: the dialog gives a count. Confirm. Result: the pictures of the count are gone, each row of `Earlier states` still restores, and `Undo last change` brings the pictures back.
 10. Remove `workbench/model/.wishem/blobs/<hash of hero.png>` while the workbench is stopped, start it, and open the tab of `hero`. Result: the row shows `Bytes missing` and a disabled `Restore`.

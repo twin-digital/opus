@@ -262,7 +262,9 @@ test('the app bar shows the project, and a build from the page gives the build o
     await expect(menuOf(page)).toBeVisible({ timeout: MENU_MS })
     await expect(buildItem(page)).toBeFocused({ timeout: MENU_MS })
     await page.keyboard.press('ArrowDown')
-    await expect(buildItem(page)).toBeFocused({ timeout: MENU_MS })
+    await expect(menuOf(page).getByRole('menuitem', { name: 'Export to Windows', exact: true })).toBeFocused({
+      timeout: MENU_MS,
+    })
     await page.keyboard.press('ArrowUp')
     await expect(buildItem(page)).toBeFocused({ timeout: MENU_MS })
     await page.keyboard.press('Escape')

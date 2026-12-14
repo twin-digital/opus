@@ -21,7 +21,7 @@ The pipeline history SHALL keep its record in the file `.wishem/pipeline-history
 
 ### Requirement: What a state holds
 
-A state SHALL hold the ID of the pipeline entity, the active picture, the size of the asset, and for each stage the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`. The key of a state SHALL be the mark of this content.
+A state SHALL hold the ID of the pipeline entity, the active picture, the pipeline component with each field but `input`, `runs`, `run`, `spent`, and `hold`, and for each stage of its list the component ID, the type, the flag, and each field but `input`, `runs`, `run`, and `spent`. The key of a state SHALL be a hash of this content.
 
 #### Scenario: A new picture in runs
 
@@ -30,7 +30,7 @@ A state SHALL hold the ID of the pipeline entity, the active picture, the size o
 
 #### Scenario: A new size
 
-- **WHEN** a person changes the size of the asset, and the result stage ran
+- **WHEN** a person changes the size of the pipeline, and the pipeline component ran
 - **THEN** the history gets a new state with the new size
 
 ### Requirement: The writer records a state when the pipeline is settled
@@ -86,12 +86,17 @@ The workbench process SHALL answer `GET /@wishem/pipeline-states?asset=<id>` wit
 
 ### Requirement: A restore gives back the pipeline and the picture of a state
 
-The action `restoreState` SHALL give a plan that calls `ensure` for each hash of the state, sets `hold` of the result stage, writes the picture and the size of the state into the asset, makes the list of the stages the list of the state, and writes each field of each stage with `hold` cleared in one last `store/write-fields` input. After the plan, no stage SHALL be out of date, and the picture of the asset SHALL be the active picture of the state.
+The action `restoreState` SHALL give a plan that calls `ensure` for each hash of the state, sets `hold` of the pipeline component, writes the picture and the size of the state into the asset, makes the stage components the components of the state, and writes each field of the pipeline component and of each stage, with `hold` cleared, in one last `store/write-fields` input. After the plan, no stage SHALL be out of date, and the picture of the asset SHALL be the active picture of the state.
 
 #### Scenario: A restore of a state with one stage less
 
-- **WHEN** the pipeline of `hero` has the stages `File` (file `H2`), `Flip`, and `Result`, and the size 8 by 8, and a caller restores a state with `File` (file `H1`) and `Result`, no size, and the active picture `H1`
-- **THEN** the pipeline has the two stages, `file` is `H1`, the asset has no size, the picture of `hero` is `H1`, and the record holds no `update/send` after the first input of the restore
+- **WHEN** the pipeline of `hero` has the stages `File` (file `H2`) and `Flip`, and the size 8 by 8, and a caller restores a state with the one stage `File` (file `H1`), no size, and the active picture `H1`
+- **THEN** the pipeline has the one stage, `file` is `H1`, the pipeline and the asset have no size, the picture of `hero` is `H1`, and the record holds no `update/send` after the first input of the restore
+
+#### Scenario: A restored order
+
+- **WHEN** the pipeline has the stages `Flip` and then `Snap`, and a caller restores a state with `Snap` and then `Flip`
+- **THEN** `stages` of the pipeline component names `Snap` and then `Flip`, and the plan moved no component of the entity
 
 #### Scenario: A restore of a state with one stage more
 
@@ -110,7 +115,7 @@ The action `restoreState` SHALL give a plan that calls `ensure` for each hash of
 
 ### Requirement: The reconciler applies no rule to a pipeline with a hold
 
-The result stage SHALL have the state field `hold` (`boolean`). The reconciler SHALL apply no rule to a pipeline whose result stage has `hold` `true`. Each action but `restoreState` SHALL clear a hold of its pipeline in its first input. `readPipeline` SHALL give the problem `A restore did not end.` for a pipeline with a hold.
+The type `Pipeline` SHALL have the state field `hold` (`boolean`). The reconciler SHALL apply no rule to a pipeline whose pipeline component has `hold` `true`. Each action but `restoreState` SHALL clear a hold of its pipeline in its first input. `readPipeline` SHALL give the problem `A restore did not end.` for a pipeline with a hold.
 
 #### Scenario: During a restore
 

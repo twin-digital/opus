@@ -27,6 +27,9 @@ import {
 } from '@thrashplay/wishem-agent'
 import { createBuildState } from '@thrashplay/wishem-product-build/part'
 import { attachBuildRunner, type BuildRunner, type BuildRunnerOptions } from './build-runner.ts'
+import { createExportState, EXPORT_ID, type ExportPart } from '@thrashplay/wishem-windows-export/part'
+import { exportPlugin } from './export-routes.ts'
+import { attachExportRunner, type ExportRunner } from './export-runner.ts'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -198,13 +201,13 @@ export interface WorkbenchOptions {
    */
   productTests?: string
   /**
-   * The project root. Needs `product`. The workbench keeps the part `build` and runs the build of the product.
-   * Default: no part `build`.
+   * The project root. Needs `product`. The workbench keeps the parts `build` and `export`, runs the build of the
+   * product, and runs the export of a Windows application. Default: no part `build` and no part `export`.
    */
   project?: { root: string }
   /**
-   * The build of the product, for the build runner. Needs `project`. Only a test sets it.
-   * Default: `buildProduct` of `@thrashplay/wishem-product-build`.
+   * The build of the product, for the build runner and the export runner. Needs `project`. Only a test sets it.
+   * Default: `buildProductInChild` of `@thrashplay/wishem-product-build`.
    */
   build?: BuildRunnerOptions['build']
   /**
@@ -1230,7 +1233,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       subsystems: [
         ...(product === undefined ? [] : [createConstructList()]),
         createWishList(),
-        ...(project === undefined ? [] : [createBuildState({ project: basename(project.root) })]),
+        ...(project === undefined ? [] : [createBuildState({ project: basename(project.root) }), createExportState()]),
         createChangeList(),
         ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
       ],
@@ -1345,30 +1348,40 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
 
   let runner: BuildRunner | undefined
+  let exportRunner: ExportRunner | undefined
+  // A runner waits for a build or an export that runs. It touches no construct.
+  const closeRunners = async () => {
+    try {
+      await runner?.close()
+    } finally {
+      await exportRunner?.close()
+    }
+  }
   try {
-    runner =
-      project === undefined || product === undefined ?
-        undefined
-      : attachBuildRunner({
-          hub: construct.hub,
-          root: project.root,
-          project: basename(project.root),
-          product,
-          productScripts,
-          productViews,
-          ...(options.build === undefined ? {} : { build: options.build }),
-        })
+    if (project !== undefined && product !== undefined) {
+      const runnerOptions = {
+        hub: construct.hub,
+        root: project.root,
+        project: basename(project.root),
+        product,
+        productScripts,
+        productViews,
+        ...(options.build === undefined ? {} : { build: options.build }),
+      }
+      runner = attachBuildRunner(runnerOptions)
+      exportRunner = attachExportRunner(runnerOptions)
+    }
   } catch (error) {
+    await closeRunners().catch(() => undefined)
     await manager?.close().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     throw error
   }
 
-  // The runner waits for a build that runs. It touches no construct.
   const closeManager = async () => {
     try {
-      await runner?.close()
+      await closeRunners()
     } finally {
       await manager?.close()
     }
@@ -1535,6 +1548,15 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             read: (hash) => construct.bytes.product.read(hash),
           }),
           importPlugin(() => (product === undefined ? undefined : construct.bytes.product), { log }),
+          ...(project === undefined ?
+            []
+          : [
+              exportPlugin({
+                root: project.root,
+                pageHost: () => `${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+                readPart: () => construct.hub.read()[EXPORT_ID] as ExportPart | undefined,
+              }),
+            ]),
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),

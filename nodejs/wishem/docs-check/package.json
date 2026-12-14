@@ -64,6 +64,7 @@
     "@thrashplay/wishem-trial-game": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",

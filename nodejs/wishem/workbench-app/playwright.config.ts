@@ -430,6 +430,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'project-export',
+      testMatch: 'project-export.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server, of the mode `--project-build`, on this port.
+        baseURL: e2eUrl('project-export'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'import-types',
       testMatch: 'import-image-types.guide.spec.ts',
       use: {

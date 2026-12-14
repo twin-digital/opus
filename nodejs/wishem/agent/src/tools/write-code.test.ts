@@ -7,8 +7,9 @@ import { wishCodeMark } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { CodeCheckError, createCodeChecker } from '../check/checker.js'
 import { UNION } from '../check/limit-cases.js'
-import { CT, wishemPath } from '../test-support.js'
+import { CT, heldAt, holdingUpdate, wishemPath } from '../test-support.js'
 import { SESSION_CLOSED } from './change.js'
+import { setField } from './entities.js'
 import { FolderError } from './folders.js'
 import type { ToolContext } from './types.js'
 import { editScript, editView, writeScript, writeView } from './write-code.js'
@@ -23,6 +24,7 @@ import {
   WB_SCRIPTS,
   COUNTER,
   COUNT_FIELD,
+  COUNT_COMPONENT,
   SPRITE,
   IMAGE,
   BYTES_FIELD,
@@ -135,6 +137,23 @@ describe('writeScript', () => {
       expect(inputs[0]?.source).toMatch(WISH_SOURCE)
       expect(Object.keys((inputs[0]?.payload as { files: object }).files)).toEqual(['scripts/Count.ts'])
       expect(r.productCode()['scripts/Count.ts']).toBe(COUNT_TEN)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the fault that the part update holds from an earlier input',
+    async () => {
+      const r = await rig({ subsystems: [holdingUpdate()] })
+      const set = await setField(r.context, {
+        target: 'product',
+        component: COUNT_COMPONENT,
+        field: COUNT_FIELD,
+        value: 3,
+      })
+      expect(set).toMatchObject({ ok: true, value: { seq: 1 } })
+      const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+      expect(result).toMatchObject({ ok: true, value: { ok: true, seq: 2, fault: heldAt(1) } })
     },
     TEST_TIMEOUT,
   )

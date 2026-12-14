@@ -338,7 +338,11 @@ describe('the test guide of the assets of the workbench model', () => {
     expect(
       readFileSync(blobOf(copy.model, one.hash1)).equals(readFileSync(join(copy.model, 'assets', 'first.png'))),
     ).toBe(true)
-    expect(walk(copy.product as string).map((file) => [file, readFileSync(file, 'utf8')])).toEqual(productBefore)
+    // The only change of the product: the blob of the put.
+    const productBlob = blobOf(copy.product as string, one.hash1)
+    expect(walk(copy.product as string)).toEqual([...productBefore.map(([file]) => file), productBlob].sort())
+    expect(productBefore.map(([file]) => [file, readFileSync(file, 'utf8')])).toEqual(productBefore)
+    expect(readFileSync(productBlob).equals(readFileSync(blobOf(copy.model, one.hash1)))).toBe(true)
   })
 
   // Sum: step 1 (45), 4 calls 20, link 5, submit 5, 2 waits 10. Timeout: 85 s plus 20 %.

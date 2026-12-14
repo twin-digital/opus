@@ -1,11 +1,13 @@
 import { AppBar } from '../components/AppBar.js'
 import type { Props } from './AppBar.view.gen.js'
 import { outcomeText } from '../outcome-text.js'
-import { startBuild, useBuildPart } from '../tools/page-parts.js'
+import { EXPORT_DOWNLOAD_PATH, startBuild, startExport, useBuildPart, useExportPart } from '../tools/page-parts.js'
 
 const AppBarView = ({ title, wishem }: Props) => {
   const part = useBuildPart()
   const state = part?.state
+  const exporter = useExportPart()
+  const exported = exporter?.state
   return (
     <AppBar
       title={title ?? ''}
@@ -26,6 +28,24 @@ const AppBarView = ({ title, wishem }: Props) => {
           }
         )
       }
+      exportState={
+        exported === undefined ? undefined : (
+          {
+            state: exported.status,
+            step: exported.status === 'running' ? exported.step : undefined,
+            file: exported.status === 'done' ? exported.file : undefined,
+            lines: exported.status === 'failed' ? exported.lines : undefined,
+          }
+        )
+      }
+      onExport={
+        exporter === undefined ? undefined : (
+          () => {
+            void wishem.submit(startExport())
+          }
+        )
+      }
+      exportHref={EXPORT_DOWNLOAD_PATH}
       onRename={async (next) => {
         const outcome = await wishem.setField('title', next)
         return outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome) }

@@ -19,7 +19,8 @@
 // --role fable-slot: one of the 2 Fable slots. It needs --total, --fable-running <n>, and --issue-number <n>, and takes only an issue
 // with the label agent:fable. --issue-number is needed for each role that takes an implementer slot, for each work role (planner,
 // sublead, implementer, fixer, plan-fix, finisher) in each mode, with --near-merge, and with --issue. The work roles refuse an
-// issue with that label. The review, gate, and ruling roles do not read the labels.
+// issue with that label. A work role with a model that is not opus refuses an issue with the label plan:milestone.
+// The review, gate, and ruling roles do not read the labels.
 // Each answer of GitHub (the labels of an issue, the state of main) is saved in `control/last-known/` of the state folder.
 // Each saved value has the time of the save. When GitHub gives no answer, the check uses the saved value and ends the line with
 // `(saved labels of #<n>, <age> old)` or `(saved state of main, <age> old)`. A saved value has no age limit.
@@ -51,6 +52,7 @@ const WORK_ROLES = new Set(['planner', 'sublead', 'implementer', 'fixer', 'plan-
 const NO_HEAVY_ROLES = new Set(['ruling', 'ab-judge', 'scout-runner', 'scout'])
 const FABLE_LABEL = 'agent:fable'
 const FABLE_ROLE = 'fable-slot'
+const PLAN_LABEL = 'plan:milestone'
 const NEAR_MERGE = new Set(['gate-runner', 'final-review', 'finisher'])
 
 /** Returns a store of the last known answers of GitHub: one JSON file for each key in `dir`. A file that is missing or not valid gives `undefined`. */
@@ -361,7 +363,7 @@ export const dispatch = (argv, overrides = {}) => {
     if (value >= cap) reasons.push(`${name} ${value} (cap ${cap})`)
   }
   if (heavy && deps.freeBytes() < stops.minFreeGb * 1024 ** 3)
-    reasons.push(`less than ${stops.minFreeGb} GB free in /tmp`)
+    reasons.push(`less than ${stops.minFreeGb} GB free in /tmp (run cleanup.mjs: it lists, and --remove removes)`)
   let milestone
   const marks = []
   if (issueNumber !== undefined && (fableSlot || WORK_ROLES.has(role))) {
@@ -380,7 +382,8 @@ export const dispatch = (argv, overrides = {}) => {
         reasons.push(`the labels of #${issueNumber} are not readable and none are saved`)
       } else {
         if (!Array.isArray(got) && Number.isInteger(got.milestone)) milestone = got.milestone
-        const labelled = (Array.isArray(got) ? got : got.labels).includes(FABLE_LABEL)
+        const names = Array.isArray(got) ? got : got.labels
+        const labelled = names.includes(FABLE_LABEL)
         if (labelled && !fableSlot) {
           reasons.push(
             `#${issueNumber} has the label ${FABLE_LABEL}: only a Fable slot (--role ${FABLE_ROLE}) takes it`,
@@ -388,6 +391,9 @@ export const dispatch = (argv, overrides = {}) => {
         }
         if (!labelled && fableSlot) {
           reasons.push(`#${issueNumber} has no label ${FABLE_LABEL}: a Fable slot takes only such an issue`)
+        }
+        if (names.includes(PLAN_LABEL) && WORK_ROLES.has(role) && !model.includes('opus')) {
+          reasons.push(`#${issueNumber} has the label ${PLAN_LABEL}: only an opus planner or a Fable slot takes it`)
         }
       }
     } catch {

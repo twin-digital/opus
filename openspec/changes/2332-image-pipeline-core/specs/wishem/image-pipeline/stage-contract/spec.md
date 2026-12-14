@@ -7,12 +7,12 @@
 #### Scenario: A stage that flips each picture
 
 - **WHEN** the event `run` comes to a stage whose `input` holds two pictures, and `make` gives two new pictures
-- **THEN** the result of the task writes `output` with two items, `runs` with the same two items, `run` `1`, and `made` with the mark of the props that the task got
+- **THEN** the result of the task writes `output` with two items, `runs` with the same two items, `run` `1`, and `made` with the source hash of the props that the task got
 
 #### Scenario: A run with no stage sidecar
 
-- **WHEN** the task context has no `sidecar.stage`
-- **THEN** the run fails with `The script has no key stage in its sidecar.` and writes nothing
+- **WHEN** the task context has `sidecar` with the prop names and no `stage`
+- **THEN** the run reads the key as an empty object: no prop is state, and the stage has no `each`
 
 #### Scenario: No handler for changed
 
@@ -44,7 +44,7 @@ A run of a stage with no `each` and the event value `add` `true` SHALL write `ou
 
 ### Requirement: A stage that works on each picture gets only the new pictures
 
-A run of a stage whose sidecar has `each` `true` SHALL add when the settings part of `made` is the settings part of its mark and `input` holds each picture of `taken`. `make` SHALL then get only the pictures of `input` that `taken` does not hold, with `add` `true`, and `output` SHALL be the old output and then the new pictures. Each other run of the stage SHALL replace. The event value `add` SHALL NOT change a run of a stage with `each`.
+A run of a stage whose sidecar has `each` `true` SHALL add when the settings part and the code part of `made` are the parts of its source hash and `input` holds each picture of `taken`. `make` SHALL then get only the pictures of `input` that `taken` does not hold, with `add` `true`, and `output` SHALL be the old output and then the new pictures. Each other run of the stage SHALL replace. The event value `add` SHALL NOT change a run of a stage with `each`.
 
 #### Scenario: A filter gets only the new pictures
 
@@ -54,6 +54,11 @@ A run of a stage whose sidecar has `each` `true` SHALL add when the settings par
 #### Scenario: A changed setting of a filter
 
 - **WHEN** a setting of the stage with `each` changes, and the stage runs, also with `add` `true`
+- **THEN** `make` gets each picture of the input, and `output` holds only the pictures of this run
+
+#### Scenario: A changed code of a filter
+
+- **WHEN** the code hash of the type of the stage with `each` changes, and the stage runs
 - **THEN** `make` gets each picture of the input, and `output` holds only the pictures of this run
 
 #### Scenario: A picture that leaves the input
@@ -68,7 +73,7 @@ A run of a stage whose sidecar has `each` `true` SHALL add when the settings par
 
 ### Requirement: The other writes of a run
 
-The result of a run SHALL write `problem`, or SHALL clear it when `make` gives none. It SHALL add `spent` of `make` to the field `spent`. It SHALL write each prop of `write` and each write of `through`. `made` SHALL be the mark of the props after the writes of `write`.
+The result of a run SHALL write `problem`, or SHALL clear it when `make` gives none. It SHALL add `spent` of `make` to the field `spent`. It SHALL write each prop of `write` and each write of `through`, and a value `null` of them SHALL clear the field. `made` SHALL be the source hash of the props after the writes of `write`.
 
 #### Scenario: A price
 
@@ -139,12 +144,22 @@ The stage context SHALL give `self`, the lookups, `ref`, `bytes`, `fetch`, `secr
 
 ### Requirement: The key stage of a sidecar
 
-The key `stage` of a script sidecar SHALL be an object with `run` (`automatic` or `manual`), and the optional keys `cost` (a boolean), `each` (a boolean), `state` and `references` (lists of prop names of the prop map), `from` (a text), and `action` (a text of at most 24 characters). A sidecar with `cost` `true` and `run` `automatic` SHALL be a problem. A sidecar with the key `stage` whose script has no task handler `run` SHALL be a problem of the check.
+The key `stage` of a script sidecar SHALL be an object with the optional keys `state` and `references` (lists of prop names of the prop map), `each` (a boolean), `cost` (a number from 0: the price of one run in US dollars), `from` (a text), and `action` (a text of at most 24 characters). An empty object SHALL be valid. An entry `run` SHALL be a problem. A sidecar with the key `stage` whose script has no task handler `run` SHALL be a problem of the check.
 
-#### Scenario: A stage that costs money and runs automatically
+#### Scenario: An empty key
 
-- **WHEN** a sidecar has `"stage": { "run": "automatic", "cost": true }`
-- **THEN** the load of the script gives the problem `<file>: a stage that costs money runs by hand ("run": "manual")`
+- **WHEN** a sidecar has `"stage": {}`
+- **THEN** the script loads, and the loaded script has `stage` with no entry
+
+#### Scenario: The entry run
+
+- **WHEN** a sidecar has `"stage": { "run": "automatic" }`
+- **THEN** the load of the script gives the problem `<file>: the entry "stage.run" is not an entry of "stage"`
+
+#### Scenario: A price that is not a number
+
+- **WHEN** a sidecar has `"stage": { "cost": true }`
+- **THEN** the load gives the problem `<file>: the entry "stage.cost" is not a number from 0`
 
 #### Scenario: A stage script with no handler run
 
@@ -155,3 +170,36 @@ The key `stage` of a script sidecar SHALL be an object with `run` (`automatic` o
 
 - **WHEN** `state` names `pushed`, and the prop map has no prop `pushed`
 - **THEN** the load gives the problem `<file>: the entry "stage.state" names "pushed", which is not a prop`
+
+### Requirement: A stage costs money when its script has a secret
+
+A stage type SHALL cost money when the sidecar of its script has one secret or more in `secrets`. No entry of the key `stage` SHALL change this. `cost` of the key `stage` SHALL give only the price that a run button shows.
+
+#### Scenario: A script with a secret and no price
+
+- **WHEN** a sidecar has `"secrets": ["pixellab"]` and `"stage": {}`
+- **THEN** `readPipeline` gives a stage of that type with `cost` `true` and no `price`
+
+#### Scenario: A price and no secret
+
+- **WHEN** a sidecar has `"stage": { "cost": 0.02 }` and no `secrets`
+- **THEN** `readPipeline` gives a stage of that type with `cost` `false`, and the reconciler runs the stage when it is out of date
+
+### Requirement: The code hash of a script
+
+`codeHash(files, script)` of `@thrashplay/wishem-scripts` SHALL give `fnv1a64-` and 16 lowercase hexadecimal digits: the FNV-1a hash of 64 bits over the name and the text of the file of the script, of its sidecar, and of each helper file of `files`, in the order of the names. It SHALL use the file selection of the digest of one script. It SHALL use no Node.js API. The loader SHALL give `code` of each loaded script, and `runTask` SHALL give it to the task as `context.sidecar.code`.
+
+#### Scenario: A changed script
+
+- **WHEN** one character of `Flip.ts` changes
+- **THEN** `codeHash` of `Flip` changes
+
+#### Scenario: A changed helper file
+
+- **WHEN** one character of the helper file `pixels.ts` of the folder changes
+- **THEN** `codeHash` of each script of the folder changes
+
+#### Scenario: The loader and a reader agree
+
+- **WHEN** the loader loads `Flip` from a folder, and a reader gives `codeHash` the texts of the same files
+- **THEN** `code` of the loaded script is the value of the reader

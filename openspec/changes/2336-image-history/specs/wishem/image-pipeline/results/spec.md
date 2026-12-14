@@ -2,7 +2,7 @@
 
 ### Requirement: A picked picture has the note picked
 
-The action `selectOutput` SHALL give the note `picked` `true` to each picture that it puts into an output. The reconciler SHALL give the note to the picture of `runs` of the stage before the result stage whose hash is the input that gives the result. No action and no rule SHALL remove the note.
+The action `selectOutput` SHALL give the note `picked` `true` to each picture that it puts into an output. The reconciler SHALL give the note to the picture of `runs` of the last enabled stage whose hash is the input that gives the result. No action and no rule SHALL remove the note.
 
 #### Scenario: A selected output
 
@@ -11,7 +11,7 @@ The action `selectOutput` SHALL give the note `picked` `true` to each picture th
 
 #### Scenario: The input of the result
 
-- **WHEN** the result stage takes the first of three inputs with no `pick`
+- **WHEN** the pipeline component takes the first of three inputs with no `pick`
 - **THEN** that picture has the note `picked` in `runs` of its stage
 
 ### Requirement: removePictures removes pictures of a stage
@@ -44,7 +44,7 @@ The action `removePictures` SHALL remove the named pictures from `runs` of one s
 
 ### Requirement: The garbage plan keeps each picture that something needs
 
-`garbagePlan` SHALL give each picture of `runs` of a stage that is not needed. A picture SHALL be needed when it is in the `input` or the `output` of a stage; in `runs` of the result stage; picked; a reference of a stage of a pipeline of the project; a picture of a state of the history of its asset; or named by the note `from` of a needed picture of its stage. The plan SHALL also give each pipeline entity whose asset is gone.
+`garbagePlan` SHALL give each picture of `runs` of a stage that is not needed. A picture SHALL be needed when it is in the `input` or the `output` of a stage or of a pipeline component; in `runs` of a pipeline component; picked; a reference of a stage of a pipeline of the project; a picture of a state of the history of its asset; or named by the note `from` of a needed picture of its stage. The plan SHALL also give each pipeline entity whose asset is gone.
 
 #### Scenario: One picture for each rule
 
@@ -82,9 +82,9 @@ The action `collectGarbage` SHALL give one `store/write-fields` input for each p
 
 ### Requirement: promotePicture makes a picture its own asset
 
-The action `promotePicture` SHALL give a plan that copies the bytes of the picture into the product byte storage and adds an image asset with the picture, and its pipeline entity with a file stage and the result stage, as `newImageAsset` with the source `file` does. The name SHALL be the name of the argument or the label of the picture. The picture SHALL stay in its stage.
+The action `promotePicture` SHALL give a plan that copies the bytes of the picture into the product byte storage and adds an image asset with the picture, and its pipeline entity with one file stage, as `newImageAsset` with the source `file` does. The name SHALL be the name of the argument or the label of the picture. The picture SHALL stay in its stage.
 
 #### Scenario: A promoted result
 
 - **WHEN** the designer selects `Make its own asset` in the menu of `Generate 1.3`
-- **THEN** the product has a new asset with that picture, the assets section shows it, and its pipeline reads as a file stage and the result stage
+- **THEN** the product has a new asset with that picture, the assets section shows it, and its pipeline reads as one file stage

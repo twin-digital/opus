@@ -9,6 +9,7 @@ import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
 import { FILE_TYPE, RESULT_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { buildInputs, type BuildPart } from '@thrashplay/wishem-product-build/part'
+import { exportInputs, type ExportPart } from '@thrashplay/wishem-windows-export/part'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { endServer, FOLDER_LINE, runEach } from '../tests/server-cleanup.js'
 
@@ -609,6 +610,7 @@ describe('e2e-server --project-build', () => {
   const START_MS = 90_000
   const BUILD_MS = 120_000
   const LINK_MS = 10_000
+  const EXPORT_MS = 60_000
   const CLOSE_MS = 15_000
   const HOOK_MS = 30_000
   let temp = ''
@@ -706,6 +708,48 @@ describe('e2e-server --project-build', () => {
       await until(() => state()?.status !== 'running', 'end of the build', BUILD_MS)
       expect(JSON.stringify(state())).toBe(JSON.stringify({ status: 'done', folder: 'build/my-game' }))
       expect(existsSync(resolve(temp, 'my-game', 'build', 'my-game', 'product.json'))).toBe(true)
+    },
+  )
+
+  it(
+    'exports with the fake release and a cache of its own',
+    { timeout: Math.round((START_MS + LINK_MS + BUILD_MS + EXPORT_MS + CLOSE_MS) * 1.2) },
+    async () => {
+      // A proxy that refuses each connection: a server that asks for the real release fails.
+      const env = { ...process.env, NODE_USE_ENV_PROXY: '1', HTTPS_PROXY: 'http://127.0.0.1:9' }
+      const child = spawn(
+        'node',
+        [resolve(root, 'scripts', 'e2e-server.ts'), '--project-build', '--build-root', temp, '--port', '0'],
+        { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+      )
+      let output = ''
+      server = { child, output: () => output }
+      for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', (chunk: Buffer) => {
+          output += chunk.toString()
+        })
+      }
+      await until(() => /^wishem: workbench at \S+$/m.test(output), 'start', START_MS)
+      const url = /^wishem: workbench at (\S+)$/m.exec(output)?.[1] ?? ''
+
+      const channel = await webSocketChannel(new WebSocket(new URL('link', url.replace(/^http/, 'ws'))))
+      link = await openLink(channel, [
+        { id: 'modes', kind: 'input' },
+        { id: 'modes-watch', kind: 'output' },
+      ])
+      const { modes: input, 'modes-watch': watch } = link.ports
+      const state = () => (watch.read().export as ExportPart | undefined)?.state
+      expect(await input.submit(exportInputs.start())).toMatchObject({ ok: true })
+      await until(() => state()?.status !== 'running', 'end of the export', BUILD_MS + EXPORT_MS)
+      expect(state()).toEqual({ status: 'done', file: 'build/my-game-windows.zip' })
+      expect(existsSync(resolve(temp, 'my-game', 'build', 'my-game-windows.zip'))).toBe(true)
+
+      const folder = output
+        .split('\n')
+        .filter((line) => line.startsWith(FOLDER_LINE))
+        .map((line) => line.slice(FOLDER_LINE.length))
+        .find((path) => path.includes('.e2e-project-build-electron-'))
+      expect(existsSync(resolve(folder ?? temp, 'cache', 'electron-v45.7.0-win32-x64.zip'))).toBe(true)
     },
   )
 })

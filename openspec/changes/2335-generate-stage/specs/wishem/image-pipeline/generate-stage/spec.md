@@ -2,11 +2,21 @@
 
 ### Requirement: The stage type Generate comes with Wishem
 
-The package `@thrashplay/wishem-image-pipeline` SHALL hold the stage type `Generate` with a fixed ID, `run` `manual`, `cost` `true`, the action `Generate`, the reference setting `references`, and the declared secret `pixellab`. Its settings SHALL be `prompt`, `width`, `height`, `count`, `references`, `transparent`, and `service`. The reconciler SHALL never start it.
+The package `@thrashplay/wishem-image-pipeline` SHALL hold the stage type `Generate` with a fixed ID, the action `Generate`, the reference setting `references`, and the declared secret `pixellab`, which makes it a stage that costs money. Its settings SHALL be `prompt`, `width`, `height`, `count`, `references`, `transparent`, and `service`. The reconciler SHALL never start it.
 
 #### Scenario: A changed prompt
 
 - **WHEN** a person changes the prompt of a `Generate` stage
+- **THEN** the stage is out of date, and no task starts
+
+#### Scenario: A start that is not an action of a person
+
+- **WHEN** a port with the source `reconciler` sends `update/send` with the event `run` to a `Generate` stage
+- **THEN** the hub refuses the input, and the service gets no request
+
+#### Scenario: A restart during a run
+
+- **WHEN** the task of a `Generate` stage worked, and a person stops and starts the workbench
 - **THEN** the stage is out of date, and no task starts
 
 #### Scenario: A project of before this change
@@ -35,7 +45,7 @@ A run SHALL send requests to the service of `service` with the key of the secret
 
 ### Requirement: The values of a run are checked before the first request
 
-A run SHALL fail before the first request, with no cost, for a `count` that is not an integer from 1 to 8 (`The number of pictures is not an integer from 1 to 8.`), for a size that breaks the size rule of the topic `pixellab`, for more than 4 references, and for an empty prompt in a run that is not a refine (`The prompt is empty.`). With an empty size, the run SHALL use the size of the asset, and 64 by 64 pixels when the asset has no size.
+A run SHALL fail before the first request, with no cost, for a `count` that is not an integer from 1 to 8 (`The number of pictures is not an integer from 1 to 8.`), for a size that breaks the size rule of the topic `pixellab`, for more than 4 references, and for an empty prompt in a run that is not a refine (`The prompt is empty.`). With an empty size, the run SHALL use 64 by 64 pixels.
 
 #### Scenario: An empty prompt
 
@@ -47,10 +57,10 @@ A run SHALL fail before the first request, with no cost, for a `count` that is n
 - **WHEN** a person runs a `Generate` stage with the size 30 by 64
 - **THEN** the task fails with `The size is not valid: each side is from 32 to 400 and a multiple of 4, and the area is at most 65,536 pixels.`, and the service gets no request
 
-#### Scenario: The size of the asset
+#### Scenario: An empty size
 
-- **WHEN** the stage has no size, and the result stage has the size 32 by 32
-- **THEN** each request asks for 32 by 32 pixels
+- **WHEN** the stage has no size, and the pipeline has the size 32 by 32
+- **THEN** each request asks for 64 by 64 pixels, and the active picture is 32 by 32 pixels
 
 ### Requirement: A background job
 
@@ -137,7 +147,7 @@ The view SHALL show the button `Generate more` when the output of the stage hold
 
 #### Scenario: Three rounds through a filter
 
-- **WHEN** a pipeline has a `Generate` stage with `count` 4, a filter stage with `each` that passes one picture of each batch, and the result stage, and a person presses `Generate` and then `Generate more` two times
+- **WHEN** a pipeline has a `Generate` stage with `count` 4, a filter stage with `each` that passes one picture of each batch, and no other stage, and a person presses `Generate` and then `Generate more` two times
 - **THEN** the output of `Generate` holds twelve pictures, the output of the filter holds three pictures, `make` of the filter got four pictures in each of its three runs, and the service got twelve requests
 
 ### Requirement: The panel says when the key is missing

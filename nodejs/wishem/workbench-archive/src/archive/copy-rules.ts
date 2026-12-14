@@ -17,6 +17,7 @@ const RUNTIME_FILES: Readonly<Record<string, readonly string[]>> = {
   '@thrashplay/wishem-renderer-godot': ['godot', 'docker'],
   '@thrashplay/wishem-agent': ['guide', 'prompt'],
   '@thrashplay/wishem-image-pipeline': ['stages'],
+  '@thrashplay/wishem-windows-export': ['shell'],
   '@thrashplay/wishem-workbench-app': ['index.html', 'vite.config.ts', 'vite.config.d'],
 }
 
