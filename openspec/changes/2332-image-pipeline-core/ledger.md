@@ -115,3 +115,6 @@ The scan found no conflict.
 - State at the stop: `agent`, `workbench-app`, and the stages-folder test of `workbench-archive` are expected to fail until Tasks 14 and 15. Tasks 13 to 15 are not started. The PR body does not give the final model yet.
 - For the lead: `settled` is `true` between a code change and the new run. Task 12 took three refusal texts of Task 13.
 - Sublead 10 (brief `sublead-2332j.md`): merged `origin/main`. Ruling R1 of `2332-rulings-t12.txt` (T12-C1, T11-I2) applied to design D6, the delta spec `run-rules` (the last-try and `settled` requirements), and `tasks.md` (new step 12.5; the old step 12.5 is 12.6): the last try is the pair (source hash, `digest` of the part `update`), and `stoppedAtMark` requires that digest.
+- Task 12 is complete: fix 9efe961cc (step 12.5, report `.superpowers/T12-fix-report.txt`), re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T12-rereview-review.txt`).
+- For Task 14: `agent/src/tools/pipeline.ts` (`stateOf`) must pass `digest` of the part `update` (`PipelineState.digest` is required).
+- For the lead: step 12.5 (b) says `settled` is false before the reload; R1, D6 and the delta spec give true, and the test asserts true. After `update/reload-failed` or a refused run, a stage can stay not settled until a new load or a source change.
