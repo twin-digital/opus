@@ -572,20 +572,10 @@ const config = defineConfig({
     },
     {
       name: 'tool-tabs',
-      testMatch: 'tabs.guide.spec.ts',
+      testMatch: ['tabs.guide.spec.ts', 'image-tab.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('tool-tabs'),
-        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
-      },
-    },
-    {
-      name: 'image-tab',
-      testMatch: 'image-tab.guide.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        // The spec starts its own server on this port.
-        baseURL: e2eUrl('image-tab'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

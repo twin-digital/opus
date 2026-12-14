@@ -24,7 +24,13 @@ const LOAD_MS = 30_000
 const WAIT = 10_000
 const TEST_MS = 1_050_000
 
-test.use({ actionTimeout: WAIT, navigationTimeout: LOAD_MS, viewport: { width: 1440, height: 900 } })
+test.use({
+  // The spec starts its own server on this port.
+  baseURL: e2eUrl('image-tab'),
+  actionTimeout: WAIT,
+  navigationTimeout: LOAD_MS,
+  viewport: { width: 1440, height: 900 },
+})
 const expect = baseExpect.configure({ timeout: WAIT })
 
 // The type `Pipeline` of the image pipeline and its fields.

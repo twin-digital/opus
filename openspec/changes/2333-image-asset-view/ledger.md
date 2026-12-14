@@ -22,6 +22,8 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - Ruling: T1-I1 is correct; the page reads the activation from a trusted click inside the body of the view while the click is dispatched (`viewClick`, Task 4) — D10 keeps the owner decision of Q4, only the mechanism changes — one page function to change if wrong.
 - Ruling: the components that call an action (`StageList`, `AddStepMenu`, `ResultPanel`, `ImageTabPanel`, later `StagePanel`) get the plain prop `state: PipelineState`; `use-pipeline.ts` exports `usePipelineState` — each action needs the state, the plan says plain props and `run(plan)`, so this is the one reading — a prop to change if wrong.
 - Ruling: the controls of a stage row are not children of the `listbox` `Stages`; CSS places them in their rows — ARIA permits no control in a `listbox`, and the design names the list and the controls only — markup change if wrong.
+- Ruling: T6-C1 — the spec `image-tab.guide.spec.ts` runs in the existing project `tool-tabs`, which the CI part `workbench-a` runs; there is no project `image-tab` and no change of `ci.yaml` (R-003) (ruling agent) — a project and a CI entry to add if wrong.
+- Ruling: T6-I1 — the `UI_MAP` entry `tool-tabs` names the spec and its sources; there is no entry `image-tab` (ruling agent) — a map entry to change if wrong.
 
 ## Progress
 
@@ -44,8 +46,4 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - Merge of origin/main: ecfdbddc1, no conflict (merge base 6bc144be2, so the code of #2332 is that of origin/main).
 - Task 6: steps 6.1 to 6.4 done (commits ecfdbddc1..754ad92b5), five UI runs passed. 6.3: the code of 1907 is not on main, nothing changed. Review not passed (T6-C1, T6-I1).
 
-## Stop
-
-T6-C1 (Critical): the Playwright project `image-tab` is in no `ui-part` of `.github/workflows/ci.yaml`, so `ci-workflow.test.mjs` fails. `.github/` is outside the places of R-003. T6-I1 (Important): `UI_MAP` of `nodejs/wishem/docs/flow-scripts/ui-select.mjs` has no `image-tab` entry.
-
-Next: the decision of the lead agent on T6-C1, then one fixer for T6-C1 and T6-I1, and the re-review of Task 6.
+- Task 6: T6-C1 and T6-I1 fixed as ruled. Next: the re-review of Task 6.

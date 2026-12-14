@@ -31,8 +31,8 @@ T5-M2 | M | no test fails when the new asset ID stays | deferred | follow-up log
 T5-M3 | M | no test checks the invalid mark and first focus | deferred | follow-up logged
 T5-M4 | M | a refusal can be lost before the close event | deferred | follow-up logged
 T5-M5 | M | change 1448 blocks would replace the Add image text | deferred | follow-up logged
-T6-C1 | C | image-tab project is in no CI ui-part | escalated | fix is in .github, outside the permitted places
-T6-I1 | I | UI_MAP has no image-tab entry | escalated | stop at T6-C1, both register the project
+T6-C1 | C | image-tab project is in no CI ui-part | fixed | ruled: the spec runs in the project tool-tabs
+T6-I1 | I | UI_MAP has no image-tab entry | fixed | ruled: the entry tool-tabs names the spec
 T6-M1 | M | guide omits the image tabs in More | deferred | follow-up logged
 T6-M2 | M | guide says last stage, not last stage that is on | deferred | follow-up logged
 T6-M3 | M | guide omits run controls of the Result panel | deferred | follow-up logged

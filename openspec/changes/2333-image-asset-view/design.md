@@ -316,7 +316,7 @@ Below 720 pixels of width of the column, the list of the stages is above the pan
 - A test of the import route uses a real HTTP server, in the form of the tests of the import.
 - Each new style guide specimen gets an entry in the axe test of its specimen file. Only CI compares screenshots. The task takes new baselines from the CI run of its pull request (`ci-baselines.mjs`).
 - Each time limit of a test with real processes or a browser is at least 3 times the expected time. Each wait has its own limit below the limit of the test. No process stays after a pass or a failure.
-- The browser test starts its own server with the port name `image-tab` in `tests/e2e-urls.ts` and the project `image-tab` in `playwright.config.ts`. Each limit is at least 3 times the expected time, and no process stays after a pass or a failure.
+- The browser test starts its own server with the port name `image-tab` in `tests/e2e-urls.ts` and runs in the project `tool-tabs` of `playwright.config.ts`, which a CI part already runs (R-003 does not permit a change of `.github/workflows/ci.yaml`). Each limit is at least 3 times the expected time, and no process stays after a pass or a failure.
 
 ## The test guide
 

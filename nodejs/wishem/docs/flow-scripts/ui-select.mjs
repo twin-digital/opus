@@ -246,8 +246,15 @@ export const UI_MAP = [
   {
     package: APP,
     name: 'tool-tabs',
-    sources: [SAMPLE, REACT, `${APP_FIXTURES}/tool-tabs/`],
-    specs: ['tests/tabs.guide.spec.ts'],
+    sources: [
+      SAMPLE,
+      REACT,
+      `${APP_FIXTURES}/tool-tabs/`,
+      `${W}/image-pipeline/`,
+      `${W}/workbench-archive/src/launcher/`,
+      `${APP_FIXTURES}/import/drop/`,
+    ],
+    specs: ['tests/tabs.guide.spec.ts', 'tests/image-tab.guide.spec.ts'],
   },
   {
     package: PIXI,

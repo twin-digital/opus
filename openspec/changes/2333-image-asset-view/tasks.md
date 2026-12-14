@@ -69,9 +69,9 @@ Files: `image-pipeline`: `src/actions.ts`, `src/actions.test.ts` (the arguments 
 
 Read: design.md "The test guide", "Risks / Trade-offs", "Rules of the tests".
 
-Files: `workbench-app`: `tests/image-tab.guide.spec.ts`, `tests/e2e-urls.ts`, `playwright.config.ts`; `nodejs/wishem/docs/designer-guide.md`; `nodejs/wishem/agent/guide/image-pipeline.md` (the names of the controls); `.changeset/2333-06-documents.md`
+Files: `workbench-app`: `tests/image-tab.guide.spec.ts`, `tests/e2e-urls.ts`, `playwright.config.ts`; `nodejs/wishem/docs/designer-guide.md`; `nodejs/wishem/agent/guide/image-pipeline.md` (the names of the controls); `.changeset/2333-06-documents.md`; `nodejs/wishem/docs/flow-scripts/ui-select.mjs`
 
-- [x] 6.1 Write `tests/image-tab.guide.spec.ts` with steps 2 to 9 of "The test guide", with the port name `image-tab` and its own project. Run only this spec file: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/image-tab.guide.spec.ts`, and only when the brief of the task gives a UI test run. Else record it as "not run: no UI test run in the brief". With a UI test run, do five runs of the spec file: three plain, and two under load.
+- [x] 6.1 Write `tests/image-tab.guide.spec.ts` with steps 2 to 9 of "The test guide", with the port name `image-tab` in the project `tool-tabs`. Run only this spec file: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/image-tab.guide.spec.ts`, and only when the brief of the task gives a UI test run. Else record it as "not run: no UI test run in the brief". With a UI test run, do five runs of the spec file: three plain, and two under load.
 - [x] 6.2 Describe the image tab, the menu, the dialog, and the button `Keep the output` in `docs/designer-guide.md`.
 - [x] 6.3 When `1907-asset-row-actions` is on `main`: write the test that `Replace image` of an image asset sets `file` of its file stage (the first stage of the list, when it is a `File` stage), show the failing run, and change the action. When it is not on `main`, record this in the report for the lead agent, and change nothing.
 - [x] 6.4 Add the changeset. Run Prettier. Run typecheck and lint with the filter `@thrashplay/wishem-workbench-app`, each in a slot.
