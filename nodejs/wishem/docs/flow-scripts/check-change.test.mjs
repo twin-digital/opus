@@ -888,6 +888,54 @@ test('a failed unit-test part ends run with exit code 1 when the unit lock stops
   cleanup(world)
 })
 
+test('a failed part ends run with exit code 1 when --max-minutes stops a UI part', async () => {
+  const world = makeWorld({ changed: ['nodejs/g/c/src/x.ts'] })
+  const { exec } = world.io
+  world.io.exec = async (call) => {
+    if (call.env === undefined) return exec(call)
+    world.now += 400_000
+    return { ...(await exec(call)), status: 1, output: FAILED_GROUP }
+  }
+  assert.equal(await main(['run', '--ui', '--ui-all'], world.io), 1, world.out.join('\n'))
+  const output = world.out.join('\n')
+  assert.ok(
+    world.out.some((line) => line.startsWith('CHECK FAILED')),
+    output,
+  )
+  assert.match(output, /@t\/c: .*1 not run/)
+  assert.doesNotMatch(output, /CHECK STOPPED|WAIT/)
+  cleanup(world)
+})
+
+const NO_SLOTS = Array.from({ length: 40 }, () => 75)
+const SHORT_RUN = ['run', '--packages', '@t/d', '--max-minutes', '3']
+
+test('a failed part ends run with exit code 1 when the next part gets no slot', async () => {
+  const world = makeWorld({ stepMs: 5000, script: [1, ...NO_SLOTS] })
+  assert.equal(await main(SHORT_RUN, world.io), 1, world.out.join('\n'))
+  assert.doesNotMatch(world.out.join('\n'), /CHECK STOPPED|WAIT/)
+  cleanup(world)
+})
+
+test('a run in which no part ended prints a WAIT line', async () => {
+  const world = makeWorld({ stepMs: 5000, script: [...NO_SLOTS] })
+  assert.equal(await main(SHORT_RUN, world.io), 3, world.out.join('\n'))
+  assert.equal(world.out.at(-1), 'WAIT no part ended in this call; run the same command again')
+  cleanup(world)
+})
+
+test('a stop after a passed part prints no WAIT line, and a resume with no new part does', async () => {
+  const world = makeWorld({ stepMs: 5000, script: [0, ...NO_SLOTS] })
+  assert.equal(await main(SHORT_RUN, world.io), 3, world.out.join('\n'))
+  assert.match(world.out[0], /^CHECK STOPPED/)
+  assert.doesNotMatch(world.out.join('\n'), /WAIT/)
+  world.out.length = 0
+  world.script = [...NO_SLOTS]
+  assert.equal(await main(SHORT_RUN, world.io), 3, world.out.join('\n'))
+  assert.equal(world.out.at(-1), 'WAIT no part ended in this call; run the same command again')
+  cleanup(world)
+})
+
 test('with deferred unit-test parts, run does the other parts and names the call for the rest', async () => {
   for (const [flags, again, caller] of [
     [['--lint-test'], 'run --lint-test', 'ship.mjs'],

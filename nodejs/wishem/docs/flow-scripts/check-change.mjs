@@ -1017,9 +1017,19 @@ const runParts = async (context) => {
     renameSync(temp, path)
   }
   const state = { parts, pending: queue, receipt: path, stopped: false, names, noScripts }
+  const keptCount = parts.length
   const finish = (code) => {
     save()
     report(io, state)
+    return code
+  }
+  const stop = (output) => {
+    if (parts.some((part) => !isPassed(part))) return finish(1)
+    state.stopped = true
+    const code = finish(3)
+    const held = output?.includes('wishem-unit.lock is held')
+    if (held) io.out('WAIT unit lock wishem-unit.lock is held; run the same command again')
+    else if (parts.length === keptCount) io.out('WAIT no part ended in this call; run the same command again')
     return code
   }
   mkdirSync(logDir, { recursive: true })
@@ -1032,11 +1042,7 @@ const runParts = async (context) => {
     )
   while (queue.length > 0) {
     const item = queue[0]
-    if (item.unit && queueWait() < 1000 && parts.some((part) => !isPassed(part))) return finish(1)
-    if (queueWait() < 1000) {
-      state.stopped = true
-      return finish(3)
-    }
+    if (queueWait() < 1000) return stop()
     if (!isClean(io)) return finish(2)
     const begin = io.now()
     let result
@@ -1068,12 +1074,7 @@ const runParts = async (context) => {
       return finish(128 + SIGNALS[signal])
     }
     if (result === undefined || (result.status === 75 && tries < MAX_TRIES)) {
-      if (item.unit && parts.some((part) => !isPassed(part))) return finish(1)
-      state.stopped = true
-      const code = finish(3)
-      if (item.unit && result?.output.includes('wishem-unit.lock is held'))
-        io.out('WAIT unit lock wishem-unit.lock is held; run the same command again')
-      return code
+      return stop(item.unit ? result?.output : undefined)
     }
     // A resume plans a unit-test part again, so a cut one is not split.
     if (result.status === 124 && item.packages?.length > 1 && !item.unit) {
