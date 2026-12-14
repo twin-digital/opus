@@ -15,3 +15,11 @@ The plan fits the code. The interfaces that it consumes exist (`STAGE_FIELDS`, `
   - Ruling: the code check permits the value import `stage` of `@thrashplay/wishem-scripts`, with a `code-check` delta — the script of design "Examples" cannot pass `writeScript` without it — a wrong ruling costs one check rule and one delta.
 - Task 3: complete (commits fd49907..8a86ded, review clean, T3-M1 to T3-M4 deferred)
   - Ruling: `deriveStageType` also refuses a name with no first letter, the name `File` or `Pipeline`, and an existing script or view of the name — the plan is silent and each prevents an overwrite or a broken file — a wrong ruling costs three refusals.
+- Task 4: complete (commits 939a1e5..d66e4ca, review clean after fix round 1, T4-M1 and T4-M6 deferred)
+  - The whole `test` of `workbench-app` exits 124 at the 140 s limit: not complete. Its new and changed test files pass.
+
+## For the lead agent
+
+- Design test step 6 and the scenario "The undo of the wish that made the type" expect the gone-stage problem. An undo is a rewind that also removes each later stage.
+- The main spec `wishem/agent/guide` ("What a script can import") names only `task`. The change has no delta for it.
+- Test guide steps 4 to 6: not run: no real agent run in the brief. Node.js 24: not run: not installed.
