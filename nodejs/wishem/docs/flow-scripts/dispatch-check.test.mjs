@@ -848,7 +848,10 @@ test('a role that runs no heavy command keeps the total cap', () => {
 })
 test('a role that can run a heavy command keeps the resource stop', () => {
   const args = ['--delegation', '--total', '3', '--role', 'plan-review', '--model', 'opus']
-  assert.match(run(args, { freeBytes: () => 0 }).output, /less than 10 GB free/)
+  assert.match(
+    run(args, { freeBytes: () => 0 }).output,
+    /less than 10 GB free in \/tmp \(run cleanup\.mjs: it lists, and --remove removes\)/,
+  )
 })
 
 // The role of a dispatch from the agent and the role (role.mjs).
@@ -928,7 +931,10 @@ test('the caps of limits.json replace the caps of the code', () => {
 })
 test('the resource stops of limits.json replace the stops of the code', () => {
   assert.equal(run(base, limitsOf({ stops: { anonPct: 50 } })).output, 'DISPATCH no: anon memory 50.5 %')
-  assert.equal(run(base, limitsOf({ stops: { minFreeGb: 60 } })).output, 'DISPATCH no: less than 60 GB free in /tmp')
+  assert.equal(
+    run(base, limitsOf({ stops: { minFreeGb: 60 } })).output,
+    'DISPATCH no: less than 60 GB free in /tmp (run cleanup.mjs: it lists, and --remove removes)',
+  )
   assert.equal(run(base, limitsOf({ stops: { maxLogAgeMinutes: 0.5 } })).output, 'DISPATCH no: log is 1 min old')
   const pressure = { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 5, 4)) }
   assert.equal(run(base, pressure).output, 'DISPATCH yes')
