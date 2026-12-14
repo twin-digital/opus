@@ -11,3 +11,5 @@ The plan fits the code. The interfaces that it consumes exist (`STAGE_FIELDS`, `
 
 ## Tasks
 - Task 1: complete (commits 0ead62b..382f5ae, review clean, T1-M1 deferred)
+- Task 2: complete (commits 06fb83c..cc22224, review clean, T2-M1 to T2-M6 deferred)
+  - Ruling: the code check permits the value import `stage` of `@thrashplay/wishem-scripts`, with a `code-check` delta — the script of design "Examples" cannot pass `writeScript` without it — a wrong ruling costs one check rule and one delta.
