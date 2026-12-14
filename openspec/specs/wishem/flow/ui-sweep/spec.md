@@ -8,7 +8,7 @@ A periodic run checks the full UI suite on `origin/main` every 2 hours. It recor
 
 ### Requirement: The lead agent starts a sweep every 2 hours
 
-The control folder SHALL hold the due item `ui-sweep` with `every: 2h`. Its body tells the lead agent to run `ui-sweep.mjs start` from `flow-main`, and then `due.mjs done ui-sweep`. `ui-sweep.mjs start` SHALL start the run as a detached process and return in less than 10 seconds.
+The control folder SHALL hold the due item `ui-sweep` with `every: 2h`. Its body tells the lead agent to run `ui-sweep.mjs start` from `flow-main`, and then, after exit code 0, `due.mjs done ui-sweep`. `ui-sweep.mjs start` SHALL start the run as a detached process, when the room check gives room, and return in less than 10 seconds.
 
 #### Scenario: A start with no active run
 
@@ -27,7 +27,7 @@ When a run is active (the lock `<state>/ui-sweep/run.lock` holds the ID of a liv
 #### Scenario: A lock of a process that ended
 
 - **WHEN** the lock holds the ID of a process that ended
-- **THEN** `start` removes the lock and starts a run
+- **THEN** `start` removes the lock, and starts a run when the room check gives room
 
 ### Requirement: A sweep runs the full UI suite of origin/main
 
@@ -124,3 +124,17 @@ The lead agent SHALL put a sweep bug first in the order of work. Its next dispat
 
 - **WHEN** the lead agent reads the `request` mail of a sweep bug
 - **THEN** its next dispatch is the fixer of that bug, before each other dispatch
+
+### Requirement: The sweep starts only with room
+
+`ui-sweep.mjs start` SHALL run the room check after the check for an active run, and before the lock and the start of a run. On a refusal, it SHALL print `UI-SWEEP no room: <reason>`, write no lock, start no run, and end with exit code 75. The due item `ui-sweep` SHALL tell the lead agent to run `due.mjs done ui-sweep` only after exit code 0.
+
+#### Scenario: No room for a sweep
+
+- **WHEN** the lead agent runs `ui-sweep.mjs start`, no run is active, and the room check refuses
+- **THEN** the output is `UI-SWEEP no room: <reason>`, no lock exists, no run starts, and the exit code is 75
+
+#### Scenario: An active sweep
+
+- **WHEN** a sweep run is active
+- **THEN** `start` prints `UI-SWEEP running since <time> (<short sha>)` and runs no room check
