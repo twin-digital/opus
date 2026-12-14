@@ -4,6 +4,7 @@ import { REWIND_INPUT_TYPE, type Input } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import { actions } from './actions.js'
 import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
+import { stageTypesOf } from './stage-types.js'
 import {
   BYTES_FIELD,
   createTestHub,
@@ -19,8 +20,10 @@ import {
   pipelineComponent,
   shipIds,
   stageComponent,
+  stageTypes,
   uid,
   WIDTH_FIELD,
+  workbenchDefinitions,
   type TestHubOptions,
 } from './test/hub.js'
 
@@ -335,6 +338,68 @@ const withStep = () => {
     },
   })
 }
+
+describe('a stage whose stage type is gone', () => {
+  it('feeds the pipeline component from the stage before it', async () => {
+    const test = await manual()
+    await test.submit(set(first, GENERATE_TYPE, 'output', [item(picture('n1'))]))
+    await test.submit(set(second, PICK_TYPE, 'output', [item(picture('p1'))]))
+
+    test.forget(PICK_TYPE)
+    await test.submit(unrelated())
+
+    expect(test.value(result, 'input')).toEqual([item(picture('n1'))])
+    expect(test.view()?.stages.map((stage) => stage.component)).toEqual([first])
+    expect(test.view()?.problems).toEqual(['The stage Pick has no stage type. Its script is gone.'])
+    expect(test.logs).toEqual([])
+  })
+})
+
+describe('a stage type of a wish costs money by its secret', () => {
+  const upscale = () => {
+    const files = {
+      'Upscale.script.json': JSON.stringify({
+        componentType: FLIP_TYPE,
+        props: stageTypes.find(({ componentType }) => componentType === FLIP_TYPE)?.props,
+        secrets: ['upscaler'],
+        stage: { cost: 0 },
+      }),
+      'Upscale.ts': 'export default {}\n',
+    }
+    return stageTypesOf(files, workbenchDefinitions, false)
+  }
+
+  const withUpscale = () => {
+    const items = [item(picture('h1'))]
+    const [source] = fileAndResult('h1')
+    return running({
+      ship: {
+        stages: [
+          source,
+          stageComponent(FLIP_TYPE, second, { name: 'Upscale' }),
+          made(pipelineComponent({ stages: [first, second], input: items, output: items, pushed: picture('h1') })),
+        ],
+        bytes: picture('h1'),
+      },
+      replaced: upscale(),
+      isPerson: (source) => source === 'test',
+    })
+  }
+
+  it('starts no task until a person runs the stage', async () => {
+    const test = await withUpscale()
+
+    await test.submit(unrelated())
+
+    expect(test.view()?.stages[1]).toMatchObject({ cost: true, outOfDate: true })
+    expect(test.runs().filter(({ component }) => component === second)).toEqual([])
+    expect(test.logs).toEqual([])
+
+    await test.submit(send(second))
+
+    expect(test.view()?.stages[1].outOfDate).toBe(false)
+  })
+})
 
 describe('a stage that failed or was stopped waits', () => {
   it.each([

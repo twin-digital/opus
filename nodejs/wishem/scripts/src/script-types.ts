@@ -16,6 +16,7 @@ import {
 import { errorText } from './error-text.js'
 import { parseSecretNames } from './secret-names.js'
 import { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
+import { STAGE_FIELDS } from './stage.js'
 import { ScriptError } from './types.js'
 
 export interface ScriptTypesOptions {
@@ -80,6 +81,18 @@ const mappedProps = (props: PropMap, definition: ComponentTypeDefinition) =>
 const quote = (text: string) => JSON.stringify(text).replaceAll('*/', '*\\/')
 
 /**
+ * The type `Settings` of a stage script: the props that are not standard fields of a stage.
+ */
+const settingsType = (members: readonly { name: string; text: string }[]): string => {
+  const settings = members.filter(({ name }) => !(STAGE_FIELDS as readonly string[]).includes(name))
+  const type =
+    settings.length === 0 ?
+      'export type Settings = Record<string, never>\n'
+    : `export interface Settings {\n${settings.map(({ text }) => text).join('')}}\n`
+  return `/** The settings of the stage type. */\n${type}\n`
+}
+
+/**
  * The text of a generated file.
  */
 const renderScriptTypes = (
@@ -89,12 +102,13 @@ const renderScriptTypes = (
   definition: ComponentTypeDefinition,
   propMap: PropMap,
   secrets: readonly string[] = [],
+  isStage = false,
 ): string => {
   const mapped = mappedProps(propMap, definition)
-  const members = mapped.props.map(
-    ({ name, field }) =>
-      `  /** The field ${quote(field.label)} (${field.id}). */\n  readonly ${name}: ${propType(field.type)}\n`,
-  )
+  const members = mapped.props.map(({ name, field }) => ({
+    name,
+    text: `  /** The field ${quote(field.label)} (${field.id}). */\n  readonly ${name}: ${propType(field.type)}\n`,
+  }))
   const refs = mapped.props.flatMap(({ name, field }) => {
     if (field.type !== 'component') {
       return []
@@ -118,7 +132,8 @@ const renderScriptTypes = (
     `// To write this file again: ${command}\n\n` +
     "import type { Script } from '@thrashplay/wishem-scripts'\n\n" +
     `/** The props of the component type ${component}. */\n` +
-    `export interface Props {\n${members.join('')}}\n\n` +
+    `export interface Props {\n${members.map(({ text }) => text).join('')}}\n\n` +
+    (isStage ? settingsType(members) : '') +
     '/** The props of the target of each component field, by the names of its requirement. */\n' +
     `${refsType}\n` +
     `/** The handlers of a script of the component type ${component}. */\n` +
@@ -204,14 +219,14 @@ export const scriptSidecarTypes = (
   } catch {
     return failed([`${file}: the text is not valid JSON`])
   }
-  let sidecar: { componentType: Id; props?: PropMap; secrets?: readonly string[] }
+  let sidecar: { componentType: Id; props?: PropMap; secrets?: readonly string[]; stage?: unknown }
   try {
     if (isObject(data) && typeof data.componentType === 'string' && data.props === undefined) {
       const { names, problem } = parseSecretNames(file, data)
       if (problem !== undefined) {
         throw new ScriptError(problem)
       }
-      sidecar = { componentType: data.componentType, secrets: names }
+      sidecar = { componentType: data.componentType, secrets: names, stage: data.stage }
     } else {
       sidecar = parseScriptSidecar(file, data)
     }
@@ -222,6 +237,7 @@ export const scriptSidecarTypes = (
     return failed([error.message])
   }
   const { componentType } = sidecar
+  const isStage = sidecar.stage !== undefined
   const definition = definitions.find((candidate) => candidate.id === componentType)
   if (!definition) {
     return { isNewMap: false, componentType, hasDefinition: false, errors: [], warnings: [] }
@@ -238,7 +254,7 @@ export const scriptSidecarTypes = (
       }
     }
     return {
-      text: renderScriptTypes(file, componentType, command, definition, created.props, sidecar.secrets),
+      text: renderScriptTypes(file, componentType, command, definition, created.props, sidecar.secrets, isStage),
       props: created.props,
       isNewMap: true,
       componentType,
@@ -263,7 +279,7 @@ export const scriptSidecarTypes = (
     }
   }
   return {
-    text: renderScriptTypes(file, componentType, command, definition, sidecar.props, sidecar.secrets),
+    text: renderScriptTypes(file, componentType, command, definition, sidecar.props, sidecar.secrets, isStage),
     props: sidecar.props,
     isNewMap: false,
     componentType,

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { generateScriptTypes, scriptTypesLines, type ScriptTypesResult } from './script-types.js'
+import { STAGE_FIELDS } from './stage.js'
 import type { HandlerResult, PropValue, Script } from './types.js'
 
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
@@ -555,6 +556,66 @@ export interface Refs {
     writeFileSync(join(folder, 'colors.ts'), 'export {}\n')
     writeFileSync(join(folder, 'package.json'), '{}\n')
     expect(await run([color()])).toEqual({ files: [], warnings: [], errors: [] })
+  })
+})
+
+describe('the type Settings of a stage script', () => {
+  const STAGE = 'ct_1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
+  const FACTOR_FIELD = 'fld_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  let folder = ''
+
+  const standard = STAGE_FIELDS.map((label, index) => ({
+    id: `fld_00000000-0000-4000-8000-00000000000${index}`,
+    label,
+    type: 'string' as const,
+  }))
+  const standardProps = Object.fromEntries(standard.map(({ id, label }) => [label, id]))
+
+  const generate = async (name: string, definition: ComponentTypeDefinition, sidecar: object) => {
+    writeFileSync(join(folder, `${name}.script.json`), JSON.stringify({ componentType: definition.id, ...sidecar }))
+    const result = await generateScriptTypes({ definitions: [definition], scripts: folder, command: COMMAND })
+    expect(result.errors).toEqual([])
+    return readFileSync(join(folder, `${name}.script.gen.ts`), 'utf8')
+  }
+  const scale: ComponentTypeDefinition = {
+    id: STAGE,
+    label: 'Scale',
+    fields: [...standard, { id: FACTOR_FIELD, label: 'factor', type: 'number' }],
+  }
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'wishem-script-settings-'))
+  })
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  it('gives one member for the setting and no member for a standard field', async () => {
+    const generated = await generate('Scale', scale, {
+      props: { ...standardProps, factor: FACTOR_FIELD },
+      stage: {},
+    })
+    expect(generated).toContain(
+      `export interface Settings {\n  /** The field "factor" (${FACTOR_FIELD}). */\n  readonly factor: number | undefined\n}\n`,
+    )
+  })
+
+  it('gives a type with no member for a stage type with only the standard fields', async () => {
+    const flip = { id: STAGE, label: 'Flip', fields: standard }
+    const generated = await generate('Flip', flip, { props: standardProps, stage: {} })
+    expect(generated).toContain('export type Settings = Record<string, never>\n')
+  })
+
+  it('gives the type for a new sidecar with no prop map', async () => {
+    const generated = await generate('Scale', scale, { stage: {} })
+    expect(generated).toContain('export interface Settings {\n')
+    expect(generated).toContain('  readonly factor: number | undefined\n}\n')
+  })
+
+  it('gives no type Settings for a script with no key stage', async () => {
+    const generated = await generate('Scale', scale, { props: { ...standardProps, factor: FACTOR_FIELD } })
+    expect(generated).not.toContain('Settings')
   })
 })
 

@@ -1,4 +1,6 @@
-import type { CodePart, FieldDefinition } from '@thrashplay/wishem-core'
+import { PRODUCT_ASSET_FILES_ID } from '@thrashplay/wishem-core'
+import type { AssetFilesPart, CodePart, FieldDefinition, Id, Model } from '@thrashplay/wishem-core'
+import { componentsOf, fileOfAsset, listOf, pipelineOf } from '@thrashplay/wishem-image-pipeline/read'
 import { builtInTypeRefusal } from './built-in-types.js'
 import { submit } from './change.js'
 import { readCodeSidecars } from './code-state.js'
@@ -12,7 +14,7 @@ import type {
 } from './schemas.js'
 import type { Target, Tool, ToolContext, ToolResult } from './types.js'
 
-const toField = (field: NewFieldArgs): FieldDefinition => ({
+export const toField = (field: NewFieldArgs): FieldDefinition => ({
   id: newId('fld'),
   label: field.label,
   type: field.type,
@@ -68,6 +70,27 @@ export const addComponentType: Tool<AddComponentTypeArgs> = (context, args) => {
   )
 }
 
+/**
+ * The refusal of the removal of a type that a stage of a pipeline has, with the files of the assets of these pipelines.
+ */
+const usedStageRefusal = (context: ToolContext, componentType: Id): string | undefined => {
+  const joined = context.port.read()
+  const product = joined[context.stores.product] as Model | undefined
+  const workbench = joined[context.stores.workbench] as Model
+  const components = componentsOf(workbench)
+  const files = (joined[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined) ?? {}
+  const used = (product?.assets ?? []).flatMap(({ id }) => {
+    const pipeline = product && pipelineOf(product, workbench, id)
+    const hasType =
+      pipeline && listOf(pipeline.component).some((stage) => components.get(stage)?.type === componentType)
+    return hasType ? [fileOfAsset(files, id)] : []
+  })
+  const label = workbench.definitions.find(({ id }) => id === componentType)?.label ?? componentType
+  return used.length === 0 ?
+      undefined
+    : `The stage type ${label} is used by the pipelines of: ${used.join(', ')}. Remove these stages first.`
+}
+
 export const removeComponentType: Tool<RemoveComponentTypeArgs> = (context, args) =>
   unlessBuiltIn(args.target, args.componentType, () =>
     submit(
@@ -84,6 +107,12 @@ export const removeComponentType: Tool<RemoveComponentTypeArgs> = (context, args
             : undefined,
           ),
         ),
+      {
+        verify: () => {
+          const text = args.target === 'workbench' ? usedStageRefusal(context, args.componentType) : undefined
+          return text === undefined ? undefined : { ok: false, text }
+        },
+      },
     ),
   )
 

@@ -235,10 +235,9 @@ No published package changes. No package and no dependency is new (`agent` depen
 Each result is the result after this change. Each step uses the root of the worktree and Node.js 26. Run each lint, test, and build command in a slot.
 
 1. Run `pnpm --filter @thrashplay/wishem-agent exec vitest run src/tools/stage-types.test.ts src/guide-topics.test.ts src/system-prompt.test.ts`. Result: each test passes.
-2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.stage-type.test.ts`. Result: the test passes. In its kept folder, `workbench/scripts/Flip.ts` and `Flip.script.json` exist, the sidecar has `"stage": { "each": true }`, and the picture of the asset `arrow` is the mirror of `tests/fixtures/stage-type/arrow.png`.
+2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.stage-type.test.ts`. Result: the test passes. It checks in its temporary folder, which it removes, that `workbench/scripts/Flip.ts` and `Flip.script.json` exist, that the sidecar has `"stage": { "each": true }`, and that the picture of the asset `arrow` is the mirror of `tests/fixtures/stage-type/arrow.png`.
 3. Run the same test with `-t "derived"`. Result: the project holds `MyFile.ts`, its sidecar has `"from": "File"`, and `git status` of `nodejs/wishem/image-pipeline/stages` shows no change.
-4. Only with a real agent run in the brief: make a new project, start the workbench, import `arrow.png`, and make the wish `Make a stage that flips the picture left to right`. Result: the reply names the stage type, and the dock shows no error.
-5. Select the asset `arrow`, press `Edit image`, and open `Add step`. Result: the menu lists `Flip`. Select it. Result: the row `Flip` shows `Working` and then no badge, and the picture of the head of the tab is the mirror of the file.
-6. Press `Undo` on the wish. Result: `Add step` does not list `Flip`, and the row `Flip` of `arrow` shows the problem of a stage with no stage type.
+4. Run `pnpm --filter @thrashplay/wishem-image-pipeline exec vitest run src/stage-types.test.ts`. Result: each test passes. The tests check that a script whose sidecar has the key `stage` is a stage type that `Add step` offers, and that a script with no key `stage` is not offered.
+5. Run `pnpm --filter @thrashplay/wishem-image-pipeline exec vitest run src/read.test.ts -t "no script"`. Result: the three tests pass ("skips a component whose type has no script", "gives the problem of each stage of a type with no script, by its name", and "gives one problem for an item with a missing field and no script"). They check the problem `The stage Flip has no stage type. Its script is gone.` for a stage whose script is removed.
 
-Step 4 to 6 without a real agent run: record them as "not run: no real agent run in the brief".
+The wish with the real agent, and the walk of `Add step` and `Undo last wish` in a browser, are steps of the test guide of the milestone. They are not steps of this change.

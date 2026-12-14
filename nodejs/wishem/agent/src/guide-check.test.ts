@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import { STANDARD_FIELDS } from '@thrashplay/wishem-image-pipeline/stage-types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { installPackage, makeProject } from './check/packages-test-support.js'
@@ -40,6 +41,14 @@ const withSecrets = ({ sidecar, definition }: Fixture, secrets: readonly string[
   sidecar: { ...sidecar, secrets },
   definition,
 })
+
+const stageFixture = (): Fixture => {
+  const { sidecar, definition } = fixtureOf(
+    'd',
+    STANDARD_FIELDS.map(({ name, type }) => [name, type] as const),
+  )
+  return { sidecar: { ...sidecar, stage: { each: true } }, definition }
+}
 
 const referenceFixture = (): Fixture => {
   const base = fixtureOf('4', [
@@ -271,6 +280,22 @@ const GUIDES: readonly GuideCase[] = [
     ],
   },
   { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },
+  {
+    file: 'stage-types.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Upscale',
+    section: 'A stage that costs money',
+    fixtures: [withSecrets(stageFixture(), ['upscaler'])],
+  },
+  {
+    file: 'stage-types.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Flip',
+    section: 'The example Flip',
+    fixtures: [stageFixture()],
+  },
   {
     file: 'tasks.md',
     kind: 'script',
@@ -542,7 +567,7 @@ describe('the text of the guide', () => {
     const text = await guideText('script-api.md')
     expect(text).toContain('`checkScript`')
     expect(text).toContain(
-      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, the value `task` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
+      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, the values `task` and `stage` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
     )
     expect(text).toContain('A package of `devDependencies` gives types only')
     expect(text).toContain('`.ts` path')

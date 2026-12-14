@@ -1,0 +1,16 @@
+[
+  { "tool": "addStageType", "arguments": { "label": "Flip", "each": true, "settings": [] } },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Flip",
+      "code": "<Flip.ts>",
+      "sidecar": { "componentType": "$1.componentType", "stage": { "each": true } },
+      "wish": "Flips each picture left to right."
+    }
+  },
+  { "tool": "addImageAsset", "arguments": { "source": "file", "file": "<arrow.png>", "name": "arrow" } },
+  { "tool": "addStage", "arguments": { "asset": "$3.asset", "type": "Flip" } },
+  { "tool": "runStage", "arguments": { "asset": "$3.asset", "stage": "Flip" } }
+]

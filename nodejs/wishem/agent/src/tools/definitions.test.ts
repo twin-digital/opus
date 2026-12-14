@@ -1,7 +1,10 @@
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
-import type { Model } from '@thrashplay/wishem-core'
+import { createAssetFilesPart, createStore, PRODUCT_ASSET_FILES_ID } from '@thrashplay/wishem-core'
+import type { Component, Model } from '@thrashplay/wishem-core'
+import { createHub } from '@thrashplay/wishem-hub'
+import type { Hub } from '@thrashplay/wishem-hub'
 import { builtInDefinitions, FILE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
-import { FILE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
+import { FILE_FIELDS, PIPELINE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
@@ -492,5 +495,112 @@ describe('a field of the type component-list', () => {
       .flatMap((entity) => entity.components)
       .find((candidate) => candidate.id === COLOR_COMPONENT)
     expect(component?.fields[added.field as string]).toEqual(list)
+  })
+})
+
+describe('removeComponentType keeps a stage type that a pipeline uses', () => {
+  const id = (prefix: string, number: number) => `${prefix}_00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
+  const FLIP = id('ct', 1)
+  const UNLISTED = id('ct', 2)
+  const PICTURE = id('ct', 3)
+  const HERO = id('a', 1)
+  const VILLAIN = id('a', 2)
+
+  const stageComponent = (number: number, type = FLIP): Component => ({
+    id: id('c', number),
+    type,
+    enabled: true,
+    fields: {},
+  })
+
+  const pipeline = (number: number, target: string, stages: readonly string[]) => ({
+    id: id('e', number),
+    enabled: true,
+    components: [
+      {
+        id: id('c', 100 + number),
+        type: PIPELINE_TYPE,
+        enabled: true,
+        fields: { [PIPELINE_FIELDS.target]: target, [PIPELINE_FIELDS.stages]: [...stages] },
+      },
+    ],
+  })
+
+  const asset = (assetId: string, target: string) => ({
+    id: assetId,
+    enabled: true,
+    components: [{ id: target, type: PICTURE, enabled: true, fields: {} }],
+  })
+
+  const hubs: Hub[] = []
+
+  afterEach(() => {
+    for (const hub of hubs.splice(0)) {
+      hub.stop()
+    }
+  })
+
+  const setup = (): { hub: Hub; context: ToolContext } => {
+    const workbench: Model = {
+      assets: [],
+      definitions: [
+        ...builtInDefinitions,
+        { id: FLIP, label: 'Flip', fields: [] },
+        { id: UNLISTED, label: 'Scale', fields: [] },
+      ],
+      entities: [
+        { id: id('e', 9), enabled: true, components: [stageComponent(1), stageComponent(2), stageComponent(3)] },
+        { id: id('e', 8), enabled: true, components: [stageComponent(4, UNLISTED)] },
+        pipeline(1, id('c', 11), [id('c', 1), id('c', 2)]),
+        pipeline(2, id('c', 12), [id('c', 3)]),
+      ],
+    }
+    const product: Model = {
+      definitions: [
+        {
+          id: PICTURE,
+          label: 'Picture',
+          fields: [
+            { id: id('fld', 1), label: 'bytes', type: 'bytes', accept: ['image/*'] },
+            { id: id('fld', 2), label: 'width', type: 'number' },
+            { id: id('fld', 3), label: 'height', type: 'number' },
+          ],
+        },
+      ],
+      entities: [],
+      assets: [asset(HERO, id('c', 11)), asset(VILLAIN, id('c', 12))],
+    }
+    const hub = createHub({
+      subsystems: [
+        createStore({ model: workbench }),
+        createStore({ id: 'product', model: product }),
+        createAssetFilesPart({
+          id: PRODUCT_ASSET_FILES_ID,
+          paths: { [HERO]: ['assets/hero.png'], [VILLAIN]: ['assets/villain.png'] },
+        }),
+      ],
+    })
+    hub.start()
+    hubs.push(hub)
+    return { hub, context: toolContext(hub) }
+  }
+
+  it('refuses a used stage type, and names each file of the pipelines one time', async () => {
+    const { hub, context } = setup()
+
+    expect(await removeComponentType(context, { target: 'workbench', componentType: FLIP })).toEqual({
+      ok: false,
+      text: 'The stage type Flip is used by the pipelines of: assets/hero.png, assets/villain.png. Remove these stages first.',
+    })
+    expect(hub.record()).toEqual([])
+  })
+
+  it('leaves a type that no pipeline lists to the refusal of the store', async () => {
+    const { context } = setup()
+
+    const result = await removeComponentType(context, { target: 'workbench', componentType: UNLISTED })
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.ok ? '' : result.text).toContain('The store refused the change.')
   })
 })

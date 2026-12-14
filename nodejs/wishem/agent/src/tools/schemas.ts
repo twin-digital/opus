@@ -52,6 +52,12 @@ const scriptSidecarSchema = sidecarSchema.extend({
     .describe(
       'The names of the secrets that the script needs. Leave it out to keep the secrets of the sidecar file. Use [] to remove them. A name is never a value.',
     ),
+  stage: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      'Only for the script of a stage type: the key stage of the sidecar, as addStageType gives it. Leave it out to keep the key of the sidecar file.',
+    ),
 })
 
 const checkShape = {
@@ -209,6 +215,26 @@ export const addComponentTypeSchema = z.object({
 })
 
 export type AddComponentTypeArgs = z.infer<typeof addComponentTypeSchema>
+
+export const addStageTypeSchema = z.object({
+  label: z.string().min(1).max(64).describe('The label of the stage type, for example "Flip".'),
+  cost: z.number().min(0).optional().describe('The price of one run in US dollars, for the run button.'),
+  each: z.boolean().optional().describe('true: the stage works on each picture alone (a repair or a filter).'),
+  settings: z
+    .array(newFieldSchema)
+    .max(32)
+    .default([])
+    .describe('The settings of the stage type: each field besides the standard fields of a stage.'),
+})
+
+export type AddStageTypeArgs = z.infer<typeof addStageTypeSchema>
+
+export const deriveStageTypeSchema = z.object({
+  from: z.string().describe('The label of a stage type that comes with Wishem.'),
+  label: z.string().min(1).max(64).describe('The label of the new stage type, for example "My file".'),
+})
+
+export type DeriveStageTypeArgs = z.infer<typeof deriveStageTypeSchema>
 
 export const removeComponentTypeSchema = z.object({
   target: targetSchema,

@@ -41,10 +41,10 @@ const rulesOf = (
 const messagesOf = (code: string, files: Record<string, string> = {}) =>
   rulesOf(code, files).problems.map((problem) => problem.message)
 
-const TASK_ONLY = 'Import only types and the value "task" of "@thrashplay/wishem-scripts".'
+const TASK_ONLY = 'Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".'
 
 const SCRIPTS =
-  'The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.'
+  'The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the values "task" and "stage" of @thrashplay/wishem-scripts.'
 
 describe('the packages', () => {
   it('refuses a package that is not permitted, with its position', () => {
@@ -101,12 +101,12 @@ describe('the packages', () => {
     expect(messagesOf(code)).toEqual([TASK_ONLY])
   })
 
-  it('names the types and the value task in the problem of a module that is not permitted', () => {
+  it('names the types and the values task and stage in the problem of a module that is not permitted', () => {
     expect(messagesOf("import fs from 'node:fs'")).toEqual([SCRIPTS])
-    expect(SCRIPTS).toContain('the types and the value "task" of @thrashplay/wishem-scripts')
+    expect(SCRIPTS).toContain('the types and the values "task" and "stage" of @thrashplay/wishem-scripts')
     const packages = packagesOf('product')
     expect(projectMessages("import fs from 'node:fs'", packages)).toEqual([
-      'The module "node:fs" cannot be imported. A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.',
+      'The module "node:fs" cannot be imported. A script imports only files of its folder, the types and the values "task" and "stage" of @thrashplay/wishem-scripts, and the packages of product/package.json.',
     ])
   })
 
@@ -428,7 +428,7 @@ describe('the packages of the side of a script', () => {
     expect(projectMessages("import { a } from 'noise/sub'", product)).toEqual([])
     expect(projectMessages("import { a } from 'noise'", packagesOf('product', { dependencies: ['@s/noise'] }))).toEqual(
       [
-        'The module "noise" cannot be imported. A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.',
+        'The module "noise" cannot be imported. A script imports only files of its folder, the types and the values "task" and "stage" of @thrashplay/wishem-scripts, and the packages of product/package.json.',
       ],
     )
     expect(
@@ -469,13 +469,13 @@ describe('the packages of the side of a script', () => {
 
   it('refuses a package of neither side', () => {
     expect(projectMessages("import { a } from 'left-pad'", packagesOf('workbench'))).toEqual([
-      'The module "left-pad" cannot be imported. A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of workbench/package.json.',
+      'The module "left-pad" cannot be imported. A script imports only files of its folder, the types and the values "task" and "stage" of @thrashplay/wishem-scripts, and the packages of workbench/package.json.',
     ])
   })
 
   it('keeps the text with no packages for a script with no project', () => {
     expect(messagesOf("import { a } from 'left-pad'")).toEqual([
-      'The module "left-pad" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.',
+      'The module "left-pad" cannot be imported. A script imports only files of its folder, and the types and the values "task" and "stage" of @thrashplay/wishem-scripts.',
     ])
     expect(messagesOf("import { a } from 'noise'")[0]).toContain('cannot be imported')
   })
@@ -494,7 +494,7 @@ describe('the packages of the side of a script', () => {
 
 describe('a subpath that leaves the package folder', () => {
   const allowed =
-    'A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.'
+    'A script imports only files of its folder, the types and the values "task" and "stage" of @thrashplay/wishem-scripts, and the packages of product/package.json.'
   const packages = packagesOf('product', { dependencies: ['noise', '@s/noise'], other: ['png'] })
 
   it.each([
@@ -543,7 +543,7 @@ describe('the order of the own dependencies and the other side', () => {
 
 describe('the name of a Node.js module', () => {
   const allowed =
-    'A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.'
+    'A script imports only files of its folder, the types and the values "task" and "stage" of @thrashplay/wishem-scripts, and the packages of product/package.json.'
 
   it.each(['node:fs', 'fs', 'fs/promises', 'node:fs/promises', 'http'])('is never a package: %s', (name) => {
     const packages = packagesOf('product', {

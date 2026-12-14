@@ -68,7 +68,7 @@ describe('the system prompt', () => {
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
     expect(prompt).toContain(
-      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and the tools of the image pipeline needs the argument `target`.',
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, `addStageType`, `deriveStageType`, and the tools of the image pipeline needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
     expect(line('runPlayTests')).toContain('notRun')
@@ -260,6 +260,17 @@ describe('the system prompt', () => {
     expect(lines[tasks + 1]).toBe(
       '- Read the topic `image-filters` before you write a step of a chain of images (a repair, a measure, or a select).',
     )
+  })
+
+  it('says that a step of an image asset is a stage type, and not a chain of targets', async () => {
+    const prompt = await readSystemPrompt()
+    const rules = prompt.slice(prompt.indexOf('\n## Rules\n'), prompt.indexOf('\n## Your reply\n'))
+    const rule = rules.split('\n').find((line) => line.startsWith('- A wish for a step, a filter, or a stage')) ?? ''
+    expect(rule).toContain('a step, a filter, or a stage of an image makes a stage type')
+    expect(rule).toContain('`stage-types`')
+    expect(rule).toContain('`addStageType`')
+    expect(rule).toContain('Do not build a chain of targets for an image asset')
+    expect(rule).toContain('do not use the topics `generators` and `image-filters` for an image asset')
   })
 
   it('gives the rules of the package tools', async () => {

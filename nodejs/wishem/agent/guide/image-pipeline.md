@@ -27,6 +27,8 @@ The designer opens an image asset with `Edit image` (or a double click) and gets
 
 No tool changes a type of Wishem. `writeScript`, `editScript`, `writeView`, `editView`, `addField`, `removeField`, and `removeComponentType` refuse them. `readScript` gives their code. When a wish needs a different behaviour, make a derived stage type.
 
+When a wish needs a step, a filter, or a stage that the list of `Add step` does not have, make a stage type in the project. See the topic `stage-types`.
+
 ## When a stage runs
 
 A stage, or the pipeline component, that is out of date and does not cost money runs by itself. A stage that costs money runs only when `runStage` or the designer starts it. `runStage` asks the designer before a run that costs money. A run that failed or that a person stopped waits for a change of its sources, or for `runStage`.
