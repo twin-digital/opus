@@ -75,6 +75,8 @@ T13-M2 | M | A stage on a disabled entity leaves the pipeline not settled | defe
 T13-M3 | M | No test of claim order and of append at the end | deferred | follow-up logged
 T13-M4 | M | Two new tests have no failing run | deferred | follow-up logged
 T13-M5 | M | The report does not name two removed tests | deferred | follow-up logged
-T14-I1 | I | a run approval is not bound to what was asked | escalated | the fix changes the join rule of ruling R1, the lead rules
+T14-I1 | I | a run approval is not bound to what was asked | fixed | lead ruled R1, 8d38d22e0, re-review 0 Important
 T14-M1 | M | no test of the stage and asset of a joined call | deferred | follow-up logged by the reviewer
 T14-M2 | M | the runStage description does not tell about the question | deferred | follow-up logged by the reviewer
+T14-M3 | M | setStage in the same tick passes the run check | deferred | follow-up logged by the re-reviewer
+T14-M4 | M | no test of component in the approval comparison | deferred | follow-up logged by the re-reviewer

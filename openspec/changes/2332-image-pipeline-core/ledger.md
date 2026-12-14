@@ -134,3 +134,4 @@ The scan found no conflict.
 - For Task 15: the typecheck of `workbench-app` fails on `src/e2e-server.modes.test.ts:10` (`RESULT_TYPE`, removed in 5e2a4dc08). `src/start.image-pipeline.test.ts` still uses `Result` and `setAssetSize` (step 15.1). Task 15 is not started. The PR body does not give the final model yet.
 - For the gate: the three new specimens of `WishBoxSpecimens.tsx` change the `components-wish-box` baselines (`ci-baselines.mjs`).
 - Sublead 13 (brief `sublead-2332m.md`): Ruling: R1 of `2332-rulings-t14b.txt`: an approval applies only to the run of its question (component, stage, file, price, source hash, values); on a difference, no input, the approval is spent, an error result, and the next call asks again. This closes the STOP of T14-I1.
+- Task 14: complete. Fix of T14-I1: 8d38d22e0 (step 14.6), re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T14-rereview-review.txt`).
