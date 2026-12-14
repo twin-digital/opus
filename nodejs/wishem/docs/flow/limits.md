@@ -8,7 +8,9 @@ Owner rule of 2026-12-09 at 01:26 UTC ([note](https://github.com/twin-digital/op
 
 ## Hard caps and soft caps
 
-Owner rule of 2026-12-09 at 21:05 UTC: the caps of `control/limits.json` are hard caps. The lead agent never dispatches above them. The lead agent sets soft caps for the implementers and for the total from the token pace, and dispatches up to the soft caps. Each hour it takes one step from two inputs: the window pace and the weekly pace.
+The current owner rule is R-047 (in `control/rules/` of the state folder): the caps of `control/limits.json` are hard caps, and the lead agent sets soft caps at or below them by the pace. The lead agent never dispatches above the hard caps. It sets soft caps for the implementers and for the total, and dispatches up to the soft caps.
+
+Each hour the lead agent runs `node nodejs/wishem/docs/flow-scripts/pace-check.mjs` one time. The check takes one step from two inputs: the window pace and the weekly pace. `--note <text>` adds a note to the row. `--dry-run` prints the row and writes no file.
 
 - The window pace is the weighted units of the last `pace.windowHours` hours (default 2) from `token-log.mjs`, divided by these hours. Its band is `high` above `pace.slotDownAbove`, `low` below `pace.slotUpBelow`, and `on` otherwise.
 - The weekly pace is the field `pace` of `usage-report.mjs status --json`: points against an even use of the week (positive: more use). Its band is `ahead` above `pace.weekBandPoints` (default 3), `behind` below the negative of that value, and `even` otherwise. Its band is `unknown` when the command fails, gives no pace, or gives `reportDue` true.
@@ -21,7 +23,7 @@ Owner rule of 2026-12-09 at 21:05 UTC: the caps of `control/limits.json` are har
 
 The step `down` lowers each soft cap by one, `up` raises each soft cap by one, and `none` keeps it. A soft cap stays from 0 to its hard cap (0 is a hold). A soft cap above a lowered hard cap comes down to the hard cap, also at the step `none`. The earlier soft caps are those of the last row of `pace-log.csv`. When that row does not have two soft caps that are whole numbers of 0 or more, the earlier soft caps are the hard caps.
 
-After each measure, the lead agent adds one line to `<state>/pace-log.csv` with the columns `time,units_per_hour,window_hours,target,soft_implementers,soft_total,cap_implementers,cap_total,note`. `window_hours` is `pace.windowHours`. `target` is `pace.targetUnitsPerHour`. `cap_implementers` and `cap_total` are the hard caps of `control/limits.json` at the measure. `note` gives the step (down, up, or none), or is empty. The lead agent writes the header when the file does not exist. `dispatch-check.mjs` checks only the hard caps. The file `pace-log.csv` is the record of the soft caps and of the pace.
+`pace-check.mjs` adds one row to `<state>/pace-log.csv` with the columns `time,units_per_hour,window_hours,target,soft_implementers,soft_total,cap_implementers,cap_total,week_pace,window_band,week_band,step,note`. `window_hours` is `pace.windowHours`. `target` is `pace.targetUnitsPerHour`, or empty. `cap_implementers` and `cap_total` are the hard caps of `control/limits.json` at the check. `week_pace` is empty when the week band is `unknown`. `note` is the text of `--note`. `dispatch-check.mjs` checks only the hard caps. The file `pace-log.csv` is the record of the soft caps and of the pace.
 
 **The one answer.** To know if a UI run, a gate run, or an agent can start now, run `node nodejs/wishem/docs/flow-scripts/capacity.mjs`. It prints at most 8 lines: the memory against `stops.anonPct`, the CPU against the gate limit of 75 %, the count of `wishem-playwright*` containers against `caps.uiRuns`, and the lines `UI START`, `GATE START`, and `AGENT START` (yes or no, with the rule name). Read these lines. Do not read the resource log or the load average by hand. Each reading by hand was wrong 4 times (the retrospective of 2026-12-12).
 

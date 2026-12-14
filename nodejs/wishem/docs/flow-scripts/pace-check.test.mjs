@@ -1,8 +1,13 @@
 // Usage: node --test pace-check.test.mjs
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
 
 const { lastSoftCaps, nextCaps, stepOf, weekBand, windowBand, STEPS } = await import('./pace-check.mjs')
+const { defaultDeps, migrate, paceCheck, paceRow, OLD_HEADER, PACE_HEADER } = await import('./pace-check.mjs')
 
 const PACE = { slotDownAbove: 38, slotUpBelow: 24 }
 const status = (pace, reportDue = false) => ({ pace, reportDue })
@@ -121,4 +126,269 @@ test('lastSoftCaps: a last row with no valid soft cap gives null', () => {
   ]) {
     assert.equal(lastSoftCaps(log(row(4, 8), row(implementers, total))), null, `${implementers},${total}`)
   }
+})
+
+const NEW_HEADER =
+  'time,units_per_hour,window_hours,target,soft_implementers,soft_total,cap_implementers,cap_total,week_pace,window_band,week_band,step,note'
+
+test('the headers are the earlier one and the one with the four new columns', () => {
+  assert.equal(OLD_HEADER, HEADER)
+  assert.equal(PACE_HEADER, NEW_HEADER)
+})
+
+test('migrate: the earlier header moves, and each row keeps its note', () => {
+  const rows = [row(4, 8, 'one less, opus reviews'), row(3, 7)]
+  assert.deepEqual(migrate(log(...rows)), {
+    text: [
+      NEW_HEADER,
+      '2026-12-09T21:09Z,39.2,2,21,4,8,5,9,,,,,one less, opus reviews',
+      '2026-12-09T21:09Z,39.2,2,21,3,7,5,9,,,,,',
+      '',
+    ].join('\n'),
+  })
+})
+
+test('migrate: a text with the new header does not change', () => {
+  const text = `${NEW_HEADER}\n2026-12-12T05:00Z,41.2,2,30,19,19,20,20,5.1,high,ahead,down,a, b\n`
+  assert.deepEqual(migrate(text), { text })
+})
+
+test('migrate: an empty text gives the header only', () => {
+  assert.deepEqual(migrate(''), { text: `${NEW_HEADER}\n` })
+})
+
+test('migrate: an unknown header gives an error', () => {
+  assert.deepEqual(migrate('a,b,c\n1,2,3\n'), { error: 'pace-log.csv has an unknown header: a,b,c' })
+})
+
+test('paceRow: the columns of the header, and each new line of the note is a space', () => {
+  const fields = Object.fromEntries(NEW_HEADER.split(',').map((column, index) => [column, index]))
+  assert.equal(paceRow({ ...fields, note: 'a,\nb\r\nc' }), '0,1,2,3,4,5,6,7,8,9,10,11,a, b  c')
+})
+
+const scratch = mkdtempSync(join(tmpdir(), 'pace-check-test-'))
+after(() => rmSync(scratch, { recursive: true, force: true }))
+
+const LIMITS = {
+  caps: { implementers: 20, total: 20 },
+  pace: { targetUnitsPerHour: 30, slotDownAbove: 38, slotUpBelow: 24 },
+}
+const NOW = Date.parse('2026-12-12T05:00:42Z')
+
+/** A state folder with `limits.json` and, when `text` is given, `pace-log.csv`. */
+const stateFolder = ({ limits = LIMITS, text } = {}) => {
+  const dir = mkdtempSync(join(scratch, 'state-'))
+  mkdirSync(join(dir, 'control'))
+  writeFileSync(join(dir, 'control', 'limits.json'), typeof limits === 'string' ? limits : JSON.stringify(limits))
+  if (text !== undefined) writeFileSync(join(dir, 'pace-log.csv'), text)
+  return dir
+}
+const readLog = (dir) => readFileSync(join(dir, 'pace-log.csv'), 'utf8')
+
+/** The real file functions, a fixed clock, and a stub for the two measures. */
+const fakeDeps = (dir, { weighted = 82.4, tokens, usage } = {}) => {
+  const calls = []
+  const answers = {
+    'token-log.mjs': tokens ?? { code: 0, json: { total: { weighted } } },
+    'usage-report.mjs': usage ?? { code: 0, json: status(5.1) },
+  }
+  const runJson = (script, args) => {
+    calls.push([script, args])
+    return answers[script]
+  }
+  return { calls, deps: { ...defaultDeps(), stateDir: dir, now: () => NOW, runJson } }
+}
+
+const EARLIER = `${NEW_HEADER}\n2026-12-12T04:00Z,30.0,2,30,20,20,20,20,0,on,even,none,\n`
+
+test('paceCheck: a full run appends one row and gives one line', async () => {
+  const dir = stateFolder({ text: EARLIER })
+  const { calls, deps } = fakeDeps(dir)
+  const result = await paceCheck({ note: 'planners c614' }, deps)
+  const expected = '2026-12-12T05:00Z,41.2,2,30,19,19,20,20,5.1,high,ahead,down,planners c614'
+  assert.deepEqual(result, {
+    code: 0,
+    out: 'pace check 2026-12-12T05:00Z: window 41.2 u/h (high: above 38), week +5.1 points (ahead: above 3), step down; soft caps 20/20 to 19/19 (hard 20/20)',
+    row: expected,
+  })
+  assert.equal(readLog(dir), `${EARLIER}${expected}\n`)
+  assert.deepEqual(calls, [
+    ['token-log.mjs', ['--since', '2026-12-12T03:00:42.000Z', '--by', 'model', '--json']],
+    ['usage-report.mjs', ['status', '--json']],
+  ])
+})
+
+test('paceCheck: a log with no final line end gets the row on a new line', async () => {
+  const dir = stateFolder({ text: EARLIER.trimEnd() })
+  const { row: added } = await paceCheck({}, fakeDeps(dir).deps)
+  assert.equal(readLog(dir), `${EARLIER}${added}\n`)
+})
+
+test('paceCheck: with no log, the header is new and the earlier soft caps are the hard caps', async () => {
+  const dir = stateFolder({
+    limits: { caps: { implementers: 4, total: 8 }, pace: { slotDownAbove: 38, slotUpBelow: 24 } },
+  })
+  const { row: added } = await paceCheck({}, fakeDeps(dir).deps)
+  assert.equal(added, '2026-12-12T05:00Z,41.2,2,,3,7,4,8,5.1,high,ahead,down,')
+  assert.equal(readLog(dir), `${NEW_HEADER}\n${added}\n`)
+  assert.deepEqual(readdirSync(dir).sort(), ['control', 'pace-log.csv'])
+})
+
+test('paceCheck: the line names the limits of the bands on and behind, and of low and even', async () => {
+  const behind = fakeDeps(stateFolder(), { weighted: 60, usage: { code: 0, json: status(-6.5) } })
+  assert.match(
+    (await paceCheck({}, behind.deps)).out,
+    /window 30\.0 u\/h \(on: 24 to 38\), week -6\.5 points \(behind: below -3\), step up;/,
+  )
+  const even = fakeDeps(stateFolder(), { weighted: 10, usage: { code: 0, json: status(0) } })
+  assert.match(
+    (await paceCheck({}, even.deps)).out,
+    /window 5\.0 u\/h \(low: below 24\), week 0 points \(even: -3 to 3\), step up;/,
+  )
+})
+
+test('paceCheck: a dry run gives the line and the row, and writes no file', async () => {
+  const dir = stateFolder()
+  const result = await paceCheck({ dryRun: true }, fakeDeps(dir).deps)
+  assert.equal(result.code, 0)
+  assert.match(result.out, /soft caps 20\/20 to 19\/19 \(hard 20\/20\); dry run: no row written\n/)
+  assert.equal(result.out.split('\n')[1], result.row)
+  assert.equal(existsSync(join(dir, 'pace-log.csv')), false)
+})
+
+test('paceCheck: a dry run does not move the earlier header', async () => {
+  const dir = stateFolder({ text: log(row(3, 7)) })
+  await paceCheck({ dryRun: true }, fakeDeps(dir).deps)
+  assert.equal(readLog(dir), log(row(3, 7)))
+})
+
+test('paceCheck: a failure of token-log.mjs gives code 2 and no write', async () => {
+  for (const tokens of [
+    { code: 1, json: { total: { weighted: 1 } } },
+    { code: null, json: null },
+    { code: 0, json: null },
+    { code: 0, json: { total: {} } },
+  ]) {
+    const dir = stateFolder({ text: log(row(3, 7)) })
+    const result = await paceCheck({}, fakeDeps(dir, { tokens }).deps)
+    assert.deepEqual(result, { code: 2, out: 'pace-check: token-log.mjs gave no weighted units' })
+    assert.equal(readLog(dir), log(row(3, 7)))
+  }
+})
+
+test('paceCheck: a status with no current report or a failed status gives the week band unknown', async () => {
+  for (const usage of [
+    { code: 3, json: status(9, true) },
+    { code: 1, json: status(9) },
+    { code: null, json: null },
+    { code: 0, json: null },
+  ]) {
+    const result = await paceCheck({}, fakeDeps(stateFolder(), { usage }).deps)
+    assert.equal(result.row, '2026-12-12T05:00Z,41.2,2,30,19,19,20,20,,high,unknown,down,')
+    assert.match(result.out, /, week \(unknown\), step down;/)
+  }
+})
+
+const badPace = [
+  ['slotDownAbove', { slotDownAbove: undefined }],
+  ['slotDownAbove', { slotDownAbove: '38' }],
+  ['slotUpBelow', { slotUpBelow: undefined }],
+  ['slotUpBelow', { slotUpBelow: 39 }],
+  ['windowHours', { windowHours: 0 }],
+  ['windowHours', { windowHours: 25 }],
+  ['windowHours', { windowHours: null }],
+  ['weekBandPoints', { weekBandPoints: -1 }],
+  ['targetUnitsPerHour', { targetUnitsPerHour: '30' }],
+]
+
+test('paceCheck: a value of pace that is not valid gives code 2 and no write', async () => {
+  for (const [key, change] of badPace) {
+    const dir = stateFolder({ limits: { ...LIMITS, pace: { ...LIMITS.pace, ...change } }, text: log(row(3, 7)) })
+    const result = await paceCheck({}, fakeDeps(dir).deps)
+    const expected = { code: 2, out: `pace-check: limits.json pace.${key} is not valid` }
+    assert.deepEqual(result, expected, JSON.stringify(change) ?? key)
+    assert.equal(readLog(dir), log(row(3, 7)))
+  }
+})
+
+test('paceCheck: a limits.json that is not a JSON object gives code 2 and no write', async () => {
+  for (const limits of ['{', '[]', 'null', '7']) {
+    const dir = stateFolder({ limits })
+    const result = await paceCheck({}, fakeDeps(dir).deps)
+    assert.deepEqual(result, { code: 2, out: 'pace-check: limits.json is not a JSON object' }, limits)
+    assert.equal(existsSync(join(dir, 'pace-log.csv')), false)
+  }
+})
+
+test('paceCheck: windowHours sets the start of the window and the division', async () => {
+  const dir = stateFolder({ limits: { ...LIMITS, pace: { ...LIMITS.pace, windowHours: 0.5 } } })
+  const { calls, deps } = fakeDeps(dir, { weighted: 15 })
+  const result = await paceCheck({}, deps)
+  assert.equal(calls[0][1][1], '2026-12-12T04:30:42.000Z')
+  assert.match(result.row, /^2026-12-12T05:00Z,30\.0,0\.5,30,/)
+})
+
+test('paceCheck: a file with the earlier header gets the new header and the new row', async () => {
+  const dir = stateFolder({
+    limits: { ...LIMITS, caps: { implementers: 4, total: 8 } },
+    text: `${OLD_HEADER}\n2026-12-09T21:09Z,39.2,2,21,3,7,5,9,one less, opus\n`,
+  })
+  const { row: added } = await paceCheck({}, fakeDeps(dir, { weighted: 0, usage: { code: 3, json: null } }).deps)
+  assert.equal(readLog(dir), `${NEW_HEADER}\n2026-12-09T21:09Z,39.2,2,21,3,7,5,9,,,,,one less, opus\n${added}\n`)
+  assert.equal(added, '2026-12-12T05:00Z,0.0,2,30,4,8,4,8,,low,unknown,up,')
+  assert.deepEqual(readdirSync(dir).sort(), ['control', 'pace-log.csv'])
+})
+
+test('paceCheck: an unknown header gives code 2 and leaves the file as it is', async () => {
+  const dir = stateFolder({ text: 'a,b,c\n' })
+  const result = await paceCheck({}, fakeDeps(dir).deps)
+  assert.deepEqual(result, { code: 2, out: 'pace-check: pace-log.csv has an unknown header: a,b,c' })
+  assert.equal(readLog(dir), 'a,b,c\n')
+})
+
+/** Runs the command with each path of the run in one fixture folder. */
+const runCommand = (dir, args = []) => {
+  mkdirSync(join(dir, 'home', '.claude', 'projects'), { recursive: true })
+  return spawnSync(process.execPath, [join(import.meta.dirname, 'pace-check.mjs'), ...args], {
+    encoding: 'utf8',
+    timeout: 20_000,
+    killSignal: 'SIGKILL',
+    env: {
+      ...process.env,
+      HOME: join(dir, 'home'),
+      WISHEM_STATE_DIR: dir,
+      WISHEM_UTILIZATION_FILE: join(dir, 'utilization.csv'),
+      WISHEM_NOW: undefined,
+    },
+  })
+}
+
+test('the command measures, prints one line, and writes the log', { timeout: 40_000 }, () => {
+  const dir = stateFolder()
+  const run = runCommand(dir, ['--note', 'first run'])
+  assert.equal(run.stderr, '')
+  assert.equal(run.status, 0)
+  assert.match(
+    run.stdout,
+    /^pace check \d{4}-\d\d-\d\dT\d\d:\d\dZ: window 0\.0 u\/h \(low: below 24\), week \(unknown\), step up; soft caps 20\/20 to 20\/20 \(hard 20\/20\)\n$/,
+  )
+  const lines = readLog(dir).split('\n')
+  assert.equal(lines[0], NEW_HEADER)
+  assert.match(lines[1], /^[^,]+,0\.0,2,30,20,20,20,20,,low,unknown,up,first run$/)
+  assert.equal(lines.length, 3)
+})
+
+test('the command ends with code 2 and one line on stderr for a fault or a bad argument', { timeout: 40_000 }, () => {
+  const dir = stateFolder({ text: 'a,b,c\n' })
+  const fault = runCommand(dir)
+  assert.deepEqual(
+    [fault.status, fault.stdout, fault.stderr],
+    [2, '', 'pace-check: pace-log.csv has an unknown header: a,b,c\n'],
+  )
+  const argument = runCommand(dir, ['--dryrun'])
+  assert.deepEqual(
+    [argument.status, argument.stdout, argument.stderr],
+    [2, '', 'usage: node pace-check.mjs [--dry-run] [--note <text>]\n'],
+  )
+  assert.equal(readLog(dir), 'a,b,c\n')
 })
