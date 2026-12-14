@@ -17,8 +17,11 @@ import {
 import { delimiter, join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { test } from 'node:test'
-import { fresh, run } from './control-fixture.mjs'
+import { fresh, mainRepo, run } from './control-fixture.mjs'
 import { appendEvent } from './work-events.mjs'
+
+// The dispatch check reads origin/main of this empty repository, not of the checkout.
+process.env.GIT_DIR = join(mainRepo(join(fresh(), 'repo')), '.git')
 
 const RULE = ['--source', 'owner', '--by', 'owner']
 /** A state folder with one rule for each role (R-001) and one rule for the fixer and the implementer (R-002). */
@@ -1244,3 +1247,18 @@ test('the drain session (a subagent), no drain, and a dead drain add no count', 
 })
 test('the holders of the logger end', () => holders.forEach((child) => child.kill('SIGKILL')))
 test('cleanup of the drain fixtures', () => rmSync(PROCS, { recursive: true, force: true }))
+
+// --- the plan on origin/main (#2392) ---
+test('the hook gives the line Change of the brief to the dispatch check', () => {
+  const dir = capped({ implementers: 3 })
+  const plan = 'openspec/changes/500-add-thing'
+  mainRepo(join(dir, 'repo'), { files: [`${plan}/tasks.md`] })
+  const env = { ...labelled(dir, []), GIT_DIR: join(dir, 'repo/.git') }
+  const check = '--implementers 0 --total 1 --stability'
+  const refused = checked(dir, withCheck(check), {}, env)
+  assert.equal(refused.decision, 'deny', refused.context)
+  assert.ok(refused.reason.includes(`origin/main has ${plan} and the brief has no line Change`), refused.reason)
+  const named = withCheck(check)
+  const result = checked(dir, { ...named, prompt: `${named.prompt}Change: ${plan}\n` }, {}, env)
+  assert.equal(result.decision, 'allow', result.reason)
+})

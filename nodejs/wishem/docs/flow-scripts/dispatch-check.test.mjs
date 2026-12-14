@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fresh, run as runScript } from './control-fixture.mjs'
+import { fresh, mainRepo, run as runScript } from './control-fixture.mjs'
 import { CAPS, argvFaults, dispatch, fileStore } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
 import { appendEvent, writeHandOff } from './work-events.mjs'
@@ -33,6 +33,7 @@ const make = (over = {}) => {
     clearHandOff: () => {},
     mainHealth: () => MAIN('stable'),
     labels: () => [],
+    issueOnMain: () => ({ plans: [], commits: [] }),
     loadSaved: (key) => data.get(key),
     storeSaved: (key, value) => data.set(key, value),
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
@@ -1004,6 +1005,7 @@ const stateWithLog = () => {
   const stamp = new Date(Date.now() - 60_000).toISOString()
   writeFileSync(join(state, 'resources.csv'), csv(line(stamp, 10, 1)))
   writeFileSync(join(state, 'lead.md'), '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n\n| Agent id | Status |\n|---|---|\n')
+  mainRepo(join(state, 'repo'))
   return state
 }
 const spawnArgs = (...more) => [
@@ -1024,7 +1026,12 @@ const spawnCheck = (state, ...more) =>
   spawnSync(process.execPath, spawnArgs(...more), {
     encoding: 'utf8',
     timeout: 30_000,
-    env: { ...process.env, WISHEM_STATE_DIR: state, WISHEM_LEAD_SHEET: join(state, 'lead.md') },
+    env: {
+      ...process.env,
+      GIT_DIR: join(state, 'repo/.git'),
+      WISHEM_STATE_DIR: state,
+      WISHEM_LEAD_SHEET: join(state, 'lead.md'),
+    },
   })
 
 test('the default wiring adds the sheet row and writes the hand-off file in the state folder', () => {
@@ -1398,4 +1405,74 @@ test('refuses a sonnet work role when the saved labels have plan:milestone', () 
     planRun('fixer', 'sonnet', { ...saved(store), labels: down }).output,
     `${PLAN_REFUSAL} (saved labels of #50, 2h10m old)`,
   )
+})
+
+// Issue #2392: the check reads origin/main for the issue of the brief.
+const onMain = (plans = [], commits = []) => ({ issueOnMain: () => ({ plans, commits }) })
+const PLAN = 'openspec/changes/51-add-thing'
+
+test('refuses an implementing role with a plan on origin/main and no line Change', () => {
+  for (const role of ['sublead', 'implementer', 'fixer']) {
+    const result = run([...base, '--role', role, '--model', 'sonnet', ...counts], onMain([PLAN]))
+    assert.equal(result.code, 1, role)
+    assert.equal(
+      result.output,
+      `DISPATCH no: origin/main has ${PLAN} and the brief has no line Change: add the line "Change: ${PLAN}"`,
+    )
+  }
+})
+
+test('a brief with the line Change, or of another role, is not refused for the plan', () => {
+  assert.equal(run([...base, ...who, '--change-line'], onMain([PLAN])).output, 'DISPATCH yes')
+  for (const [role, model] of [
+    ['planner', 'opus'],
+    ['plan-fix', 'sonnet'],
+    ['task-review', 'sonnet'],
+    ['finisher', 'sonnet'],
+  ]) {
+    assert.equal(as(role, model).code, 0, role)
+    assert.equal(run([...base, '--role', role, '--model', model, ...counts], onMain([PLAN])).code, 0, role)
+  }
+})
+
+test('prints the commits of origin/main that name the issue, on yes and on no', () => {
+  const commits = ['abc1234 fix: one (#51)', 'def5678 feat: two #51']
+  const block = `\ncommits of origin/main that name #51:\n  ${commits.join('\n  ')}`
+  assert.equal(run(base, onMain([], commits)).output, `DISPATCH yes${block}`)
+  const refused = run(['--implementers', '3', '--total', '3'], onMain([], commits))
+  assert.equal(refused.output, `DISPATCH no: implementers 3 (cap 3)${block}`)
+})
+
+test('a read of origin/main that fails marks the line and does not refuse', () => {
+  const result = run(base, {
+    issueOnMain: () => {
+      throw new Error('no ref')
+    },
+  })
+  assert.deepEqual([result.code, result.output], [0, 'DISPATCH yes (origin/main not readable)'])
+})
+
+test('the command reads the plan and the commits of origin/main with git', () => {
+  const state = stateWithLog()
+  try {
+    mainRepo(join(state, 'repo'), {
+      files: [`${PLAN}/tasks.md`, 'openspec/changes/5-other/tasks.md', 'openspec/changes/archive/51-old/tasks.md'],
+      commits: ['fix: the thing (#51)', 'fix: another (#510)', 'feat: body\n\nRefs #51.'],
+    })
+    const args = [join(import.meta.dirname, 'dispatch-check.mjs'), ...base, ...who]
+    const env = { ...process.env, GIT_DIR: join(state, 'repo/.git'), WISHEM_STATE_DIR: state }
+    const out = () => spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 30_000, env }).stdout.trim()
+    const [first, head, ...commits] = out().split('\n')
+    assert.equal(
+      first,
+      `DISPATCH no: origin/main has ${PLAN} and the brief has no line Change: add the line "Change: ${PLAN}"`,
+    )
+    assert.equal(head, 'commits of origin/main that name #51:')
+    assert.deepEqual(
+      commits.map((text) => text.replace(/^ {2}[0-9a-f]+ /, '')),
+      ['feat: body', 'fix: the thing (#51)'],
+    )
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 })

@@ -163,7 +163,7 @@ const fixerFault = (call, input, gates) => {
   return null
 }
 
-const HOOK_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue-number', '--issue']
+const HOOK_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue-number', '--issue', '--change-line']
 
 /** Returns the words of a `Check:` line. A word in `"` can have spaces, and `\"` in it is a `"`. Throws on a `"` with no end. */
 const checkWords = (text) => {
@@ -235,6 +235,7 @@ const dispatchCheck = async (call, role, models, input = {}) => {
     call.model === undefined ? models[0] : String(call.model),
     ...(ownerRule === undefined || ownerRule === null ? [] : ['--owner-rule', ownerRule]),
     ...(issue === undefined ? [] : ['--issue-number', String(issue)]),
+    ...(/^[ \t]*Change:[ \t]*\S/m.test(brief) ? ['--change-line'] : []),
     ...(issue !== undefined && words.includes('--row') ? ['--issue', String(issue)] : []),
   ]
   const { argvFaults, dispatch } = await import('./dispatch-check.mjs')

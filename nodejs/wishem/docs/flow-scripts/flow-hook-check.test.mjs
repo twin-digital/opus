@@ -15,7 +15,10 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { after, test } from 'node:test'
-import { fresh, run } from './control-fixture.mjs'
+import { fresh, mainRepo, run } from './control-fixture.mjs'
+
+// The dispatch check reads origin/main of this empty repository, not of the checkout.
+process.env.GIT_DIR = join(mainRepo(join(fresh(), 'repo')), '.git')
 
 const holders = []
 after(() => holders.forEach((child) => child.kill('SIGKILL')))
