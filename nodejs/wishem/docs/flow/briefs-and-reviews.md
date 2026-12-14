@@ -152,6 +152,27 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
 - **The way back.** The file `control/hook-off` makes the hook do nothing (`control.mjs switch hook-off on`). The switch also turns off `flow-hook`.
 - **A crash permits the command.** When the hook cannot read its input or fails, it writes one line (`<ISO time> bash-hook: <message>`) to `control/hook-errors.log`, prints nothing, and permits the command. It always exits with code 0.
 
+### The hook dispatcher
+
+Each hook entry of the lead session runs `hook-dispatch.mjs` (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). A settings file thus does not name a hook script.
+
+- **The table.** `flow-scripts/hook-rules.json` holds one row for each hook of the lead. A row gives `id`, `event`, an optional `match`, `script`, and `timeout` (see [The scripts](scripts.md#the-scripts)). The dispatcher reads the table at each call. A new row has an effect at the next call of its event, after a refresh of `flow-main`.
+- **The selection.** It selects the rows of the event of the input whose `match` applies, in table order. The match is anchored: `Bash` does not match `BashOutput`. The selected rules run at the same time.
+- **The merge.** A rule that gives no output adds nothing. When one rule gives a result, the dispatcher passes its output and its exit code with no change. When a rule exits with code 2, the dispatcher exits with code 2, and standard error holds the reason of each rule that refuses. Else it makes one JSON object from the JSON results: the strongest `permissionDecision` wins (`deny`, then `ask`, then `allow`), and the contexts and the messages are joined. Text output joins the context only for `SessionStart` and `UserPromptSubmit`. Two or more text results with no JSON result are joined.
+- **The record of a fault.** A rule fault is a spawn error, a signal, a timeout, an exit code other than 0 and 2, or output that starts with `{` and is not JSON. Each fault adds one `crash` row of `hook-dispatch` to `hook-faults.csv` and one line `<ISO time> hook-dispatch: <id>: <message>` to `control/hook-errors.log`. The other rules apply.
+- **A bad table permits the call.** When the dispatcher cannot read its input or the table, it writes one line `<ISO time> hook-dispatch: <message>` to `control/hook-errors.log`, prints nothing, and exits with code 0. No rule runs, so no gate applies. `refresh-flow-main.mjs` refuses a copy with a bad table.
+
+### The designer of a trial
+
+The designer of a trial run gets the change requests one at a time, from the request script `wishem-change-trial`. The designer must not read the requests file.
+
+- **The requests file.** The lead puts it at `requests.json` in a folder above the run folder. `start` finds it there with no `--requests`.
+- **The brief and the dispatch values** do not name the requests file.
+- **The dispatch.** Give the designer brief in the dispatch, or in a line `- Brief: <path>`. The designer brief starts with `You are the designer of run`. Give the run folder in a line `- Run folder: <path>`.
+- **The guard.** `designer-guard.mjs` is a `PreToolUse` hook on `Read`, `Grep`, and `Bash`. It refuses the designer a `requests*.json` file, and a folder that holds one. Each refusal adds one line to `designer-guard.log` of the run folder, and one row to `hook-faults.csv`. It does not check `Glob`, and it does not find a path that a command builds at run time.
+- **The dry run.** The designer of the dry run does one `Read` of the requests file, whose path the dry run dispatch gives. The report gives the refusal and the line of `designer-guard.log`. With no refusal, do not start the run.
+- **A void before the start** is a fault of the dispatch, not of the designer. Check that the brief and the dispatch values do not name the requests file, and that the dry run shows the refusal.
+
 ### The facts of the machine in a brief
 
 A rebuild of the devcontainer changes these facts. The control folder holds their values (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)). The dispatch hook adds them to each brief from the rules of the control folder, so a brief does not repeat them. While the hook does nothing (see [The dispatch hook](#the-dispatch-hook)), a brief gives them as they are here, with the value of each name.

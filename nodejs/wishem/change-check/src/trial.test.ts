@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { PALETTE, png } from './test-world.js'
 import { sentenceFor } from './trial-requests.js'
@@ -96,6 +96,38 @@ describe('start', () => {
     const result = await startRun(world)
     expect(result.code).toBe(1)
     expect(result.err).toContain('no reference folder')
+  })
+})
+
+describe('start without --requests', () => {
+  it('finds requests.json in the nearest folder above the run folder', async () => {
+    const world = makeWorld()
+    const found = join(dirname(world.run), 'requests.json')
+    writeFileSync(
+      found,
+      readFileSync(world.requests, 'utf8').replaceAll('"references":"', `"references":"${dirname(world.requests)}/`),
+    )
+    const run = join(world.run, 'script')
+    const result = await cli(['start', run, '--project', world.project])
+    expect(result.err).toBe('')
+    expect(result.out).toContain('TEXT-ONE')
+    expect((await cli(['status', run])).code).toBe(0)
+  })
+
+  it('refuses when no folder above the run folder has requests.json', async () => {
+    const world = makeWorld()
+    const result = await cli(['start', world.run, '--project', world.project])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('no requests.json in a folder above the run folder')
+    expect(existsSync(world.run)).toBe(false)
+  })
+
+  it('starts in a run folder that holds a refusal line of the designer guard', async () => {
+    const world = makeWorld()
+    mkdirSync(world.run)
+    writeFileSync(join(world.run, 'designer-guard.log'), 'x\n')
+    const result = await startRun(world)
+    expect(result.code).toBe(0)
   })
 })
 
