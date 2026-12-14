@@ -54,3 +54,6 @@ T9-M1 | M | no panel test covers files or other models of scope | deferred | fol
 T9-M2 | M | README says each changed row shows Keep live value | deferred | follow-up logged by the reviewer
 T9-M3 | M | focus goes to the body when Show all goes away | deferred | follow-up logged, the specs give no rule
 T9-M4 | M | step 9.2 is ticked but axe did not run | deferred | follow-up logged, CI of PR 2347 runs axe
+T10-M1 | M | design example shows reason refused, code gives invalid | deferred | follow-up logged by the reviewer
+T10-M2 | M | replay helper makes the update subsystem with no isPerson | deferred | follow-up logged by the reviewer
+T10-M3 | M | one proxy test passed before the code, not reported | deferred | follow-up logged by the reviewer

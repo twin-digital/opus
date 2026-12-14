@@ -104,3 +104,6 @@ The scan found no conflict.
   - R31: in the run mode, a different live value shows `Saved value: <n> items` with no `Keep live value`.
 - Task 9: complete (2a74f54b1, task review 0 Critical, 0 Important, 4 Minor, `.superpowers/T9-review2.txt`). The package test ran in 4 shards, all pass. A full run in one command does not fit 140 s.
 - For the gate: a full `workbench-app` test run leaves two untracked definition files in `workbench/model/definitions/` (Task 15 adds them).
+- Task 10: complete (8d73b11e5, task review 0 Critical, 0 Important, 3 Minor, `.superpowers/T10-review.txt`). The 4 `workbench-app` shards pass after the commit.
+- For Task 15: the replay helper `src/test/replay-record.ts` has no `isPerson` (T10-M2).
+- For the lead: the gate is not authentication. A link client chooses its source ID (D15). View code can send with no user action until #2333.
