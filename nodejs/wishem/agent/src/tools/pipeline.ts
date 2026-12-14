@@ -1,6 +1,7 @@
 import {
   PRODUCT_ASSET_FILES_ID,
   TASKS_ID,
+  isEqual,
   taskView,
   type AssetFilesPart,
   type ByteIndexPart,
@@ -9,6 +10,7 @@ import {
 } from '@thrashplay/wishem-core'
 import {
   actions,
+  componentMark,
   readPipeline as pipelineView,
   runPlan,
   type NewId,
@@ -17,6 +19,7 @@ import {
   type PipelineView,
   type Plan,
   type RunView,
+  type StageType,
 } from '@thrashplay/wishem-image-pipeline'
 import { imageOf } from '@thrashplay/wishem-image-pipeline/actions'
 import type { StagePicture } from '@thrashplay/wishem-scripts'
@@ -37,7 +40,7 @@ import type {
   StopStageArgs,
 } from './schemas.js'
 import { NO_PRODUCT } from './target.js'
-import type { OpenRun, RunSend, Tool, ToolContext, ToolResult } from './types.js'
+import type { AskedRun, OpenRun, RunSend, Tool, ToolContext, ToolResult } from './types.js'
 
 /**
  * The time limit of a task with no limit in its entry, in seconds.
@@ -408,6 +411,11 @@ export const setResult: Tool<SetResultArgs> = (context, args) => {
 
 const NOT_APPROVED: ToolResult = { ok: false, text: 'The designer did not approve the run.' }
 
+const RUN_CHANGED: ToolResult = {
+  ok: false,
+  text: 'The run changed after the question to the designer. Call runStage again to ask again.',
+}
+
 const pendingRun = (seq: number): ToolResult => ({
   ok: true,
   value: { ok: false, pending: true, stage: 'waiting', seq },
@@ -447,6 +455,26 @@ const targetOf = (context: ToolContext, args: RunStageArgs): RunTarget | ToolRes
   }
   const file = (state.files as Partial<AssetFilesPart>)[args.asset]?.[0] ?? args.asset
   return { component, paid: { stage: stage.name, file, price: stage.price ?? null } }
+}
+
+/**
+ * The run that a call asks for in the current state. A run that costs no money is not a run of a question.
+ */
+const runOf = (context: ToolContext, args: RunStageArgs): AskedRun | ToolResult => {
+  const target = targetOf(context, args)
+  if (!('component' in target)) {
+    return target
+  }
+  const { component, paid } = target
+  if (paid === undefined) {
+    return RUN_CHANGED
+  }
+  // A paid target has a state, a component of a stage, and its stage type.
+  const state = stateOf(context) as PipelineState
+  const held = state.workbench.entities.flatMap(({ components }) => components).find(({ id }) => id === component)
+  const type = state.stageTypes.find(({ componentType }) => componentType === held?.type) as StageType
+  const mark = componentMark(held as NonNullable<typeof held>, type)
+  return { component, ...paid, mark, ...(args.values === undefined ? {} : { values: args.values }) }
 }
 
 /**
@@ -500,14 +528,14 @@ const afterRun = async (context: ToolContext, args: RunStageArgs, component: Id,
 const askRun = async (
   context: ToolContext,
   args: RunStageArgs & { stage: string },
-  component: Id,
-  paid: NonNullable<RunTarget['paid']>,
+  run: AskedRun,
 ): Promise<OpenRun | ToolResult> => {
   await context.holdBeforeSubmit?.('runStage')
   if (!context.isOpen()) {
     return CLOSED
   }
-  const asked = await context.port.submit(agentInputs.ask({ wish: context.wish, kind: 'run', ...paid }))
+  const { component, stage, file, price } = run
+  const asked = await context.port.submit(agentInputs.ask({ wish: context.wish, kind: 'run', stage, file, price }))
   if (!asked.ok) {
     return {
       ok: false,
@@ -517,13 +545,14 @@ const askRun = async (
         : `The workbench refused the request. ${asked.problems.map(problemLine).join('\n')}`,
     }
   }
-  const open: OpenRun = { seq: asked.seq, asset: args.asset, stage: args.stage, component }
+  const open: OpenRun = { seq: asked.seq, asset: args.asset, stage: args.stage, component, run }
   context.session.openRun = open
   return open
 }
 
 /**
- * Waits for the answer of the designer, and runs the stage after `allow`. One approval gives one run.
+ * Waits for the answer of the designer, and runs the stage after `allow`. One approval gives at most one run, and only
+ * the run of its question.
  */
 const answerRun = async (
   context: ToolContext,
@@ -547,7 +576,19 @@ const answerRun = async (
     forget()
     return NOT_APPROVED
   }
-  open.sending ??= sendRun(context, args, open.component)
+  if (open.sending === undefined) {
+    const run = runOf(context, args)
+    if ('ok' in run || !isEqual(run, open.run)) {
+      // The approval is spent also for each other call that waits for it.
+      open.sending = Promise.resolve({ ok: false, result: RUN_CHANGED })
+      forget()
+      return RUN_CHANGED
+    }
+    open.sending = sendRun(context, args, open.component)
+  } else if (!isEqual(args.values, open.run.values)) {
+    // The send works the component, so only the values of this call can show another run.
+    return RUN_CHANGED
+  }
   const sent = await open.sending
   forget()
   return afterRun(context, args, open.component, sent)
@@ -569,6 +610,10 @@ export const runStage: Tool<RunStageArgs> = async (context, args) => {
   if (paid === undefined || stage === undefined) {
     return afterRun(context, args, component, await sendRun(context, args, component))
   }
-  const asked = await askRun(context, { ...args, stage }, component, paid)
+  const run = runOf(context, args)
+  if ('ok' in run) {
+    return run
+  }
+  const asked = await askRun(context, { ...args, stage }, run)
   return 'seq' in asked ? answerRun(context, args, asked, deadline) : asked
 }

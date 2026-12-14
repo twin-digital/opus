@@ -145,6 +145,24 @@ export interface AskingRequest {
 export type RunSend = { ok: true; seq: number } | { ok: false; result: ToolResult }
 
 /**
+ * The run that the designer is asked about.
+ */
+export interface AskedRun {
+  component: string
+  /**
+   * The name of the stage.
+   */
+  stage: string
+  file: string
+  price: number | null
+  /**
+   * The source hash of the component.
+   */
+  mark: string
+  values?: Record<string, unknown>
+}
+
+/**
  * The run question of a wish session that a call of `runStage` has not ended.
  */
 export interface OpenRun {
@@ -161,8 +179,9 @@ export interface OpenRun {
    * The component of the stage that the designer is asked about.
    */
   component: string
+  run: AskedRun
   /**
-   * The send of the event `run`, in flight or done.
+   * The send of the event `run`, in flight or done. A failure when the run of the approval changed.
    */
   sending?: Promise<RunSend>
 }

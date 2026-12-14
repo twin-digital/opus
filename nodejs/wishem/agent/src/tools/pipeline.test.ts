@@ -80,6 +80,7 @@ const PROMPT = 'fld_f0000000-8888-4888-8888-888888888888'
 const DIGEST = 'digest-1'
 const WISH = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 const NOT_APPROVED = 'The designer did not approve the run.'
+const RUN_CHANGED = 'The run changed after the question to the designer. Call runStage again to ask again.'
 const TEST_RESULT = 'test/result'
 
 const TEST_TIMEOUT = 60_000
@@ -1796,19 +1797,178 @@ describe('runStage asks the designer before a run that costs money', () => {
     TEST_TIMEOUT,
   )
 
+  interface Changed {
+    /**
+     * The context of each call, which reads the changed state after `apply`.
+     */
+    context: ToolContext
+    apply: () => Promise<void> | void
+    /**
+     * The arguments of each call after the change.
+     */
+    args: { asset: Id; stage: string; values?: Record<string, number> }
+  }
+
+  type Change = (h: Harness, args: { asset: Id; stage: string }, component: Id) => Changed
+
+  const stageTypesAs = (h: Harness, args: Changed['args'], change: Partial<StageType>): Changed => {
+    let changed = false
+    const stageTypes = () =>
+      STAGE_TYPES.map((type) => (changed && type.componentType === GENERATE ? { ...type, ...change } : type))
+    return { context: { ...h.context, stageTypes }, args, apply: () => void (changed = true) }
+  }
+
+  const promptChange = async (h: Harness, { asset, stage }: { asset: Id; stage: string }) => {
+    values(await setStage(h.context, { asset, stage, settings: { prompt: 'a red ship' } }))
+  }
+
+  const CHANGES: [string, Change][] = [
+    ['price: the cost of the sidecar', (h, args) => stageTypesAs(h, args, { stage: { cost: 50 } })],
+    ['price: no cost in the sidecar', (h, args) => stageTypesAs(h, args, { stage: {} })],
+    ['code: the script of the stage type', (h, args) => stageTypesAs(h, args, { code: 'fnv1a64-00000000000000c2' })],
+    ['setting: prompt', (h, args) => ({ context: h.context, args, apply: () => promptChange(h, args) })],
+    [
+      'values of the call',
+      (h, args) => ({ context: h.context, args: { ...args, values: { count: 100 } }, apply: () => undefined }),
+    ],
+    [
+      'file: the first path of the asset',
+      (h, args) => {
+        let path = 'assets/ship.png'
+        const read = h.context.port.read.bind(h.context.port)
+        const port = {
+          ...h.context.port,
+          read: () => ({ ...read(), [PRODUCT_ASSET_FILES_ID]: { [args.asset]: [path] } }),
+        }
+        return { context: { ...h.context, port }, args, apply: () => void (path = 'assets/copy.png') }
+      },
+    ],
+    [
+      'stage: its name, for a call with the component ID',
+      (h, args, component) => ({
+        context: h.context,
+        args: { ...args, stage: component },
+        apply: async () => {
+          values(await setStage(h.context, { asset: args.asset, stage: component, name: 'Other' }))
+        },
+      }),
+    ],
+  ]
+
+  it.each(CHANGES)(
+    'A run that changed after the question: %s',
+    async (_case, change) => {
+      const h = await start()
+      const { component, args } = await paid(h)
+      const changed = change(h, args, component)
+      const first = { asset: args.asset, stage: changed.args.stage }
+      const pending = await within(runStage({ ...changed.context, callLimitMs: 100 }, first), WAIT)
+      expect(pending).toMatchObject({ value: { pending: true } })
+      const seq = await waiting(h)
+      await changed.apply()
+      await answer(h, seq, 'allow')
+      expect(await within(runStage(changed.context, changed.args), WAIT)).toEqual({ ok: false, text: RUN_CHANGED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+      const again = runStage(changed.context, changed.args)
+      await answer(h, await waiting(h, 1), 'allow')
+      values(await within(again, WAIT))
+      expect(inputsOf(h, 'agent/ask')).toHaveLength(2)
+      expect(inputsOf(h, SEND_INPUT)).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
   it(
-    'runs the stage that the designer approved, when another stage has its name after the question',
+    'sends no input when the stage costs no money after the question',
     async () => {
       const h = await start()
-      const { asset, component, args } = await paid(h)
+      const { args } = await paid(h)
+      const changed = stageTypesAs(h, args, { cost: false })
+      const call = runStage(changed.context, args)
+      const seq = await waiting(h)
+      await changed.apply()
+      await answer(h, seq, 'allow')
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: RUN_CHANGED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'a change during the wait of one call: gives the error result and sends no update/send',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      const call = runStage(h.context, args)
+      const seq = await waiting(h)
+      await promptChange(h, args)
+      await answer(h, seq, 'allow')
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: RUN_CHANGED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the error result to a call that joins the send with other values, and does not change the send',
+    async () => {
+      const h = await start()
+      const { component, args } = await paid(h)
+      const sending = Promise.withResolvers<undefined>()
+      const release = Promise.withResolvers<undefined>()
+      // The first hold of the call is before the question, and the second is before the send.
+      let holds = 0
+      const holdBeforeSubmit = async () => {
+        holds += 1
+        if (holds === 2) {
+          sending.resolve(undefined)
+          await release.promise
+        }
+      }
+      const first = runStage({ ...h.context, holdBeforeSubmit }, args)
+      await answer(h, await waiting(h), 'allow')
+      await within(sending.promise, WAIT)
+      const joined = await within(runStage(h.context, { ...args, values: { count: 100 } }), WAIT)
+      expect(joined).toEqual({ ok: false, text: RUN_CHANGED })
+      release.resolve(undefined)
+      values(await within(first, WAIT))
+      expect(inputsOf(h, SEND_INPUT).map(({ payload }) => payload)).toEqual([{ component, name: 'run' }])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'does not use a spent approval for another call that waits for it',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      values(await within(runStage({ ...h.context, callLimitMs: 100 }, args), WAIT))
+      const seq = await waiting(h)
+      const other = runStage(h.context, { ...args, values: { count: 100 } })
+      const same = runStage(h.context, args)
+      await answer(h, seq, 'allow')
+      expect(await within(Promise.all([other, same]), WAIT)).toEqual([
+        { ok: false, text: RUN_CHANGED },
+        { ok: false, text: RUN_CHANGED },
+      ])
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'runs no stage when another stage has the name of the approved stage',
+    async () => {
+      const h = await start()
+      const { asset, args } = await paid(h)
       await withStage(h, asset, 'Flip')
       const call = runStage(h.context, args)
       const seq = await waiting(h)
       values(await setStage(h.context, { asset, stage: 'Generate', name: 'Old' }))
       values(await setStage(h.context, { asset, stage: 'Flip', name: 'Generate' }))
       await answer(h, seq, 'allow')
-      values(await within(call, WAIT))
-      expect(inputsOf(h, SEND_INPUT).map(({ payload }) => payload)).toEqual([{ component, name: 'run' }])
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: RUN_CHANGED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
     },
     TEST_TIMEOUT,
   )
