@@ -228,6 +228,34 @@ test('writes the sheet row and makes no board write, only on yes', () => {
   )
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
 })
+test('does not add the note to a row that holds it', () => {
+  const args = [...base, '--issue', '51', '--row', '| a1 | run [implementer sonnet] |']
+  assert.deepEqual(run(args).calls[0], ['row', '| a1 | run [implementer sonnet] |'])
+})
+test('a check by hand and the check of the Agent call add one row', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dispatch-check-test-'))
+  const earlier = process.env.WISHEM_LEAD_SHEET
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, '# Lead\n')
+    process.env.WISHEM_LEAD_SHEET = file
+    const { deps } = make()
+    delete deps.addRow
+    for (const row of ['a1 | run', 'a1 | run [implementer sonnet]']) {
+      assert.equal(dispatch([...base, ...who, '--issue', '51', '--row', row], deps).output, 'DISPATCH yes')
+    }
+    assert.deepEqual(
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((text) => text.includes('a1')),
+      ['| a1 | run [implementer sonnet] |'],
+    )
+  } finally {
+    if (earlier === undefined) delete process.env.WISHEM_LEAD_SHEET
+    else process.env.WISHEM_LEAD_SHEET = earlier
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
 test('hands the row text over for the next field of the hook line, only on yes', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
   assert.deepEqual(run(args).calls, [

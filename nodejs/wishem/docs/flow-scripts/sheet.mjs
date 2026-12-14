@@ -2,7 +2,7 @@
 // `no-start` writes one line for each milestone in the block of no-start lines and removes its earlier no-start lines in that block.
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
-// `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed lines.
+// `add` appends a row to the first table, or makes a table under `## Running agents`. It adds no row that the sheet holds. Each command sets the `Updated:` stamp (UTC) and prints the changed lines.
 // A lock `<sheet>.lock` (5 s wait, a lock older than 30 s is removed) lets one writer at a time read, change, and rename the sheet.
 // A sheet above 6000 bytes gives one warning line on stderr. The exit code stays 0.
 //
@@ -109,6 +109,24 @@ const stamped = (text) => {
   return text.replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`)
 }
 
+// Appends the row to the first table. A sheet with no table gets one under the heading of the running agents.
+const addRow = (lines, row) => {
+  let last = lines.findIndex(isRow)
+  if (last !== -1) {
+    while (isRow(lines[last + 1] ?? '')) last += 1
+    lines.splice(last + 1, 0, row)
+    return
+  }
+  const table = ['| Agent [role model] |', '| --- |', row]
+  const heading = lines.findIndex((line) => line.startsWith('## Running agents'))
+  if (heading !== -1) {
+    lines.splice(heading + 1, 0, '', ...table, ...(lines[heading + 1]?.trim() ? [''] : []))
+    return
+  }
+  while (lines.at(-1) === '') lines.pop()
+  lines.push('', '## Running agents', '', ...table, '')
+}
+
 const change = (lines) => {
   if (command === 'no-start') {
     const text = writeNoStart(lines.join('\n'), entries, new Date())
@@ -137,12 +155,8 @@ const change = (lines) => {
     changed = lines[index]
     lines.splice(index, 1)
   } else {
-    const header = lines.findIndex(isRow)
-    if (header === -1) fail('no table in the sheet')
-    let last = header
-    while (last + 1 < lines.length && isRow(lines[last + 1])) last += 1
     changed = asRow(first)
-    lines.splice(last + 1, 0, changed)
+    if (!lines.includes(changed)) addRow(lines, changed)
   }
 
   return { text: stamped(lines.join('\n')), changed }

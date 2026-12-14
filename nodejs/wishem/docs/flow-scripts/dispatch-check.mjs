@@ -423,7 +423,7 @@ export const dispatch = (argv, overrides = {}) => {
   if (issue !== undefined) {
     const note = ` [${role} ${model}${ownerRule === undefined ? '' : `, owner rule ${ownerRule}`}]`
     const end = /\s*\|\s*$/.exec(row)?.index ?? row.length
-    const text = `${row.slice(0, end)}${note}${row.slice(end)}`
+    const text = row.includes(note.trim()) ? row : `${row.slice(0, end)}${note}${row.slice(end)}`
     try {
       deps.addRow(text)
     } catch (error) {
