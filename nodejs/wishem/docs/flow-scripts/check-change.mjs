@@ -618,9 +618,8 @@ const needFor = (io, packages, options, commit) => {
   const mergeBase = gitText(io, ['merge-base', commit, base])
   const diff =
     mergeBase === undefined ? undefined : gitText(io, ['diff', '--name-only', '--no-renames', mergeBase, commit])
-  if (given !== undefined)
-    return { names: listOf(given), reasons: [], explicit: true, files: diff === undefined ? [] : lines(diff) }
   if (diff === undefined) return undefined
+  if (given !== undefined) return { names: listOf(given), reasons: [], explicit: true, files: lines(diff) }
   const found = classify(io, packages, lines(diff), mergeBase, commit)
   const empty = found.names.length === 0 && found.scripts === undefined
   const reason = found.reasons.length > 0 ? found.reasons.join('; ') : 'no changed file needs a check'

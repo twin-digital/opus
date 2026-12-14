@@ -1921,6 +1921,7 @@ if (fs.existsSync(${JSON.stringify(hold)}) && process.argv.includes(${JSON.strin
     ['init', '-q'],
     ['add', '.'],
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x', '--no-verify'],
+    ['update-ref', 'refs/remotes/origin/main', 'HEAD'],
   ])
     assert.equal(spawnSync('git', args, { cwd: root, env }).status, 0)
   const start = () => {
@@ -2257,6 +2258,28 @@ test('--packages selects the changed specs only, not all', async () => {
   assert.equal(verify(world, path, '--need', 'ui', '--packages', PIXI).code, 0)
   cleanup(world)
 })
+
+for (const command of ['diff', 'merge-base']) {
+  test(`--packages with a failed git ${command} fails run and verify`, async () => {
+    const world = pixiWorld()
+    assert.equal(await main(['run', '--ui', '--packages', PIXI], world.io), 0)
+    const { path } = lastReceipt(world)
+    const git = world.io.git
+    world.io.git = (args) =>
+      args[0] === command && args[1] !== '--is-ancestor' ? { status: 128, stdout: '' } : git(args)
+    world.execCalls.length = 0
+    for (const flag of ['--ui', '--ui-only']) {
+      world.out.length = 0
+      assert.equal(await main(['run', flag, '--packages', PIXI], world.io), 2)
+      assert.deepEqual(world.out, ['CHECK: git cannot find the changed files'])
+    }
+    assert.deepEqual(world.execCalls, [])
+    const result = verify(world, path, '--need', 'ui', '--packages', PIXI)
+    assert.equal(result.code, 1)
+    assert.match(result.text, /git cannot find the changed files/)
+    cleanup(world)
+  })
+}
 
 test('uiParts of a list of a node --test package runs the files through ui-run.mjs', () => {
   const parts = uiParts('@t/c', ['tests/a.ui.test.ts'], true)
