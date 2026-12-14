@@ -16,3 +16,7 @@
 ## Tasks
 
 - Task 1: complete (commits dae0d91..fb4f5d1, review clean, 2 Minor deferred).
+- Task 2: complete (commits 0f29b6a..7e93b6e, T2-I1 escalated, 3 Minor deferred). Draft PR #2381.
+- STOP before Task 3. Open for the lead:
+  1. T2-I1: D4 records the first line of standard error. For a thrown error, Node.js prints `file:///...:1` first. The "Examples" and test guide step 4 expect the `TypeError` line. Proposal: D4 takes the first line that matches `^\w*Error\b`, else the first line (a change in `fault()` and one test).
+  2. Task 4.1: `refresh_flow_main` is now `refresh-flow-main.mjs`. Proposal: add the table check to that script after the `agents.mjs` check, with a test, and describe it in `starting-the-lead.md`.

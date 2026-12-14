@@ -19,8 +19,8 @@ Read: design.md "Context", D3, "Interfaces", "Tests and fixtures"; spec `wishem/
 Files: `hook-dispatch.mjs`, `hook-dispatch.test.mjs`
 Interfaces: produces `classify(result)` and `mergeResults(event, items)`, which Task 3 consumes.
 
-- [ ] 2.1 Write the merge tests of design.md "Tests and fixtures" (Merge), and show the failing run.
-- [ ] 2.2 Add `classify` and `mergeResults` (D3). Verify with the command of 1.2.
+- [x] 2.1 Write the merge tests of design.md "Tests and fixtures" (Merge), and show the failing run.
+- [x] 2.2 Add `classify` and `mergeResults` (D3). Verify with the command of 1.2.
 
 ## Task 3: The dispatcher process and the record of a fault
 
