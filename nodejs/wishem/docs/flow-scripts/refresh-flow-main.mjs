@@ -1,6 +1,8 @@
-// Usage: node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs   (run from the repository)
+// Usage: node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs
 // Fetches origin/main, extracts the flow scripts and agent files into <state>/flow-main-<UTC time>,
 // checks them with agents.mjs and the rule table, and switches the link <state>/flow-main to the new folder (one rename).
+// The repository is that of the current folder, else WISHEM_REPO_DIR, else /workspace/opus.
+// After the switch it records the control change with control.mjs.
 // It does not run the copy check. On a fault it removes the new folder and leaves flow-main as it was.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs'
@@ -8,6 +10,7 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
+import { REPO_DIR } from './work-lib.mjs'
 
 const SCRIPTS = 'nodejs/wishem/docs/flow-scripts'
 const PATHS = [SCRIPTS, 'nodejs/wishem/docs/flow/agents']
@@ -46,26 +49,54 @@ try {
 }`
 }
 
+const repositoryOf = (cwd, fallback) => {
+  const top = (dir) => run('git', ['rev-parse', '--show-toplevel'], dir).trim()
+  try {
+    return top(cwd)
+  } catch {
+    return top(fallback)
+  }
+}
+
+/** Records the control change. Returns the text to add to the output line: empty, or the fault. */
+const recordChange = (stateDir, what) => {
+  const control = join(import.meta.dirname, 'control.mjs')
+  try {
+    execFileSync(process.execPath, [control, 'commit', '--by', 'lead', what], {
+      env: { ...process.env, WISHEM_STATE_DIR: stateDir },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 120000,
+    })
+    return ''
+  } catch (error) {
+    return `; control change NOT written: ${firstLine(error)}`
+  }
+}
+
 /**
- * Refreshes `<stateDir>/flow-main` from `origin/main` of the repository of `cwd`.
+ * Refreshes `<stateDir>/flow-main` from `origin/main` of the repository of `cwd`, or of `repoDir` when `cwd` is in no
+ * repository. A refresh that succeeded records the control change of `stateDir`.
  * Returns `{ output, code }`: one line, and 0 or 1.
  */
-export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = {}) => {
+export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd(), repoDir = REPO_DIR } = {}) => {
   const name = folderName()
   const dir = join(stateDir, name)
   const tmpLink = join(stateDir, `${name}.tmp`)
   const tar = join(stateDir, `${name}.tar`)
   let previous
+  let commit
   try {
     previous = readlinkSync(join(stateDir, 'flow-main'))
   } catch {
     previous = undefined
   }
   try {
-    const repo = run('git', ['rev-parse', '--show-toplevel'], cwd).trim()
+    const repo = repositoryOf(cwd, repoDir)
     mkdirSync(dir)
     run('git', ['fetch', '-q', 'origin', 'main'], repo)
-    run('git', ['archive', '-o', tar, 'origin/main', ...PATHS], repo)
+    commit = run('git', ['rev-parse', '--short=9', 'origin/main'], repo).trim()
+    run('git', ['archive', '-o', tar, commit, ...PATHS], repo)
     run('tar', ['-x', '-f', tar, '-C', dir], repo)
     run('node', [join(dir, SCRIPTS, 'agents.mjs')], repo)
     run('node', ['--input-type=module', '-e', rulesCheck(dir)], repo)
@@ -91,7 +122,8 @@ export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = 
     removed += 1
   }
   rmSync(tar, { force: true })
-  return { output: `refresh-flow-main: flow-main -> ${name} (removed ${removed})`, code: 0 }
+  const fault = recordChange(stateDir, `flow-main refreshed to origin/main ${commit} (${name})`)
+  return { output: `refresh-flow-main: flow-main -> ${name} (removed ${removed})${fault}`, code: 0 }
 }
 
 if (isMain(import.meta.url)) {
