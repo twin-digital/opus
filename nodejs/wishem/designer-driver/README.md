@@ -169,7 +169,7 @@ wishem-driver shot <file> [--project <folder>]
 wishem-driver state [--project <folder>]
 ```
 
-`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The last line is `agent: busy` when the dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise. The format is the format of `page-driver.mjs`.
+`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The line before the last line is `tasks: working` when the page shows a task status that works, and `tasks: idle` otherwise. The command does not see a task whose status the page does not show. The last line is `agent: busy` when the dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise. The format is the format of `page-driver.mjs`.
 
 ## Use by an agent
 

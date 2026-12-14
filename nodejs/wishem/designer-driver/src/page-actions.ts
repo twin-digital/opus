@@ -174,6 +174,9 @@ const isBusy = async (page: Page): Promise<boolean> =>
   (await page.locator(DOCK).getByRole('button', { name: 'Stop', exact: true }).count()) > 0 ||
   (await page.locator(DOCK).getByText('Wishem is working').count()) > 0
 
+const readTasks = async (page: Page): Promise<'working' | 'idle'> =>
+  (await page.locator('[data-task-working]').count()) > 0 ? 'working' : 'idle'
+
 const readQuestion = async (page: Page): Promise<{ question: string; buttons: string[] }> => {
   const request = page.locator(`${DOCK} [data-package-request]`).first()
   if ((await request.count()) === 0) {
@@ -356,7 +359,11 @@ export const createActions = (project: string): PageActions => {
 
   const state = async (page: Page): Promise<CallResult> => ({
     exitCode: 0,
-    out: `${formatState({ ...(await readState(page)), agent: (await isBusy(page)) ? 'busy' : 'idle' })}\n`,
+    out: `${formatState({
+      ...(await readState(page)),
+      tasks: await readTasks(page),
+      agent: (await isBusy(page)) ? 'busy' : 'idle',
+    })}\n`,
   })
 
   return { wish, 'wait-reply': waitReply, click, fill: fillControl, controls: listControls, key, shot, state }

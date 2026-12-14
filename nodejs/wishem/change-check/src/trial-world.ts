@@ -48,6 +48,7 @@ if (existsSync(control('driver-saving'))) {
 }
 console.log('entities: Game 1a2b')
 console.log(saving ? 'Count.step = 5 [saving]' : 'Count.step = 5')
+console.log(existsSync(control('driver-task-working')) ? 'tasks: working' : 'tasks: idle')
 console.log(busy ? 'agent: busy' : 'agent: idle')
 `
 
