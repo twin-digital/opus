@@ -26,8 +26,8 @@ interface Draft {
   height?: string
 }
 
-const MAX_SIDE = 1024
-const isSide = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= MAX_SIDE
+export const MAX_SIDE = 1024
+export const isSide = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= MAX_SIDE
 
 /**
  * The fields `Width` and `Height` in pixels. Enter, or the focus that leaves the two fields, commits them.

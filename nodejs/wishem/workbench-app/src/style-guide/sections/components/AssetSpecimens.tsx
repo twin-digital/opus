@@ -78,7 +78,13 @@ const pngEntry = (width: number, height: number) => ({ mediaType: 'image/png', s
 /**
  * The import controls of the specimens of the product panel: idle, with the button enabled.
  */
-export const idleImports: ImportControlsProps = { results: [], skipped: 0, onFiles: noop, onClear: noop }
+export const idleImports: ImportControlsProps = {
+  results: [],
+  skipped: 0,
+  onFiles: noop,
+  onClear: noop,
+  renderNewImage: () => null,
+}
 
 const results: ImportResult[] = [
   { id: 1, name: 'ring.png', state: 'imported' },

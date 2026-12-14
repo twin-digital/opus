@@ -21,7 +21,7 @@ import { STAMP, WAIT_MS, assetCount, assetFiles, dragEventOf, dropFiles, ownPng 
 const WAIT = { timeout: WAIT_MS }
 const status = (page: Page) => page.locator('[data-assets] [role="status"]:not(.sr-only)')
 const lines = (page: Page) => status(page).locator('li')
-const importButton = (page: Page) => page.getByRole('button', { name: 'Import images' })
+const importButton = (page: Page) => page.getByRole('button', { name: 'Add image' })
 
 /**
  * Opens the page and gives the number of assets that the server has now.
@@ -40,6 +40,8 @@ test('step 5: the button imports a selected file, and the same file again', asyn
   const file = `button-${STAMP}.png`
   for (const round of [1, 2]) {
     await importButton(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitem', { name: 'Add image from file...' })).toBeFocused(WAIT)
     const chooser = page.waitForEvent('filechooser', WAIT)
     // A round trip to the page makes sure that the browser intercepts the chooser before the key.
     await page.evaluate(() => undefined)
@@ -71,9 +73,7 @@ test('step 6: a drop of notes.txt and Gold Ring.png gives one refusal and one im
   await expect.poll(() => assetCount(page), WAIT).toBe(before + 1)
 })
 
-test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the focus to Import images', async ({
-  page,
-}) => {
+test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the focus to Add image', async ({ page }) => {
   test.setTimeout(150_000)
   const before = await open(page)
   const files = Array.from({ length: 21 }, (_v, n) => ({ name: `ring ${String(n + 1)}.png`, type: 'image/png' }))

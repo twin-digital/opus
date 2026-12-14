@@ -123,7 +123,7 @@ The agent makes an image with the tool `putImage`. The tool takes a grid of pixe
 
 An image comes into a product in three ways. (**Proposed**)
 
-- **Import.** The designer drops PNG, JPEG, and WebP files on the page of the workbench, or presses `Import images`. The page posts each file to the workbench process, which keeps the bytes in the hidden store of the product. Then the page sends one `product/add-asset` input. The input adds an asset with one component that holds the hash. The record holds the input, and a rewind removes the asset. The bytes stay in the hidden store.
+- **Import.** The designer drops PNG, JPEG, and WebP files on the page of the workbench, or selects `Add image from file...` in the menu `Add image`. The page posts each file to the workbench process, which keeps the bytes in the hidden store of the product. Then the page sends one `product/add-asset` input. The input adds an asset with one component that holds the hash. The record holds the input, and a rewind removes the asset. The bytes stay in the hidden store.
 - **Hand edit.** A person saves a PNG file in `assets/` of the product model folder. The storage subsystem sends the new hash for the asset that the file belongs to.
 - **Tool.** A tool of the page can add an asset with the same input, `product/add-asset`. The agent adds an asset with `addAsset`, after it keeps the bytes with `putImage`.
 

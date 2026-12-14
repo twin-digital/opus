@@ -7,6 +7,7 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
+import { runPlan, type Plan } from '@thrashplay/wishem-image-pipeline'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import {
   useCallback,
@@ -20,19 +21,23 @@ import {
 } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
+import { NewImageDialog } from '../components/NewImageDialog.js'
 import { assetImageHash } from '../components/assets.js'
 import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
 import { outcomeText } from '../outcome-text.js'
 import type { IdPrefix } from './new-id.js'
+import { PagePartsContext } from './page-parts.js'
 import type { PagePort } from './page-port.js'
+import { pagePipelineHost } from './pipeline-host.js'
 import { runState } from './run-state.js'
 import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { useByteEntry } from './use-byte-entry.js'
 import { usePart } from './use-part.js'
+import { usePipelineState } from './use-pipeline.js'
 import type { StageState } from './use-stage-link.js'
 
 /**
@@ -96,6 +101,23 @@ const subjectOf = (operation: string): string =>
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
 
+const NewImage = ({
+  input,
+  onCreated,
+  onClose,
+}: {
+  input: InputPort | undefined
+  onCreated: (asset: Id) => void
+  onClose: () => void
+}) => {
+  const state = usePipelineState()
+  const run = async (plan: Plan) => {
+    const outcome = await runPlan(plan, pagePipelineHost(input))
+    return outcome.ok ? undefined : outcome.problem
+  }
+  return state ? <NewImageDialog state={state} run={run} onCreated={onCreated} onClose={onClose} /> : null
+}
+
 /**
  * Draws nothing when the port reads no part `product`.
  */
@@ -145,6 +167,15 @@ export const ProductTool = ({
     source === 'workbench' ? 'An import adds an asset to the product.' : undefined,
   )
   const dragging = useFileDrop(imported.onFiles, product !== undefined)
+  const [newAsset, setNewAsset] = useState<Id>()
+
+  // The page closes the tab of an asset that the model does not hold: the tab opens when the model holds the asset.
+  useEffect(() => {
+    if (newAsset !== undefined && product?.assets.some(({ id }) => id === newAsset)) {
+      setNewAsset(undefined)
+      onEditImage?.(newAsset)
+    }
+  }, [newAsset, product, onEditImage])
 
   const exists =
     selected !== undefined &&
@@ -245,7 +276,14 @@ export const ProductTool = ({
         model={model}
         files={files}
         bytesUrl={bytesUrl}
-        imports={imported.controls}
+        imports={{
+          ...imported.controls,
+          renderNewImage: (close) => (
+            <PagePartsContext value={port}>
+              <NewImage input={input} onCreated={setNewAsset} onClose={close} />
+            </PagePartsContext>
+          ),
+        }}
         scope={
           source === 'product' ?
             [{ store: 'product', model: product }]

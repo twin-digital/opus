@@ -332,7 +332,7 @@ Select `Model` before step 1 to choose which model gets the type: the product or
 You add PNG, JPEG, and WebP files to your product with an import. Use one of these two ways:
 
 - Drag the files from your file manager and drop them on the page of the workbench.
-- Press `Import images` in the assets section and select the files.
+- Open the menu `Add image` in the assets section, select `Add image from file...`, and select the files.
 
 An import needs a component type for images. A new project has the type `Image`. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
 
