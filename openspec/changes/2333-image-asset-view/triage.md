@@ -11,3 +11,10 @@ T2-M3 | M | four behaviours have no test that can fail | deferred | follow-up lo
 T2-M4 | M | a Not saved alert stays after the saved value returns | deferred | follow-up logged
 T2-M5 | M | no test fails when the listbox spans two grid lines | deferred | follow-up logged
 T2-M6 | M | no test fails when a button stays enabled in a plan | deferred | follow-up logged
+T3-M1 | M | no test fails for the refocus after a blur | deferred | follow-up logged
+T3-M2 | M | no test fails when a rename keeps the draft | deferred | follow-up logged
+T3-M3 | M | no test fails when Saving shows at each picture | deferred | follow-up logged
+T3-M4 | M | the focus goes to the body when a button leaves | deferred | follow-up logged
+T3-M5 | M | the spec does not state the hidden run button | deferred | follow-up logged
+T3-M6 | M | a new stage with no action shows Run again | deferred | follow-up logged
+T3-M7 | M | two new tests have no failing run first | deferred | follow-up logged

@@ -30,3 +30,5 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - Task 2: complete (commits 1d750ca61..1dcea2948, review clean after one fix round). The Playwright axe test was not run; no one has seen the layout in a browser.
 - For Task 3: `StagePictures.tsx` exists without check boxes; `RunLine.tsx` and `use-plan-action.tsx` exist.
 - For Task 4: key `StageList` and `ResultPanel` by asset; the list is 240 px wide.
+- Task 3: complete (commits 15223580f..f16bb2a50, review clean, Minor findings only). The Playwright axe test was not run.
+- For Task 4: `renderView` uses `guardViews`; `renderSetting` disables itself with no port; the image tab needs `relative [translate:0]`.
