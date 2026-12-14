@@ -77,7 +77,7 @@ const FileView = ({ file, wishem }: Props) => {
       : <img
           src={address}
           alt='The file of the stage'
-          className='max-h-64 max-w-full border border-line object-contain [image-rendering:pixelated]'
+          className='max-h-72 max-w-full border border-line object-contain [image-rendering:pixelated]'
         />
       }
       <input
