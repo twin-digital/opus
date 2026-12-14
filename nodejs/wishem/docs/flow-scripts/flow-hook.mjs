@@ -11,6 +11,9 @@
 //     A line `No-ruling: <reason>` of the brief permits the dispatch and writes one row to `control/ruling-skips.csv`.
 // The change of G1 and G2 is the first `#<number>` of the description of the call. The brief of G2 is the prompt and each
 // file of the folder `briefs/` of the state folder that the prompt names.
+// The path rule: it refuses a write of a subagent (an input with `agent_id`) unless the real path of the file is in a permitted
+// place of a linked worktree of the repository of the `cwd` of the input, or in the folder `reports/` of the state folder.
+// A call that the rule cannot decide passes, and the fault goes to `control/hook-errors.log`.
 // The dispatch check: for a dispatch of the lead agent that no rule above refuses, it runs the check of dispatch-check.mjs.
 // The brief (the prompt, then each brief file that the prompt names) gives the counts in one line:
 //   Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> [--row "<row>"]
@@ -39,7 +42,7 @@
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
 // permits the call, with one exception: a gate or a dispatch check that did not decide refuses the call.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { appendEvent, briefIssue, cachedMilestone, takeHandOff, textIssue, textPr } from './work-events.mjs'
 import { briefHead, checkLine } from './brief-head.mjs'
@@ -76,6 +79,12 @@ const realPath = (path) => {
   return join(realpathSync(head), ...rest)
 }
 
+/** Tells whether `file` is `folder` or is in it. */
+const within = (folder, file) => {
+  const rest = relative(folder, file)
+  return rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest)
+}
+
 /** Gate G4. Returns the answer for a call of a write tool, or `null` when the file is not in the control folder. */
 const guardWrite = async (input) => {
   const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path
@@ -84,16 +93,66 @@ const guardWrite = async (input) => {
   const inside = [
     [CONTROL, target],
     [realPath(CONTROL), realPath(target)],
-  ].some(([folder, file]) => {
-    const rest = relative(folder, file)
-    return rest === '' || (rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest))
-  })
+  ].some(([folder, file]) => within(folder, file))
   if (!inside || !(await import('./limits.mjs')).gateOn('G4')) return null
   return refuse(
     'gate',
     `gate G4: ${target} is in the control folder. The owner and the concierge write it. Send a \`request\` mail to the concierge. Use mail.mjs for mail and due.mjs for a due item.`,
     'write',
   )
+}
+
+const SUBAGENT_FOLDERS = ['nodejs/wishem', 'openspec/changes', 'openspec/specs/wishem', '.changeset', '.superpowers']
+const SUBAGENT_FILES = [
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  '.repo-kit.yml',
+  'turbo.json',
+  '.gitignore',
+  'README.md',
+]
+
+/** Returns `{ top, common, linked }` of the git checkout that holds `path`, or `null`. */
+const checkoutOf = (path) => {
+  for (let top = path; ; top = dirname(top)) {
+    const dot = join(top, '.git')
+    if (existsSync(dot)) {
+      if (statSync(dot).isDirectory()) return { top, common: dot, linked: false }
+      const gitDir = resolve(top, /^gitdir: (.+)$/m.exec(readFileSync(dot, 'utf8'))[1])
+      const pointer = join(gitDir, 'commondir')
+      if (!existsSync(pointer)) return { top, common: gitDir, linked: false }
+      return { top, common: resolve(gitDir, readFileSync(pointer, 'utf8').trim()), linked: true }
+    }
+    if (dirname(top) === top) return null
+  }
+}
+
+/** The path rule of a subagent. Returns the answer of a refusal, or `null`. A call that it cannot decide passes. */
+const guardSubagentWrite = (input) => {
+  try {
+    const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path
+    if (typeof input.agent_id !== 'string' || input.agent_id === '' || typeof path !== 'string' || path === '')
+      return null
+    const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd()
+    const target = realPath(resolve(cwd, path))
+    const reports = join(STATE, 'reports')
+    if (within(realPath(reports), target)) return null
+    const checkout = checkoutOf(target)
+    const home = checkoutOf(realPath(cwd))
+    if (checkout?.linked && (home === null || home.common === checkout.common)) {
+      const rest = relative(checkout.top, target)
+      if (SUBAGENT_FILES.includes(rest) || SUBAGENT_FOLDERS.some((folder) => within(folder, rest))) return null
+    }
+    const places = [...SUBAGENT_FOLDERS.map((folder) => `${folder}/`), ...SUBAGENT_FILES].join(', ')
+    return refuse(
+      'correct',
+      `${target} is not permitted to a subagent. Write in a worktree of the repository (${places}), or in ${reports}/.`,
+      'write',
+    )
+  } catch (error) {
+    logFault(error)
+    return null
+  }
 }
 
 const NO_CHANGE =
@@ -370,8 +429,9 @@ const decide = async (input) => {
   if (input.hook_event_name === 'PostToolUse') return null
   pending = gateOf(input)
   if (WRITE_TOOLS.includes(input.tool_name)) {
-    const result = await guardWrite(input)
+    const gate = await guardWrite(input)
     pending = null
+    const result = gate ?? guardSubagentWrite(input)
     return result
   }
   if (!TOOLS.includes(input.tool_name)) return null

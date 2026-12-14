@@ -483,6 +483,92 @@ test('G4 permits a write in each other place, and the switch gates.G4 turns it o
   limit(dir, 'gates.G4', 'false')
   assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/limits.json') }).out, '')
 })
+/** A state folder and a repository with one linked worktree. `write` runs the hook for one write of a subagent. */
+const places = () => {
+  const dir = fresh()
+  const main = mainRepo(join(dir, 'repo'))
+  const tree = join(main, '.claude/worktrees/w1')
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+  execFileSync('git', ['-C', main, 'worktree', 'add', '-q', '-b', 'w1', tree], { env, timeout: 10_000 })
+  const write = (path, extra = {}, tool = 'Write') => {
+    const input = { tool_name: tool, tool_input: { file_path: path }, cwd: tree, agent_id: 'a1', ...extra }
+    const result = run(dir, 'flow-hook.mjs', [], JSON.stringify(input))
+    return result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
+  }
+  return { dir, main, tree, write }
+}
+const OUTSIDE = '/nonexistent-wishem/a.txt'
+const ROOT_PATHS = [
+  'nodejs/wishem/new/a.ts',
+  'openspec/changes/x/ledger.md',
+  'openspec/specs/wishem/a/spec.md',
+  '.changeset/a.md',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  '.repo-kit.yml',
+  'turbo.json',
+  '.gitignore',
+  'README.md',
+  '.superpowers/1-review.txt',
+  '.superpowers/guide-proof/step-1.log',
+]
+
+test('a subagent writes each permitted path of a worktree and the reports folder of the state folder', () => {
+  const { dir, main, tree, write } = places()
+  for (const path of [...ROOT_PATHS.map((path) => join(tree, path)), join(dir, 'reports/7/impl.md')])
+    assert.deepEqual(write(path), {}, path)
+  assert.deepEqual(write('nodejs/wishem/a.ts'), {})
+  assert.deepEqual(write(join(tree, 'nodejs/wishem/a.ts'), { cwd: main }), {})
+})
+
+test('a subagent is refused each other path, with the allowed places in one line', () => {
+  const { dir, main, tree, write } = places()
+  const other = mainRepo(join(dir, 'other'))
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+  const foreign = join(other, 'w2')
+  execFileSync('git', ['-C', other, 'worktree', 'add', '-q', '-b', 'w2', foreign], { env, timeout: 10_000 })
+  symlinkSync(resolve(main), join(tree, 'nodejs-link'))
+  mkdirSync(join(tree, 'nodejs/wishem'), { recursive: true })
+  symlinkSync(resolve(main), join(tree, 'nodejs/wishem/out'))
+  for (const path of [
+    OUTSIDE,
+    join(tree, 'nodejs/other/a.ts'),
+    join(tree, 'docs/a.md'),
+    join(tree, 'openspec/specs/other/spec.md'),
+    join(tree, 'nodejs/wishem-x/a.ts'),
+    join(tree, 'nodejs/other/README.md'),
+    join(tree, 'nodejs/wishem/../../docs/a.md'),
+    join(tree, 'nodejs/wishem/out/a.ts'),
+    join(main, 'nodejs/wishem/a.ts'),
+    join(main, '.superpowers/a.txt'),
+    join(foreign, 'nodejs/wishem/a.ts'),
+    join(dir, 'briefs/a.md'),
+  ])
+    assert.equal(write(path).permissionDecision, 'deny', path)
+  for (const tool of ['Edit', 'MultiEdit']) assert.equal(write(OUTSIDE, {}, tool).permissionDecision, 'deny', tool)
+  const book = write(undefined, { tool_name: 'NotebookEdit', tool_input: { notebook_path: OUTSIDE } })
+  assert.equal(book.permissionDecision, 'deny')
+  const reason = write(OUTSIDE).permissionDecisionReason
+  assert.match(reason, /^flow-hook: write refused: /)
+  assert.doesNotMatch(reason, /\n/)
+  for (const place of ['nodejs/wishem/', 'openspec/changes/', 'README.md', '.superpowers/', join(dir, 'reports')])
+    assert.ok(reason.includes(place), place)
+  assert.match(readFileSync(join(dir, 'hook-faults.csv'), 'utf8'), /,flow-hook,correct,/)
+})
+
+test('the path rule permits the lead session, and a call that it cannot decide', () => {
+  const { dir, tree, write } = places()
+  assert.deepEqual(write(OUTSIDE, { agent_id: undefined }), {})
+  assert.deepEqual(write(OUTSIDE, { agent_id: '' }), {})
+  const broken = join(dir, 'broken')
+  mkdirSync(broken)
+  writeFileSync(join(broken, '.git'), 'junk')
+  assert.deepEqual(write(join(broken, 'a.txt')), {})
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: /)
+  writeFileSync(join(dir, 'control/hook-off'), '')
+  assert.deepEqual(write(join(tree, 'docs/a.md')), {})
+})
+
 test('G4 refuses when it cannot decide', () => {
   const dir = state()
   const none = write(dir, 'Write', { content: 'x' })
