@@ -195,6 +195,13 @@ describe('the toolkit section of the topic view-api', () => {
     const section = sectionOf((await topics()).find((topic) => topic.name === 'view-api')?.text ?? '')
     expect(section).toContain('A view of the target `product` has no toolkit')
   })
+
+  it('has a rule for the preview of an image', async () => {
+    const section = sectionOf((await topics()).find((topic) => topic.name === 'view-api')?.text ?? '')
+    expect(section).toContain(
+      '- Show the preview of an image with `Thumbnail`. It does not smooth the pixels. Do not use `img` for this preview.',
+    )
+  })
 })
 
 describe('the tsx blocks of the guide that import the toolkit', () => {
