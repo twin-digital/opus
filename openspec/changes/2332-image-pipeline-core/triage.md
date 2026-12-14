@@ -48,3 +48,5 @@ T6-M2 | M | design example shows the label in type | deferred | follow-up in the
 T6-I3 | I | delta specs still call target a setting of Result | fixed | text only fix, commit 0247c5b10
 T6-I4 | I | change bar undo picks the write of the reconciler | escalated | design choice, the lead rules before task 7
 T6-M3 | M | refusal requirement still names the asset bytes | deferred | follow-up in the minor log
+T8-M1 | M | three documents still give ten field types | deferred | follow-up in the minor log
+T8-M2 | M | core README warning path text reads as contradiction | deferred | follow-up in the minor log

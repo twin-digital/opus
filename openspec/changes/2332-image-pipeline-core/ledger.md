@@ -88,3 +88,4 @@ The scan found no conflict.
 
 - Sublead 8 (brief `sublead-2332h.md`, sublead sonnet). "Before Task 8" done: merged `origin/main`, took the plan files of `main`, kept `ledger.md` and `triage.md`.
 - The old Task 7 has no task review. The reviews of the rework tasks cover its parts.
+- Task 8: complete (da73a5351, task review 0 Critical, 0 Important, 2 Minor, `.superpowers/T8-review.txt`). `update/src/run-task.ts` and `agent/src/tools/query.ts` needed no code change.
