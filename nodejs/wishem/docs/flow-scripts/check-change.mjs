@@ -4,6 +4,7 @@
 //          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
 // Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages. Each test runs for one package.
+// Before each UI part, ui-start.mjs can refuse the start: the run stops with exit code 3.
 // --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
 // --lint-test plans the scripts part, lint, and the tests only (ship.mjs uses it), with the build of the test config.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
@@ -33,6 +34,7 @@ import { isMain } from './main-guard.mjs'
 import { failureLines } from './failure-lines.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { selectUi } from './ui-select.mjs'
+import { uiStartCheck } from './ui-start.mjs'
 
 const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
 const FORMAT = 3
@@ -941,6 +943,18 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
       return finish(3)
     }
     if (!isClean(io)) return finish(2)
+    if (item.kind === 'ui') {
+      const gate = io.uiStart?.()
+      if (gate?.warning !== undefined && !state.warned) {
+        io.out(gate.warning)
+        state.warned = true
+      }
+      if (gate?.ok === false) {
+        io.out(`CHECK: UI start refused: ${gate.reason}`)
+        state.stopped = true
+        return finish(3)
+      }
+    }
     const begin = io.now()
     let result
     let tries = 0
@@ -1395,6 +1409,7 @@ if (isMain(import.meta.url)) {
     ...realRunner(root),
     endOrphans: () => endOrphans(root),
     removeBrowser,
+    uiStart: uiStartCheck,
     nodeVersion,
     nodeFolder,
     now: () => Date.now(),

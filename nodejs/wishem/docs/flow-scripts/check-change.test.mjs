@@ -1549,6 +1549,27 @@ test('a single-dash argument and a stray positional are usage errors with exit c
   cleanup(world)
 })
 
+test('a refused UI start runs no UI part, exits 3, and names the reason', async () => {
+  const world = makeWorld({ changed: ['nodejs/g/c/src/x.ts'] })
+  world.io.uiStart = () => ({ ok: false, reason: '4 containers run', warning: 'UI START warning: w' })
+  assert.equal(await main(['run', '--ui'], world.io), 3)
+  assert.deepEqual(uiCalls(world), [])
+  assert.ok(world.execCalls.length > 0)
+  assert.ok(world.out.includes('CHECK: UI start refused: 4 containers run'))
+  assert.ok(world.out.includes('UI START warning: w'))
+  cleanup(world)
+})
+
+test('each UI part asks for a start, and the warning prints one time', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  let asked = 0
+  world.io.uiStart = () => ({ ok: ++asked < 3, reason: 'full', warning: 'UI START warning: w' })
+  assert.equal(await main(UI_RUN, world.io), 3)
+  assert.equal(uiCalls(world).length, 2)
+  assert.equal(world.out.filter((line) => line === 'UI START warning: w').length, 1)
+  cleanup(world)
+})
+
 const APP = '@thrashplay/wishem-workbench-app'
 const UI_RUN = ['run', '--ui', '--packages', APP, '--max-minutes', '60']
 const uiCalls = (world) =>
@@ -1698,7 +1719,9 @@ const makeRealWorld = ({ holdTask = 'build', extraEnv = {} } = {}) => {
   const scripts = { build: 'x', 'test:ui': 'x' }
   writeFileSync(join(root, 'p', 'a', 'package.json'), JSON.stringify({ name: '@t/a', scripts }))
   const dockerLog = join(dir, 'docker-log')
-  writeFileSync(join(dir, 'bin', 'docker'), `#!/bin/sh\necho "$@" >> '${dockerLog}'\n`, { mode: 0o755 })
+  // `docker ps` is the count before a UI start: it prints DOCKER_PS and is not in the record.
+  const docker = `#!/bin/sh\nif [ "$1" = ps ]; then printf "$DOCKER_PS"; exit 0; fi\necho "$@" >> '${dockerLog}'\n`
+  writeFileSync(join(dir, 'bin', 'docker'), docker, { mode: 0o755 })
   const hold = join(dir, 'hold')
   const held = join(dir, 'held')
   const overlap = join(dir, 'overlap')
@@ -1786,6 +1809,19 @@ test('a ui part that the time limit cuts has its browser container removed', asy
   const run = world.start()
   assert.deepEqual(await run.ended, { code: 1, signal: null })
   assert.deepEqual(world.dockerCalls(), [world.removal])
+  cleanup(world)
+})
+
+test('the real run refuses a UI part when the docker host has too many browser containers', async () => {
+  const names = 'wishem-playwright-a\\nwishem-playwright-b\\nwishem-playwright-c\\n'
+  const world = makeRealWorld({ holdTask: 'none', extraEnv: { DOCKER_PS: names } })
+  const run = world.start()
+  assert.deepEqual(await run.ended, { code: 3, signal: null })
+  assert.match(await run.done, /CHECK: UI start refused: 3 wishem-playwright containers run, uiRuns 3/)
+  assert.equal(
+    world.receipt().parts.some((part) => part.kind === 'ui'),
+    false,
+  )
   cleanup(world)
 })
 

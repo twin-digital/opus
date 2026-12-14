@@ -51,6 +51,7 @@ const setup = ({ checks = [], gh = {}, env = {}, rows, lock, worktree = false, g
       calls.push(`pnpm ${args.join(' ')}`)
       return { status: git.install ?? 0, stdout: '' }
     },
+    uiStart: () => ({ ok: true }),
     check: (args) => {
       calls.push(`check ${args.join(' ')}`)
       const next = queue.shift()
@@ -338,6 +339,25 @@ test('exit code 3 after 3 hours is an error', async () => {
   await main(['run'], io)
   assert.equal(calls.filter((call) => call.startsWith('check')).length, 2)
   assert.match(csv(), /,error,,,,200\.0,3 hours/)
+})
+
+test('a refused UI start is an error with the reason, and check-change does not run', async () => {
+  const { io, calls, csv, mails } = setup({ checks: [{ status: 0 }] })
+  io.uiStart = () => ({ ok: false, reason: '4 containers run' })
+  await main(['run'], io)
+  assert.equal(calls.filter((call) => call.startsWith('check')).length, 0)
+  assert.match(csv(), /,error,,,,[\d.]+,4 containers run/)
+  assert.equal(mails.length, 1)
+})
+
+test('a UI start that is refused after exit code 3 ends the run', async () => {
+  const { io, calls, csv, lines } = setup({ checks: [{ status: 3 }, { status: 0 }] })
+  let asked = 0
+  io.uiStart = () => ({ ok: ++asked === 1, reason: 'full', warning: 'UI START warning: w' })
+  await main(['run'], io)
+  assert.equal(calls.filter((call) => call.startsWith('check')).length, 1)
+  assert.match(csv(), /,error,,,,[\d.]+,full/)
+  assert.equal(lines.filter((line) => line === 'UI START warning: w').length, 1)
 })
 
 test('a run that cannot take the lock ends with one line and writes no row', async () => {
