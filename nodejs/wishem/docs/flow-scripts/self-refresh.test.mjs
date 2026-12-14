@@ -32,7 +32,9 @@ after(() => {
 // The script of the new copy in origin/main. With `--wait` it prints `ready` and waits for a signal.
 const NEW = (name) => `const args = process.argv.slice(2)
 console.log('new ${name} ' + args.join(' '))
-if (args.includes('--wait')) {
+// The new copy must not refresh again.
+if (process.env.WISHEM_REFRESHED !== '1') process.exit(7)
+if(args.includes('--wait')) {
   process.on('SIGTERM', () => {
     console.log('new copy got SIGTERM')
     process.exit(5)
