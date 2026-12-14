@@ -1,4 +1,5 @@
-// Usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]
+// Usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>] [--release]
+// --release: permits the merge of a release pull request (the branch `changeset-release/main`), see merge-when-green.mjs.
 // Run it in the background, one time for each pull request that is ready. It does `merge-when-green.mjs <pr>`,
 // then `after-merge.mjs` with the same arguments (run of `main`, sheet row, worktree, break-test issues).
 // Then it waits until the run of `main` ends.
@@ -38,7 +39,7 @@ import { watchRun } from './watch-run.mjs'
 import { appendEvent } from './work-events.mjs'
 
 const USAGE =
-  'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]'
+  'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>] [--release]'
 const FAILED_STEP =
   /^(row not dropped|worktree kept|worktree removed; branch|after-merge failed|after-merge:|break-test step failed|no run of main)/
 const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim()
@@ -209,7 +210,9 @@ const markReady = (pr, deps, log) => {
   return ready.ok ? undefined : `gh pr ready failed: ${ready.out}`
 }
 
-const landSteps = async (argv, deps) => {
+const landSteps = async (allArgs, deps) => {
+  const release = allArgs.includes('--release')
+  const argv = allArgs.filter((arg) => arg !== '--release')
   const [pr, ...rest] = argv
   const noIssue = rest.length === 1 && rest[0] === '--no-issue'
   if (!/^\d+$/.test(pr ?? '') || (!noIssue && !/^\d+$/.test(rest[rest.indexOf('--issue') + 1] ?? ''))) {
@@ -244,7 +247,7 @@ const landSteps = async (argv, deps) => {
   if (notReady !== undefined) return finish(`NOT merged: draft (${notReady})`, 1)
   let merged = false
   try {
-    merged = await deps.merge(pr, { log: (line) => log.push(line) })
+    merged = await deps.merge(pr, { log: (line) => log.push(line), release })
   } catch (error) {
     log.push(`merge-when-green failed: ${oneLine(String(error?.stderr ?? error?.message ?? error))}`)
   }
