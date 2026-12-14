@@ -256,8 +256,8 @@ Owner decision of 2026-12-07 15:21 UTC. The state of `main` sets how many of the
 
 The due item `ui-sweep` (every 2 hours) runs the full UI suite of `origin/main`. It finds a UI fault that the pull request checks and the selection of the gate do not find.
 
-- **The start.** The lead agent runs `node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/ui-sweep.mjs" start` from `flow-main`, then `due.mjs done ui-sweep`. `start` returns at once. The run goes on in a detached process, and its log is `<state>/ui-sweep/<time>.log` (see [`flow/scripts.md`](flow/scripts.md#ui-sweepmjs)).
-- **The slot.** An active sweep counts as one UI run of `caps.uiRuns`. `ui-sweep.mjs status` shows the active run. Give no other agent a UI run that would exceed the cap.
+- **The start.** The lead agent runs `node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/ui-sweep.mjs" start` from `flow-main`. After exit code 0, the lead agent runs `due.mjs done ui-sweep`. After exit code 75 (no room), the lead agent does not run `due.mjs done`: the item stays due. `start` returns at once. The run goes on in a detached process, and its log is `<state>/ui-sweep/<time>.log` (see [`flow/scripts.md`](flow/scripts.md#ui-sweepmjs)).
+- **The slot.** An active sweep counts as one UI run of `caps.uiRuns`. `ui-room.mjs` counts the containers of the sweep. `ui-sweep.mjs status` shows the active run. Give no other agent a UI run that would exceed the cap.
 - **A failed sweep.** The sweep files a bug, and sends the lead agent a `request` mail from `sweep`. The bug is first in the order of work. The next dispatch is a fixer of the bug, in a new worktree off `origin/main`, with one UI run in its brief, before each other dispatch (see [lead-card](flow/lead-card.md#the-mail)).
 
 ## When to stop

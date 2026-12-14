@@ -51,7 +51,7 @@ const setup = ({ checks = [], gh = {}, env = {}, rows, lock, worktree = false, g
       calls.push(`pnpm ${args.join(' ')}`)
       return { status: git.install ?? 0, stdout: '' }
     },
-    uiStart: () => ({ ok: true }),
+    uiRoom: () => ({ ok: true }),
     check: (args) => {
       calls.push(`check ${args.join(' ')}`)
       const next = queue.shift()
@@ -168,6 +168,7 @@ test('start with no lock spawns a run, takes the lock, and prints one line', asy
 
 test('start with a live lock starts no run and names the time and the SHA', async () => {
   const { io, calls, lines } = setup({ lock: { pid: 1111, time: '2026-12-11T18:00:01Z', sha: SHA } })
+  io.uiRoom = () => assert.fail('start asked for room during an active run')
   assert.equal(await main(['start'], io), 0)
   assert.ok(!calls.some((call) => call.startsWith('spawn')))
   assert.deepEqual(lines, [`UI-SWEEP running since 2026-12-11T18:00:01Z (${SHA.slice(0, 8)})`])
@@ -178,6 +179,27 @@ test('start with a lock of a dead process removes it and starts a run', async ()
   assert.equal(await main(['start'], io), 0)
   assert.equal(calls.filter((call) => call.startsWith('spawn')).length, 1)
   assert.match(lines[0], /^UI-SWEEP started /)
+})
+
+const refused = () => ({ ok: false, reasons: ['4 Playwright containers run (cap 4)', 'docker-host.csv has no row'] })
+const NO_ROOM = 'UI-SWEEP no room: 4 Playwright containers run (cap 4); docker-host.csv has no row'
+
+test('start with no room prints the reasons, takes no lock, starts no run, and exits 75', async () => {
+  const { io, calls, lines, state } = setup()
+  io.uiRoom = refused
+  assert.equal(await main(['start'], io), 75)
+  assert.deepEqual(lines, [NO_ROOM])
+  assert.ok(!existsSync(join(state, 'ui-sweep/run.lock')))
+  assert.deepEqual(calls, [])
+})
+
+test('start with no room removes the lock of a dead process and starts no run', async () => {
+  const { io, calls, lines, state } = setup({ lock: { pid: 2222, time: '2026-12-11T18:00:01Z', sha: GREEN } })
+  io.uiRoom = refused
+  assert.equal(await main(['start'], io), 75)
+  assert.deepEqual(lines, [NO_ROOM])
+  assert.ok(!existsSync(join(state, 'ui-sweep/run.lock')))
+  assert.deepEqual(calls, [])
 })
 
 test('run for a passed run sets the worktree, installs, adds one row with a header, and sends no mail', async () => {
@@ -347,23 +369,11 @@ test('exit code 3 after 3 hours is an error', async () => {
   assert.match(csv(), /,error,,,,200\.0,3 hours/)
 })
 
-test('a refused UI start is an error with the reason, and check-change does not run', async () => {
-  const { io, calls, csv, mails } = setup({ checks: [{ status: 0 }] })
-  io.uiStart = () => ({ ok: false, reason: '4 containers run' })
-  await main(['run'], io)
-  assert.equal(calls.filter((call) => call.startsWith('check')).length, 0)
-  assert.match(csv(), /,error,,,,[\d.]+,4 containers run/)
-  assert.equal(mails.length, 1)
-})
-
-test('a UI start that is refused after exit code 3 ends the run', async () => {
-  const { io, calls, csv, lines } = setup({ checks: [{ status: 3 }, { status: 0 }] })
-  let asked = 0
-  io.uiStart = () => ({ ok: ++asked === 1, reason: 'full', warning: 'UI START warning: w' })
-  await main(['run'], io)
-  assert.equal(calls.filter((call) => call.startsWith('check')).length, 1)
-  assert.match(csv(), /,error,,,,[\d.]+,full/)
-  assert.equal(lines.filter((line) => line === 'UI START warning: w').length, 1)
+test('run does not ask for room', async () => {
+  const { io, csv } = setup({ checks: [{ status: 0 }] })
+  io.uiRoom = () => assert.fail('run asked for room')
+  assert.equal(await main(['run'], io), 0)
+  assert.match(csv(), /,pass,/)
 })
 
 test('a run that cannot take the lock ends with one line and writes no row', async () => {

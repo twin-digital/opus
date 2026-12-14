@@ -133,7 +133,8 @@ node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs bug
 node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs status
 ```
 
-- **`start`.** `start` starts `run` as a detached process and returns in less than 10 seconds. It prints `UI-SWEEP started <short sha> log <path>`. When a run is active, it starts no second run and prints `UI-SWEEP running since <time> (<short sha>)`.
+- **`start`.** `start` starts `run` as a detached process and returns in less than 10 seconds. It prints `UI-SWEEP started <short sha> log <path>`. When a run is active, it starts no second run and prints `UI-SWEEP running since <time> (<short sha>)`. With no active run, it runs the room check of [`ui-room.mjs`](#ui-roommjs). On a refusal, it prints `UI-SWEEP no room: <reason>; <reason>`, writes no lock, starts no run, and exits with code 75. `run` does not run this check: its `check-change.mjs` runs the check before each UI part.
+- **Exit codes.** 0: the command ended, which includes a `start` during an active run. 1: `bug` filed no bug. 2: a usage error. 75: `start` has no room.
 - **`run`.** `run` fetches `origin/main` and sets its own worktree to that commit (detached HEAD). It runs `pnpm install --frozen-lockfile`. Then it runs `check-change.mjs run --ui-only --ui-all --packages <names>` from that worktree. After exit code 3, it runs the command again, until the run is 3 hours old. `--packages` gives fewer packages. The default is each package with `test:ui`. Each part goes through `heavy.mjs`. `run` appends one row to `ui-sweep.csv`, files the bug, sends the mail, and removes the lock.
 - **`bug`.** `bug` files the bug of the newest row with `not-filed` and writes its number in that row. The body of that bug names the failing spec files and no test titles. `bug` exits with code 1 when no row has `not-filed`, or when the issue is not filed.
 - **`status`.** `status` prints `UI-SWEEP idle` or the active run, and then the last 5 rows, the newest first.

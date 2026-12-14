@@ -1,12 +1,13 @@
 // Usage: node ui-sweep.mjs <start|run|bug|status> [--packages a,b]
-//   start    start a detached `run` and return (one run at one time; the lock is <state>/ui-sweep/run.lock)
-//   run      fetch origin/main, set the sweep worktree to it, install, ask ui-start.mjs, run the full UI suite through
+//   start    start a detached `run` and return (one run at one time; the lock is <state>/ui-sweep/run.lock); with no
+//            room (ui-room.mjs), start no run
+//   run      fetch origin/main, set the sweep worktree to it, install, run the full UI suite through
 //            `check-change.mjs run --ui-only --ui-all`, write one row in <state>/ui-sweep.csv, file the bug, mail the lead
 //   bug      file the bug of the newest row with `not-filed`, and write its number in the row
 //   status   print the active run and the last 5 rows
 // Variables: WISHEM_REPO (default /workspace/opus), WISHEM_SWEEP_WORKTREE (default <repo>/.claude/worktrees/ui-sweep),
 // WISHEM_SWEEP_NO_GITHUB=1 (no `gh` call; the bug cell of a failed run is `not-filed`).
-// Exit code: 0, 1 when `bug` has no row to file, 2 for a usage error.
+// Exit code: 0, 1 when `bug` has no row to file, 2 for a usage error, 75 when `start` has no room.
 import { spawn, spawnSync } from 'node:child_process'
 import {
   appendFileSync,
@@ -25,6 +26,7 @@ import { isMain } from './main-guard.mjs'
 import { failedTests } from './main-health.mjs'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
+import { checkRoom, ROOM_EXIT } from './ui-room.mjs'
 
 export const HEADER = 'time,sha,result,bug,failing_specs,last_green,run_min,reason'
 const COLUMNS = HEADER.split(',')
@@ -295,14 +297,7 @@ const sweep = async (io, sha, packages, start) => {
   if (io.pnpm(['install', '--frozen-lockfile'], { cwd: io.worktree }).status !== 0)
     return { result: 'error', reason: 'install failed' }
   const names = packages ?? io.packages(io.worktree).join(',')
-  let warned = false
   for (;;) {
-    const gate = io.uiStart()
-    if (gate.warning !== undefined && !warned) {
-      io.out(gate.warning)
-      warned = true
-    }
-    if (!gate.ok) return { result: 'error', reason: gate.reason }
     const ran = await io.check(['run', '--ui-only', '--ui-all', '--packages', names], { cwd: io.worktree })
     if (ran.status === 3) {
       if (io.now() - start >= MAX_RUN_MS) return { result: 'error', reason: '3 hours' }
@@ -381,6 +376,11 @@ const startRun = (argv, io) => {
     }
     rmSync(lockOf(io), { force: true })
   }
+  const room = io.uiRoom()
+  if (!room.ok) {
+    io.out(`UI-SWEEP no room: ${room.reasons.join('; ')}`)
+    return ROOM_EXIT
+  }
   const sha = stdoutOf(io.git(['rev-parse', 'origin/main'], { cwd: io.repo }))
   const time = isoOf(io.now())
   const log = join(io.stateDir, 'ui-sweep', `${time.replaceAll(':', '-')}.log`)
@@ -440,7 +440,7 @@ const status = (io) => {
   return 0
 }
 
-/** Runs one command. `io` holds git, pnpm, check, gh, send, spawn, the clock, and the folders. Returns the exit code. */
+/** Runs one command. `io` holds git, pnpm, check, gh, send, spawn, the room check, the clock, and the folders. Returns the exit code. */
 export const main = async (argv, io) => {
   const [command] = argv
   if (command === 'start') return startRun(argv, io)
@@ -467,7 +467,6 @@ const realIo = async () => {
   const worktree = process.env.WISHEM_SWEEP_WORKTREE ?? join(repo, '.claude', 'worktrees', 'ui-sweep')
   const { send } = await import('./mail-lib.mjs')
   const { discoverPackages } = await import('./check-change.mjs')
-  const { uiStartCheck } = await import('./ui-start.mjs')
   const sync = (command, args, options) => {
     const result = spawnSync(command, args, { encoding: 'utf8', ...options })
     return { status: result.status ?? 1, stdout: result.stdout ?? '' }
@@ -481,7 +480,7 @@ const realIo = async () => {
     ppid: process.ppid,
     now: () => Date.now(),
     alive: isAlive,
-    uiStart: uiStartCheck,
+    uiRoom: () => checkRoom({ stateDir: STATE_DIR }),
     packages: (root) =>
       [...discoverPackages(root).values()]
         .filter((pkg) => 'test:ui' in pkg.scripts)
