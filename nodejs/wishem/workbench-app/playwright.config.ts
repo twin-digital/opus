@@ -579,6 +579,16 @@ const config = defineConfig({
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
+    {
+      name: 'image-tab',
+      testMatch: 'image-tab.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('image-tab'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
   ],
 })
 
