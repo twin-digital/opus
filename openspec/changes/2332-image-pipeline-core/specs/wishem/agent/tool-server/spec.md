@@ -133,7 +133,7 @@ The tool `runStage` SHALL take `asset`, the optional `stage`, the optional `valu
 
 ### Requirement: runStage asks the designer before a run that costs money
 
-For a stage whose stage type has a secret, `runStage` SHALL ask the designer before it sends the event: `Run <stage> of <file of the asset>? This stage costs money.`, and with the sentence `The price is about $<price>.` when the stage type has `cost`. With no approval, the result SHALL be an error result with `The designer did not approve the run.`, and the tool SHALL send no input. Each run SHALL ask. The question SHALL be a run request of `agent/ask` (spec `wishem/agent/wish-list`). When the call ends while the request waits, the result SHALL be pending, not an error, and a call with the same `asset` and `stage` SHALL join the wait with no second request. No other tool SHALL send the event `run`.
+For a stage whose stage type has a secret, `runStage` SHALL ask the designer before it sends the event: `Run <stage> of <file of the asset>? This stage costs money.`, and with the sentence `The price is about $<price>.` when the stage type has `cost`. With no approval, the result SHALL be an error result with `The designer did not approve the run.`, and the tool SHALL send no input. Each run SHALL ask. The question SHALL be a run request of `agent/ask` (spec `wishem/agent/wish-list`). When the call ends while the request waits, the result SHALL be pending, not an error, and a call with the same `asset` and `stage` SHALL join the wait with no second request. An approval SHALL apply only to the run of its question: the component, the stage, the file, the price, the source hash of the component, and the `values` of the call. When one of them is different directly before the tool sends the run, the tool SHALL send no input, SHALL NOT use the approval again, and SHALL give the error result `The run changed after the question to the designer. Call runStage again to ask again.` No other tool SHALL send the event `run`.
 
 #### Scenario: An approval
 
@@ -144,6 +144,11 @@ For a stage whose stage type has a secret, `runStage` SHALL ask the designer bef
 
 - **WHEN** the designer does not approve
 - **THEN** the result is the error result, and the record holds no new input
+
+#### Scenario: A run that changed after the question
+
+- **WHEN** a call of `runStage` asks for `Generate` and ends pending, the agent changes a setting of the stage, the designer approves, and the agent calls `runStage` again with the same `asset` and `stage`
+- **THEN** the result is the error result `The run changed after the question to the designer. Call runStage again to ask again.`, the record holds no `update/send` of the wish, and the next call sends a second `agent/ask`
 
 #### Scenario: A stage that does not cost money
 
