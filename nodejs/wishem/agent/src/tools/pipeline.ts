@@ -260,11 +260,18 @@ const ARGUMENTS: readonly (readonly [RegExp, string])[] = [
   [/ is not an input of the result\./, 'pick'],
 ]
 
-const namedProblem = (problem: string, fallback: string): ToolResult => {
+/**
+ * The argument of a problem of no rule, or a function that gives it for the problem.
+ */
+type Fallback = string | ((problem: string) => string)
+
+const namedProblem = (problem: string, fallback: Fallback): ToolResult => {
   if (problem === NOT_RUNNING || problem === SESSION_CLOSED) {
     return { ok: false, text: problem }
   }
-  const argument = ARGUMENTS.find(([pattern]) => pattern.test(problem))?.[1] ?? fallback
+  const argument =
+    ARGUMENTS.find(([pattern]) => pattern.test(problem))?.[1] ??
+    (typeof fallback === 'string' ? fallback : fallback(problem))
   return { ok: false, text: `${argument}: ${problem}` }
 }
 
@@ -276,7 +283,7 @@ type Applied = { ok: true; seq: number; made: Readonly<Record<string, Id>> } | {
 const apply = async (
   context: ToolContext,
   tool: string,
-  fallback: string,
+  fallback: Fallback,
   plan: (state: PipelineState) => Plan,
 ): Promise<Applied> => {
   await context.holdBeforeSubmit?.(tool)
@@ -304,6 +311,8 @@ const change = async (
   return applied.ok ? { ok: true, value: { ok: true, seq: applied.seq, ...applied.made } } : applied.result
 }
 
+const SIZE_PROBLEM = 'The size is not from '
+
 const isSide = (value: number): boolean => Number.isInteger(value) && value >= 1 && value <= 1024
 
 /**
@@ -323,8 +332,8 @@ export const addImageAsset: Tool<AddImageAssetArgs> = async (context, args) => {
   if (args.source === 'empty' && args.file !== undefined) {
     return { ok: false, text: 'file: The argument file is only for the source "file".' }
   }
-  const fallback =
-    args.width !== undefined || args.height !== undefined ? sizeArgument(args)
+  const fallback = (problem: string): string =>
+    problem.startsWith(SIZE_PROBLEM) ? sizeArgument(args)
     : args.source === 'file' ? 'file'
     : 'source'
   const applied = await apply(context, 'addImageAsset', fallback, (state) =>

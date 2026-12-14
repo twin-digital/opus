@@ -57,6 +57,14 @@ describe('NewImageDialog', () => {
     })
     return event
   }
+  // A close request that the browser does not let the page cancel.
+  const forcedClose = () => {
+    act(() => {
+      dialog().dispatchEvent(new Event('cancel', { bubbles: false, cancelable: false }))
+      dialog().open = false
+      dialog().dispatchEvent(new Event('close'))
+    })
+  }
   const invalidText = () => dialog().textContent.includes('From 1 to 1024')
 
   it('is a modal dialog with the three fields and the two buttons', () => {
@@ -162,6 +170,23 @@ describe('NewImageDialog', () => {
     expect(onClose).not.toHaveBeenCalled()
     await held.end()
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens again when the browser closes it while the plan runs, and keeps the refusal', async () => {
+    const held = heldRun()
+    draw({ run: held.run })
+    await create()
+    forcedClose()
+    forcedClose()
+    expect(dialog().open).toBe(true)
+    expect(showModal).toHaveBeenCalledTimes(3)
+    expect(onClose).not.toHaveBeenCalled()
+    await held.end('The entity is gone.')
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toBe('Not saved. The entity is gone.')
+    expect(onClose).not.toHaveBeenCalled()
+    forcedClose()
+    expect(dialog().open).toBe(false)
+    expect(onClose).toHaveBeenCalled()
   })
 
   it.each<[NonNullable<NewImageDialogProps['initial']>, boolean, boolean, string | undefined]>([

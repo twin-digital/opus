@@ -115,7 +115,14 @@ export const NewImageDialog = ({ state, run, onCreated, onClose, inline, initial
           onClose()
         }
       }}
-      onClose={onClose}
+      onClose={() => {
+        // A browser can close the dialog with no cancelable event, for example at a second Escape.
+        if (create.pending) {
+          dialog.current?.showModal()
+        } else {
+          onClose()
+        }
+      }}
     >
       <form
         className='grid gap-3'

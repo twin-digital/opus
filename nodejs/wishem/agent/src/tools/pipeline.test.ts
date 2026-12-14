@@ -340,11 +340,11 @@ const modelFolder = async (folder: string, definitions: readonly ComponentTypeDe
   await writeFile(join(folder, 'state.json'), JSON.stringify({ entities: [] }))
 }
 
-const start = async (): Promise<Harness> => {
+const start = async (productDefinitions = PRODUCT_DEFINITIONS): Promise<Harness> => {
   const root = await mkdtemp(join(tmpdir(), 'wishem-pipeline-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
   await modelFolder(join(root, 'wb'), WORKBENCH_DEFINITIONS)
-  await modelFolder(join(root, 'product'), PRODUCT_DEFINITIONS)
+  await modelFolder(join(root, 'product'), productDefinitions)
   const construct = await startConstruct({
     folder: join(root, 'wb'),
     product: join(root, 'product'),
@@ -941,6 +941,38 @@ describe('addImageAsset', () => {
       const h = await start()
       expect(errorOf(await addImageAsset(h.context, { source: 'empty', ...size }))).toBe(
         `${argument}: The size is not from 1 to 1024 pixels.`,
+      )
+      expect(h.sent()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names the argument file for a problem of the file when the call gives a size',
+    async () => {
+      const h = await start()
+      const size = { width: 8, height: 8 }
+      const file = `sha256-${'a'.repeat(64)}`
+      expect(errorOf(await addImageAsset(h.context, { source: 'file', ...size }))).toBe(
+        'file: The source file needs a file.',
+      )
+      expect(errorOf(await addImageAsset(h.context, { source: 'file', width: 8 }))).toBe(
+        'file: The source file needs a file.',
+      )
+      expect(errorOf(await addImageAsset(h.context, { source: 'file', file, ...size }))).toBe(
+        `file: No byte storage holds the picture ${file}.`,
+      )
+      expect(h.sent()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each(['empty', 'file'] as const)(
+    'names no size argument for a product with no image type, with the source %s',
+    async (source) => {
+      const h = await start([])
+      expect(errorOf(await addImageAsset(h.context, { source, width: 8, height: 8 }))).toBe(
+        `${source === 'file' ? 'file' : 'source'}: The product has no image type: a component type with the fields bytes, width, and height.`,
       )
       expect(h.sent()).toEqual([])
     },
