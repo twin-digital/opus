@@ -1,5 +1,13 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [403d88b]
+  - @thrashplay/wishem-ui@0.3.1
+  - @thrashplay/wishem-agent@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

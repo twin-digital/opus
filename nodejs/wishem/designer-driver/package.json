@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-designer-driver",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The command wishem-driver: an agent opens the workbench of a Wishem project in a browser, sends wishes, and reads the page.",
   "type": "module",
   "exports": {
