@@ -28,3 +28,6 @@
 - Merged origin/main (29c65a786) before task 4.
 - R3 of the ruling agent (/workspace/.agent/wishem/reports/2102/2102-rulings-2.txt): option B, the equivalence tests of the `state:` rules use stubs. Plan amended (71fe3adc8). Item 3.1 done (c2fb85a5c), re-review with 0 findings.
 - Task 3: complete (commits 513e3fe..c2fb85a, review and re-review clean, 4 Minor deferred). Item 1 of the STOP is closed by R3. Item 2 stays open for the lead.
+- Task 4: complete (commits b97125e..4cea8f7, code review with 0 Critical, 0 Important, 5 Minor deferred). The body of PR #2381 describes tasks 1 to 4. The PR stays a draft.
+- All tasks are done. Next: the lead (gate, final review, merge). Each break-test and the gate are not run.
+- Outside the scope, open for the lead: the spec "The table holds each hook of the lead" says "no other row", so a new rule also needs a spec change. `scripts.md` item `hook-faults.mjs` does not name `drain-guard`. `starting-the-lead.md` step 1 says the rename two times.
